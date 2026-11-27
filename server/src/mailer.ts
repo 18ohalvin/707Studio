@@ -151,6 +151,8 @@ interface GuestMail {
   liveLabel?: string;
   /** The guest's e-ticket, the same PDF they can download. */
   ticketPdf?: Buffer | null;
+  /** Queue number if live queue mode is enabled. */
+  queueNumber?: number;
   /** The guest already had a ticket email (or a download that did not work); this is a second copy. */
   resend?: boolean;
 }
@@ -191,7 +193,11 @@ export interface EmailTemplateConfig {
  */
 function ticketMail(guest: GuestMail, title: string, intro: string, template?: EmailTemplateConfig) {
   const withPdf = Boolean(guest.ticketPdf);
-  const formattedIntro = (/^(hi|hello|dear)\b/i.test(intro.trim()))
+  const trimmedIntro = intro.trim();
+  const hasCustomBody = Boolean(template?.body?.trim());
+  const alreadyAddressed = /^(hi|hello|hey|dear|halo|selamat|congrat|welcome)\b/i.test(trimmedIntro)
+    || (hasCustomBody && Boolean(guest.fullName) && trimmedIntro.toLowerCase().includes(String(guest.fullName).toLowerCase()));
+  const formattedIntro = alreadyAddressed
     ? intro
     : `Hi ${guest.fullName || 'there'}, ${intro}`;
   const showLiveButton = template?.includeLiveTrackingButton !== false && Boolean(guest.liveUrl);
