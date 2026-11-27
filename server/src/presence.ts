@@ -65,6 +65,10 @@ function broadcastToProject(projectId: string, message: any, excludeUserId?: str
   }
 }
 
+export function broadcastProjectEvent(projectId: string, message: any, excludeUserId?: string) {
+  broadcastToProject(projectId, message, excludeUserId);
+}
+
 export function updatePresence(projectId: string, user: PresenceUser, ws?: WebSocket) {
   let room = projectRooms.get(projectId);
   if (!room) {
@@ -151,6 +155,22 @@ export function setupPresenceWebSocket(server: HttpServer) {
             action: msg.action,
             targetId: msg.targetId
           }, currentUserId);
+        } else if (msg.type === 'canvas_sync' && msg.payload && currentProjectId && currentUserId) {
+          // Relay live canvas diffs from editors/owners to all other connected peers in this room
+          const room = projectRooms.get(currentProjectId);
+          const session = room?.get(currentUserId);
+          if (session && session.user.role !== 'viewer' && session.user.role !== 'gate') {
+            session.lastHeartbeat = Date.now();
+            broadcastToProject(currentProjectId, {
+              type: 'canvas_sync',
+              payload: {
+                ...msg.payload,
+                projectId: currentProjectId,
+                actorId: currentUserId,
+                actorName: session.user.name || msg.payload.actorName || 'Teammate'
+              }
+            }, currentUserId);
+          }
         } else if (msg.type === 'leave' && currentProjectId && currentUserId) {
           removePresence(currentProjectId, currentUserId);
         }

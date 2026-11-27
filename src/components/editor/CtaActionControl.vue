@@ -1,18 +1,18 @@
 <template>
   <div class="content-stretch flex flex-col gap-[14px] items-start w-full">
-    <div class="content-stretch flex items-center justify-between w-full relative">
+    <div class="content-stretch flex flex-col gap-[7px] items-start w-full relative">
       <div class="flex items-center gap-1.5">
         <p class="font-707 font-medium text-[13px] leading-[18px] text-black whitespace-nowrap">
           {{ label }}
         </p>
         <InfoHint v-if="hint" :text="hint" />
       </div>
-      <div class="relative" ref="actionBtnRef">
+      <div class="relative w-full" ref="actionBtnRef">
         <button
           type="button"
           @click="isActionDropdownOpen = !isActionDropdownOpen"
           :class="controlWidthClass"
-          class="apple-glass-btn flex h-[38px] items-center justify-between px-[14px] py-[6px] rounded-[8px] cursor-pointer text-left"
+          class="apple-glass-btn flex h-[38px] items-center justify-between px-[14px] py-[6px] rounded-[8px] w-full cursor-pointer text-left"
         >
           <span class="font-707 text-[13px] text-black truncate">{{ selectedActionLabel }}</span>
           <ChevronDown
@@ -26,18 +26,18 @@
             v-if="isActionDropdownOpen"
             ref="actionMenuRef"
             :style="actionPopoverStyle"
-            class="bg-white/95 backdrop-blur-xl border border-black/10 rounded-[8px] shadow-[0px_8px_30px_rgba(0,0,0,0.15)] py-1 z-50 flex flex-col overflow-y-auto animate-in fade-in duration-150 select-none"
+            class="editor-glass-popover rounded-[12px] py-1 z-50 flex flex-col overflow-y-auto animate-in fade-in duration-150 select-none"
           >
             <button
               v-for="opt in availableOptions"
               :key="opt.value"
               type="button"
               @click="selectAction(opt.value)"
-              class="flex items-center justify-between px-[14px] py-[8px] text-left hover:bg-black/5 transition-colors cursor-pointer"
-              :class="currentAction === opt.value ? 'font-medium text-black bg-black/5' : 'text-neutral-700'"
+              class="flex items-center justify-between px-[14px] py-[8px] text-left hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
+              :class="currentAction === opt.value ? 'font-medium bg-black/5 dark:bg-white/10' : 'opacity-80'"
             >
-              <span class="font-707 text-[13px]">{{ opt.label }}</span>
-              <Check v-if="currentAction === opt.value" class="size-[15px] text-black" />
+              <span class="font-sans text-[12.5px]">{{ opt.label }}</span>
+              <Check v-if="currentAction === opt.value" class="size-[14px] shrink-0" />
             </button>
           </div>
         </Teleport>
@@ -45,19 +45,19 @@
     </div>
 
     <!-- Conditional Target Page Picker for Submit & Go to Page -->
-    <div v-if="currentAction === 'submit'" class="flex items-center justify-between w-full pt-1 relative animate-in fade-in duration-150">
+    <div v-if="currentAction === 'submit'" class="flex flex-col gap-[7px] items-start w-full pt-1 relative animate-in fade-in duration-150">
       <div class="flex items-center gap-1.5">
         <p class="font-707 font-medium text-[13px] leading-[18px] text-black whitespace-nowrap">
           Target Page
         </p>
         <InfoHint :text="target === 'secondary' ? 'Pick where Button 2 goes after submitting, or leave as next page.' : 'Pick where to go after submitting. Defaults to the next page, or pick another page to skip steps.'" />
       </div>
-      <div class="relative" ref="targetPageBtnRef">
+      <div class="relative w-full" ref="targetPageBtnRef">
         <button
           type="button"
           @click="isTargetPageDropdownOpen = !isTargetPageDropdownOpen"
           :class="controlWidthClass"
-          class="apple-glass-btn flex h-[38px] items-center justify-between px-[14px] py-[6px] rounded-[8px] cursor-pointer text-left"
+          class="apple-glass-btn flex h-[38px] items-center justify-between px-[14px] py-[6px] rounded-[8px] w-full cursor-pointer text-left"
         >
           <span class="font-707 text-[13px] text-black truncate">{{ selectedTargetPageLabel }}</span>
           <ChevronDown
@@ -70,16 +70,16 @@
             v-if="isTargetPageDropdownOpen"
             ref="targetPageMenuRef"
             :style="targetPagePopoverStyle"
-            class="bg-white/95 backdrop-blur-xl border border-black/10 rounded-[8px] shadow-[0px_8px_30px_rgba(0,0,0,0.15)] py-1 z-50 flex flex-col overflow-y-auto animate-in fade-in duration-150 select-none"
+            class="editor-glass-popover rounded-[12px] py-1 z-50 flex flex-col overflow-y-auto animate-in fade-in duration-150 select-none"
           >
             <button
               type="button"
               @click="selectTargetPage('')"
-              class="flex items-center justify-between px-[14px] py-[8px] text-left hover:bg-black/5 transition-colors cursor-pointer"
-              :class="!currentTargetPageId ? 'font-medium text-black bg-black/5' : 'text-neutral-700'"
+              class="flex items-center justify-between px-[14px] py-[8px] text-left hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
+              :class="!currentTargetPageId ? 'font-medium bg-black/5 dark:bg-white/10' : 'opacity-80'"
             >
-              <span class="font-707 text-[13px]">Next Page (Default)</span>
-              <Check v-if="!currentTargetPageId" class="size-[15px] text-black" />
+              <span class="font-sans text-[12.5px]">Next Page (Default)</span>
+              <Check v-if="!currentTargetPageId" class="size-[14px] shrink-0" />
             </button>
             <button
               v-for="p in funnelTargetPages"
@@ -89,12 +89,12 @@
               @click="selectTargetPage(p.id)"
               class="flex items-center justify-between px-[14px] py-[8px] text-left transition-colors"
               :class="[
-                p.isCurrent ? 'opacity-40 cursor-not-allowed text-neutral-400' : 'hover:bg-black/5 cursor-pointer',
-                currentTargetPageId === p.id ? 'font-medium text-black bg-black/5' : 'text-neutral-700'
+                p.isCurrent ? 'opacity-35 cursor-not-allowed' : 'hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer',
+                currentTargetPageId === p.id ? 'font-medium bg-black/5 dark:bg-white/10' : 'opacity-80'
               ]"
             >
-              <span class="font-707 text-[12.5px] truncate pr-2">{{ p.label }}<span v-if="p.isCurrent"> (Current)</span></span>
-              <Check v-if="currentTargetPageId === p.id" class="size-[15px] text-black shrink-0" />
+              <span class="font-sans text-[12.5px] truncate pr-2">{{ p.label }}<span v-if="p.isCurrent"> (Current)</span></span>
+              <Check v-if="currentTargetPageId === p.id" class="size-[14px] shrink-0" />
             </button>
           </div>
         </Teleport>
@@ -121,13 +121,13 @@
           role="switch"
           :aria-checked="currentOpenInNewTab"
           @click="currentOpenInNewTab = !currentOpenInNewTab"
-          class="relative inline-flex h-[20px] w-[36px] shrink-0 cursor-pointer rounded-full p-[2px] transition-colors duration-200 ease-in-out focus:outline-none"
-          :class="currentOpenInNewTab ? 'bg-black' : 'bg-[#e5e5ea]'"
+          class="apple-glass-switch h-[20px] w-[36px] focus:outline-none"
+          :class="{ 'is-on': currentOpenInNewTab }"
           title="Open in new tab"
         >
           <span
             aria-hidden="true"
-            class="pointer-events-none inline-block h-[16px] w-[16px] transform rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.2)] ring-0 transition duration-200 ease-in-out"
+            class="apple-glass-switch-thumb h-[15px] w-[15px]"
             :class="currentOpenInNewTab ? 'translate-x-[16px]' : 'translate-x-0'"
           />
         </button>
@@ -169,7 +169,7 @@ const props = withDefaults(defineProps<{
   controlWidthClass?: string;
 }>(), {
   isModalDisallowed: false,
-  controlWidthClass: 'w-[210px]'
+  controlWidthClass: 'w-full'
 });
 
 const editorStore = useEditorStore();

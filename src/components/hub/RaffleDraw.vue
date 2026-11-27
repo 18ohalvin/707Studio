@@ -1,37 +1,35 @@
 <template>
-  <div class="flex flex-col gap-4 w-full font-sans font-light tracking-normal" @click="showInfo = false">
+  <div class="flex flex-col gap-4 w-full font-sans font-normal tracking-normal" @click="showInfo = false">
     
-    <!-- Top Action & Info Bar -->
+    <!-- Top Action & Info Bar (Studio v2.5 Liquid Glass Card) -->
     <div
-      class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b"
-      :class="isDark ? 'border-white/10' : 'border-black/10'"
+      class="studio-glass-card flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-4"
+      :class="isDark ? 'is-dark text-white' : 'text-[#111111]'"
     >
       <div class="flex items-center gap-2">
-        <h2 class="text-[16px] font-medium tracking-normal" :class="isDark ? 'text-white' : 'text-black'">Raffle & Stage Draw</h2>
+        <h2 class="text-[16px] font-medium tracking-[-0.015em]" :class="isDark ? 'text-white' : 'text-[#111111]'">Raffle & Stage Draw</h2>
         
-        <!-- Info Tooltip -->
         <div class="relative inline-flex items-center" @click.stop>
           <button
             type="button"
             @click="showInfo = !showInfo"
-            class="size-4 rounded-full flex items-center justify-center transition-colors cursor-pointer"
-            :class="isDark ? 'text-neutral-400 hover:text-white' : 'text-neutral-400 hover:text-black'"
+            class="size-4 rounded-full flex items-center justify-center transition-colors cursor-pointer opacity-50 hover:opacity-100"
             title="Draw rules & cryptographic fairness"
           >
             <Info class="w-3.5 h-3.5" />
           </button>
           <div
             v-if="showInfo"
-            class="absolute top-full left-0 mt-2 w-72 p-3 rounded-[12px] bg-black text-white text-[11px] font-light leading-relaxed shadow-xl z-30 animate-apple-pop"
+            class="editor-glass-popover absolute top-full left-0 mt-2 w-72 p-3 rounded-[16px] text-[11px] font-normal leading-relaxed z-30 animate-apple-pop"
+            :class="isDark ? 'is-dark' : ''"
           >
             Winners are selected with cryptographic random sampling (Web Crypto CSPRNG). Duplicate registrations are automatically deduplicated. Results remain in staging until you confirm.
-            <div class="absolute bottom-full left-3.5 border-4 border-transparent border-b-black" />
           </div>
         </div>
 
-        <span :class="isDark ? 'text-neutral-600' : 'text-neutral-300'">•</span>
-        <span class="text-[12px] font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">
-          <strong class="font-medium tabular-nums" :class="isDark ? 'text-white' : 'text-black'">{{ eligible.length }}</strong> eligible candidates
+        <span class="opacity-30">•</span>
+        <span class="text-[12px]" :class="isDark ? 'text-white/55' : 'text-[#6e6e73]'">
+          <strong class="font-medium tabular-nums" :class="isDark ? 'text-white' : 'text-[#111111]'">{{ eligible.length }}</strong> eligible candidates
         </span>
       </div>
 
@@ -39,11 +37,11 @@
       <button
         type="button"
         @click="openStageMode"
-        class="h-[34px] px-3.5 rounded-[9px] text-[12px] font-medium flex items-center gap-2 cursor-pointer transition-colors apple-press shadow-xs shrink-0"
-        :class="isDark ? 'bg-white text-black hover:bg-neutral-200' : 'bg-black text-white hover:bg-neutral-800'"
+        class="editor-primary-btn h-[32px] px-4 rounded-full text-[12px] font-medium flex items-center gap-2 cursor-pointer apple-press shrink-0"
+        :class="isDark ? 'is-dark' : ''"
         title="Open full-screen stage mode for live projector display"
       >
-        <Maximize2 class="w-3.5 h-3.5" :class="isDark ? 'text-neutral-600' : 'text-neutral-300'" />
+        <Maximize2 class="w-3.5 h-3.5 opacity-75" />
         <span>Launch Stage Screen</span>
       </button>
     </div>
@@ -55,8 +53,8 @@
       <!-- LEFT: DRAW CONFIGURATION CONSOLE                               -->
       <!-- ============================================================== -->
       <div
-        class="rounded-[16px] border p-5 flex flex-col gap-4 shadow-xs"
-        :class="isDark ? 'border-white/10 bg-[#141414] text-white' : 'border-black/10 bg-white text-black'"
+        class="studio-glass-card p-5 flex flex-col gap-4"
+        :class="isDark ? 'is-dark text-white' : 'text-[#111111]'"
       >
         
         <!-- Section 1: Candidate Pool -->

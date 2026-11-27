@@ -56,16 +56,17 @@ describe('707 Activation Builder Stores', () => {
     expect(editorStore.isPagesOpen).toBe(true);
     expect(editorStore.panX).toBe(0);
 
-    // Focus page 1
+    // Focus page 1 (2 x 393px pages + 2 x 64px gaps + 64px weightless Add Page control = 978px total; center = 489px; page 1 center = 653.5px)
     editorStore.focusPage(1);
     expect(editorStore.isPagesOpen).toBe(false);
     expect(editorStore.activePageIndex).toBe(1);
-    expect(editorStore.panX).toBe(0); // -(1 - 1.0) * 404 * 0.85 (centered with 2 pages + Add Page card)
+    expect(editorStore.isFitMode).toBe(true);
+    expect(editorStore.panX).toBe(-139.82); // Math.round((489 - 653.5) * 0.85 * 100) / 100
 
-    // Focus page 0
+    // Focus page 0 (page 0 center = 196.5px -> Math.round((489 - 196.5) * 0.85 * 100) / 100 = 248.63)
     editorStore.focusPage(0);
     expect(editorStore.activePageIndex).toBe(0);
-    expect(editorStore.panX).toBe(388.45); // -(0 - 1.0) * 457 * 0.85 (centered with 2 pages + Add Page card at 393px iPhone 16/17 Pro resolution)
+    expect(editorStore.panX).toBe(248.63);
   });
 
   it('automatically closes level 2 add menu when sidebars or text tools are invoked', () => {
@@ -550,5 +551,26 @@ describe('707 Activation Builder Stores', () => {
     editorStore.currentPage.is_custom_name = false;
     editorStore.syncPageName(editorStore.currentPage, 1);
     expect(editorStore.currentPage.page_name).toBe('Pass & Confirmation');
+  });
+
+  it('persists 707 headerLogoMode across all pages and preserves it when reordering or inserting before Page 1', () => {
+    const editorStore = useEditorStore();
+    editorStore.addPage();
+    expect(editorStore.headerLogoMode).toBe('all');
+
+    editorStore.setHeaderLogoMode('cover_confirmation');
+    expect(editorStore.headerLogoMode).toBe('cover_confirmation');
+    expect(editorStore.pages.every((p) => p.page_settings?.headerLogoMode === 'cover_confirmation')).toBe(true);
+
+    // Reordering Page 2 to Page 1 keeps headerLogoMode on root
+    editorStore.movePage(1, 0);
+    expect(editorStore.headerLogoMode).toBe('cover_confirmation');
+    expect(editorStore.pages[0]?.page_settings?.headerLogoMode).toBe('cover_confirmation');
+
+    // Inserting a new intro page at index 0 preserves headerLogoMode
+    editorStore.setHeaderLogoMode('cover_confirmation');
+    editorStore.insertPageAt(0);
+    expect(editorStore.headerLogoMode).toBe('cover_confirmation');
+    expect(editorStore.pages[0]?.page_settings?.headerLogoMode).toBe('cover_confirmation');
   });
 });

@@ -966,10 +966,10 @@
       <Transition name="hub-fade">
         <div 
           v-if="showAddBrandModal" 
-          class="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4 font-sans font-light tracking-normal select-none"
+          class="fixed inset-0 z-50 studio-glass-scrim flex items-center justify-center p-4 font-sans tracking-normal select-none"
           @click.self="showAddBrandModal = false"
         >
-          <div class="w-full max-w-[440px] bg-[#141414] rounded-[16px] shadow-[0_24px_70px_rgba(0,0,0,0.6)] border border-white/15 overflow-hidden flex flex-col animate-apple-pop text-white">
+          <div class="studio-glass-modal is-dark w-full max-w-[440px] overflow-hidden flex flex-col animate-apple-pop text-white">
             <div class="px-5 py-3.5 border-b border-white/10 flex items-center justify-between">
               <h3 class="text-[15px] font-medium text-white">New Brand House</h3>
               <button 
@@ -1032,10 +1032,10 @@
       <Transition name="hub-fade">
         <div 
           v-if="showBrandDetailsModal && targetBrandForDetails" 
-          class="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4 font-sans font-light tracking-normal select-none"
+          class="fixed inset-0 z-50 studio-glass-scrim flex items-center justify-center p-4 font-sans tracking-normal select-none"
           @click.self="showBrandDetailsModal = false"
         >
-          <div class="w-full max-w-[440px] bg-[#141414] rounded-[16px] shadow-[0_24px_70px_rgba(0,0,0,0.6)] border border-white/15 overflow-hidden flex flex-col animate-apple-pop text-white">
+          <div class="studio-glass-modal is-dark w-full max-w-[440px] overflow-hidden flex flex-col animate-apple-pop text-white">
             <div class="px-5 py-3.5 border-b border-white/10 flex items-center justify-between">
               <h3 class="text-[15px] font-medium text-white">Edit Brand Details</h3>
               <button 
@@ -1104,10 +1104,10 @@
       <Transition name="hub-fade">
         <div 
           v-if="showAssignPicModal && assignPicBrand" 
-          class="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4 font-sans font-light tracking-normal select-none"
+          class="fixed inset-0 z-50 studio-glass-scrim flex items-center justify-center p-4 font-sans tracking-normal select-none"
           @click.self="showAssignPicModal = false"
         >
-          <div class="w-full max-w-[480px] max-h-[85vh] bg-[#141414] rounded-[16px] shadow-[0_24px_70px_rgba(0,0,0,0.6)] border border-white/15 overflow-hidden flex flex-col animate-apple-pop text-white" data-name="Assign Brand PIC">
+          <div class="studio-glass-modal is-dark w-full max-w-[480px] max-h-[85vh] overflow-hidden flex flex-col animate-apple-pop text-white" data-name="Assign Brand PIC">
             <div class="px-5 py-3.5 border-b border-white/10 flex items-center justify-between shrink-0">
               <div class="flex flex-col">
                 <h3 class="text-[15px] font-medium text-white">Assign PIC</h3>
@@ -1197,15 +1197,15 @@
       <Transition name="hub-fade">
         <div 
           v-if="showAddUserModal" 
-          class="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4 font-sans font-light tracking-normal select-none"
+          class="fixed inset-0 z-50 studio-glass-scrim flex items-center justify-center p-4 font-sans tracking-normal select-none"
           @click.self="showAddUserModal = false"
         >
-          <div class="w-full max-w-[440px] bg-[#141414] rounded-[16px] shadow-[0_24px_70px_rgba(0,0,0,0.6)] border border-white/15 overflow-hidden flex flex-col animate-apple-pop text-white">
+          <div class="studio-glass-modal is-dark w-full max-w-[440px] overflow-hidden flex flex-col animate-apple-pop text-white">
             <div class="px-5 py-3.5 border-b border-white/10 flex items-center justify-between">
               <div class="flex flex-col">
                 <h3 class="text-[15px] font-medium text-white">Invite Team Member</h3>
-                <span v-if="newUserBrand !== 'all'" class="text-[11px] text-moss-300">
-                  Assigning to {{ formatBrandName(newUserBrand) }}
+                <span v-if="!newUserBrands.includes('all') && newUserBrands.length > 0" class="text-[11px] text-moss-300">
+                  Assigning to {{ newUserBrands.map(b => formatBrandName(b)).join(', ') }}
                 </span>
               </div>
               <button 
@@ -1240,28 +1240,52 @@
                 />
               </div>
 
-              <div class="grid grid-cols-2 gap-3">
+              <div class="flex flex-col gap-3">
                 <div class="flex flex-col gap-1">
                   <label class="text-[11px] uppercase tracking-normal text-neutral-400 font-medium">Role</label>
                   <select 
                     v-model="newUserRole" 
-                    class="w-full h-[36px] px-3 rounded-[8px] bg-[#1a1a1a] border border-white/15 text-[12.5px] font-sans font-light text-white outline-none focus:border-white/40 focus:bg-white/[0.08] transition-all"
+                    class="w-full h-[38px] px-3.5 rounded-[11px] bg-white/[0.06] border-[0.5px] border-white/14 text-[12.5px] font-sans text-white outline-none focus:border-white/38 transition-all"
                   >
-                    <option value="editor">Editor (Brand PIC)</option>
-                    <option value="superadmin">Superadmin</option>
-                    <option value="gate">Door PIC (Gate Staff)</option>
+                    <option value="editor" class="bg-[#1a1a1a]">Editor (Brand PIC)</option>
+                    <option value="superadmin" class="bg-[#1a1a1a]">Superadmin</option>
                   </select>
                 </div>
 
-                <div class="flex flex-col gap-1">
-                  <label class="text-[11px] uppercase tracking-normal text-neutral-400 font-medium">Brand House</label>
-                  <select 
-                    v-model="newUserBrand" 
-                    class="w-full h-[36px] px-3 rounded-[8px] bg-[#1a1a1a] border border-white/15 text-[12.5px] font-sans font-light text-white outline-none focus:border-white/40 focus:bg-white/[0.08] transition-all"
-                  >
-                    <option value="all">All Brands</option>
-                    <option v-for="b in brandStore.brands" :key="b.id" :value="b.slug">{{ b.name }}</option>
-                  </select>
+                <div class="flex flex-col gap-1.5">
+                  <div class="flex items-center justify-between">
+                    <label class="text-[11px] uppercase tracking-normal text-neutral-400 font-medium">Eligible Brand Access</label>
+                    <span class="text-[10.5px] text-white/45 font-mono">
+                      {{ newUserBrands.includes('all') ? 'All brands' : `${newUserBrands.length} selected` }}
+                    </span>
+                  </div>
+                  <div class="flex flex-wrap gap-1.5 pt-0.5">
+                    <button
+                      type="button"
+                      @click="toggleBrandSelection(newUserBrands, 'all')"
+                      class="h-[28px] px-2.5 rounded-full text-[11.5px] font-medium transition-all cursor-pointer border-[0.5px]"
+                      :class="newUserBrands.includes('all')
+                        ? 'bg-white text-[#111111] border-white'
+                        : 'bg-white/[0.06] text-white/75 border-white/14 hover:bg-white/[0.12] hover:text-white'"
+                    >
+                      All Brands
+                    </button>
+                    <button
+                      v-for="b in brandStore.brands"
+                      :key="b.id"
+                      type="button"
+                      @click="toggleBrandSelection(newUserBrands, b.slug)"
+                      class="h-[28px] px-2.5 rounded-full text-[11.5px] font-medium transition-all cursor-pointer border-[0.5px]"
+                      :class="!newUserBrands.includes('all') && newUserBrands.includes(b.slug)
+                        ? 'bg-white text-[#111111] border-white'
+                        : 'bg-white/[0.06] text-white/75 border-white/14 hover:bg-white/[0.12] hover:text-white'"
+                    >
+                      {{ b.name }}
+                    </button>
+                  </div>
+                  <p class="text-[10.5px] text-white/42 leading-relaxed">
+                    Members can only collaborate on campaigns inside their eligible brand workspaces. Select multiple brands for cross-brand partners.
+                  </p>
                 </div>
               </div>
 
@@ -1269,13 +1293,13 @@
                 <button 
                   type="button" 
                   @click="showAddUserModal = false" 
-                  class="px-3.5 h-[32px] rounded-[8px] border border-white/15 bg-white/[0.05] hover:bg-white/[0.1] text-[12px] font-medium text-neutral-300 hover:text-white transition-colors cursor-pointer"
+                  class="px-4 h-[34px] rounded-full border-[0.5px] border-white/15 bg-white/[0.06] hover:bg-white/[0.12] text-[12px] font-medium text-neutral-300 hover:text-white transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button 
                   type="submit" 
-                  class="px-4 h-[32px] rounded-[8px] bg-white text-black hover:bg-neutral-200 text-[12px] font-semibold transition-colors cursor-pointer border-none apple-press"
+                  class="px-4 h-[34px] rounded-full bg-white text-[#111111] hover:bg-neutral-200 text-[12px] font-medium transition-colors cursor-pointer border-none apple-press"
                 >
                   Invite Member
                 </button>
@@ -1291,29 +1315,29 @@
       <Transition name="hub-fade">
         <div 
           v-if="showEditUserModal && targetUserForEdit" 
-          class="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4 font-sans font-light tracking-normal select-none"
+          class="fixed inset-0 z-50 studio-glass-scrim flex items-center justify-center p-4 font-sans tracking-normal select-none"
           @click.self="showEditUserModal = false"
         >
-          <div class="w-full max-w-[440px] bg-[#141414] rounded-[16px] shadow-[0_24px_70px_rgba(0,0,0,0.6)] border border-white/15 overflow-hidden flex flex-col animate-apple-pop text-white">
-            <div class="px-5 py-3.5 border-b border-white/10 flex items-center justify-between">
+          <div class="studio-glass-modal is-dark w-full max-w-[460px] overflow-hidden flex flex-col animate-apple-pop text-white">
+            <div class="px-6 py-4 border-b-[0.5px] border-white/10 flex items-center justify-between">
               <h3 class="text-[15px] font-medium text-white">Edit Member</h3>
               <button 
                 type="button" 
                 @click="showEditUserModal = false" 
-                class="size-7 rounded-[6px] hover:bg-white/10 flex items-center justify-center text-neutral-400 hover:text-white cursor-pointer border-none bg-transparent"
+                class="editor-drawer-close is-dark"
               >
-                <X class="w-4 h-4" />
+                <X class="w-3.5 h-3.5" />
               </button>
             </div>
 
-            <form @submit.prevent="handleEditUserSubmit" class="p-5 flex flex-col gap-4">
+            <form @submit.prevent="handleEditUserSubmit" class="p-6 flex flex-col gap-4">
               <div class="flex flex-col gap-1">
                 <label class="text-[11px] uppercase tracking-normal text-neutral-400 font-medium">Full Name</label>
                 <input 
                   v-model="editUserName" 
                   type="text" 
                   required 
-                  class="w-full h-[36px] px-3 rounded-[8px] bg-white/[0.05] border border-white/15 text-[12.5px] font-sans font-light text-white outline-none focus:border-white/40 focus:bg-white/[0.08] transition-all"
+                  class="w-full h-[38px] px-3.5 rounded-[11px] bg-white/[0.06] border-[0.5px] border-white/14 text-[12.5px] font-sans text-white outline-none focus:border-white/38 focus:bg-white/[0.09] transition-all"
                 />
               </div>
 
@@ -1323,32 +1347,57 @@
                   v-model="editUserEmail" 
                   type="email" 
                   required 
-                  class="w-full h-[36px] px-3 rounded-[8px] bg-white/[0.05] border border-white/15 text-[12.5px] font-sans font-light text-white outline-none focus:border-white/40 focus:bg-white/[0.08] transition-all"
+                  class="w-full h-[38px] px-3.5 rounded-[11px] bg-white/[0.06] border-[0.5px] border-white/14 text-[12.5px] font-sans text-white outline-none focus:border-white/38 focus:bg-white/[0.09] transition-all"
                 />
               </div>
 
-              <div class="grid grid-cols-2 gap-3">
+              <div class="flex flex-col gap-3">
                 <div class="flex flex-col gap-1">
                   <label class="text-[11px] uppercase tracking-normal text-neutral-400 font-medium">Role</label>
                   <select 
                     v-model="editUserRole" 
-                    class="w-full h-[36px] px-3 rounded-[8px] bg-[#1a1a1a] border border-white/15 text-[12.5px] font-sans font-light text-white outline-none focus:border-white/40 focus:bg-white/[0.08] transition-all"
+                    class="w-full h-[38px] px-3.5 rounded-[11px] bg-white/[0.06] border-[0.5px] border-white/14 text-[12.5px] font-sans text-white outline-none focus:border-white/38 transition-all"
                   >
-                    <option value="editor">Editor (Brand PIC)</option>
-                    <option value="superadmin">Superadmin</option>
-                    <option value="gate">Door PIC (Gate Staff)</option>
+                    <option value="editor" class="bg-[#1a1a1a]">Editor (Brand PIC)</option>
+                    <option value="superadmin" class="bg-[#1a1a1a]">Superadmin</option>
+                    <option value="gate" class="bg-[#1a1a1a]">Door PIC (Gate Staff)</option>
                   </select>
                 </div>
 
-                <div class="flex flex-col gap-1">
-                  <label class="text-[11px] uppercase tracking-normal text-neutral-400 font-medium">Brand House</label>
-                  <select 
-                    v-model="editUserBrand" 
-                    class="w-full h-[36px] px-3 rounded-[8px] bg-[#1a1a1a] border border-white/15 text-[12.5px] font-sans font-light text-white outline-none focus:border-white/40 focus:bg-white/[0.08] transition-all"
-                  >
-                    <option value="all">All Brands</option>
-                    <option v-for="b in brandStore.brands" :key="b.id" :value="b.slug">{{ b.name }}</option>
-                  </select>
+                <div v-if="editUserRole !== 'gate'" class="flex flex-col gap-1.5">
+                  <div class="flex items-center justify-between">
+                    <label class="text-[11px] uppercase tracking-normal text-neutral-400 font-medium">Eligible Brand Access</label>
+                    <span class="text-[10.5px] text-white/45 font-mono">
+                      {{ editUserBrands.includes('all') ? 'All brands' : `${editUserBrands.length} selected` }}
+                    </span>
+                  </div>
+                  <div class="flex flex-wrap gap-1.5 pt-0.5">
+                    <button
+                      type="button"
+                      @click="toggleBrandSelection(editUserBrands, 'all')"
+                      class="h-[28px] px-2.5 rounded-full text-[11.5px] font-medium transition-all cursor-pointer border-[0.5px]"
+                      :class="editUserBrands.includes('all')
+                        ? 'bg-white text-[#111111] border-white'
+                        : 'bg-white/[0.06] text-white/75 border-white/14 hover:bg-white/[0.12] hover:text-white'"
+                    >
+                      All Brands
+                    </button>
+                    <button
+                      v-for="b in brandStore.brands"
+                      :key="b.id"
+                      type="button"
+                      @click="toggleBrandSelection(editUserBrands, b.slug)"
+                      class="h-[28px] px-2.5 rounded-full text-[11.5px] font-medium transition-all cursor-pointer border-[0.5px]"
+                      :class="!editUserBrands.includes('all') && editUserBrands.includes(b.slug)
+                        ? 'bg-white text-[#111111] border-white'
+                        : 'bg-white/[0.06] text-white/75 border-white/14 hover:bg-white/[0.12] hover:text-white'"
+                    >
+                      {{ b.name }}
+                    </button>
+                  </div>
+                  <p class="text-[10.5px] text-white/42 leading-relaxed">
+                    Grant multiple brand workspaces to allow this member to be invited across those brands.
+                  </p>
                 </div>
               </div>
 
@@ -1356,13 +1405,13 @@
                 <button 
                   type="button" 
                   @click="showEditUserModal = false" 
-                  class="px-3.5 h-[32px] rounded-[8px] border border-white/15 bg-white/[0.05] hover:bg-white/[0.1] text-[12px] font-medium text-neutral-300 hover:text-white transition-colors cursor-pointer"
+                  class="px-4 h-[34px] rounded-full border-[0.5px] border-white/15 bg-white/[0.06] hover:bg-white/[0.12] text-[12px] font-medium text-neutral-300 hover:text-white transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button 
                   type="submit" 
-                  class="px-4 h-[32px] rounded-[8px] bg-white text-black hover:bg-neutral-200 text-[12px] font-semibold transition-colors cursor-pointer border-none apple-press"
+                  class="px-4 h-[34px] rounded-full bg-white text-[#111111] hover:bg-neutral-200 text-[12px] font-medium transition-colors cursor-pointer border-none apple-press"
                 >
                   Save Changes
                 </button>
@@ -1378,10 +1427,10 @@
       <Transition name="hub-fade">
         <div 
           v-if="showPasswordModal && targetUserForPassword" 
-          class="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4 font-sans font-light tracking-normal select-none"
+          class="fixed inset-0 z-50 studio-glass-scrim flex items-center justify-center p-4 font-sans tracking-normal select-none"
           @click.self="showPasswordModal = false"
         >
-          <div class="w-full max-w-[400px] bg-[#141414] rounded-[16px] shadow-[0_24px_70px_rgba(0,0,0,0.6)] border border-white/15 overflow-hidden flex flex-col animate-apple-pop text-white">
+          <div class="studio-glass-modal is-dark w-full max-w-[400px] overflow-hidden flex flex-col animate-apple-pop text-white">
             <div class="px-5 py-3.5 border-b border-white/10 flex items-center justify-between">
               <h3 class="text-[15px] font-medium text-white">Reset Passkey</h3>
               <button 
@@ -1440,10 +1489,10 @@
       <Transition name="hub-fade">
         <div 
           v-if="showBuildTemplateModal" 
-          class="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4 font-sans font-light tracking-normal select-none"
+          class="fixed inset-0 z-50 studio-glass-scrim flex items-center justify-center p-4 font-sans tracking-normal select-none"
           @click.self="showBuildTemplateModal = false"
         >
-          <div class="w-full max-w-[480px] bg-[#141414] rounded-[16px] shadow-[0_24px_70px_rgba(0,0,0,0.6)] border border-white/15 overflow-hidden flex flex-col animate-apple-pop text-white">
+          <div class="studio-glass-modal is-dark w-full max-w-[480px] overflow-hidden flex flex-col animate-apple-pop text-white">
             <div class="px-5 py-3.5 border-b border-white/10 flex items-center justify-between">
               <h3 class="text-[15px] font-medium text-white">New Master Blueprint</h3>
               <button 
@@ -1541,10 +1590,10 @@
       <Transition name="hub-fade">
         <div 
           v-if="showEditTemplateModal && targetTemplateForEdit" 
-          class="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4 font-sans font-light tracking-normal select-none"
+          class="fixed inset-0 z-50 studio-glass-scrim flex items-center justify-center p-4 font-sans tracking-normal select-none"
           @click.self="showEditTemplateModal = false"
         >
-          <div class="w-full max-w-[440px] bg-[#141414] rounded-[16px] shadow-[0_24px_70px_rgba(0,0,0,0.6)] border border-white/15 overflow-hidden flex flex-col animate-apple-pop text-white">
+          <div class="studio-glass-modal is-dark w-full max-w-[440px] overflow-hidden flex flex-col animate-apple-pop text-white">
             <div class="px-5 py-3.5 border-b border-white/10 flex items-center justify-between">
               <h3 class="text-[15px] font-medium text-white">Edit Blueprint</h3>
               <button 
@@ -2014,7 +2063,7 @@ function openInviteForBrand(brand: Brand) {
   newUserName.value = '';
   newUserEmail.value = '';
   newUserRole.value = 'editor';
-  newUserBrand.value = brand.slug;
+  newUserBrands.value = [brand.slug];
   showAddUserModal.value = true;
 }
 
@@ -2179,27 +2228,47 @@ async function handleRemoveBrand(brand: Brand) {
   }
 }
 
-// User Accounts
+// User Accounts (Multi-Brand Eligible Access)
 const showAddUserModal = ref(false);
 const newUserName = ref('');
 const newUserEmail = ref('');
 const newUserRole = ref<'editor' | 'superadmin'>('editor');
-const newUserBrand = ref('all');
+const newUserBrands = ref<string[]>(['atmos']);
+
+function toggleBrandSelection(list: string[], slug: string) {
+  if (slug === 'all') {
+    list.splice(0, list.length, 'all');
+    return;
+  }
+  const allIdx = list.indexOf('all');
+  if (allIdx >= 0) list.splice(allIdx, 1);
+
+  const idx = list.indexOf(slug);
+  if (idx >= 0) {
+    if (list.length > 1) {
+      list.splice(idx, 1);
+    }
+  } else {
+    list.push(slug);
+  }
+}
 
 async function handleAddUserSubmit() {
   if (!newUserName.value.trim() || !newUserEmail.value.trim()) return;
+  const brandsToAssign = newUserBrands.value.length > 0 ? [...newUserBrands.value] : ['atmos'];
   try {
     await authStore.addUser({
       name: newUserName.value.trim(),
       email: newUserEmail.value.trim(),
       role: newUserRole.value,
-      assignedBrands: [newUserBrand.value],
+      assignedBrands: brandsToAssign,
       status: 'active'
     });
     editorStore.showToast(`Invited ${newUserName.value}.`);
     showAddUserModal.value = false;
     newUserName.value = '';
     newUserEmail.value = '';
+    newUserBrands.value = [brandStore.brands[0]?.slug || 'atmos'];
     if (!currentTab.value) {
       router.push('/dev/roster');
     }
@@ -2213,25 +2282,31 @@ const targetUserForEdit = ref<UserAccount | null>(null);
 const editUserName = ref('');
 const editUserEmail = ref('');
 const editUserRole = ref<UserRole>('editor');
-const editUserBrand = ref<string>('all');
+const editUserBrands = ref<string[]>(['all']);
 
 function openEditUserModal(user: UserAccount) {
   targetUserForEdit.value = user;
   editUserName.value = user.name;
   editUserEmail.value = user.email;
   editUserRole.value = user.role || 'editor';
-  editUserBrand.value = user.assignedBrands?.[0] || 'all';
+  const existing = Array.isArray(user.assignedBrands) && user.assignedBrands.length > 0
+    ? [...user.assignedBrands]
+    : ['all'];
+  editUserBrands.value = existing;
   showEditUserModal.value = true;
 }
 
 async function handleEditUserSubmit() {
   if (!targetUserForEdit.value || !editUserName.value.trim()) return;
+  const brandsToSave = editUserRole.value === 'gate'
+    ? []
+    : (editUserBrands.value.length > 0 ? [...editUserBrands.value] : ['atmos']);
   try {
     await authStore.updateUser(targetUserForEdit.value.id, {
       name: editUserName.value.trim(),
       email: editUserEmail.value.trim(),
       role: editUserRole.value,
-      assignedBrands: [editUserBrand.value]
+      assignedBrands: brandsToSave
     });
     editorStore.showToast('Account updated.');
     showEditUserModal.value = false;

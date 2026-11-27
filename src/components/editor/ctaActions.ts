@@ -33,7 +33,7 @@ export function getFunnelTargetPages(
 ): FunnelTargetPageOption[] {
   return pages
     .map((p, index) => ({ p, index }))
-    .filter(({ p }) => p.kind !== 'ticket')
+    .filter(({ p }) => p.kind !== 'ticket' && p.kind !== 'email')
     .map(({ p, index }, stepIdx) => ({
       id: p.id,
       index,
@@ -56,11 +56,11 @@ export function resolveTargetPageIndex(
 ): number {
   const target = String(targetPageId || '').trim();
   if (target && target !== 'next') {
-    const explicitIdx = pages.findIndex(p => p.id === target && p.kind !== 'ticket');
+    const explicitIdx = pages.findIndex(p => p.id === target && p.kind !== 'ticket' && p.kind !== 'email');
     if (explicitIdx >= 0) return explicitIdx;
   }
   const next = pages[currentIdx + 1];
-  if (next && next.kind !== 'ticket') {
+  if (next && next.kind !== 'ticket' && next.kind !== 'email') {
     return currentIdx + 1;
   }
   return -1;

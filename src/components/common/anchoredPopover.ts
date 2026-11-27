@@ -9,13 +9,35 @@ import { ref, onUnmounted, type Ref } from 'vue';
  * will-change). The studio headers are frosted themselves, so a popover kept
  * inside one had nothing behind it to blur and looked fully transparent.
  */
-export function useAnchoredPopover(anchor: Ref<HTMLElement | null>, gap = 10) {
+export type PopoverPlacement = 'bottom-right' | 'top-left' | 'top-right';
+
+export function useAnchoredPopover(
+  anchor: Ref<HTMLElement | null>,
+  gap = 10,
+  placement: PopoverPlacement = 'bottom-right'
+) {
   const style = ref<Record<string, string>>({});
 
   function place() {
     const el = anchor.value;
     if (!el) return;
     const r = el.getBoundingClientRect();
+    if (placement === 'top-left') {
+      style.value = {
+        position: 'fixed',
+        bottom: `${Math.max(12, Math.round(window.innerHeight - r.top + gap))}px`,
+        left: `${Math.max(12, Math.round(r.left))}px`
+      };
+      return;
+    }
+    if (placement === 'top-right') {
+      style.value = {
+        position: 'fixed',
+        bottom: `${Math.max(12, Math.round(window.innerHeight - r.top + gap))}px`,
+        right: `${Math.max(12, Math.round(window.innerWidth - r.right))}px`
+      };
+      return;
+    }
     style.value = {
       position: 'fixed',
       top: `${Math.round(r.bottom + gap)}px`,

@@ -1,34 +1,38 @@
 <template>
-  <div class="w-full flex flex-col gap-5 font-sans font-light tracking-normal" @click="activeInfoKey = null">
-    <!-- Header banner -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-5 sm:p-6 rounded-[16px] border" :class="isDark ? 'border-white/10 bg-[#141414] text-white' : 'border-black/10 bg-white text-black'">
+  <div class="w-full flex flex-col gap-4 font-sans font-normal tracking-normal" @click="activeInfoKey = null">
+    <!-- Studio v2.5 Liquid Glass Header Card -->
+    <div
+      class="studio-glass-card flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-4"
+      :class="isDark ? 'is-dark text-white' : 'text-[#111111]'"
+    >
       <div class="flex flex-col">
         <div class="flex items-center gap-2">
-          <p class="text-[11px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">Venue Capacity & Access</p>
-          <span class="px-2 py-0.5 rounded-full text-[10.5px] font-medium bg-moss-50 text-moss-700 border border-moss-200">
+          <p class="text-[10.5px] uppercase tracking-[0.08em] font-medium" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">Venue Capacity & Access</p>
+          <span
+            class="px-2 py-[1px] rounded-full text-[10.5px] font-medium border-[0.5px]"
+            :class="isDark ? 'bg-[#0D72CB]/20 text-[#4FA3EB] border-[#0D72CB]/35' : 'bg-[#0D72CB]/10 text-[#0D72CB] border-[#0D72CB]/25'"
+          >
             Active
           </span>
-          <!-- Header Info Icon -->
           <div class="relative inline-flex items-center" @click.stop>
             <button
               type="button"
               @click="toggleInfo('header')"
-              class="size-4 rounded-full flex items-center justify-center transition-colors cursor-pointer"
-              :class="isDark ? 'text-neutral-400 hover:text-white' : 'text-neutral-400 hover:text-black'"
+              class="size-4 rounded-full flex items-center justify-center transition-colors cursor-pointer opacity-50 hover:opacity-100"
               title="About this section"
             >
               <Info class="w-3.5 h-3.5" />
             </button>
             <div
               v-if="activeInfoKey === 'header'"
-              class="absolute top-full left-0 mt-2 w-64 p-3 rounded-[12px] bg-black text-white text-[11.5px] font-light leading-relaxed shadow-xl z-30 animate-apple-pop"
+              class="editor-glass-popover absolute top-full left-0 mt-2 w-64 p-3 rounded-[16px] text-[11.5px] font-normal leading-relaxed z-30 animate-apple-pop"
+              :class="isDark ? 'is-dark' : ''"
             >
               Live venue capacity monitoring, real-time gate line tracking, and automated guest notification rules.
-              <div class="absolute bottom-full left-4 border-4 border-transparent border-b-black" />
             </div>
           </div>
         </div>
-        <h2 class="text-[20px] sm:text-[22px] font-medium tracking-tight mt-1" :class="isDark ? 'text-white' : 'text-black'">{{ hasLiveQueue === false ? 'Rules & Notifications' : 'Queue & Capacity' }}</h2>
+        <h2 class="text-[18px] sm:text-[20px] font-medium tracking-[-0.015em] mt-0.5" :class="isDark ? 'text-white' : 'text-[#111111]'">{{ hasLiveQueue === false ? 'Rules & Notifications' : 'Queue & Capacity' }}</h2>
       </div>
 
       <div class="flex items-center gap-2">
@@ -36,8 +40,8 @@
           type="button"
           @click="loadSettings"
           :disabled="isLoading"
-          class="h-[36px] px-3.5 rounded-[9px] border text-[12px] font-medium disabled:opacity-40 transition-colors cursor-pointer flex items-center gap-1.5"
-          :class="isDark ? 'border-white/15 bg-white/5 text-white hover:bg-white/10' : 'border-black/15 bg-white text-neutral-700 hover:bg-black/5'"
+          class="editor-glass-btn h-[32px] px-3.5 rounded-full text-[12px] font-medium disabled:opacity-40 cursor-pointer flex items-center gap-1.5 apple-press"
+          :class="isDark ? 'is-dark' : ''"
         >
           <RefreshCw class="w-3.5 h-3.5" :class="isLoading ? 'animate-spin' : ''" />
           <span>Refresh</span>
@@ -46,8 +50,8 @@
           type="button"
           @click="saveSettings"
           :disabled="isSaving"
-          class="apple-cta-btn h-[36px] px-4 rounded-[9px] text-[12px] font-medium cursor-pointer disabled:opacity-40 flex items-center gap-1.5 transition-all shadow-xs"
-          :class="isDark ? 'bg-white text-black hover:bg-neutral-200' : 'bg-black text-white hover:bg-neutral-800'"
+          class="editor-primary-btn h-[32px] px-4 rounded-full text-[12px] font-medium cursor-pointer disabled:opacity-40 flex items-center gap-1.5 apple-press"
+          :class="isDark ? 'is-dark' : ''"
         >
           <Check class="w-3.5 h-3.5" />
           <span>{{ isSaving ? 'Saving…' : 'Save Changes' }}</span>
@@ -55,24 +59,27 @@
       </div>
     </div>
 
-    <!-- Segmented Navigation Pills: [ Live Queue & Venue ] vs [ Notification & Rules Setup ] -->
-    <div class="flex items-center gap-1.5 p-1 rounded-[12px] border w-fit select-none" :class="isDark ? 'bg-white/[0.06] border-white/10' : 'bg-neutral-100 border-black/8'">
+    <!-- Apple Liquid Glass Pill Segmented Navigation: [ Live Queue & Venue ] vs [ Notification & Rules Setup ] -->
+    <div
+      class="studio-segmented-track w-fit select-none"
+      :class="isDark ? 'is-dark' : ''"
+    >
       <button
         type="button"
         @click="activePanelTab = 'operations'"
-        class="h-[34px] px-4 rounded-[8px] text-[12.5px] font-sans flex items-center gap-2 transition-all cursor-pointer"
-        :class="activePanelTab === 'operations' ? (isDark ? 'bg-white text-black font-medium shadow-xs' : 'bg-white text-black font-medium shadow-xs') : (isDark ? 'text-neutral-400 hover:text-white font-light' : 'text-neutral-500 hover:text-black font-light')"
+        class="studio-segmented-tab h-[32px] px-4 text-[12px] font-sans flex items-center gap-2 cursor-pointer"
+        :class="[isDark ? 'is-dark' : '', activePanelTab === 'operations' ? 'is-active' : '']"
       >
         <Users class="w-3.5 h-3.5" />
         <span>Live Queue & Venue</span>
-        <span class="size-1.5 rounded-full bg-moss-600 animate-pulse" />
+        <span class="size-1.5 rounded-full bg-[#0D72CB]" />
       </button>
 
       <button
         type="button"
         @click="activePanelTab = 'settings'"
-        class="h-[34px] px-4 rounded-[8px] text-[12.5px] font-sans flex items-center gap-2 transition-all cursor-pointer"
-        :class="activePanelTab === 'settings' ? (isDark ? 'bg-white text-black font-medium shadow-xs' : 'bg-white text-black font-medium shadow-xs') : (isDark ? 'text-neutral-400 hover:text-white font-light' : 'text-neutral-500 hover:text-black font-light')"
+        class="studio-segmented-tab h-[32px] px-4 text-[12px] font-sans flex items-center gap-2 cursor-pointer"
+        :class="[isDark ? 'is-dark' : '', activePanelTab === 'settings' ? 'is-active' : '']"
       >
         <SlidersHorizontal class="w-3.5 h-3.5" />
         <span>Notification & Rules Setup</span>
@@ -86,7 +93,7 @@
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         
         <!-- Card 1: Venue Headcount & Capacity Meter -->
-        <div class="p-5 sm:p-6 rounded-[16px] border flex flex-col justify-between gap-5 shadow-xs" :class="isDark ? 'border-white/10 bg-[#141414] text-white' : 'border-black/10 bg-white text-black'">
+        <div class="studio-glass-card p-5 sm:p-6 flex flex-col justify-between gap-5" :class="isDark ? 'is-dark text-white' : 'text-[#111111]'">
           <div>
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-1.5">
@@ -422,7 +429,7 @@
           <div class="flex items-start sm:items-center gap-3">
             <label class="relative inline-flex items-center cursor-pointer mt-0.5 sm:mt-0 shrink-0">
               <input type="checkbox" v-model="form.requireApproval" class="sr-only peer" />
-              <div class="w-9 h-5 bg-neutral-300 dark:bg-neutral-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-black dark:peer-checked:bg-white dark:peer-checked:after:bg-black"></div>
+              <div class="w-9 h-5 bg-neutral-300 dark:bg-neutral-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#0D72CB] dark:peer-checked:bg-[#0D72CB] dark:peer-checked:after:bg-white"></div>
             </label>
             <div class="flex flex-col gap-0.5">
               <div class="flex items-center gap-1.5">
@@ -516,7 +523,7 @@
             <div class="flex items-center gap-3">
               <label class="relative inline-flex items-center cursor-pointer">
                 <input type="checkbox" v-model="form.emailNotificationEnabled" class="sr-only peer" />
-                <div class="w-9 h-5 bg-neutral-300 dark:bg-neutral-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-black dark:peer-checked:bg-white dark:peer-checked:after:bg-black"></div>
+                <div class="w-9 h-5 bg-neutral-300 dark:bg-neutral-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#0D72CB] dark:peer-checked:bg-[#0D72CB] dark:peer-checked:after:bg-white"></div>
               </label>
               <div class="flex items-center gap-1.5">
                 <span class="text-[13px] font-medium" :class="isDark ? 'text-white' : 'text-black'">Automated Email Confirmations</span>
@@ -533,12 +540,25 @@
               </div>
             </div>
 
-            <div
-              class="flex items-center gap-2 px-2.5 py-1 rounded-[7px] border text-[11.5px] font-medium"
-              :class="isDark ? 'bg-moss-950/40 border-moss-500/30 text-moss-300' : 'bg-moss-50 border-moss-200 text-moss-800'"
-            >
-              <span class="size-1.5 rounded-full bg-moss-600" />
-              <span>SMTP Active</span>
+            <div class="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                @click="openEmailDesignInStudio"
+                class="h-[30px] px-3 rounded-[8px] text-[11.5px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
+                :class="isDark ? 'bg-white text-black hover:bg-neutral-200' : 'bg-[#111111] text-white hover:bg-neutral-800'"
+                title="Design email visuals, banner, and copy inside Design Studio"
+              >
+                <span>Design Email in Studio</span>
+                <ArrowUpRight class="w-3.5 h-3.5" />
+              </button>
+
+              <div
+                class="flex items-center gap-2 px-2.5 py-1 rounded-[7px] border text-[11.5px] font-medium"
+                :class="isDark ? 'bg-moss-950/40 border-moss-500/30 text-moss-300' : 'bg-moss-50 border-moss-200 text-moss-800'"
+              >
+                <span class="size-1.5 rounded-full bg-moss-600" />
+                <span>SMTP Active</span>
+              </div>
             </div>
           </div>
 
@@ -564,10 +584,11 @@
               :class="activeEmailTab === 'pass' ? (isDark ? 'bg-white/15 text-white font-medium shadow-xs' : 'bg-white text-black font-medium shadow-xs') : (isDark ? 'text-neutral-400 hover:text-white font-light' : 'text-neutral-500 hover:text-black font-light')"
             >
               <QrCode class="w-3 h-3" />
-              <span>Ticket & Pass Email</span>
+              <span>{{ hasLiveQueue ? 'Ticket & Pass Email' : 'Confirmation Email' }}</span>
             </button>
 
             <button
+              v-if="hasLiveQueue"
               type="button"
               @click="activeEmailTab = 'ready'"
               class="px-3 py-1 rounded-[6px] text-[11.5px] font-sans flex items-center gap-1.5 transition-all cursor-pointer"
@@ -578,161 +599,245 @@
             </button>
           </div>
 
-          <!-- Email Editor + REALISTIC EMAIL CLIENT UI PREVIEW -->
-          <div class="grid grid-cols-1 lg:grid-cols-[1.05fr_0.95fr] gap-5 items-start">
+          <!-- Delivery Overview + Live Synced Preview (Design lives in Design Studio Editor) -->
+          <div class="grid grid-cols-1 lg:grid-cols-[0.95fr_1.05fr] gap-5 items-start">
             
-            <!-- Left: Inputs -->
-            <div class="flex flex-col gap-3">
-              <!-- Subject -->
+            <!-- Left: Clean Delivery Summary Card (Single Source of Truth in Editor) -->
+            <div
+              class="rounded-[14px] border p-4 sm:p-5 flex flex-col gap-4"
+              :class="isDark ? 'bg-white/[0.03] border-white/10' : 'bg-neutral-50/80 border-black/[0.08]'"
+            >
               <div class="flex flex-col gap-1">
-                <label class="text-[11.5px] font-medium uppercase tracking-normal" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">Email Subject Line</label>
-                <input
-                  v-model="currentEmailTemplate.subject"
-                  type="text"
-                  class="w-full h-[36px] px-3 rounded-[8px] border text-[12.5px] font-sans font-light outline-none transition-all"
-                  :class="isDark ? 'bg-white/[0.06] border-white/15 text-white focus:border-white focus:bg-white/[0.1] placeholder:text-neutral-500' : 'bg-neutral-50 border-black/15 text-black focus:border-black focus:bg-white placeholder:text-neutral-400'"
-                  placeholder="e.g. Your ticket for {{campaign}}"
-                />
+                <span class="text-[10.5px] font-medium uppercase tracking-[0.06em]" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">
+                  Designed in Studio
+                </span>
+                <h4 class="text-[14px] font-medium" :class="isDark ? 'text-white' : 'text-[#111111]'">
+                  {{ activeEmailTab === 'received' ? 'Application Received Email' : activeEmailTab === 'ready' ? 'Entry Call Email' : 'Ticket & Pass Email' }}
+                </h4>
+                <p class="text-[12px] leading-[18px]" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">
+                  {{ activeEmailTab === 'received'
+                    ? 'Automatically emailed when a guest submits a curated or approval-required form.'
+                    : activeEmailTab === 'ready'
+                      ? 'Automatically emailed when a queued guest is called to enter at the door.'
+                      : 'Automatically emailed with the guest PDF ticket when registered or approved.' }}
+                </p>
               </div>
 
-              <!-- Main Heading -->
-              <div class="flex flex-col gap-1">
-                <label class="text-[11.5px] font-medium uppercase tracking-normal" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">Email Heading</label>
-                <input
-                  v-model="currentEmailTemplate.heading"
-                  type="text"
-                  class="w-full h-[36px] px-3 rounded-[8px] border text-[12.5px] font-sans font-light outline-none transition-all"
-                  :class="isDark ? 'bg-white/[0.06] border-white/15 text-white focus:border-white focus:bg-white/[0.1] placeholder:text-neutral-500' : 'bg-neutral-50 border-black/15 text-black focus:border-black focus:bg-white placeholder:text-neutral-400'"
-                  placeholder="e.g. Your ticket"
-                />
+              <div
+                class="rounded-[10px] border p-3 flex flex-col gap-2 text-[12px]"
+                :class="isDark ? 'bg-white/[0.03] border-white/8' : 'bg-white border-black/[0.06]'"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <span :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">Stage Status</span>
+                  <span
+                    class="inline-flex items-center gap-1.5 font-medium"
+                    :class="currentEmailTemplate.enabled !== false
+                      ? 'text-[#0D72CB]'
+                      : (isDark ? 'text-neutral-400' : 'text-neutral-500')"
+                  >
+                    <span
+                      class="size-1.5 rounded-full"
+                      :class="currentEmailTemplate.enabled !== false ? 'bg-[#0D72CB]' : 'bg-neutral-400'"
+                    />
+                    {{ currentEmailTemplate.enabled !== false ? 'Active' : 'Paused (Off in Studio)' }}
+                  </span>
+                </div>
+                <div class="flex items-center justify-between gap-2">
+                  <span :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">Subject</span>
+                  <span class="font-medium truncate max-w-[200px]" :class="isDark ? 'text-white' : 'text-[#111111]'">
+                    {{ renderedEmailSubject || 'Default subject' }}
+                  </span>
+                </div>
+                <div class="flex items-center justify-between gap-2">
+                  <span :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">Header Banner</span>
+                  <span class="font-medium" :class="isDark ? 'text-neutral-200' : 'text-neutral-700'">
+                    {{ currentEmailTemplate.bannerUrl ? 'Custom image' : 'None' }}
+                  </span>
+                </div>
+                <div class="flex items-center justify-between gap-2">
+                  <span :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">PDF Attachment</span>
+                  <span class="font-medium" :class="isDark ? 'text-neutral-200' : 'text-neutral-700'">
+                    {{ activeEmailTab === 'pass' ? 'Auto-attached' : 'Not attached' }}
+                  </span>
+                </div>
+                <div v-if="activeEmailTab !== 'received'" class="flex items-center justify-between gap-2">
+                  <span :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">Live Pass CTA</span>
+                  <span class="font-medium" :class="isDark ? 'text-neutral-200' : 'text-neutral-700'">
+                    {{ currentEmailTemplate.includeLiveTrackingButton !== false ? (currentEmailTemplate.liveTrackingButtonLabel || 'VIEW LIVE PASS') : 'Hidden' }}
+                  </span>
+                </div>
               </div>
 
-              <!-- Body Copy -->
-              <div class="flex flex-col gap-1">
-                <label class="text-[11.5px] font-medium uppercase tracking-normal" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">Body Copy / Instructions</label>
-                <textarea
-                  v-model="currentEmailTemplate.body"
-                  rows="4"
-                  class="w-full p-3 rounded-[10px] border text-[12.5px] leading-relaxed font-sans font-light outline-none transition-all resize-y"
-                  :class="isDark ? 'bg-white/[0.06] border-white/15 text-white focus:border-white focus:bg-white/[0.1] placeholder:text-neutral-500' : 'bg-neutral-50 border-black/15 text-black focus:border-black focus:bg-white placeholder:text-neutral-400'"
-                  placeholder="Enter email body copy..."
-                />
-              </div>
+              <button
+                type="button"
+                @click="openEmailDesignInStudio"
+                class="w-full h-[36px] px-3.5 rounded-[10px] text-[12px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-xs"
+                :class="isDark ? 'bg-white text-black hover:bg-neutral-200' : 'bg-[#111111] text-white hover:bg-neutral-800'"
+              >
+                <span>Edit Email Design in Studio</span>
+                <ArrowUpRight class="w-3.5 h-3.5" />
+              </button>
+            </div>
 
-              <!-- Variable Pills -->
-              <div class="flex flex-wrap gap-1 pt-0.5">
-                <button
-                  v-for="v in emailVariablePills"
-                  :key="v.key"
-                  type="button"
-                  @click="insertEmailTag(v.key)"
-                  class="px-2 py-0.5 rounded-[5px] text-[10.5px] font-medium cursor-pointer flex items-center gap-1 transition-colors"
-                  :class="isDark ? 'bg-white/10 hover:bg-white/15 text-neutral-200' : 'bg-neutral-100 hover:bg-neutral-200 text-neutral-800'"
-                  :title="v.description"
-                >
-                  <span>+ {{ v.label }}</span>
-                </button>
+            <!-- Right: Pixel-Faithful iOS 26 Apple Mail Open-Message Preview (Hidden when this stage is turned off in Studio) -->
+            <div
+              v-if="currentEmailTemplate.enabled === false"
+              class="rounded-[22px] border p-8 flex flex-col items-center justify-center text-center gap-3 min-h-[260px]"
+              :class="isDark ? 'border-white/12 bg-[#18181a] text-white' : 'border-black/10 bg-[#F5F5F7] text-[#111111]'"
+            >
+              <div
+                class="size-[42px] rounded-[12px] flex items-center justify-center border"
+                :class="isDark ? 'bg-white/[0.06] border-white/10 text-white/45' : 'bg-white border-black/8 text-black/40'"
+              >
+                <Mail class="w-4.5 h-4.5" />
+              </div>
+              <div class="flex flex-col gap-1 max-w-[240px]">
+                <span class="text-[13.5px] font-semibold">This email stage is Off</span>
+                <span class="text-[11.5px] leading-relaxed" :class="isDark ? 'text-white/50' : 'text-black/50'">
+                  Guests will not receive this notification. Enable it in Design Studio to preview and activate.
+                </span>
               </div>
             </div>
 
-            <!-- Right: AUTHENTIC REALISTIC EMAIL CLIENT UI (Apple Mail / Gmail Chrome) -->
             <div
-              class="rounded-[16px] border overflow-hidden shadow-sm select-none flex flex-col font-sans"
-              :class="isDark ? 'border-white/15 bg-[#1e1e1e]' : 'border-black/12 bg-[#f0f0f2]'"
+              v-else
+              class="relative rounded-[22px] border overflow-hidden shadow-md select-none flex flex-col font-sans"
+              :class="isDark ? 'border-white/14 bg-[#1C1C1E] text-white' : 'border-black/10 bg-white text-[#111111]'"
             >
-              <!-- Realistic Email Client Header Chrome (macOS Apple Mail Style) -->
+              <!-- iOS 26 Top Header Chrome (Light / Dark) -->
               <div
-                class="px-4 py-3 border-b flex items-center justify-between"
-                :class="isDark ? 'bg-[#2a2a2c] border-white/10' : 'bg-[#e8e8ea] border-black/10'"
+                class="flex flex-col shrink-0"
+                :class="isDark ? 'bg-[#1C1C1E] text-white' : 'bg-white text-[#111111] border-b border-black/[0.07]'"
               >
-                <div class="flex items-center gap-1.5">
-                  <span class="size-2.5 rounded-full bg-[#ff5f57] border border-black/10" />
-                  <span class="size-2.5 rounded-full bg-[#febc2e] border border-black/10" />
-                  <span class="size-2.5 rounded-full bg-[#28c840] border border-black/10" />
-                </div>
-                <span class="text-[11px] font-medium truncate max-w-[220px]" :class="isDark ? 'text-neutral-300' : 'text-neutral-500'">
-                  {{ renderedEmailSubject || 'Email Preview' }}
-                </span>
-                <span class="text-[10px] font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-400'">Inbox</span>
-              </div>
-
-              <!-- Email Client Metadata Envelope -->
-              <div
-                class="px-4 py-2.5 border-b flex flex-col gap-1 text-[11px]"
-                :class="isDark ? 'bg-[#18181a] border-white/5 text-neutral-400' : 'bg-white border-black/5 text-neutral-500'"
-              >
-                <div class="flex items-center justify-between">
-                  <div class="flex items-center gap-1.5">
-                    <span class="font-medium" :class="isDark ? 'text-white' : 'text-black'">From:</span>
-                    <span :class="isDark ? 'text-neutral-300 font-normal' : 'text-neutral-700 font-normal'">{{ activeBrandName }} &lt;tickets@events.707.co.id&gt;</span>
+                <!-- Floating Liquid Glass Nav Row: Left (<) Orb + Right (∧  ∨) Pill -->
+                <div class="px-4 pt-3.5 pb-3 flex items-center justify-between">
+                  <div
+                    class="size-[34px] rounded-full flex items-center justify-center border backdrop-blur-xl shrink-0"
+                    :class="isDark
+                      ? 'bg-white/[0.12] border-white/[0.18] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]'
+                      : 'bg-white/85 border-black/[0.09] text-[#111111] shadow-[inset_0_1px_0_#fff,0_3px_10px_rgba(0,0,0,0.06)]'"
+                  >
+                    <ChevronLeft class="w-4 h-4 stroke-[2.1] -ml-0.5" />
                   </div>
-                  <span class="text-[10px] text-neutral-400">14:32</span>
+
+                  <div
+                    class="h-[34px] px-3.5 rounded-full flex items-center gap-4 border backdrop-blur-xl shrink-0"
+                    :class="isDark
+                      ? 'bg-white/[0.12] border-white/[0.18] text-white/60 shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]'
+                      : 'bg-white/85 border-black/[0.09] text-black/55 shadow-[inset_0_1px_0_#fff,0_3px_10px_rgba(0,0,0,0.06)]'"
+                  >
+                    <ChevronUp class="w-3.5 h-3.5 stroke-[2]" />
+                    <ChevronDown class="w-3.5 h-3.5 stroke-[2]" />
+                  </div>
                 </div>
-                <div class="flex items-center gap-1.5">
-                  <span class="font-medium" :class="isDark ? 'text-white' : 'text-black'">To:</span>
-                  <span :class="isDark ? 'text-neutral-300 font-light' : 'text-neutral-700 font-light'">Sarah Jenkins &lt;s.jenkins@example.com&gt;</span>
+
+                <!-- Sender Row (Squircle Brand Icon + Sender + To + Timestamp) -->
+                <div class="px-4 pb-2.5 flex items-center gap-2.5">
+                  <div
+                    class="size-[36px] rounded-[10px] flex items-center justify-center overflow-hidden border shrink-0"
+                    :class="isDark ? 'bg-[#636366]/70 border-white/[0.12]' : 'bg-[#111111] border-black/[0.08]'"
+                  >
+                    <img v-if="activeBrandLogo" :src="activeBrandLogo" :alt="activeBrandName" class="size-full object-contain p-1 bg-white" />
+                    <span v-else class="text-[10.5px] font-bold text-white">707</span>
+                  </div>
+                  <div class="flex-1 min-w-0">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-[13.5px] font-semibold truncate">{{ activeBrandName }}</span>
+                      <span class="text-[11px] tabular-nums shrink-0" :class="isDark ? 'text-white/48' : 'text-black/45'">14:31</span>
+                    </div>
+                    <p class="text-[11.5px] truncate" :class="isDark ? 'text-white/52' : 'text-black/52'">
+                      <span class="font-medium" :class="isDark ? 'text-white' : 'text-[#111111]'">To:</span> sarah.jenkins@icloud.com &rsaquo;
+                    </p>
+                  </div>
                 </div>
-                <div class="flex items-center gap-1.5">
-                  <span class="font-medium" :class="isDark ? 'text-white' : 'text-black'">Subject:</span>
-                  <span :class="isDark ? 'text-white font-medium' : 'text-black font-medium'">{{ renderedEmailSubject }}</span>
+
+                <!-- Hairline + Bold Subject -->
+                <div class="px-4">
+                  <div class="w-full h-[0.5px]" :class="isDark ? 'bg-white/[0.12]' : 'bg-black/[0.08]'" />
+                </div>
+                <div class="px-4 pt-2.5 pb-3">
+                  <span class="text-[15.5px] font-bold leading-snug block truncate">{{ renderedEmailSubject }}</span>
                 </div>
               </div>
 
-              <!-- Realistic Email Body Sheet (Matches server mailer.ts shell) -->
-              <div class="p-4 sm:p-5 flex justify-center" :class="isDark ? 'bg-[#121214]' : 'bg-[#f6f6f8]'">
-                <div class="w-full max-w-[390px] rounded-[14px] border p-5 sm:p-6 shadow-xs flex flex-col gap-4" :class="isDark ? 'bg-[#1a1a1c] border-white/10 text-white' : 'bg-white border-black/8 text-black'">
-                  
-                  <!-- Email Top Brand Logo / Banner -->
-                  <div class="flex items-center justify-between pb-3 border-b" :class="isDark ? 'border-white/10' : 'border-black/5'">
-                    <!-- Brand logo if set, otherwise active brand name -->
+              <!-- Edge-to-Edge White HTML Email Body Sheet (Always Crisp White True-to-Life HTML Preview) -->
+              <div class="relative bg-white text-[#111111] pb-[62px]">
+                <div v-if="currentEmailTemplate.bannerUrl" class="w-full max-h-[148px] overflow-hidden border-b border-black/5">
+                  <img :src="currentEmailTemplate.bannerUrl" alt="Email banner" class="w-full h-full object-cover block" />
+                </div>
+
+                <div class="p-5 flex flex-col gap-4">
+                  <!-- Email Top Brand Logo -->
+                  <div class="flex items-center justify-between pb-3 border-b border-black/6">
                     <div class="flex items-center gap-2">
                       <img 
                         v-if="activeBrandLogo" 
                         :src="activeBrandLogo" 
                         :alt="activeBrandName" 
-                        class="h-5 w-auto object-contain max-w-[120px]" 
+                        class="h-4.5 w-auto object-contain max-w-[110px]" 
                       />
-                      <span v-else class="text-[14px] font-medium tracking-normal" :class="isDark ? 'text-white' : 'text-black'">
+                      <span v-else class="text-[13px] font-semibold text-[#111111]">
                         {{ activeBrandName }}
                       </span>
                     </div>
 
-                    <!-- Official 707 brandmark -->
-                    <img :src="FIGMA_ASSETS.logo707Brand" alt="707" class="h-3.5 w-auto object-contain" :class="isDark ? 'invert' : ''" />
+                    <img :src="FIGMA_ASSETS.logo707Brand" alt="707" class="h-3.5 w-auto object-contain" />
                   </div>
 
                   <!-- Email Content -->
                   <div class="flex flex-col gap-1.5">
-                    <h4 class="text-[17px] font-medium leading-snug" :class="isDark ? 'text-white' : 'text-black'">
+                    <h4 class="text-[17px] font-bold leading-snug text-[#111111]">
                       {{ renderedEmailHeading }}
                     </h4>
-                    <p class="text-[12.5px] font-light leading-[19px] whitespace-pre-wrap" :class="isDark ? 'text-neutral-300' : 'text-neutral-600'">
+                    <p class="text-[12.5px] leading-[19px] whitespace-pre-wrap text-[#4A4A4D]">
                       {{ renderedEmailBody }}
                     </p>
                   </div>
 
-                  <!-- Live CTA Button (hidden on Application Received) -->
-                  <div v-if="activeEmailTab !== 'received'" class="pt-1">
-                    <div class="w-full h-[36px] rounded-[8px] text-[12px] font-medium flex items-center justify-center shadow-xs" :class="isDark ? 'bg-white text-black hover:bg-neutral-200' : 'bg-black text-white'">
-                      VIEW LIVE QUEUE PASS
+                  <!-- Live CTA Button (hidden on Application Received or when toggled off) -->
+                  <div v-if="activeEmailTab !== 'received' && currentEmailTemplate.includeLiveTrackingButton !== false" class="pt-1">
+                    <div class="w-full h-[38px] rounded-[10px] text-[11.5px] font-bold tracking-[0.03em] uppercase flex items-center justify-center bg-[#111111] text-white">
+                      {{ currentEmailTemplate.liveTrackingButtonLabel || (activeEmailTab === 'ready' ? 'VIEW LIVE QUEUE' : 'VIEW LIVE PASS') }}
                     </div>
                   </div>
 
-                  <!-- Attached Ticket Card (hidden on Application Received) -->
-                  <div v-if="activeEmailTab !== 'received'" class="p-2.5 rounded-[9px] border flex items-center justify-between text-[11px]" :class="isDark ? 'bg-white/[0.04] border-white/10' : 'bg-neutral-50 border-black/8'">
+                  <!-- Attached Ticket Card (shown on Ticket & Pass email) -->
+                  <div v-if="activeEmailTab === 'pass'" class="p-2.5 rounded-[10px] border bg-[#F5F5F7] border-black/6 flex items-center justify-between text-[11px]">
                     <div class="flex items-center gap-2">
-                      <span class="px-1.5 py-0.5 rounded-[4px] bg-red-100 text-red-700 font-medium text-[9px]">PDF</span>
-                      <span class="font-medium truncate max-w-[170px]" :class="isDark ? 'text-neutral-200' : 'text-neutral-800'">ticket-sarah-707-K92F.pdf</span>
+                      <span class="px-1.5 py-0.5 rounded-[4px] bg-rose-100 text-rose-700 font-semibold text-[9px]">PDF</span>
+                      <span class="font-medium truncate max-w-[170px] text-[#111111]">ticket-sarah-707-K92F.pdf</span>
                     </div>
                     <span class="text-[10px] text-neutral-400 font-sans">248 KB</span>
                   </div>
 
                   <!-- Footer note -->
-                  <p class="text-[10.5px] font-light leading-normal pt-2 border-t text-center" :class="isDark ? 'border-white/10 text-neutral-400' : 'border-black/5 text-neutral-400'">
-                    {{ activeEmailTab === 'received'
+                  <p class="text-[11px] leading-normal pt-2.5 border-t border-[#EEEEEE] text-[#8A8A8A]">
+                    {{ currentEmailTemplate.footer || (activeEmailTab === 'received'
                       ? 'No ticket or QR code has been issued yet. If selected, you will receive your official pass separately.'
-                      : 'Keep this email. Your ticket is the attached PDF. Show it at the entrance door.' }}
+                      : 'Keep this email. Your ticket is the attached PDF. Show it at the entrance door.') }}
                   </p>
+                </div>
+
+                <!-- Floating iOS 26 Liquid Glass Action Controls Over Content ([🗑  📁  ↩] + [✎]) -->
+                <div class="pointer-events-none absolute inset-x-0 bottom-2.5 px-4 flex items-center justify-between gap-2.5">
+                  <div
+                    class="h-[36px] px-4 rounded-full flex items-center gap-5 border backdrop-blur-xl"
+                    :class="isDark
+                      ? 'bg-[#7a7a80]/60 border-white/40 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_6px_18px_rgba(0,0,0,0.16)]'
+                      : 'bg-white/75 border-black/10 text-[#111111] shadow-[inset_0_1px_0_#fff,0_6px_18px_rgba(0,0,0,0.09)]'"
+                  >
+                    <Trash2 class="w-3.5 h-3.5 stroke-[1.75]" />
+                    <Folder class="w-3.5 h-3.5 stroke-[1.75]" />
+                    <Reply class="w-3.5 h-3.5 stroke-[1.75]" />
+                  </div>
+                  <div
+                    class="size-[36px] rounded-full flex items-center justify-center border backdrop-blur-xl shrink-0"
+                    :class="isDark
+                      ? 'bg-[#7a7a80]/60 border-white/40 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_6px_18px_rgba(0,0,0,0.16)]'
+                      : 'bg-white/75 border-black/10 text-[#111111] shadow-[inset_0_1px_0_#fff,0_6px_18px_rgba(0,0,0,0.09)]'"
+                  >
+                    <SquarePen class="w-3.5 h-3.5 stroke-[1.75]" />
+                  </div>
                 </div>
               </div>
             </div>
@@ -753,7 +858,7 @@
             <div class="flex items-center gap-3">
               <label class="relative inline-flex items-center cursor-pointer">
                 <input type="checkbox" v-model="form.waEnabled" class="sr-only peer" />
-                <div class="w-9 h-5 bg-neutral-300 dark:bg-neutral-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-black dark:peer-checked:bg-white dark:peer-checked:after:bg-black"></div>
+                <div class="w-9 h-5 bg-neutral-300 dark:bg-neutral-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#0D72CB] dark:peer-checked:bg-[#0D72CB] dark:peer-checked:after:bg-white"></div>
               </label>
               <div class="flex items-center gap-1.5">
                 <span class="text-[13px] font-medium" :class="isDark ? 'text-white' : 'text-black'">Automated WhatsApp Alerts</span>
@@ -930,12 +1035,12 @@
     <!-- ============================================================== -->
     <div
       v-if="showWhatsAppQrModal"
-      class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-apple-fade"
+      class="fixed inset-0 z-50 studio-glass-scrim flex items-center justify-center p-4 animate-apple-fade"
       @click.self="closeWhatsAppQrModal"
     >
       <div
-        class="w-full max-w-[580px] rounded-[24px] shadow-2xl border overflow-hidden flex flex-col font-sans font-light tracking-normal animate-apple-pop"
-        :class="isDark ? 'bg-[#141414] border-white/15 text-white' : 'bg-white border-black/10 text-black'"
+        class="studio-glass-modal w-full max-w-[580px] overflow-hidden flex flex-col font-sans tracking-normal animate-apple-pop"
+        :class="isDark ? 'is-dark text-white' : 'text-black'"
       >
         <div
           class="p-6 border-b flex items-center justify-between"
@@ -1032,12 +1137,12 @@
     <!-- ============================================================== -->
     <div
       v-if="showLinkModal"
-      class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-apple-fade"
+      class="fixed inset-0 z-50 studio-glass-scrim flex items-center justify-center p-4 animate-apple-fade"
       @click.self="showLinkModal = false"
     >
       <div
-        class="w-full max-w-[540px] rounded-[24px] shadow-2xl border overflow-hidden flex flex-col font-sans font-light tracking-normal animate-apple-pop"
-        :class="isDark ? 'bg-[#141414] border-white/15 text-white' : 'bg-white border-black/10 text-black'"
+        class="studio-glass-modal w-full max-w-[540px] overflow-hidden flex flex-col font-sans tracking-normal animate-apple-pop"
+        :class="isDark ? 'is-dark text-white' : 'text-black'"
       >
         <div
           class="p-6 border-b flex items-center justify-between"
@@ -1137,12 +1242,12 @@
     <!-- ============================================================== -->
     <div
       v-if="showTestModal"
-      class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-apple-fade"
+      class="fixed inset-0 z-50 studio-glass-scrim flex items-center justify-center p-4 animate-apple-fade"
       @click.self="showTestModal = false"
     >
       <div
-        class="w-full max-w-[460px] rounded-[24px] shadow-2xl border overflow-hidden flex flex-col font-sans font-light tracking-normal animate-apple-pop"
-        :class="isDark ? 'bg-[#141414] border-white/15 text-white' : 'bg-white border-black/10 text-black'"
+        class="studio-glass-modal w-full max-w-[460px] overflow-hidden flex flex-col font-sans tracking-normal animate-apple-pop"
+        :class="isDark ? 'is-dark text-white' : 'text-black'"
       >
         <div
           class="p-6 border-b flex items-center justify-between"
@@ -1223,12 +1328,12 @@
     <!-- ============================================================== -->
     <div
       v-if="showLogsModal"
-      class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-apple-fade"
+      class="fixed inset-0 z-50 studio-glass-scrim flex items-center justify-center p-4 animate-apple-fade"
       @click.self="showLogsModal = false"
     >
       <div
-        class="w-full max-w-[720px] rounded-[24px] shadow-2xl border overflow-hidden flex flex-col font-sans font-light tracking-normal max-h-[85vh] animate-apple-pop"
-        :class="isDark ? 'bg-[#141414] border-white/15 text-white' : 'bg-white border-black/10 text-black'"
+        class="studio-glass-modal w-full max-w-[720px] overflow-hidden flex flex-col font-sans tracking-normal max-h-[85vh] animate-apple-pop"
+        :class="isDark ? 'is-dark text-white' : 'text-black'"
       >
         <div
           class="p-6 border-b flex items-center justify-between"
@@ -1330,6 +1435,7 @@ import { ref, reactive, computed, onMounted, onUnmounted } from 'vue';
 import { useEditorStore } from '../../stores/editorStore.ts';
 import { useBrandStore } from '../../stores/brandStore.ts';
 import { useAuthStore } from '../../stores/authStore.ts';
+import { useThemeStore } from '../../stores/themeStore.ts';
 import {
   RefreshCw,
   Check,
@@ -1349,8 +1455,16 @@ import {
   Mail,
   SlidersHorizontal,
   ArrowUpRight,
-  Info
+  Info,
+  ChevronLeft,
+  ChevronUp,
+  ChevronDown,
+  Trash2,
+  Folder,
+  Reply,
+  SquarePen
 } from 'lucide-vue-next';
+import { useRouter } from 'vue-router';
 import { FIGMA_ASSETS } from '../../constants/figmaAssets.ts';
 import { glassConfirm } from '../../services/glassDialog.ts';
 import {
@@ -1398,10 +1512,24 @@ const emit = defineEmits<{
   (e: 'toast', msg: string): void;
 }>();
 
+const router = useRouter();
 const editorStore = useEditorStore();
 const brandStore = useBrandStore();
 const authStore = useAuthStore();
-const isDark = computed(() => props.dark ?? authStore.isSuperAdmin);
+
+function openEmailDesignInStudio() {
+  const project = editorStore.userProjects.find(
+    p => p.id === props.pageId || (p.pages || []).some(pg => pg.id === props.pageId)
+  );
+  const pid = project?.id || props.pageId;
+  const brand = (project?.brand_slug || brandStore.activeBrand?.slug || 'brand').toLowerCase();
+  router.push({
+    path: `/editor/${encodeURIComponent(brand)}/${encodeURIComponent(pid)}`,
+    query: { focus: 'email' }
+  });
+}
+const themeStore = useThemeStore();
+const isDark = computed(() => props.dark ?? themeStore.isDark);
 const isLoading = ref(false);
 const isSaving = ref(false);
 const activePanelTab = ref<'operations' | 'settings'>(props.hasLiveQueue === false ? 'settings' : 'operations');
@@ -1788,7 +1916,7 @@ const capacityPercent = computed(() => {
 const barColor = computed(() => {
   if (capacityPercent.value >= 100) return '#7e2c32'; // Oxblood
   if (capacityPercent.value >= 80) return '#8f7c50';  // Bronze
-  return '#7b8b67';                                    // Pale Moss
+  return '#0d72cb';                                    // 707 Studio Blue
 });
 
 /* Live Preview */
@@ -1864,21 +1992,32 @@ async function loadSettings() {
       if (data.emailTemplates) {
         form.emailTemplates = {
           applicationReceived: {
+            enabled: data.emailTemplates.applicationReceived?.enabled ?? true,
             subject: data.emailTemplates.applicationReceived?.subject || form.emailTemplates?.applicationReceived?.subject || '',
             heading: data.emailTemplates.applicationReceived?.heading || form.emailTemplates?.applicationReceived?.heading || '',
-            body: data.emailTemplates.applicationReceived?.body || form.emailTemplates?.applicationReceived?.body || ''
+            body: data.emailTemplates.applicationReceived?.body || form.emailTemplates?.applicationReceived?.body || '',
+            footer: data.emailTemplates.applicationReceived?.footer || '',
+            bannerUrl: data.emailTemplates.applicationReceived?.bannerUrl || ''
           },
           pass: {
+            enabled: data.emailTemplates.pass?.enabled ?? true,
             subject: data.emailTemplates.pass?.subject || form.emailTemplates?.pass?.subject || '',
             heading: data.emailTemplates.pass?.heading || form.emailTemplates?.pass?.heading || '',
             body: data.emailTemplates.pass?.body || form.emailTemplates?.pass?.body || '',
+            footer: data.emailTemplates.pass?.footer || '',
+            bannerUrl: data.emailTemplates.pass?.bannerUrl || '',
             includeLiveTrackingButton: data.emailTemplates.pass?.includeLiveTrackingButton ?? true,
-            liveTrackingButtonLabel: data.emailTemplates.pass?.liveTrackingButtonLabel || 'VIEW LIVE QUEUE'
+            liveTrackingButtonLabel: data.emailTemplates.pass?.liveTrackingButtonLabel || 'VIEW LIVE PASS'
           },
           ready: {
+            enabled: data.emailTemplates.ready?.enabled ?? true,
             subject: data.emailTemplates.ready?.subject || form.emailTemplates?.ready?.subject || '',
             heading: data.emailTemplates.ready?.heading || form.emailTemplates?.ready?.heading || '',
-            body: data.emailTemplates.ready?.body || form.emailTemplates?.ready?.body || ''
+            body: data.emailTemplates.ready?.body || form.emailTemplates?.ready?.body || '',
+            footer: data.emailTemplates.ready?.footer || '',
+            bannerUrl: data.emailTemplates.ready?.bannerUrl || '',
+            includeLiveTrackingButton: data.emailTemplates.ready?.includeLiveTrackingButton ?? true,
+            liveTrackingButtonLabel: data.emailTemplates.ready?.liveTrackingButtonLabel || 'VIEW LIVE QUEUE'
           }
         };
       }

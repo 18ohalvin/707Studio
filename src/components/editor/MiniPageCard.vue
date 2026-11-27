@@ -10,13 +10,13 @@
     <!-- Drop Insertion Indicator Line (Left / Before Target) -->
     <div 
       v-if="isDragOver && isDropBefore"
-      class="absolute -left-[14px] top-0 bottom-0 w-[3px] bg-black rounded-full shadow-[0_0_8px_rgba(0,0,0,0.3)] z-40 pointer-events-none animate-pulse"
+      class="absolute -left-[14px] top-0 bottom-0 w-[3px] bg-moss-500 rounded-full shadow-[0_0_10px_rgba(13,114,203,0.45)] z-40 pointer-events-none animate-pulse"
     />
 
     <!-- Drop Insertion Indicator Line (Right / After Target) -->
     <div 
       v-if="isDragOver && !isDropBefore"
-      class="absolute -right-[14px] top-0 bottom-0 w-[3px] bg-black rounded-full shadow-[0_0_8px_rgba(0,0,0,0.3)] z-40 pointer-events-none animate-pulse"
+      class="absolute -right-[14px] top-0 bottom-0 w-[3px] bg-moss-500 rounded-full shadow-[0_0_10px_rgba(13,114,203,0.45)] z-40 pointer-events-none animate-pulse"
     />
 
     <!-- Scaled-down Mini Card Phone Frame (Figma Node 185:6541 / 185:6562) -->
@@ -29,13 +29,13 @@
       @dragend="handleDragEnd"
       @click="handleSelect"
       @dblclick="handleDoubleClick"
-      class="w-[138.6px] h-[300.5px] bg-[#f5f5f5] relative flex flex-col overflow-hidden cursor-grab active:cursor-grabbing shrink-0 rounded-none apple-card-hover transition-all duration-200"
+      class="w-[138.6px] h-[300.5px] bg-[#f5f5f5] relative flex flex-col overflow-hidden cursor-grab active:cursor-grabbing shrink-0 rounded-[10px] apple-card-hover transition-all duration-200"
       :class="[
         isDragOver
-          ? 'ring-2 ring-black border-black shadow-[0px_16px_40px_rgba(0,0,0,0.2)] scale-[1.03]'
+          ? 'ring-2 ring-moss-500 border-moss-500 shadow-[0px_16px_40px_rgba(13,114,203,0.22)] scale-[1.03]'
           : isSelected 
-            ? 'border-[0.5px] border-black shadow-[0px_16px_40px_rgba(0,0,0,0.15)]' 
-            : 'border-[0.5px] border-black/15 shadow-[0px_4px_24px_rgba(0,0,0,0.06)] hover:border-black/30'
+            ? (isDark ? 'border-[0.75px] border-white/75 shadow-[0px_18px_44px_rgba(0,0,0,0.68)]' : 'border-[0.75px] border-black shadow-[0px_16px_40px_rgba(0,0,0,0.16)]')
+            : (isDark ? 'border-[0.5px] border-white/15 shadow-[0px_8px_28px_rgba(0,0,0,0.5)] hover:border-white/35' : 'border-[0.5px] border-black/15 shadow-[0px_4px_24px_rgba(0,0,0,0.06)] hover:border-black/35')
       ]"
       data-node-id="185:6562"
       data-name="Template Container"
@@ -60,43 +60,46 @@
       v-if="isSelected && !isDraggingThis"
       @click.stop
       @dblclick.stop
-      class="absolute top-[292px] left-1/2 backdrop-blur-[4px] bg-[#f5f5f5]/20 border border-black/10 content-stretch flex gap-[32px] h-[40px] items-center px-[16px] py-[8px] rounded-[10px] shadow-[0px_12px_32px_0px_rgba(0,0,0,0.08),0_1px_3px_rgba(0,0,0,0.03)] select-none whitespace-nowrap z-30 transition-all animate-apple-pop-center pointer-events-auto"
+      class="editor-liquid-dock absolute top-[296px] left-1/2 content-stretch flex gap-[24px] h-[38px] items-center px-[14px] py-[6px] select-none whitespace-nowrap z-30 transition-all animate-apple-pop-center pointer-events-auto"
+      :class="isDark ? 'is-dark text-[#f5f5f5]' : 'text-[#111111]'"
       data-node-id="185:6570"
       data-name="Buttons Container"
     >
       <!-- Page Number & Name (Figma Node 185:6588) -->
-      <div class="content-stretch flex gap-[8px] items-center text-[12px] text-black whitespace-nowrap" data-node-id="185:6588">
-        <p class="font-707 font-medium" data-node-id="185:6584">
-          Page: {{ pageIndex + 1 }}
+      <div class="content-stretch flex gap-[6px] items-center text-[12px] whitespace-nowrap" data-node-id="185:6588">
+        <p class="font-sans font-medium" data-node-id="185:6584">
+          Page {{ pageIndex + 1 }}
         </p>
-        <p class="font-707 font-normal text-black/80" data-node-id="185:6585">
+        <p class="font-sans font-normal opacity-70" data-node-id="185:6585">
           {{ page.page_name && page.page_name !== 'Untitled Page' ? page.page_name : inferPageName(page, pageIndex) }}
         </p>
       </div>
 
       <!-- Duplicate & Delete Action Buttons (Figma Node 185:6587) -->
-      <div class="content-stretch flex gap-[10px] items-center" data-node-id="185:6587">
+      <div class="content-stretch flex gap-[6px] items-center" data-node-id="185:6587">
         <!-- Duplicate Button (Figma Node 185:6573) -->
         <button 
           @click.stop="editorStore.duplicatePage(pageIndex)"
-          class="apple-glass-icon-btn flex items-center justify-center rounded-[6px] size-[24px] cursor-pointer text-black"
+          class="flex items-center justify-center rounded-full size-[26px] cursor-pointer transition-colors apple-press"
+          :class="isDark ? 'hover:bg-white/15 text-white' : 'hover:bg-black/8 text-[#111111]'"
           title="Duplicate Page"
           data-node-id="185:6573"
           data-name="Button"
         >
-          <Copy class="w-[13px] h-[13px] stroke-[1.75]" />
+          <Copy class="w-[13px] h-[13px] stroke-[1.7]" />
         </button>
 
         <!-- Remove / Delete Button (Figma Node 185:6577) -->
         <button 
           @click.stop="editorStore.removePage(pageIndex)"
           :disabled="editorStore.pages.length <= 1"
-          class="apple-glass-icon-btn hover:text-red-600 flex items-center justify-center rounded-[6px] size-[24px] cursor-pointer text-black disabled:opacity-30 disabled:cursor-not-allowed"
+          class="flex items-center justify-center rounded-full size-[26px] cursor-pointer transition-colors disabled:opacity-30 disabled:cursor-not-allowed apple-press"
+          :class="isDark ? 'hover:bg-red-500/20 hover:text-red-400 text-white' : 'hover:bg-red-50 hover:text-red-600 text-[#111111]'"
           title="Remove Page"
           data-node-id="185:6577"
           data-name="Button"
         >
-          <Trash2 class="w-[13px] h-[13px] stroke-[1.75]" />
+          <Trash2 class="w-[13px] h-[13px] stroke-[1.7]" />
         </button>
       </div>
     </div>
@@ -106,6 +109,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useEditorStore, inferPageName } from '../../stores/editorStore.ts';
+import { useThemeStore } from '../../stores/themeStore.ts';
 import { Copy, Trash2 } from 'lucide-vue-next';
 import MobileArtboard from './MobileArtboard.vue';
 import type { ActivationPage } from '../../types/editor.ts';
@@ -122,6 +126,8 @@ const emit = defineEmits<{
 }>();
 
 const editorStore = useEditorStore();
+const themeStore = useThemeStore();
+const isDark = computed(() => themeStore.isDark);
 
 const isDraggingThis = computed(() => {
   return editorStore.draggedPageIndex === props.pageIndex;

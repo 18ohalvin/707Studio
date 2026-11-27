@@ -1,155 +1,422 @@
 <template>
-  <!-- Layer Dynamic Pop-Up Modal (Figma Node 184:6137 & Global Modal UI Style) -->
-  <aside 
+  <!-- Adobe Illustrator × Apple Creator Studio Liquid Glass Pages & Layers Tree -->
+  <aside
     v-if="isOpen"
     @click.stop
     @wheel.stop
-    class="max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:translate-y-0 max-sm:w-full max-sm:max-w-none max-sm:max-h-[82vh] max-sm:rounded-b-none max-sm:rounded-t-[20px] max-sm:border-x-0 max-sm:border-b-0 max-sm:shadow-[0_-16px_40px_rgba(0,0,0,0.18)] sm:absolute sm:left-[24px] sm:top-1/2 sm:-translate-y-1/2 sm:w-[464px] h-auto max-h-[calc(100vh-140px)] backdrop-blur-2xl bg-[rgba(255,255,255,0.95)] border border-black/8 content-stretch flex flex-col items-start overflow-y-auto pb-[24px] sm:rounded-[12px] shadow-[0px_20px_50px_0px_rgba(0,0,0,0.12),0_1px_3px_rgba(0,0,0,0.05)] z-40 select-none transition-all sm:animate-apple-slide-left-center max-sm:animate-apple-slide-up no-scrollbar"
+    class="editor-sidedrawer editor-sidedrawer-left max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:w-full max-sm:max-h-[82vh] max-sm:rounded-b-none max-sm:rounded-t-[24px] max-sm:shadow-[0_-16px_40px_rgba(0,0,0,0.22)] max-sm:z-[55] max-sm:animate-apple-slide-up flex flex-col overflow-hidden select-none"
+    :class="isDark ? 'is-dark' : ''"
     data-node-id="184:6137"
     data-name="Layering Modal"
   >
     <!-- Mobile Sheet Drag Handle Pill -->
-    <div class="sm:hidden w-10 h-1 bg-black/20 rounded-full mx-auto my-2.5 shrink-0 self-center" />
-    <!-- Widget Container & Header (Follows Global Widget Modal UI Style) -->
-    <div class="content-stretch flex flex-col gap-[6px] items-start p-[24px] shrink-0 w-full border-b border-[#f0f0f0]" data-node-id="184:6139" data-name="Widget Container">
-      <div class="content-stretch flex items-center justify-between shrink-0 w-full" data-node-id="184:6140" data-name="Widget Header">
-        <p class="font-707 font-medium text-[16px] leading-[22px] text-black whitespace-nowrap" data-node-id="184:6141">
-          Page {{ editorStore.activePageIndex + 1 }}: Layers
+    <div
+      class="sm:hidden w-10 h-1 rounded-full mx-auto mt-2.5 mb-1 shrink-0 self-center"
+      :class="isDark ? 'bg-white/25' : 'bg-black/20'"
+    />
+
+    <!-- Top Bar: Pages & Layers Title · + Page · Close -->
+    <div
+      class="flex items-center justify-between gap-2 px-[16px] pt-[14px] pb-[11px] shrink-0 w-full"
+      data-node-id="184:6139"
+      data-name="Widget Container"
+    >
+      <div class="flex items-center gap-[7px] min-w-0">
+        <p
+          class="font-sans font-medium text-[14px] leading-[18px] tracking-[-0.012em] whitespace-nowrap truncate"
+          :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'"
+        >
+          Pages &amp; Layers
         </p>
-        <button 
+        <span
+          class="inline-flex items-center h-[20px] px-[7px] rounded-full text-[10px] font-medium border-[0.5px] shrink-0"
+          :class="isDark
+            ? 'bg-white/[0.07] border-white/[0.12] text-[#d4d4d8]'
+            : 'bg-black/[0.05] border-black/[0.08] text-[#525252]'"
+          data-node-id="184:6141"
+        >
+          {{ funnelPageCount }} {{ funnelPageCount === 1 ? 'page' : 'pages' }}
+        </span>
+      </div>
+
+      <div class="flex items-center gap-[6px] shrink-0">
+        <button
+          v-if="!editorStore.isReadOnlyViewer"
+          type="button"
+          @click="handleAddPageAtEnd"
+          class="h-[24px] px-[9px] rounded-full inline-flex items-center gap-[3.5px] text-[11px] font-medium border-[0.5px] transition-colors cursor-pointer apple-press"
+          :class="isDark
+            ? 'bg-white/[0.08] hover:bg-white/[0.14] border-white/[0.14] text-white/90'
+            : 'bg-black/[0.045] hover:bg-black/[0.09] border-black/[0.09] text-[#111111]'"
+          title="Add a new page"
+        >
+          <Plus class="w-[11px] h-[11px] stroke-[2.2]" />
+          <span>Page</span>
+        </button>
+
+        <button
+          type="button"
           @click="$emit('close')"
-          class="apple-glass-icon-btn size-7 flex items-center justify-center rounded-full cursor-pointer"
-          title="Close Layers"
+          class="editor-drawer-close apple-press"
+          :class="isDark ? 'is-dark' : ''"
+          title="Close Pages & Layers"
+          aria-label="Close Pages & Layers"
           data-name="carbon:close-large"
         >
-          <img :src="FIGMA_ASSETS.closeIcon" class="w-3.5 h-3.5" alt="Close" />
+          <X class="w-[13.5px] h-[13.5px] stroke-[2]" />
         </button>
-      </div>
-      <div class="flex items-center justify-between w-full">
-        <p class="font-707 font-normal text-[12px] leading-[16px] text-neutral-500" data-node-id="184:6144">
-          Drag to reorder.
-        </p>
-        <span 
-          v-if="editorStore.isCurrentPageDynamicFit"
-          class="font-707 text-[10px] font-medium px-2 py-0.5 rounded bg-black/5 text-neutral-600 tracking-wide uppercase whitespace-nowrap"
-        >
-          Dynamic Fit (1-Screen): {{ editorStore.currentPage.widget_tree.length }}/3
-        </span>
       </div>
     </div>
 
-    <!-- Layers Stack List (Dynamic Height Following Number of Layers) -->
-    <div class="content-stretch flex flex-col gap-[12px] items-start p-[24px] shrink-0 w-full" data-node-id="184:6199" data-name="Container">
-      <!-- Empty State if no widgets -->
-      <div 
-        v-if="editorStore.currentPage.widget_tree.length === 0" 
-        class="w-full flex flex-col items-center justify-center py-8 text-center text-neutral-400"
+    <!-- Subtle Sub-bar (Drag hint + Expand/Collapse all toggle) -->
+    <div
+      class="flex items-center justify-between gap-2 px-[16px] pb-[10px] shrink-0 border-b-[0.5px]"
+      :class="isDark ? 'border-white/[0.08]' : 'border-black/[0.06]'"
+    >
+      <p
+        class="font-sans text-[11px] font-normal truncate"
+        :class="isDark ? 'text-[#9ca3af]' : 'text-[#737373]'"
+        data-node-id="184:6144"
       >
-        <Layers class="size-7 mb-2 stroke-1 text-neutral-400" />
-        <p class="font-707 text-[13px] text-black font-medium">No blocks added yet</p>
-        <p class="font-707 text-[12px] text-neutral-500 mt-0.5">Use the "+" tool from bottom dock to add blocks.</p>
-      </div>
+        Drag pages or layers to reorder
+      </p>
+      <button
+        type="button"
+        @click="toggleExpandAll"
+        class="font-sans text-[10.5px] font-medium shrink-0 cursor-pointer transition-colors"
+        :class="isDark ? 'text-white/55 hover:text-white' : 'text-black/50 hover:text-black'"
+      >
+        {{ allExpanded ? 'Collapse all' : 'Expand all' }}
+      </button>
+    </div>
 
-      <!-- Layer Items List with Dynamic Height and Drag & Drop Reordering -->
-      <div 
-        v-else 
-        class="w-full flex flex-col gap-[10px]"
+    <!-- Scrollable Illustrator-Style Artboard + Layer Hierarchy -->
+    <div
+      class="flex-1 overflow-y-auto px-[10px] py-[10px] pb-[18px] flex flex-col gap-[6px] w-full no-scrollbar"
+      data-node-id="184:6199"
+      data-name="Container"
+    >
+      <div
+        v-for="(page, pIdx) in editorStore.pages"
+        :key="page.id"
+        class="flex flex-col"
       >
-        <div 
-          v-for="(widget, index) in editorStore.currentPage.widget_tree" 
-          :key="widget.id"
-          draggable="true"
-          @dragstart="handleDragStart($event, index)"
-          @dragover.prevent="handleDragOver($event, index)"
-          @dragleave="handleDragLeave"
-          @drop.prevent="handleDrop($event, index)"
-          @click="handleSelectLayer(widget)"
-          class="group content-stretch flex items-center justify-between p-[12px] rounded-[8px] transition-all cursor-pointer relative border"
+        <!-- PAGE (ARTBOARD) PARENT ROW -->
+        <div
+          :draggable="!editorStore.isReadOnlyViewer && page.kind !== 'ticket' && page.kind !== 'email'"
+          @dragstart="handlePageDragStart($event, pIdx)"
+          @dragover.prevent="handlePageDragOver($event, pIdx)"
+          @dragleave="handlePageDragLeave(pIdx)"
+          @drop.prevent="handlePageDrop($event, pIdx)"
+          @dragend="resetDragState"
+          @click="handleSelectPageRow(pIdx)"
+          class="group/page relative flex items-center justify-between gap-[6px] px-[7px] py-[7px] rounded-[12px] transition-all cursor-pointer border-[0.5px]"
           :class="[
-            editorStore.selectedWidgetId === widget.id 
-              ? 'bg-neutral-100 border-black shadow-sm' 
-              : (hoveredIndex === index ? 'bg-neutral-50 border-neutral-300' : 'bg-[#fafafa] hover:bg-neutral-50 border-[#ededed] hover:border-neutral-300'),
-            dragOverIndex === index ? 'border-t-2 border-t-black' : ''
+            editorStore.activePageIndex === pIdx
+              ? (isDark
+                  ? 'bg-white/[0.11] border-white/25 shadow-[0_2px_10px_rgba(0,0,0,0.32)]'
+                  : 'bg-black/[0.06] border-black/22 shadow-[0_2px_8px_rgba(0,0,0,0.04)]')
+              : (isDark
+                  ? 'bg-white/[0.03] hover:bg-white/[0.065] border-white/[0.07]'
+                  : 'bg-white/55 hover:bg-white/90 border-black/[0.06]'),
+            pageDropTargetIndex === pIdx && dragKind === 'page' && pageDropPosition === 'before'
+              ? '!border-t-2 !border-t-[#0D72CB]'
+              : '',
+            pageDropTargetIndex === pIdx && dragKind === 'page' && pageDropPosition === 'after'
+              ? '!border-b-2 !border-b-[#0D72CB]'
+              : '',
+            pageDropTargetIndex === pIdx && dragKind === 'widget'
+              ? '!border-[#0D72CB] !bg-[#0D72CB]/10'
+              : ''
           ]"
-          @mouseenter="hoveredIndex = index"
-          @mouseleave="hoveredIndex = null"
-          data-node-id="184:6172"
-          data-name="Media Header"
         >
-          <!-- Left Drag Grip & Content Stack (Figma Node 184:6179) -->
-          <div class="flex items-center gap-[14px] min-w-0 flex-1">
-            <!-- Grip Dots Icon (Figma Node 184:6182) -->
-            <div 
-              class="size-[24px] text-neutral-400 group-hover:text-black flex items-center justify-center shrink-0 cursor-grab active:cursor-grabbing transition-colors" 
-              title="Drag to reorder layer"
+          <!-- Left: Disclosure + Grip + Page Badge + Editable Name -->
+          <div class="flex items-center gap-[5px] min-w-0 flex-1">
+            <!-- Expand / Collapse Disclosure Chevron -->
+            <button
+              type="button"
+              @click.stop="togglePageExpanded(page.id)"
+              class="size-[20px] rounded-[6px] flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+              :class="isDark ? 'text-white/50 hover:text-white hover:bg-white/10' : 'text-black/45 hover:text-black hover:bg-black/[0.06]'"
+              :title="isPageExpanded(page.id) ? 'Collapse layers' : 'Expand layers'"
             >
-              <GripVertical class="size-[18px]" />
-            </div>
+              <ChevronDown v-if="isPageExpanded(page.id)" class="w-[12.5px] h-[12.5px] stroke-[2]" />
+              <ChevronRight v-else class="w-[12.5px] h-[12.5px] stroke-[2]" />
+            </button>
 
-            <!-- Content Title & Subheadline -->
-            <div class="flex flex-col gap-[2px] items-start text-black min-w-0" data-node-id="184:6179" data-name="Content">
-              <p class="font-707 font-medium text-[14px] leading-[18px] truncate w-full" data-node-id="184:6176">
-                {{ isTicketPage ? 'Block' : 'Widget' }} {{ index + 1 }}: {{ getWidgetDisplayName(widget) }}
-              </p>
-              <p class="font-707 font-normal text-[12px] leading-[16px] text-neutral-500 uppercase tracking-wider truncate w-full" data-node-id="184:6177">
-                {{ getWidgetSummary(widget) }}
-              </p>
+            <!-- Drag Handle (Funnel Pages) -->
+            <GripVertical
+              v-if="page.kind !== 'ticket' && page.kind !== 'email' && !editorStore.isReadOnlyViewer"
+              class="w-[11px] h-[11px] shrink-0 opacity-30 group-hover/page:opacity-70 cursor-grab active:cursor-grabbing transition-opacity"
+              :class="isDark ? 'text-white' : 'text-black'"
+            />
+
+            <!-- Page Number / PDF / Email Pill -->
+            <span
+              class="inline-flex items-center justify-center h-[19px] min-w-[24px] px-[5px] rounded-[6px] text-[10px] font-medium shrink-0 tracking-[-0.01em]"
+              :class="page.kind === 'ticket' || page.kind === 'email'
+                ? (editorStore.activePageIndex === pIdx
+                    ? 'bg-[#0D72CB] text-white'
+                    : (isDark ? 'bg-white/[0.10] text-white/75' : 'bg-black/[0.07] text-neutral-600'))
+                : (editorStore.activePageIndex === pIdx
+                    ? (isDark ? 'bg-white text-[#111111]' : 'bg-[#111111] text-white')
+                    : (isDark ? 'bg-white/[0.09] text-white/75' : 'bg-black/[0.065] text-[#404040]'))"
+            >
+              {{ page.kind === 'ticket' ? 'PDF' : page.kind === 'email' ? 'Mail' : `P${pIdx + 1}` }}
+            </span>
+
+            <!-- Page Name (Double-click to rename inline) -->
+            <div class="min-w-0 flex-1 flex items-center gap-[5px]">
+              <input
+                v-if="renamingPageId === page.id"
+                ref="renameInputRef"
+                v-model="renamingValue"
+                @click.stop
+                @keydown.enter.prevent="commitPageRename(pIdx)"
+                @keydown.esc.prevent="cancelPageRename"
+                @blur="commitPageRename(pIdx)"
+                class="w-full h-[20px] px-1 rounded-[5px] text-[12px] font-medium outline-none border-[0.5px]"
+                :class="isDark
+                  ? 'bg-white/10 border-[#0D72CB] text-white'
+                  : 'bg-white border-[#0D72CB] text-[#111111]'"
+              />
+              <template v-else>
+                <p
+                  @dblclick.stop="page.kind !== 'ticket' && page.kind !== 'email' && !editorStore.isReadOnlyViewer && startPageRename(page)"
+                  class="font-sans font-medium text-[12.5px] leading-[16px] truncate"
+                  :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'"
+                  :title="page.kind === 'ticket' ? 'Downloadable Ticket PDF Layout' : page.kind === 'email' ? 'Structured Guest Email Design' : 'Double-click to rename page'"
+                >
+                  {{ getPageLabel(page, pIdx) }}
+                </p>
+                <span
+                  class="text-[9.5px] font-normal shrink-0 opacity-50"
+                  :class="isDark ? 'text-white' : 'text-black'"
+                >
+                  {{ page.kind === 'email' ? contextualEmailVariants.length : page.widget_tree.length }}
+                </span>
+              </template>
             </div>
           </div>
 
-          <!-- Quick Action Buttons (Direct touch actions on iPad/tablet, hover on desktop) -->
-          <div class="flex items-center gap-1 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity shrink-0 ml-2">
-            <!-- Move Up -->
-            <button 
+          <!-- Right: Hover Page Reorder / Insert Before / Duplicate / Delete Actions -->
+          <div
+            v-if="page.kind !== 'ticket' && page.kind !== 'email' && !editorStore.isReadOnlyViewer && renamingPageId !== page.id"
+            class="flex items-center gap-[2px] opacity-0 group-hover/page:opacity-100 transition-opacity shrink-0"
+          >
+            <button
               type="button"
-              :disabled="index === 0"
-              @click.stop="editorStore.moveWidget(index, index - 1)"
-              class="apple-glass-icon-btn size-[26px] flex items-center justify-center rounded-[6px] text-black disabled:opacity-20 disabled:cursor-not-allowed cursor-pointer"
-              title="Move Up"
+              :disabled="pIdx === 0"
+              @click.stop="editorStore.movePage(pIdx, pIdx - 1)"
+              class="editor-drawer-icon-btn !size-[22px] disabled:opacity-25 disabled:cursor-not-allowed"
+              :class="isDark ? 'is-dark' : ''"
+              title="Move Page Up (Earlier)"
             >
-              <ChevronUp class="w-3.5 h-3.5" />
+              <ChevronUp class="w-3 h-3" />
             </button>
+            <button
+              type="button"
+              :disabled="pIdx >= funnelPageCount - 1"
+              @click.stop="editorStore.movePage(pIdx, pIdx + 1)"
+              class="editor-drawer-icon-btn !size-[22px] disabled:opacity-25 disabled:cursor-not-allowed"
+              :class="isDark ? 'is-dark' : ''"
+              title="Move Page Down (Later)"
+            >
+              <ChevronDown class="w-3 h-3" />
+            </button>
+            <button
+              type="button"
+              @click.stop="handleInsertPageBefore(pIdx)"
+              class="editor-drawer-icon-btn !size-[22px]"
+              :class="isDark ? 'is-dark' : ''"
+              :title="`Insert blank page before Page ${pIdx + 1}`"
+            >
+              <Plus class="w-3 h-3" />
+            </button>
+            <button
+              type="button"
+              @click.stop="editorStore.duplicatePage(pIdx)"
+              class="editor-drawer-icon-btn !size-[22px]"
+              :class="isDark ? 'is-dark' : ''"
+              title="Duplicate Page"
+            >
+              <Copy class="w-2.5 h-2.5" />
+            </button>
+            <button
+              v-if="funnelPageCount > 1"
+              type="button"
+              @click.stop="editorStore.removePage(pIdx)"
+              class="editor-drawer-icon-btn !size-[22px] hover:!text-red-500"
+              :class="isDark ? 'is-dark' : ''"
+              title="Delete Page"
+            >
+              <Trash2 class="w-2.5 h-2.5" />
+            </button>
+          </div>
+        </div>
 
-            <!-- Move Down -->
-            <button 
+        <!-- NESTED CHILD WIDGET LAYERS TREE (Adobe Illustrator Style Indented Stack) -->
+        <div
+          v-if="isPageExpanded(page.id)"
+          class="ml-[16px] pl-[9px] mt-[4px] mb-[4px] border-l-[0.5px] flex flex-col gap-[4px]"
+          :class="isDark ? 'border-white/[0.12]' : 'border-black/[0.10]'"
+        >
+          <!-- Email Page Child Stages (Filtered dynamically to this campaign's type) -->
+          <template v-if="page.kind === 'email'">
+            <button
+              v-for="v in contextualEmailVariants"
+              :key="v.key"
               type="button"
-              :disabled="index === editorStore.currentPage.widget_tree.length - 1"
-              @click.stop="editorStore.moveWidget(index, index + 1)"
-              class="apple-glass-icon-btn size-[26px] flex items-center justify-center rounded-[6px] text-black disabled:opacity-20 disabled:cursor-not-allowed cursor-pointer"
-              title="Move Down"
+              @click.stop="handleSelectEmailVariantRow(pIdx, v.key)"
+              class="flex items-center justify-between gap-[7px] px-[8px] py-[6px] rounded-[10px] transition-all cursor-pointer text-left border-[0.5px]"
+              :class="editorStore.activePageIndex === pIdx && resolveEmailDesign(page).activeVariant === v.key
+                ? (isDark
+                    ? 'bg-[#0D72CB]/20 border-[#0D72CB]/55 text-white'
+                    : 'bg-[#0D72CB]/[0.09] border-[#0D72CB]/45 text-[#111111]')
+                : (isDark
+                    ? 'bg-white/[0.025] hover:bg-white/[0.065] border-white/[0.05] text-white/80'
+                    : 'bg-white/45 hover:bg-white/85 border-black/[0.045] text-[#111111]')"
             >
-              <ChevronDown class="w-3.5 h-3.5" />
+              <div class="flex items-center gap-[7px] min-w-0">
+                <Mail class="w-[12px] h-[12px] opacity-65 shrink-0" />
+                <span class="font-sans text-[11.5px] font-medium truncate">{{ v.label }}</span>
+              </div>
+              <span
+                class="text-[9.5px] font-medium px-1.5 py-[1px] rounded-[4px] shrink-0"
+                :class="resolveEmailDesign(page)[v.key]?.enabled !== false
+                  ? 'bg-[#0D72CB]/15 text-[#0D72CB]'
+                  : (isDark ? 'bg-white/[0.06] text-white/40' : 'bg-black/[0.05] text-black/40')"
+              >
+                {{ resolveEmailDesign(page)[v.key]?.enabled !== false ? 'On' : 'Off' }}
+              </span>
             </button>
+          </template>
 
-            <!-- Edit / Adjust -->
-            <button 
-              type="button"
-              @click.stop="handleAdjustLayer(widget)"
-              class="apple-glass-icon-btn size-[26px] flex items-center justify-center rounded-[6px] text-black cursor-pointer"
-              title="Adjust / Setup"
-            >
-              <SlidersHorizontal class="w-3.5 h-3.5" />
-            </button>
+          <!-- Empty Page Child Notice -->
+          <div
+            v-else-if="page.widget_tree.length === 0"
+            @dragover.prevent="handlePageDragOver($event, pIdx)"
+            @drop.prevent="handlePageDrop($event, pIdx)"
+            class="px-[8px] py-[7px] rounded-[9px] text-[11px] border-[0.5px] border-dashed transition-colors"
+            :class="pageDropTargetIndex === pIdx && dragKind === 'widget'
+              ? 'border-[#0D72CB] bg-[#0D72CB]/10 text-[#0D72CB]'
+              : (isDark ? 'border-white/[0.10] text-white/40' : 'border-black/[0.10] text-black/40')"
+          >
+            Empty page — drag a layer here or tap + on the dock
+          </div>
 
-            <!-- Duplicate -->
-            <button 
-              type="button"
-              @click.stop="editorStore.duplicateWidget(widget.id)"
-              class="apple-glass-icon-btn size-[26px] flex items-center justify-center rounded-[6px] text-black cursor-pointer"
-              title="Duplicate"
-            >
-              <Copy class="w-3.5 h-3.5" />
-            </button>
+          <!-- Nested Widget Layer Rows -->
+          <div
+            v-for="(widget, wIdx) in page.widget_tree"
+            :key="widget.id"
+            :draggable="!editorStore.isReadOnlyViewer"
+            @dragstart.stop="handleWidgetDragStart($event, pIdx, wIdx, widget.id)"
+            @dragover.prevent.stop="handleWidgetDragOver($event, pIdx, wIdx)"
+            @dragleave.stop="handleWidgetDragLeave"
+            @drop.prevent.stop="handleWidgetDrop($event, pIdx, wIdx)"
+            @dragend="resetDragState"
+            @click.stop="handleSelectLayer(pIdx, widget)"
+            class="group/layer flex items-center justify-between gap-[7px] px-[7px] py-[6px] rounded-[11px] transition-all cursor-pointer relative border-[0.5px]"
+            :class="[
+              widget.isHidden ? 'opacity-45' : '',
+              editorStore.activePageIndex === pIdx && editorStore.selectedWidgetId === widget.id
+                ? (isDark
+                    ? 'bg-[#0D72CB]/20 border-[#0D72CB]/55 shadow-[0_2px_10px_rgba(13,114,203,0.18)]'
+                    : 'bg-[#0D72CB]/[0.09] border-[#0D72CB]/45 shadow-[0_2px_8px_rgba(13,114,203,0.08)]')
+                : (isDark
+                    ? 'bg-white/[0.025] hover:bg-white/[0.065] border-white/[0.05]'
+                    : 'bg-white/45 hover:bg-white/85 border-black/[0.045]'),
+              widgetDropTarget && widgetDropTarget.pageIndex === pIdx && widgetDropTarget.widgetIndex === wIdx
+                ? '!border-t-2 !border-t-[#0D72CB]'
+                : ''
+            ]"
+            data-node-id="184:6172"
+            data-name="Media Header"
+          >
+            <!-- Left: Compact 28×28 Visual Thumbnail + Name & Summary -->
+            <div class="flex items-center gap-[8px] min-w-0 flex-1">
+              <div
+                class="relative size-[28px] rounded-[8px] shrink-0 overflow-hidden flex items-center justify-center border-[0.5px]"
+                :class="isDark
+                  ? 'bg-[#1a1a1a] border-white/[0.12] text-[#e5e5e5]'
+                  : 'bg-white border-black/[0.09] text-[#262626] shadow-[0_1px_2px_rgba(0,0,0,0.04)]'"
+                title="Drag to reorder or move to another page"
+              >
+                <img
+                  v-if="getLayerThumbUrl(widget)"
+                  :src="sizedUrl(getLayerThumbUrl(widget), 160)"
+                  loading="lazy"
+                  decoding="async"
+                  alt=""
+                  class="size-full object-cover"
+                />
+                <span
+                  v-else-if="widget.type === 'TextBanner'"
+                  class="font-sans text-[11px] font-medium tracking-[-0.03em]"
+                >
+                  Aa
+                </span>
+                <component
+                  v-else
+                  :is="getLayerIcon(widget)"
+                  class="size-[13.5px] stroke-[1.75] opacity-85"
+                />
+              </div>
 
-            <!-- Delete -->
-            <button 
-              type="button"
-              @click.stop="editorStore.removeWidget(widget.id)"
-              class="apple-glass-icon-btn size-[26px] hover:text-red-600 flex items-center justify-center rounded-[6px] text-black cursor-pointer"
-              title="Remove"
-            >
-              <Trash2 class="w-3.5 h-3.5" />
-            </button>
+              <div class="flex flex-col gap-[0.5px] items-start min-w-0 flex-1" data-node-id="184:6179" data-name="Content">
+                <p
+                  class="font-sans font-medium text-[12px] leading-[15px] truncate w-full"
+                  :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'"
+                  data-node-id="184:6176"
+                >
+                  {{ getWidgetDisplayName(widget, page.kind === 'ticket') }}
+                </p>
+                <p
+                  class="font-sans font-normal text-[10px] leading-[13px] truncate w-full"
+                  :class="isDark ? 'text-[#9ca3af]' : 'text-[#737373]'"
+                  data-node-id="184:6177"
+                >
+                  {{ getWidgetSummary(widget) }}
+                </p>
+              </div>
+            </div>
+
+            <!-- Right: Illustrator Eye Visibility Toggle + Hover Layer Actions -->
+            <div v-if="!editorStore.isReadOnlyViewer" class="flex items-center gap-[2px] shrink-0">
+              <button
+                type="button"
+                @click.stop="editorStore.toggleWidgetVisibility(pIdx, widget.id)"
+                class="editor-drawer-icon-btn !size-[22px] transition-opacity"
+                :class="[
+                  isDark ? 'is-dark' : '',
+                  widget.isHidden ? 'opacity-100' : 'opacity-0 group-hover/layer:opacity-100'
+                ]"
+                :title="widget.isHidden ? 'Show layer' : 'Hide layer'"
+              >
+                <EyeOff v-if="widget.isHidden" class="w-3 h-3" />
+                <Eye v-else class="w-3 h-3" />
+              </button>
+
+              <button
+                type="button"
+                @click.stop="editorStore.duplicateWidgetOnPage(pIdx, widget.id)"
+                class="editor-drawer-icon-btn !size-[22px] opacity-0 group-hover/layer:opacity-100 transition-opacity"
+                :class="isDark ? 'is-dark' : ''"
+                title="Duplicate layer"
+              >
+                <Copy class="w-2.5 h-2.5" />
+              </button>
+
+              <button
+                type="button"
+                @click.stop="editorStore.removeWidgetOnPage(pIdx, widget.id)"
+                class="editor-drawer-icon-btn !size-[22px] hover:!text-red-500 opacity-0 group-hover/layer:opacity-100 transition-opacity"
+                :class="isDark ? 'is-dark' : ''"
+                title="Delete layer"
+              >
+                <Trash2 class="w-2.5 h-2.5" />
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -158,14 +425,39 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue';
-import { useEditorStore } from '../../stores/editorStore.ts';
-import { FIGMA_ASSETS } from '../../constants/figmaAssets.ts';
-import type { WidgetItem } from '../../types/editor.ts';
-import { GripVertical, SlidersHorizontal, Copy, Trash2, Layers, ChevronUp, ChevronDown } from 'lucide-vue-next';
+import { ref, computed, watch, nextTick } from 'vue';
+import { useEditorStore, inferPageName } from '../../stores/editorStore.ts';
+import { useThemeStore } from '../../stores/themeStore.ts';
+import { sizedUrl } from '../../services/responsiveImage.ts';
+import type { ActivationPage, WidgetItem } from '../../types/editor.ts';
+import {
+  X,
+  Plus,
+  Copy,
+  Trash2,
+  Eye,
+  EyeOff,
+  GripVertical,
+  ChevronUp,
+  ChevronDown,
+  ChevronRight,
+  Image as ImageIcon,
+  MousePointerClick,
+  ClipboardList,
+  CheckSquare,
+  FileUp,
+  PanelTop,
+  QrCode,
+  Ticket,
+  Mail,
+  TextCursorInput,
+  Clock
+} from 'lucide-vue-next';
 import { ticketFieldMeta } from './ticket/ticketFields.ts';
+import { getContextualEmailVariants, resolveEmailDesign } from '../../utils/emailDesign.ts';
+import type { EmailTemplateVariantKey } from '../../types/editor.ts';
 
-defineProps<{
+const props = defineProps<{
   isOpen: boolean;
 }>();
 
@@ -174,12 +466,290 @@ defineEmits<{
 }>();
 
 const editorStore = useEditorStore();
-const draggedItemIndex = ref<number | null>(null);
-const dragOverIndex = ref<number | null>(null);
-const hoveredIndex = ref<number | null>(null);
-const isTicketPage = computed(() => editorStore.currentPage?.kind === 'ticket');
+const themeStore = useThemeStore();
+const isDark = computed(() => themeStore.isDark);
 
-/** "Guest Name + Guest Type", "QR Code", "Access ID + 2 more" — what a ticket data block shows. */
+const funnelPageCount = computed(
+  () => editorStore.pages.filter(p => p.kind !== 'ticket' && p.kind !== 'email').length
+);
+
+const contextualEmailVariants = computed(() =>
+  getContextualEmailVariants(editorStore.pages, editorStore.campaignGoal)
+);
+
+// Expanded state per pageId (active page automatically stays expanded)
+const expandedPageIds = ref<Set<string>>(new Set());
+
+function ensureActivePageExpanded() {
+  const active = editorStore.pages[editorStore.activePageIndex];
+  if (active && !expandedPageIds.value.has(active.id)) {
+    const next = new Set(expandedPageIds.value);
+    next.add(active.id);
+    expandedPageIds.value = next;
+  }
+}
+
+watch(
+  () => [props.isOpen, editorStore.activePageIndex, editorStore.pages.length],
+  () => {
+    if (props.isOpen) {
+      ensureActivePageExpanded();
+    }
+  },
+  { immediate: true }
+);
+
+function isPageExpanded(pageId: string): boolean {
+  return expandedPageIds.value.has(pageId);
+}
+
+function togglePageExpanded(pageId: string) {
+  const next = new Set(expandedPageIds.value);
+  if (next.has(pageId)) next.delete(pageId);
+  else next.add(pageId);
+  expandedPageIds.value = next;
+}
+
+const allExpanded = computed(() =>
+  editorStore.pages.length > 0 && editorStore.pages.every(p => expandedPageIds.value.has(p.id))
+);
+
+function toggleExpandAll() {
+  if (allExpanded.value) {
+    expandedPageIds.value = new Set();
+  } else {
+    expandedPageIds.value = new Set(editorStore.pages.map(p => p.id));
+  }
+}
+
+// Inline page renaming
+const renamingPageId = ref<string | null>(null);
+const renamingValue = ref('');
+const renameInputRef = ref<HTMLInputElement[] | HTMLInputElement | null>(null);
+
+function startPageRename(page: ActivationPage) {
+  renamingPageId.value = page.id;
+  renamingValue.value = page.page_name || page.title || '';
+  nextTick(() => {
+    const el = Array.isArray(renameInputRef.value) ? renameInputRef.value[0] : renameInputRef.value;
+    el?.focus();
+    el?.select();
+  });
+}
+
+function commitPageRename(pageIndex: number) {
+  if (!renamingPageId.value) return;
+  const trimmed = renamingValue.value.trim();
+  if (trimmed) {
+    editorStore.renamePage(pageIndex, trimmed);
+  }
+  renamingPageId.value = null;
+}
+
+function cancelPageRename() {
+  renamingPageId.value = null;
+}
+
+function getPageLabel(page: ActivationPage, index: number): string {
+  if (page.kind === 'ticket') return 'Ticket (PDF)';
+  if (page.kind === 'email') return 'Guest Email';
+  if (page.page_name && page.page_name !== 'Untitled Page') return page.page_name;
+  return inferPageName(page, index);
+}
+
+function handleAddPageAtEnd() {
+  const created = editorStore.addPage();
+  if (created) {
+    const next = new Set(expandedPageIds.value);
+    next.add(created.id);
+    expandedPageIds.value = next;
+  }
+}
+
+function handleInsertPageBefore(index: number) {
+  const created = editorStore.insertPageAt(index);
+  if (created) {
+    const next = new Set(expandedPageIds.value);
+    next.add(created.id);
+    expandedPageIds.value = next;
+  }
+}
+
+function handleSelectPageRow(pageIndex: number) {
+  editorStore.selectPage(pageIndex);
+  const p = editorStore.pages[pageIndex];
+  if (p) {
+    const next = new Set(expandedPageIds.value);
+    next.add(p.id);
+    expandedPageIds.value = next;
+    if (p.kind === 'email' && !editorStore.isReadOnlyViewer) {
+      editorStore.openEmailSidebar();
+    } else if (p.kind === 'ticket' && !editorStore.isReadOnlyViewer) {
+      editorStore.openTicketSidebar();
+    }
+  }
+}
+
+function handleSelectEmailVariantRow(pageIndex: number, variant: EmailTemplateVariantKey) {
+  editorStore.selectPage(pageIndex);
+  editorStore.setActiveEmailVariant(variant);
+  if (!editorStore.isReadOnlyViewer) {
+    editorStore.openEmailSidebar();
+  }
+}
+
+// Unified Drag-and-Drop State (Supports both Page Reordering AND Intra/Cross-Page Widget Dragging!)
+const dragKind = ref<'page' | 'widget' | null>(null);
+const draggedPageIndex = ref<number | null>(null);
+const pageDropTargetIndex = ref<number | null>(null);
+const pageDropPosition = ref<'before' | 'after'>('before');
+
+const draggedWidget = ref<{ pageIndex: number; widgetIndex: number; widgetId: string } | null>(null);
+const widgetDropTarget = ref<{ pageIndex: number; widgetIndex: number } | null>(null);
+
+function resetDragState() {
+  dragKind.value = null;
+  draggedPageIndex.value = null;
+  pageDropTargetIndex.value = null;
+  draggedWidget.value = null;
+  widgetDropTarget.value = null;
+}
+
+function handlePageDragStart(event: DragEvent, pageIndex: number) {
+  const kind = editorStore.pages[pageIndex]?.kind;
+  if (kind === 'ticket' || kind === 'email') {
+    event.preventDefault();
+    return;
+  }
+  dragKind.value = 'page';
+  draggedPageIndex.value = pageIndex;
+  if (event.dataTransfer) {
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', `page:${pageIndex}`);
+  }
+}
+
+function handlePageDragOver(event: DragEvent, targetPageIndex: number) {
+  const kind = editorStore.pages[targetPageIndex]?.kind;
+  if (dragKind.value === 'page') {
+    if (kind === 'ticket' || kind === 'email') return;
+    pageDropTargetIndex.value = targetPageIndex;
+    const rect = (event.currentTarget as HTMLElement | null)?.getBoundingClientRect();
+    if (rect) {
+      pageDropPosition.value = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after';
+    }
+  } else if (dragKind.value === 'widget') {
+    if (kind === 'email') return;
+    pageDropTargetIndex.value = targetPageIndex;
+    widgetDropTarget.value = null;
+  }
+}
+
+function handlePageDragLeave(targetPageIndex: number) {
+  if (pageDropTargetIndex.value === targetPageIndex) {
+    pageDropTargetIndex.value = null;
+  }
+}
+
+function handlePageDrop(_event: DragEvent, targetPageIndex: number) {
+  const kind = editorStore.pages[targetPageIndex]?.kind;
+  if (dragKind.value === 'page' && draggedPageIndex.value !== null) {
+    if (kind !== 'ticket' && kind !== 'email') {
+      const from = draggedPageIndex.value;
+      let to = pageDropPosition.value === 'after' ? targetPageIndex + 1 : targetPageIndex;
+      if (from < to) to -= 1;
+      if (from !== to) {
+        editorStore.movePage(from, to);
+      }
+    }
+  } else if (dragKind.value === 'widget' && draggedWidget.value) {
+    if (kind === 'email') {
+      resetDragState();
+      return;
+    }
+    const { widgetId, pageIndex } = draggedWidget.value;
+    if (pageIndex !== targetPageIndex) {
+      editorStore.moveWidgetToPage(widgetId, targetPageIndex);
+      const target = editorStore.pages[targetPageIndex];
+      if (target) {
+        const next = new Set(expandedPageIds.value);
+        next.add(target.id);
+        expandedPageIds.value = next;
+      }
+    }
+  }
+  resetDragState();
+}
+
+function handleWidgetDragStart(event: DragEvent, pageIndex: number, widgetIndex: number, widgetId: string) {
+  dragKind.value = 'widget';
+  draggedWidget.value = { pageIndex, widgetIndex, widgetId };
+  if (event.dataTransfer) {
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', `widget:${widgetId}`);
+  }
+}
+
+function handleWidgetDragOver(_event: DragEvent, pageIndex: number, widgetIndex: number) {
+  if (dragKind.value !== 'widget') return;
+  pageDropTargetIndex.value = null;
+  widgetDropTarget.value = { pageIndex, widgetIndex };
+}
+
+function handleWidgetDragLeave() {
+  widgetDropTarget.value = null;
+}
+
+function handleWidgetDrop(_event: DragEvent, targetPageIndex: number, targetWidgetIndex: number) {
+  if (dragKind.value === 'widget' && draggedWidget.value) {
+    const { pageIndex: fromPageIdx, widgetIndex: fromWidgetIdx, widgetId } = draggedWidget.value;
+    if (fromPageIdx === targetPageIndex) {
+      if (fromWidgetIdx !== targetWidgetIndex) {
+        editorStore.moveWidgetOnPage(targetPageIndex, fromWidgetIdx, targetWidgetIndex);
+      }
+    } else {
+      editorStore.moveWidgetToPage(widgetId, targetPageIndex, targetWidgetIndex);
+    }
+  }
+  resetDragState();
+}
+
+function getLayerThumbUrl(widget: WidgetItem): string {
+  if (widget.type === 'HeroDrop' && widget.props?.imageUrl && !widget.props?.isSolidSpace) {
+    return String(widget.props.imageUrl);
+  }
+  return '';
+}
+
+function getLayerIcon(widget: WidgetItem) {
+  switch (widget.type) {
+    case 'HeroDrop':
+      return ImageIcon;
+    case 'ActionButton':
+      return MousePointerClick;
+    case 'RegistrationForm':
+    case 'RaffleForm':
+    case 'RsvpForm':
+      return ClipboardList;
+    case 'MultipleChoice':
+      return CheckSquare;
+    case 'DocumentUpload':
+      return FileUp;
+    case 'ModalOverlay':
+      return PanelTop;
+    case 'GuestEPass':
+    case 'LiveQueuePass':
+      return QrCode;
+    case 'TicketField':
+      return Ticket;
+    case 'CountdownTimer':
+      return Clock;
+    case 'FieldInput':
+    default:
+      return TextCursorInput;
+  }
+}
+
 function ticketFieldsLabel(widget: WidgetItem): string {
   const fields: string[] = Array.isArray(widget.props?.fields) ? widget.props.fields : [];
   const labels = fields.map(f => ticketFieldMeta(f).label);
@@ -193,36 +763,39 @@ function ratioLabel(ratio?: string): string {
   return ratio;
 }
 
-/** File name of an image URL, for telling banners apart. */
 function imageName(url?: string): string {
   if (!url || url.startsWith('data:')) return url ? 'UPLOADING IMAGE' : '';
   const file = url.split('?')[0].split('/').pop() || '';
   return file.replace(/^upload_\d+_/, '').replace(/^inline_/, '');
 }
 
-function getWidgetDisplayName(widget: WidgetItem): string {
+function getWidgetDisplayName(widget: WidgetItem, ticketMode = false): string {
   switch (widget.type) {
     case 'TicketField':
       return ticketFieldsLabel(widget);
     case 'TextBanner':
-      return widget.props.text ? 'Text' : 'Text (empty)';
+      return widget.props.text || widget.props.content ? 'Text' : 'Text (empty)';
     case 'ActionButton':
-      return widget.props?.layoutMode === 'dual' ? 'Dual Action Buttons' : 'Action Button';
+      return widget.props?.layoutMode === 'dual' ? 'Dual Buttons' : 'Action Button';
     case 'MultipleChoice':
       return 'Choice Options';
     case 'RegistrationForm':
       return 'Registration Form';
+    case 'DocumentUpload':
+      return 'Document Upload';
     case 'ModalOverlay':
       return 'Pop Up Modal';
     case 'FieldInput':
       return widget.props.label ? `${widget.props.label} Field` : 'Form Input';
     case 'HeroDrop':
       if (widget.props.ratio === 'Buttons') return 'Button CTA';
-      return isTicketPage.value ? `Banner ${ratioLabel(widget.props.ratio === 'Full screen landing page' || widget.props.ratio === 'Dynamic Fit' ? '16:9' : widget.props.ratio)}` : `Hero Banner ${ratioLabel(widget.props.ratio)}`;
+      return ticketMode
+        ? `Banner ${ratioLabel(widget.props.ratio === 'Full screen landing page' || widget.props.ratio === 'Dynamic Fit' ? '16:9' : widget.props.ratio)}`
+        : `Media Banner · ${ratioLabel(widget.props.ratio)}`;
     case 'RaffleForm':
       return 'Raffle Form';
     case 'RsvpForm':
-      return 'RSVP Activation';
+      return 'RSVP Form';
     case 'CountdownTimer':
       return 'Countdown Timer';
     case 'LookbookCarousel':
@@ -251,41 +824,48 @@ function getWidgetSummary(widget: WidgetItem): string {
       return kind + align;
     }
     case 'GuestEPass':
-      return widget.props.heading ? widget.props.heading.replace(/\n/g, ' ') : 'GUEST E-PASS SUMMARY';
+      return widget.props.heading ? widget.props.heading.replace(/\n/g, ' ') : 'Guest E-Pass summary';
     case 'LiveQueuePass':
-      return widget.props.heading ? widget.props.heading.replace(/\n/g, ' ') : 'LIVE QUEUE PASS';
+      return widget.props.heading ? widget.props.heading.replace(/\n/g, ' ') : 'Live Queue Pass';
     case 'TextBanner':
-      return widget.props.text ? String(widget.props.text).replace(/\n/g, ' ') : 'NO TEXT YET';
+      return widget.props.text || widget.props.content
+        ? String(widget.props.text || widget.props.content).replace(/\n/g, ' ')
+        : 'No text yet';
     case 'ActionButton':
       return widget.props?.layoutMode === 'dual'
-        ? `${widget.props?.label || 'AGREE'} · ${widget.props?.secondaryLabel || 'DISAGREE'}`
-        : (widget.props?.label || 'BUTTON CTA');
+        ? `${widget.props?.label || 'Agree'} · ${widget.props?.secondaryLabel || 'Disagree'}`
+        : (widget.props?.label || 'Button CTA');
     case 'MultipleChoice':
-      return widget.props.title || widget.props.subtitle || 'MULTIPLE CHOICE OPTIONS';
+      return widget.props.title || widget.props.subtitle || 'Multiple choice options';
     case 'RegistrationForm':
-      return widget.props.title || widget.props.subtitle || 'REGISTRATION FORM';
+      return widget.props.title || widget.props.subtitle || 'Registration form';
+    case 'DocumentUpload':
+      return widget.props.label || widget.props.title || 'File upload field';
     case 'ModalOverlay':
-      return widget.props.title || 'POP UP MODAL OVERLAY';
+      return widget.props.title || 'Pop up modal overlay';
     case 'FieldInput':
-      return widget.props.placeholder || widget.props.label || 'INPUT FIELD';
+      return widget.props.placeholder || widget.props.label || 'Input field';
     case 'HeroDrop':
       if (widget.props.ratio === 'Buttons') {
-        return widget.props.buttonText || widget.props.ctaLabel || 'ACTION CTA';
+        return widget.props.buttonText || widget.props.ctaLabel || 'Action CTA';
       }
       return widget.props.headline || widget.props.title
-        || (widget.props.isSolidSpace || !widget.props.imageUrl ? 'NO IMAGE YET' : imageName(widget.props.imageUrl).toUpperCase());
+        || (widget.props.isSolidSpace || !widget.props.imageUrl ? 'No image yet' : imageName(widget.props.imageUrl));
     case 'RaffleForm':
-      return widget.props.heading || widget.props.title || 'REGISTRATION FORM';
+      return widget.props.heading || widget.props.title || 'Registration form';
     case 'RsvpForm':
-      return widget.props.heading || 'TENNIS COURT RSVP & SIZING';
+      return widget.props.heading || 'RSVP & Sizing';
     case 'CountdownTimer':
-      return widget.props.targetDate ? `DROP DATE: ${widget.props.targetDate}` : 'COUNTDOWN TIMER ACTIVE';
+      return widget.props.targetDate ? `Drop date: ${widget.props.targetDate}` : 'Countdown timer';
     default:
-      return widget.props.headline || widget.props.title || widget.props.label || 'CAMPAIGN BLOCK';
+      return widget.props.headline || widget.props.title || widget.props.label || 'Campaign block';
   }
 }
 
-function handleSelectLayer(widget: WidgetItem) {
+function openInspectorFor(pageIndex: number, widget: WidgetItem) {
+  if (editorStore.activePageIndex !== pageIndex) {
+    editorStore.selectPage(pageIndex);
+  }
   editorStore.selectWidget(widget.id);
   if (widget.type === 'HeroDrop') {
     editorStore.openMediaSidebar(widget.props.ratio || 'Full screen landing page');
@@ -297,6 +877,8 @@ function handleSelectLayer(widget: WidgetItem) {
     editorStore.openChoiceSidebar();
   } else if (widget.type === 'RegistrationForm') {
     editorStore.openFormSidebar();
+  } else if (widget.type === 'DocumentUpload') {
+    editorStore.openDocumentSidebar();
   } else if (widget.type === 'ModalOverlay') {
     editorStore.openModalSidebar();
   } else if (widget.type === 'GuestEPass' || widget.type === 'LiveQueuePass') {
@@ -306,48 +888,7 @@ function handleSelectLayer(widget: WidgetItem) {
   }
 }
 
-function handleAdjustLayer(widget: WidgetItem) {
-  editorStore.selectWidget(widget.id);
-  if (widget.type === 'HeroDrop') {
-    editorStore.openMediaSidebar(widget.props.ratio || 'Full screen landing page');
-  } else if (widget.type === 'TextBanner') {
-    editorStore.openTextSidebar();
-  } else if (widget.type === 'ActionButton') {
-    editorStore.openButtonSidebar();
-  } else if (widget.type === 'MultipleChoice') {
-    editorStore.openChoiceSidebar();
-  } else if (widget.type === 'RegistrationForm') {
-    editorStore.openFormSidebar();
-  } else if (widget.type === 'ModalOverlay') {
-    editorStore.openModalSidebar();
-  } else if (widget.type === 'GuestEPass' || widget.type === 'LiveQueuePass') {
-    editorStore.openEPassSidebar();
-  } else if (widget.type === 'TicketField') {
-    editorStore.openTicketSidebar();
-  }
-}
-
-function handleDragStart(event: DragEvent, index: number) {
-  draggedItemIndex.value = index;
-  if (event.dataTransfer) {
-    event.dataTransfer.effectAllowed = 'move';
-    event.dataTransfer.setData('text/plain', index.toString());
-  }
-}
-
-function handleDragOver(_event: DragEvent, index: number) {
-  dragOverIndex.value = index;
-}
-
-function handleDragLeave() {
-  dragOverIndex.value = null;
-}
-
-function handleDrop(_event: DragEvent, targetIndex: number) {
-  if (draggedItemIndex.value !== null && draggedItemIndex.value !== targetIndex) {
-    editorStore.moveWidget(draggedItemIndex.value, targetIndex);
-  }
-  draggedItemIndex.value = null;
-  dragOverIndex.value = null;
+function handleSelectLayer(pageIndex: number, widget: WidgetItem) {
+  openInspectorFor(pageIndex, widget);
 }
 </script>

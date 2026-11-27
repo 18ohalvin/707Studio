@@ -3,50 +3,32 @@
     v-if="isOpen"
     @click.stop
     @wheel.stop
-    class="max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:translate-y-0 max-sm:w-full max-sm:max-w-none max-sm:min-h-0 max-sm:max-h-[82vh] max-sm:rounded-b-none max-sm:rounded-t-[20px] max-sm:border-x-0 max-sm:border-b-0 max-sm:shadow-[0_-16px_40px_rgba(0,0,0,0.18)] sm:absolute sm:right-[24px] sm:top-1/2 sm:-translate-y-1/2 sm:w-[464px] sm:min-h-[460px] h-auto max-h-[calc(100vh-140px)] backdrop-blur-2xl bg-[rgba(255,255,255,0.95)] border border-black/8 content-stretch flex flex-col items-start overflow-y-auto pb-[32px] sm:rounded-[12px] shadow-[0px_20px_50px_0px_rgba(0,0,0,0.12),0_1px_3px_rgba(0,0,0,0.05)] z-40 select-none transition-all sm:animate-apple-slide-right-center max-sm:animate-apple-slide-up no-scrollbar"
+    class="editor-sidedrawer editor-sidedrawer-right editor-inspector-rail max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:w-full max-sm:max-h-[82vh] max-sm:rounded-b-none max-sm:rounded-t-[24px] max-sm:shadow-[0_-16px_40px_rgba(0,0,0,0.22)] max-sm:z-[55] max-sm:animate-apple-slide-up flex flex-col overflow-hidden select-none"
     data-node-id="113:3887"
   >
     <!-- Mobile Sheet Drag Handle Pill -->
-    <div class="sm:hidden w-10 h-1 bg-black/20 rounded-full mx-auto my-2.5 shrink-0 self-center" />
-    <!-- Header -->
-    <div class="content-stretch flex flex-col items-start p-[24px] pb-[16px] shrink-0 w-full border-b border-[#f0f0f0]">
-      <div class="content-stretch flex items-center justify-between shrink-0 w-full">
-        <div class="flex items-center gap-2">
-          <p class="font-707 font-medium text-[16px] leading-[22px] text-black whitespace-nowrap">
-            Media
-          </p>
-        </div>
-        <button 
-          @click="$emit('close')"
-          class="apple-glass-icon-btn size-7 flex items-center justify-center rounded-full cursor-pointer hover:bg-neutral-200/60 transition-colors"
-          title="Close"
-        >
-          <img :src="FIGMA_ASSETS.closeIcon" class="w-3.5 h-3.5" alt="Close" />
-        </button>
-      </div>
+    <div class="sm:hidden w-10 h-1 bg-black/20 rounded-full mx-auto mt-2.5 mb-1 shrink-0 self-center" />
+
+    <!-- Compact Pixelmator Single-Row Header -->
+    <div class="flex items-center justify-between gap-2 px-[16px] pt-[14px] pb-[11px] shrink-0 w-full border-b-[0.5px] border-[#f0f0f0]">
+      <p class="font-sans font-medium text-[14px] leading-[18px] tracking-[-0.012em] text-black whitespace-nowrap">
+        Media &amp; Banner
+      </p>
+      <button
+        type="button"
+        @click="$emit('close')"
+        class="editor-drawer-close apple-press"
+        title="Close"
+        aria-label="Close"
+      >
+        <X class="w-[13.5px] h-[13.5px] stroke-[2]" />
+      </button>
     </div>
 
-    <!-- Segmented 3-Tab Control Bar (Sticky) -->
-    <div class="px-[20px] pt-[12px] pb-[12px] w-full border-b border-[#f0f0f0] bg-white/70 backdrop-blur-md shrink-0 sticky top-0 z-20">
-      <div class="flex items-center p-1 bg-[#ececec]/60 rounded-[10px] w-full gap-1 border-[0.5px] border-black/10">
-        <button
-          v-for="t in tabs"
-          :key="t.id"
-          type="button"
-          @click="activeTab = t.id"
-          :class="activeTab === t.id 
-            ? 'bg-white text-black shadow-xs font-medium' 
-            : 'text-neutral-500 hover:text-black font-normal'"
-          class="flex-1 h-[30px] rounded-[7px] text-[12px] font-707 flex items-center justify-center gap-1.5 transition-all cursor-pointer select-none"
-        >
-          <component :is="t.icon" class="size-3.5" />
-          <span>{{ t.label }}</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- TAB 1: MEDIA & BRAND -->
-    <div v-show="activeTab === 'media'" class="w-full flex flex-col">
+    <!-- Single Scrollable Apple Disclosure Body (Zero Tabs) -->
+    <div class="flex-1 overflow-y-auto w-full pb-[24px] no-scrollbar flex flex-col">
+      <!-- 1. Media & Brand Logo (Open by default) -->
+      <InspectorSection title="Media & Brand Logo" :default-open="true">
       <!-- Upload or Drag Media Section -->
       <div class="content-stretch flex flex-col items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
         <input 
@@ -87,14 +69,14 @@
 
           <!-- Default upload placeholder -->
           <template v-else>
-            <div class="size-[64px] flex items-center justify-center pointer-events-none">
-              <img :src="FIGMA_ASSETS.mediaPicker" class="size-full object-contain" alt="Media Picker" />
+            <div class="size-[52px] flex items-center justify-center pointer-events-none text-black opacity-55">
+              <Images class="size-[36px] stroke-[1.35]" />
             </div>
             <p class="font-707 font-normal text-[12px] text-black text-center">
               <button 
                 type="button" 
                 @click.stop="openMediaGallery"
-                class="font-medium underline hover:text-neutral-700 cursor-pointer"
+                class="font-medium underline hover:opacity-75 cursor-pointer"
               >
                 Select From Media Gallery
               </button>
@@ -126,10 +108,10 @@
           <button
             type="button"
             @click="editorStore.openCropStudio"
-            class="w-full flex items-center justify-center gap-2 h-[38px] rounded-[8px] bg-black text-white hover:bg-neutral-800 transition-colors shadow-sm font-707 text-[12px] font-medium cursor-pointer"
+            class="apple-glass-btn-dark w-full flex items-center justify-center gap-2 h-[38px] rounded-full transition-all font-707 text-[12px] font-medium cursor-pointer"
             title="Crop image"
           >
-            <Crop class="size-3.5 text-white" />
+            <Crop class="size-3.5" />
             <span>Crop</span>
           </button>
           <button
@@ -144,22 +126,22 @@
       </div>
 
       <!-- Set Media Fits -->
-      <div class="content-stretch flex items-center justify-between p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0] relative">
+      <div class="content-stretch flex flex-col gap-[8px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0] relative">
         <div class="flex items-center gap-1.5">
           <p class="font-707 font-medium text-[13px] leading-[18px] text-black whitespace-nowrap">
             Media Fit
           </p>
           <InfoHint text="Cover fills the banner box cleanly; Contain keeps the whole image visible." />
         </div>
-        <div class="relative" ref="mediaFitBtnRef">
+        <div class="relative w-full" ref="mediaFitBtnRef">
           <button
             type="button"
             @click="isMediaFitDropdownOpen = !isMediaFitDropdownOpen"
-            class="apple-glass-btn flex h-[38px] items-center justify-between px-[14px] py-[6px] rounded-[8px] w-[240px] cursor-pointer text-left"
+            class="apple-glass-btn flex h-[38px] items-center justify-between px-[14px] py-[6px] rounded-[8px] w-full cursor-pointer text-left"
           >
-            <span class="font-707 text-[13px] text-black">{{ selectedMediaFit }}</span>
+            <span class="font-707 text-[13px] text-black truncate">{{ selectedMediaFit }}</span>
             <ChevronDown 
-              class="size-[15px] text-black transition-transform duration-200" 
+              class="size-[15px] text-black transition-transform duration-200 shrink-0 ml-2" 
               :class="isMediaFitDropdownOpen ? 'rotate-180' : ''"
             />
           </button>
@@ -170,18 +152,18 @@
               v-if="isMediaFitDropdownOpen" 
               ref="mediaFitMenuRef"
               :style="mediaFitPopoverStyle"
-              class="bg-white/95 backdrop-blur-xl border border-black/10 rounded-[8px] shadow-[0px_8px_30px_rgba(0,0,0,0.15)] py-1 z-50 flex flex-col overflow-y-auto animate-in fade-in duration-150 select-none"
+              class="editor-glass-popover rounded-[12px] py-1 z-50 flex flex-col overflow-y-auto animate-in fade-in duration-150 select-none"
             >
               <button
                 v-for="fit in mediaFitOptions"
                 :key="fit"
                 type="button"
                 @click="selectMediaFit(fit)"
-                class="flex items-center justify-between px-[14px] py-[8px] text-left hover:bg-black/5 transition-colors cursor-pointer"
-                :class="selectedMediaFit === fit ? 'font-medium text-black bg-black/5' : 'text-neutral-700'"
+                class="flex items-center justify-between px-[14px] py-[8px] text-left hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                :class="selectedMediaFit === fit ? 'font-medium bg-black/5 dark:bg-white/10' : 'opacity-80'"
               >
-                <span class="font-707 text-[13px]">{{ fit }}</span>
-                <Check v-if="selectedMediaFit === fit" class="size-[15px] text-black" />
+                <span class="font-sans text-[12.5px]">{{ fit }}</span>
+                <Check v-if="selectedMediaFit === fit" class="size-[14px] shrink-0" />
               </button>
             </div>
           </Teleport>
@@ -204,24 +186,23 @@
             </p>
           </div>
 
-          <!-- Apple Style Toggle Switch -->
+          <!-- Apple Liquid Glass Toggle Switch -->
           <button
             type="button"
             role="switch"
             :disabled="!isTopPosition"
             :aria-checked="isTopPosition && isBrandLogoEnabled"
             @click="toggleBrandLogo"
-            class="relative inline-flex h-[22px] w-[40px] shrink-0 rounded-full p-[2px] transition-colors duration-200 ease-in-out focus:outline-none"
+            class="apple-glass-switch h-[22px] w-[40px] focus:outline-none"
             :class="[
-              !isTopPosition 
-                ? 'opacity-40 cursor-not-allowed bg-[#e5e5ea]' 
-                : ((isBrandLogoEnabled) ? 'bg-black cursor-pointer' : 'bg-[#e5e5ea] cursor-pointer')
+              !isTopPosition ? 'opacity-40 !cursor-not-allowed' : '',
+              (isTopPosition && isBrandLogoEnabled) ? 'is-on' : ''
             ]"
             :title="isTopPosition ? 'Toggle Brand Logo' : 'Brand logo is only available when banner is positioned at the top of the canvas'"
           >
             <span
               aria-hidden="true"
-              class="pointer-events-none inline-block h-[18px] w-[18px] transform rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.2)] ring-0 transition duration-200 ease-in-out"
+              class="apple-glass-switch-thumb h-[17px] w-[17px]"
               :class="(isTopPosition && isBrandLogoEnabled) ? 'translate-x-[18px]' : 'translate-x-0'"
             />
           </button>
@@ -329,13 +310,11 @@
                   </button>
                 </div>
               </div>
-              <input
-                type="range"
+              <StudioRangeSlider
+                v-model="brandLogoHeight"
                 :min="LOGO_HEIGHT.min"
                 :max="LOGO_HEIGHT.max"
-                step="1"
-                v-model.number="brandLogoHeight"
-                class="w-full cursor-pointer"
+                :step="1"
                 aria-label="Logo height"
               />
               <div class="flex justify-between text-[10px] font-707 text-neutral-400 tabular-nums">
@@ -372,13 +351,11 @@
                   </button>
                 </div>
               </div>
-              <input
-                type="range"
+              <StudioRangeSlider
+                v-model="brandLogoVerticalPosition"
                 :min="LOGO_VERTICAL_POSITION.min"
                 :max="LOGO_VERTICAL_POSITION.max"
-                step="1"
-                v-model.number="brandLogoVerticalPosition"
-                class="w-full cursor-pointer"
+                :step="1"
                 aria-label="Logo vertical position"
               />
               <div class="flex justify-between text-[10px] font-707 text-neutral-400 tabular-nums">
@@ -407,10 +384,10 @@
           </div>
         </Transition>
       </div>
-    </div>
+      </InspectorSection>
 
-    <!-- TAB 2: TEXT & SCRIM -->
-    <div v-show="activeTab === 'style'" class="w-full flex flex-col">
+      <!-- 2. Text & Overlay Scrim -->
+      <InspectorSection title="Text & Overlay" :summary="isBannerTextEnabled ? 'On' : 'Off'">
       <!-- Add Banner Text Section with Apple Style Toggle Switch -->
       <div class="content-stretch flex flex-col gap-[14px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
         <div class="flex items-center justify-between w-full">
@@ -418,19 +395,19 @@
             Add Banner Text
           </p>
 
-          <!-- Apple Style Toggle Switch -->
+          <!-- Apple Liquid Glass Toggle Switch -->
           <button
             type="button"
             role="switch"
             :aria-checked="isBannerTextEnabled"
             @click="toggleBannerText"
-            class="relative inline-flex h-[22px] w-[40px] shrink-0 cursor-pointer rounded-full p-[2px] transition-colors duration-200 ease-in-out focus:outline-none"
-            :class="isBannerTextEnabled ? 'bg-black' : 'bg-[#e5e5ea]'"
+            class="apple-glass-switch h-[22px] w-[40px] focus:outline-none"
+            :class="{ 'is-on': isBannerTextEnabled }"
             title="Toggle Banner Text Presets"
           >
             <span
               aria-hidden="true"
-              class="pointer-events-none inline-block h-[18px] w-[18px] transform rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.2)] ring-0 transition duration-200 ease-in-out"
+              class="apple-glass-switch-thumb h-[17px] w-[17px]"
               :class="isBannerTextEnabled ? 'translate-x-[18px]' : 'translate-x-0'"
             />
           </button>
@@ -608,16 +585,16 @@
             :aria-checked="isOverlayEnabled && textPosition !== 'center'"
             :disabled="textPosition === 'center'"
             @click="toggleOverlay"
-            class="relative inline-flex h-[22px] w-[40px] shrink-0 rounded-full p-[2px] transition-all duration-200 ease-in-out focus:outline-none"
+            class="apple-glass-switch h-[22px] w-[40px] focus:outline-none"
             :class="[
-              textPosition === 'center' ? 'opacity-40 cursor-not-allowed bg-[#e5e5ea]' : 
-              (isOverlayEnabled ? 'bg-black cursor-pointer' : 'bg-[#e5e5ea] cursor-pointer')
+              textPosition === 'center' ? 'opacity-40 !cursor-not-allowed' : '',
+              (isOverlayEnabled && textPosition !== 'center') ? 'is-on' : ''
             ]"
             :title="textPosition === 'center' ? 'Image Overlay is disabled when Center text position is active' : 'Toggle Image Overlay'"
           >
             <span
               aria-hidden="true"
-              class="pointer-events-none inline-block h-[18px] w-[18px] transform rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.2)] ring-0 transition duration-200 ease-in-out"
+              class="apple-glass-switch-thumb h-[17px] w-[17px]"
               :class="(isOverlayEnabled && textPosition !== 'center') ? 'translate-x-[18px]' : 'translate-x-0'"
             />
           </button>
@@ -638,22 +615,21 @@
               <span class="font-707 text-[12px] font-medium text-black bg-neutral-100 px-2 py-0.5 rounded-[4px]">{{ overlayOpacity }}%</span>
             </div>
             <div class="flex items-center w-full">
-              <input 
-                type="range"
-                min="0"
-                max="100"
-                step="1"
-                v-model.number="overlayOpacity"
-                class="w-full cursor-pointer"
+              <StudioRangeSlider
+                v-model="overlayOpacity"
+                :min="0"
+                :max="100"
+                :step="1"
+                aria-label="Overlay opacity"
               />
             </div>
           </div>
         </Transition>
       </div>
-    </div>
+      </InspectorSection>
 
-    <!-- TAB 3: ACTION CTA -->
-    <div v-show="activeTab === 'cta'" class="w-full flex flex-col">
+      <!-- 3. Action Button CTA -->
+      <InspectorSection title="Action Button" :summary="isCtaEnabled ? 'On' : 'Off'">
       <div
         class="content-stretch flex flex-col gap-[12px] items-start p-[24px] shrink-0 w-full"
         :class="isCtaEnabled ? 'pb-[18px] border-b border-[#f0f0f0]' : ''"
@@ -667,19 +643,19 @@
             <InfoHint text="Enable one button or dual buttons (e.g. Yes / No) directly on or pinned under this banner." />
           </div>
 
-          <!-- Modern Elegant Apple Style Toggle Switch -->
+          <!-- Apple Liquid Glass Toggle Switch -->
           <button
             type="button"
             role="switch"
             :aria-checked="isCtaEnabled"
             @click="toggleCta"
-            class="relative inline-flex h-[22px] w-[40px] shrink-0 cursor-pointer rounded-full p-[2px] transition-colors duration-200 ease-in-out focus:outline-none"
-            :class="isCtaEnabled ? 'bg-black' : 'bg-[#e5e5ea]'"
+            class="apple-glass-switch h-[22px] w-[40px] focus:outline-none"
+            :class="{ 'is-on': isCtaEnabled }"
             title="Toggle CTA Button"
           >
             <span
               aria-hidden="true"
-              class="pointer-events-none inline-block h-[18px] w-[18px] transform rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.2)] ring-0 transition duration-200 ease-in-out"
+              class="apple-glass-switch-thumb h-[17px] w-[17px]"
               :class="isCtaEnabled ? 'translate-x-[18px]' : 'translate-x-0'"
             />
           </button>
@@ -696,9 +672,10 @@
         leave-to-class="transform opacity-0 -translate-y-2"
       >
         <div v-if="isCtaEnabled && targetWidget" class="w-full flex flex-col">
-          <CtaButtonConfigSections :widget="targetWidget" section="all" control-width-class="w-[210px]" />
+          <CtaButtonConfigSections :widget="targetWidget" section="all" control-width-class="w-full" />
         </div>
       </Transition>
+      </InspectorSection>
     </div>
   </aside>
 </template>
@@ -706,14 +683,15 @@
 <script setup lang="ts">
 import { LOGO_HEIGHT, clampLogoHeight, LOGO_VERTICAL_POSITION, clampLogoVerticalPosition } from './logoSize.ts';
 import { sizedUrl } from '../../services/responsiveImage.ts';
+import StudioRangeSlider from '../common/StudioRangeSlider.vue';
 import { ref, computed, watch, nextTick } from 'vue';
 import { useEditorStore } from '../../stores/editorStore.ts';
-import { FIGMA_ASSETS } from '../../constants/figmaAssets.ts';
-import { AlignLeft, AlignCenter, AlignRight, ChevronDown, Check, Trash2, Plus, Crop, Image as ImageIcon, Type, MousePointerClick } from 'lucide-vue-next';
+import { X, AlignLeft, AlignCenter, AlignRight, ChevronDown, Check, Trash2, Plus, Crop, Images } from 'lucide-vue-next';
 import { uploadMediaDirectly } from '../../services/mediaService.ts';
 import { useModalPopover } from '../common/modalPopover.ts';
 import InfoHint from '../common/InfoHint.vue';
 import CtaButtonConfigSections from './CtaButtonConfigSections.vue';
+import InspectorSection from './InspectorSection.vue';
 import type { WidgetItem } from '../../types/editor.ts';
 
 const props = defineProps<{
@@ -723,15 +701,6 @@ const props = defineProps<{
 defineEmits<{
   (e: 'close'): void;
 }>();
-
-// 3-Tab Segment Navigation
-type TabType = 'media' | 'style' | 'cta';
-const activeTab = ref<TabType>('media');
-const tabs = [
-  { id: 'media' as const, label: 'Media', icon: ImageIcon },
-  { id: 'style' as const, label: 'Text', icon: Type },
-  { id: 'cta' as const, label: 'Button', icon: MousePointerClick }
-];
 
 const editorStore = useEditorStore();
 

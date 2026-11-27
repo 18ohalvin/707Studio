@@ -130,10 +130,10 @@ function parsePageIds(req: Request): string[] {
  * campaigns its account can access. null = no restriction (superadmin asking
  * for everything). An empty array means nothing is visible.
  */
-async function scopedPageIds(req: Request, res: Response, strict: boolean): Promise<string[] | null> {
+async function scopedPageIds(req: Request, res: Response, strict: boolean, write = false): Promise<string[] | null> {
   const requested = parsePageIds(req);
   if (req.query.page_id) requested.push(String(req.query.page_id));
-  const allowed = await accessiblePageIds(getClaims(res), { strict });
+  const allowed = await accessiblePageIds(getClaims(res), { strict, write });
   if (!allowed) return requested.length ? requested : null;
   return requested.length ? requested.filter(id => allowed.has(id)) : [...allowed];
 }
@@ -551,7 +551,7 @@ submissionsRouter.put('/:id/send-ticket', requireAuth, express.raw({ type: 'appl
   if (!store) return;
   if (store !== 'db') return res.status(409).json({ success: false, error: 'Sending tickets needs the database.' });
 
-  const scope = await scopedPageIds(req, res, true);
+  const scope = await scopedPageIds(req, res, true, true);
   const found = await pool.query('SELECT * FROM submissions WHERE id = $1', [id]);
   const row = found.rows[0];
   if (!row || !inScope(scope, row.page_id)) return res.status(404).json({ success: false, error: 'Submission not found.' });
@@ -1048,7 +1048,7 @@ submissionsRouter.get('/', requireAuth, route('load the guest list', async (req,
   const { brand_slug } = req.query;
   const store = await storeFor(res);
   if (!store) return;
-  const scope = await scopedPageIds(req, res, store === 'db');
+  const scope = await scopedPageIds(req, res, store === 'db', false);
   if (scope && scope.length === 0) return res.json({ success: true, data: [] });
 
   if (store === 'db') {
@@ -1106,7 +1106,7 @@ submissionsRouter.post('/bulk-status', requireAuth, route('update these guests',
   }
   const store = await storeFor(res);
   if (!store) return;
-  const scope = await scopedPageIds(req, res, store === 'db');
+  const scope = await scopedPageIds(req, res, store === 'db', true);
 
   if (store === 'db') {
     // Who was waiting or pending before this change, so we can notify the ones who just got
@@ -1161,7 +1161,7 @@ submissionsRouter.post('/bulk-delete', requireAuth, route('delete these guests',
   }
   const store = await storeFor(res);
   if (!store) return;
-  const scope = await scopedPageIds(req, res, store === 'db');
+  const scope = await scopedPageIds(req, res, store === 'db', true);
 
   if (store === 'db') {
     const result = scope
@@ -1205,7 +1205,7 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
   const codeKey = code.toLowerCase();
   const store = await storeFor(res);
   if (!store) return;
-  const scope = await scopedPageIds(req, res, store === 'db');
+  const scope = await scopedPageIds(req, res, store === 'db', false);
   if (scope && scope.length === 0) {
     return res.json({ success: false, result: 'invalid', error: 'No pass matches this Access ID.' });
   }
@@ -1657,7 +1657,7 @@ submissionsRouter.patch('/:id', requireAuth, route('update this guest', async (r
   }
   const store = await storeFor(res);
   if (!store) return;
-  const scope = await scopedPageIds(req, res, store === 'db');
+  const scope = await scopedPageIds(req, res, store === 'db', true);
 
   if (store === 'db') {
     const sets: string[] = [];
@@ -1735,7 +1735,7 @@ submissionsRouter.delete('/:id', requireAuth, route('remove this guest', async (
   const { id } = req.params;
   const store = await storeFor(res);
   if (!store) return;
-  const scope = await scopedPageIds(req, res, store === 'db');
+  const scope = await scopedPageIds(req, res, store === 'db', true);
 
   if (store === 'db') {
     const result = scope

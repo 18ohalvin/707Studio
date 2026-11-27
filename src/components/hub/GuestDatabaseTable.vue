@@ -1,340 +1,338 @@
 <template>
-  <div class="flex flex-col gap-4 w-full font-sans font-light tracking-normal" @keydown.esc="handleEscape">
-    <!-- Calm Tranquil Toolbar -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 w-full select-none">
-      <!-- Left: Minimalist Search & Quiet Segmented View Tabs -->
-      <div class="flex flex-col sm:flex-row sm:items-center gap-3 flex-1 min-w-0">
-        <!-- Minimalist Search -->
-        <div class="relative w-full sm:max-w-[300px]">
-          <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-neutral-400" />
-          <input
-            id="guest-search-input"
-            ref="searchRef"
-            v-model="search"
-            type="text"
-            placeholder="Search guest, pass ID, phone…"
-            class="w-full h-[36px] pl-9 pr-8 rounded-[8px] border text-[12.5px] font-sans font-light outline-none transition-all"
-            :class="isDark 
-              ? 'bg-white/5 hover:bg-white/10 focus:bg-[#1a1a1a] border-white/10 focus:border-white/30 text-white placeholder:text-neutral-500' 
-              : 'bg-neutral-100/80 hover:bg-neutral-100 focus:bg-white border-transparent focus:border-black/20 text-black placeholder:text-neutral-400'"
-          />
-          <kbd v-if="!search" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-mono text-neutral-400">⌘K</kbd>
-          <button v-else type="button" @click="search = ''" class="absolute right-2 top-1/2 -translate-y-1/2 size-5 rounded-full flex items-center justify-center cursor-pointer transition-colors" :class="isDark ? 'hover:bg-white/10 text-neutral-400 hover:text-white' : 'hover:bg-black/10 text-neutral-500'">
-            <X class="w-3 h-3" />
-          </button>
-        </div>
+  <div class="flex flex-col gap-3 w-full font-sans font-normal tracking-normal" @keydown.esc="handleEscape">
+    <!-- Unified Studio v2.5 Guest Ledger Card (Single-Row Liquid Glass Toolbar + Integrated Table) -->
+    <div
+      ref="tableContainerRef"
+      class="studio-glass-card w-full overflow-hidden"
+      :class="isDark ? 'is-dark text-white' : 'text-[#111111]'"
+    >
+      <!-- Single Consolidated Studio v2.5 Toolbar -->
+      <div
+        class="flex flex-wrap items-center justify-between gap-2.5 px-4 py-3 border-b-[0.5px] select-none"
+        :class="isDark ? 'border-white/[0.08]' : 'border-black/[0.07]'"
+      >
+        <!-- Left: Pill Search + Pill Segmented Status Filter + Compact Dynamic Facets -->
+        <div class="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+          <!-- Pill Search (Exact AllProjectsModal Token) -->
+          <div class="relative w-full sm:w-[248px]">
+            <Search class="absolute left-3.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 opacity-45 pointer-events-none" />
+            <input
+              id="guest-search-input"
+              ref="searchRef"
+              v-model="search"
+              type="text"
+              placeholder="Search guest, pass ID, phone…"
+              class="studio-search-pill w-full h-[34px] pl-9 pr-8 text-[12.5px] font-sans font-normal outline-none"
+              :class="isDark ? 'is-dark' : ''"
+            />
+            <button
+              v-if="search"
+              type="button"
+              @click="search = ''"
+              class="absolute right-2 top-1/2 -translate-y-1/2 size-5 rounded-full flex items-center justify-center cursor-pointer transition-colors"
+              :class="isDark ? 'hover:bg-white/10 text-white/50 hover:text-white' : 'hover:bg-black/10 text-neutral-500'"
+            >
+              <X class="w-3 h-3" />
+            </button>
+          </div>
 
-        <!-- 3 Calm Segmented Tabs (No heavy boxes) -->
-        <div class="flex items-center gap-1 text-[12px] font-sans overflow-x-auto no-scrollbar py-0.5">
-          <button
-            v-for="t in primaryTabs"
-            :key="t.id"
-            type="button"
-            @click="setPrimaryView(t.id)"
-            class="px-3 py-1.5 rounded-[6px] transition-all cursor-pointer whitespace-nowrap font-medium text-[12px]"
-            :class="primaryView === t.id 
-              ? (isDark ? 'bg-white text-black shadow-2xs' : 'bg-black text-white shadow-2xs') 
-              : (isDark ? 'text-neutral-400 hover:text-white hover:bg-white/10' : 'text-neutral-500 hover:text-black hover:bg-black/[0.04]')"
+          <!-- Compact Apple Liquid Glass Pill Segmented Status Tabs -->
+          <div
+            class="studio-segmented-track overflow-x-auto no-scrollbar"
+            :class="isDark ? 'is-dark' : ''"
           >
-            {{ t.label }} <span class="tabular-nums text-[11px] ml-1" :class="primaryView === t.id ? (isDark ? 'text-black/70' : 'text-white/70') : 'text-neutral-400'">{{ t.count }}</span>
-          </button>
-        </div>
-      </div>
+            <button
+              v-for="t in primaryTabs"
+              :key="t.id"
+              type="button"
+              @click="setPrimaryView(t.id)"
+              class="studio-segmented-tab h-[28px] px-3 cursor-pointer whitespace-nowrap text-[11.5px] inline-flex items-center gap-1.5"
+              :class="[isDark ? 'is-dark' : '', primaryView === t.id ? 'is-active' : '']"
+            >
+              <span>{{ t.label }}</span>
+              <span
+                class="tabular-nums text-[10.5px]"
+                :class="primaryView === t.id ? (isDark ? 'text-white/75' : 'text-[#0D72CB]') : 'opacity-50'"
+              >
+                {{ t.count }}
+              </span>
+            </button>
+          </div>
 
-      <!-- Right: Action Buttons & Secondary Filter Menu -->
-      <div class="flex items-center gap-2 shrink-0">
-        <!-- Add Guest -->
-        <button
-          v-if="pageId"
-          id="guest-add-walkin"
-          type="button"
-          @click="openAddGuestModal"
-          class="h-[34px] px-3.5 rounded-[8px] border flex items-center gap-1.5 text-[12px] font-medium cursor-pointer transition-colors apple-press"
-          :class="isDark ? 'border-white/10 bg-[#141414] hover:bg-white/10 text-white' : 'border-black/15 bg-white hover:bg-neutral-50 text-neutral-700 hover:text-black'"
-          title="Manually register a walk-in guest or VIP"
-        >
-          <UserPlus class="w-3.5 h-3.5" :class="isDark ? 'text-white' : 'text-neutral-700'" />
-          <span>Add Guest</span>
-        </button>
-
-        <!-- Export CSV -->
-        <button
-          id="guest-export-csv"
-          type="button"
-          @click="exportCsv(selected.size ? selectedRows : sortedRows)"
-          class="h-[34px] px-3 rounded-[8px] border flex items-center gap-1.5 text-[12px] font-medium cursor-pointer transition-colors"
-          :class="isDark ? 'border-white/10 bg-[#141414] hover:bg-white/10 text-white' : 'border-black/15 bg-white hover:bg-neutral-50 text-neutral-700 hover:text-black'"
-          :title="selected.size ? 'Export selected guests' : 'Export filtered guests'"
-        >
-          <Download class="w-3.5 h-3.5" />
-          <span class="hidden sm:inline">Export</span>
-        </button>
-
-        <!-- Secondary Filters & Display Popover -->
-        <div class="relative" ref="columnsMenuRef">
-          <button
-            type="button"
-            @click="isColumnsOpen = !isColumnsOpen"
-            class="h-[34px] px-2.5 rounded-[8px] border flex items-center gap-1.5 text-[12px] font-medium cursor-pointer transition-colors"
+          <!-- Inline Dynamic Facet Dropdown Pills (Only when form choices or uploads exist) -->
+          <div
+            v-for="f in facetFilterFields"
+            :key="f.key"
+            class="editor-glass-btn inline-flex items-center h-[32px] rounded-full px-3 text-[11.5px]"
             :class="[
-              hasSecondaryFilters ? 'border-moss-600 text-moss-800' : '',
-              isDark ? 'border-white/10 bg-[#141414] hover:bg-white/10 text-white' : 'border-black/15 bg-white hover:bg-neutral-50 text-neutral-700 hover:text-black'
+              isDark ? 'is-dark' : '',
+              fieldFilters[f.key] ? (isDark ? '!border-[#0D72CB]/60 !text-[#76B8F1]' : '!border-[#0D72CB]/40 !text-[#0D72CB]') : ''
             ]"
-            title="Display options & filters"
           >
-            <SlidersHorizontal class="w-3.5 h-3.5" />
-            <span class="hidden md:inline">View</span>
+            <span class="mr-1.5 opacity-60 text-[10.5px] font-medium truncate max-w-[96px]">{{ f.label }}:</span>
+            <select
+              :value="fieldFilters[f.key] || ''"
+              @change="setFieldFilter(f.key, ($event.target as HTMLSelectElement).value)"
+              class="bg-transparent text-[11.5px] font-medium outline-none cursor-pointer pr-0.5 max-w-[120px]"
+            >
+              <option value="" class="text-black bg-white">All</option>
+              <option v-for="opt in fieldFilterOptions(f, rows)" :key="opt" :value="opt" class="text-black bg-white">
+                {{ opt }}
+              </option>
+            </select>
+          </div>
+
+          <div
+            v-if="hasFileSchemaFields"
+            class="editor-glass-btn inline-flex items-center h-[32px] rounded-full px-3 text-[11.5px]"
+            :class="[
+              isDark ? 'is-dark' : '',
+              uploadFilter !== 'all' ? (isDark ? '!border-[#0D72CB]/60 !text-[#76B8F1]' : '!border-[#0D72CB]/40 !text-[#0D72CB]') : ''
+            ]"
+          >
+            <span class="mr-1.5 opacity-60 text-[10.5px] font-medium">Files:</span>
+            <select
+              v-model="uploadFilter"
+              class="bg-transparent text-[11.5px] font-medium outline-none cursor-pointer pr-0.5"
+            >
+              <option value="all" class="text-black bg-white">All</option>
+              <option value="has" class="text-black bg-white">Uploaded ({{ fileUploadedRowCount }})</option>
+              <option value="missing" class="text-black bg-white">Missing ({{ Math.max(0, rows.length - fileUploadedRowCount) }})</option>
+            </select>
+          </div>
+
+          <button
+            v-if="hasActiveFilters"
+            type="button"
+            @click="clearFilters"
+            class="h-[28px] px-2.5 rounded-full text-[11px] font-medium cursor-pointer transition-colors"
+            :class="isDark ? 'text-[#4FA3EB] hover:bg-white/[0.06]' : 'text-[#0D72CB] hover:bg-[#0D72CB]/[0.07]'"
+          >
+            Reset
+          </button>
+        </div>
+
+        <!-- Right: Compact Pill Action Controls (Exact Studio v2.5 Liquid Glass Pills) -->
+        <div class="flex items-center gap-2 shrink-0">
+          <!-- Add Guest (Apple Liquid Glass Pill — keeps solid CTA reserved for Publish) -->
+          <button
+            v-if="pageId && !readOnly"
+            id="guest-add-walkin"
+            type="button"
+            @click="openAddGuestModal"
+            class="editor-glass-btn h-[32px] px-3.5 rounded-full flex items-center gap-1.5 text-[12px] font-medium cursor-pointer apple-press"
+            :class="isDark ? 'is-dark' : ''"
+            title="Manually register a walk-in guest or VIP"
+          >
+            <UserPlus class="w-3.5 h-3.5 text-[#0D72CB]" />
+            <span>Add Guest</span>
           </button>
 
-          <Transition name="hub-pop">
-            <div v-if="isColumnsOpen" class="absolute right-0 top-[calc(100%+6px)] z-40 w-[240px] rounded-[12px] border p-2 font-sans font-light tracking-normal" :class="isDark ? 'bg-[#141414] border-white/10 text-white shadow-[0px_20px_50px_rgba(0,0,0,0.6)]' : 'bg-white border-black/10 text-black shadow-[0px_20px_50px_rgba(0,0,0,0.16)]'">
-              <!-- Columns & Filters Popover -->
-              <div class="pb-2 mb-2 border-b flex items-center justify-between px-2" :class="isDark ? 'border-white/10' : 'border-black/5'">
-                <span class="text-[10px] uppercase tracking-[0.12em] text-neutral-400">Display & Columns</span>
-                <button
-                  type="button"
-                  @click="resetColumnPrefs"
-                  class="text-[10.5px] font-medium underline underline-offset-2 cursor-pointer"
-                  :class="isDark ? 'text-neutral-400 hover:text-white' : 'text-neutral-500 hover:text-black'"
-                >
-                  Reset
-                </button>
-              </div>
+          <!-- Export CSV -->
+          <button
+            id="guest-export-csv"
+            type="button"
+            @click="exportCsv(selected.size ? selectedRows : sortedRows)"
+            class="editor-glass-btn h-[32px] px-3 rounded-full flex items-center gap-1.5 text-[12px] font-medium cursor-pointer apple-press"
+            :class="isDark ? 'is-dark' : ''"
+            :title="selected.size ? 'Export selected guests' : 'Export filtered guests'"
+          >
+            <Download class="w-3.5 h-3.5" />
+            <span class="hidden sm:inline">Export</span>
+          </button>
 
-              <!-- Event Date Filter inside dropdown if multiple dates -->
-              <div v-if="availableDates.length > 1" class="pb-2 mb-2 border-b" :class="isDark ? 'border-white/10' : 'border-black/5'">
-                <p class="px-2 text-[10px] uppercase tracking-normal text-neutral-400 mb-1">Event Date</p>
-                <select 
-                  v-model="dateFilter"
-                  class="w-full h-[30px] px-2 rounded-[6px] text-[11.5px] font-sans focus:outline-none cursor-pointer border-0"
-                  :class="isDark ? 'bg-white/10 text-white' : 'bg-black/[0.04] text-black'"
-                >
-                  <option value="all">All Dates ({{ props.rows.length }})</option>
-                  <option v-for="d in availableDates" :key="d" :value="d">{{ d }}</option>
-                </select>
-              </div>
+          <!-- Columns & Display Popover -->
+          <div class="relative" ref="columnsMenuRef">
+            <button
+              type="button"
+              @click="isColumnsOpen = !isColumnsOpen"
+              class="editor-glass-btn h-[32px] px-3 rounded-full flex items-center gap-1.5 text-[12px] font-medium cursor-pointer apple-press"
+              :class="[
+                isDark ? 'is-dark' : '',
+                hasSecondaryFilters ? (isDark ? '!border-[#0D72CB]/60 !text-[#4FA3EB]' : '!border-[#0D72CB]/40 !text-[#0D72CB]') : ''
+              ]"
+              title="Display options & columns"
+            >
+              <SlidersHorizontal class="w-3.5 h-3.5" />
+              <span class="hidden md:inline">Columns</span>
+            </button>
 
-              <!-- Duplicates only toggle -->
-              <div v-if="duplicateCount > 0" class="pb-2 mb-2 border-b" :class="isDark ? 'border-white/10' : 'border-black/5'">
-                <label class="flex items-center justify-between px-2 py-1 text-[12px] cursor-pointer rounded-[6px]" :class="isDark ? 'hover:bg-white/10' : 'hover:bg-black/5'">
-                  <span>Duplicates only ({{ duplicateCount }})</span>
-                  <input type="checkbox" v-model="duplicatesOnly" class="accent-black rounded" />
-                </label>
-              </div>
-
-              <div class="max-h-[260px] overflow-y-auto no-scrollbar">
-                <!-- Editor Form Fields -->
-                <template v-if="formToggleColumns.length">
-                  <p class="px-2 pt-0.5 pb-1 text-[10px] uppercase tracking-[0.12em] text-neutral-400">Form Fields</p>
-                  <label
-                    v-for="col in formToggleColumns"
-                    :key="col.key"
-                    class="flex items-center justify-between gap-2 px-2 py-1.5 rounded-[6px] cursor-pointer text-[12px]"
-                    :class="isDark ? 'hover:bg-white/10 text-neutral-200' : 'hover:bg-black/5 text-neutral-700'"
+            <Transition name="hub-pop">
+              <div
+                v-if="isColumnsOpen"
+                class="editor-glass-popover absolute right-0 top-[calc(100%+6px)] z-40 w-[248px] rounded-[18px] p-2 font-sans font-normal tracking-normal"
+                :class="isDark ? 'is-dark' : ''"
+              >
+                <div class="pb-2 mb-2 border-b-[0.5px] flex items-center justify-between px-2" :class="isDark ? 'border-white/10' : 'border-black/[0.06]'">
+                  <span class="text-[10px] uppercase tracking-[0.08em] font-medium opacity-55">Display & Columns</span>
+                  <button
+                    type="button"
+                    @click="resetColumnPrefs"
+                    class="text-[10.5px] font-medium cursor-pointer"
+                    :class="isDark ? 'text-[#4FA3EB] hover:text-white' : 'text-[#0D72CB] hover:text-black'"
                   >
-                    <span class="flex items-center gap-2 min-w-0">
-                      <input type="checkbox" class="accent-black rounded shrink-0" :checked="!hiddenColumns.has(col.key)" @change="toggleColumn(col.key)" />
-                      <span class="truncate">{{ col.label }}</span>
-                    </span>
-                    <span v-if="col.kind" class="text-[9.5px] uppercase tracking-wider px-1.5 py-0.5 rounded-[4px] shrink-0" :class="isDark ? 'bg-white/10 text-neutral-400' : 'bg-black/[0.05] text-neutral-500'">
-                      {{ col.kind }}
-                    </span>
+                    Reset
+                  </button>
+                </div>
+
+                <div v-if="availableDates.length > 1" class="pb-2 mb-2 border-b-[0.5px]" :class="isDark ? 'border-white/10' : 'border-black/[0.06]'">
+                  <p class="px-2 text-[10px] uppercase tracking-[0.06em] opacity-55 mb-1">Event Date</p>
+                  <select
+                    v-model="dateFilter"
+                    class="w-full h-[30px] px-2 rounded-[7px] text-[11.5px] font-sans focus:outline-none cursor-pointer border-0"
+                    :class="isDark ? 'bg-white/10 text-white' : 'bg-[#F2F2F2] text-black'"
+                  >
+                    <option value="all">All Dates ({{ props.rows.length }})</option>
+                    <option v-for="d in availableDates" :key="d" :value="d">{{ d }}</option>
+                  </select>
+                </div>
+
+                <div v-if="duplicateCount > 0" class="pb-2 mb-2 border-b-[0.5px]" :class="isDark ? 'border-white/10' : 'border-black/[0.06]'">
+                  <label class="flex items-center justify-between px-2 py-1 text-[12px] cursor-pointer rounded-[6px]" :class="isDark ? 'hover:bg-white/10' : 'hover:bg-black/5'">
+                    <span>Duplicates only ({{ duplicateCount }})</span>
+                    <input type="checkbox" v-model="duplicatesOnly" class="accent-[#0D72CB] rounded" />
                   </label>
-                </template>
+                </div>
 
-                <!-- System / Operational Columns -->
-                <p class="px-2 pt-2 pb-1 text-[10px] uppercase tracking-[0.12em] text-neutral-400">System</p>
-                <label
-                  v-for="col in systemToggleColumns"
-                  :key="col.key"
-                  class="flex items-center gap-2 px-2 py-1.5 rounded-[6px] cursor-pointer text-[12px]"
-                  :class="isDark ? 'hover:bg-white/10 text-neutral-200' : 'hover:bg-black/5 text-neutral-700'"
-                >
-                  <input type="checkbox" class="accent-black rounded shrink-0" :checked="!hiddenColumns.has(col.key)" @change="toggleColumn(col.key)" />
-                  <span class="truncate">{{ col.label }}</span>
-                </label>
+                <div class="max-h-[260px] overflow-y-auto no-scrollbar">
+                  <template v-if="formToggleColumns.length">
+                    <p class="px-2 pt-0.5 pb-1 text-[10px] uppercase tracking-[0.08em] opacity-55">Synced Form Fields ({{ formToggleColumns.length }})</p>
+                    <label
+                      v-for="col in formToggleColumns"
+                      :key="col.key"
+                      class="flex items-center justify-between gap-2 px-2 py-1.5 rounded-[7px] cursor-pointer text-[12px]"
+                      :class="isDark ? 'hover:bg-white/10 text-white/85' : 'hover:bg-black/5 text-neutral-700'"
+                    >
+                      <span class="flex items-center gap-2 min-w-0">
+                        <input type="checkbox" class="accent-[#0D72CB] rounded shrink-0" :checked="!hiddenColumns.has(col.key)" @change="toggleColumn(col.key)" />
+                        <span class="truncate">{{ col.label }}</span>
+                      </span>
+                      <span v-if="col.kind" class="text-[9.5px] uppercase px-1.5 py-0.5 rounded-[4px] shrink-0" :class="isDark ? 'bg-white/10 text-white/55' : 'bg-black/[0.05] text-neutral-500'">
+                        {{ col.kind }}
+                      </span>
+                    </label>
+                  </template>
 
-                <!-- Archived / Legacy Columns -->
-                <template v-if="archivedToggleColumns.length">
-                  <p class="px-2 pt-2 pb-1 text-[10px] uppercase tracking-[0.12em] text-neutral-400">Archived Fields</p>
+                  <p class="px-2 pt-2 pb-1 text-[10px] uppercase tracking-[0.08em] opacity-55">System</p>
                   <label
-                    v-for="col in archivedToggleColumns"
+                    v-for="col in systemToggleColumns"
                     :key="col.key"
-                    class="flex items-center gap-2 px-2 py-1.5 rounded-[6px] cursor-pointer text-[12px]"
-                    :class="isDark ? 'hover:bg-white/10 text-neutral-200' : 'hover:bg-black/5 text-neutral-700'"
+                    class="flex items-center gap-2 px-2 py-1.5 rounded-[7px] cursor-pointer text-[12px]"
+                    :class="isDark ? 'hover:bg-white/10 text-white/85' : 'hover:bg-black/5 text-neutral-700'"
                   >
-                    <input type="checkbox" class="accent-black rounded shrink-0" :checked="!hiddenColumns.has(col.key)" @change="toggleColumn(col.key)" />
+                    <input type="checkbox" class="accent-[#0D72CB] rounded shrink-0" :checked="!hiddenColumns.has(col.key)" @change="toggleColumn(col.key)" />
                     <span class="truncate">{{ col.label }}</span>
                   </label>
-                </template>
-              </div>
 
-              <div class="h-px my-1.5" :class="isDark ? 'bg-white/10' : 'bg-black/5'" />
-              <div class="flex items-center justify-between px-2 py-1 text-[12px]">
-                <span>Compact mode</span>
-                <button type="button" @click="compact = !compact" class="hub-switch" :class="compact ? 'is-on' : ''" role="switch"><span /></button>
+                  <template v-if="archivedToggleColumns.length">
+                    <p class="px-2 pt-2 pb-1 text-[10px] uppercase tracking-[0.08em] opacity-55">Archived Fields</p>
+                    <label
+                      v-for="col in archivedToggleColumns"
+                      :key="col.key"
+                      class="flex items-center gap-2 px-2 py-1.5 rounded-[7px] cursor-pointer text-[12px]"
+                      :class="isDark ? 'hover:bg-white/10 text-white/85' : 'hover:bg-black/5 text-neutral-700'"
+                    >
+                      <input type="checkbox" class="accent-[#0D72CB] rounded shrink-0" :checked="!hiddenColumns.has(col.key)" @change="toggleColumn(col.key)" />
+                      <span class="truncate">{{ col.label }}</span>
+                    </label>
+                  </template>
+                </div>
+
+                <div class="h-px my-1.5" :class="isDark ? 'bg-white/10' : 'bg-black/[0.06]'" />
+                <div class="flex items-center justify-between px-2 py-1 text-[12px]">
+                  <span>Compact rows</span>
+                  <button type="button" @click="compact = !compact" class="hub-switch" :class="compact ? 'is-on' : ''" role="switch"><span /></button>
+                </div>
               </div>
-            </div>
-          </Transition>
+            </Transition>
+          </div>
         </div>
       </div>
-    </div>
 
-    <!-- Dynamic Form Facet Filters & Schema Sync Bar -->
-    <div
-      v-if="facetFilterFields.length || hasFileSchemaFields || formToggleColumns.length"
-      class="flex flex-wrap items-center gap-2 w-full select-none -mt-1"
-    >
-      <span
-        v-if="formToggleColumns.length"
-        class="inline-flex items-center gap-1.5 h-[28px] px-2.5 rounded-[7px] text-[11px] font-medium border"
-        :class="isDark ? 'border-white/10 bg-white/[0.04] text-neutral-300' : 'border-black/10 bg-neutral-100/80 text-neutral-600'"
-        title="Columns are automatically synced from your Editor form design"
-      >
-        <span class="size-1.5 rounded-full bg-moss-500" />
-        {{ formToggleColumns.length }} Form {{ formToggleColumns.length === 1 ? 'Field' : 'Fields' }} Synced
-      </span>
-
+      <!-- Smart Sticky Header: Appears on Scroll-Up, Disappears on Scroll-Down -->
       <div
-        v-for="f in facetFilterFields"
-        :key="f.key"
-        class="inline-flex items-center h-[28px] rounded-[7px] border px-2 text-[11.5px] transition-colors"
-        :class="[
-          fieldFilters[f.key]
-            ? (isDark ? 'border-white/40 bg-white/15 text-white' : 'border-black bg-black text-white')
-            : (isDark ? 'border-white/10 bg-[#141414] text-neutral-300' : 'border-black/10 bg-white text-neutral-700')
-        ]"
+        class="fixed z-20 transition-all duration-200 ease-out"
+        :style="{
+          top: `${navBottom}px`,
+          left: `${tableContainerRect.left}px`,
+          width: `${tableContainerRect.width}px`
+        }"
+        :class="showStickyHeader ? 'opacity-100 translate-y-0 pointer-events-auto' : 'opacity-0 -translate-y-3 pointer-events-none'"
       >
-        <span class="mr-1.5 opacity-65 text-[10.5px] uppercase tracking-wide truncate max-w-[110px]">{{ f.label }}:</span>
-        <select
-          :value="fieldFilters[f.key] || ''"
-          @change="setFieldFilter(f.key, ($event.target as HTMLSelectElement).value)"
-          class="bg-transparent text-[11.5px] font-medium outline-none cursor-pointer pr-1 max-w-[140px]"
-          :class="fieldFilters[f.key] ? (isDark ? 'text-white' : 'text-white') : (isDark ? 'text-white' : 'text-black')"
-        >
-          <option value="" class="text-black bg-white">All</option>
-          <option v-for="opt in fieldFilterOptions(f, rows)" :key="opt" :value="opt" class="text-black bg-white">
-            {{ opt }}
-          </option>
-        </select>
-      </div>
-
-      <div
-        v-if="hasFileSchemaFields"
-        class="inline-flex items-center h-[28px] rounded-[7px] border px-2 text-[11.5px] transition-colors"
-        :class="[
-          uploadFilter !== 'all'
-            ? (isDark ? 'border-white/40 bg-white/15 text-white' : 'border-black bg-black text-white')
-            : (isDark ? 'border-white/10 bg-[#141414] text-neutral-300' : 'border-black/10 bg-white text-neutral-700')
-        ]"
-      >
-        <span class="mr-1.5 opacity-65 text-[10.5px] uppercase tracking-wide">Uploads:</span>
-        <select
-          v-model="uploadFilter"
-          class="bg-transparent text-[11.5px] font-medium outline-none cursor-pointer pr-1"
-          :class="uploadFilter !== 'all' ? 'text-white' : (isDark ? 'text-white' : 'text-black')"
-        >
-          <option value="all" class="text-black bg-white">All ({{ rows.length }})</option>
-          <option value="has" class="text-black bg-white">With Files ({{ fileUploadedRowCount }})</option>
-          <option value="missing" class="text-black bg-white">Missing ({{ Math.max(0, rows.length - fileUploadedRowCount) }})</option>
-        </select>
-      </div>
-    </div>
-
-    <!-- Result Meta Line -->
-    <div class="flex items-center justify-between text-[11.5px] text-neutral-400 select-none -mt-1 px-0.5">
-      <span class="tabular-nums">
-        Showing <b class="font-medium" :class="isDark ? 'text-white' : 'text-black'">{{ sortedRows.length }}</b> of {{ rows.length }} guests
-        <template v-if="hasActiveFilters"> · <button type="button" @click="clearFilters" class="underline underline-offset-2 cursor-pointer" :class="isDark ? 'text-neutral-400 hover:text-white' : 'text-neutral-500 hover:text-black'">Reset</button></template>
-      </span>
-      <span class="hidden md:inline">Click any guest row to view full pass details</span>
-    </div>
-
-    <!-- Smart Sticky Header: Appears on Scroll-Up, Disappears on Scroll-Down -->
-    <div
-      class="fixed z-20 transition-all duration-200 ease-out"
-      :style="{
-        top: `${navBottom}px`,
-        left: `${tableContainerRect.left}px`,
-        width: `${tableContainerRect.width}px`
-      }"
-      :class="showStickyHeader ? 'opacity-100 translate-y-0 pointer-events-auto' : 'opacity-0 -translate-y-3 pointer-events-none'"
-    >
-      <div class="w-full border rounded-[10px] backdrop-blur-md overflow-hidden pointer-events-auto" :class="isDark ? 'border-white/10 bg-[#141414]/95 text-white shadow-[0_4px_20px_rgba(0,0,0,0.5)]' : 'border-black/10 bg-white/95 text-black shadow-[0_4px_20px_rgba(0,0,0,0.08)]'">
-        <div ref="floatingScrollRef" class="overflow-x-auto w-full no-scrollbar" @scroll="onFloatingScroll">
-          <table class="w-full text-left border-collapse min-w-[760px]" :style="{ width: tableWidth ? `${tableWidth}px` : '100%' }">
-            <thead class="border-b" :class="isDark ? 'bg-[#181818]/90 border-white/10' : 'bg-neutral-50/90 border-black/[0.08]'">
-              <tr class="text-[10.5px] uppercase tracking-normal text-neutral-400 select-none">
-                <th class="w-[40px] pl-4 pr-1 py-2.5" :style="getColStyle(0)">
-                  <input
-                    type="checkbox"
-                    class="accent-black rounded cursor-pointer"
-                    :checked="allVisibleSelected"
-                    :indeterminate.prop="someVisibleSelected && !allVisibleSelected"
-                    @change="toggleSelectAll"
-                    aria-label="Select all"
-                  />
-                </th>
-                <th
-                  v-for="(col, idx) in visibleColumns"
-                  :key="col.key"
-                  class="px-3.5 py-2.5 font-normal whitespace-nowrap"
-                  :class="col.thClass"
-                  :style="getColStyle(idx + 1)"
-                >
-                  <button
-                    v-if="col.sortable"
-                    type="button"
-                    @click="toggleSort(col.key)"
-                    class="inline-flex items-center gap-1 uppercase tracking-normal cursor-pointer font-normal"
-                    :class="[
-                      sortKey === col.key ? (isDark ? 'text-white font-medium' : 'text-black font-medium') : (isDark ? 'text-neutral-400 hover:text-white' : 'text-neutral-500 hover:text-black')
-                    ]"
+        <div class="w-full border-[0.5px] rounded-[12px] backdrop-blur-xl overflow-hidden pointer-events-auto" :class="isDark ? 'border-white/[0.12] bg-[#202023]/95 text-white shadow-[0_8px_28px_rgba(0,0,0,0.55)]' : 'border-black/[0.09] bg-white/95 text-[#111111] shadow-[0_8px_24px_rgba(0,0,0,0.08)]'">
+          <div ref="floatingScrollRef" class="overflow-x-auto w-full no-scrollbar" @scroll="onFloatingScroll">
+            <table class="w-full text-left border-collapse min-w-[760px]" :style="{ width: tableWidth ? `${tableWidth}px` : '100%' }">
+              <thead class="border-b-[0.5px]" :class="isDark ? 'bg-[#1c1c1f]/90 border-white/[0.08]' : 'bg-[#F8F8FA]/90 border-black/[0.07]'">
+                <tr class="text-[10.5px] uppercase tracking-[0.05em] text-neutral-400 select-none">
+                  <th class="w-[40px] pl-4 pr-1 py-2.5" :style="getColStyle(0)">
+                    <input
+                      type="checkbox"
+                      class="accent-[#0D72CB] rounded cursor-pointer"
+                      :checked="allVisibleSelected"
+                      :indeterminate.prop="someVisibleSelected && !allVisibleSelected"
+                      @change="toggleSelectAll"
+                      aria-label="Select all"
+                    />
+                  </th>
+                  <th
+                    v-for="(col, idx) in visibleColumns"
+                    :key="col.key"
+                    class="px-3.5 py-2.5 font-medium whitespace-nowrap"
+                    :class="col.thClass"
+                    :style="getColStyle(idx + 1)"
                   >
-                    {{ col.label }}
-                    <ArrowUpDown v-if="sortKey !== col.key" class="w-3 h-3 opacity-30" />
-                    <ArrowUp v-else-if="sortDir === 'asc'" class="w-3 h-3" :class="isDark ? 'text-white' : 'text-black'" />
-                    <ArrowDown v-else class="w-3 h-3" :class="isDark ? 'text-white' : 'text-black'" />
-                  </button>
-                  <span v-else>{{ col.label }}</span>
-                </th>
-              </tr>
-            </thead>
-          </table>
+                    <button
+                      v-if="col.sortable"
+                      type="button"
+                      @click="toggleSort(col.key)"
+                      class="inline-flex items-center gap-1 uppercase tracking-[0.05em] cursor-pointer font-medium"
+                      :class="[
+                        sortKey === col.key ? (isDark ? 'text-white' : 'text-[#111111]') : (isDark ? 'text-white/45 hover:text-white' : 'text-neutral-500 hover:text-black')
+                      ]"
+                    >
+                      {{ col.label }}
+                      <ArrowUpDown v-if="sortKey !== col.key" class="w-3 h-3 opacity-35" />
+                      <ArrowUp v-else-if="sortDir === 'asc'" class="w-3 h-3 text-[#0D72CB]" />
+                      <ArrowDown v-else class="w-3 h-3 text-[#0D72CB]" />
+                    </button>
+                    <span v-else>{{ col.label }}</span>
+                  </th>
+                </tr>
+              </thead>
+            </table>
+          </div>
         </div>
       </div>
-    </div>
 
-    <!-- Table Container (Clean Editorial Ledger) -->
-    <div ref="tableContainerRef" class="w-full border rounded-[12px] overflow-hidden shadow-2xs" :class="isDark ? 'border-white/10 bg-[#141414] text-white' : 'border-black/[0.06] bg-white text-black'">
+      <!-- Integrated Ledger Table -->
       <div class="overflow-x-auto w-full" ref="tableScrollRef" @scroll="onMainTableScroll">
         <table class="w-full text-left border-collapse min-w-[760px]" ref="tableRef">
-          <thead class="border-b" :class="isDark ? 'bg-[#181818]/80 border-white/10' : 'bg-neutral-50/60 border-black/[0.06]'">
-            <tr class="text-[10.5px] uppercase tracking-normal text-neutral-400 select-none">
-              <th class="w-[40px] pl-4 pr-1 py-3">
+          <thead class="border-b-[0.5px]" :class="isDark ? 'bg-white/[0.025] border-white/[0.07]' : 'bg-[#FAFAFB] border-black/[0.06]'">
+            <tr class="text-[10.5px] uppercase tracking-[0.05em] select-none" :class="isDark ? 'text-white/45' : 'text-neutral-500'">
+              <th class="w-[40px] pl-4 pr-1 py-2.5">
                 <input
                   type="checkbox"
-                  class="accent-black rounded cursor-pointer"
+                  class="accent-[#0D72CB] rounded cursor-pointer"
                   :checked="allVisibleSelected"
                   :indeterminate.prop="someVisibleSelected && !allVisibleSelected"
                   @change="toggleSelectAll"
                   aria-label="Select all"
                 />
               </th>
-              <th v-for="col in visibleColumns" :key="col.key" class="px-3.5 py-3 font-normal whitespace-nowrap" :class="col.thClass">
+              <th v-for="col in visibleColumns" :key="col.key" class="px-3.5 py-2.5 font-medium whitespace-nowrap" :class="col.thClass">
                 <button
                   v-if="col.sortable"
                   type="button"
                   @click="toggleSort(col.key)"
-                  class="inline-flex items-center gap-1 uppercase tracking-normal cursor-pointer font-normal"
+                  class="inline-flex items-center gap-1 uppercase tracking-[0.05em] cursor-pointer font-medium"
                   :class="[
-                    sortKey === col.key ? (isDark ? 'text-white font-medium' : 'text-black font-medium') : (isDark ? 'text-neutral-400 hover:text-white' : 'text-neutral-500 hover:text-black')
+                    sortKey === col.key ? (isDark ? 'text-white' : 'text-[#111111]') : (isDark ? 'text-white/45 hover:text-white' : 'text-neutral-500 hover:text-black')
                   ]"
                 >
                   {{ col.label }}
-                  <ArrowUpDown v-if="sortKey !== col.key" class="w-3 h-3 opacity-30" />
-                  <ArrowUp v-else-if="sortDir === 'asc'" class="w-3 h-3" :class="isDark ? 'text-white' : 'text-black'" />
-                  <ArrowDown v-else class="w-3 h-3" :class="isDark ? 'text-white' : 'text-black'" />
+                  <ArrowUpDown v-if="sortKey !== col.key" class="w-3 h-3 opacity-35" />
+                  <ArrowUp v-else-if="sortDir === 'asc'" class="w-3 h-3 text-[#0D72CB]" />
+                  <ArrowDown v-else class="w-3 h-3 text-[#0D72CB]" />
                 </button>
                 <span v-else>{{ col.label }}</span>
               </th>
@@ -558,22 +556,61 @@
           </button>
         </div>
 
-        <!-- Empty -->
-        <div v-if="!sortedRows.length" class="flex flex-col items-center justify-center py-16 text-center select-none">
-          <div class="size-12 rounded-full flex items-center justify-center mb-3" :class="isDark ? 'bg-white/10 text-neutral-300' : 'bg-black/5 text-neutral-400'">
-            <Users class="w-6 h-6 stroke-[1.5]" />
+        <!-- Actionable Studio 2.0 Empty State -->
+        <div v-if="!sortedRows.length" class="flex flex-col items-center justify-center py-16 px-6 text-center select-none">
+          <div
+            class="size-12 rounded-[14px] border-[0.5px] flex items-center justify-center mb-3.5"
+            :class="isDark ? 'bg-white/[0.05] border-white/[0.10] text-white/55' : 'bg-[#F5F5F7] border-black/[0.07] text-neutral-500'"
+          >
+            <Users class="w-5 h-5 stroke-[1.6]" />
           </div>
-          <h3 class="font-medium text-[15px] mb-1" :class="isDark ? 'text-white' : 'text-black'">{{ rows.length ? 'No guests match' : 'No guests yet' }}</h3>
-          <p class="text-[12px] max-w-[380px]" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">
+          <h3 class="font-medium text-[15px] mb-1" :class="isDark ? 'text-white' : 'text-[#111111]'">
+            {{ rows.length ? 'No matching guests' : 'No guests yet' }}
+          </h3>
+          <p class="text-[12.5px] max-w-[380px] leading-[1.5]" :class="isDark ? 'text-white/50' : 'text-neutral-500'">
             {{
               rows.length
-                ? 'Try a different search or clear the filters.'
+                ? 'Try a different search query or clear your active filters.'
                 : (formToggleColumns.length
-                    ? `${formToggleColumns.length} form ${formToggleColumns.length === 1 ? 'column' : 'columns'} from your Editor design ${formToggleColumns.length === 1 ? 'is' : 'are'} synced above and ready for submissions.`
+                    ? `${formToggleColumns.length} form ${formToggleColumns.length === 1 ? 'column' : 'columns'} from your Editor design ${formToggleColumns.length === 1 ? 'is' : 'are'} synced and ready for submissions.`
                     : 'Entries appear here the moment someone submits your published campaign.')
             }}
           </p>
+          <div class="mt-4 flex items-center gap-2">
+            <button
+              v-if="rows.length && hasActiveFilters"
+              type="button"
+              @click="clearFilters"
+              class="h-[34px] px-4 rounded-full text-[12px] font-medium cursor-pointer transition-all apple-press"
+              :class="isDark ? 'bg-white text-[#111111] hover:bg-white/90' : 'bg-[#111111] text-white hover:bg-black/85'"
+            >
+              Reset Filters
+            </button>
+            <button
+              v-else-if="pageId && !readOnly"
+              type="button"
+              @click="openAddGuestModal"
+              class="editor-glass-btn h-[36px] px-5 rounded-full text-[12.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer apple-press"
+              :class="isDark ? 'is-dark' : ''"
+            >
+              <UserPlus class="w-3.5 h-3.5 text-[#0D72CB]" />
+              <span>Add First Guest</span>
+            </button>
+          </div>
         </div>
+      </div>
+
+      <!-- Subtle Ledger Footer Meta Bar -->
+      <div
+        v-if="rows.length > 0"
+        class="px-4 py-2.5 border-t-[0.5px] flex items-center justify-between text-[11px] select-none"
+        :class="isDark ? 'border-white/[0.07] text-white/45 bg-white/[0.015]' : 'border-black/[0.06] text-neutral-500 bg-[#FAFAFB]'"
+      >
+        <span class="tabular-nums">
+          Showing <strong class="font-medium" :class="isDark ? 'text-white/85' : 'text-[#111111]'">{{ sortedRows.length }}</strong> of {{ rows.length }} guests
+          <template v-if="formToggleColumns.length"> · {{ formToggleColumns.length }} form {{ formToggleColumns.length === 1 ? 'field' : 'fields' }} synced</template>
+        </span>
+        <span class="hidden sm:inline">Click any row to inspect pass &amp; check-in</span>
       </div>
     </div>
 
@@ -583,8 +620,8 @@
         <div
           v-if="statusMenu"
           ref="statusMenuRef"
-          class="fixed z-[80] w-[190px] border rounded-[12px] p-1.5 font-sans font-light tracking-normal"
-          :class="isDark ? 'bg-[#1a1a1a] border-white/10 text-white shadow-[0px_20px_50px_rgba(0,0,0,0.6)]' : 'bg-white border-black/10 text-black shadow-[0px_20px_50px_rgba(0,0,0,0.18)]'"
+          class="editor-glass-popover fixed z-[80] w-[190px] rounded-[16px] p-1.5 font-sans font-normal tracking-normal"
+          :class="isDark ? 'is-dark' : ''"
           :style="{ top: `${statusMenu.y}px`, left: `${statusMenu.x}px` }"
         >
           <button
@@ -667,28 +704,28 @@
     <!-- Guest detail drawer -->
     <Teleport to="body">
       <Transition name="hub-fade">
-        <div v-if="drawerRow" class="fixed inset-0 z-[75] backdrop-blur-[2px]" :class="isDark ? 'bg-black/75' : 'bg-white/40'" @click="drawerId = null" />
+        <div v-if="drawerRow" class="fixed inset-0 z-[75] studio-glass-scrim" @click="drawerId = null" />
       </Transition>
       <Transition name="hub-drawer">
         <aside
           v-if="drawerRow"
-          class="fixed top-0 right-0 bottom-0 z-[76] w-full sm:w-[440px] border-l flex flex-col font-sans font-light tracking-normal"
-          :class="isDark ? 'bg-[#141414] border-white/10 text-white shadow-[-24px_0_60px_rgba(0,0,0,0.6)]' : 'apple-frost-strong border-black/10 text-black shadow-[-24px_0_60px_rgba(0,0,0,0.12)]'"
+          class="editor-glass-popover fixed top-0 sm:top-[12px] right-0 sm:right-[12px] bottom-0 sm:bottom-[12px] z-[76] w-full sm:w-[430px] sm:rounded-[24px] flex flex-col font-sans font-normal tracking-normal overflow-hidden"
+          :class="isDark ? 'is-dark' : ''"
           role="dialog"
           aria-label="Guest details"
         >
-          <div class="flex items-center justify-between px-5 h-[56px] border-b shrink-0" :class="isDark ? 'border-white/10' : 'border-black/5'">
+          <div class="flex items-center justify-between px-5 h-[54px] border-b-[0.5px] shrink-0" :class="isDark ? 'border-white/[0.09]' : 'border-black/[0.07]'">
             <div class="flex items-center gap-1">
-              <button type="button" @click="stepDrawer(-1)" class="size-8 rounded-[8px] flex items-center justify-center cursor-pointer disabled:opacity-30 transition-colors" :class="isDark ? 'hover:bg-white/10 text-white' : 'hover:bg-black/5 text-black'" :disabled="drawerIndex <= 0" title="Previous guest">
+              <button type="button" @click="stepDrawer(-1)" class="size-7 rounded-full flex items-center justify-center cursor-pointer disabled:opacity-30 transition-colors" :class="isDark ? 'hover:bg-white/10 text-white' : 'hover:bg-black/5 text-black'" :disabled="drawerIndex <= 0" title="Previous guest">
                 <ChevronUp class="w-4 h-4" />
               </button>
-              <button type="button" @click="stepDrawer(1)" class="size-8 rounded-[8px] flex items-center justify-center cursor-pointer disabled:opacity-30 transition-colors" :class="isDark ? 'hover:bg-white/10 text-white' : 'hover:bg-black/5 text-black'" :disabled="drawerIndex >= sortedRows.length - 1" title="Next guest">
+              <button type="button" @click="stepDrawer(1)" class="size-7 rounded-full flex items-center justify-center cursor-pointer disabled:opacity-30 transition-colors" :class="isDark ? 'hover:bg-white/10 text-white' : 'hover:bg-black/5 text-black'" :disabled="drawerIndex >= sortedRows.length - 1" title="Next guest">
                 <ChevronDown class="w-4 h-4" />
               </button>
               <span class="text-[11px] text-neutral-400 ml-1 tabular-nums">{{ drawerIndex + 1 }} / {{ sortedRows.length }}</span>
             </div>
-            <button type="button" @click="drawerId = null" class="size-[32px] rounded-full flex items-center justify-center cursor-pointer transition-colors" :class="isDark ? 'bg-white/10 hover:bg-white/20 text-white' : 'bg-black/5 hover:bg-black/10 text-black'" title="Close">
-              <X class="w-4 h-4" />
+            <button type="button" @click="drawerId = null" class="editor-drawer-close apple-press" :class="isDark ? 'is-dark' : ''" title="Close">
+              <X class="w-3.5 h-3.5 stroke-[2]" />
             </button>
           </div>
 
@@ -842,23 +879,23 @@
           </div>
 
           <!-- Drawer footer -->
-          <div class="flex items-center gap-2 px-5 py-4 border-t shrink-0" :class="isDark ? 'border-white/10' : 'border-black/5'">
+          <div class="flex items-center gap-2 px-5 py-4 border-t-[0.5px] shrink-0" :class="isDark ? 'border-white/[0.09]' : 'border-black/[0.07]'">
             <template v-if="drawerRow.checked_in_at && (!drawerRow.checked_out_at || new Date(drawerRow.checked_out_at) < new Date(drawerRow.checked_in_at))">
               <button
                 type="button"
                 @click="toggleCheckOut(drawerRow)"
-                class="flex-1 h-[40px] rounded-[10px] text-[12.5px] font-medium flex items-center justify-center gap-2 cursor-pointer transition-colors"
-                :class="isDark ? 'bg-white text-black hover:bg-neutral-200' : 'bg-neutral-900 text-white hover:bg-black'"
+                class="editor-primary-btn flex-1 h-[38px] rounded-full text-[12.5px] font-medium flex items-center justify-center gap-2 cursor-pointer apple-press"
+                :class="isDark ? 'is-dark' : ''"
                 title="Mark guest as checked out and left venue"
               >
-                <LogOut class="w-4 h-4 text-moss-500" />
+                <LogOut class="w-4 h-4 text-moss-400" />
                 Check out guest
               </button>
               <button
                 type="button"
                 @click="toggleCheckIn(drawerRow)"
-                class="h-[40px] px-3 rounded-[10px] border text-[11.5px] flex items-center justify-center gap-1.5 cursor-pointer transition-colors font-light"
-                :class="isDark ? 'border-white/15 text-white hover:bg-white/10' : 'border-black/15 text-neutral-600 hover:bg-black/5'"
+                class="editor-glass-btn h-[38px] px-3.5 rounded-full text-[11.5px] font-medium flex items-center justify-center gap-1.5 cursor-pointer apple-press"
+                :class="isDark ? 'is-dark' : ''"
                 title="Undo check-in"
               >
                 <RotateCw class="w-3.5 h-3.5" />
@@ -869,8 +906,8 @@
               <button
                 type="button"
                 @click="toggleCheckOut(drawerRow)"
-                class="flex-1 h-[40px] rounded-[10px] text-[12.5px] font-medium flex items-center justify-center gap-2 cursor-pointer transition-colors border"
-                :class="isDark ? 'border-white/20 text-white hover:bg-white/10' : 'border-black/15 text-black hover:bg-black/5'"
+                class="editor-glass-btn flex-1 h-[38px] rounded-full text-[12.5px] font-medium flex items-center justify-center gap-2 cursor-pointer apple-press"
+                :class="isDark ? 'is-dark' : ''"
                 title="Guest returned or checkout was accidental"
               >
                 <RotateCw class="w-4 h-4" />
@@ -881,14 +918,14 @@
               <button
                 type="button"
                 @click="toggleCheckIn(drawerRow)"
-                class="flex-1 h-[40px] rounded-[10px] text-[12.5px] font-medium flex items-center justify-center gap-2 cursor-pointer transition-colors"
-                :class="isDark ? 'bg-white text-black hover:bg-neutral-200' : 'bg-black text-white hover:bg-neutral-800'"
+                class="editor-primary-btn flex-1 h-[38px] rounded-full text-[12.5px] font-medium flex items-center justify-center gap-2 cursor-pointer apple-press"
+                :class="isDark ? 'is-dark' : ''"
               >
                 <LogIn class="w-4 h-4" />
                 Check in guest
               </button>
             </template>
-            <button type="button" @click="deleteRows([drawerRow.id])" class="size-[40px] rounded-[10px] border border-oxblood-200 text-oxblood-600 hover:bg-oxblood-600 hover:text-white flex items-center justify-center cursor-pointer transition-colors shrink-0" title="Delete guest">
+            <button type="button" @click="deleteRows([drawerRow.id])" class="size-[38px] rounded-full border-[0.5px] border-oxblood-200 text-oxblood-600 hover:bg-oxblood-600 hover:text-white flex items-center justify-center cursor-pointer transition-colors shrink-0 apple-press" title="Delete guest">
               <Trash2 class="w-4 h-4" />
             </button>
           </div>
@@ -899,76 +936,76 @@
     <!-- Add Walk-In Guest Modal -->
     <Teleport to="body">
       <Transition name="hub-fade">
-        <div v-if="isAddGuestOpen" class="fixed inset-0 z-[80] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 select-none font-sans font-light tracking-normal" @click.self="isAddGuestOpen = false">
-          <div class="relative w-full max-w-[420px] rounded-[20px] border p-6 flex flex-col gap-4 animate-apple-pop" :class="isDark ? 'bg-[#141414] border-white/15 text-white shadow-[0_24px_60px_rgba(0,0,0,0.85)]' : 'bg-white border-black/10 text-black shadow-[0_24px_60px_rgba(0,0,0,0.18)]'">
-            <div class="flex items-center justify-between">
+        <div v-if="isAddGuestOpen" class="fixed inset-0 z-[80] studio-glass-scrim flex items-center justify-center p-4 select-none font-sans tracking-normal" @click.self="isAddGuestOpen = false">
+          <div class="studio-glass-modal relative w-full max-w-[420px] p-6 flex flex-col gap-4 animate-apple-pop" :class="isDark ? 'is-dark text-white' : 'text-[#111111]'">
+            <div class="flex items-start justify-between gap-3">
               <div>
-                <h3 class="text-[17px] font-medium tracking-tight">Add Walk-In Guest</h3>
-                <p class="text-[12px] mt-0.5 font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">Quickly register an on-site attendee or VIP.</p>
+                <h3 class="text-[18px] font-medium tracking-[-0.015em]">Add Walk-In Guest</h3>
+                <p class="text-[12px] mt-0.5 font-normal" :class="isDark ? 'text-neutral-400' : 'text-[#6e6e73]'">Quickly register an on-site attendee or VIP.</p>
               </div>
-              <button type="button" @click="isAddGuestOpen = false" class="size-7 rounded-full flex items-center justify-center cursor-pointer transition-colors" :class="isDark ? 'bg-white/10 hover:bg-white/20 text-white' : 'bg-neutral-100 hover:bg-neutral-200 text-black'">
-                <X class="w-3.5 h-3.5" />
+              <button type="button" @click="isAddGuestOpen = false" class="editor-drawer-close apple-press" :class="isDark ? 'is-dark' : ''">
+                <X class="w-3.5 h-3.5 stroke-[2]" />
               </button>
             </div>
 
             <form @submit.prevent="handleAddGuestSubmit" class="flex flex-col gap-3.5 mt-1">
               <div class="flex flex-col gap-1">
-                <label class="text-[11px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">Guest Name *</label>
+                <label class="text-[11px] uppercase tracking-[0.04em] font-medium" :class="isDark ? 'text-neutral-400' : 'text-[#6e6e73]'">Guest Name *</label>
                 <input
                   v-model="newGuest.name"
                   type="text"
                   required
                   placeholder="Full name"
-                  class="h-[38px] px-3 rounded-[8px] border text-[13px] outline-none font-light transition-all"
-                  :class="isDark ? 'bg-white/[0.06] border-white/15 text-white placeholder:text-neutral-500 focus:border-white focus:bg-white/[0.1]' : 'bg-white border-black/15 text-black placeholder:text-neutral-400 focus:border-black'"
+                  class="h-[38px] px-3.5 rounded-[12px] border-[0.5px] text-[13px] outline-none font-normal transition-all"
+                  :class="isDark ? 'bg-white/[0.06] border-white/15 text-white placeholder:text-neutral-500 focus:border-white/55 focus:bg-white/[0.09]' : 'bg-white/90 border-black/[0.12] text-[#111111] placeholder:text-neutral-400 focus:border-black focus:bg-white'"
                 />
               </div>
 
               <div class="grid grid-cols-2 gap-2.5">
                 <div class="flex flex-col gap-1">
-                  <label class="text-[11px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">Email</label>
+                  <label class="text-[11px] uppercase tracking-[0.04em] font-medium" :class="isDark ? 'text-neutral-400' : 'text-[#6e6e73]'">Email</label>
                   <input
                     v-model="newGuest.email"
                     type="email"
                     placeholder="guest@example.com"
-                    class="h-[38px] px-3 rounded-[8px] border text-[13px] outline-none font-light transition-all"
-                    :class="isDark ? 'bg-white/[0.06] border-white/15 text-white placeholder:text-neutral-500 focus:border-white focus:bg-white/[0.1]' : 'bg-white border-black/15 text-black placeholder:text-neutral-400 focus:border-black'"
+                    class="h-[38px] px-3.5 rounded-[12px] border-[0.5px] text-[13px] outline-none font-normal transition-all"
+                    :class="isDark ? 'bg-white/[0.06] border-white/15 text-white placeholder:text-neutral-500 focus:border-white/55 focus:bg-white/[0.09]' : 'bg-white/90 border-black/[0.12] text-[#111111] placeholder:text-neutral-400 focus:border-black focus:bg-white'"
                   />
                 </div>
                 <div class="flex flex-col gap-1">
-                  <label class="text-[11px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">WhatsApp / Phone</label>
+                  <label class="text-[11px] uppercase tracking-[0.04em] font-medium" :class="isDark ? 'text-neutral-400' : 'text-[#6e6e73]'">WhatsApp / Phone</label>
                   <input
                     v-model="newGuest.phone"
                     type="tel"
                     placeholder="+62 8..."
-                    class="h-[38px] px-3 rounded-[8px] border text-[13px] outline-none font-light transition-all"
-                    :class="isDark ? 'bg-white/[0.06] border-white/15 text-white placeholder:text-neutral-500 focus:border-white focus:bg-white/[0.1]' : 'bg-white border-black/15 text-black placeholder:text-neutral-400 focus:border-black'"
+                    class="h-[38px] px-3.5 rounded-[12px] border-[0.5px] text-[13px] outline-none font-normal transition-all"
+                    :class="isDark ? 'bg-white/[0.06] border-white/15 text-white placeholder:text-neutral-500 focus:border-white/55 focus:bg-white/[0.09]' : 'bg-white/90 border-black/[0.12] text-[#111111] placeholder:text-neutral-400 focus:border-black focus:bg-white'"
                   />
                 </div>
               </div>
 
-              <div class="flex items-center justify-between p-3 rounded-[10px] border" :class="isDark ? 'bg-white/[0.04] border-white/10 text-white' : 'bg-neutral-50 border-black/5 text-black'">
+              <div class="flex items-center justify-between p-3.5 rounded-[14px] border-[0.5px]" :class="isDark ? 'bg-white/[0.04] border-white/10 text-white' : 'bg-black/[0.03] border-black/[0.07] text-[#111111]'">
                 <div class="flex flex-col">
                   <span class="text-[12.5px] font-medium">Check in immediately</span>
-                  <span class="text-[11px] text-neutral-400">Mark as present at venue right now</span>
+                  <span class="text-[11px]" :class="isDark ? 'text-neutral-400' : 'text-[#6e6e73]'">Mark as present at venue right now</span>
                 </div>
-                <input type="checkbox" v-model="newGuest.checkInNow" class="size-4 accent-black rounded cursor-pointer" />
+                <input type="checkbox" v-model="newGuest.checkInNow" class="size-4 accent-[#0D72CB] rounded cursor-pointer" />
               </div>
 
               <div class="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
                   @click="isAddGuestOpen = false"
-                  class="h-[36px] px-4 rounded-[8px] border text-[12.5px] font-medium cursor-pointer transition-colors"
-                  :class="isDark ? 'border-white/15 text-white hover:bg-white/10' : 'border-black/15 text-neutral-700 hover:bg-black/5'"
+                  class="editor-glass-btn h-[36px] px-4 rounded-full text-[12.5px] font-medium cursor-pointer apple-press"
+                  :class="isDark ? 'is-dark' : ''"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   :disabled="isAddingGuest || !newGuest.name.trim()"
-                  class="h-[36px] px-5 rounded-[8px] text-[12.5px] font-medium disabled:opacity-40 cursor-pointer apple-press flex items-center gap-1.5 transition-colors"
-                  :class="isDark ? 'bg-white text-black hover:bg-neutral-200' : 'bg-black text-white hover:bg-neutral-800'"
+                  class="editor-primary-btn h-[36px] px-5 rounded-full text-[12.5px] font-medium disabled:opacity-40 cursor-pointer apple-press flex items-center gap-1.5"
+                  :class="isDark ? 'is-dark' : ''"
                 >
                   <span>{{ isAddingGuest ? 'Adding…' : 'Register Guest' }}</span>
                 </button>
@@ -1097,8 +1134,11 @@ const props = withDefaults(defineProps<{
   hasLiveQueue?: boolean;
   pageId?: string;
   dark?: boolean;
+  readOnly?: boolean;
+  externalView?: 'all' | 'checked_in' | 'pending' | 'waitlist';
 }>(), {
   hasLiveQueue: false,
+  readOnly: false,
   pages: () => []
 });
 
@@ -1109,6 +1149,7 @@ const emit = defineEmits<{
   (e: 'updated', rows: Submission[]): void;
   (e: 'removed', ids: string[]): void;
   (e: 'toast', msg: string): void;
+  (e: 'view-change', view: 'all' | 'checked_in' | 'pending' | 'waitlist'): void;
 }>();
 
 /* ---------- Walk-In Guest Modal ---------- */
@@ -1278,7 +1319,7 @@ const primaryTabs = computed(() => {
   return list;
 });
 
-function setPrimaryView(v: PrimaryView) {
+function setPrimaryView(v: PrimaryView, silent = false) {
   primaryView.value = v;
   if (v === 'all') {
     statusFilter.value = 'all';
@@ -1293,7 +1334,17 @@ function setPrimaryView(v: PrimaryView) {
     statusFilter.value = 'waitlisted';
     checkFilter.value = 'any';
   }
+  if (!silent) emit('view-change', v);
 }
+
+watch(
+  () => props.externalView,
+  (next) => {
+    if (next && next !== primaryView.value) {
+      setPrimaryView(next, true);
+    }
+  }
+);
 
 const hasFieldFilter = computed(() => Object.keys(fieldFilters.value).length > 0 || uploadFilter.value !== 'all');
 const hasSecondaryFilters = computed(() => dateFilter.value !== 'all' || duplicatesOnly.value);
@@ -1645,6 +1696,10 @@ const statusMenuRowStatus = computed(() => {
 });
 
 function openStatusMenu(id: string, e: MouseEvent) {
+  if (props.readOnly) {
+    emit('toast', 'View-only access: ask the project owner for Editor access to update guest records.');
+    return;
+  }
   const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
   const menuH = 200;
   const y = rect.bottom + menuH > window.innerHeight ? rect.top - menuH - 6 : rect.bottom + 6;
@@ -1654,6 +1709,10 @@ function openStatusMenu(id: string, e: MouseEvent) {
 /* ---------- Mutations ---------- */
 async function applyStatus(ids: string[], status: GuestStatus) {
   statusMenu.value = null;
+  if (props.readOnly) {
+    emit('toast', 'View-only access: cannot change guest status.');
+    return;
+  }
   if (!ids.length) return;
   // Optimistic: reflect instantly, roll back on failure
   const previous = props.rows.filter(r => ids.includes(r.id));
@@ -1699,6 +1758,10 @@ async function applyStatus(ids: string[], status: GuestStatus) {
 const ticketSender = useTicketSender();
 
 async function sendTickets(rows: Submission[], resend = false) {
+  if (props.readOnly) {
+    emit('toast', 'View-only access: cannot send tickets.');
+    return;
+  }
   if (!rows.length) return;
   // Resend: the guest asked for it again (lost it, never saw it), so "already sent" no longer skips them.
   const checks = rows.map(r => ticketSender.eligibility(r, resend));
@@ -1733,6 +1796,10 @@ async function sendTickets(rows: Submission[], resend = false) {
 }
 
 async function toggleCheckIn(s: Submission) {
+  if (props.readOnly) {
+    emit('toast', 'View-only access: cannot modify check-in state.');
+    return;
+  }
   const checkIn = !s.checked_in_at;
   emit('updated', [{ ...s, checked_in_at: checkIn ? new Date().toISOString() : null }]);
   try {
@@ -1746,6 +1813,10 @@ async function toggleCheckIn(s: Submission) {
 }
 
 async function toggleCheckOut(s: Submission) {
+  if (props.readOnly) {
+    emit('toast', 'View-only access: cannot modify check-out state.');
+    return;
+  }
   const isCheckedOut = !!(s.checked_out_at && (!s.checked_in_at || new Date(s.checked_out_at) >= new Date(s.checked_in_at)));
   const newOut = !isCheckedOut;
   emit('updated', [{ ...s, checked_out_at: newOut ? new Date().toISOString() : null }]);
@@ -1760,6 +1831,10 @@ async function toggleCheckOut(s: Submission) {
 }
 
 async function deleteRows(ids: string[]) {
+  if (props.readOnly) {
+    emit('toast', 'View-only access: cannot delete guest records.');
+    return;
+  }
   if (!ids.length) return;
   const label = ids.length === 1 ? guestName(props.rows.find(r => r.id === ids[0])!) : `${ids.length} guests`;
   if (!(await glassConfirm({ title: `Delete ${label}?`, message: "This permanently removes them from the guest database. It can't be undone.", confirmLabel: 'Delete', danger: true }))) return;
@@ -2152,7 +2227,7 @@ onUnmounted(() => {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
   transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.2);
 }
-.hub-switch.is-on { background: #000; }
+.hub-switch.is-on { background: #0D72CB; }
 .hub-switch.is-on span { transform: translateX(12px); }
 
 .hub-table-scroll::-webkit-scrollbar { width: 8px; height: 8px; }

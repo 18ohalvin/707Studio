@@ -3,37 +3,34 @@
     <Transition name="apple-modal-fade">
       <div 
         v-if="isOpen"
-        class="fixed inset-0 z-[100] backdrop-blur-[8px] flex items-center justify-center p-4 select-none font-sans font-light tracking-normal animate-apple-fade"
-        :class="isDark ? 'bg-black/75' : 'bg-black/40'"
+        class="fixed inset-0 z-[100] studio-glass-scrim flex items-center justify-center p-4 select-none font-sans tracking-normal"
         @click.self="handleClose"
         role="dialog"
         aria-modal="true"
         aria-labelledby="contact-modal-title"
       >
-        <!-- Main Modal Window (Apple Glass Dialog) -->
+        <!-- Main Modal Window (Apple Liquid Glass Dialog) -->
         <div 
-          class="w-full max-w-[480px] rounded-[26px] p-6 sm:p-7 flex flex-col overflow-hidden relative animate-apple-pop transition-all duration-200"
-          :class="isDark 
-            ? 'bg-[#141414] border border-white/15 text-white shadow-[0_24px_70px_rgba(0,0,0,0.85)]' 
-            : 'bg-white/95 border border-black/10 text-black shadow-[0_24px_70px_rgba(0,0,0,0.18)] backdrop-blur-2xl'"
+          class="studio-glass-modal w-full max-w-[480px] p-6 sm:p-7 flex flex-col overflow-hidden relative animate-apple-pop transition-all duration-200"
+          :class="isDark ? 'is-dark text-[#f5f5f5]' : 'text-[#111111]'"
         >
           <!-- Header: 707 Studio Monogram + Live Indicator + Close Button -->
-          <div class="flex items-start justify-between w-full mb-4">
+          <div class="flex items-start justify-between w-full mb-5">
             <div class="flex items-center gap-3">
               <div 
-                class="size-10 rounded-[12px] flex items-center justify-center font-bold text-[13px] tracking-tight shrink-0 shadow-xs"
-                :class="isDark ? 'bg-white text-black' : 'bg-black text-white'"
+                class="size-10 rounded-[12px] flex items-center justify-center font-medium text-[13px] tracking-tight shrink-0 border-[0.5px]"
+                :class="isDark ? 'bg-white text-[#111111] border-white/80' : 'bg-[#111111] text-white border-black/40'"
               >
                 707
               </div>
               <div class="flex flex-col">
                 <div class="flex items-center gap-2">
-                  <h3 id="contact-modal-title" class="font-sans text-[17px] font-medium leading-tight">
+                  <h3 id="contact-modal-title" class="font-sans text-[16px] font-medium leading-tight">
                     Studio Concierge
                   </h3>
                   <!-- Live Pulse Status Indicator -->
                   <span 
-                    class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono font-medium border"
+                    class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono font-medium border-[0.5px]"
                     :class="isDark 
                       ? 'bg-moss-950/60 text-moss-300 border-moss-700/50' 
                       : 'bg-moss-50 text-moss-700 border-moss-200/80'"
@@ -43,8 +40,8 @@
                   </span>
                 </div>
                 <p 
-                  class="text-[12px] font-light mt-0.5"
-                  :class="isDark ? 'text-neutral-400' : 'text-neutral-500'"
+                  class="text-[12px] font-normal mt-0.5"
+                  :class="isDark ? 'text-white/50' : 'text-black/48'"
                 >
                   Direct runway support for 707 Design Systems
                 </p>
@@ -55,8 +52,8 @@
             <button 
               type="button"
               @click="handleClose"
-              class="size-[28px] rounded-full flex items-center justify-center apple-press cursor-pointer transition-colors shrink-0 border-0 outline-none"
-              :class="isDark ? 'bg-white/10 hover:bg-white/20 active:bg-white/30 text-white' : 'bg-black/5 hover:bg-black/10 active:bg-black/15 text-black'"
+              class="editor-drawer-close"
+              :class="isDark ? 'is-dark' : ''"
               title="Close modal"
             >
               <X class="w-3.5 h-3.5" />
@@ -65,16 +62,16 @@
 
           <!-- Segmented Tab Switcher: Direct Channels vs Quick Dispatch -->
           <div 
-            class="p-1 rounded-[10px] flex items-center gap-1 border mb-4"
-            :class="isDark ? 'bg-white/[0.05] border-white/10' : 'bg-black/[0.04] border-black/5'"
+            class="p-1 rounded-full flex items-center gap-1 border-[0.5px] mb-5"
+            :class="isDark ? 'bg-white/[0.05] border-white/10' : 'bg-black/[0.04] border-black/8'"
           >
             <button 
               type="button" 
               @click="activeTab = 'channels'"
               :class="activeTab === 'channels' 
-                ? (isDark ? 'bg-white/15 text-white font-medium border-white/25 shadow-none' : 'bg-white text-black shadow-xs font-medium border-black/10') 
-                : (isDark ? 'text-neutral-400 hover:text-white border-transparent' : 'text-neutral-500 hover:text-black border-transparent')"
-              class="flex-1 py-1.5 rounded-[7px] text-[12px] transition-all text-center cursor-pointer border-[0.5px] flex items-center justify-center gap-1.5"
+                ? 'apple-glass-btn-dark font-medium' 
+                : (isDark ? 'text-white/55 hover:text-white border-transparent' : 'text-black/55 hover:text-black border-transparent')"
+              class="flex-1 h-[32px] rounded-full text-[12px] transition-all text-center cursor-pointer flex items-center justify-center gap-1.5"
             >
               <Sparkles class="w-3.5 h-3.5" />
               <span>Direct Channels</span>
@@ -83,9 +80,9 @@
               type="button" 
               @click="activeTab = 'dispatch'"
               :class="activeTab === 'dispatch' 
-                ? (isDark ? 'bg-white/15 text-white font-medium border-white/25 shadow-none' : 'bg-white text-black shadow-xs font-medium border-black/10') 
-                : (isDark ? 'text-neutral-400 hover:text-white border-transparent' : 'text-neutral-500 hover:text-black border-transparent')"
-              class="flex-1 py-1.5 rounded-[7px] text-[12px] transition-all text-center cursor-pointer border-[0.5px] flex items-center justify-center gap-1.5"
+                ? 'apple-glass-btn-dark font-medium' 
+                : (isDark ? 'text-white/55 hover:text-white border-transparent' : 'text-black/55 hover:text-black border-transparent')"
+              class="flex-1 h-[32px] rounded-full text-[12px] transition-all text-center cursor-pointer flex items-center justify-center gap-1.5"
             >
               <Send class="w-3.5 h-3.5" />
               <span>Send Note</span>
@@ -130,16 +127,14 @@
               <button 
                 type="button"
                 @click="copy('slack', '#707-design-studio-help')"
-                class="px-2.5 h-[28px] rounded-[6px] text-[11px] font-medium border flex items-center gap-1.5 transition-all apple-press cursor-pointer shrink-0"
+                class="px-3 h-[28px] rounded-full text-[11px] font-medium flex items-center gap-1.5 transition-all cursor-pointer shrink-0"
                 :class="copiedKey === 'slack'
-                  ? 'bg-moss-600 text-white border-moss-600'
-                  : (isDark 
-                    ? 'bg-white/10 hover:bg-white/20 border-white/15 text-white' 
-                    : 'bg-white hover:bg-neutral-50 border-black/10 text-neutral-800 shadow-2xs')"
+                  ? 'bg-moss-600 text-white border-[0.5px] border-moss-600'
+                  : 'apple-glass-btn'"
                 title="Copy Slack channel name"
               >
                 <Check v-if="copiedKey === 'slack'" class="w-3 h-3" />
-                <Copy v-else class="w-3 h-3 text-neutral-400" />
+                <Copy v-else class="w-3 h-3 opacity-60" />
                 <span>{{ copiedKey === 'slack' ? 'Copied' : 'Copy' }}</span>
               </button>
             </div>
@@ -177,30 +172,25 @@
               </div>
 
               <!-- Action: 1-Click Mailto & Copy -->
-              <div class="flex items-center gap-1 shrink-0">
+              <div class="flex items-center gap-1.5 shrink-0">
                 <a 
                   href="mailto:uiux@707designstudio.internal?subject=707%20Design%20Studio%20Inquiry"
-                  class="px-2 h-[28px] rounded-[6px] text-[11px] font-medium border flex items-center gap-1 transition-all apple-press cursor-pointer"
-                  :class="isDark 
-                    ? 'bg-white/10 hover:bg-white/20 border-white/15 text-white' 
-                    : 'bg-white hover:bg-neutral-50 border-black/10 text-neutral-800 shadow-2xs'"
+                  class="apple-glass-icon-btn size-[28px] rounded-full flex items-center justify-center transition-all cursor-pointer"
                   title="Open mail client"
                 >
-                  <ExternalLink class="w-3 h-3 text-neutral-400" />
+                  <ExternalLink class="w-3 h-3 opacity-70" />
                 </a>
                 <button 
                   type="button"
                   @click="copy('email', 'uiux@707designstudio.internal')"
-                  class="px-2.5 h-[28px] rounded-[6px] text-[11px] font-medium border flex items-center gap-1.5 transition-all apple-press cursor-pointer"
+                  class="px-3 h-[28px] rounded-full text-[11px] font-medium flex items-center gap-1.5 transition-all cursor-pointer"
                   :class="copiedKey === 'email'
-                    ? 'bg-moss-600 text-white border-moss-600'
-                    : (isDark 
-                      ? 'bg-white/10 hover:bg-white/20 border-white/15 text-white' 
-                      : 'bg-white hover:bg-neutral-50 border-black/10 text-neutral-800 shadow-2xs')"
+                    ? 'bg-moss-600 text-white border-[0.5px] border-moss-600'
+                    : 'apple-glass-btn'"
                   title="Copy email address"
                 >
                   <Check v-if="copiedKey === 'email'" class="w-3 h-3" />
-                  <Copy v-else class="w-3 h-3 text-neutral-400" />
+                  <Copy v-else class="w-3 h-3 opacity-60" />
                   <span>{{ copiedKey === 'email' ? 'Copied' : 'Copy' }}</span>
                 </button>
               </div>
@@ -233,10 +223,10 @@
                   :key="cat.id"
                   type="button"
                   @click="selectedCategory = cat.id"
-                  class="px-2.5 py-1.5 rounded-[8px] text-[11.5px] font-sans transition-all text-left border cursor-pointer"
+                  class="px-3 py-2 rounded-[10px] text-[11.5px] font-sans transition-all text-left cursor-pointer"
                   :class="selectedCategory === cat.id
-                    ? (isDark ? 'bg-white text-black font-semibold border-white' : 'bg-black text-white font-medium border-black shadow-xs')
-                    : (isDark ? 'bg-white/[0.04] text-neutral-300 border-white/10 hover:bg-white/[0.08]' : 'bg-neutral-50 text-neutral-700 border-black/8 hover:bg-neutral-100')"
+                    ? 'apple-glass-btn-dark font-medium'
+                    : 'apple-glass-btn'"
                 >
                   {{ cat.label }}
                 </button>
@@ -245,7 +235,7 @@
 
             <!-- Message Area -->
             <div class="flex flex-col gap-1.5">
-              <label class="text-[11px] font-mono uppercase tracking-wider" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">
+              <label class="text-[11px] font-mono uppercase tracking-wider" :class="isDark ? 'text-white/48' : 'text-black/48'">
                 Message / Brief
               </label>
               <textarea
@@ -253,10 +243,10 @@
                 required
                 rows="3"
                 placeholder="Describe your widget requirement, drop timeline, or question..."
-                class="w-full px-3 py-2 rounded-[10px] text-[12.5px] font-sans font-light outline-none transition-all resize-none border"
+                class="w-full px-3.5 py-2.5 rounded-[12px] text-[12.5px] font-sans font-normal outline-none transition-all resize-none border-[0.5px]"
                 :class="isDark 
-                  ? 'bg-white/[0.06] border-white/15 focus:border-white/40 text-white placeholder:text-neutral-500' 
-                  : 'bg-neutral-50 border-black/10 focus:border-black/40 text-black placeholder:text-neutral-400 focus:bg-white'"
+                  ? 'bg-white/[0.06] border-white/14 focus:border-white/35 text-white placeholder:text-white/35' 
+                  : 'bg-white/75 border-black/12 focus:border-black/40 text-[#111111] placeholder:text-black/35'"
               />
             </div>
 
@@ -264,10 +254,10 @@
             <button 
               type="submit"
               :disabled="isSubmitting || !dispatchMessage.trim()"
-              class="w-full h-[36px] rounded-[8px] font-sans text-[12.5px] font-medium flex items-center justify-center gap-1.5 apple-press cursor-pointer transition-all disabled:opacity-40"
+              class="w-full h-[38px] rounded-full font-sans text-[12.5px] font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-all disabled:opacity-40"
               :class="isSubmitted
                 ? 'bg-moss-600 text-white'
-                : (isDark ? 'bg-white text-black hover:bg-neutral-200' : 'bg-black text-white hover:bg-neutral-800 shadow-xs')"
+                : 'apple-glass-btn-dark'"
             >
               <Check v-if="isSubmitted" class="w-3.5 h-3.5" />
               <Send v-else class="w-3.5 h-3.5" />
@@ -311,6 +301,7 @@ import {
 } from 'lucide-vue-next';
 import { useCopiedFlag } from '../../services/campaignLink.ts';
 import { useAuthStore } from '../../stores/authStore.ts';
+import { useThemeStore } from '../../stores/themeStore.ts';
 
 const props = withDefaults(defineProps<{
   isOpen: boolean;
@@ -326,11 +317,12 @@ const emit = defineEmits<{
 
 const route = useRoute();
 const authStore = useAuthStore();
+const themeStore = useThemeStore();
 const { copiedKey, copy } = useCopiedFlag();
 
 const isDark = computed(() => {
   if (typeof props.dark === 'boolean') return props.dark;
-  return route.path.startsWith('/dev') || (authStore.isSuperAdmin && route.path !== '/');
+  return themeStore.isDark || route.path.startsWith('/dev') || (authStore.isSuperAdmin && route.path !== '/');
 });
 
 const activeTab = ref<'channels' | 'dispatch'>('channels');

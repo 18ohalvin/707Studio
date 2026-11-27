@@ -898,7 +898,7 @@ const pending = ref<Submission | null>(null);
 const expectedCount = computed(() => activeRows.value.filter(r => !['declined', 'waitlisted', 'pending'].includes(normalizeStatus(r.status))).length);
 const insideCount = computed(() => totalInsideGuests(activeRows.value));
 const capacityPercent = computed(() => Math.min(100, Math.round((insideCount.value / Math.max(1, maxCapacity.value)) * 100)));
-const barColor = computed(() => capacityPercent.value >= 100 ? '#7e2c32' : capacityPercent.value >= 80 ? '#8f7c50' : '#7b8b67');
+const barColor = computed(() => capacityPercent.value >= 100 ? '#7e2c32' : capacityPercent.value >= 80 ? '#8f7c50' : '#0d72cb');
 
 const recentArrivals = computed(() => {
   const cutoff = Date.now() - 15 * 60 * 1000;

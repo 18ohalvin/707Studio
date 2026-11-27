@@ -5,51 +5,33 @@
     ref="sidebarRef"
     @click.stop
     @wheel.stop
-    class="max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:translate-y-0 max-sm:w-full max-sm:max-w-none max-sm:min-h-0 max-sm:max-h-[82vh] max-sm:rounded-b-none max-sm:rounded-t-[20px] max-sm:border-x-0 max-sm:border-b-0 max-sm:shadow-[0_-16px_40px_rgba(0,0,0,0.18)] sm:absolute sm:right-[24px] sm:top-1/2 sm:-translate-y-1/2 sm:w-[464px] sm:min-h-[460px] h-auto max-h-[calc(100vh-140px)] backdrop-blur-2xl bg-[rgba(255,255,255,0.95)] border border-black/8 content-stretch flex flex-col items-start overflow-y-auto pb-[24px] sm:rounded-[12px] shadow-[0px_20px_50px_0px_rgba(0,0,0,0.12),0_1px_3px_rgba(0,0,0,0.05)] z-40 select-none transition-all sm:animate-apple-slide-right-center max-sm:animate-apple-slide-up no-scrollbar"
+    class="editor-sidedrawer editor-sidedrawer-right editor-inspector-rail max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:w-full max-sm:max-h-[82vh] max-sm:rounded-b-none max-sm:rounded-t-[24px] max-sm:shadow-[0_-16px_40px_rgba(0,0,0,0.22)] max-sm:z-[55] max-sm:animate-apple-slide-up flex flex-col overflow-hidden select-none"
     data-node-id="276:4224"
     data-name="Choice Setup Sidebar"
   >
     <!-- Mobile Sheet Drag Handle Pill -->
-    <div class="sm:hidden w-10 h-1 bg-black/20 rounded-full mx-auto my-2.5 shrink-0 self-center" />
-    <!-- Header -->
-    <div class="content-stretch flex flex-col items-start p-[24px] pb-[16px] shrink-0 w-full border-b border-[#f0f0f0]">
-      <div class="content-stretch flex items-center justify-between shrink-0 w-full">
-        <div class="flex items-center gap-2">
-          <p class="font-707 font-medium text-[16px] leading-[22px] text-black whitespace-nowrap">
-            Choices
-          </p>
-        </div>
-        <button 
-          @click="$emit('close')"
-          class="apple-glass-icon-btn size-7 flex items-center justify-center rounded-full cursor-pointer hover:bg-neutral-200/60 transition-colors"
-          title="Close"
-        >
-          <img :src="FIGMA_ASSETS.closeIcon" class="w-3.5 h-3.5" alt="Close" />
-        </button>
-      </div>
+    <div class="sm:hidden w-10 h-1 bg-black/20 rounded-full mx-auto mt-2.5 mb-1 shrink-0 self-center" />
+
+    <!-- Compact Pixelmator Single-Row Header -->
+    <div class="flex items-center justify-between gap-2 px-[16px] pt-[14px] pb-[11px] shrink-0 w-full border-b-[0.5px] border-[#f0f0f0]">
+      <p class="font-sans font-medium text-[14px] leading-[18px] tracking-[-0.012em] text-black whitespace-nowrap">
+        Choices
+      </p>
+      <button
+        type="button"
+        @click="$emit('close')"
+        class="editor-drawer-close apple-press"
+        title="Close"
+        aria-label="Close"
+      >
+        <X class="w-[13.5px] h-[13.5px] stroke-[2]" />
+      </button>
     </div>
 
-    <!-- Segmented 3-Tab Control Bar (Sticky) -->
-    <div class="px-[20px] pt-[12px] pb-[12px] w-full border-b border-[#f0f0f0] bg-white/70 backdrop-blur-md shrink-0 sticky top-0 z-20">
-      <div class="flex items-center p-1 bg-[#ececec]/60 rounded-[10px] w-full gap-1 border-[0.5px] border-black/10">
-        <button
-          v-for="t in tabs"
-          :key="t.id"
-          type="button"
-          @click="activeTab = t.id"
-          :class="activeTab === t.id 
-            ? 'bg-white text-black shadow-xs font-medium' 
-            : 'text-neutral-500 hover:text-black font-normal'"
-          class="flex-1 h-[30px] rounded-[7px] text-[12px] font-707 flex items-center justify-center gap-1.5 transition-all cursor-pointer select-none"
-        >
-          <component :is="t.icon" class="size-3.5" />
-          <span>{{ t.label }}</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- TAB 1: CONTENT (Layout & Options) -->
-    <div v-show="activeTab === 'content'" class="w-full flex flex-col">
+    <!-- Single Scrollable Apple Disclosure Body (Zero Tabs) -->
+    <div class="flex-1 overflow-y-auto w-full pb-[24px] no-scrollbar flex flex-col">
+      <!-- 1. Layout & Options (Open by default) -->
+      <InspectorSection title="Layout & Options" :default-open="true">
       <!-- 1. Choice Style Variant (4 Variants with Minimal Icons) -->
       <div class="content-stretch flex flex-col gap-[12px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
         <div class="flex items-center justify-between w-full">
@@ -69,18 +51,18 @@
             :key="v.id"
             type="button"
             @click="setVariant(v.id)"
-            class="flex flex-col gap-[6px] items-center p-2 rounded-[8px] border transition-all cursor-pointer group"
-            :class="variant === v.id ? 'bg-black text-white border-black shadow-sm' : 'bg-white hover:bg-neutral-50 text-black border-[#d9d9d9]'"
+            class="flex flex-col gap-[6px] items-center p-2 rounded-[11px] transition-all cursor-pointer group"
+            :class="variant === v.id ? 'apple-glass-btn-dark' : 'apple-glass-btn'"
           >
             <div 
-              class="size-[36px] rounded-full flex items-center justify-center transition-all duration-150 shadow-sm shrink-0"
-              :class="variant === v.id ? 'bg-white text-black' : 'bg-[#f5f5f5] group-hover:bg-black group-hover:text-white text-black border border-[#d9d9d9]'"
+              class="size-[34px] rounded-full flex items-center justify-center transition-all duration-150 shrink-0 border border-current/15"
+              :class="variant === v.id ? 'bg-current/15' : 'bg-current/[0.05]'"
             >
               <component :is="v.icon" class="size-4 stroke-[1.75]" />
             </div>
             <span 
               class="font-707 text-[10px] leading-tight text-center truncate w-full"
-              :class="variant === v.id ? 'font-medium text-white' : 'font-normal text-black group-hover:font-medium'"
+              :class="variant === v.id ? 'font-medium' : 'font-normal'"
             >
               {{ v.label }}
             </span>
@@ -91,7 +73,7 @@
         <div v-if="variant === 'image-grid'" class="flex flex-col gap-[10px] w-full pt-3 border-t border-[#f0f0f0]">
           <div class="flex items-center justify-between w-full">
             <span class="font-707 text-[12px] font-medium text-neutral-700">Columns</span>
-            <span class="font-707 text-[11px] font-medium text-black px-2 py-0.5 bg-neutral-100 rounded-[6px]">
+            <span class="font-707 text-[11px] font-medium text-black px-2 py-0.5 bg-neutral-100 rounded-full">
               {{ gridColumns }} {{ gridColumns === 1 ? 'Col' : 'Cols' }}
             </span>
           </div>
@@ -103,15 +85,15 @@
               :key="col"
               type="button"
               @click="setGridColumns(col)"
-              :class="gridColumns === col ? 'bg-black text-white border-black shadow-sm' : 'bg-white text-neutral-700 hover:bg-neutral-50 hover:border-black/40 border-[#d9d9d9]'"
-              class="h-[40px] rounded-[8px] border flex flex-col items-center justify-center gap-1 cursor-pointer transition-all font-707"
+              :class="gridColumns === col ? 'apple-glass-btn-dark' : 'apple-glass-btn'"
+              class="h-[40px] rounded-[10px] flex flex-col items-center justify-center gap-1 cursor-pointer transition-all font-707"
             >
               <div class="flex gap-[2px] items-center h-[10px]">
                 <div 
                   v-for="b in col" 
                   :key="b" 
-                  class="w-[4px] h-[9px] rounded-[1px]" 
-                  :class="gridColumns === col ? 'bg-white' : 'bg-neutral-400'"
+                  class="w-[4px] h-[9px] rounded-[1px] bg-current" 
+                  :class="gridColumns === col ? 'opacity-90' : 'opacity-45'"
                 />
               </div>
               <span class="text-[10px] font-medium">{{ col }} Col</span>
@@ -192,8 +174,8 @@
               <button 
                 type="button"
                 @click="toggleOptionSelected(opt.id)"
-                :class="isOptionSelected(opt.id) ? 'bg-black text-white' : 'bg-neutral-100 text-neutral-400 hover:text-black'"
-                class="size-[32px] rounded-[6px] flex items-center justify-center cursor-pointer transition-colors border border-black/10 shrink-0"
+                :class="isOptionSelected(opt.id) ? 'apple-glass-btn-dark' : 'apple-glass-btn opacity-75 hover:opacity-100'"
+                class="size-[32px] rounded-[8px] flex items-center justify-center cursor-pointer transition-all shrink-0"
                 title="Toggle Pre-selected state"
               >
                 <Check class="w-3.5 h-3.5 stroke-[2.5]" />
@@ -232,8 +214,8 @@
                 <button
                   type="button"
                   @click="toggleOptionCapacityEnabled(idx)"
-                  :class="isOptionCapacityActive(opt) ? 'bg-black text-white' : 'bg-neutral-100 text-neutral-500 hover:text-black'"
-                  class="h-[28px] px-2 rounded-[6px] font-707 text-[10.5px] font-medium cursor-pointer transition-colors shrink-0"
+                  :class="isOptionCapacityActive(opt) ? 'apple-glass-btn-dark' : 'apple-glass-btn'"
+                  class="h-[28px] px-2.5 rounded-full font-707 text-[10.5px] font-medium cursor-pointer transition-all shrink-0"
                   :title="isOptionCapacityActive(opt) ? 'Make this option unlimited' : 'Enable capacity limit for this option'"
                 >
                   {{ isOptionCapacityActive(opt) ? 'Limited' : 'Unlimited' }}
@@ -245,8 +227,8 @@
               <button 
                 type="button"
                 @click="updateOptionField(idx, { disabled: !opt.disabled })"
-                :class="opt.disabled ? 'bg-black text-white' : 'bg-neutral-100 text-neutral-500 hover:text-black'"
-                class="h-[28px] px-2.5 rounded-[6px] font-707 text-[11px] font-medium cursor-pointer transition-colors shrink-0"
+                :class="opt.disabled ? 'apple-glass-btn-dark' : 'apple-glass-btn'"
+                class="h-[28px] px-2.5 rounded-full font-707 text-[11px] font-medium cursor-pointer transition-all shrink-0"
                 title="Close this option to new registrations"
               >
                 {{ opt.disabled ? 'Closed' : 'Close' }}
@@ -461,10 +443,10 @@
           <span>Add Option</span>
         </button>
       </div>
-    </div>
+      </InspectorSection>
 
-    <!-- TAB 2: TYPOGRAPHY -->
-    <div v-show="activeTab === 'typography'" class="w-full flex flex-col">
+      <!-- 2. Typography -->
+      <InspectorSection title="Typography" :summary="currentTitleTypographyLabel">
       <!-- Title Typography Preset Dropdown -->
       <div class="content-stretch flex flex-col gap-[14px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
         <div class="flex flex-col gap-[6px] w-full">
@@ -492,7 +474,7 @@
                 v-if="isTitleDropdownOpen"
                 ref="titleMenuRef"
                 :style="titlePopoverStyle"
-                class="bg-white/95 backdrop-blur-xl border border-black/10 rounded-[8px] shadow-[0px_8px_30px_rgba(0,0,0,0.15)] overflow-y-auto py-1 animate-in fade-in duration-150 select-none"
+                class="editor-glass-popover rounded-[12px] overflow-y-auto py-1 animate-in fade-in duration-150 select-none"
               >
                 <button 
                   v-for="opt in typographyOptions"
@@ -539,7 +521,7 @@
                 v-if="isOptionDropdownOpen"
                 ref="optionMenuRef"
                 :style="optionPopoverStyle"
-                class="bg-white/95 backdrop-blur-xl border border-black/10 rounded-[8px] shadow-[0px_8px_30px_rgba(0,0,0,0.15)] overflow-y-auto py-1 animate-in fade-in duration-150 select-none"
+                class="editor-glass-popover rounded-[12px] overflow-y-auto py-1 animate-in fade-in duration-150 select-none"
               >
                 <button 
                   v-for="opt in typographyOptions"
@@ -560,10 +542,10 @@
           </div>
         </div>
       </div>
-    </div>
+      </InspectorSection>
 
-    <!-- TAB 3: RULES & LIMITS -->
-    <div v-show="activeTab === 'rules'" class="w-full flex flex-col">
+      <!-- 3. Rules & Capacity -->
+      <InspectorSection title="Rules & Capacity" :summary="allowMultiple ? 'Multi-select' : 'Single'">
       <!-- Selection Mode & Required Rules -->
       <div class="content-stretch flex flex-col gap-[16px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
         <div class="flex items-center justify-between w-full">
@@ -636,16 +618,18 @@
             </p>
             <InfoHint text="Cap how many guests can choose each option. Automatically marks full choices unavailable." />
           </div>
-          <!-- 707 Switch Toggle -->
+          <!-- Apple Liquid Glass Switch Toggle -->
           <button 
             type="button"
+            role="switch"
+            :aria-checked="limitPlaces"
             @click="limitPlaces = !limitPlaces"
-            :class="limitPlaces ? 'bg-black' : 'bg-neutral-200'"
-            class="relative inline-flex h-[22px] w-[40px] shrink-0 cursor-pointer rounded-full p-[2px] transition-colors duration-200 ease-in-out focus:outline-none"
+            :class="{ 'is-on': limitPlaces }"
+            class="apple-glass-switch h-[22px] w-[40px] focus:outline-none"
           >
             <span 
               :class="limitPlaces ? 'translate-x-[18px]' : 'translate-x-0'"
-              class="pointer-events-none inline-block h-[18px] w-[18px] transform rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.2)] ring-0 transition duration-200 ease-in-out"
+              class="apple-glass-switch-thumb h-[17px] w-[17px]"
             />
           </button>
         </div>
@@ -722,13 +706,13 @@
                     role="switch"
                     :aria-checked="isOptionCapacityActive(opt)"
                     @click="toggleOptionCapacityEnabled(oIdx)"
-                    :class="isOptionCapacityActive(opt) ? 'bg-black' : 'bg-neutral-200'"
-                    class="relative inline-flex h-[20px] w-[34px] shrink-0 cursor-pointer rounded-full p-[2px] transition-colors duration-200 ease-in-out focus:outline-none"
+                    :class="{ 'is-on': isOptionCapacityActive(opt) }"
+                    class="apple-glass-switch h-[20px] w-[34px] focus:outline-none"
                     :title="isOptionCapacityActive(opt) ? 'Turn off to make Unlimited' : 'Turn on to limit this option'"
                   >
                     <span
                       :class="isOptionCapacityActive(opt) ? 'translate-x-[14px]' : 'translate-x-0'"
-                      class="pointer-events-none inline-block h-[16px] w-[16px] transform rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,0.2)] ring-0 transition duration-200 ease-in-out"
+                      class="apple-glass-switch-thumb h-[15px] w-[15px]"
                     />
                   </button>
                 </div>
@@ -765,18 +749,21 @@
             <span class="font-707 text-[12px] font-medium text-neutral-700">Waitlist when full</span>
             <button 
               type="button"
+              role="switch"
+              :aria-checked="waitlistEnabled"
               @click="waitlistEnabled = !waitlistEnabled"
-              :class="waitlistEnabled ? 'bg-black' : 'bg-neutral-200'"
-              class="relative inline-flex h-[22px] w-[40px] shrink-0 cursor-pointer rounded-full p-[2px] transition-colors duration-200 ease-in-out focus:outline-none"
+              :class="{ 'is-on': waitlistEnabled }"
+              class="apple-glass-switch h-[22px] w-[40px] focus:outline-none"
             >
               <span 
                 :class="waitlistEnabled ? 'translate-x-[18px]' : 'translate-x-0'"
-                class="pointer-events-none inline-block h-[18px] w-[18px] transform rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.2)] ring-0 transition duration-200 ease-in-out"
+                class="apple-glass-switch-thumb h-[17px] w-[17px]"
               />
             </button>
           </div>
         </div>
       </div>
+      </InspectorSection>
     </div>
   </aside>
 </template>
@@ -785,13 +772,14 @@
 import { sizedUrl } from '../../services/responsiveImage.ts';
 import { computed, ref } from 'vue';
 import { useEditorStore } from '../../stores/editorStore.ts';
-import { FIGMA_ASSETS } from '../../constants/figmaAssets.ts';
 import { uploadMediaDirectly } from '../../services/mediaService.ts';
 import type { ChoiceVariant, ChoiceOption } from '../../types/editor.ts';
 import { getFunnelTargetPages, findRoutingChoiceWidget, DEFAULT_CHOICE_ROUTE_MODAL_PROPS } from './ctaActions.ts';
 import { useModalPopover } from '../common/modalPopover.ts';
 import InfoHint from '../common/InfoHint.vue';
+import InspectorSection from './InspectorSection.vue';
 import { 
+  X,
   Plus, 
   Trash2, 
   Check, 
@@ -801,8 +789,6 @@ import {
   ListChecks, 
   LayoutGrid, 
   Image as ImageIcon,
-  FileText,
-  Type,
   Sliders
 } from 'lucide-vue-next';
 
@@ -813,15 +799,6 @@ defineProps<{
 defineEmits<{
   (e: 'close'): void;
 }>();
-
-// 3-Tab Segment Navigation
-type TabType = 'content' | 'typography' | 'rules';
-const activeTab = ref<TabType>('content');
-const tabs = [
-  { id: 'content' as const, label: 'Content', icon: FileText },
-  { id: 'typography' as const, label: 'Font', icon: Type },
-  { id: 'rules' as const, label: 'Rules', icon: Sliders }
-];
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAYS = Array.from({ length: 31 }, (_, i) => String(i + 1).padStart(2, '0'));

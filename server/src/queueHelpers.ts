@@ -34,9 +34,12 @@ export interface WhatsAppLogEntry {
 }
 
 export interface EmailTemplateConfig {
+  enabled?: boolean;
   subject: string;
   heading: string;
   body: string;
+  footer?: string;
+  bannerUrl?: string;
   includeLiveTrackingButton?: boolean;
   liveTrackingButtonLabel?: string;
 }

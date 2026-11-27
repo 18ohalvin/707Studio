@@ -3,8 +3,7 @@
     <Transition name="apple-modal-fade">
       <div 
         v-if="isOpen"
-        class="fixed inset-0 z-[100] backdrop-blur-[8px] flex items-center justify-center p-4 select-none font-sans font-light tracking-normal animate-apple-fade"
-        :class="isDark ? 'bg-black/75' : 'bg-black/45'"
+        class="fixed inset-0 z-[100] studio-glass-scrim flex items-center justify-center p-4 select-none font-sans tracking-normal"
         @click.self="handleClose"
         role="dialog"
         aria-modal="true"
@@ -12,10 +11,8 @@
       >
         <!-- Main Modal Window -->
         <div 
-          class="w-full max-w-[480px] rounded-[28px] p-7 sm:p-8 flex flex-col overflow-hidden relative animate-apple-pop transition-all duration-200"
-          :class="isDark 
-            ? 'bg-[#141414] border border-white/15 text-white shadow-[0_24px_70px_rgba(0,0,0,0.85)]' 
-            : 'bg-white border border-black/10 text-black shadow-[0_24px_70px_rgba(0,0,0,0.18)]'"
+          class="studio-glass-modal w-full max-w-[480px] p-7 sm:p-8 flex flex-col overflow-hidden relative animate-apple-pop transition-all duration-200"
+          :class="isDark ? 'is-dark text-[#f5f5f5]' : 'text-[#111111]'"
         >
             <!-- 1. Hero Feature Visual Stage: Monochromatic Minimalist Vector Canvas -->
             <div 
@@ -326,10 +323,7 @@
               <button
                 type="button"
                 @click="handleClose"
-                class="h-[40px] px-6 rounded-[12px] border text-[13px] font-medium transition-colors cursor-pointer"
-                :class="isDark 
-                  ? 'border-white/20 hover:bg-white/10 active:bg-white/15 text-neutral-300 hover:text-white' 
-                  : 'border-black/15 hover:bg-neutral-50 active:bg-neutral-100 text-neutral-700'"
+                class="apple-glass-btn h-[40px] px-6 rounded-full text-[13px] font-medium transition-all cursor-pointer"
               >
                 Cancel
               </button>
@@ -339,8 +333,7 @@
                   v-if="currentStep < steps.length - 1"
                   type="button"
                   @click="currentStep++"
-                  class="h-[40px] px-7 rounded-[12px] text-[13px] font-medium transition-colors apple-press cursor-pointer shadow-xs"
-                  :class="isDark ? 'bg-white text-black hover:bg-neutral-200 font-medium' : 'bg-black hover:bg-neutral-800 text-white font-medium'"
+                  class="apple-glass-btn-dark h-[40px] px-7 rounded-full text-[13px] font-medium transition-all cursor-pointer"
                 >
                   Next
                 </button>
@@ -348,8 +341,7 @@
                   v-else
                   type="button"
                   @click="handleClose"
-                  class="h-[40px] px-7 rounded-[12px] text-[13px] font-medium transition-colors apple-press cursor-pointer shadow-xs"
-                  :class="isDark ? 'bg-white text-black hover:bg-neutral-200 font-medium' : 'bg-black hover:bg-neutral-800 text-white font-medium'"
+                  class="apple-glass-btn-dark h-[40px] px-7 rounded-full text-[13px] font-medium transition-all cursor-pointer"
                 >
                   Get Started
                 </button>
@@ -366,6 +358,7 @@ import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useRoute } from 'vue-router';
 import { Layers, QrCode, Check, ArrowRight, Sparkles } from 'lucide-vue-next';
 import { useAuthStore } from '../../stores/authStore.ts';
+import { useThemeStore } from '../../stores/themeStore.ts';
 
 const props = withDefaults(defineProps<{
   isOpen: boolean;
@@ -380,10 +373,11 @@ const emit = defineEmits<{
 
 const route = useRoute();
 const authStore = useAuthStore();
+const themeStore = useThemeStore();
 
 const isDark = computed(() => {
   if (typeof props.dark === 'boolean') return props.dark;
-  return route.path.startsWith('/dev') || (authStore.isSuperAdmin && route.path !== '/');
+  return themeStore.isDark || route.path.startsWith('/dev') || (authStore.isSuperAdmin && route.path !== '/');
 });
 
 const currentStep = ref(0);

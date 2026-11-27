@@ -1,7 +1,25 @@
 import fs from 'fs';
 import path from 'path';
-import sharp from 'sharp';
 import type { Request, Response, NextFunction } from 'express';
+
+type SharpFn = typeof import('sharp');
+let sharpLoader: Promise<SharpFn | null> | null = null;
+let sharpWarned = false;
+
+async function getSharp(): Promise<SharpFn | null> {
+  if (!sharpLoader) {
+    sharpLoader = import('sharp')
+      .then((mod: any) => (mod?.default ?? mod) as SharpFn)
+      .catch((err: any) => {
+        if (!sharpWarned) {
+          sharpWarned = true;
+          console.warn('[Images] sharp unavailable in this environment — serving original uploads without resizing:', err?.message || err);
+        }
+        return null;
+      });
+  }
+  return sharpLoader;
+}
 
 /**
  * Responsive versions of uploaded images.
@@ -71,6 +89,8 @@ async function renderVariant(source: string, target: string, width: number, form
   if (pending) return pending;
 
   const job = withSlot(async () => {
+    const sharp = await getSharp();
+    if (!sharp) throw new Error('sharp unavailable');
     fs.mkdirSync(path.dirname(target), { recursive: true });
     const tmp = `${target}.${process.pid}.${Date.now()}.tmp`;
     const quality = width <= 32 ? PLACEHOLDER_QUALITY : QUALITY[format];
@@ -105,6 +125,8 @@ export function imageVariantMiddleware(uploadDir: string) {
     const source = path.join(uploadDir, file);
     if (!fs.existsSync(source)) return next();
 
+    if (!(await getSharp())) return next();
+
     const width = nearestWidth(requested);
     const format = pickFormat(req);
     const target = variantPath(uploadDir, file, width, format);
@@ -129,6 +151,7 @@ export function warmVariants(uploadDir: string, file: string): void {
   if (!SAFE_NAME.test(file) || !RASTER.test(file)) return;
   const source = path.join(uploadDir, file);
   (async () => {
+    if (!(await getSharp())) return;
     for (const format of ['avif', 'webp'] as Format[]) {
       for (const width of WARM_WIDTHS) {
         const target = variantPath(uploadDir, file, width, format);

@@ -5,52 +5,36 @@
     ref="sidebarRef"
     @click.stop
     @wheel.stop
-    class="max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:translate-y-0 max-sm:w-full max-sm:max-w-none max-sm:min-h-0 max-sm:max-h-[82vh] max-sm:rounded-b-none max-sm:rounded-t-[20px] max-sm:border-x-0 max-sm:border-b-0 max-sm:shadow-[0_-16px_40px_rgba(0,0,0,0.18)] sm:absolute sm:right-[24px] sm:top-1/2 sm:-translate-y-1/2 sm:w-[464px] sm:min-h-[460px] h-auto max-h-[calc(100vh-140px)] backdrop-blur-2xl bg-[rgba(255,255,255,0.95)] border border-black/8 content-stretch flex flex-col items-start overflow-y-auto pb-[24px] sm:rounded-[12px] shadow-[0px_20px_50px_0px_rgba(0,0,0,0.12),0_1px_3px_rgba(0,0,0,0.05)] z-40 select-none transition-all sm:animate-apple-slide-right-center max-sm:animate-apple-slide-up no-scrollbar"
+    class="editor-sidedrawer editor-sidedrawer-right editor-inspector-rail max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:w-full max-sm:max-h-[82vh] max-sm:rounded-b-none max-sm:rounded-t-[24px] max-sm:shadow-[0_-16px_40px_rgba(0,0,0,0.22)] max-sm:z-[55] max-sm:animate-apple-slide-up flex flex-col overflow-hidden select-none"
     data-node-id="222:4188"
     data-name="Guest E-Pass Setup Sidebar"
   >
     <!-- Mobile Sheet Drag Handle Pill -->
-    <div class="sm:hidden w-10 h-1 bg-black/20 rounded-full mx-auto my-2.5 shrink-0 self-center" />
-    <!-- Header -->
-    <div class="content-stretch flex flex-col items-start p-[24px] pb-[16px] shrink-0 w-full border-b border-[#f0f0f0]">
-      <div class="content-stretch flex items-center justify-between shrink-0 w-full">
-        <div class="flex items-center gap-2">
-          <component :is="isLiveQueueMode ? Users : Ticket" class="size-4 text-black" />
-          <p class="font-707 font-medium text-[16px] leading-[22px] text-black whitespace-nowrap">
-            {{ isLiveQueueMode ? 'Queue Pass' : 'E-Pass' }}
-          </p>
-        </div>
-        <button 
-          @click="$emit('close')"
-          class="apple-glass-icon-btn size-7 flex items-center justify-center rounded-full cursor-pointer hover:bg-neutral-200/60 transition-colors"
-          title="Close"
-        >
-          <img :src="FIGMA_ASSETS.closeIcon" class="w-3.5 h-3.5" alt="Close" />
-        </button>
+    <div class="sm:hidden w-10 h-1 bg-black/20 rounded-full mx-auto mt-2.5 mb-1 shrink-0 self-center" />
+
+    <!-- Compact Pixelmator Single-Row Header -->
+    <div class="flex items-center justify-between gap-2 px-[16px] pt-[14px] pb-[11px] shrink-0 w-full border-b-[0.5px] border-[#f0f0f0]">
+      <div class="flex items-center gap-2 min-w-0">
+        <component :is="isLiveQueueMode ? Users : Ticket" class="size-[14.5px] text-black shrink-0 opacity-75" />
+        <p class="font-sans font-medium text-[14px] leading-[18px] tracking-[-0.012em] text-black whitespace-nowrap">
+          {{ isLiveQueueMode ? 'Queue Pass' : 'E-Pass' }}
+        </p>
       </div>
+      <button
+        type="button"
+        @click="$emit('close')"
+        class="editor-drawer-close apple-press"
+        title="Close"
+        aria-label="Close"
+      >
+        <X class="w-[13.5px] h-[13.5px] stroke-[2]" />
+      </button>
     </div>
 
-    <!-- Segmented 3-Tab Control Bar (Sticky) -->
-    <div class="px-[20px] pt-[12px] pb-[12px] w-full border-b border-[#f0f0f0] bg-white/70 backdrop-blur-md shrink-0 sticky top-0 z-20">
-      <div class="flex items-center p-1 bg-[#ececec]/60 rounded-[10px] w-full gap-1 border-[0.5px] border-black/10">
-        <button
-          v-for="t in tabs"
-          :key="t.id"
-          type="button"
-          @click="activeTab = t.id"
-          :class="activeTab === t.id 
-            ? 'bg-white text-black shadow-xs font-medium' 
-            : 'text-neutral-500 hover:text-black font-normal'"
-          class="flex-1 h-[30px] rounded-[7px] text-[12px] font-707 flex items-center justify-center gap-1.5 transition-all cursor-pointer select-none"
-        >
-          <component :is="t.icon" class="size-3.5" />
-          <span>{{ t.label }}</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- TAB 1: PASS DETAILS -->
-    <div v-show="activeTab === 'details'" class="w-full flex flex-col">
+    <!-- Single Scrollable Apple Disclosure Body (Zero Tabs) -->
+    <div class="flex-1 overflow-y-auto w-full pb-[24px] no-scrollbar flex flex-col">
+      <!-- 1. Pass Details (Open by default) -->
+      <InspectorSection title="Pass Details" :default-open="true">
       <!-- PDF ticket design (Ticket page) -->
       <div class="content-stretch flex flex-col gap-[12px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
         <div class="flex items-center gap-1.5">
@@ -142,10 +126,10 @@
           </p>
         </div>
       </div>
-    </div>
+      </InspectorSection>
 
-    <!-- TAB 2: DISPLAY & QR / QUEUE -->
-    <div v-show="activeTab === 'display'" class="w-full flex flex-col">
+      <!-- 2. Display & Brand / Queue -->
+      <InspectorSection :title="isLiveQueueMode ? 'Queue & Display' : 'Display & QR'" :summary="showBrandLogo ? 'Logo on' : ''">
       <!-- Section 0: Brand Logo (Switchable Active Toggle & Special Appearance Mode: Normal vs Black) -->
       <div class="content-stretch flex flex-col gap-[14px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
         <div class="flex items-center justify-between w-full">
@@ -153,19 +137,19 @@
             Brand Logo
           </p>
 
-          <!-- Modern Elegant Apple Style Toggle Switch -->
+          <!-- Apple Liquid Glass Toggle Switch -->
           <button
             type="button"
             role="switch"
             :aria-checked="showBrandLogo"
             @click="toggleBrandLogo"
-            class="relative inline-flex h-[22px] w-[40px] shrink-0 cursor-pointer rounded-full p-[2px] transition-colors duration-200 ease-in-out focus:outline-none"
-            :class="showBrandLogo ? 'bg-black' : 'bg-[#e5e5ea]'"
+            class="apple-glass-switch h-[22px] w-[40px] focus:outline-none"
+            :class="{ 'is-on': showBrandLogo }"
             title="Toggle Brand Logo"
           >
             <span
               aria-hidden="true"
-              class="pointer-events-none inline-block h-[18px] w-[18px] transform rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.2)] ring-0 transition duration-200 ease-in-out"
+              class="apple-glass-switch-thumb h-[17px] w-[17px]"
               :class="showBrandLogo ? 'translate-x-[18px]' : 'translate-x-0'"
             />
           </button>
@@ -237,118 +221,35 @@
             QR Code Function
           </p>
 
-          <!-- Modern Elegant Apple Style Toggle Switch -->
+          <!-- Apple Liquid Glass Toggle Switch -->
           <button
             type="button"
             role="switch"
             :aria-checked="showQrCode"
             @click="toggleQrCode"
-            class="relative inline-flex h-[22px] w-[40px] shrink-0 cursor-pointer rounded-full p-[2px] transition-colors duration-200 ease-in-out focus:outline-none"
-            :class="showQrCode ? 'bg-black' : 'bg-[#e5e5ea]'"
+            class="apple-glass-switch h-[22px] w-[40px] focus:outline-none"
+            :class="{ 'is-on': showQrCode }"
             title="Toggle QR Code"
           >
             <span
               aria-hidden="true"
-              class="pointer-events-none inline-block h-[18px] w-[18px] transform rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.2)] ring-0 transition duration-200 ease-in-out"
+              class="apple-glass-switch-thumb h-[17px] w-[17px]"
               :class="showQrCode ? 'translate-x-[18px]' : 'translate-x-0'"
             />
           </button>
         </div>
       </div>
 
-      <!-- Section: Real-Time State Simulator (Live Queue Pass only) -->
-      <div v-if="isLiveQueueMode" class="content-stretch flex flex-col gap-[14px] items-start p-[24px] shrink-0 w-full">
-        <div class="flex items-center justify-between w-full">
-          <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-            Real-Time State Simulator
-          </p>
-          <span class="text-[10px] font-mono text-neutral-400 uppercase">
-            5 Color States
-          </span>
-        </div>
-        <div class="grid grid-cols-5 gap-1 w-full p-1 rounded-[8px] bg-black/[0.03] border border-black/5">
-          <button
-            type="button"
-            @click="queuePreviewState = 'green'"
-            class="h-[30px] rounded-[6px] text-[10.5px] font-707 font-medium flex items-center justify-center cursor-pointer transition-colors"
-            :class="queuePreviewState === 'green' ? 'bg-[#6f8c75] text-white font-semibold shadow-2xs' : 'text-neutral-600 hover:text-black'"
-            title="Green: Relax & Explore (> 10 ahead)"
-          >
-            Line
-          </button>
-          <button
-            type="button"
-            @click="queuePreviewState = 'yellow'"
-            class="h-[30px] rounded-[6px] text-[10.5px] font-707 font-medium flex items-center justify-center cursor-pointer transition-colors"
-            :class="queuePreviewState === 'yellow' ? 'bg-[#8f7c50] text-white font-semibold shadow-2xs' : 'text-neutral-600 hover:text-black'"
-            title="Yellow: Stay Close (≤ 10 ahead)"
-          >
-            Close
-          </button>
-          <button
-            type="button"
-            @click="queuePreviewState = 'calling'"
-            class="h-[30px] rounded-[6px] text-[10.5px] font-707 font-medium flex items-center justify-center cursor-pointer transition-colors"
-            :class="queuePreviewState === 'calling' ? 'bg-[#7b8b67] text-white font-semibold shadow-2xs' : 'text-neutral-600 hover:text-black'"
-            title="Moss: Your Turn (0 ahead)"
-          >
-            Turn
-          </button>
-          <button
-            type="button"
-            @click="queuePreviewState = 'red'"
-            class="h-[30px] rounded-[6px] text-[10.5px] font-707 font-medium flex items-center justify-center cursor-pointer transition-colors"
-            :class="queuePreviewState === 'red' ? 'bg-[#7e2c32] text-white font-semibold shadow-2xs' : 'text-neutral-600 hover:text-black'"
-            title="Red: Missed (1 to 5 turns grace)"
-          >
-            Missed
-          </button>
-          <button
-            type="button"
-            @click="queuePreviewState = 'black'"
-            class="h-[30px] rounded-[6px] text-[10.5px] font-707 font-medium flex items-center justify-center cursor-pointer transition-colors"
-            :class="queuePreviewState === 'black' ? 'bg-black text-white font-semibold shadow-2xs' : 'text-neutral-600 hover:text-black'"
-            title="Black: Expired (> 5 skipped)"
-          >
-            Expired
-          </button>
-        </div>
-
-        <!-- Sample Numbers Simulation for Editor Canvas -->
-        <div class="grid grid-cols-3 gap-2 w-full pt-1">
-          <div class="flex flex-col gap-1">
-            <span class="text-[10px] font-707 text-neutral-500 uppercase tracking-tight">Your Queue #</span>
-            <input 
-              v-model.number="sampleQueueNumber"
-              type="number"
-              min="1"
-              class="h-[32px] px-2 rounded-[6px] border border-neutral-300 text-[12px] font-mono text-black focus:outline-none focus:border-black bg-white"
-            />
-          </div>
-          <div class="flex flex-col gap-1">
-            <span class="text-[10px] font-707 text-neutral-500 uppercase tracking-tight">Now Calling #</span>
-            <input 
-              v-model.number="sampleCalledNumber"
-              type="number"
-              min="1"
-              class="h-[32px] px-2 rounded-[6px] border border-neutral-300 text-[12px] font-mono text-black focus:outline-none focus:border-black bg-white"
-            />
-          </div>
-          <div class="flex flex-col gap-1">
-            <span class="text-[10px] font-707 text-neutral-500 uppercase tracking-tight">Party Size</span>
-            <input 
-              v-model.number="samplePartySize"
-              type="number"
-              min="1"
-              class="h-[32px] px-2 rounded-[6px] border border-neutral-300 text-[12px] font-mono text-black focus:outline-none focus:border-black bg-white"
-            />
-          </div>
-        </div>
+      <!-- Live Queue Automatic Status Note -->
+      <div v-if="isLiveQueueMode" class="px-[24px] py-[16px] shrink-0 w-full">
+        <p class="font-sans text-[11.5px] leading-[16px] text-neutral-500">
+          Queue numbers, live turn count, and status colors update automatically in real time from Campaign Hub when guests check in.
+        </p>
       </div>
-    </div>
+      </InspectorSection>
 
-    <!-- TAB 3: ACTION & NOTICE -->
-    <div v-show="activeTab === 'action'" class="w-full flex flex-col">
+      <!-- 3. Actions & Notices -->
+      <InspectorSection title="Actions & Notices" :summary="isCtaEnabled ? 'CTA on' : ''">
       <!-- Section 3: Action Button Function (Sticky Bottom Only) -->
       <div class="content-stretch flex flex-col gap-[14px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
         <!-- Title row with Apple Style Toggle Switch -->
@@ -362,19 +263,19 @@
             </p>
           </div>
 
-          <!-- Modern Elegant Apple Style Toggle Switch -->
+          <!-- Apple Liquid Glass Toggle Switch -->
           <button
             type="button"
             role="switch"
             :aria-checked="isCtaEnabled"
             @click="toggleCta"
-            class="relative inline-flex h-[22px] w-[40px] shrink-0 cursor-pointer rounded-full p-[2px] transition-colors duration-200 ease-in-out focus:outline-none"
+            class="apple-glass-switch h-[22px] w-[40px] focus:outline-none"
             :class="showCtaButtonClass"
             title="Toggle Action Button"
           >
             <span
               aria-hidden="true"
-              class="pointer-events-none inline-block h-[18px] w-[18px] transform rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.2)] ring-0 transition duration-200 ease-in-out"
+              class="apple-glass-switch-thumb h-[17px] w-[17px]"
               :class="isCtaEnabled ? 'translate-x-[18px]' : 'translate-x-0'"
             />
           </button>
@@ -435,15 +336,15 @@
             </div>
 
             <!-- Link to Dropdown -->
-            <div class="content-stretch flex items-center justify-between w-full relative">
+            <div class="content-stretch flex flex-col gap-[7px] items-start w-full relative">
               <p class="font-707 font-medium text-[13px] leading-[18px] text-black whitespace-nowrap">
                 Link to
               </p>
-              <div class="relative" ref="linkToBtnRef">
+              <div class="relative w-full" ref="linkToBtnRef">
                 <button
                   type="button"
                   @click="isLinkToDropdownOpen = !isLinkToDropdownOpen"
-                  class="apple-glass-btn flex h-[38px] items-center justify-between px-[14px] py-[6px] rounded-[8px] w-[240px] cursor-pointer text-left"
+                  class="apple-glass-btn flex h-[38px] items-center justify-between px-[14px] py-[6px] rounded-[8px] w-full cursor-pointer text-left"
                 >
                   <span class="font-707 text-[13px] text-black truncate">{{ selectedActionLabel }}</span>
                   <ChevronDown 
@@ -458,17 +359,17 @@
                     v-if="isLinkToDropdownOpen" 
                     ref="linkToMenuRef"
                     :style="linkToPopoverStyle"
-                    class="bg-white/95 backdrop-blur-xl border border-black/10 rounded-[8px] shadow-[0px_8px_30px_rgba(0,0,0,0.15)] py-1 z-50 flex flex-col overflow-y-auto animate-in fade-in duration-150 select-none"
+                    class="editor-glass-popover rounded-[12px] py-1 z-50 flex flex-col overflow-y-auto animate-in fade-in duration-150 select-none"
                   >
                     <button
                       v-for="opt in linkToOptions"
                       :key="opt.value"
                       type="button"
                       @click="selectLinkTo(opt.value)"
-                      class="flex items-center justify-between px-[14px] py-[8px] text-left hover:bg-black/5 transition-colors cursor-pointer"
-                      :class="ctaActionType === opt.value ? 'font-medium text-black bg-black/5' : 'text-neutral-700'"
+                      class="flex items-center justify-between px-[14px] py-[8px] text-left hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                      :class="ctaActionType === opt.value ? 'font-medium bg-black/5 dark:bg-white/10' : 'opacity-80'"
                     >
-                      <span class="font-707 text-[13px]">{{ opt.label }}</span>
+                      <span class="font-sans text-[12.5px]">{{ opt.label }}</span>
                       <Check v-if="ctaActionType === opt.value" class="size-[15px] text-black" />
                     </button>
                   </div>
@@ -539,13 +440,13 @@
                   role="switch"
                   :aria-checked="showIcon"
                   @click="toggleIcon"
-                  class="relative inline-flex h-[20px] w-[36px] shrink-0 cursor-pointer rounded-full p-[2px] transition-colors duration-200 ease-in-out focus:outline-none"
-                  :class="showIcon ? 'bg-black' : 'bg-[#e5e5ea]'"
+                  class="apple-glass-switch h-[20px] w-[36px] focus:outline-none"
+                  :class="{ 'is-on': showIcon }"
                   title="Toggle Button Icon"
                 >
                   <span
                     aria-hidden="true"
-                    class="pointer-events-none inline-block h-[16px] w-[16px] transform rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.2)] ring-0 transition duration-200 ease-in-out"
+                    class="apple-glass-switch-thumb h-[15px] w-[15px]"
                     :class="showIcon ? 'translate-x-[16px]' : 'translate-x-0'"
                   />
                 </button>
@@ -617,19 +518,19 @@
             <InfoHint text="Optional footer callout for guests who need help finding their pass email." />
           </div>
 
-          <!-- Modern Elegant Apple Style Toggle Switch -->
+          <!-- Apple Liquid Glass Toggle Switch -->
           <button
             type="button"
             role="switch"
             :aria-checked="showFooterNotice"
             @click="toggleFooterNotice"
-            class="relative inline-flex h-[22px] w-[40px] shrink-0 cursor-pointer rounded-full p-[2px] transition-colors duration-200 ease-in-out focus:outline-none"
-            :class="showFooterNotice ? 'bg-black' : 'bg-[#e5e5ea]'"
+            class="apple-glass-switch h-[22px] w-[40px] focus:outline-none"
+            :class="{ 'is-on': showFooterNotice }"
             title="Toggle Help Notice"
           >
             <span
               aria-hidden="true"
-              class="pointer-events-none inline-block h-[18px] w-[18px] transform rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.2)] ring-0 transition duration-200 ease-in-out"
+              class="apple-glass-switch-thumb h-[17px] w-[17px]"
               :class="showFooterNotice ? 'translate-x-[18px]' : 'translate-x-0'"
             />
           </button>
@@ -734,6 +635,29 @@
           </div>
         </Transition>
       </div>
+      </InspectorSection>
+
+      <!-- Companion Email Design Shortcut -->
+      <div class="w-full px-[16px] pt-[12px] pb-[6px]">
+        <button
+          type="button"
+          @click="editorStore.addEmailPage()"
+          class="w-full px-3 py-2.5 rounded-[12px] border border-black/[0.09] dark:border-white/[0.12] bg-black/[0.025] hover:bg-black/[0.05] dark:bg-white/[0.04] dark:hover:bg-white/[0.08] flex items-center justify-between gap-2 transition-colors cursor-pointer text-left"
+        >
+          <div class="flex items-center gap-2 min-w-0">
+            <Mail class="size-[14px] shrink-0 text-[#0D72CB]" />
+            <div class="flex flex-col min-w-0">
+              <span class="font-sans text-[12px] font-medium text-black dark:text-white truncate">
+                {{ editorStore.emailPageIndex >= 0 ? 'Edit Guest Email' : 'Design Guest Email' }}
+              </span>
+              <span class="font-sans text-[10.5px] text-neutral-500 dark:text-white/55 truncate">
+                Customize confirmation &amp; alert emails
+              </span>
+            </div>
+          </div>
+          <ArrowRight class="size-[13.5px] shrink-0 text-neutral-400" />
+        </button>
+      </div>
     </div>
   </aside>
 </template>
@@ -743,11 +667,13 @@ import { sizedUrl } from '../../services/responsiveImage.ts';
 import { CTA_ACTION_OPTIONS, normalizeCtaAction } from './ctaActions.ts';
 import { ref, computed } from 'vue';
 import { useEditorStore } from '../../stores/editorStore.ts';
-import { FIGMA_ASSETS } from '../../constants/figmaAssets.ts';
 import { useModalPopover } from '../common/modalPopover.ts';
 import InfoHint from '../common/InfoHint.vue';
+import InspectorSection from './InspectorSection.vue';
 import { 
+  X,
   Ticket, 
+  Mail,
   Users,
   ChevronDown, 
   Check, 
@@ -756,9 +682,7 @@ import {
   LayoutGrid, 
   Phone, 
   Instagram,
-  ChevronRight,
-  FileText,
-  QrCode
+  ChevronRight
 } from 'lucide-vue-next';
 
 defineProps<{
@@ -772,9 +696,6 @@ defineEmits<{
 const editorStore = useEditorStore();
 const sidebarRef = ref<HTMLElement | null>(null);
 
-type EPassTabId = 'details' | 'display' | 'action';
-const activeTab = ref<EPassTabId>('details');
-
 const currentWidget = computed(() => {
   const selected = editorStore.currentPage.widget_tree.find(w => w.id === editorStore.selectedWidgetId);
   if (selected && (selected.type === 'GuestEPass' || selected.type === 'LiveQueuePass')) return selected;
@@ -785,41 +706,8 @@ const isLiveQueueMode = computed(() => {
   return currentWidget.value?.type === 'LiveQueuePass' || currentWidget.value?.props?.passMode === 'queue';
 });
 
-const tabs = computed(() => [
-  { id: 'details' as const, label: 'Details', icon: FileText },
-  { id: 'display' as const, label: isLiveQueueMode.value ? 'Queue' : 'Display', icon: isLiveQueueMode.value ? Users : QrCode },
-  { id: 'action' as const, label: 'Actions', icon: SlidersHorizontal }
-]);
-
 const showCtaButtonClass = computed(() => {
-  return isCtaEnabled.value ? 'bg-black' : 'bg-[#e5e5ea]';
-});
-
-const sampleQueueNumber = computed({
-  get: () => currentWidget.value?.props?.sampleQueueNumber ?? 42,
-  set: (val: number | string) => {
-    if (currentWidget.value) {
-      editorStore.updateWidgetProps(currentWidget.value.id, { sampleQueueNumber: Number(val) || 42 });
-    }
-  }
-});
-
-const sampleCalledNumber = computed({
-  get: () => currentWidget.value?.props?.sampleCalledNumber ?? 23,
-  set: (val: number | string) => {
-    if (currentWidget.value) {
-      editorStore.updateWidgetProps(currentWidget.value.id, { sampleCalledNumber: Number(val) || 23 });
-    }
-  }
-});
-
-const samplePartySize = computed({
-  get: () => currentWidget.value?.props?.samplePartySize ?? 2,
-  set: (val: number | string) => {
-    if (currentWidget.value) {
-      editorStore.updateWidgetProps(currentWidget.value.id, { samplePartySize: Math.max(1, Number(val) || 1) });
-    }
-  }
+  return isCtaEnabled.value ? 'is-on' : '';
 });
 
 // Pass Presentation Mode
@@ -828,16 +716,6 @@ const passMode = computed<'ticket' | 'queue'>({
   set: (val: 'ticket' | 'queue') => {
     if (currentWidget.value) {
       editorStore.updateWidgetProps(currentWidget.value.id, { passMode: val });
-    }
-  }
-});
-
-// Queue State Simulator for Live Preview in Studio
-const queuePreviewState = computed<'green' | 'yellow' | 'calling' | 'red' | 'black'>({
-  get: () => currentWidget.value?.props?.previewState ?? 'green',
-  set: (val: 'green' | 'yellow' | 'calling' | 'red' | 'black') => {
-    if (currentWidget.value) {
-      editorStore.updateWidgetProps(currentWidget.value.id, { previewState: val });
     }
   }
 });

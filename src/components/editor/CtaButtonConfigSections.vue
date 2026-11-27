@@ -339,7 +339,7 @@ const props = withDefaults(defineProps<{
   controlWidthClass?: string;
 }>(), {
   shouldShowStylePresets: true,
-  controlWidthClass: 'w-[210px]'
+  controlWidthClass: 'w-full'
 });
 
 const editorStore = useEditorStore();

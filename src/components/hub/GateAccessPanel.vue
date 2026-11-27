@@ -1,78 +1,70 @@
 <template>
   <Teleport to="body">
     <div
-      class="fixed inset-0 z-[80] bg-black/60 backdrop-blur-[2px] flex items-center justify-center p-4 font-sans font-light tracking-normal select-none"
+      class="fixed inset-0 z-[80] studio-glass-scrim flex items-center justify-center p-4 font-sans tracking-normal select-none"
       @click.self="$emit('close')"
     >
       <div
-        class="w-full max-w-[640px] max-h-[88vh] rounded-[16px] border flex flex-col overflow-hidden"
-        :class="isDark ? 'bg-[#141414] border-white/15 text-white shadow-[0px_20px_60px_rgba(0,0,0,0.85)]' : 'bg-white border-black/10 text-black shadow-[0px_20px_60px_rgba(0,0,0,0.2)]'"
+        class="studio-glass-modal w-full max-w-[640px] max-h-[88vh] flex flex-col overflow-hidden animate-apple-pop"
+        :class="isDark ? 'is-dark text-white' : 'text-black'"
       >
         <!-- Header -->
         <div
-          class="flex items-start justify-between gap-4 px-6 pt-5 pb-3 border-b"
-          :class="isDark ? 'border-white/10' : 'border-black/5'"
+          class="flex items-start justify-between gap-4 px-6 pt-5 pb-3.5 border-b-[0.5px]"
+          :class="isDark ? 'border-white/[0.09]' : 'border-black/[0.07]'"
         >
           <div class="min-w-0">
-            <div class="flex items-center gap-1.5 text-[11px] font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-400'">
-              <ShieldCheck class="w-3.5 h-3.5" :class="isDark ? 'text-moss-400' : 'text-moss-700'" />
+            <div class="flex items-center gap-1.5 text-[11px] font-medium" :class="isDark ? 'text-neutral-400' : 'text-[#6e6e73]'">
+              <ShieldCheck class="w-3.5 h-3.5" :class="isDark ? 'text-[#4FA3EB]' : 'text-[#0D72CB]'" />
               <span>Gate Management</span>
             </div>
-            <p class="text-[18px] font-medium leading-tight truncate mt-0.5" :class="isDark ? 'text-white' : 'text-black'">{{ projectTitle }}</p>
+            <p class="text-[18px] font-medium tracking-[-0.015em] leading-tight truncate mt-0.5" :class="isDark ? 'text-white' : 'text-[#111111]'">{{ projectTitle }}</p>
           </div>
           <button
             type="button"
             @click="$emit('close')"
-            class="size-[28px] rounded-[7px] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
-            :class="isDark ? 'hover:bg-white/10 text-neutral-400 hover:text-white' : 'hover:bg-neutral-100 text-neutral-400 hover:text-black'"
+            class="editor-drawer-close apple-press"
+            :class="isDark ? 'is-dark' : ''"
             title="Close"
           >
-            <X class="w-4 h-4" />
+            <X class="w-3.5 h-3.5 stroke-[2]" />
           </button>
         </div>
 
-        <!-- Tabs: Assigned Devices vs Add Device (Hidden if no devices added yet) -->
+        <!-- Apple Liquid Glass Pill Tabs: Assigned Devices vs Add Device (Hidden if no devices added yet) -->
         <div
           v-if="accounts.length > 0"
-          class="flex items-center gap-6 px-6 border-b"
-          :class="isDark ? 'border-white/10 bg-[#141414]' : 'border-black/10 bg-white'"
+          class="px-6 py-2.5 border-b-[0.5px]"
+          :class="isDark ? 'border-white/[0.09]' : 'border-black/[0.07]'"
         >
-          <button
-            type="button"
-            @click="activeTab = 'stations'"
-            style="outline: none; box-shadow: none; -webkit-tap-highlight-color: transparent;"
-            class="py-2.5 text-[12.5px] transition-colors relative cursor-pointer flex items-center gap-1.5 outline-none focus:outline-none focus-visible:outline-none ring-0 focus:ring-0 border-0 bg-transparent select-none"
-            :class="activeTab === 'stations' ? (isDark ? 'text-white font-medium' : 'text-black font-medium') : (isDark ? 'text-neutral-400 hover:text-white font-light' : 'text-neutral-500 hover:text-black font-light')"
-          >
-            <span>Assigned Devices</span>
-            <span
-              class="px-1.5 py-0.2 rounded-full text-[10.5px] tabular-nums"
-              :class="activeTab === 'stations' ? (isDark ? 'bg-white text-black' : 'bg-black text-white') : (isDark ? 'bg-white/10 text-neutral-300' : 'bg-neutral-100 text-neutral-600')"
+          <div class="studio-segmented-track" :class="isDark ? 'is-dark' : ''">
+            <button
+              type="button"
+              @click="activeTab = 'stations'"
+              class="studio-segmented-tab h-[30px] px-3.5 text-[12px] cursor-pointer flex items-center gap-1.5 select-none"
+              :class="[isDark ? 'is-dark' : '', activeTab === 'stations' ? 'is-active' : '']"
             >
-              {{ accounts.length }}
-            </span>
-            <span
-              v-if="activeTab === 'stations'"
-              class="absolute bottom-0 left-0 right-0 h-[2px] rounded-full pointer-events-none"
-              :class="isDark ? 'bg-white' : 'bg-black'"
-            />
-          </button>
+              <span>Assigned Devices</span>
+              <span
+                class="px-1.5 py-[1px] rounded-full text-[10.5px] tabular-nums"
+                :class="activeTab === 'stations'
+                  ? (isDark ? 'bg-white/[0.14] text-white' : 'bg-[#0D72CB]/10 text-[#0D72CB]')
+                  : (isDark ? 'bg-white/10 text-neutral-300' : 'bg-black/[0.06] text-neutral-600')"
+              >
+                {{ accounts.length }}
+              </span>
+            </button>
 
-          <button
-            type="button"
-            @click="activeTab = 'create'"
-            style="outline: none; box-shadow: none; -webkit-tap-highlight-color: transparent;"
-            class="py-2.5 text-[12.5px] transition-colors relative cursor-pointer flex items-center gap-1 outline-none focus:outline-none focus-visible:outline-none ring-0 focus:ring-0 border-0 bg-transparent select-none"
-            :class="activeTab === 'create' ? (isDark ? 'text-white font-medium' : 'text-black font-medium') : (isDark ? 'text-neutral-400 hover:text-white font-light' : 'text-neutral-500 hover:text-black font-light')"
-          >
-            <Plus class="w-3.5 h-3.5" />
-            <span>Add Device & Assign PIC</span>
-            <span
-              v-if="activeTab === 'create'"
-              class="absolute bottom-0 left-0 right-0 h-[2px] rounded-full pointer-events-none"
-              :class="isDark ? 'bg-white' : 'bg-black'"
-            />
-          </button>
+            <button
+              type="button"
+              @click="activeTab = 'create'"
+              class="studio-segmented-tab h-[30px] px-3.5 text-[12px] cursor-pointer flex items-center gap-1.5 select-none"
+              :class="[isDark ? 'is-dark' : '', activeTab === 'create' ? 'is-active' : '']"
+            >
+              <Plus class="w-3.5 h-3.5" />
+              <span>Add Device & Assign PIC</span>
+            </button>
+          </div>
         </div>
 
         <!-- Body -->
@@ -176,8 +168,8 @@
               <button
                 type="button"
                 @click="activeTab = 'create'"
-                class="mt-1 h-[32px] px-4 rounded-[7px] text-[12px] font-medium transition-colors cursor-pointer flex items-center gap-1.5"
-                :class="isDark ? 'bg-white text-black hover:bg-neutral-200' : 'bg-black text-white hover:bg-neutral-800'"
+                class="editor-primary-btn mt-1 h-[34px] px-4 rounded-full text-[12px] font-medium cursor-pointer flex items-center gap-1.5 apple-press"
+                :class="isDark ? 'is-dark' : ''"
               >
                 <Plus class="w-3.5 h-3.5" />
                 <span>Add First Device</span>

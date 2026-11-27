@@ -1,84 +1,91 @@
 <template>
-  <div 
-    class="h-full w-full font-sans font-light tracking-normal flex flex-col overflow-y-auto overflow-x-hidden hub-root transition-colors duration-200"
-    :class="isDark ? 'bg-[#0a0a0a] text-white' : 'bg-white text-black'"
+  <div
+    class="relative h-full w-full font-sans font-normal tracking-normal flex flex-col overflow-y-auto overflow-x-hidden hub-root transition-colors duration-200"
+    :class="isDark ? 'bg-[#181818] text-[#f5f5f5]' : 'bg-[#F2F2F2] text-[#111111]'"
     data-name="Campaign Hub"
   >
     <!-- ============================================================== -->
-    <!-- STATE 1: CAMPAIGN SELECTION LAUNCHPAD (Pre-Hub Gateway)        -->
-    <!-- Strictly follows Sign-Up Step 1 layout on pure white canvas    -->
+    <!-- STATE 1: CAMPAIGN SELECTION LAUNCHPAD (Studio 2.0 Gateway)     -->
     <!-- ============================================================== -->
-    <div 
-      v-if="!selectedProject" 
-      class="min-h-screen w-full flex flex-col justify-between font-sans font-light tracking-normal select-none"
-      :class="isDark ? 'bg-[#0a0a0a] text-white' : 'bg-white text-black'"
+    <div
+      v-if="!selectedProject"
+      class="min-h-screen w-full flex flex-col justify-between font-sans select-none"
+      :class="isDark ? 'bg-[#181818] text-[#f5f5f5]' : 'bg-[#F2F2F2] text-[#111111]'"
     >
-      <!-- 48px Header -->
-      <header 
-        class="w-full h-[48px] px-[24px] py-[8px] flex items-center justify-between shrink-0 sticky top-0 z-30 border-b"
-        :class="isDark ? 'bg-[#0a0a0a] border-white/10 text-white' : 'bg-white border-black/10 text-black'"
+      <!-- 48px Studio v2.5 Header (Exact LandingPageView Parity) -->
+      <header
+        class="w-full h-[48px] px-[24px] py-[8px] flex items-center justify-between shrink-0 sticky top-0 z-30 bg-transparent"
       >
         <div class="flex items-center gap-[10px] h-[20px]">
           <router-link to="/" class="h-[18px] relative shrink-0 flex items-center cursor-pointer hover:opacity-85 transition-opacity" title="Back to 707 Home">
-            <img 
-              :src="FIGMA_ASSETS.logoDesignStudio" 
-              alt="707 Design Studio" 
+            <img
+              :src="FIGMA_ASSETS.logoDesignStudio"
+              alt="707 Design Studio"
               class="h-[18px] w-auto object-contain pointer-events-none"
               :class="isDark ? 'brightness-0 invert' : ''"
             />
           </router-link>
-          <span 
+          <span
             v-if="authStore.isSuperAdmin"
-            class="inline-flex items-center px-1.5 py-[2px] rounded-[5px] text-[10px] font-mono font-medium leading-none whitespace-nowrap select-none border"
-            :class="isDark ? 'bg-white/10 border-white/15 text-white/90' : 'bg-black/[0.04] border-black/10 text-neutral-600'"
+            class="inline-flex items-center px-[6px] py-[2px] rounded-[5px] text-[10px] font-mono font-medium leading-none whitespace-nowrap select-none"
+            :class="isDark ? 'bg-[#242428] text-[#b3b3b3]' : 'bg-[#ebebeb] text-[#666666]'"
           >
             Dev
           </span>
-          <button 
+          <button
             v-else
             type="button"
             @click="showWhatsNewModal = true"
-            class="inline-flex items-center px-1.5 py-[2px] rounded-[5px] bg-white hover:bg-neutral-50 border-[0.5px] border-black/10 hover:border-black/30 shadow-[0_1px_2px_rgba(0,0,0,0.04)] text-[10.5px] font-sans font-medium text-black leading-none whitespace-nowrap cursor-pointer transition-all apple-press"
-            title="What's New in Design Studio 1.5"
+            class="inline-flex items-center px-[6px] py-[2px] rounded-[5px] border-0 text-[10px] font-sans font-medium leading-none whitespace-nowrap cursor-pointer transition-colors apple-press"
+            :class="isDark ? 'bg-[#242428] hover:bg-[#2f2f35] text-[#b3b3b3]' : 'bg-[#ebebeb] hover:bg-[#e0e0e0] text-[#666666]'"
+            title="What's New in Design Studio"
           >
-            1.5
+            2.0
           </button>
         </div>
 
-        <div class="flex items-center gap-3">
-          <router-link 
-            to="/" 
-            class="text-[12.5px] font-medium transition-colors"
-            :class="isDark ? 'text-neutral-400 hover:text-white' : 'text-neutral-500 hover:text-black'"
+        <div class="flex items-center gap-[14px]">
+          <router-link
+            to="/"
+            class="editor-glass-btn h-[30px] px-3 rounded-full text-[12px] font-medium inline-flex items-center apple-press"
+            :class="isDark ? 'is-dark' : ''"
           >
             Exit to Studio
           </router-link>
 
-          <div class="w-px h-4" :class="isDark ? 'bg-white/15' : 'bg-black/10'" />
+          <!-- Light / Dark Theme Switcher -->
+          <button
+            type="button"
+            @click="themeStore.toggleTheme()"
+            class="editor-glass-btn size-[30px] rounded-full flex items-center justify-center cursor-pointer apple-press"
+            :class="isDark ? 'is-dark' : ''"
+            :title="isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'"
+          >
+            <Sun v-if="isDark" class="w-3.5 h-3.5" />
+            <Moon v-else class="w-3.5 h-3.5" />
+          </button>
 
-          <!-- Profile Avatar Container with Anchored UserProfileModal -->
+          <!-- Profile Avatar Container (Exact 22px Monogram matching LandingPageView & EditorHeader) -->
           <div class="relative flex items-center">
-            <button 
+            <button
               type="button"
               @click="authStore.isAuthenticated ? (showUserProfileModal = !showUserProfileModal) : router.push('/login')"
-              class="relative size-[28px] rounded-full shrink-0 flex items-center justify-center transition-colors duration-200 cursor-pointer shadow-xs apple-press group"
-              :class="isDark 
-                ? 'border border-white/20 bg-white text-black hover:bg-neutral-200' 
-                : 'border-[0.5px] border-black/10 hover:border-black/30 bg-neutral-100 hover:bg-neutral-200 text-black'"
+              class="relative size-[24px] flex items-center justify-center apple-press cursor-pointer hover:opacity-80 transition-opacity border-0 outline-none bg-transparent p-0 shrink-0 group"
+              :class="isDark ? 'text-white' : 'text-[#111111]'"
               :title="authStore.isAuthenticated ? 'User Profile' : 'Sign In'"
             >
-              <div 
-                v-if="authStore.isAuthenticated" 
-                class="relative size-full rounded-full flex items-center justify-center font-sans text-[10px] font-medium tracking-tight select-none"
+              <div
+                v-if="authStore.isAuthenticated"
+                class="relative size-[22px] rounded-full flex items-center justify-center font-sans text-[10px] font-medium tracking-[-0.02em] shadow-[0_1px_2px_rgba(0,0,0,0.08)] select-none transition-transform duration-200 group-hover:scale-105"
                 :class="isDark ? 'bg-white text-black' : 'bg-black text-white'"
               >
                 {{ userInitials }}
-                <span 
-                  class="absolute -bottom-0.5 -right-0.5 size-[6px] rounded-full bg-moss-500 border"
-                  :class="isDark ? 'border-[#0a0a0a]' : 'border-white'"
+                <span
+                  class="absolute -bottom-[2px] -right-[2px] size-[6px] rounded-full bg-moss-500 border"
+                  :class="isDark ? 'border-[#181818]' : 'border-[#F2F2F2]'"
                 />
               </div>
-              <User v-else class="w-3.5 h-3.5 stroke-[1.5]" :class="isDark ? 'text-white' : 'text-black'" />
+              <User v-else class="w-[18px] h-[18px] stroke-[1.35]" />
             </button>
 
             <UserProfileModal
@@ -96,250 +103,237 @@
         </div>
       </header>
 
-      <!-- Center Stage: Minimalist Launchpad -->
-      <main class="w-full flex-1 flex flex-col items-center justify-center px-[24px] py-[32px] sm:py-[48px] max-w-[620px] mx-auto my-auto">
-        <div class="flex flex-col items-center gap-6 w-full text-center my-auto animate-apple-pop">
-          <!-- Title Section -->
+      <!-- Center Stage: Minimalist Studio 2.0 Launchpad + Recent Campaigns Grid -->
+      <main class="w-full flex-1 flex flex-col items-center justify-center px-[24px] py-[40px] max-w-[740px] mx-auto my-auto">
+        <div class="flex flex-col items-center gap-6 w-full text-center animate-apple-pop">
           <div class="flex flex-col items-center text-center gap-2">
-            <span 
-              class="text-[12.5px] uppercase tracking-normal font-medium"
-              :class="isDark ? 'text-neutral-400' : 'text-neutral-400'"
+            <span
+              class="editor-glass-btn inline-flex items-center gap-1.5 h-[26px] px-3 rounded-full text-[11px] font-medium cursor-default"
+              :class="isDark ? 'is-dark' : ''"
             >
+              <span class="size-1.5 rounded-full bg-[#0D72CB]" />
               Campaign Hub
             </span>
-            <h1 class="font-sans text-[32px] sm:text-[40px] tracking-tight leading-[38px] sm:leading-[46px]">
-              <span class="font-light" :class="isDark ? 'text-white/60' : 'text-black/60'">Which campaign are you </span>
-              <span class="font-medium" :class="isDark ? 'text-white' : 'text-black'">managing today?</span>
+            <h1 class="font-sans text-[28px] md:text-[34px] tracking-[-0.028em] leading-[1.18]">
+              <span class="font-normal" :class="isDark ? 'text-white/55' : 'text-black/50'">Which campaign are you </span>
+              <span class="font-medium" :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'">managing today?</span>
             </h1>
           </div>
 
-          <!-- Compact Selection Trigger Bar -->
-          <div class="w-full max-w-[460px] relative mt-1">
+          <!-- Compact Search Trigger Pill -->
+          <div class="w-full max-w-[480px] relative">
             <button
               type="button"
               @click="openLaunchpadModal"
-              class="w-full h-[50px] px-4 rounded-[14px] flex items-center justify-between text-left transition-all apple-press cursor-pointer group shadow-2xs border"
-              :class="isDark 
-                ? 'bg-[#141414] hover:bg-white/[0.06] border-white/15 text-white' 
-                : 'bg-neutral-50 hover:bg-neutral-100 border-black/10 hover:border-black/25 text-black'"
+              class="editor-glass-btn w-full h-[46px] px-4 rounded-full flex items-center justify-between text-left apple-press cursor-pointer group"
+              :class="isDark ? 'is-dark' : ''"
               title="Click to search and select campaign (⌘K)"
             >
               <div class="flex items-center gap-3 min-w-0">
-                <Search 
-                  class="w-4 h-4 transition-colors shrink-0" 
-                  :class="isDark ? 'text-neutral-400 group-hover:text-white' : 'text-neutral-400 group-hover:text-black'" 
+                <Search
+                  class="w-4 h-4 transition-colors shrink-0"
+                  :class="isDark ? 'text-white/45 group-hover:text-white' : 'text-neutral-400 group-hover:text-black'"
                 />
-                <span 
-                  class="text-[13.5px] font-light truncate"
-                  :class="isDark ? 'text-neutral-400 group-hover:text-white' : 'text-neutral-500'"
+                <span
+                  class="text-[13.5px] font-normal truncate"
+                  :class="isDark ? 'text-white/55 group-hover:text-white/85' : 'text-neutral-500 group-hover:text-black'"
                 >
                   Select or search campaign…
                 </span>
               </div>
               <div class="flex items-center gap-2 shrink-0">
-                <kbd 
-                  class="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-[5px] text-[11px] font-mono border"
-                  :class="isDark ? 'bg-white/[0.08] border-white/15 text-neutral-300' : 'bg-black/[0.04] border-black/10 text-neutral-400'"
+                <kbd
+                  class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-medium border-[0.5px]"
+                  :class="isDark ? 'bg-white/[0.08] border-white/[0.14] text-white/60' : 'bg-black/[0.045] border-black/[0.08] text-neutral-500'"
                 >
                   ⌘K
                 </kbd>
-                <ChevronsUpDown 
-                  class="w-4 h-4 transition-colors" 
-                  :class="isDark ? 'text-neutral-400 group-hover:text-white' : 'text-neutral-400 group-hover:text-black'" 
+                <ChevronsUpDown
+                  class="w-4 h-4 transition-colors"
+                  :class="isDark ? 'text-white/45 group-hover:text-white' : 'text-neutral-400 group-hover:text-black'"
                 />
               </div>
             </button>
+          </div>
+
+          <!-- Recent Campaigns Quick-Jump Grid -->
+          <div v-if="projects.length > 0" class="w-full max-w-[640px] flex flex-col gap-2.5 pt-2">
+            <div class="flex items-center justify-between px-1">
+              <span class="text-[11px] font-medium uppercase tracking-[0.08em]" :class="isDark ? 'text-white/40' : 'text-neutral-500'">
+                Recent Campaigns
+              </span>
+              <span class="text-[11px] tabular-nums" :class="isDark ? 'text-white/35' : 'text-neutral-400'">
+                {{ projects.length }} total
+              </span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
+              <button
+                v-for="p in projects.slice(0, 4)"
+                :key="p.id"
+                type="button"
+                @click="selectProjectAndEnter(p.id)"
+                class="studio-glass-card p-4 flex items-center justify-between gap-3 text-left cursor-pointer apple-press group"
+                :class="isDark ? 'is-dark hover:!border-white/25' : 'hover:!border-black/20'"
+              >
+                <div class="flex flex-col min-w-0 gap-1">
+                  <span class="text-[13px] font-medium truncate" :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'">
+                    {{ p.title }}
+                  </span>
+                  <div class="flex items-center gap-1.5 text-[11px]" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">
+                    <span
+                      class="size-1.5 rounded-full shrink-0"
+                      :class="statusDotClass(p.status)"
+                    />
+                    <span>{{ statusLabelOf(p.status) }}</span>
+                    <span class="opacity-40">·</span>
+                    <span class="truncate">{{ p.brand_slug }}</span>
+                  </div>
+                </div>
+                <ArrowUpRight
+                  class="w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                  :class="isDark ? 'text-white/35 group-hover:text-white' : 'text-neutral-400 group-hover:text-black'"
+                />
+              </button>
+            </div>
           </div>
         </div>
       </main>
     </div>
 
     <!-- ============================================================== -->
-    <!-- STATE 2: ACTIVE CAMPAIGN HUB WORKSPACE                         -->
-    <!-- No H1 title, Campaign Switcher on 48px Header, Live HUD on top -->
+    <!-- STATE 2: ACTIVE CAMPAIGN HUB 2.0 WORKSPACE                     -->
     <!-- ============================================================== -->
     <template v-else>
-      <!-- Top 48px Header with Campaign Switcher -->
-      <header 
-        class="w-full h-[48px] px-[24px] py-[8px] flex items-center justify-between backdrop-blur-md shrink-0 sticky top-0 z-40 select-none border-b"
-        :class="isDark ? 'bg-[#0a0a0a]/95 border-white/10 text-white' : 'bg-white/95 border-black/10 text-black'"
+      <!-- Top 48px Studio v2.5 Header (1:1 Alignment with EditorHeader & LandingPageView) -->
+      <header
+        class="relative w-full h-[48px] px-[24px] flex items-center justify-between backdrop-blur-xl shrink-0 sticky top-0 z-40 select-none"
+        :class="isDark ? 'bg-[#181818]/90 text-[#f5f5f5]' : 'bg-[#F2F2F2]/90 text-[#111111]'"
       >
-        <div class="flex items-center gap-[12px] h-[24px]">
-          <!-- 707 Logo + 1.5 Badge -->
-          <router-link to="/" class="h-[18px] relative shrink-0 flex items-center cursor-pointer hover:opacity-85 transition-opacity" title="Back to 707 Home">
-            <img 
-              :src="FIGMA_ASSETS.logoDesignStudio" 
-              alt="707 Design Studio" 
-              class="h-[18px] w-auto object-contain pointer-events-none" 
-              :class="isDark ? 'brightness-0 invert' : ''"
-            />
-          </router-link>
-          <span 
-            v-if="authStore.isSuperAdmin"
-            class="inline-flex items-center px-1.5 py-[2px] rounded-[5px] text-[10px] font-mono font-medium leading-none whitespace-nowrap select-none border"
-            :class="isDark ? 'bg-white/10 border-white/15 text-white/90' : 'bg-black/[0.04] border-black/10 text-neutral-600'"
-          >
-            Dev
-          </span>
-          <button 
-            v-else
+        <!-- Left: Back · Campaign Title · Merged Status + Sync Trigger -->
+        <div class="flex items-center gap-[8px] sm:gap-[10px] min-w-0 flex-1 mr-3">
+          <button
             type="button"
-            @click="showWhatsNewModal = true"
-            class="inline-flex items-center px-1.5 py-[2px] rounded-[5px] bg-white hover:bg-neutral-50 border-[0.5px] border-black/10 hover:border-black/30 shadow-[0_1px_2px_rgba(0,0,0,0.04)] text-[10.5px] font-sans font-medium text-black leading-none whitespace-nowrap cursor-pointer transition-all apple-press"
-            title="What's New in Design Studio 1.5"
+            @click="router.push('/')"
+            class="size-[28px] -ml-1 rounded-full flex items-center justify-center transition-colors cursor-pointer shrink-0 apple-press"
+            :class="isDark ? 'text-[#a3a3a3] hover:text-white hover:bg-white/[0.09]' : 'text-[#525252] hover:text-[#111111] hover:bg-black/[0.06]'"
+            title="Back to Dashboard"
           >
-            1.5
+            <ChevronLeft class="w-4 h-4 stroke-[1.75]" />
           </button>
 
-          <div class="w-px h-4 mx-0.5" :class="isDark ? 'bg-white/15' : 'bg-black/15'" />
+          <span
+            class="font-sans text-[13.5px] font-normal tracking-[-0.015em] truncate max-w-[160px] sm:max-w-[320px]"
+            :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'"
+            :title="selectedProject.title"
+          >
+            {{ selectedProject.title }}
+          </span>
 
-          <!-- Campaign Switcher Pill in Header (Campaign Title only, clean earth green dot) -->
-          <div class="relative" ref="headerPickerRef">
-            <button
-              id="hub-header-switcher"
-              type="button"
-              @click="isPickerOpen = !isPickerOpen"
-              class="flex items-center gap-2 h-[32px] px-2.5 rounded-[8px] text-[12.5px] font-medium transition-all apple-press cursor-pointer border"
-              :class="isDark 
-                ? 'border-white/15 bg-[#141414] hover:bg-white/[0.08] text-white' 
-                : 'border-black/12 bg-neutral-50 hover:bg-neutral-100 text-black'"
-              title="Switch campaign or return to selector"
-            >
-              <div class="size-1.5 rounded-full bg-moss-600 shrink-0" />
-              <span 
-                class="font-medium truncate max-w-[220px] sm:max-w-[300px] text-[13px]"
-                :class="isDark ? 'text-white' : 'text-black'"
-              >
-                {{ selectedProject.title }}
-              </span>
-              <ChevronDown 
-                class="w-3.5 h-3.5 ml-0.5 shrink-0 transition-transform" 
-                :class="[isPickerOpen ? 'rotate-180' : '', isDark ? 'text-neutral-400' : 'text-neutral-400']" 
-              />
-            </button>
+          <span
+            class="text-[11px] shrink-0"
+            :class="isDark ? 'text-white/25' : 'text-black/20'"
+            aria-hidden="true"
+          >·</span>
 
-            <!-- Dropdown Popover -->
-            <Transition name="hub-pop">
-              <div
-                v-if="isPickerOpen"
-                class="absolute left-0 top-[calc(100%+6px)] z-50 w-[320px] rounded-[14px] p-2 font-sans font-light tracking-normal border"
-                :class="isDark 
-                  ? 'bg-[#141414] border-white/15 text-white shadow-[0px_24px_70px_rgba(0,0,0,0.85)]' 
-                  : 'bg-white border-black/10 text-black shadow-[0px_20px_50px_rgba(0,0,0,0.18)]'"
-              >
-                <div class="flex items-center justify-between px-2 pt-1 pb-2">
-                  <span 
-                    class="text-[11px] uppercase tracking-normal font-medium"
-                    :class="isDark ? 'text-neutral-400' : 'text-neutral-500'"
-                  >
-                    Switch Campaign
-                  </span>
-                  <button
-                    type="button"
-                    @click="resetToLaunchpad"
-                    class="text-[11.5px] underline cursor-pointer font-light"
-                    :class="isDark ? 'text-neutral-400 hover:text-white' : 'text-neutral-600 hover:text-black'"
-                  >
-                    All campaigns
-                  </button>
-                </div>
-
-                <!-- Dropdown Search -->
-                <div class="relative mb-1">
-                  <Search class="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-neutral-400" />
-                  <input
-                    v-model="pickerQuery"
-                    type="text"
-                    placeholder="Find campaign…"
-                    class="w-full h-[32px] pl-8 pr-2 rounded-[7px] text-[12px] outline-none border transition-all"
-                    :class="isDark 
-                      ? 'bg-white/[0.06] border-white/10 text-white focus:border-white/30 focus:bg-white/[0.09] placeholder:text-neutral-500' 
-                      : 'bg-black/[0.04] border-transparent focus:border-black/20 focus:bg-white text-black placeholder:text-neutral-400'"
-                  />
-                </div>
-
-                <div class="max-h-[220px] overflow-y-auto flex flex-col gap-0.5 py-1">
-                  <button
-                    v-for="p in pickerProjects"
-                    :key="p.id"
-                    type="button"
-                    @click="selectProject(p.id)"
-                    class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[8px] cursor-pointer text-left transition-colors"
-                    :class="[
-                      selectedProjectId === p.id 
-                        ? (isDark ? 'bg-white/10 font-medium' : 'bg-black/5 font-medium') 
-                        : (isDark ? 'hover:bg-white/[0.06]' : 'hover:bg-black/5')
-                    ]"
-                  >
-                    <div class="flex flex-col min-w-0 flex-1">
-                      <span class="text-[12.5px] truncate" :class="isDark ? 'text-white' : 'text-black'">{{ p.title }}</span>
-                    </div>
-                    <span v-if="p.status === 'approved' || p.status === 'published'" class="size-1.5 rounded-full bg-moss-600 shrink-0" />
-                    <Check v-if="selectedProjectId === p.id" class="w-3.5 h-3.5 shrink-0" :class="isDark ? 'text-white' : 'text-black'" />
-                  </button>
-                </div>
-              </div>
-            </Transition>
-          </div>
-        </div>
-
-        <!-- Header Actions: Open Campaign Editor, Door Scanner -->
-        <div class="flex items-center gap-2 md:gap-2.5">
-          <!-- Live sync indicator (Earth Green) -->
+          <!-- Single Unified Campaign Status & Refresh Pill (Liquid Glass Token) -->
           <button
             id="hub-refresh-btn"
             type="button"
             @click="refresh(true)"
-            class="flex items-center gap-1.5 px-2.5 h-[32px] rounded-[8px] text-[11.5px] font-sans font-light transition-colors cursor-pointer"
-            :class="isDark ? 'text-neutral-400 hover:text-white hover:bg-white/10' : 'text-neutral-500 hover:text-black hover:bg-black/5'"
-            :title="lastSyncedAt ? `Last synced ${lastSyncedLabel}` : 'Sync now'"
+            class="editor-glass-btn inline-flex items-center gap-1.5 h-[26px] px-2.5 rounded-full text-[11.5px] font-medium cursor-pointer apple-press shrink-0 group"
+            :class="[isDark ? 'is-dark' : '', mergedStatusTintClass]"
+            :title="lastSyncedAt ? `Click to refresh · Last synced ${lastSyncedLabel}` : 'Click to refresh'"
           >
-            <span class="relative flex size-2 items-center justify-center">
-              <span class="size-1.5 rounded-full" :class="loadError ? 'bg-oxblood-600' : 'bg-moss-600'" />
-            </span>
-            <span class="hidden lg:inline tabular-nums">{{ loadError ? 'Offline' : (isLoading ? 'Syncing…' : `Synced ${lastSyncedLabel}`) }}</span>
-            <RefreshCw class="w-3.5 h-3.5" :class="isLoading ? 'animate-spin' : ''" />
+            <span
+              class="size-[5.5px] rounded-full shrink-0"
+              :class="mergedStatusDotClass"
+            />
+            <span class="tabular-nums whitespace-nowrap">{{ mergedStatusLabel }}</span>
+            <RefreshCw
+              class="w-3 h-3 shrink-0 transition-opacity"
+              :class="isLoading ? 'animate-spin opacity-100' : 'opacity-50 group-hover:opacity-100'"
+            />
           </button>
 
-          <!-- Primary: Open Campaign Editor -->
-          <router-link
-            :to="editorHref"
-            class="flex items-center gap-1.5 h-[32px] px-3.5 rounded-[8px] text-[12px] font-sans font-medium transition-colors apple-press"
-            :class="isDark 
-              ? 'bg-white text-black hover:bg-neutral-200 font-semibold' 
-              : 'bg-black text-white hover:bg-neutral-800'"
-            title="Open Campaign Form Editor"
+          <span
+            v-if="isHubViewer"
+            class="editor-glass-btn inline-flex items-center h-[24px] px-2.5 rounded-full text-[10.5px] font-medium select-none shrink-0 cursor-default"
+            :class="isDark ? 'is-dark' : ''"
           >
-            <SquarePen class="w-3.5 h-3.5" />
-            <span>Open Campaign Editor</span>
-            <ArrowUpRight class="w-3 h-3" :class="isDark ? 'text-black/60' : 'text-white/60'" />
-          </router-link>
+            View Only
+          </span>
+        </div>
 
-          <div class="w-px h-4 mx-0.5" :class="isDark ? 'bg-white/15' : 'bg-black/10'" />
+        <!-- Right: Theme Toggle · Primary Publish / Live CTA · Profile Avatar (Exact EditorHeader Rhythm) -->
+        <div class="flex items-center gap-[10px] sm:gap-[14px] shrink-0">
+          <!-- Quick Theme Toggle -->
+          <button
+            type="button"
+            @click="themeStore.toggleTheme()"
+            class="editor-glass-btn size-[30px] rounded-full flex items-center justify-center cursor-pointer apple-press"
+            :class="isDark ? 'is-dark' : ''"
+            :title="isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'"
+          >
+            <Sun v-if="isDark" class="w-3.5 h-3.5" />
+            <Moon v-else class="w-3.5 h-3.5" />
+          </button>
 
-          <!-- Profile Avatar Container with Anchored UserProfileModal -->
+          <!-- Primary Right-Side CTA: Publish (Draft) / In Review / Copy Live Link -->
+          <template v-if="!isHubViewer">
+            <button
+              v-if="isCampaignLive && publicCampaignUrl"
+              type="button"
+              @click="copyPublicCampaignUrl"
+              class="editor-glass-btn inline-flex items-center justify-center gap-1.5 h-[31px] px-[13px] sm:px-[16px] rounded-full text-[12px] font-medium cursor-pointer apple-press"
+              :class="isDark ? 'is-dark' : ''"
+              :title="`Copy live link: ${publicCampaignUrl}`"
+            >
+              <Check class="w-3.5 h-3.5 text-moss-500 stroke-[2]" />
+              <span class="whitespace-nowrap">{{ copiedPublicLink ? 'Link Copied' : 'Live' }}</span>
+              <Copy v-if="!copiedPublicLink" class="w-3 h-3 opacity-55 ml-0.5" />
+            </button>
+
+            <span
+              v-else-if="isCampaignPending && !authStore.isSuperAdmin"
+              class="editor-glass-btn inline-flex items-center justify-center gap-1.5 h-[31px] px-[13px] sm:px-[16px] rounded-full text-[12px] font-medium opacity-60 cursor-default select-none"
+              :class="isDark ? 'is-dark' : ''"
+              title="Submitted for review — waiting for approval"
+            >
+              In Review
+            </span>
+
+            <router-link
+              v-else
+              :to="publishHref"
+              class="editor-primary-btn inline-flex items-center justify-center gap-1.5 h-[31px] px-[14px] sm:px-[16px] rounded-full text-[12px] font-medium apple-press"
+              :class="isDark ? 'is-dark' : ''"
+              title="Review pre-flight checks and publish this campaign"
+            >
+              <span class="whitespace-nowrap">{{ authStore.isSuperAdmin ? 'Approve & Publish' : 'Publish' }}</span>
+            </router-link>
+          </template>
+
+          <!-- Profile Avatar (Exact 22px Monogram matching EditorHeader & LandingPageView) -->
           <div class="relative flex items-center">
-            <button 
+            <button
               type="button"
               @click="authStore.isAuthenticated ? (showUserProfileModal = !showUserProfileModal) : router.push('/login')"
-              class="relative size-[28px] rounded-full shrink-0 flex items-center justify-center transition-colors duration-200 cursor-pointer shadow-xs apple-press group"
-              :class="isDark 
-                ? 'border border-white/20 bg-white text-black hover:bg-neutral-200' 
-                : 'border-[0.5px] border-black/10 hover:border-black/30 bg-neutral-100 hover:bg-neutral-200 text-black'"
+              class="relative size-[24px] flex items-center justify-center apple-press cursor-pointer hover:opacity-80 transition-opacity border-0 outline-none bg-transparent p-0 shrink-0 group"
+              :class="isDark ? 'text-white' : 'text-[#111111]'"
               :title="authStore.isAuthenticated ? 'User Profile' : 'Sign In'"
             >
-              <div 
-                v-if="authStore.isAuthenticated" 
-                class="relative size-full rounded-full flex items-center justify-center font-sans text-[10px] font-medium tracking-tight select-none"
+              <div
+                v-if="authStore.isAuthenticated"
+                class="relative size-[22px] rounded-full flex items-center justify-center font-sans text-[10px] font-medium tracking-[-0.02em] shadow-[0_1px_2px_rgba(0,0,0,0.08)] select-none transition-transform duration-200 group-hover:scale-105"
                 :class="isDark ? 'bg-white text-black' : 'bg-black text-white'"
               >
                 {{ userInitials }}
-                <span 
-                  class="absolute -bottom-0.5 -right-0.5 size-[6px] rounded-full bg-moss-500 border" 
-                  :class="isDark ? 'border-[#0a0a0a]' : 'border-white'"
+                <span
+                  class="absolute -bottom-[2px] -right-[2px] size-[6px] rounded-full bg-moss-500 border"
+                  :class="isDark ? 'border-[#181818]' : 'border-[#F2F2F2]'"
                 />
               </div>
-              <User v-else class="w-3.5 h-3.5 stroke-[1.5]" :class="isDark ? 'text-white' : 'text-black'" />
+              <User v-else class="w-[18px] h-[18px] stroke-[1.35]" />
             </button>
 
             <UserProfileModal
@@ -357,213 +351,468 @@
         </div>
       </header>
 
-      <!-- 1. Live Campaign HUD / Metric Ribbon (Harmonious Calm Cards, Earth Green) -->
-      <div class="px-[24px] w-full pt-[20px] md:pt-[24px] pb-[16px] shrink-0 font-sans tracking-normal">
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <!-- Card 1: Total Registered -->
-          <div 
-            class="p-4 rounded-[14px] border flex flex-col justify-between gap-1 shadow-2xs"
-            :class="isDark ? 'bg-[#141414] border-white/10 text-white' : 'bg-neutral-50/60 border-black/10 text-black'"
-          >
-            <span 
-              class="text-[11px] uppercase tracking-normal font-medium"
-              :class="isDark ? 'text-neutral-400' : 'text-neutral-500'"
-            >
-              Total Registered
-            </span>
-            <div class="flex items-baseline gap-2 mt-1">
-              <span 
-                class="text-[26px] sm:text-[30px] font-medium font-mono tabular-nums leading-none"
-                :class="isDark ? 'text-white' : 'text-black'"
-              >
-                {{ rows.length }}
-              </span>
-              <span class="text-[12px] font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-400'">Pax</span>
-            </div>
-          </div>
+      <!-- Main Full-Width Workspace Container (Exact 24px Global Side Padding) -->
+      <div class="relative z-10 w-full flex flex-col flex-1 px-[24px] pt-[14px] md:pt-[18px] pb-[96px] gap-[16px]">
 
-          <!-- Card 2: Live Checked In -->
-          <div 
-            class="p-4 rounded-[14px] border flex flex-col justify-between gap-1 shadow-2xs"
-            :class="isDark ? 'bg-[#141414] border-white/10 text-white' : 'bg-neutral-50/60 border-black/10 text-black'"
-          >
-            <div class="flex items-center justify-between">
-              <span 
-                class="text-[11px] uppercase tracking-normal font-medium"
-                :class="isDark ? 'text-neutral-400' : 'text-neutral-500'"
-              >
-                Checked In
-              </span>
-              <span class="text-[11px] font-mono font-medium text-moss-700 bg-moss-50 px-1.5 py-0.2 rounded-full border border-moss-200 tabular-nums">
-                {{ checkedInPct }}%
-              </span>
-            </div>
-            <div class="flex items-baseline gap-2 mt-1">
-              <span 
-                class="text-[26px] sm:text-[30px] font-medium font-mono tabular-nums leading-none"
-                :class="isDark ? 'text-white' : 'text-black'"
-              >
-                {{ checkedInCount }}
-              </span>
-              <span class="text-[12px] font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-400'">/ {{ rows.length }}</span>
-            </div>
-            <!-- Mini progress bar (Earth Green) -->
-            <div 
-              class="w-full h-[4px] rounded-full overflow-hidden mt-1.5"
-              :class="isDark ? 'bg-white/10' : 'bg-black/10'"
+        <!-- Mobile Segmented Nav Fallback (Below md where floating bottom dock is hidden) -->
+        <div class="flex md:hidden items-center select-none">
+          <nav class="studio-segmented-track overflow-x-auto no-scrollbar max-w-full" :class="isDark ? 'is-dark' : ''">
+            <button
+              v-for="t in hubTabs"
+              :key="t.id"
+              type="button"
+              @click="setTab(t.id)"
+              class="studio-segmented-tab h-[30px] px-3.5 text-[12px] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              :class="[isDark ? 'is-dark' : '', activeTab === t.id ? 'is-active' : '']"
             >
-              <div class="h-full bg-moss-700 rounded-full transition-all duration-500" :style="{ width: `${checkedInPct}%` }" />
-            </div>
-          </div>
-
-          <!-- Card 3: Pending Arrival -->
-          <div 
-            class="p-4 rounded-[14px] border flex flex-col justify-between gap-1 shadow-2xs"
-            :class="isDark ? 'bg-[#141414] border-white/10 text-white' : 'bg-neutral-50/60 border-black/10 text-black'"
-          >
-            <span 
-              class="text-[11px] uppercase tracking-normal font-medium"
-              :class="isDark ? 'text-neutral-400' : 'text-neutral-500'"
-            >
-              Pending Arrival
-            </span>
-            <div class="flex items-baseline gap-2 mt-1">
-              <span 
-                class="text-[26px] sm:text-[30px] font-medium font-mono tabular-nums leading-none"
-                :class="isDark ? 'text-white' : 'text-neutral-800'"
-              >
-                {{ pendingArrivalCount }}
-              </span>
-              <span class="text-[12px] font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-400'">Remaining</span>
-            </div>
-          </div>
-
-          <!-- Card 4: Door Check-in Quick Launch (Calm & Balanced) -->
-          <div 
-            class="p-4 rounded-[14px] border flex flex-col justify-between gap-2 shadow-2xs"
-            :class="isDark ? 'bg-[#141414] border-white/10 text-white' : 'bg-neutral-50/60 border-black/10 text-black'"
-          >
-            <div class="flex items-center justify-between">
-              <span 
-                class="text-[11px] uppercase tracking-normal font-medium"
-                :class="isDark ? 'text-neutral-400' : 'text-neutral-500'"
-              >
-                Door Entrance
-              </span>
-              <span class="size-1.5 rounded-full bg-moss-600 shrink-0" />
-            </div>
-            <div class="flex flex-col gap-1.5 mt-1">
-              <a
-                :href="scannerHref"
-                target="_blank"
-                rel="noopener"
-                class="w-full h-[32px] rounded-[8px] text-[12px] font-medium flex items-center justify-center gap-1.5 transition-colors apple-press cursor-pointer"
-                :class="isDark 
-                  ? 'bg-white text-black hover:bg-neutral-200 font-semibold' 
-                  : 'bg-black text-white hover:bg-neutral-800'"
-              >
-                <ScanLine class="w-3.5 h-3.5" />
-                <span>Launch Scanner</span>
-                <ArrowUpRight class="w-3 h-3" :class="isDark ? 'text-black/60' : 'text-neutral-400'" />
-              </a>
-              <button
-                type="button"
-                @click="gateOpen = true"
-                class="w-full h-[24px] text-[11px] font-sans flex items-center justify-center gap-1 cursor-pointer transition-colors"
-                :class="isDark ? 'text-neutral-400 hover:text-white' : 'text-neutral-500 hover:text-black'"
-                title="Create or manage door-security accounts for this campaign"
-              >
-                <ShieldCheck class="w-3 h-3" :class="isDark ? 'text-neutral-400' : 'text-neutral-400'" />
-                <span>Gate Management</span>
-              </button>
-            </div>
-          </div>
+              <span>{{ t.shortLabel }}</span>
+              <span v-if="t.badge !== undefined" class="text-[10.5px] tabular-nums opacity-65">{{ t.badge }}</span>
+            </button>
+          </nav>
         </div>
-      </div>
 
-      <!-- 2. Workspace Navigation (Sticky beneath 48px header) -->
-      <div 
-        id="hub-workspace-nav" 
-        class="sticky top-[48px] z-30 backdrop-blur-md border-b w-full select-none"
-        :class="isDark ? 'bg-[#0a0a0a]/95 border-white/10 text-white' : 'bg-white/95 border-black/10 text-black'"
-      >
-        <nav class="flex gap-[28px] md:gap-[44px] items-center px-[24px] w-full whitespace-nowrap overflow-x-auto no-scrollbar py-2.5 font-sans tracking-normal" aria-label="Campaign hub sections">
-          <button
-            v-for="t in tabs"
-            :id="`hub-tab-${t.id}`"
-            :key="t.id"
-            type="button"
-            @click="setTab(t.id)"
-            class="bg-transparent border-none p-0 cursor-pointer font-sans text-[14.5px] md:text-[15.5px] leading-[22px] transition-colors flex items-center gap-2 outline-none focus:outline-none focus-visible:outline-none ring-0 select-none"
-            :class="[
-              activeTab === t.id 
-                ? (isDark ? 'font-medium underline decoration-solid underline-offset-[10px] text-white decoration-white' : 'font-medium underline decoration-solid underline-offset-[10px] text-black decoration-black') 
-                : (isDark ? 'font-light text-neutral-400 hover:text-white' : 'font-light text-neutral-500 hover:text-black')
-            ]"
-          >
-            {{ t.label }}
-            <span 
-              v-if="t.badge !== undefined" 
-              class="px-1.5 py-0 rounded-full text-[10.5px] font-medium no-underline tabular-nums"
-              :class="isDark ? 'bg-white/10 text-neutral-300' : 'bg-black/5 text-neutral-700'"
-            >
-              {{ t.badge }}
-            </span>
-          </button>
-        </nav>
-      </div>
-
-      <!-- 3. Workspace Content (Flows naturally with sticky tab above) -->
-      <main class="flex-1 w-full px-[24px] py-[20px] md:py-[24px]">
+        <!-- ACTIVE WORKSPACE SURFACE -->
+        <main class="flex-1 min-w-0 w-full">
           <div v-if="isInitialLoad" class="flex flex-col gap-3">
-            <div v-for="i in 5" :key="i" class="h-[52px] rounded-[10px] bg-neutral-100 hub-shimmer" />
+            <div
+              v-for="i in 5"
+              :key="i"
+              class="h-[52px] rounded-[16px]"
+              :class="isDark ? 'bg-white/[0.05] animate-pulse' : 'bg-white/70 hub-shimmer'"
+            />
           </div>
 
           <template v-else>
-            <div v-if="loadError" class="mb-5 flex items-center gap-3 px-4 py-3 rounded-[10px] border border-oxblood-200 bg-oxblood-50 text-[12px] text-oxblood-700">
+            <div
+              v-if="loadError"
+              class="mb-4 flex items-center gap-3 px-4 py-3 rounded-[16px] border-[0.5px] text-[12px]"
+              :class="isDark
+                ? 'border-rose-500/30 bg-rose-500/10 text-rose-200'
+                : 'border-rose-200 bg-rose-50 text-rose-700'"
+            >
               <AlertTriangle class="w-4 h-4 shrink-0" />
               <span class="flex-1">{{ loadError }}</span>
-              <button type="button" @click="refresh(true)" class="px-2.5 py-1 rounded-[6px] bg-white border border-oxblood-200 font-medium cursor-pointer hover:bg-oxblood-100">Retry</button>
+              <button
+                type="button"
+                @click="refresh(true)"
+                class="editor-glass-btn h-[28px] px-3 rounded-full font-medium cursor-pointer"
+                :class="isDark ? 'is-dark' : ''"
+              >
+                Retry
+              </button>
             </div>
 
-            <!-- Guest Database Workspace -->
-            <GuestDatabaseTable
-              v-if="activeTab === 'guests'"
-              :rows="rows"
-              :pages="selectedProject.pages"
-              :campaign-title="campaignTitle"
-              :show-campaign-column="false"
-              :export-name="exportBaseName"
-              :has-live-queue="hasLiveQueue"
-              :page-id="selectedProject.id"
-              :dark="isDark"
-              @updated="mergeRows"
-              @removed="removeRows"
-              @toast="toast"
-            />
+            <!-- ============================================================ -->
+            <!-- OVERVIEW: APPLE LIQUID GLASS BENTO COMMAND DECK              -->
+            <!-- ============================================================ -->
+            <div
+              v-if="activeTab === 'overview'"
+              class="grid grid-cols-1 md:grid-cols-12 gap-4 w-full animate-apple-pop"
+            >
+                <!-- Bento 1: Hero Attendance & Check-In Ring (7 cols) -->
+                <div
+                  class="studio-glass-card md:col-span-7 p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6"
+                  :class="isDark ? 'is-dark' : ''"
+                >
+                  <div class="flex flex-col gap-3 min-w-0">
+                    <span class="text-[11px] font-medium uppercase tracking-[0.08em]" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">
+                      Live Attendance
+                    </span>
+                    <div class="flex items-baseline gap-2.5">
+                      <span class="text-[44px] font-medium tabular-nums leading-none tracking-[-0.03em]" :class="isDark ? 'text-white' : 'text-[#111111]'">
+                        {{ checkedInCount }}
+                      </span>
+                      <span class="text-[15px] tabular-nums" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">
+                        / {{ rows.length }} guests checked in
+                      </span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        @click="jumpToGuestFilter('all')"
+                        class="editor-glass-btn h-[30px] px-3.5 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer apple-press"
+                        :class="isDark ? 'is-dark' : ''"
+                      >
+                        <span>Open Guest List</span>
+                        <ArrowUpRight class="w-3.5 h-3.5 opacity-60" />
+                      </button>
+                      <span
+                        class="inline-flex items-center h-[28px] px-3 rounded-full text-[11.5px] font-medium tabular-nums"
+                        :class="isDark ? 'bg-white/[0.06] text-white/65' : 'bg-black/[0.04] text-[#525252]'"
+                      >
+                        {{ pendingArrivalCount }} pending arrival
+                      </span>
+                      <span
+                        v-if="todayRegisteredCount > 0"
+                        class="inline-flex items-center h-[28px] px-3 rounded-full text-[11.5px] font-medium tabular-nums"
+                        :class="isDark ? 'bg-[#0D72CB]/20 text-[#76B8F1]' : 'bg-[#0D72CB]/10 text-[#0D72CB]'"
+                      >
+                        +{{ todayRegisteredCount }} today
+                      </span>
+                    </div>
+                  </div>
 
-            <!-- Queue & Capacity / Rules & Alerts Workspace -->
-            <QueueSettingsPanel
-              v-else-if="activeTab === 'queue'"
-              :page-id="selectedProjectId"
-              :rows="rows"
-              :has-live-queue="hasLiveQueue"
-              :dark="isDark"
-              @toast="toast"
-            />
+                  <!-- Clean 707 Blue Check-In Progress Ring -->
+                  <div class="relative size-[108px] shrink-0 flex items-center justify-center self-center sm:self-auto">
+                    <svg class="size-full -rotate-90" viewBox="0 0 100 100">
+                      <circle
+                        cx="50"
+                        cy="50"
+                        r="42"
+                        fill="none"
+                        :stroke="isDark ? 'rgba(255,255,255,0.10)' : 'rgba(17,17,17,0.08)'"
+                        stroke-width="6"
+                      />
+                      <circle
+                        cx="50"
+                        cy="50"
+                        r="42"
+                        fill="none"
+                        stroke="#0D72CB"
+                        stroke-width="6"
+                        stroke-linecap="round"
+                        :stroke-dasharray="263.89"
+                        :stroke-dashoffset="263.89 - (263.89 * checkedInPct) / 100"
+                        class="transition-all duration-700"
+                      />
+                    </svg>
+                    <div class="absolute inset-0 flex flex-col items-center justify-center">
+                      <span class="text-[20px] font-medium tabular-nums leading-none" :class="isDark ? 'text-white' : 'text-[#111111]'">{{ checkedInPct }}%</span>
+                      <span class="text-[10px] mt-0.5" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">arrived</span>
+                    </div>
+                  </div>
+                </div>
 
-            <!-- Raffle Draw Workspace -->
-            <RaffleDraw
-              v-else-if="activeTab === 'raffle'"
-              :rows="rows"
-              :export-name="exportBaseName"
-              :campaign-title="selectedProject.title"
-              :dark="isDark"
-              @updated="mergeRows"
-              @toast="toast"
-            />
-          </template>
-        </main>
+                <!-- Bento 2: Door Check-In & Gate Security (5 cols) -->
+                <div
+                  class="studio-glass-card md:col-span-5 p-6 flex flex-col justify-between gap-5"
+                  :class="isDark ? 'is-dark' : ''"
+                >
+                  <div class="flex items-start justify-between gap-2">
+                    <div>
+                      <span class="text-[11px] font-medium uppercase tracking-[0.08em]" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">
+                        Door Entrance
+                      </span>
+                      <h3 class="text-[17px] font-medium tracking-[-0.015em] mt-1" :class="isDark ? 'text-white' : 'text-[#111111]'">
+                        Scanner &amp; Gate Devices
+                      </h3>
+                      <p class="text-[12px] mt-1" :class="isDark ? 'text-white/50' : 'text-[#6e6e73]'">
+                        Verify guest QR E-Passes on door tablets or assign gate PIC accounts.
+                      </p>
+                    </div>
+                    <span class="size-2 rounded-full bg-[#0D72CB] mt-1 shrink-0" />
+                  </div>
+
+                  <div class="flex flex-wrap items-center gap-2.5">
+                    <a
+                      :href="scannerHref"
+                      target="_blank"
+                      rel="noopener"
+                      class="editor-glass-btn flex-1 h-[36px] px-4 rounded-full text-[12.5px] font-medium inline-flex items-center justify-center gap-2 apple-press cursor-pointer"
+                      :class="isDark ? 'is-dark' : ''"
+                    >
+                      <ScanLine class="w-4 h-4 text-[#0D72CB]" />
+                      <span>Launch Scanner</span>
+                      <ArrowUpRight class="w-3.5 h-3.5 opacity-45" />
+                    </a>
+                    <button
+                      v-if="!isHubViewer"
+                      type="button"
+                      @click="gateOpen = true"
+                      class="editor-glass-btn h-[36px] px-4 rounded-full text-[12.5px] font-medium inline-flex items-center justify-center gap-2 cursor-pointer apple-press"
+                      :class="isDark ? 'is-dark' : ''"
+                    >
+                      <ShieldCheck class="w-4 h-4 opacity-75" />
+                      <span>Gates</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Bento 3: Campaign Distribution & Quick Actions (5 cols) -->
+                <div
+                  class="studio-glass-card md:col-span-5 p-6 flex flex-col justify-between gap-4"
+                  :class="isDark ? 'is-dark' : ''"
+                >
+                  <div>
+                    <span class="text-[11px] font-medium uppercase tracking-[0.08em]" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">
+                      Campaign Status
+                    </span>
+                    <div class="flex items-center gap-2 mt-1.5">
+                      <span class="size-2 rounded-full" :class="mergedStatusDotClass" />
+                      <h3 class="text-[16px] font-medium" :class="isDark ? 'text-white' : 'text-[#111111]'">
+                        {{ statusLabelOf(selectedProject.status) }}
+                      </h3>
+                    </div>
+                    <p class="text-[12px] mt-1 leading-relaxed" :class="isDark ? 'text-white/50' : 'text-[#6e6e73]'">
+                      {{ isCampaignLive
+                        ? 'Public registration is live and syncing directly to this Hub.'
+                        : 'Still in draft — run Pre-Flight Review in Studio when ready to open public sign-ups.' }}
+                    </p>
+                  </div>
+
+                  <div class="flex flex-wrap items-center gap-2">
+                    <button
+                      v-if="isCampaignLive && publicCampaignUrl"
+                      type="button"
+                      @click="copyPublicCampaignUrl"
+                      class="editor-glass-btn h-[34px] px-4 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer apple-press"
+                      :class="isDark ? 'is-dark' : ''"
+                    >
+                      <Copy class="w-3.5 h-3.5 text-[#0D72CB]" />
+                      <span>{{ copiedPublicLink ? 'Link Copied' : 'Copy Public Link' }}</span>
+                    </button>
+                    <router-link
+                      v-else-if="!isHubViewer"
+                      :to="publishHref"
+                      class="editor-glass-btn h-[34px] px-4 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 apple-press"
+                      :class="isDark ? 'is-dark' : ''"
+                    >
+                      <span>Review &amp; Publish</span>
+                      <ArrowUpRight class="w-3.5 h-3.5 opacity-55" />
+                    </router-link>
+                    <button
+                      type="button"
+                      @click="setTab('queue')"
+                      class="editor-glass-btn h-[34px] px-3.5 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer apple-press"
+                      :class="isDark ? 'is-dark' : ''"
+                    >
+                      <SlidersHorizontal class="w-3.5 h-3.5 opacity-70" />
+                      <span>{{ hasLiveQueue ? 'Queue' : 'Rules' }}</span>
+                    </button>
+                    <button
+                      type="button"
+                      @click="setTab('raffle')"
+                      class="editor-glass-btn h-[34px] px-3.5 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer apple-press"
+                      :class="isDark ? 'is-dark' : ''"
+                    >
+                      <Sparkles class="w-3.5 h-3.5 opacity-70" />
+                      <span>Raffle</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Bento 4: Recent Registrations Feed (7 cols) -->
+                <div
+                  class="studio-glass-card md:col-span-7 p-6 flex flex-col justify-between gap-4"
+                  :class="isDark ? 'is-dark' : ''"
+                >
+                  <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-medium uppercase tracking-[0.08em]" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">
+                      Recent Registrations
+                    </span>
+                    <button
+                      type="button"
+                      @click="setTab('guests')"
+                      class="text-[11.5px] font-medium cursor-pointer transition-colors"
+                      :class="isDark ? 'text-[#4FA3EB] hover:text-white' : 'text-[#0D72CB] hover:text-black'"
+                    >
+                      View all →
+                    </button>
+                  </div>
+
+                  <div v-if="rows.length > 0" class="flex flex-col divide-y-[0.5px]" :class="isDark ? 'divide-white/[0.07]' : 'divide-black/[0.06]'">
+                    <div
+                      v-for="r in rows.slice(0, 4)"
+                      :key="r.id"
+                      class="py-2.5 flex items-center justify-between gap-3"
+                    >
+                      <div class="min-w-0">
+                        <p class="text-[13px] font-medium truncate" :class="isDark ? 'text-white' : 'text-[#111111]'">
+                          {{ guestName(r) }}
+                        </p>
+                        <p class="text-[11px] truncate" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">
+                          {{ guestEmail(r) || accessId(r) || 'Registered' }}
+                        </p>
+                      </div>
+                      <span
+                        class="text-[10.5px] font-medium px-2.5 py-0.5 rounded-full shrink-0"
+                        :class="r.checked_in_at
+                          ? (isDark ? 'bg-[#0D72CB]/20 text-[#76B8F1]' : 'bg-[#0D72CB]/10 text-[#0D72CB]')
+                          : (isDark ? 'bg-white/[0.07] text-white/60' : 'bg-black/[0.05] text-[#525252]')"
+                      >
+                        {{ r.checked_in_at ? 'Checked In' : 'Pending' }}
+                      </span>
+                    </div>
+                  </div>
+                  <div v-else class="py-8 text-center flex flex-col items-center gap-2">
+                    <p class="text-[13px] font-medium" :class="isDark ? 'text-white/80' : 'text-[#111111]'">No guests yet</p>
+                    <p class="text-[12px] max-w-[300px]" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">
+                      Once guests register or you add a walk-in VIP, live entries appear here instantly.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Guest Database Workspace -->
+              <GuestDatabaseTable
+                v-else-if="activeTab === 'guests'"
+                :rows="rows"
+                :pages="selectedProject.pages"
+                :campaign-title="campaignTitle"
+                :show-campaign-column="false"
+                :export-name="exportBaseName"
+                :has-live-queue="hasLiveQueue"
+                :page-id="selectedProject.id"
+                :dark="isDark"
+                :read-only="isHubViewer"
+                :external-view="guestViewFilter"
+                @view-change="guestViewFilter = $event"
+                @updated="mergeRows"
+                @removed="removeRows"
+                @toast="toast"
+              />
+
+              <!-- Queue & Capacity / Rules & Alerts Workspace -->
+              <QueueSettingsPanel
+                v-else-if="activeTab === 'queue'"
+                :page-id="selectedProjectId"
+                :rows="rows"
+                :has-live-queue="hasLiveQueue"
+                :dark="isDark"
+                @toast="toast"
+              />
+
+              <!-- Raffle Draw Workspace -->
+              <RaffleDraw
+                v-else-if="activeTab === 'raffle'"
+                :rows="rows"
+                :export-name="exportBaseName"
+                :campaign-title="selectedProject.title"
+                :dark="isDark"
+                @updated="mergeRows"
+                @toast="toast"
+              />
+            </template>
+          </main>
+      </div>
+
+      <!-- Left Bottom Workspace Mode Switcher (Exact 1:1 Parity with EditorLeftDock: Design | Hub) -->
+      <div
+        class="editor-liquid-dock flex fixed left-[12px] sm:left-[16px] bottom-[16px] md:bottom-[20px] z-[60] select-none items-center p-[5px] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] font-sans"
+        :class="isDark ? 'is-dark' : ''"
+      >
+        <div
+          class="grid grid-cols-2 items-center p-[2px] rounded-full h-[40px]"
+          :class="isDark ? 'bg-white/[0.06]' : 'bg-black/[0.045]'"
+          role="tablist"
+          aria-label="Project workspace mode"
+        >
+          <div class="relative flex items-center justify-center apple-dock-item !w-[84px] !h-[36px]">
+            <span class="dock-tooltip is-align-left" :class="isDark ? 'is-dark' : ''">
+              Design Editor · pages, pass &amp; email
+            </span>
+            <router-link
+              :to="editorHref"
+              role="tab"
+              aria-selected="false"
+              class="group h-[36px] w-full rounded-full inline-flex items-center justify-center gap-[5px] text-[12px] font-medium tracking-[-0.01em] cursor-pointer apple-press transition-all duration-150 border-[0.5px] border-transparent"
+              :class="isDark
+                ? 'text-white/75 hover:text-white hover:bg-[#2d2d2d] active:bg-[#383838] hover:border-white/14 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_6px_16px_rgba(0,0,0,0.48)]'
+                : 'text-[#525252] hover:text-[#111111] hover:bg-[#ebebee] active:bg-[#e1e1e5] hover:border-black/10 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_4px_14px_rgba(0,0,0,0.10)]'"
+            >
+              <PenTool class="w-[13px] h-[13px] stroke-[1.8] transition-transform duration-200 group-hover:scale-105" />
+              <span>Design</span>
+            </router-link>
+          </div>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected="true"
+            class="h-[36px] w-[84px] rounded-full inline-flex items-center justify-center gap-[5px] text-[12px] font-medium tracking-[-0.01em] cursor-default transition-all"
+            :class="isDark
+              ? 'bg-white text-[#09090b] shadow-[0_2px_10px_rgba(0,0,0,0.45)]'
+              : 'bg-[#111111] text-white shadow-[0_2px_10px_rgba(0,0,0,0.18)]'"
+          >
+            <BarChart2 class="w-[13.5px] h-[13.5px] stroke-[1.75]" />
+            <span>Hub</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Center Bottom Apple Liquid Glass Workspace & Door Dock (Mirrors Editor Center Dock 1:1) -->
+      <div
+        id="hub-workspace-nav"
+        class="editor-liquid-dock hidden md:flex fixed left-1/2 -translate-x-1/2 bottom-[16px] md:bottom-[20px] z-[60] select-none items-center gap-[6px] p-[5px] font-sans"
+        :class="isDark ? 'is-dark' : ''"
+      >
+        <!-- Workspace Segmented Tabs: Overview | Guests | Rules | Raffle -->
+        <div
+          class="inline-flex items-center p-[2px] rounded-full h-[40px]"
+          :class="isDark ? 'bg-white/[0.06]' : 'bg-black/[0.045]'"
+          role="tablist"
+          aria-label="Campaign hub sections"
+        >
+          <button
+            v-for="t in hubTabs"
+            :id="`hub-tab-${t.id}`"
+            :key="t.id"
+            type="button"
+            role="tab"
+            :aria-selected="activeTab === t.id"
+            @click="setTab(t.id)"
+            class="h-[36px] px-[14px] rounded-full inline-flex items-center justify-center gap-[6px] text-[12px] font-medium tracking-[-0.01em] cursor-pointer transition-all whitespace-nowrap"
+            :class="activeTab === t.id
+              ? (isDark
+                  ? 'bg-white text-[#09090b] shadow-[0_2px_10px_rgba(0,0,0,0.45)]'
+                  : 'bg-[#111111] text-white shadow-[0_2px_10px_rgba(0,0,0,0.18)]')
+              : (isDark
+                  ? 'text-white/75 hover:text-white hover:bg-white/[0.08]'
+                  : 'text-[#525252] hover:text-[#111111] hover:bg-black/[0.05]')"
+          >
+            <LayoutGrid v-if="t.id === 'overview'" class="w-[13.5px] h-[13.5px] stroke-[1.75]" />
+            <Users v-else-if="t.id === 'guests'" class="w-[13.5px] h-[13.5px] stroke-[1.75]" />
+            <SlidersHorizontal v-else-if="t.id === 'queue'" class="w-[13.5px] h-[13.5px] stroke-[1.75]" />
+            <Sparkles v-else class="w-[13.5px] h-[13.5px] stroke-[1.75]" />
+            <span>{{ t.shortLabel }}</span>
+            <span
+              v-if="t.badge !== undefined"
+              class="text-[10.5px] tabular-nums px-1.5 py-[0.5px] rounded-full"
+              :class="activeTab === t.id
+                ? (isDark ? 'bg-black/15 text-[#09090b]' : 'bg-white/20 text-white')
+                : (isDark ? 'bg-white/10 text-white/70' : 'bg-black/[0.07] text-[#525252]')"
+            >{{ t.badge }}</span>
+          </button>
+        </div>
+
+        <span class="w-[0.5px] h-[22px] mx-[2px]" :class="isDark ? 'bg-white/[0.14]' : 'bg-black/[0.11]'" />
+
+        <!-- Quick Door Scanner & Gate Accounts Triggers -->
+        <div class="relative flex items-center justify-center apple-dock-item !w-auto !h-[38px]">
+          <span class="dock-tooltip" :class="isDark ? 'is-dark' : ''">
+            Launch Door QR Scanner ↗
+          </span>
+          <a
+            :href="scannerHref"
+            target="_blank"
+            rel="noopener"
+            class="group h-[36px] px-[12px] rounded-full inline-flex items-center gap-[6px] text-[12px] font-medium cursor-pointer apple-press transition-all border-[0.5px] border-transparent"
+            :class="isDark
+              ? 'text-white/85 hover:text-white hover:bg-[#2d2d2d] hover:border-white/14'
+              : 'text-[#111111] hover:bg-white/85 hover:border-black/10 hover:shadow-[inset_0_1px_0_#ffffff,0_4px_12px_rgba(0,0,0,0.08)]'"
+          >
+            <ScanLine class="w-[14px] h-[14px] text-[#0D72CB] stroke-[1.9]" />
+            <span>Scanner</span>
+          </a>
+        </div>
+
+        <div v-if="!isHubViewer" class="relative flex items-center justify-center apple-dock-item !w-auto !h-[38px]">
+          <span class="dock-tooltip is-align-right" :class="isDark ? 'is-dark' : ''">
+            Manage Gate Devices &amp; PICs
+          </span>
+          <button
+            type="button"
+            @click="gateOpen = true"
+            class="group size-[36px] rounded-full inline-flex items-center justify-center cursor-pointer apple-press transition-all border-[0.5px] border-transparent"
+            :class="isDark
+              ? 'text-white/75 hover:text-white hover:bg-[#2d2d2d] hover:border-white/14'
+              : 'text-[#525252] hover:text-[#111111] hover:bg-white/85 hover:border-black/10 hover:shadow-[inset_0_1px_0_#ffffff,0_4px_12px_rgba(0,0,0,0.08)]'"
+            aria-label="Gate Management"
+          >
+            <ShieldCheck class="w-[15px] h-[15px] stroke-[1.8]" />
+          </button>
+        </div>
+      </div>
 
       <!-- Security / Gate Access Drawer -->
       <GateAccessPanel
@@ -580,31 +829,29 @@
     <Transition name="hub-pop">
       <div
         v-if="toastMessage"
-        class="fixed bottom-[24px] left-1/2 -translate-x-1/2 z-[90] apple-frost border border-white/60 rounded-2xl px-4 py-3 shadow-[0px_12px_40px_rgba(0,0,0,0.14),0_1px_3px_rgba(0,0,0,0.06)] flex items-center gap-3 select-none max-w-[92vw]"
+        class="fixed bottom-[24px] left-1/2 -translate-x-1/2 z-[90] backdrop-blur-2xl border-[0.5px] rounded-full px-4 py-2.5 shadow-[0_14px_40px_rgba(0,0,0,0.18)] flex items-center gap-2.5 select-none max-w-[92vw]"
+        :class="isDark ? 'bg-[#242428]/95 border-white/[0.14] text-white' : 'bg-white/95 border-black/[0.09] text-[#111111]'"
         role="status"
       >
-        <div class="size-2 rounded-full bg-moss-500 shrink-0" />
-        <p class="font-sans text-[12px] text-black font-medium">{{ toastMessage }}</p>
+        <div class="size-2 rounded-full bg-[#0D72CB] shrink-0" />
+        <p class="font-sans text-[12px] font-medium">{{ toastMessage }}</p>
       </div>
     </Transition>
 
     <!-- Launchpad Campaign Search & Selection Modal (⌘K Command Palette) -->
     <Teleport to="body">
       <Transition name="hub-fade">
-        <div 
-          v-if="isLaunchpadModalOpen" 
-          class="fixed inset-0 z-50 backdrop-blur-sm flex items-center justify-center p-4 font-sans font-light tracking-normal select-none"
-          :class="isDark ? 'bg-black/75' : 'bg-black/40'"
+        <div
+          v-if="isLaunchpadModalOpen"
+          class="fixed inset-0 z-50 studio-glass-scrim flex items-center justify-center p-4 font-sans tracking-normal select-none"
           @click.self="isLaunchpadModalOpen = false"
         >
-          <div 
-            class="w-full max-w-[500px] rounded-[18px] border overflow-hidden flex flex-col animate-apple-pop"
-            :class="isDark 
-              ? 'bg-[#141414] border-white/15 text-white shadow-[0_24px_70px_rgba(0,0,0,0.85)]' 
-              : 'bg-white border-black/10 text-black shadow-[0_24px_70px_rgba(0,0,0,0.22)]'"
+          <div
+            class="studio-glass-modal w-full max-w-[500px] overflow-hidden flex flex-col animate-apple-pop"
+            :class="isDark ? 'is-dark text-white' : 'text-black'"
           >
             <!-- Modal Header / Live Search Bar -->
-            <div 
+            <div
               class="relative flex items-center px-4 h-[52px] border-b shrink-0"
               :class="isDark ? 'border-white/10' : 'border-black/10'"
             >
@@ -614,7 +861,7 @@
                 v-model="launchpadSearch"
                 type="text"
                 placeholder="Search campaign by title or slug…"
-                class="flex-1 h-full text-[13.5px] bg-transparent outline-none font-light"
+                class="flex-1 h-full text-[13.5px] bg-transparent outline-none font-normal"
                 :class="isDark ? 'text-white placeholder:text-neutral-500' : 'text-black placeholder:text-neutral-400'"
                 @keydown.esc="isLaunchpadModalOpen = false"
                 @keydown.enter.prevent="handleModalEnter"
@@ -622,16 +869,16 @@
               <button
                 type="button"
                 @click="isLaunchpadModalOpen = false"
-                class="size-7 rounded-[6px] flex items-center justify-center text-neutral-400 cursor-pointer transition-colors"
-                :class="isDark ? 'hover:bg-white/10 hover:text-white' : 'hover:bg-black/5 hover:text-black'"
+                class="editor-drawer-close apple-press"
+                :class="isDark ? 'is-dark' : ''"
                 title="Close (Esc)"
               >
-                <X class="w-4 h-4" />
+                <X class="w-3.5 h-3.5 stroke-[2]" />
               </button>
             </div>
 
             <!-- Campaign Results List -->
-            <div 
+            <div
               class="max-h-[360px] overflow-y-auto p-1.5 divide-y"
               :class="isDark ? 'divide-white/10' : 'divide-black/[0.04]'"
             >
@@ -640,42 +887,20 @@
                 :key="p.id"
                 type="button"
                 @click="selectProjectAndEnter(p.id)"
-                class="w-full px-3.5 py-3 rounded-[10px] flex items-center justify-between text-left transition-colors cursor-pointer group"
-                :class="isDark ? 'hover:bg-white/[0.06] active:bg-white/[0.1]' : 'hover:bg-neutral-100/90 active:bg-neutral-200/70'"
+                class="w-full px-3 py-2.5 flex items-center justify-between gap-3 text-left rounded-[10px] transition-colors cursor-pointer group"
+                :class="isDark ? 'hover:bg-white/[0.07]' : 'hover:bg-black/[0.04]'"
               >
-                <div class="flex items-center gap-3 min-w-0">
-                  <div 
-                    class="size-8 rounded-[8px] flex items-center justify-center shrink-0 border"
-                    :class="isDark ? 'bg-white/10 border-white/15' : 'bg-black/[0.04] border-black/5'"
-                  >
-                    <span 
-                      class="font-medium text-[11px] uppercase"
-                      :class="isDark ? 'text-white' : 'text-neutral-700'"
-                    >
-                      {{ (p.title || 'C').charAt(0) }}
-                    </span>
-                  </div>
-                  <div class="min-w-0 flex flex-col">
-                    <span 
-                      class="text-[13.5px] font-medium truncate"
-                      :class="isDark ? 'text-white' : 'text-black'"
-                    >
-                      {{ p.title }}
-                    </span>
-                    <span class="text-[11px] text-neutral-400 font-mono truncate">/{{ p.slug }}</span>
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="size-1.5 rounded-full shrink-0" :class="statusDotClass(p.status)" />
+                  <div class="flex flex-col min-w-0">
+                    <span class="text-[13px] font-medium truncate" :class="isDark ? 'text-white' : 'text-[#111111]'">{{ p.title }}</span>
+                    <span class="text-[11px] truncate opacity-50">{{ statusLabelOf(p.status) }} · {{ p.brand_slug }}/{{ p.slug }}</span>
                   </div>
                 </div>
-
-                <div class="flex items-center gap-2 shrink-0">
-                  <span v-if="p.status === 'approved' || p.status === 'published'" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-moss-50 border border-moss-200 text-[10.5px] font-mono text-moss-800">
-                    <span class="size-1.5 rounded-full bg-moss-600" />
-                    <span>Active</span>
-                  </span>
-                  <span v-else class="text-[11px] text-neutral-400 capitalize font-light">{{ p.status || 'Draft' }}</span>
-                </div>
+                <ArrowUpRight class="w-3.5 h-3.5 opacity-40 group-hover:opacity-100 shrink-0" />
               </button>
 
-              <div v-if="!filteredLaunchpadProjects.length" class="py-8 text-center text-[13px] text-neutral-400 font-light">
+              <div v-if="!filteredLaunchpadProjects.length" class="py-10 text-center text-[12.5px] opacity-50">
                 No campaigns match "{{ launchpadSearch }}"
               </div>
             </div>
@@ -684,14 +909,14 @@
       </Transition>
     </Teleport>
 
-    <!-- Design Studio 1.5 What's New Modal -->
+    <!-- What's New Modal -->
     <WhatsNewModal
       :is-open="showWhatsNewModal"
       :dark="isDark"
       @close="showWhatsNewModal = false"
     />
 
-    <!-- All Projects / My Activations Modal -->
+    <!-- All Projects Modal -->
     <AllProjectsModal
       :is-open="showAllProjectsModal"
       :dark="isDark"
@@ -705,8 +930,8 @@
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
-  RefreshCw, ChevronDown, ChevronsUpDown, Check, Search, AlertTriangle, ScanLine, ArrowUpRight,
-  ShieldCheck, SquarePen, X, User
+  RefreshCw, ChevronLeft, ChevronsUpDown, Check, Copy, Search, AlertTriangle, ScanLine, ArrowUpRight,
+  ShieldCheck, PenTool, BarChart2, X, User, Sun, Moon, LayoutGrid, Users, SlidersHorizontal, Sparkles
 } from 'lucide-vue-next';
 import GateAccessPanel from '../components/hub/GateAccessPanel.vue';
 import WhatsNewModal from '../components/modals/WhatsNewModal.vue';
@@ -718,23 +943,36 @@ import { useCampaignGuests } from '../components/hub/useCampaignGuests.ts';
 import { useEditorStore } from '../stores/editorStore.ts';
 import { useAuthStore } from '../stores/authStore.ts';
 import { useBrandStore } from '../stores/brandStore.ts';
+import { useThemeStore } from '../stores/themeStore.ts';
 import GuestDatabaseTable from '../components/hub/GuestDatabaseTable.vue';
 import RaffleDraw from '../components/hub/RaffleDraw.vue';
 import QueueSettingsPanel from '../components/hub/QueueSettingsPanel.vue';
+import { normalizeStatus, guestName, guestEmail, accessId } from '../components/hub/hubUtils.ts';
+import { liveLinkFor, isProjectLive } from '../services/campaignLink.ts';
 
-type TabId = 'guests' | 'queue' | 'raffle';
-const TAB_IDS: TabId[] = ['guests', 'queue', 'raffle'];
+type TabId = 'overview' | 'guests' | 'queue' | 'raffle';
+const TAB_IDS: TabId[] = ['overview', 'guests', 'queue', 'raffle'];
+
+const guestViewFilter = ref<'all' | 'checked_in' | 'pending' | 'waitlist'>('all');
+
+function jumpToGuestFilter(view: 'all' | 'checked_in' | 'pending' | 'waitlist') {
+  activeTab.value = 'guests';
+  guestViewFilter.value = view;
+}
 
 const route = useRoute();
 const router = useRouter();
 const editorStore = useEditorStore();
 const authStore = useAuthStore();
 const brandStore = useBrandStore();
+const themeStore = useThemeStore();
+
 const showWhatsNewModal = ref(false);
 const showUserProfileModal = ref(false);
 const showAllProjectsModal = ref(false);
 
-const isDark = computed(() => authStore.isSuperAdmin);
+// Studio 2.0: Hub respects the user's chosen Light / Dark Studio theme (never hardcoded to superadmin!)
+const isDark = computed(() => themeStore.isDark);
 
 const userInitials = computed(() => {
   if (authStore.isSuperAdmin) return 'SA';
@@ -746,6 +984,19 @@ const userInitials = computed(() => {
   }
   return name.slice(0, 2).toUpperCase();
 });
+
+function statusLabelOf(status?: string): string {
+  if (status === 'published' || status === 'approved') return 'Live';
+  if (status === 'pending_review') return 'In Review';
+  if (status === 'archived') return 'Archived';
+  return 'Draft';
+}
+
+function statusDotClass(status?: string): string {
+  if (status === 'published' || status === 'approved') return 'bg-[#0D72CB]';
+  if (status === 'pending_review') return 'bg-amber-500';
+  return isDark.value ? 'bg-white/35' : 'bg-neutral-400';
+}
 
 function handleOpenProjects() {
   showUserProfileModal.value = false;
@@ -759,11 +1010,7 @@ function handleOpenWhatsNew() {
 
 function handleOpenSettings() {
   showUserProfileModal.value = false;
-  if (authStore.isSuperAdmin) {
-    router.push('/dev');
-  } else {
-    router.push('/dev');
-  }
+  router.push('/dev');
 }
 
 function handleAnalytics() {
@@ -788,23 +1035,64 @@ const {
   campaignTitle, refresh: reload, mergeRows, removeRows
 } = useCampaignGuests();
 
-const nowTick = ref(Date.now());
+const isHubViewer = computed(() => editorStore.getEffectiveProjectRole(selectedProject.value) === 'viewer');
+const isCampaignLive = computed(() => isProjectLive(selectedProject.value));
+const isCampaignPending = computed(() => selectedProject.value?.status === 'pending_review');
+const isCampaignDraft = computed(() =>
+  Boolean(selectedProject.value) && !isCampaignLive.value && !isCampaignPending.value
+);
 
-// Default active tab is 'guests'
-const activeTab = ref<TabId>(TAB_IDS.includes(route.query.tab as TabId) ? (route.query.tab as TabId) : 'guests');
-
-/* ---------- Header Switcher ---------- */
-const isPickerOpen = ref(false);
-const pickerQuery = ref('');
-const headerPickerRef = ref<HTMLElement | null>(null);
-
-const pickerProjects = computed(() => {
-  const q = pickerQuery.value.trim().toLowerCase();
-  if (!q) return projects.value;
-  return projects.value.filter(p => p.title.toLowerCase().includes(q) || (p.slug || '').toLowerCase().includes(q) || (p.brand_slug || '').toLowerCase().includes(q));
+const mergedStatusLabel = computed(() => {
+  if (loadError.value) return 'Offline';
+  if (isLoading.value) return 'Syncing…';
+  if (isCampaignDraft.value) return 'Draft';
+  if (isCampaignPending.value) return 'In Review';
+  return `Live · Synced ${lastSyncedLabel.value}`;
 });
 
-/* ---------- Launchpad (Pre-Hub State) ---------- */
+const mergedStatusDotClass = computed(() => {
+  if (loadError.value) return 'bg-rose-500';
+  if (isCampaignLive.value) return 'bg-[#0D72CB]';
+  if (isCampaignPending.value) return 'bg-amber-500';
+  return isDark.value ? 'bg-white/40' : 'bg-neutral-400';
+});
+
+const mergedStatusTintClass = computed(() => {
+  if (loadError.value) {
+    return isDark.value ? '!text-rose-200 !border-rose-500/35' : '!text-rose-700 !border-rose-300';
+  }
+  if (isCampaignLive.value) {
+    return isDark.value ? '!text-[#76B8F1]' : '!text-[#0D72CB]';
+  }
+  if (isCampaignPending.value) {
+    return isDark.value ? '!text-amber-300' : '!text-amber-700';
+  }
+  return '';
+});
+
+const publicCampaignUrl = computed(() => {
+  if (!selectedProject.value) return '';
+  return liveLinkFor(selectedProject.value);
+});
+
+const copiedPublicLink = ref(false);
+let copiedLinkTimer: ReturnType<typeof setTimeout> | null = null;
+
+function copyPublicCampaignUrl() {
+  if (!publicCampaignUrl.value) return;
+  try {
+    navigator.clipboard?.writeText(publicCampaignUrl.value).catch(() => {});
+  } catch { /* ignore */ }
+  copiedPublicLink.value = true;
+  toast('Public campaign link copied.');
+  if (copiedLinkTimer) clearTimeout(copiedLinkTimer);
+  copiedLinkTimer = setTimeout(() => { copiedPublicLink.value = false; }, 1800);
+}
+
+const nowTick = ref(Date.now());
+const activeTab = ref<TabId>(TAB_IDS.includes(route.query.tab as TabId) ? (route.query.tab as TabId) : 'overview');
+
+/* ---------- Launchpad (Pre-Hub State & ⌘K Quick Switcher) ---------- */
 const isLaunchpadModalOpen = ref(false);
 const launchpadSearch = ref('');
 const launchpadModalInputRef = ref<HTMLInputElement | null>(null);
@@ -812,9 +1100,9 @@ const launchpadModalInputRef = ref<HTMLInputElement | null>(null);
 const filteredLaunchpadProjects = computed(() => {
   const q = launchpadSearch.value.trim().toLowerCase();
   if (!q) return projects.value;
-  return projects.value.filter(p => 
-    p.title.toLowerCase().includes(q) || 
-    (p.slug || '').toLowerCase().includes(q) || 
+  return projects.value.filter(p =>
+    p.title.toLowerCase().includes(q) ||
+    (p.slug || '').toLowerCase().includes(q) ||
     (p.brand_slug || '').toLowerCase().includes(q)
   );
 });
@@ -835,9 +1123,7 @@ function handleModalEnter() {
 
 function selectProjectAndEnter(id: string) {
   selectedProjectId.value = id;
-  isPickerOpen.value = false;
   isLaunchpadModalOpen.value = false;
-  pickerQuery.value = '';
   launchpadSearch.value = '';
   router.replace({ query: { ...route.query, project: id } });
 }
@@ -846,17 +1132,15 @@ function selectProject(id: string) {
   selectProjectAndEnter(id);
 }
 
-function resetToLaunchpad() {
-  selectedProjectId.value = '';
-  isPickerOpen.value = false;
-  isLaunchpadModalOpen.value = false;
-  router.replace({ path: '/hub' });
-}
-
-/* ---------- Editor & Scanner URLs ---------- */
+/* ---------- Editor, Publish & Scanner URLs ---------- */
 const editorHref = computed(() => {
   if (!selectedProject.value) return '/editor';
   return `/editor/${selectedProject.value.brand_slug}/${selectedProject.value.id}`;
+});
+
+const publishHref = computed(() => {
+  if (!selectedProject.value) return '/editor';
+  return `${editorHref.value}?review=1`;
 });
 
 const scannerHref = computed(() => {
@@ -875,6 +1159,13 @@ const exportBaseName = computed(() => {
 const checkedInCount = computed(() => rows.value.filter(r => r.checked_in_at).length);
 const checkedInPct = computed(() => rows.value.length ? Math.round((checkedInCount.value / rows.value.length) * 100) : 0);
 const pendingArrivalCount = computed(() => Math.max(0, rows.value.length - checkedInCount.value));
+const waitlistedCount = computed(() => rows.value.filter(r => normalizeStatus(r.status) === 'waitlisted').length);
+const todayRegisteredCount = computed(() => {
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
+  const cutoff = startOfToday.getTime();
+  return rows.value.filter(r => new Date(r.created_at).getTime() >= cutoff).length;
+});
 
 /* ---------- Live Queue Detection ---------- */
 function projectHasLiveQueue(p?: ProjectItem | null): boolean {
@@ -900,18 +1191,20 @@ const hasLiveQueue = computed(() => {
   return false;
 });
 
-const tabs = computed(() => {
-  const list: Array<{ id: TabId; label: string; badge?: number }> = [
-    { id: 'guests' as TabId, label: 'Guest Database', badge: rows.value.length }
+const hubTabs = computed(() => {
+  const list: Array<{ id: TabId; label: string; shortLabel: string; badge?: number }> = [
+    { id: 'overview' as TabId, label: 'Overview', shortLabel: 'Overview', badge: undefined },
+    { id: 'guests' as TabId, label: 'Guest Database', shortLabel: 'Guests', badge: rows.value.length }
   ];
   if (selectedProject.value) {
     list.push({
       id: 'queue' as TabId,
       label: hasLiveQueue.value ? 'Queue & Capacity' : 'Rules & Alerts',
+      shortLabel: hasLiveQueue.value ? 'Queue' : 'Rules',
       badge: undefined
     });
   }
-  list.push({ id: 'raffle' as TabId, label: 'Raffle & Stage Draw', badge: undefined });
+  list.push({ id: 'raffle' as TabId, label: 'Raffle & Stage Draw', shortLabel: 'Raffle', badge: undefined });
   return list;
 });
 
@@ -948,35 +1241,22 @@ function toast(msg: string) {
   toastTimer = setTimeout(() => (toastMessage.value = ''), 2800);
 }
 
-// Keep URL query shareable: /hub?project=...&tab=...
 watch([activeTab, selectedProjectId], ([tab, project]) => {
   if (!project) return;
   const query: Record<string, string> = { project, tab };
   router.replace({ query });
 });
 
-function handleOutsideClick(e: MouseEvent) {
-  if (isPickerOpen.value && headerPickerRef.value && !headerPickerRef.value.contains(e.target as Node)) {
-    isPickerOpen.value = false;
-  }
-}
-
 function handleGlobalKeydown(e: KeyboardEvent) {
-  // ⌘K or Ctrl+K opens the campaign selector / search modal
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
     e.preventDefault();
-    if (!selectedProject.value) {
-      if (isLaunchpadModalOpen.value) {
-        isLaunchpadModalOpen.value = false;
-      } else {
-        openLaunchpadModal();
-      }
+    if (isLaunchpadModalOpen.value) {
+      isLaunchpadModalOpen.value = false;
     } else {
-      isPickerOpen.value = !isPickerOpen.value;
+      openLaunchpadModal();
     }
   } else if (e.key === 'Escape') {
     if (isLaunchpadModalOpen.value) isLaunchpadModalOpen.value = false;
-    if (isPickerOpen.value) isPickerOpen.value = false;
   }
 }
 
@@ -988,29 +1268,15 @@ onMounted(() => {
     return;
   }
   document.title = 'Campaign Hub | 707 Design Studio';
-  document.addEventListener('mousedown', handleOutsideClick);
   window.addEventListener('keydown', handleGlobalKeydown);
   tickTimer = setInterval(() => (nowTick.value = Date.now()), 5000);
-
-  // First-time visit: automatically show Design Studio 1.5 What's New modal
-  try {
-    const hasSeenWhatsNew = localStorage.getItem('707_seen_whats_new_1_5');
-    if (!hasSeenWhatsNew || route.query.whatsnew === '1') {
-      showWhatsNewModal.value = true;
-      if (route.query.whatsnew === '1') {
-        router.replace({ query: { ...route.query, whatsnew: undefined } });
-      }
-    }
-  } catch {
-    showWhatsNewModal.value = true;
-  }
 });
 
 onUnmounted(() => {
-  document.removeEventListener('mousedown', handleOutsideClick);
   window.removeEventListener('keydown', handleGlobalKeydown);
   if (tickTimer) clearInterval(tickTimer);
   if (toastTimer) clearTimeout(toastTimer);
+  if (copiedLinkTimer) clearTimeout(copiedLinkTimer);
 });
 </script>
 
@@ -1026,7 +1292,7 @@ onUnmounted(() => {
 }
 
 .hub-shimmer {
-  background: linear-gradient(90deg, #f4f4f4 0%, #ececec 40%, #f4f4f4 80%);
+  background: linear-gradient(90deg, #ffffff 0%, #f0f0f2 40%, #ffffff 80%);
   background-size: 200% 100%;
   animation: hub-shimmer 1.4s ease-in-out infinite;
 }

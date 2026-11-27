@@ -8,11 +8,11 @@ import { useEditorStore } from './editorStore.ts';
 const COLLABORATOR_COLORS = [
   '#000000', // Pure 707 Black
   '#7e2c32', // Deep Oxblood
-  '#55633f', // Pale Moss
+  '#0d72cb', // 707 Studio Blue
   '#8f7c50', // Muted Bronze
   '#2563eb', // Royal Blue
   '#7c3aed', // Editorial Purple
-  '#667557', // Earthy Moss
+  '#0a5ca5', // Deep 707 Blue
 ];
 
 function pickColorForUser(id: string): string {
@@ -43,7 +43,9 @@ export const usePresenceStore = defineStore('presence', () => {
     const id = u?.id || (isSuper ? 'superadmin-master' : `guest-editor-${Math.random().toString(36).substring(2, 7)}`);
     const name = u?.name || (isSuper ? 'Superadmin' : 'Brand Editor');
     const email = u?.email || (isSuper ? 'admin@707.co.id' : 'editor@brand.com');
-    const role = isSuper ? 'superadmin' : (u?.role || 'editor');
+    const role: PresenceUser['role'] = editorStore.isReadOnlyViewer
+      ? 'viewer'
+      : (isSuper ? 'superadmin' : (u?.role || 'editor'));
     
     // Initials
     const parts = name.trim().split(/\s+/);
@@ -203,7 +205,64 @@ export const usePresenceStore = defineStore('presence', () => {
       if (followingUserId.value === msg.userId) {
         stopFollowing();
       }
+    } else if (msg.type === 'canvas_sync' && msg.payload) {
+      if (msg.payload.actorId !== currentPresenceUser.value.userId) {
+        editorStore.applyRemoteCanvasSync(msg.payload);
+      }
+    } else if (msg.type === 'collaborators_updated' && msg.projectId) {
+      editorStore.applyRemoteCollaboratorsUpdate(msg.projectId, msg.collaborators, msg.access_mode);
+      sendHeartbeat();
+    } else if (msg.type === 'comments_updated' && msg.projectId && Array.isArray(msg.comments)) {
+      editorStore.applyRemoteCommentsUpdate(msg.projectId, msg.comments);
     }
+  }
+
+  // --- Live Canvas Diff Broadcast (Debounced ~140ms) ---
+  let canvasSyncTimer: ReturnType<typeof setTimeout> | null = null;
+  let localSyncRev = 0;
+
+  function broadcastCanvasSync() {
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    if (!currentProjectId.value || editorStore.isReadOnlyViewer || editorStore.isPreviewMode || editorStore.isApplyingRemoteSync) {
+      return;
+    }
+    localSyncRev += 1;
+    try {
+      ws.send(JSON.stringify({
+        type: 'canvas_sync',
+        payload: {
+          projectId: currentProjectId.value,
+          rev: localSyncRev,
+          actorId: currentPresenceUser.value.userId,
+          actorName: currentPresenceUser.value.name,
+          title: editorStore.projectTitle,
+          pages: JSON.parse(JSON.stringify(editorStore.pages)),
+          updatedAt: Date.now()
+        }
+      }));
+    } catch (e) {
+      console.warn('[Presence] Failed to broadcast canvas sync:', e);
+    }
+  }
+
+  watch(
+    [() => editorStore.projectTitle, () => editorStore.pages],
+    () => {
+      if (!isConnected.value || editorStore.isReadOnlyViewer || editorStore.isPreviewMode || editorStore.isApplyingRemoteSync) {
+        return;
+      }
+      if (canvasSyncTimer) clearTimeout(canvasSyncTimer);
+      canvasSyncTimer = setTimeout(() => {
+        canvasSyncTimer = null;
+        broadcastCanvasSync();
+      }, 140);
+    },
+    { deep: true }
+  );
+
+  function getPeerEditingWidget(widgetId: string): PresenceUser | null {
+    if (!widgetId) return null;
+    return onlineCollaborators.value.find(p => p.selectedWidgetId === widgetId && p.role !== 'viewer') || null;
   }
 
   // --- Follow Mode Logic ---
@@ -271,8 +330,10 @@ export const usePresenceStore = defineStore('presence', () => {
   function disconnect() {
     if (heartbeatTimer) clearInterval(heartbeatTimer);
     if (pollFallbackTimer) clearInterval(pollFallbackTimer);
+    if (canvasSyncTimer) clearTimeout(canvasSyncTimer);
     heartbeatTimer = null;
     pollFallbackTimer = null;
+    canvasSyncTimer = null;
 
     if (ws) {
       try {
@@ -291,6 +352,7 @@ export const usePresenceStore = defineStore('presence', () => {
   return {
     isConnected,
     currentProjectId,
+    peers,
     currentPresenceUser,
     onlineCollaborators,
     activeSuperadmins,
@@ -300,6 +362,8 @@ export const usePresenceStore = defineStore('presence', () => {
     connect,
     disconnect,
     startFollowing,
-    stopFollowing
+    stopFollowing,
+    broadcastCanvasSync,
+    getPeerEditingWidget
   };
 });

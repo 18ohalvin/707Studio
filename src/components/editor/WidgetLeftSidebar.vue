@@ -1,963 +1,473 @@
 <template>
-  <!-- Widget Left Sidebar Menu (Figma Node 74:182) -->
-  <aside 
+  <!-- Pixelmator Pro Floating Apple Liquid Glass Widgets Panel -->
+  <aside
     v-if="isOpen"
     @click.stop
     @wheel.stop
-    class="max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:translate-y-0 max-sm:w-full max-sm:max-w-none max-sm:max-h-[82vh] max-sm:rounded-b-none max-sm:rounded-t-[20px] max-sm:border-x-0 max-sm:border-b-0 max-sm:shadow-[0_-16px_40px_rgba(0,0,0,0.18)] sm:absolute sm:left-[24px] sm:top-1/2 sm:-translate-y-1/2 sm:w-[420px] md:w-[464px] sm:max-w-[464px] h-auto max-h-[calc(100vh-140px)] backdrop-blur-2xl bg-[rgba(255,255,255,0.95)] border border-black/8 content-stretch flex flex-col items-start overflow-y-auto pb-[32px] sm:rounded-[12px] shadow-[0px_20px_50px_0px_rgba(0,0,0,0.12),0_1px_3px_rgba(0,0,0,0.05)] z-40 select-none transition-all sm:animate-apple-slide-left-center max-sm:animate-apple-slide-up no-scrollbar"
+    class="editor-sidedrawer editor-sidedrawer-left max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:w-full max-sm:max-h-[84vh] max-sm:rounded-b-none max-sm:rounded-t-[24px] max-sm:shadow-[0_-16px_40px_rgba(0,0,0,0.22)] max-sm:z-[55] max-sm:animate-apple-slide-up flex flex-col overflow-hidden select-none"
+    :class="isDark ? 'is-dark' : ''"
     data-node-id="74:182"
     data-name="Sidebar"
   >
     <!-- Mobile Sheet Drag Handle Pill -->
-    <div class="sm:hidden w-10 h-1 bg-black/20 rounded-full mx-auto my-2.5 shrink-0 self-center" />
-    <!-- Widget Container & Header -->
-    <div class="content-stretch flex flex-col items-start p-[24px] pb-[16px] shrink-0 w-full border-b border-[#f0f0f0]">
-      <div class="content-stretch flex items-center justify-between shrink-0 w-full">
-        <p class="font-707 font-medium text-[16px] leading-[22px] text-black whitespace-nowrap">
-          Widgets
-        </p>
-        <button 
-          @click="$emit('close')"
-          class="apple-glass-icon-btn size-7 flex items-center justify-center rounded-full cursor-pointer hover:bg-neutral-200/60 transition-colors"
-          title="Close"
-        >
-          <img :src="FIGMA_ASSETS.closeIcon" class="w-3.5 h-3.5" alt="Close" />
-        </button>
-      </div>
-    </div>
+    <div
+      class="sm:hidden w-10 h-1 rounded-full mx-auto mt-2.5 mb-1 shrink-0 self-center"
+      :class="isDark ? 'bg-white/25' : 'bg-black/20'"
+    />
 
-    <!-- Category Filter Tabs (Sticky Top) -->
-    <div v-if="!isTicketPage" class="px-[20px] py-[10px] w-full border-b border-[#f0f0f0] bg-white/70 backdrop-blur-md sticky top-0 z-10 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
-      <button
-        v-for="cat in categories"
-        :key="cat.id"
-        type="button"
-        @click="activeCategory = cat.id"
-        class="h-[28px] px-3 rounded-full text-[11.5px] font-707 font-medium whitespace-nowrap transition-all cursor-pointer"
-        :class="activeCategory === cat.id ? 'apple-glass-btn-dark shadow-xs' : 'apple-glass-btn text-neutral-600 hover:text-black'"
+    <!-- Compact Pixelmator Single-Row Top Bar -->
+    <div class="flex items-center justify-between gap-2 px-[16px] pt-[14px] pb-[10px] shrink-0 w-full">
+      <span
+        class="inline-flex items-center h-[22px] px-[8px] rounded-full text-[10.5px] font-medium border-[0.5px] shrink-0"
+        :class="isDark
+          ? 'bg-white/[0.07] border-white/[0.12] text-[#d4d4d8]'
+          : 'bg-black/[0.05] border-black/[0.08] text-[#525252]'"
       >
-        {{ cat.label }}
+        Insert
+      </span>
+
+      <p
+        class="font-sans font-medium text-[14px] leading-[18px] tracking-[-0.012em] whitespace-nowrap"
+        :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'"
+      >
+        Widgets
+      </p>
+
+      <button
+        type="button"
+        @click="$emit('close')"
+        class="editor-drawer-close apple-press"
+        :class="isDark ? 'is-dark' : ''"
+        title="Close Widgets"
+        aria-label="Close Widgets"
+      >
+        <X class="w-[13.5px] h-[13.5px] stroke-[2]" />
       </button>
     </div>
 
-    <!-- Ticket page: guest data blocks for the PDF ticket -->
-    <div v-if="isTicketPage" class="content-stretch flex flex-col gap-[14px] items-start p-[24px] shrink-0 w-full border-b border-[#f0f0f0]">
-      <div class="flex flex-col">
-        <p class="font-707 font-medium text-[13px] leading-[18px] text-black">Ticket data</p>
-        <p class="font-707 text-[11px] text-neutral-500">Filled in with each guest's details on their PDF ticket. Text and banners below work here too.</p>
-      </div>
-      <div class="grid grid-cols-3 gap-1.5 w-full">
+    <!-- Search + Category Chips Toolbar -->
+    <div
+      class="flex flex-col gap-[9px] px-[14px] pb-[11px] shrink-0 border-b-[0.5px]"
+      :class="isDark ? 'border-white/[0.08]' : 'border-black/[0.06]'"
+    >
+      <!-- Inline Search Pill -->
+      <div
+        class="editor-drawer-search flex items-center gap-[7px] h-[32px] px-[10px] rounded-[10px] w-full"
+        :class="isDark ? 'is-dark' : ''"
+      >
+        <Search class="w-[13px] h-[13px] shrink-0 opacity-50" />
+        <input
+          v-model="searchQuery"
+          type="text"
+          placeholder="Search widgets, ratios, fields…"
+          class="flex-1 min-w-0 bg-transparent text-[12px] font-normal outline-none border-none"
+          :class="isDark ? 'text-[#f5f5f5] placeholder:text-white/35' : 'text-[#111111] placeholder:text-black/35'"
+        />
         <button
+          v-if="searchQuery"
           type="button"
-          @click="editorStore.addMediaBannerWidget('16:9')"
-          class="apple-glass-btn-dark h-[38px] rounded-[8px] text-[11.5px] font-707 font-medium flex items-center justify-center text-center px-1 cursor-pointer"
-          title="Add an image banner to the ticket (upload or pick from the gallery)"
+          @click="searchQuery = ''"
+          class="size-[16px] rounded-full flex items-center justify-center opacity-60 hover:opacity-100 cursor-pointer"
+          aria-label="Clear search"
         >
-          + Banner
+          <X class="w-[11px] h-[11px]" />
         </button>
+      </div>
+
+      <!-- Category Filter Pills -->
+      <div class="flex items-center gap-[5px] overflow-x-auto -mx-[14px] px-[14px] w-[calc(100%+28px)] no-scrollbar">
         <button
-          v-for="f in TICKET_FIELDS"
-          :key="f.key"
+          v-for="cat in categories"
+          :key="cat.id"
           type="button"
-          draggable="true"
-          @dragstart="handleDragStart($event, { type: 'TicketField', label: f.label, customProps: { fields: [f.key], align: 'left' } })"
-          @dragend="handleDragEnd"
-          @click="editorStore.addWidget('TicketField', undefined, { fields: [f.key], align: 'left' })"
-          class="apple-glass-btn h-[38px] rounded-[8px] text-[11.5px] font-707 flex items-center justify-center text-center px-1 cursor-pointer"
+          @click="activeCategory = cat.id"
+          class="editor-drawer-pill !h-[24px] !px-[10px] !text-[11px] apple-press"
+          :class="[isDark ? 'is-dark' : '', activeCategory === cat.id ? 'is-active' : '']"
         >
-          {{ f.label }}
+          {{ cat.label }}
         </button>
       </div>
     </div>
 
-    <!-- Section 1: Media/Banners -->
-    <div v-if="(activeCategory === 'all' || activeCategory === 'banners') && !isTicketPage" class="content-stretch flex flex-col gap-[14px] items-start p-[24px] shrink-0 w-full border-b border-[#f0f0f0]">
-      <div class="content-stretch flex items-center justify-between shrink-0 w-full">
-        <p class="flex-[1_0_0] font-707 font-medium text-[13px] leading-[18px] text-black">
-          Media/Banners
-        </p>
-      </div>
-      <div class="content-stretch flex gap-[14px] items-start overflow-x-auto -mx-[24px] px-[24px] w-[calc(100%+48px)] pb-2 no-scrollbar">
-        <!-- 1. Full screen landing cover (Scrollable) -->
-        <div 
-          draggable="true"
-          @dragstart="handleDragStart($event, { type: 'HeroDrop', label: 'Full Screen (Scrollable)', customProps: { ratio: 'Full screen landing page', isSolidSpace: true, subtitle: 'FULL SCREEN (SCROLLABLE)' } })"
-          @dragend="handleDragEnd"
-          @click="addMediaWidget('Full screen landing page')"
-          class="content-stretch flex flex-col gap-[6px] items-center shrink-0 w-[84px] cursor-grab active:cursor-grabbing group"
-          title="Drag to canvas or click to add (100vh hero for multi-section scrollable page)"
+    <!-- Scrollable Modern 2-Column Widget Grid Body (Airy Section Rhythm, Zero Horizontal Scrollbars) -->
+    <div class="widget-sections-stack flex-1 overflow-y-auto px-[16px] py-[18px] pb-[28px] flex flex-col gap-[28px] w-full no-scrollbar" :class="isDark ? 'is-dark' : 'is-light'">
+      <!-- STANDARD UNIFIED WIDGETS GRID -->
+      <template v-if="true">
+        <!-- Empty Search State -->
+        <div
+          v-if="hasSearch && !hasAnySearchMatch"
+          class="flex flex-col items-center justify-center py-12 text-center px-4"
         >
-          <div class="bg-white group-hover:bg-neutral-50 h-[130px] rounded-[8px] shrink-0 w-[72px] transition-all border border-black/10 group-hover:border-black shadow-sm overflow-hidden flex flex-col justify-between p-1.5">
-            <!-- Full Height Hero Cover Area -->
-            <div class="w-full flex-1 bg-[#dcdcdc] group-hover:bg-[#cecece] rounded-[4px] transition-colors flex flex-col justify-between p-1.5 relative overflow-hidden">
-              <div class="w-2/5 h-1 bg-black/20 rounded-full" />
-              <div class="w-full flex flex-col gap-1">
-                <div class="w-4/5 h-1.5 bg-black/25 rounded-full" />
-                <div class="w-3/5 h-1 bg-black/15 rounded-full" />
+          <Search class="w-5 h-5 opacity-35 mb-2" />
+          <p class="text-[12.5px] font-medium" :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'">
+            No widgets match "{{ searchQuery }}"
+          </p>
+          <button
+            type="button"
+            @click="searchQuery = ''; activeCategory = 'all'"
+            class="mt-2 text-[11.5px] font-medium text-[#0D72CB] hover:underline cursor-pointer"
+          >
+            Reset search
+          </button>
+        </div>
+
+        <!-- 1. MEDIA & BANNERS (2-Col Aspect Ratio Cards) -->
+        <section v-if="filteredBanners.length > 0" class="widget-section flex flex-col gap-[11px]">
+          <div class="flex items-center justify-between px-[2px]">
+            <span
+              class="text-[10.5px] font-medium uppercase tracking-[0.06em]"
+              :class="isDark ? 'text-[#a3a3a3]' : 'text-[#737373]'"
+            >
+              Media &amp; Banners
+            </span>
+            <span class="text-[10px]" :class="isDark ? 'text-white/30' : 'text-black/35'">{{ filteredBanners.length }}</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-[9px]">
+            <button
+              v-for="item in filteredBanners"
+              :key="item.ratio"
+              type="button"
+              draggable="true"
+              @dragstart="handleDragStart($event, item.dragPayload)"
+              @dragend="handleDragEnd"
+              @click="addMediaWidget(item.ratio)"
+              class="widget-card-tile p-[11px] rounded-[14px] flex flex-col items-start gap-[8px] text-left cursor-grab active:cursor-grabbing group"
+              :class="isDark ? 'is-dark' : 'is-light'"
+              :title="`Drag or click to add ${item.title}`"
+            >
+              <!-- Crisp Architectural Aspect-Ratio Frame Preview -->
+              <div
+                class="w-full h-[48px] rounded-[9px] flex items-center justify-center border-[0.5px]"
+                :class="isDark ? 'bg-white/[0.035] border-white/[0.07]' : 'bg-white/75 border-black/[0.06]'"
+              >
+                <div
+                  class="rounded-[4px] border-[1px] flex items-center justify-center transition-transform duration-150 group-hover:scale-105"
+                  :style="{ width: `${item.boxW}px`, height: `${item.boxH}px` }"
+                  :class="isDark
+                    ? 'bg-white/[0.09] border-white/30 text-white/75'
+                    : 'bg-black/[0.06] border-black/25 text-black/65'"
+                >
+                  <span class="text-[8.5px] font-mono font-medium leading-none tracking-tight">{{ item.badge }}</span>
+                </div>
               </div>
-            </div>
-            <!-- Bottom Peek Indicating Scrollable Multi-Layer Page Below -->
-            <div class="w-full h-3.5 bg-neutral-100 border border-neutral-200 rounded-[3px] flex items-center justify-center gap-1 mt-1 shrink-0">
-              <div class="w-4 h-0.5 bg-neutral-400 rounded-full" />
-            </div>
-          </div>
-          <p class="font-707 font-normal text-[11px] text-black text-center leading-tight">
-            Full Screen (Scrollable)
-          </p>
-        </div>
 
-        <!-- 2. Dynamic Fit (Responsive 1-Screen) -->
-        <div 
-          draggable="true"
-          @dragstart="handleDragStart($event, { type: 'HeroDrop', label: 'Dynamic Fit (1-Screen)', customProps: { ratio: 'Dynamic Fit', isSolidSpace: true, subtitle: 'DYNAMIC FIT (1-SCREEN)' } })"
-          @dragend="handleDragEnd"
-          @click="addMediaWidget('Dynamic Fit')"
-          class="content-stretch flex flex-col gap-[6px] items-center shrink-0 w-[84px] cursor-grab active:cursor-grabbing group"
-          title="Drag to canvas or click to add (Adaptive 1-screen fit without scrolling)"
-        >
-          <div class="bg-white group-hover:bg-neutral-50 h-[130px] rounded-[8px] shrink-0 w-[72px] transition-all border border-black/10 group-hover:border-black shadow-sm overflow-hidden flex flex-col justify-between p-1.5">
-            <!-- Adaptive Hero Image -->
-            <div class="w-full h-[54px] bg-[#dcdcdc] group-hover:bg-[#cecece] rounded-[4px] transition-colors flex flex-col justify-start p-1.5">
-              <div class="w-2/5 h-1 bg-black/20 rounded-full" />
-            </div>
-            <!-- Middle Text Line -->
-            <div class="w-full flex flex-col gap-1 py-1">
-              <div class="w-4/5 h-1.5 bg-black/25 rounded-full" />
-              <div class="w-3/5 h-1 bg-black/15 rounded-full" />
-            </div>
-            <!-- Bottom Action CTA Button -->
-            <div class="w-full h-4 bg-black/85 rounded-[3px] flex items-center justify-center shrink-0">
-              <div class="w-1/2 h-1 bg-white/70 rounded-full" />
-            </div>
-          </div>
-          <p class="font-707 font-normal text-[11px] text-black text-center leading-tight">
-            Dynamic Fit (1-Screen)
-          </p>
-        </div>
-
-        <!-- 3. 3:4 Portrait -->
-        <div 
-          draggable="true"
-          @dragstart="handleDragStart($event, { type: 'HeroDrop', label: '3:4', customProps: { ratio: '3:4', isSolidSpace: true, subtitle: '3:4 RATIO COVER' } })"
-          @dragend="handleDragEnd"
-          @click="addMediaWidget('3:4')"
-          class="content-stretch flex flex-col gap-[6px] items-center shrink-0 w-[84px] cursor-grab active:cursor-grabbing group"
-          title="Drag to canvas or click to add (Standard 3:4 portrait cover with content below)"
-        >
-          <div class="bg-white group-hover:bg-neutral-50 h-[130px] rounded-[8px] shrink-0 w-[72px] transition-all border border-black/10 group-hover:border-black shadow-sm overflow-hidden flex flex-col justify-between p-1.5">
-            <!-- 3:4 Hero Block -->
-            <div class="w-full h-[64px] bg-[#dcdcdc] group-hover:bg-[#cecece] rounded-[4px] transition-colors flex flex-col justify-start p-1.5">
-              <div class="w-2/5 h-1 bg-black/20 rounded-full" />
-            </div>
-            <!-- Form Blocks Below -->
-            <div class="w-full flex-1 flex flex-col gap-1 pt-1.5 justify-start">
-              <div class="w-3/4 h-1.5 bg-black/20 rounded-full" />
-              <div class="w-full h-2.5 bg-neutral-100 border border-neutral-200 rounded-[2px]" />
-              <div class="w-full h-3 bg-black/80 rounded-[2px] mt-auto" />
-            </div>
-          </div>
-          <p class="font-707 font-normal text-[11px] text-black text-center whitespace-nowrap">
-            3:4
-          </p>
-        </div>
-
-        <!-- 4. 4:5 Medium Portrait -->
-        <div 
-          draggable="true"
-          @dragstart="handleDragStart($event, { type: 'HeroDrop', label: '4:5', customProps: { ratio: '4:5', isSolidSpace: true, subtitle: '4:5 RATIO COVER' } })"
-          @dragend="handleDragEnd"
-          @click="addMediaWidget('4:5')"
-          class="content-stretch flex flex-col gap-[6px] items-center shrink-0 w-[84px] cursor-grab active:cursor-grabbing group"
-          title="Drag to canvas or click to add (4:5 feed portrait cover)"
-        >
-          <div class="bg-white group-hover:bg-neutral-50 h-[130px] rounded-[8px] shrink-0 w-[72px] transition-all border border-black/10 group-hover:border-black shadow-sm overflow-hidden flex flex-col justify-between p-1.5">
-            <!-- 4:5 Hero Block -->
-            <div class="w-full h-[58px] bg-[#dcdcdc] group-hover:bg-[#cecece] rounded-[4px] transition-colors flex flex-col justify-start p-1.5">
-              <div class="w-2/5 h-1 bg-black/20 rounded-full" />
-            </div>
-            <!-- Form Content Below -->
-            <div class="w-full flex-1 flex flex-col gap-1 pt-1.5 justify-start">
-              <div class="w-4/5 h-1.5 bg-black/20 rounded-full" />
-              <div class="w-full h-2.5 bg-neutral-100 border border-neutral-200 rounded-[2px]" />
-              <div class="w-full h-2.5 bg-neutral-100 border border-neutral-200 rounded-[2px]" />
-            </div>
-          </div>
-          <p class="font-707 font-normal text-[11px] text-black text-center whitespace-nowrap">
-            4:5
-          </p>
-        </div>
-
-        <!-- 5. 4:3 Classic Landscape -->
-        <div 
-          draggable="true"
-          @dragstart="handleDragStart($event, { type: 'HeroDrop', label: '4:3', customProps: { ratio: '4:3', isSolidSpace: true, subtitle: '4:3 RATIO COVER' } })"
-          @dragend="handleDragEnd"
-          @click="addMediaWidget('4:3')"
-          class="content-stretch flex flex-col gap-[6px] items-center shrink-0 w-[84px] cursor-grab active:cursor-grabbing group"
-          title="Drag to canvas or click to add (4:3 landscape cover)"
-        >
-          <div class="bg-white group-hover:bg-neutral-50 h-[130px] rounded-[8px] shrink-0 w-[72px] transition-all border border-black/10 group-hover:border-black shadow-sm overflow-hidden flex flex-col justify-between p-1.5">
-            <!-- 4:3 Hero Block -->
-            <div class="w-full h-[46px] bg-[#dcdcdc] group-hover:bg-[#cecece] rounded-[4px] transition-colors flex flex-col justify-start p-1.5">
-              <div class="w-2/5 h-1 bg-black/20 rounded-full" />
-            </div>
-            <!-- Form Content Below -->
-            <div class="w-full flex-1 flex flex-col gap-1.5 pt-1.5 justify-start">
-              <div class="w-3/4 h-1.5 bg-black/25 rounded-full" />
-              <div class="w-full h-2.5 bg-neutral-100 border border-neutral-200 rounded-[2px]" />
-              <div class="w-full h-2.5 bg-neutral-100 border border-neutral-200 rounded-[2px]" />
-              <div class="w-full h-3 bg-black/80 rounded-[2px] mt-auto" />
-            </div>
-          </div>
-          <p class="font-707 font-normal text-[11px] text-black text-center whitespace-nowrap">
-            4:3
-          </p>
-        </div>
-
-        <!-- 6. 16:9 Cinematic Widescreen -->
-        <div 
-          draggable="true"
-          @dragstart="handleDragStart($event, { type: 'HeroDrop', label: '16:9', customProps: { ratio: '16:9', isSolidSpace: true, subtitle: '16:9 RATIO BANNER' } })"
-          @dragend="handleDragEnd"
-          @click="addMediaWidget('16:9')"
-          class="content-stretch flex flex-col gap-[6px] items-center shrink-0 w-[84px] cursor-grab active:cursor-grabbing group"
-          title="Drag to canvas or click to add (16:9 cinematic widescreen header)"
-        >
-          <div class="bg-white group-hover:bg-neutral-50 h-[130px] rounded-[8px] shrink-0 w-[72px] transition-all border border-black/10 group-hover:border-black shadow-sm overflow-hidden flex flex-col justify-between p-1.5">
-            <!-- 16:9 Hero Block -->
-            <div class="w-full h-[36px] bg-[#dcdcdc] group-hover:bg-[#cecece] rounded-[4px] transition-colors flex flex-col justify-start p-1.5">
-              <div class="w-2/5 h-1 bg-black/20 rounded-full" />
-            </div>
-            <!-- Form Content Below -->
-            <div class="w-full flex-1 flex flex-col gap-1.5 pt-1.5 justify-start">
-              <div class="w-2/3 h-1.5 bg-black/25 rounded-full" />
-              <div class="w-full h-2.5 bg-neutral-100 border border-neutral-200 rounded-[2px]" />
-              <div class="w-full h-2.5 bg-neutral-100 border border-neutral-200 rounded-[2px]" />
-              <div class="w-full h-3 bg-black/80 rounded-[2px] mt-auto" />
-            </div>
-          </div>
-          <p class="font-707 font-normal text-[11px] text-black text-center whitespace-nowrap">
-            16:9
-          </p>
-        </div>
-
-        <!-- 7. 9:16 Vertical Story Cover -->
-        <div 
-          draggable="true"
-          @dragstart="handleDragStart($event, { type: 'HeroDrop', label: '9:16', customProps: { ratio: '9:16', isSolidSpace: true, subtitle: '9:16 STORY BANNER' } })"
-          @dragend="handleDragEnd"
-          @click="addMediaWidget('9:16')"
-          class="content-stretch flex flex-col gap-[6px] items-center shrink-0 w-[84px] cursor-grab active:cursor-grabbing group"
-          title="Drag to canvas or click to add (9:16 vertical full story cover)"
-        >
-          <div class="bg-white group-hover:bg-neutral-50 h-[130px] rounded-[8px] shrink-0 w-[72px] transition-all border border-black/10 group-hover:border-black shadow-sm overflow-hidden flex flex-col p-1.5">
-            <div class="w-full h-full bg-[#dcdcdc] group-hover:bg-[#cecece] rounded-[4px] transition-colors flex flex-col justify-between p-1.5">
-              <div class="w-1/3 h-1 bg-black/20 rounded-full" />
-              <div class="w-full flex flex-col gap-1">
-                <div class="w-4/5 h-1.5 bg-black/30 rounded-full" />
-                <div class="w-full h-3 bg-black/70 rounded-[2px]" />
+              <div class="flex flex-col min-w-0 w-full">
+                <span class="text-[12px] font-medium leading-[15px] truncate" :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'">{{ item.title }}</span>
+                <span class="text-[10px] leading-[13.5px] truncate mt-[2px]" :class="isDark ? 'text-[#8e8e93]' : 'text-[#737373]'">{{ item.subtitle }}</span>
               </div>
-            </div>
+            </button>
           </div>
-          <p class="font-707 font-normal text-[11px] text-black text-center whitespace-nowrap">
-            9:16
-          </p>
-        </div>
+        </section>
 
-        <!-- 8. 1:1 Square -->
-        <div 
-          draggable="true"
-          @dragstart="handleDragStart($event, { type: 'HeroDrop', label: '1:1', customProps: { ratio: '1:1', isSolidSpace: true, subtitle: '1:1 SQUARE BANNER' } })"
-          @dragend="handleDragEnd"
-          @click="addMediaWidget('1:1')"
-          class="content-stretch flex flex-col gap-[6px] items-center shrink-0 w-[84px] cursor-grab active:cursor-grabbing group"
-          title="Drag to canvas or click to add (1:1 square hero with body space below)"
-        >
-          <div class="bg-white group-hover:bg-neutral-50 h-[130px] rounded-[8px] shrink-0 w-[72px] transition-all border border-black/10 group-hover:border-black shadow-sm overflow-hidden flex flex-col justify-between p-1.5">
-            <!-- 1:1 Square Hero Block -->
-            <div class="w-full h-[58px] bg-[#dcdcdc] group-hover:bg-[#cecece] rounded-[4px] transition-colors flex flex-col justify-start p-1.5">
-              <div class="w-2/5 h-1 bg-black/20 rounded-full" />
+        <!-- 2. TYPOGRAPHY & TEXT -->
+        <section v-if="filteredText.length > 0" class="widget-section flex flex-col gap-[11px]">
+          <div class="flex items-center justify-between px-[2px]">
+            <span
+              class="text-[10.5px] font-medium uppercase tracking-[0.06em]"
+              :class="isDark ? 'text-[#a3a3a3]' : 'text-[#737373]'"
+            >
+              Typography
+            </span>
+            <span class="text-[10px]" :class="isDark ? 'text-white/30' : 'text-black/35'">{{ filteredText.length }}</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-[9px]">
+            <button
+              v-for="item in filteredText"
+              :key="item.id"
+              type="button"
+              draggable="true"
+              @dragstart="handleDragStart($event, item.dragPayload)"
+              @dragend="handleDragEnd"
+              @click="item.onClick()"
+              class="widget-card-tile p-[11px] rounded-[14px] flex flex-col items-start gap-[8px] text-left cursor-grab active:cursor-grabbing group"
+              :class="isDark ? 'is-dark' : 'is-light'"
+            >
+              <div
+                class="w-full h-[42px] rounded-[9px] flex items-center justify-center border-[0.5px]"
+                :class="isDark ? 'bg-white/[0.035] border-white/[0.07]' : 'bg-white/75 border-black/[0.06]'"
+              >
+                <span
+                  class="font-sans tracking-[-0.02em]"
+                  :class="[item.previewClass, isDark ? 'text-[#f5f5f5]' : 'text-[#111111]']"
+                >
+                  {{ item.previewGlyph }}
+                </span>
+              </div>
+              <div class="flex flex-col min-w-0 w-full">
+                <span class="text-[12px] font-medium leading-[15px] truncate" :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'">{{ item.title }}</span>
+                <span class="text-[10px] leading-[13.5px] truncate mt-[2px]" :class="isDark ? 'text-[#8e8e93]' : 'text-[#737373]'">{{ item.subtitle }}</span>
+              </div>
+            </button>
+          </div>
+        </section>
+
+        <!-- 3. FORMS & DOCUMENT UPLOAD -->
+        <section v-if="filteredForms.length > 0 || filteredQuickFields.length > 0" class="widget-section flex flex-col gap-[11px]">
+          <div class="flex items-center justify-between px-[2px]">
+            <span
+              class="text-[10.5px] font-medium uppercase tracking-[0.06em]"
+              :class="isDark ? 'text-[#a3a3a3]' : 'text-[#737373]'"
+            >
+              Forms &amp; Uploads
+            </span>
+          </div>
+
+          <div v-if="filteredForms.length > 0" class="grid grid-cols-2 gap-[9px]">
+            <button
+              v-for="item in filteredForms"
+              :key="item.id"
+              type="button"
+              draggable="true"
+              @dragstart="handleDragStart($event, item.dragPayload)"
+              @dragend="handleDragEnd"
+              @click="item.onClick()"
+              class="widget-card-tile p-[11px] rounded-[14px] flex flex-col items-start gap-[9px] text-left cursor-grab active:cursor-grabbing group"
+              :class="isDark ? 'is-dark' : 'is-light'"
+            >
+              <div
+                class="size-[32px] rounded-[10px] flex items-center justify-center border-[0.5px]"
+                :class="isDark ? 'bg-white/[0.07] border-white/[0.10] text-[#e5e5e5]' : 'bg-white border-black/[0.08] text-[#111111]'"
+              >
+                <component :is="item.icon" class="w-[15px] h-[15px] stroke-[1.7]" />
+              </div>
+              <div class="flex flex-col min-w-0 w-full">
+                <span class="text-[12px] font-medium leading-[15px] truncate" :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'">{{ item.title }}</span>
+                <span class="text-[10px] leading-[13.5px] truncate mt-[2px]" :class="isDark ? 'text-[#8e8e93]' : 'text-[#737373]'">{{ item.subtitle }}</span>
+              </div>
+            </button>
+          </div>
+
+          <!-- Individual Quick Fields (Grouped Glass Sub-Card) -->
+          <div
+            v-if="filteredQuickFields.length > 0"
+            class="editor-glass-group p-[12px] flex flex-col gap-[10px] mt-[4px]"
+            :class="isDark ? 'is-dark' : ''"
+          >
+            <div class="flex items-center justify-between">
+              <span class="text-[10.5px] font-medium" :class="isDark ? 'text-[#d4d4d8]' : 'text-[#404040]'">
+                Quick Fields
+              </span>
             </div>
-            <!-- Form Content Below -->
-            <div class="w-full flex-1 flex flex-col gap-1.5 pt-1.5 justify-start">
-              <div class="w-3/4 h-1.5 bg-black/20 rounded-full" />
-              <div class="w-full h-2.5 bg-neutral-100 border border-neutral-200 rounded-[2px]" />
-              <div class="w-full h-3 bg-black/80 rounded-[2px] mt-auto" />
+
+            <div v-if="!hasSearch" class="flex items-center gap-[5px] overflow-x-auto no-scrollbar">
+              <button
+                v-for="tab in formTabs"
+                :key="tab"
+                type="button"
+                @click="selectedFormTab = tab"
+                class="editor-drawer-pill !h-[23px] !px-[9px] !text-[10.5px]"
+                :class="[isDark ? 'is-dark' : '', selectedFormTab === tab ? 'is-active' : '']"
+              >
+                {{ tab }}
+              </button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-[6px]">
+              <button
+                v-for="field in filteredQuickFields"
+                :key="field.name"
+                type="button"
+                draggable="true"
+                @dragstart="handleFieldDragStart($event, field.name)"
+                @dragend="handleDragEnd"
+                @click="addFormField(field.name)"
+                class="h-[32px] px-[9px] rounded-[9px] border-[0.5px] flex items-center gap-[6px] text-left transition-all cursor-grab active:cursor-grabbing"
+                :class="isDark
+                  ? 'bg-white/[0.04] hover:bg-white/[0.11] border-white/[0.08] text-[#e5e5e5]'
+                  : 'bg-white/80 hover:bg-white border-black/[0.07] text-[#111111]'"
+                :title="`Drag or click to add ${field.name}`"
+              >
+                <component :is="field.icon" class="w-[12px] h-[12px] shrink-0 opacity-65" />
+                <span class="text-[11px] font-normal truncate">{{ field.name }}</span>
+              </button>
             </div>
           </div>
-          <p class="font-707 font-normal text-[11px] text-black text-center whitespace-nowrap">
-            1:1
-          </p>
-        </div>
-      </div>
+        </section>
+
+        <!-- 4. CHOICES & POLLS -->
+        <section v-if="filteredChoices.length > 0" class="widget-section flex flex-col gap-[11px]">
+          <div class="flex items-center justify-between px-[2px]">
+            <span
+              class="text-[10.5px] font-medium uppercase tracking-[0.06em]"
+              :class="isDark ? 'text-[#a3a3a3]' : 'text-[#737373]'"
+            >
+              Choices &amp; Pickers
+            </span>
+            <span class="text-[10px]" :class="isDark ? 'text-white/30' : 'text-black/35'">{{ filteredChoices.length }}</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-[9px]">
+            <button
+              v-for="item in filteredChoices"
+              :key="item.choiceName"
+              type="button"
+              draggable="true"
+              @dragstart="handleDragStart($event, { type: 'MultipleChoice', label: item.choiceName, customProps: getChoiceDefaultProps(item.choiceName) })"
+              @dragend="handleDragEnd"
+              @click="addChoiceWidget(item.choiceName)"
+              class="widget-card-tile p-[11px] rounded-[14px] flex flex-col items-start gap-[9px] text-left cursor-grab active:cursor-grabbing group"
+              :class="isDark ? 'is-dark' : 'is-light'"
+            >
+              <div
+                class="size-[32px] rounded-[10px] flex items-center justify-center border-[0.5px]"
+                :class="isDark ? 'bg-white/[0.07] border-white/[0.10] text-[#e5e5e5]' : 'bg-white border-black/[0.08] text-[#111111]'"
+              >
+                <component :is="item.icon" class="w-[15px] h-[15px] stroke-[1.7]" />
+              </div>
+              <div class="flex flex-col min-w-0 w-full">
+                <span class="text-[12px] font-medium leading-[15px] truncate" :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'">{{ item.title }}</span>
+                <span class="text-[10px] leading-[13.5px] truncate mt-[2px]" :class="isDark ? 'text-[#8e8e93]' : 'text-[#737373]'">{{ item.subtitle }}</span>
+              </div>
+            </button>
+          </div>
+        </section>
+
+        <!-- 5. ACTION BUTTONS -->
+        <section v-if="filteredButtons.length > 0" class="widget-section flex flex-col gap-[11px]">
+          <div class="flex items-center justify-between px-[2px]">
+            <span
+              class="text-[10.5px] font-medium uppercase tracking-[0.06em]"
+              :class="isDark ? 'text-[#a3a3a3]' : 'text-[#737373]'"
+            >
+              Buttons &amp; CTAs
+            </span>
+            <span class="text-[10px]" :class="isDark ? 'text-white/30' : 'text-black/35'">{{ filteredButtons.length }}</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-[9px]">
+            <button
+              v-for="item in filteredButtons"
+              :key="item.id"
+              type="button"
+              draggable="true"
+              @dragstart="handleDragStart($event, item.dragPayload)"
+              @dragend="handleDragEnd"
+              @click="item.onClick()"
+              class="widget-card-tile p-[11px] rounded-[14px] flex flex-col items-start gap-[8px] text-left cursor-grab active:cursor-grabbing group"
+              :class="isDark ? 'is-dark' : 'is-light'"
+            >
+              <!-- Crisp Miniature Button Preview -->
+              <div
+                class="w-full h-[38px] rounded-[9px] px-2 flex items-center justify-center gap-1 border-[0.5px]"
+                :class="isDark ? 'bg-white/[0.035] border-white/[0.07]' : 'bg-white/75 border-black/[0.06]'"
+              >
+                <template v-if="item.id === 'solid'">
+                  <span class="w-full h-[21px] rounded-[4px] bg-[#111111] text-white text-[8.5px] font-medium tracking-wider flex items-center justify-center uppercase">
+                    BUTTON
+                  </span>
+                </template>
+                <template v-else-if="item.id === 'soft'">
+                  <span class="w-full h-[21px] rounded-[4px] bg-[#ececee] text-[#111111] border border-black/10 text-[8.5px] font-medium tracking-wider flex items-center justify-center uppercase">
+                    BUTTON
+                  </span>
+                </template>
+                <template v-else>
+                  <span class="flex-1 h-[21px] rounded-[4px] bg-[#111111] text-white text-[8px] font-medium flex items-center justify-center uppercase">YES</span>
+                  <span class="flex-1 h-[21px] rounded-[4px] bg-[#ececee] text-[#111111] border border-black/10 text-[8px] font-medium flex items-center justify-center uppercase">NO</span>
+                </template>
+              </div>
+              <div class="flex flex-col min-w-0 w-full">
+                <span class="text-[12px] font-medium leading-[15px] truncate" :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'">{{ item.title }}</span>
+                <span class="text-[10px] leading-[13.5px] truncate mt-[2px]" :class="isDark ? 'text-[#8e8e93]' : 'text-[#737373]'">{{ item.subtitle }}</span>
+              </div>
+            </button>
+          </div>
+        </section>
+
+        <!-- 6. PASS, QUEUE & EMAIL DELIVERY -->
+        <section v-if="filteredInteractive.length > 0" class="widget-section flex flex-col gap-[11px]">
+          <div class="flex items-center justify-between px-[2px]">
+            <span
+              class="text-[10.5px] font-medium uppercase tracking-[0.06em]"
+              :class="isDark ? 'text-[#a3a3a3]' : 'text-[#737373]'"
+            >
+              Pass &amp; Delivery
+            </span>
+            <span class="text-[10px]" :class="isDark ? 'text-white/30' : 'text-black/35'">{{ filteredInteractive.length }}</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-[9px]">
+            <button
+              v-for="item in filteredInteractive"
+              :key="item.id"
+              type="button"
+              draggable="true"
+              @dragstart="handleDragStart($event, item.dragPayload)"
+              @dragend="handleDragEnd"
+              @click="item.onClick()"
+              class="widget-card-tile p-[11px] rounded-[14px] flex flex-col items-start gap-[9px] text-left cursor-grab active:cursor-grabbing group"
+              :class="isDark ? 'is-dark' : 'is-light'"
+            >
+              <div
+                class="size-[32px] rounded-[10px] flex items-center justify-center border-[0.5px]"
+                :class="isDark ? 'bg-white/[0.07] border-white/[0.10] text-[#e5e5e5]' : 'bg-white border-black/[0.08] text-[#111111]'"
+              >
+                <component :is="item.icon" class="w-[15px] h-[15px] stroke-[1.7]" />
+              </div>
+              <div class="flex flex-col min-w-0 w-full">
+                <span class="text-[12px] font-medium leading-[15px] truncate" :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'">{{ item.title }}</span>
+                <span class="text-[10px] leading-[13.5px] truncate mt-[2px]" :class="isDark ? 'text-[#8e8e93]' : 'text-[#737373]'">{{ item.subtitle }}</span>
+              </div>
+            </button>
+          </div>
+        </section>
+      </template>
     </div>
 
-    <!-- Section 1.5: Typography & Text Blocks -->
-    <div v-if="(activeCategory === 'all' || activeCategory === 'text') && !isTicketPage" class="content-stretch flex flex-col gap-[14px] items-start p-[24px] shrink-0 w-full border-b border-[#f0f0f0]">
-      <div class="content-stretch flex items-center justify-between shrink-0 w-full">
-        <p class="flex-[1_0_0] font-707 font-medium text-[13px] leading-[18px] text-black">
-          Typography & Text
-        </p>
-      </div>
-      <div class="content-stretch flex gap-[14px] items-start overflow-x-auto -mx-[24px] px-[24px] w-[calc(100%+48px)] pb-2 no-scrollbar">
-        <!-- 1. Headline & Story -->
-        <div 
-          draggable="true"
-          @dragstart="handleDragStart($event, { type: 'TextBanner', label: 'Headline & Story', customProps: { text: 'EXCLUSIVE ACCESS DROP\nReserve your spot for the community run and raffle pass.', placeholder: 'EXCLUSIVE ACCESS DROP', typographyStyle: 'headline-1', variant: 'editorial', textAlign: 'left' } })"
-          @dragend="handleDragEnd"
-          @click="addTextWidget('headline')"
-          class="content-stretch flex flex-col gap-[6px] items-center shrink-0 w-[84px] cursor-grab active:cursor-grabbing group"
-          title="Drag to canvas or click to add (Editorial title + subtitle)"
-        >
-          <div class="bg-white group-hover:bg-neutral-50 h-[130px] rounded-[8px] shrink-0 w-[72px] transition-all border border-black/10 group-hover:border-black shadow-sm overflow-hidden flex flex-col justify-between p-2.5">
-            <div class="flex flex-col gap-1.5 w-full pt-1">
-              <div class="w-full h-2.5 bg-black rounded-[1px]" />
-              <div class="w-3/4 h-2 bg-black/75 rounded-[1px]" />
-            </div>
-            <div class="flex flex-col gap-1 w-full pb-1">
-              <div class="w-full h-1 bg-black/30 rounded-full" />
-              <div class="w-4/5 h-1 bg-black/25 rounded-full" />
-              <div class="w-3/5 h-1 bg-black/20 rounded-full" />
-            </div>
-          </div>
-          <p class="font-707 font-normal text-[11px] text-black text-center whitespace-nowrap">
-            Headline & Story
-          </p>
-        </div>
-
-        <!-- 1b. Title & Body (Structured Head Title + Body Text block) -->
-        <div 
-          draggable="true"
-          @dragstart="handleDragStart($event, { type: 'TextBanner', label: 'Title & Body', customProps: { text: 'SECTION HEADING', placeholder: 'HEAD TITLE', bodyText: 'Write supporting body text, instructions, or event details here.', bodyPlaceholder: 'Write body text here...', hasBody: true, typographyStyle: 'heading-3', bodyTypographyStyle: 'body-text', variant: 'title-body', textAlign: 'left' } })"
-          @dragend="handleDragEnd"
-          @click="addTextWidget('title-body')"
-          class="content-stretch flex flex-col gap-[6px] items-center shrink-0 w-[84px] cursor-grab active:cursor-grabbing group"
-          title="Drag to canvas or click to add (Head title + body text paragraph)"
-        >
-          <div class="bg-white group-hover:bg-neutral-50 h-[130px] rounded-[8px] shrink-0 w-[72px] transition-all border border-black/10 group-hover:border-black shadow-sm overflow-hidden flex flex-col justify-center gap-2 p-2.5">
-            <div class="w-4/5 h-2 bg-black rounded-[1px]" />
-            <div class="flex flex-col gap-1 w-full">
-              <div class="w-full h-1 bg-black/35 rounded-full" />
-              <div class="w-5/6 h-1 bg-black/30 rounded-full" />
-              <div class="w-3/4 h-1 bg-black/25 rounded-full" />
-            </div>
-          </div>
-          <p class="font-707 font-normal text-[11px] text-black text-center whitespace-nowrap">
-            Title & Body
-          </p>
-        </div>
-
-        <!-- 2. Minimal Bold Title -->
-        <div 
-          draggable="true"
-          @dragstart="handleDragStart($event, { type: 'TextBanner', label: 'Bold Title', customProps: { text: 'LIMITED ACCESS DROP', placeholder: 'LIMITED ACCESS DROP', typographyStyle: 'headline-1', variant: 'editorial', textAlign: 'center' } })"
-          @dragend="handleDragEnd"
-          @click="addTextWidget('title')"
-          class="content-stretch flex flex-col gap-[6px] items-center shrink-0 w-[84px] cursor-grab active:cursor-grabbing group"
-          title="Drag to canvas or click to add (Center H1 bold title)"
-        >
-          <div class="bg-white group-hover:bg-neutral-50 h-[130px] rounded-[8px] shrink-0 w-[72px] transition-all border border-black/10 group-hover:border-black shadow-sm overflow-hidden flex flex-col justify-center items-center p-2.5">
-            <div class="flex flex-col gap-1.5 w-full items-center">
-              <div class="w-full h-3 bg-black rounded-[1px]" />
-              <div class="w-3/4 h-2.5 bg-black/80 rounded-[1px]" />
-            </div>
-          </div>
-          <p class="font-707 font-normal text-[11px] text-black text-center whitespace-nowrap">
-            Bold Title
-          </p>
-        </div>
-
-        <!-- 3. Story / Paragraph -->
-        <div 
-          draggable="true"
-          @dragstart="handleDragStart($event, { type: 'TextBanner', label: 'Paragraph Copy', customProps: { text: 'Entries close 24 hours prior to launch. Winners will be contacted via WhatsApp with a personalized QR e-pass for priority venue entry.', placeholder: 'Write your story or instructions here...', typographyStyle: 'body-text', variant: 'editorial', textAlign: 'left' } })"
-          @dragend="handleDragEnd"
-          @click="addTextWidget('body')"
-          class="content-stretch flex flex-col gap-[6px] items-center shrink-0 w-[84px] cursor-grab active:cursor-grabbing group"
-          title="Drag to canvas or click to add (Multi-line editorial paragraph)"
-        >
-          <div class="bg-white group-hover:bg-neutral-50 h-[130px] rounded-[8px] shrink-0 w-[72px] transition-all border border-black/10 group-hover:border-black shadow-sm overflow-hidden flex flex-col justify-center p-2.5">
-            <div class="flex flex-col gap-1.5 w-full">
-              <div class="w-full h-1 bg-black/40 rounded-full" />
-              <div class="w-5/6 h-1 bg-black/35 rounded-full" />
-              <div class="w-full h-1 bg-black/30 rounded-full" />
-              <div class="w-4/5 h-1 bg-black/25 rounded-full" />
-              <div class="w-2/3 h-1 bg-black/20 rounded-full" />
-            </div>
-          </div>
-          <p class="font-707 font-normal text-[11px] text-black text-center whitespace-nowrap">
-            Story / Body
-          </p>
-        </div>
-      </div>
-    </div>
-
-    <!-- Section 2: Add Form Inputs & Choices -->
-    <div v-if="(activeCategory === 'all' || activeCategory === 'forms') && !isTicketPage" class="content-stretch flex flex-col gap-[14px] items-start p-[24px] shrink-0 w-full border-b border-[#f0f0f0]">
-      <div class="content-stretch flex items-center justify-between shrink-0 w-full">
-        <p class="flex-[1_0_0] font-707 font-medium text-[13px] leading-[18px] text-black">
-          Add Form Inputs & Choices
-        </p>
-      </div>
-
-      <!-- Pre-built Form Templates & Choice Styles Cards Carousel -->
-      <div class="content-stretch flex gap-[14px] items-start overflow-x-auto -mx-[24px] px-[24px] w-[calc(100%+48px)] no-scrollbar pb-[4px]">
-        <!-- 1. Registration Form (Full 5-field preset) -->
-        <div 
-          draggable="true"
-          @dragstart="handleDragStart($event, { type: 'RegistrationForm', label: 'Registration Form', customProps: { title: 'REGISTRATION FORM', subtitle: 'Fill in your details below to register.' } })"
-          @dragend="handleDragEnd"
-          @click="addRegistrationFormWidget('registration')"
-          class="content-stretch flex flex-col gap-[6px] items-center shrink-0 cursor-grab active:cursor-grabbing group w-[84px]"
-          title="Drag to canvas or click to add (Complete Registration Form: Name, Email, WhatsApp, Instagram)"
-        >
-          <div class="border border-[#c9c9c9] flex flex-col justify-between p-2 h-[130px] rounded-[8px] shrink-0 w-[72px] bg-white group-hover:border-black transition-colors shadow-sm overflow-hidden">
-            <!-- Header lines -->
-            <div class="flex flex-col gap-1 w-full pt-0.5">
-              <div class="w-4/5 h-1.5 bg-black/80 rounded-[1px]" />
-              <div class="w-full h-1 bg-black/30 rounded-[1px]" />
-            </div>
-            <!-- Stack of luxury input lines -->
-            <div class="flex flex-col gap-1.5 w-full py-0.5">
-              <div class="w-full flex flex-col gap-0.5">
-                <div class="w-2/5 h-0.5 bg-neutral-400 rounded-full" />
-                <div class="w-full h-0.5 bg-neutral-300" />
-              </div>
-              <div class="w-full flex flex-col gap-0.5">
-                <div class="w-1/3 h-0.5 bg-neutral-400 rounded-full" />
-                <div class="w-full h-0.5 bg-neutral-300" />
-              </div>
-              <div class="w-full flex flex-col gap-0.5">
-                <div class="w-1/2 h-0.5 bg-neutral-400 rounded-full" />
-                <div class="w-full h-0.5 bg-neutral-300" />
-              </div>
-              <div class="w-full flex flex-col gap-0.5">
-                <div class="w-2/5 h-0.5 bg-neutral-400 rounded-full" />
-                <div class="w-full h-0.5 bg-neutral-300" />
-              </div>
-            </div>
-            <!-- Mini bottom accent -->
-            <div class="w-full h-1 bg-neutral-100 rounded-full" />
-          </div>
-          <p class="font-707 font-normal text-[11px] text-black text-center whitespace-nowrap">
-            Registration Form
-          </p>
-        </div>
-
-        <!-- 2. Contact / RSVP Form (3-field preset: Name, Email, WhatsApp) -->
-        <div 
-          draggable="true"
-          @dragstart="handleDragStart($event, { type: 'RegistrationForm', label: 'Contact / RSVP', customProps: { title: 'RSVP & CONTACT', subtitle: 'Please confirm your contact details.' } })"
-          @dragend="handleDragEnd"
-          @click="addRegistrationFormWidget('contact')"
-          class="content-stretch flex flex-col gap-[6px] items-center shrink-0 cursor-grab active:cursor-grabbing group w-[84px]"
-          title="Drag to canvas or click to add (RSVP Contact Form: Name, Email, WhatsApp)"
-        >
-          <div class="border border-[#c9c9c9] flex flex-col justify-between p-2 h-[130px] rounded-[8px] shrink-0 w-[72px] bg-white group-hover:border-black transition-colors shadow-sm overflow-hidden">
-            <!-- Header lines -->
-            <div class="flex flex-col gap-1 w-full pt-0.5">
-              <div class="w-3/4 h-1.5 bg-black/80 rounded-[1px]" />
-              <div class="w-full h-1 bg-black/30 rounded-[1px]" />
-            </div>
-            <!-- Stack of luxury input lines -->
-            <div class="flex flex-col gap-2 w-full py-0.5">
-              <div class="w-full flex flex-col gap-0.5">
-                <div class="w-2/5 h-0.5 bg-neutral-400 rounded-full" />
-                <div class="w-full h-0.5 bg-neutral-300" />
-              </div>
-              <div class="w-full flex flex-col gap-0.5">
-                <div class="w-1/2 h-0.5 bg-neutral-400 rounded-full" />
-                <div class="w-full h-0.5 bg-neutral-300" />
-              </div>
-              <div class="w-full flex flex-col gap-0.5">
-                <div class="w-1/3 h-0.5 bg-neutral-400 rounded-full" />
-                <div class="w-full h-0.5 bg-neutral-300" />
-              </div>
-            </div>
-            <!-- Mini button wire -->
-            <div class="w-full h-2.5 bg-black/80 rounded-[2px] flex items-center justify-center">
-              <div class="w-1/2 h-0.5 bg-white/70 rounded-full" />
-            </div>
-          </div>
-          <p class="font-707 font-normal text-[11px] text-black text-center whitespace-nowrap">
-            Contact / RSVP
-          </p>
-        </div>
-
-        <!-- 3. Quick Waitlist Form (Lead preset: Name, Email) -->
-        <div 
-          draggable="true"
-          @dragstart="handleDragStart($event, { type: 'RegistrationForm', label: 'Quick Waitlist', customProps: { title: 'JOIN THE WAITLIST', subtitle: 'Be the first to know when tickets go live.' } })"
-          @dragend="handleDragEnd"
-          @click="addRegistrationFormWidget('waitlist')"
-          class="content-stretch flex flex-col gap-[6px] items-center shrink-0 cursor-grab active:cursor-grabbing group w-[84px]"
-          title="Drag to canvas or click to add (Quick Waitlist: First Name, Email, WhatsApp)"
-        >
-          <div class="border border-[#c9c9c9] flex flex-col justify-between p-2 h-[130px] rounded-[8px] shrink-0 w-[72px] bg-white group-hover:border-black transition-colors shadow-sm overflow-hidden">
-            <!-- Header lines -->
-            <div class="flex flex-col gap-1 w-full pt-0.5">
-              <div class="w-4/5 h-1.5 bg-black/80 rounded-[1px]" />
-              <div class="w-3/4 h-1 bg-black/30 rounded-[1px]" />
-            </div>
-            <!-- Stack of luxury input lines -->
-            <div class="flex flex-col gap-2.5 w-full py-0.5">
-              <div class="w-full flex flex-col gap-0.5">
-                <div class="w-2/5 h-0.5 bg-neutral-400 rounded-full" />
-                <div class="w-full h-0.5 bg-neutral-300" />
-              </div>
-              <div class="w-full flex flex-col gap-0.5">
-                <div class="w-1/2 h-0.5 bg-neutral-400 rounded-full" />
-                <div class="w-full h-0.5 bg-neutral-300" />
-              </div>
-            </div>
-            <!-- Mini button wire -->
-            <div class="w-full h-3 bg-black/85 rounded-[2px] flex items-center justify-center">
-              <div class="w-2/5 h-0.5 bg-white/70 rounded-full" />
-            </div>
-          </div>
-          <p class="font-707 font-normal text-[11px] text-black text-center whitespace-nowrap">
-            Quick Waitlist
-          </p>
-        </div>
-
-        <!-- 4. Choice Style: Detailed Cards -->
-        <div 
-          draggable="true"
-          @dragstart="handleDragStart($event, { type: 'MultipleChoice', label: 'Detailed Cards', customProps: getChoiceDefaultProps('Detailed Cards') })"
-          @dragend="handleDragEnd"
-          @click="addChoiceWidget('Detailed Cards')"
-          class="content-stretch flex flex-col gap-[6px] items-center shrink-0 cursor-grab active:cursor-grabbing group w-[84px]"
-          title="Drag to canvas or click to add (Stacked detailed choice cards with dates & descriptions)"
-        >
-          <div class="border border-[#c9c9c9] flex flex-col justify-between p-2 h-[130px] rounded-[8px] shrink-0 w-[72px] bg-white group-hover:border-black transition-colors shadow-sm overflow-hidden">
-            <!-- Header line -->
-            <div class="flex flex-col gap-1 w-full pt-0.5">
-              <div class="w-3/4 h-1.5 bg-black/80 rounded-[1px]" />
-              <div class="w-full h-1 bg-black/30 rounded-[1px]" />
-            </div>
-            <!-- Two stacked detailed cards -->
-            <div class="flex flex-col gap-1.5 w-full">
-              <!-- Card 1 (Selected) -->
-              <div class="w-full border border-black rounded-[3px] p-1 flex items-center justify-between bg-neutral-50">
-                <div class="flex flex-col gap-0.5 flex-1 min-w-0 pr-1">
-                  <div class="w-3/4 h-1 bg-black rounded-full" />
-                  <div class="w-1/2 h-0.5 bg-neutral-400 rounded-full" />
-                </div>
-                <div class="size-2 rounded-full border border-black bg-black flex items-center justify-center shrink-0">
-                  <div class="size-0.5 bg-white rounded-full" />
-                </div>
-              </div>
-              <!-- Card 2 (Unselected) -->
-              <div class="w-full border border-neutral-200 rounded-[3px] p-1 flex items-center justify-between">
-                <div class="flex flex-col gap-0.5 flex-1 min-w-0 pr-1">
-                  <div class="w-3/4 h-1 bg-neutral-600 rounded-full" />
-                  <div class="w-1/2 h-0.5 bg-neutral-300 rounded-full" />
-                </div>
-                <div class="size-2 rounded-full border border-neutral-300 shrink-0" />
-              </div>
-            </div>
-            <div class="w-full h-1 bg-neutral-100 rounded-full" />
-          </div>
-          <p class="font-707 font-normal text-[11px] text-black text-center whitespace-nowrap">
-            Detailed Cards
-          </p>
-        </div>
-
-        <!-- 5. Choice Style: Simple Rows -->
-        <div 
-          draggable="true"
-          @dragstart="handleDragStart($event, { type: 'MultipleChoice', label: 'Simple Rows', customProps: getChoiceDefaultProps('Simple Rows') })"
-          @dragend="handleDragEnd"
-          @click="addChoiceWidget('Simple Rows')"
-          class="content-stretch flex flex-col gap-[6px] items-center shrink-0 cursor-grab active:cursor-grabbing group w-[84px]"
-          title="Drag to canvas or click to add (Clean single-line options with radio indicators)"
-        >
-          <div class="border border-[#c9c9c9] flex flex-col justify-between p-2 h-[130px] rounded-[8px] shrink-0 w-[72px] bg-white group-hover:border-black transition-colors shadow-sm overflow-hidden">
-            <!-- Header line -->
-            <div class="flex flex-col gap-1 w-full pt-0.5">
-              <div class="w-3/4 h-1.5 bg-black/80 rounded-[1px]" />
-              <div class="w-full h-1 bg-black/30 rounded-[1px]" />
-            </div>
-            <!-- 3 clean rows -->
-            <div class="flex flex-col gap-1.5 w-full py-0.5">
-              <div class="w-full flex items-center justify-between py-0.5 border-b border-neutral-100">
-                <div class="flex items-center gap-1">
-                  <div class="size-1.5 rounded-full bg-black shrink-0" />
-                  <div class="w-7 h-1 bg-black rounded-full" />
-                </div>
-                <div class="w-3 h-0.5 bg-neutral-300 rounded-full" />
-              </div>
-              <div class="w-full flex items-center justify-between py-0.5 border-b border-neutral-100">
-                <div class="flex items-center gap-1">
-                  <div class="size-1.5 rounded-full border border-neutral-300 shrink-0" />
-                  <div class="w-6 h-1 bg-neutral-600 rounded-full" />
-                </div>
-                <div class="w-3 h-0.5 bg-neutral-300 rounded-full" />
-              </div>
-              <div class="w-full flex items-center justify-between py-0.5">
-                <div class="flex items-center gap-1">
-                  <div class="size-1.5 rounded-full border border-neutral-300 shrink-0" />
-                  <div class="w-8 h-1 bg-neutral-600 rounded-full" />
-                </div>
-                <div class="w-3 h-0.5 bg-neutral-300 rounded-full" />
-              </div>
-            </div>
-            <div class="w-full h-1 bg-neutral-100 rounded-full" />
-          </div>
-          <p class="font-707 font-normal text-[11px] text-black text-center whitespace-nowrap">
-            Simple Rows
-          </p>
-        </div>
-
-        <!-- 6. Choice Style: Horizontal Grid -->
-        <div 
-          draggable="true"
-          @dragstart="handleDragStart($event, { type: 'MultipleChoice', label: 'Horizontal Grid', customProps: getChoiceDefaultProps('Horizontal Blocks') })"
-          @dragend="handleDragEnd"
-          @click="addChoiceWidget('Horizontal Blocks')"
-          class="content-stretch flex flex-col gap-[6px] items-center shrink-0 cursor-grab active:cursor-grabbing group w-[84px]"
-          title="Drag to canvas or click to add (Compact multi-column pill chips)"
-        >
-          <div class="border border-[#c9c9c9] flex flex-col justify-between p-2 h-[130px] rounded-[8px] shrink-0 w-[72px] bg-white group-hover:border-black transition-colors shadow-sm overflow-hidden">
-            <!-- Header line -->
-            <div class="flex flex-col gap-1 w-full pt-0.5">
-              <div class="w-3/4 h-1.5 bg-black/80 rounded-[1px]" />
-              <div class="w-full h-1 bg-black/30 rounded-[1px]" />
-            </div>
-            <!-- 2x2 grid of chips -->
-            <div class="grid grid-cols-2 gap-1 w-full py-0.5">
-              <div class="h-5 rounded-[3px] bg-black flex items-center justify-center p-0.5">
-                <div class="w-3/4 h-1 bg-white rounded-full" />
-              </div>
-              <div class="h-5 rounded-[3px] border border-neutral-200 bg-neutral-50 flex items-center justify-center p-0.5">
-                <div class="w-3/4 h-1 bg-neutral-600 rounded-full" />
-              </div>
-              <div class="h-5 rounded-[3px] border border-neutral-200 bg-neutral-50 flex items-center justify-center p-0.5">
-                <div class="w-3/4 h-1 bg-neutral-600 rounded-full" />
-              </div>
-              <div class="h-5 rounded-[3px] border border-neutral-200 bg-neutral-50 flex items-center justify-center p-0.5">
-                <div class="w-3/4 h-1 bg-neutral-600 rounded-full" />
-              </div>
-            </div>
-            <div class="w-full h-1 bg-neutral-100 rounded-full" />
-          </div>
-          <p class="font-707 font-normal text-[11px] text-black text-center whitespace-nowrap">
-            Horizontal Grid
-          </p>
-        </div>
-
-        <!-- 7. Choice Style: Image Matrix -->
-        <div 
-          draggable="true"
-          @dragstart="handleDragStart($event, { type: 'MultipleChoice', label: 'Image Matrix', customProps: getChoiceDefaultProps('Image Matrix') })"
-          @dragend="handleDragEnd"
-          @click="addChoiceWidget('Image Matrix')"
-          class="content-stretch flex flex-col gap-[6px] items-center shrink-0 cursor-grab active:cursor-grabbing group w-[84px]"
-          title="Drag to canvas or click to add (Visual media cards with image tiles & labels)"
-        >
-          <div class="border border-[#c9c9c9] flex flex-col justify-between p-2 h-[130px] rounded-[8px] shrink-0 w-[72px] bg-white group-hover:border-black transition-colors shadow-sm overflow-hidden">
-            <!-- Header line -->
-            <div class="flex flex-col gap-1 w-full pt-0.5">
-              <div class="w-3/4 h-1.5 bg-black/80 rounded-[1px]" />
-              <div class="w-full h-1 bg-black/30 rounded-[1px]" />
-            </div>
-            <!-- 2x2 Image Grid -->
-            <div class="grid grid-cols-2 gap-1 w-full py-0.5">
-              <div class="flex flex-col gap-0.5 items-center">
-                <div class="w-full h-5 bg-[#dcdcdc] rounded-[2px] border border-black" />
-                <div class="w-3/4 h-0.5 bg-black rounded-full" />
-              </div>
-              <div class="flex flex-col gap-0.5 items-center">
-                <div class="w-full h-5 bg-neutral-100 rounded-[2px] border border-neutral-200" />
-                <div class="w-3/4 h-0.5 bg-neutral-400 rounded-full" />
-              </div>
-              <div class="flex flex-col gap-0.5 items-center">
-                <div class="w-full h-5 bg-neutral-100 rounded-[2px] border border-neutral-200" />
-                <div class="w-3/4 h-0.5 bg-neutral-400 rounded-full" />
-              </div>
-              <div class="flex flex-col gap-0.5 items-center">
-                <div class="w-full h-5 bg-neutral-100 rounded-[2px] border border-neutral-200" />
-                <div class="w-3/4 h-0.5 bg-neutral-400 rounded-full" />
-              </div>
-            </div>
-            <div class="w-full h-1 bg-neutral-100 rounded-full" />
-          </div>
-          <p class="font-707 font-normal text-[11px] text-black text-center whitespace-nowrap">
-            Image Matrix
-          </p>
-        </div>
-
-        <!-- 8. Document Upload Widget (Option A) -->
-        <div 
-          draggable="true"
-          @dragstart="handleDragStart($event, { type: 'DocumentUpload', label: 'Document Upload', customProps: { title: 'UPLOAD DOCUMENT', subtitle: 'Upload your file (PDF, PNG, JPG up to 10MB)' } })"
-          @dragend="handleDragEnd"
-          @click="addDocumentUploadWidget()"
-          class="content-stretch flex flex-col gap-[6px] items-center shrink-0 cursor-grab active:cursor-grabbing group w-[84px]"
-          title="Drag to canvas or click to add (Document and multi-format file upload dropzone)"
-        >
-          <div class="border border-[#c9c9c9] flex flex-col justify-between p-2 h-[130px] rounded-[8px] shrink-0 w-[72px] bg-white group-hover:border-black transition-colors shadow-sm overflow-hidden">
-            <!-- Header line -->
-            <div class="flex flex-col gap-1 w-full pt-0.5">
-              <div class="w-3/4 h-1.5 bg-black/80 rounded-[1px]" />
-              <div class="w-full h-1 bg-black/30 rounded-[1px]" />
-            </div>
-            <!-- Frosted upload dashed box -->
-            <div class="w-full flex-1 border border-dashed border-neutral-300 rounded-[4px] bg-neutral-50 flex flex-col items-center justify-center p-1 gap-1 my-1">
-              <FileUp class="size-4 text-black stroke-[1.8]" />
-              <div class="w-4/5 h-1 bg-black/40 rounded-full" />
-            </div>
-            <!-- Mini bottom accent -->
-            <div class="w-full h-1.5 bg-black/80 rounded-[2px]" />
-          </div>
-          <p class="font-707 font-normal text-[11px] text-black text-center whitespace-nowrap">
-            Document Upload
-          </p>
-        </div>
-      </div>
-
-      <!-- Filter Buttons (Individual Field Category Tabs) -->
-      <div class="content-stretch flex gap-[6px] items-start overflow-x-auto -mx-[24px] px-[24px] w-[calc(100%+48px)] no-scrollbar pt-1 pb-[4px]">
-        <button 
-          v-for="tab in formTabs" 
-          :key="tab"
-          @click="selectedFormTab = tab"
-          :class="selectedFormTab === tab ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
-          class="h-[30px] items-center justify-center px-[10px] py-[4px] rounded-[6px] shrink-0 font-707 text-[11px] whitespace-nowrap cursor-pointer"
-        >
-          {{ tab }}
-        </button>
-      </div>
-
-      <!-- Individual Form Field Icons Grid -->
-      <div class="content-stretch flex gap-[12px] items-start overflow-x-auto -mx-[24px] px-[24px] w-[calc(100%+48px)] pt-[2px] pb-[4px] no-scrollbar">
-        <div 
-          v-for="field in currentTabFields" 
-          :key="field.name"
-          draggable="true"
-          @dragstart="handleFieldDragStart($event, field.name)"
-          @dragend="handleDragEnd"
-          @click="addFormField(field.name)"
-          class="flex flex-col gap-[6px] items-center shrink-0 w-[56px] cursor-grab active:cursor-grabbing group"
-          title="Drag to canvas or click to add"
-        >
-          <div class="size-[38px] rounded-full bg-[#f5f5f5] group-hover:bg-black group-hover:border-black border border-[#d9d9d9] flex items-center justify-center transition-all duration-150 shadow-sm text-black group-hover:text-white shrink-0">
-            <component :is="field.icon" class="size-4 stroke-[1.75] transition-colors" />
-          </div>
-          <p class="font-707 font-normal text-[10px] text-black group-hover:font-medium text-center leading-tight transition-colors">
-            {{ field.name }}
-          </p>
-        </div>
-      </div>
-    </div>
-
-    <!-- Section 3: Action Button (Figma Node 244:11560) -->
-    <div v-if="(activeCategory === 'all' || activeCategory === 'actions') && !isTicketPage" class="content-stretch flex flex-col gap-[14px] items-start p-[24px] shrink-0 w-full border-b border-[#f0f0f0]">
-      <div class="content-stretch flex items-center justify-between shrink-0 w-full">
-        <p class="flex-[1_0_0] font-707 font-medium text-[13px] leading-[18px] text-black">
-          Action Button
-        </p>
-      </div>
-      <div class="content-stretch flex gap-[14px] items-start overflow-x-auto -mx-[24px] px-[24px] w-[calc(100%+48px)] no-scrollbar pb-[4px]">
-        <!-- Action Button 1: Standard Black Button (Figma Node 176:5763) -->
-        <div 
-          draggable="true"
-          @dragstart="handleDragStart($event, { type: 'ActionButton', label: 'Black Action Button', customProps: { label: 'BUTTON CTA', variant: 'black', actionType: 'submit', height: 48 } })"
-          @dragend="handleDragEnd"
-          @click="addActionButton('black')"
-          class="content-stretch flex flex-col gap-[6px] items-center shrink-0 cursor-grab active:cursor-grabbing group"
-          title="Drag to canvas or click to add"
-        >
-          <div class="border border-[#c9c9c9] flex flex-col items-center justify-center h-[76px] rounded-[8px] shrink-0 w-[112px] bg-white group-hover:border-black transition-colors shadow-sm px-2.5 overflow-hidden">
-            <div class="w-full bg-black text-white h-[32px] rounded-[0px] flex items-center justify-center font-707 font-medium text-[10px] tracking-normal uppercase px-2 shadow-sm">
-              Button CTA
-            </div>
-          </div>
-          <p class="font-707 font-normal text-[11px] text-black text-center whitespace-nowrap">
-            Black Button
-          </p>
-        </div>
-
-        <!-- Action Button 2: Standard White Button (Figma Node 176:5741) -->
-        <div 
-          draggable="true"
-          @dragstart="handleDragStart($event, { type: 'ActionButton', label: 'White Action Button', customProps: { label: 'BUTTON CTA', variant: 'white', actionType: 'submit', height: 48 } })"
-          @dragend="handleDragEnd"
-          @click="addActionButton('white')"
-          class="content-stretch flex flex-col gap-[6px] items-center shrink-0 cursor-grab active:cursor-grabbing group"
-          title="Drag to canvas or click to add"
-        >
-          <div class="border border-[#c9c9c9] flex flex-col items-center justify-center h-[76px] rounded-[8px] shrink-0 w-[112px] bg-white group-hover:border-black transition-colors shadow-sm px-2.5 overflow-hidden">
-            <div class="w-full bg-[#f2f2f2] text-black h-[32px] rounded-[0px] flex items-center justify-center font-707 font-medium text-[10px] tracking-normal uppercase px-2 shadow-none border-0 border-none outline-none">
-              Button CTA
-            </div>
-          </div>
-          <p class="font-707 font-normal text-[11px] text-black text-center whitespace-nowrap">
-            White Button
-          </p>
-        </div>
-
-        <!-- Action Button 3: Dual Action Buttons (Agree & Disagree) -->
-        <div 
-          draggable="true"
-          @dragstart="handleDragStart($event, { type: 'ActionButton', label: 'Dual Buttons (Agree & Disagree)', customProps: { layoutMode: 'dual', label: 'AGREE', variant: 'black', actionType: 'submit', secondaryLabel: 'DISAGREE', secondaryVariant: 'white', secondaryActionType: 'link', secondaryUrl: '', height: 48 } })"
-          @dragend="handleDragEnd"
-          @click="addDualActionButton()"
-          class="content-stretch flex flex-col gap-[6px] items-center shrink-0 cursor-grab active:cursor-grabbing group"
-          title="Drag to canvas or click to add"
-        >
-          <div class="border border-[#c9c9c9] flex flex-col items-center justify-center h-[76px] rounded-[8px] shrink-0 w-[124px] bg-white group-hover:border-black transition-colors shadow-sm px-2 overflow-hidden">
-            <div class="grid grid-cols-2 gap-1 w-full">
-              <div class="bg-black text-white h-[28px] rounded-[0px] flex items-center justify-center font-707 font-medium text-[9px] tracking-tight uppercase px-1 truncate">
-                Agree
-              </div>
-              <div class="bg-[#f2f2f2] text-black border border-black/10 h-[28px] rounded-[0px] flex items-center justify-center font-707 font-medium text-[9px] tracking-tight uppercase px-1 truncate">
-                Disagree
-              </div>
-            </div>
-          </div>
-          <p class="font-707 font-normal text-[11px] text-black text-center whitespace-nowrap">
-            Dual (Yes / No)
-          </p>
-        </div>
-      </div>
-    </div>
-
-    <!-- Section 4: Interactive & Activations -->
-    <div v-if="(activeCategory === 'all' || activeCategory === 'interactive') && !isTicketPage" class="content-stretch flex flex-col gap-[14px] items-start p-[24px] shrink-0 w-full border-b border-[#f0f0f0]">
-      <div class="content-stretch flex items-center justify-between shrink-0 w-full">
-        <p class="flex-[1_0_0] font-707 font-medium text-[13px] leading-[18px] text-black">
-          Interactive & Activations
-        </p>
-      </div>
-      <div class="content-stretch flex gap-[14px] items-start overflow-x-auto -mx-[24px] px-[24px] w-[calc(100%+48px)] no-scrollbar">
-        <!-- Interactive Card 1: Guest E-Pass Ticketing (Figma Node 222:4188) -->
-        <div 
-          draggable="true"
-          @dragstart="handleDragStart($event, { type: 'GuestEPass', label: 'Guest E-Pass', customProps: { venue: 'LA MODA PLAZA INDONESIA' } })"
-          @dragend="handleDragEnd"
-          @click="addEPassWidget"
-          class="content-stretch flex flex-col gap-[6px] items-center shrink-0 cursor-grab active:cursor-grabbing group"
-          title="Drag to canvas or click to add (Dynamic Guest E-Pass ticket summary)"
-        >
-          <div class="border border-[#c9c9c9] flex flex-col gap-[6px] h-[130px] items-center justify-between p-2 rounded-[8px] shrink-0 w-[84px] bg-white group-hover:border-black transition-colors relative overflow-hidden shadow-sm">
-            <!-- Mini QR + Info Header -->
-            <div class="w-full flex items-center gap-1.5 pt-0.5">
-              <!-- Mini QR Box -->
-              <div class="size-[26px] bg-[#f2f2f2] border-[0.5px] border-black rounded-[2px] flex items-center justify-center shrink-0 p-0.5">
-                <div class="grid grid-cols-2 gap-0.5 size-full">
-                  <div class="bg-black rounded-[0.5px]"></div>
-                  <div class="bg-black rounded-[0.5px]"></div>
-                  <div class="bg-black rounded-[0.5px]"></div>
-                  <div class="bg-transparent"></div>
-                </div>
-              </div>
-              <!-- Mini Text lines -->
-              <div class="flex-1 flex flex-col gap-0.5 min-w-0">
-                <div class="w-2/3 h-1 bg-black/30 rounded-full" />
-                <div class="w-full h-1 bg-black/60 rounded-full" />
-              </div>
-            </div>
-            <!-- Mini Valid For Card -->
-            <div class="w-full border-[0.5px] border-[#d4d4d4] rounded-[2px] p-1 flex flex-col gap-0.5 bg-neutral-50/50">
-              <div class="flex justify-between items-center w-full">
-                <div class="w-1/3 h-1 bg-black/40 rounded-full" />
-                <div class="w-1/3 h-1 bg-black/30 rounded-full" />
-              </div>
-              <div class="w-4/5 h-0.5 bg-black/20 rounded-full" />
-            </div>
-            <!-- Mini T&C lines -->
-            <div class="w-full flex flex-col gap-0.5 pb-0.5">
-              <div class="w-1/2 h-1 bg-black/40 rounded-full" />
-              <div class="w-full h-0.5 bg-black/20 rounded-full" />
-              <div class="w-4/5 h-0.5 bg-black/20 rounded-full" />
-            </div>
-          </div>
-          <p class="font-707 font-normal text-[11px] text-black text-center leading-tight">
-            Guest E-Pass
-          </p>
-        </div>
-
-        <!-- Interactive Card 2: Live Queue Pass Ticketing (Figma Node 328:3545) -->
-        <div 
-          draggable="true"
-          @dragstart="handleDragStart($event, { type: 'LiveQueuePass', label: 'Live Queue Pass', customProps: { venue: 'LA MODA PLAZA INDONESIA', passMode: 'queue' } })"
-          @dragend="handleDragEnd"
-          @click="addLiveQueuePassWidget"
-          class="content-stretch flex flex-col gap-[6px] items-center shrink-0 cursor-grab active:cursor-grabbing group"
-          title="Drag to canvas or click to add (Live Queue Pass with real-time status & progress bar)"
-        >
-          <div class="border border-[#c9c9c9] flex flex-col gap-[5px] h-[130px] items-center justify-between p-2 rounded-[8px] shrink-0 w-[84px] bg-white group-hover:border-black transition-colors relative overflow-hidden shadow-sm">
-            <!-- Mini Queue Display Header -->
-            <div class="w-full flex flex-col items-center gap-1 pt-0.5">
-              <span class="font-mono font-bold text-[13px] text-black leading-none">#042</span>
-              <!-- Mini Status Box with dot -->
-              <div class="w-full border-[0.5px] border-[#6f8c75] rounded-[3px] p-1 flex flex-col gap-1 bg-[#6f8c75]/5">
-                <div class="flex items-center gap-1">
-                  <span class="size-1 rounded-full bg-[#6f8c75] shrink-0" />
-                  <div class="w-3/4 h-1 bg-[#6f8c75]/70 rounded-full" />
-                </div>
-                <!-- Mini Progress Bar -->
-                <div class="w-full h-1 bg-[#d9d9d9] rounded-full overflow-hidden">
-                  <div class="w-1/2 h-full bg-[#6f8c75]" />
-                </div>
-              </div>
-            </div>
-            <!-- Mini Calling & Ahead Grid -->
-            <div class="w-full grid grid-cols-2 gap-1 pt-0.5 border-t border-black/5">
-              <div class="flex flex-col gap-0.5">
-                <div class="w-full h-0.5 bg-black/40 rounded-full" />
-                <div class="w-2/3 h-1 bg-black/70 rounded-full" />
-              </div>
-              <div class="flex flex-col gap-0.5 items-end">
-                <div class="w-full h-0.5 bg-black/40 rounded-full" />
-                <div class="w-2/3 h-1 bg-black/70 rounded-full" />
-              </div>
-            </div>
-            <!-- Mini [E-PASS DETAIL] button -->
-            <div class="w-full h-3 border border-black/30 rounded-[2px] flex items-center justify-center">
-              <div class="w-1/2 h-0.5 bg-black/40 rounded-full" />
-            </div>
-          </div>
-          <p class="font-707 font-normal text-[11px] text-black text-center leading-tight">
-            Live Queue Pass
-          </p>
-        </div>
-      </div>
+    <!-- Subtle Anchored Footer: Request Custom Widget -->
+    <div
+      class="px-[14px] py-[10px] shrink-0 border-t-[0.5px] flex items-center justify-between"
+      :class="isDark ? 'border-white/[0.08]' : 'border-black/[0.06]'"
+    >
+      <button
+        type="button"
+        @click="openRequestWidget"
+        class="w-full h-[32px] px-[10px] rounded-[10px] flex items-center justify-center gap-[6px] text-[11.5px] font-medium transition-colors cursor-pointer apple-press"
+        :class="isDark
+          ? 'text-[#a3a3a3] hover:text-white hover:bg-white/[0.07]'
+          : 'text-[#525252] hover:text-[#111111] hover:bg-black/[0.05]'"
+      >
+        <Sparkles class="w-[13px] h-[13px] stroke-[1.75]" />
+        <span>Request a custom widget</span>
+      </button>
     </div>
   </aside>
 </template>
 
 <script setup lang="ts">
-import { TICKET_FIELDS } from './ticket/ticketFields.ts';
 import { ref, computed } from 'vue';
 import { useEditorStore } from '../../stores/editorStore.ts';
-import { FIGMA_ASSETS } from '../../constants/figmaAssets.ts';
-import type { WidgetType, ModalVariant } from '../../types/editor.ts';
-import { 
-  User, 
-  Mail, 
-  Phone, 
-  Cake, 
-  Users, 
-  UserCheck, 
-  Instagram, 
-  Type, 
-  Hash, 
-  AlignLeft, 
-  MapPin, 
-  ChevronDown, 
-  Footprints, 
-  CheckSquare, 
-  CircleDot, 
-  ListChecks, 
-  Calendar, 
-  Clock, 
-  Ticket, 
+import { useThemeStore } from '../../stores/themeStore.ts';
+import type { WidgetType } from '../../types/editor.ts';
+import {
+  X,
+  Search,
+  Sparkles,
+  User,
+  Mail,
+  Phone,
+  Cake,
+  UserCheck,
+  Instagram,
+  Type,
+  Hash,
+  AlignLeft,
+  MapPin,
+  ChevronDown,
+  CheckSquare,
+  ListChecks,
+  Calendar,
+  Clock,
+  Ticket,
   CalendarCheck,
   LayoutGrid,
   FileUp,
-  Image as ImageIcon
+  ClipboardList,
+  QrCode,
+  Rows3,
+  Columns2
 } from 'lucide-vue-next';
 
 defineProps<{
@@ -969,58 +479,369 @@ const emit = defineEmits<{
 }>();
 
 const editorStore = useEditorStore();
+const themeStore = useThemeStore();
+const isDark = computed(() => themeStore.isDark);
 
-const activeCategory = ref<'all' | 'banners' | 'text' | 'forms' | 'actions' | 'interactive'>('all');
+const searchQuery = ref('');
+const activeCategory = ref<'all' | 'banners' | 'text' | 'forms' | 'choices' | 'actions' | 'interactive'>('all');
 const categories = [
   { id: 'all' as const, label: 'All' },
   { id: 'banners' as const, label: 'Banners' },
   { id: 'text' as const, label: 'Text' },
   { id: 'forms' as const, label: 'Forms' },
+  { id: 'choices' as const, label: 'Choices' },
   { id: 'actions' as const, label: 'Buttons' },
-  { id: 'interactive' as const, label: 'Pass & Queue' }
+  { id: 'interactive' as const, label: 'Pass' }
 ];
 
-const formTabs = ['Contacts', 'General', 'Dates', 'Scheduling'];
-const selectedFormTab = ref('Contacts');
+const formTabs = ['Contacts', 'General', 'Dates', 'Scheduling'] as const;
+const selectedFormTab = ref<(typeof formTabs)[number]>('Contacts');
 
-const currentTabFields = computed(() => {
-  switch (selectedFormTab.value) {
-    case 'General':
-      return [
-        { name: 'Text Input', icon: Type },
-        { name: 'Number', icon: Hash },
-        { name: 'Long Text', icon: AlignLeft },
-        { name: 'Address', icon: MapPin },
-        { name: 'Document Upload', icon: FileUp },
-        { name: 'Dropdown', icon: ChevronDown }
-      ];
-    case 'Dates':
-      return [
-        { name: 'Birthday', icon: Cake },
-        { name: 'Event Date', icon: Calendar },
-        { name: 'Countdown', icon: Clock }
-      ];
-    case 'Scheduling':
-      return [
-        { name: 'Session Slot', icon: CalendarCheck },
-        { name: 'RSVP Pass', icon: Ticket },
-        { name: 'Time Window', icon: Clock }
-      ];
-    case 'Contacts':
-    default:
-      return [
-        { name: 'First Name', icon: User },
-        { name: 'Last Name', icon: User },
-        { name: 'Email', icon: Mail },
-        { name: 'WhatsApp Number', icon: Phone },
-        { name: 'Gender', icon: User },
-        { name: 'National ID / KTP', icon: UserCheck },
-        { name: 'Instagram Handle', icon: Instagram }
-      ];
+const allQuickFieldsByTab = {
+  Contacts: [
+    { name: 'First Name', icon: User },
+    { name: 'Last Name', icon: User },
+    { name: 'Email', icon: Mail },
+    { name: 'WhatsApp Number', icon: Phone },
+    { name: 'Gender', icon: User },
+    { name: 'National ID / KTP', icon: UserCheck },
+    { name: 'Instagram Handle', icon: Instagram }
+  ],
+  General: [
+    { name: 'Text Input', icon: Type },
+    { name: 'Number', icon: Hash },
+    { name: 'Long Text', icon: AlignLeft },
+    { name: 'Address', icon: MapPin },
+    { name: 'Document Upload', icon: FileUp },
+    { name: 'Dropdown', icon: ChevronDown }
+  ],
+  Dates: [
+    { name: 'Birthday', icon: Cake },
+    { name: 'Event Date', icon: Calendar },
+    { name: 'Countdown', icon: Clock }
+  ],
+  Scheduling: [
+    { name: 'Session Slot', icon: CalendarCheck },
+    { name: 'RSVP Pass', icon: Ticket },
+    { name: 'Time Window', icon: Clock }
+  ]
+};
+
+const normalizedQuery = computed(() => searchQuery.value.trim().toLowerCase());
+const hasSearch = computed(() => normalizedQuery.value.length > 0);
+
+function matchesQuery(...terms: string[]): boolean {
+  if (!hasSearch.value) return true;
+  const q = normalizedQuery.value;
+  return terms.some((t) => t.toLowerCase().includes(q));
+}
+
+const bannerWidgets = [
+  {
+    ratio: 'Full screen landing page',
+    title: 'Full Screen',
+    subtitle: '100vh scrollable cover',
+    badge: 'FULL',
+    boxW: 24,
+    boxH: 36,
+    dragPayload: {
+      type: 'HeroDrop' as WidgetType,
+      label: 'Full Screen (Scrollable)',
+      customProps: { ratio: 'Full screen landing page', isSolidSpace: true, subtitle: 'FULL SCREEN (SCROLLABLE)' }
+    }
+  },
+  {
+    ratio: 'Dynamic Fit',
+    title: 'Dynamic Fit',
+    subtitle: 'Auto-fit 1-screen',
+    badge: 'FIT',
+    boxW: 24,
+    boxH: 36,
+    dragPayload: {
+      type: 'HeroDrop' as WidgetType,
+      label: 'Dynamic Fit (1-Screen)',
+      customProps: { ratio: 'Dynamic Fit', isSolidSpace: true, subtitle: 'DYNAMIC FIT (1-SCREEN)' }
+    }
+  },
+  {
+    ratio: '3:4',
+    title: 'Portrait 3:4',
+    subtitle: 'Editorial card',
+    badge: '3:4',
+    boxW: 26,
+    boxH: 34,
+    dragPayload: {
+      type: 'HeroDrop' as WidgetType,
+      label: '3:4 Banner',
+      customProps: { ratio: '3:4', isSolidSpace: true, subtitle: '3:4 ASPECT RATIO' }
+    }
+  },
+  {
+    ratio: '4:5',
+    title: 'Social 4:5',
+    subtitle: 'Instagram portrait',
+    badge: '4:5',
+    boxW: 28,
+    boxH: 34,
+    dragPayload: {
+      type: 'HeroDrop' as WidgetType,
+      label: '4:5 Banner',
+      customProps: { ratio: '4:5', isSolidSpace: true, subtitle: '4:5 ASPECT RATIO' }
+    }
+  },
+  {
+    ratio: '4:3',
+    title: 'Classic 4:3',
+    subtitle: 'Wide editorial',
+    badge: '4:3',
+    boxW: 36,
+    boxH: 27,
+    dragPayload: {
+      type: 'HeroDrop' as WidgetType,
+      label: '4:3 Banner',
+      customProps: { ratio: '4:3', isSolidSpace: true, subtitle: '4:3 ASPECT RATIO' }
+    }
+  },
+  {
+    ratio: '16:9',
+    title: 'Widescreen 16:9',
+    subtitle: 'Cinema header',
+    badge: '16:9',
+    boxW: 44,
+    boxH: 25,
+    dragPayload: {
+      type: 'HeroDrop' as WidgetType,
+      label: '16:9 Banner',
+      customProps: { ratio: '16:9', isSolidSpace: true, subtitle: '16:9 ASPECT RATIO' }
+    }
+  },
+  {
+    ratio: '9:16',
+    title: 'Story 9:16',
+    subtitle: 'Vertical reel',
+    badge: '9:16',
+    boxW: 21,
+    boxH: 36,
+    dragPayload: {
+      type: 'HeroDrop' as WidgetType,
+      label: '9:16 Banner',
+      customProps: { ratio: '9:16', isSolidSpace: true, subtitle: '9:16 ASPECT RATIO' }
+    }
+  },
+  {
+    ratio: '1:1',
+    title: 'Square 1:1',
+    subtitle: 'Balanced tile',
+    badge: '1:1',
+    boxW: 32,
+    boxH: 32,
+    dragPayload: {
+      type: 'HeroDrop' as WidgetType,
+      label: '1:1 Banner',
+      customProps: { ratio: '1:1', isSolidSpace: true, subtitle: '1:1 ASPECT RATIO' }
+    }
   }
+];
+
+const textWidgets = [
+  {
+    id: 'headline',
+    title: 'Headline',
+    subtitle: 'Bold display header',
+    previewGlyph: 'H1',
+    previewClass: 'text-[16px] font-medium',
+    dragPayload: { type: 'TextBanner' as WidgetType, label: 'Headline Text', customProps: { typographyStyle: 'headline-1', textAlign: 'left', variant: 'editorial' } },
+    onClick: () => addTextWidget('headline')
+  },
+  {
+    id: 'title-body',
+    title: 'Title + Body',
+    subtitle: 'Section with copy',
+    previewGlyph: 'Aa',
+    previewClass: 'text-[15px] font-medium',
+    dragPayload: { type: 'TextBanner' as WidgetType, label: 'Title + Body', customProps: { typographyStyle: 'heading-3', hasBody: true, variant: 'title-body' } },
+    onClick: () => addTextWidget('title-body')
+  },
+  {
+    id: 'title',
+    title: 'Centered Title',
+    subtitle: 'Hero announcement',
+    previewGlyph: 'TITLE',
+    previewClass: 'text-[11px] font-medium tracking-[0.08em]',
+    dragPayload: { type: 'TextBanner' as WidgetType, label: 'Centered Title', customProps: { typographyStyle: 'headline-1', textAlign: 'center', variant: 'editorial' } },
+    onClick: () => addTextWidget('title')
+  },
+  {
+    id: 'body',
+    title: 'Body Copy',
+    subtitle: 'Details & terms',
+    previewGlyph: '¶',
+    previewClass: 'text-[15px] font-normal',
+    dragPayload: { type: 'TextBanner' as WidgetType, label: 'Body Text', customProps: { typographyStyle: 'body-text', textAlign: 'left', variant: 'editorial' } },
+    onClick: () => addTextWidget('body')
+  }
+];
+
+const formWidgets = [
+  {
+    id: 'registration',
+    title: 'Registration',
+    subtitle: 'Full RSVP fields',
+    icon: ClipboardList,
+    dragPayload: { type: 'RegistrationForm' as WidgetType, label: 'Registration Form' },
+    onClick: () => addRegistrationFormWidget('registration')
+  },
+  {
+    id: 'contact',
+    title: 'RSVP & Contact',
+    subtitle: 'Name, email & WA',
+    icon: User,
+    dragPayload: { type: 'RegistrationForm' as WidgetType, label: 'RSVP & Contact' },
+    onClick: () => addRegistrationFormWidget('contact')
+  },
+  {
+    id: 'waitlist',
+    title: 'Waitlist',
+    subtitle: 'Compact 3-field',
+    icon: Clock,
+    dragPayload: { type: 'RegistrationForm' as WidgetType, label: 'Waitlist Form' },
+    onClick: () => addRegistrationFormWidget('waitlist')
+  },
+  {
+    id: 'document',
+    title: 'File Upload',
+    subtitle: 'Receipt / ID proof',
+    icon: FileUp,
+    dragPayload: { type: 'DocumentUpload' as WidgetType, label: 'Document Upload' },
+    onClick: () => addDocumentUploadWidget()
+  }
+];
+
+const choiceWidgets = [
+  { choiceName: 'Detailed Cards', title: 'Detailed Cards', subtitle: 'Dates & quota info', icon: CheckSquare },
+  { choiceName: 'Simple Rows', title: 'Simple Rows', subtitle: 'Sizes & clean list', icon: Rows3 },
+  { choiceName: 'Horizontal Blocks', title: 'Side-by-Side', subtitle: 'Session pills', icon: Columns2 },
+  { choiceName: 'Image Matrix', title: 'Image Grid', subtitle: 'Visual selection', icon: LayoutGrid }
+];
+
+const buttonWidgets = [
+  {
+    id: 'solid',
+    title: 'Solid Button',
+    subtitle: 'Primary black CTA',
+    dragPayload: { type: 'ActionButton' as WidgetType, label: 'Solid Button', customProps: { label: 'BUTTON CTA', variant: 'black', actionType: 'submit', height: 48 } },
+    onClick: () => addActionButton('black')
+  },
+  {
+    id: 'soft',
+    title: 'Soft Button',
+    subtitle: 'Secondary light CTA',
+    dragPayload: { type: 'ActionButton' as WidgetType, label: 'Soft Button', customProps: { label: 'BUTTON CTA', variant: 'white', actionType: 'submit', height: 48 } },
+    onClick: () => addActionButton('white')
+  },
+  {
+    id: 'dual',
+    title: 'Dual Buttons',
+    subtitle: 'Side-by-side actions',
+    dragPayload: { type: 'ActionButton' as WidgetType, label: 'Dual Buttons', customProps: { layoutMode: 'dual', label: 'AGREE', variant: 'black', secondaryLabel: 'DISAGREE', secondaryVariant: 'white', height: 48 } },
+    onClick: () => addDualActionButton()
+  }
+];
+
+const interactiveWidgets = [
+  {
+    id: 'epass',
+    title: 'Guest E-Pass',
+    subtitle: 'QR check-in summary',
+    icon: QrCode,
+    dragPayload: { type: 'GuestEPass' as WidgetType, label: 'Guest E-Pass', customProps: getEPassDefaultProps() },
+    onClick: () => addEPassWidget()
+  },
+  {
+    id: 'queue',
+    title: 'Live Queue Pass',
+    subtitle: 'Live #042 ticket',
+    icon: ListChecks,
+    dragPayload: { type: 'LiveQueuePass' as WidgetType, label: 'Live Queue Pass', customProps: getLiveQueuePassDefaultProps() },
+    onClick: () => addLiveQueuePassWidget()
+  },
+  {
+    id: 'ticket-pdf',
+    title: 'Ticket (PDF)',
+    subtitle: 'Downloadable pass',
+    icon: Ticket,
+    dragPayload: { type: 'GuestEPass' as WidgetType, label: 'Ticket (PDF)', customProps: { isTicketCompanion: true } },
+    onClick: () => {
+      editorStore.addTicketPage();
+    }
+  },
+  {
+    id: 'guest-email',
+    title: 'Guest Email',
+    subtitle: 'iOS inbox confirmation',
+    icon: Mail,
+    dragPayload: { type: 'GuestEPass' as WidgetType, label: 'Guest Email', customProps: { isEmailCompanion: true } },
+    onClick: () => {
+      editorStore.addEmailPage();
+    }
+  }
+];
+
+const filteredBanners = computed(() => {
+  if (!hasSearch.value && activeCategory.value !== 'all' && activeCategory.value !== 'banners') return [];
+  return bannerWidgets.filter((b) => matchesQuery(b.title, b.subtitle, b.ratio, 'banner', 'image', 'photo', 'hero'));
 });
 
-const isTicketPage = computed(() => editorStore.currentPage?.kind === 'ticket');
+const filteredText = computed(() => {
+  if (!hasSearch.value && activeCategory.value !== 'all' && activeCategory.value !== 'text') return [];
+  return textWidgets.filter((t) => matchesQuery(t.title, t.subtitle, 'text', 'typography', 'heading', 'copy'));
+});
+
+const filteredForms = computed(() => {
+  if (!hasSearch.value && activeCategory.value !== 'all' && activeCategory.value !== 'forms') return [];
+  return formWidgets.filter((f) => matchesQuery(f.title, f.subtitle, 'form', 'rsvp', 'upload', 'document'));
+});
+
+const filteredQuickFields = computed(() => {
+  if (!hasSearch.value && activeCategory.value !== 'all' && activeCategory.value !== 'forms') return [];
+  if (hasSearch.value) {
+    const all = Object.values(allQuickFieldsByTab).flat();
+    return all.filter((f) => matchesQuery(f.name, 'field', 'input'));
+  }
+  return allQuickFieldsByTab[selectedFormTab.value] || [];
+});
+
+const filteredChoices = computed(() => {
+  if (!hasSearch.value && activeCategory.value !== 'all' && activeCategory.value !== 'choices') return [];
+  return choiceWidgets.filter((c) => matchesQuery(c.title, c.subtitle, c.choiceName, 'choice', 'option', 'poll', 'select'));
+});
+
+const filteredButtons = computed(() => {
+  if (!hasSearch.value && activeCategory.value !== 'all' && activeCategory.value !== 'actions') return [];
+  return buttonWidgets.filter((b) => matchesQuery(b.title, b.subtitle, 'button', 'cta', 'action', 'link'));
+});
+
+const filteredInteractive = computed(() => {
+  if (!hasSearch.value && activeCategory.value !== 'all' && activeCategory.value !== 'interactive') return [];
+  return interactiveWidgets.filter((i) => matchesQuery(i.title, i.subtitle, 'pass', 'epass', 'qr', 'queue', 'ticket', 'email', 'mail', 'inbox', 'confirmation'));
+});
+
+const hasAnySearchMatch = computed(() => {
+  return (
+    filteredBanners.value.length > 0 ||
+    filteredText.value.length > 0 ||
+    filteredForms.value.length > 0 ||
+    filteredQuickFields.value.length > 0 ||
+    filteredChoices.value.length > 0 ||
+    filteredButtons.value.length > 0 ||
+    filteredInteractive.value.length > 0
+  );
+});
+
+function openRequestWidget() {
+  emit('close');
+  editorStore.isRequestWidgetModalOpen = true;
+}
 
 function handleDragStart(event: DragEvent, item: { type: WidgetType; label?: string; customProps?: Record<string, any> }) {
   if (event.dataTransfer) {
@@ -1221,11 +1042,10 @@ function handleFieldDragStart(event: DragEvent, fieldName: string) {
       label: 'Guest E-Pass',
       customProps: getEPassDefaultProps()
     });
-  } else if (selectedFormTab.value === 'Choices') {
+  } else if (fieldName === 'Document Upload') {
     handleDragStart(event, {
-      type: 'MultipleChoice',
-      label: fieldName,
-      customProps: getChoiceDefaultProps(fieldName)
+      type: 'DocumentUpload',
+      label: 'Document Upload'
     });
   } else {
     handleDragStart(event, {
@@ -1273,8 +1093,8 @@ function getFieldDefaultProps(fieldName: string) {
     countryCode: isWa ? '+62' : undefined,
     inputType: isEmail ? 'email' : (isWa ? 'tel' : 'text'),
     stateVariant: 'Default',
-    errorMessage: isEmail 
-      ? 'Please enter a valid email address with @domain (e.g. name@domain.com).' 
+    errorMessage: isEmail
+      ? 'Please enter a valid email address with @domain (e.g. name@domain.com).'
       : (isWa ? 'Please enter a valid WhatsApp number.' : `Please enter your ${fieldName.toLowerCase()}.`),
     showError: false
   };
@@ -1289,8 +1109,6 @@ function addFormField(fieldName: string) {
     addEPassWidget();
   } else if (fieldName === 'Document Upload') {
     addDocumentUploadWidget();
-  } else if (selectedFormTab.value === 'Choices') {
-    editorStore.addWidget('MultipleChoice', undefined, getChoiceDefaultProps(fieldName));
   } else {
     editorStore.addWidget('FieldInput', undefined, getFieldDefaultProps(fieldName));
   }
@@ -1299,7 +1117,7 @@ function addFormField(fieldName: string) {
 function addActionButton(variant: 'black' | 'white' = 'black') {
   editorStore.addWidget('ActionButton', undefined, {
     label: 'BUTTON CTA',
-    variant: variant,
+    variant,
     actionType: 'submit',
     url: '',
     height: 48
@@ -1360,12 +1178,38 @@ function addLiveQueuePassWidget() {
     editorStore.openEPassSidebar();
   }
 }
-
-function addInteractiveWidget(name: string) {
-  editorStore.addWidget('RsvpForm', undefined, { heading: name.toUpperCase() });
-}
-
-function addOverlayWidget(type: string) {
-  editorStore.addWidget('RulesAccordion', undefined, { title: `${type.toUpperCase()} RULES` });
-}
 </script>
+
+<style scoped>
+.widget-card-tile {
+  border-width: 0.5px;
+  border-style: solid;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.15s ease;
+}
+
+.widget-card-tile.is-light {
+  background: rgba(255, 255, 255, 0.62);
+  border-color: rgba(17, 17, 17, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.widget-card-tile.is-light:hover {
+  background: rgba(255, 255, 255, 0.96);
+  border-color: rgba(17, 17, 17, 0.24);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+}
+
+.widget-card-tile.is-dark {
+  background: rgba(255, 255, 255, 0.045);
+  border-color: rgba(255, 255, 255, 0.09);
+}
+
+.widget-card-tile.is-dark:hover {
+  background: rgba(255, 255, 255, 0.10);
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+.widget-card-tile:active {
+  transform: scale(0.975);
+}
+</style>

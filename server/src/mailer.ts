@@ -69,7 +69,14 @@ function escapeMultiline(value: unknown): string {
   return escape(value).replace(/\r?\n/g, '<br />');
 }
 
-function shell(title: string, lead: string, rows: Array<[string, string]>, footer: string, cta?: { label: string; url: string; hint?: string }): string {
+function shell(
+  title: string,
+  lead: string,
+  rows: Array<[string, string]>,
+  footer: string,
+  cta?: { label: string; url: string; hint?: string },
+  bannerUrl?: string
+): string {
   const cells = rows
     .filter(([, v]) => v)
     .map(
@@ -81,16 +88,23 @@ function shell(title: string, lead: string, rows: Array<[string, string]>, foote
     )
     .join('');
 
+  const safeBanner = bannerUrl && /^https?:\/\//i.test(bannerUrl.trim()) ? bannerUrl.trim() : '';
+
   return `<!doctype html><html><body style="margin:0;background:#f5f5f5;font-family:Helvetica,Arial,sans-serif;">
   <table width="100%" cellpadding="0" cellspacing="0" style="background:#f5f5f5;padding:32px 16px;">
     <tr><td align="center">
-      <table width="100%" style="max-width:520px;background:#fff;border-radius:16px;padding:32px;" cellpadding="0" cellspacing="0">
-        <tr><td style="padding-bottom:24px;"><img src="cid:logo707" alt="707" width="84" height="26" style="display:block;border:0;width:84px;height:auto;" /></td></tr>
-        <tr><td style="font-size:22px;font-weight:700;color:#111;padding-bottom:8px;">${escape(title)}</td></tr>
-        <tr><td style="font-size:15px;color:#555;line-height:1.6;padding-bottom:${cells ? '24px' : '8px'};">${escapeMultiline(lead)}</td></tr>
-        ${cells ? `<tr><td><table width="100%" cellpadding="0" cellspacing="0">${cells}</table></td></tr>` : ''}
-        ${cta ? `<tr><td style="padding-top:24px;"><a href="${escape(cta.url)}" style="display:block;background:#111;color:#fff;text-decoration:none;text-align:center;font-size:14px;font-weight:700;letter-spacing:.04em;padding:14px 20px;border-radius:10px;">${escape(cta.label)}</a>${cta.hint ? `<p style="margin:8px 0 0 0;text-align:center;font-size:12px;color:#888;">${escape(cta.hint)}</p>` : ''}</td></tr>` : ''}
-        <tr><td style="padding-top:28px;border-top:1px solid #eee;margin-top:24px;font-size:13px;color:#8a8a8a;line-height:1.6;">${escape(footer)}</td></tr>
+      <table width="100%" style="max-width:520px;background:#fff;border-radius:16px;overflow:hidden;" cellpadding="0" cellspacing="0">
+        ${safeBanner ? `<tr><td style="padding:0;"><img src="${escape(safeBanner)}" alt="" width="520" style="display:block;width:100%;max-height:220px;object-fit:cover;border:0;" /></td></tr>` : ''}
+        <tr><td style="padding:32px;">
+          <table width="100%" cellpadding="0" cellspacing="0">
+            <tr><td style="padding-bottom:24px;"><img src="cid:logo707" alt="707" width="84" height="26" style="display:block;border:0;width:84px;height:auto;" /></td></tr>
+            <tr><td style="font-size:22px;font-weight:700;color:#111;padding-bottom:8px;">${escape(title)}</td></tr>
+            <tr><td style="font-size:15px;color:#555;line-height:1.6;padding-bottom:${cells ? '24px' : '8px'};">${escapeMultiline(lead)}</td></tr>
+            ${cells ? `<tr><td><table width="100%" cellpadding="0" cellspacing="0">${cells}</table></td></tr>` : ''}
+            ${cta ? `<tr><td style="padding-top:24px;"><a href="${escape(cta.url)}" style="display:block;background:#111;color:#fff;text-decoration:none;text-align:center;font-size:14px;font-weight:700;letter-spacing:.04em;padding:14px 20px;border-radius:10px;">${escape(cta.label)}</a>${cta.hint ? `<p style="margin:8px 0 0 0;text-align:center;font-size:12px;color:#888;">${escape(cta.hint)}</p>` : ''}</td></tr>` : ''}
+            <tr><td style="padding-top:28px;border-top:1px solid #eee;margin-top:24px;font-size:13px;color:#8a8a8a;line-height:1.6;">${escape(footer)}</td></tr>
+          </table>
+        </td></tr>
       </table>
     </td></tr>
   </table>
@@ -177,9 +191,12 @@ function renderEmailText(template: string, vars: Record<string, any>): string {
 }
 
 export interface EmailTemplateConfig {
+  enabled?: boolean;
   subject?: string;
   heading?: string;
   body?: string;
+  footer?: string;
+  bannerUrl?: string;
   includeLiveTrackingButton?: boolean;
   liveTrackingButtonLabel?: string;
 }
@@ -195,20 +212,23 @@ function ticketMail(guest: GuestMail, title: string, intro: string, template?: E
     ? intro
     : `Hi ${guest.fullName || 'there'}, ${intro}`;
   const showLiveButton = template?.includeLiveTrackingButton !== false && Boolean(guest.liveUrl);
+  const footerText = template?.footer?.trim()
+    || (withPdf
+      ? 'Keep this email. Your ticket is the attached PDF.'
+      : 'Keep this email. Your access code is your entry.');
   return shell(
     title,
     formattedIntro,
     withPdf
       ? []
       : [['Access code', guest.ticketCode || '']],
-    withPdf
-      ? 'Keep this email. Your ticket is the attached PDF.'
-      : 'Keep this email. Your access code is your entry.',
+    footerText,
     showLiveButton ? {
       label: template?.liveTrackingButtonLabel?.trim() || guest.liveLabel || 'VIEW LIVE QUEUE',
       url: guest.liveUrl!,
       hint: 'Your live position and QR code update automatically on this page.'
-    } : undefined
+    } : undefined,
+    template?.bannerUrl
   );
 }
 
@@ -220,7 +240,7 @@ const TICKET_INTRO = (guest: GuestMail) => guest.resend
 
 /** Sent when a guest registers and has a place. */
 export function sendPassEmail(guest: GuestMail, template?: EmailTemplateConfig) {
-  if (!guest.email) return Promise.resolve({ success: false, skipped: true });
+  if (!guest.email || template?.enabled === false) return Promise.resolve({ success: false, skipped: true });
   const vars = {
     name: guest.fullName || 'there',
     fullName: guest.fullName || 'there',
@@ -276,7 +296,7 @@ export function sendPromotedEmail(guest: GuestMail) {
 
 /** Sent when a queued guest's number is called to enter the venue at the door. */
 export function sendTurnReadyEmail(guest: GuestMail, template?: EmailTemplateConfig) {
-  if (!guest.email) return Promise.resolve({ success: false, skipped: true });
+  if (!guest.email || template?.enabled === false) return Promise.resolve({ success: false, skipped: true });
   const vars = {
     name: guest.fullName || 'there',
     fullName: guest.fullName || 'there',
@@ -295,23 +315,27 @@ export function sendTurnReadyEmail(guest: GuestMail, template?: EmailTemplateCon
     ? renderEmailText(template.body, vars)
     : `Hi ${guest.fullName || 'there'}, your turn has arrived for ${eventLabel(guest)}. Please proceed to the entrance area now and present your live pass to the door staff.`;
 
+  const showReadyButton = template?.includeLiveTrackingButton !== false && Boolean(guest.liveUrl);
   const html = shell(
     heading,
     bodyText,
     [],
-    'Please proceed to the entrance promptly. Present your pass on screen at the door.',
-    guest.liveUrl ? {
-      label: 'VIEW LIVE QUEUE',
-      url: guest.liveUrl,
+    template?.footer?.trim()
+      ? renderEmailText(template.footer, vars)
+      : 'Please proceed to the entrance promptly. Present your pass on screen at the door.',
+    showReadyButton ? {
+      label: template?.liveTrackingButtonLabel?.trim() || 'VIEW LIVE QUEUE',
+      url: guest.liveUrl!,
       hint: 'Your live pass is active and ready for door scanning.'
-    } : undefined
+    } : undefined,
+    template?.bannerUrl
   );
   return send(guest.email, subject, html, 'turn ready notification');
 }
 
 /** Sent when a curated/approval-required campaign receives a new application (no QR or ticket yet). */
 export function sendApplicationReceivedEmail(guest: GuestMail, template?: EmailTemplateConfig) {
-  if (!guest.email) return Promise.resolve({ success: false, skipped: true });
+  if (!guest.email || template?.enabled === false) return Promise.resolve({ success: false, skipped: true });
   const vars = {
     name: guest.fullName || 'there',
     fullName: guest.fullName || 'there',
@@ -331,7 +355,11 @@ export function sendApplicationReceivedEmail(guest: GuestMail, template?: EmailT
     heading,
     body,
     [],
-    'No ticket or QR code has been issued yet. If selected, you will receive your official pass separately.'
+    template?.footer?.trim()
+      ? renderEmailText(template.footer, vars)
+      : 'No ticket or QR code has been issued yet. If selected, you will receive your official pass separately.',
+    undefined,
+    template?.bannerUrl
   );
   return send(guest.email, subject, html, 'application received');
 }

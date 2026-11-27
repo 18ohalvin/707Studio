@@ -5,51 +5,32 @@
     ref="sidebarRef"
     @click.stop
     @wheel.stop
-    class="max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:translate-y-0 max-sm:w-full max-sm:max-w-none max-sm:min-h-0 max-sm:max-h-[82vh] max-sm:rounded-b-none max-sm:rounded-t-[20px] max-sm:border-x-0 max-sm:border-b-0 max-sm:shadow-[0_-16px_40px_rgba(0,0,0,0.18)] sm:absolute sm:right-[24px] sm:top-1/2 sm:-translate-y-1/2 sm:w-[464px] sm:min-h-[460px] h-auto max-h-[calc(100vh-140px)] backdrop-blur-2xl bg-[rgba(255,255,255,0.95)] border border-black/8 content-stretch flex flex-col items-start overflow-y-auto pb-[24px] sm:rounded-[12px] shadow-[0px_20px_50px_0px_rgba(0,0,0,0.12),0_1px_3px_rgba(0,0,0,0.05)] z-40 select-none transition-all sm:animate-apple-slide-right-center max-sm:animate-apple-slide-up no-scrollbar"
+    class="editor-sidedrawer editor-sidedrawer-right editor-inspector-rail max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:w-full max-sm:max-h-[82vh] max-sm:rounded-b-none max-sm:rounded-t-[24px] max-sm:shadow-[0_-16px_40px_rgba(0,0,0,0.22)] max-sm:z-[55] max-sm:animate-apple-slide-up flex flex-col overflow-hidden select-none"
     data-name="Document Setup Sidebar"
   >
     <!-- Mobile Sheet Drag Handle Pill -->
     <div class="sm:hidden w-10 h-1 bg-black/20 rounded-full mx-auto my-2.5 shrink-0 self-center" />
 
-    <!-- Header -->
-    <div class="content-stretch flex flex-col items-start p-[24px] pb-[16px] shrink-0 w-full border-b border-[#f0f0f0]">
-      <div class="content-stretch flex items-center justify-between shrink-0 w-full">
-        <div class="flex items-center gap-2">
-          <p class="font-707 font-medium text-[16px] leading-[22px] text-black whitespace-nowrap">
-            File Upload
-          </p>
-        </div>
-        <button 
-          @click="$emit('close')"
-          class="apple-glass-icon-btn size-7 flex items-center justify-center rounded-full cursor-pointer hover:bg-neutral-200/60 transition-colors"
-          title="Close"
-        >
-          <img :src="FIGMA_ASSETS.closeIcon" class="w-3.5 h-3.5" alt="Close" />
-        </button>
-      </div>
+    <!-- Compact Pixelmator Single-Row Header -->
+    <div class="flex items-center justify-between gap-2 px-[16px] pt-[14px] pb-[11px] shrink-0 w-full border-b-[0.5px] border-[#f0f0f0]">
+      <p class="font-sans font-medium text-[14px] leading-[18px] tracking-[-0.012em] text-black whitespace-nowrap">
+        File Upload
+      </p>
+      <button
+        type="button"
+        @click="$emit('close')"
+        class="editor-drawer-close apple-press"
+        title="Close"
+        aria-label="Close"
+      >
+        <X class="w-[13.5px] h-[13.5px] stroke-[2]" />
+      </button>
     </div>
 
-    <!-- Segmented 3-Tab Control Bar (Sticky) -->
-    <div class="px-[20px] pt-[12px] pb-[12px] w-full border-b border-[#f0f0f0] bg-white/70 backdrop-blur-md shrink-0 sticky top-0 z-20">
-      <div class="flex items-center p-1 bg-[#ececec]/60 rounded-[10px] w-full gap-1 border-[0.5px] border-black/10">
-        <button
-          v-for="t in tabs"
-          :key="t.id"
-          type="button"
-          @click="activeTab = t.id"
-          :class="activeTab === t.id 
-            ? 'bg-white text-black shadow-xs font-medium' 
-            : 'text-neutral-500 hover:text-black font-normal'"
-          class="flex-1 h-[30px] rounded-[7px] text-[12px] font-707 flex items-center justify-center gap-1.5 transition-all cursor-pointer select-none"
-        >
-          <component :is="t.icon" class="size-3.5" />
-          <span>{{ t.label }}</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- TAB 1: CONTENT & LABELS -->
-    <div v-show="activeTab === 'content'" class="w-full flex flex-col">
+    <!-- Single Scrollable Apple Disclosure Body (Zero Tabs) -->
+    <div class="flex-1 overflow-y-auto w-full pb-[20px] no-scrollbar flex flex-col">
+      <!-- 1. General & Label (Open by default) -->
+      <InspectorSection title="General & Label" :default-open="true">
       <!-- Title Input -->
       <div class="content-stretch flex flex-col gap-[14px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
         <div class="flex flex-col gap-[6px] w-full">
@@ -116,10 +97,10 @@
           </button>
         </div>
       </div>
-    </div>
+      </InspectorSection>
 
-    <!-- TAB 2: FILE TYPES & LIMITS -->
-    <div v-show="activeTab === 'types'" class="w-full flex flex-col">
+      <!-- 2. Allowed File Types & Limits -->
+      <InspectorSection title="File Types & Size Limit" :summary="`${maxSizeMb} MB max`">
       <!-- Allowed Categories Section -->
       <div class="content-stretch flex flex-col gap-[14px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
         <div class="flex items-center gap-1.5">
@@ -213,10 +194,10 @@
           </button>
         </div>
       </div>
-    </div>
+      </InspectorSection>
 
-    <!-- TAB 3: RULES & VALIDATION -->
-    <div v-show="activeTab === 'rules'" class="w-full flex flex-col">
+      <!-- 3. Rules & Validation -->
+      <InspectorSection title="Rules & Validation" :summary="isRequired ? 'Required' : 'Optional'">
       <!-- Required Toggle -->
       <div class="content-stretch flex items-center justify-between p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
         <div class="flex items-center gap-1.5">
@@ -227,13 +208,15 @@
         </div>
         <button
           type="button"
+          role="switch"
+          :aria-checked="isRequired"
           @click="isRequired = !isRequired"
-          class="relative w-11 h-6 rounded-full transition-colors cursor-pointer"
-          :class="isRequired ? 'bg-black' : 'bg-neutral-200'"
+          class="apple-glass-switch h-[22px] w-[40px] focus:outline-none"
+          :class="{ 'is-on': isRequired }"
         >
           <span 
-            class="absolute top-1 left-1 size-4 rounded-full bg-white transition-transform"
-            :class="isRequired ? 'translate-x-5' : 'translate-x-0'"
+            class="apple-glass-switch-thumb h-[17px] w-[17px]"
+            :class="isRequired ? 'translate-x-[18px]' : 'translate-x-0'"
           />
         </button>
       </div>
@@ -243,12 +226,13 @@
         <button
           type="button"
           @click="removeWidget"
-          class="w-full h-[40px] rounded-[8px] border border-red-200 bg-red-50/50 hover:bg-red-50 text-red-600 font-707 text-[12px] font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer"
+          class="apple-glass-btn-danger w-full h-[38px] rounded-full font-sans text-[12px] font-medium flex items-center justify-center gap-2 cursor-pointer"
         >
           <Trash2 class="size-3.5" />
           <span>Delete Upload</span>
         </button>
       </div>
+      </InspectorSection>
     </div>
   </aside>
 </template>
@@ -256,8 +240,8 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
 import { useEditorStore } from '../../stores/editorStore.ts';
-import { FIGMA_ASSETS } from '../../constants/figmaAssets.ts';
 import InfoHint from '../common/InfoHint.vue';
+import InspectorSection from './InspectorSection.vue';
 import {
   UPLOAD_FORMAT_CATEGORIES,
   getExtensionsForCategories,
@@ -265,9 +249,8 @@ import {
   type UploadFormatCategoryId
 } from './uploadFieldConfig.ts';
 import { 
+  X,
   FileText, 
-  FileUp, 
-  SlidersHorizontal, 
   Image, 
   Table, 
   Check, 
@@ -284,13 +267,6 @@ const emit = defineEmits<{
 }>();
 
 const editorStore = useEditorStore();
-const activeTab = ref<'content' | 'types' | 'rules'>('content');
-
-const tabs = [
-  { id: 'content' as const, label: 'General', icon: FileText },
-  { id: 'types' as const, label: 'File Types', icon: FileUp },
-  { id: 'rules' as const, label: 'Rules', icon: SlidersHorizontal }
-];
 
 const targetWidget = computed(() => {
   if (editorStore.selectedWidget?.type === 'DocumentUpload') {

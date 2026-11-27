@@ -2,36 +2,51 @@
   <Transition name="apple-dock-fade">
     <div 
       v-if="isOpen" 
-      class="fixed inset-0 z-50 apple-frost-backdrop flex items-center justify-center p-4 transition-all animate-apple-fade select-none"
+      class="fixed inset-0 z-[100] studio-glass-scrim flex items-center justify-center p-4 transition-all animate-apple-fade select-none font-sans"
       @click.self="emit('close')"
     >
-      <div class="apple-frost rounded-[16px] border border-white/60 p-6 w-full max-w-[420px] shadow-[0px_20px_50px_rgba(0,0,0,0.15),0_1px_3px_rgba(0,0,0,0.06)] flex flex-col gap-4 animate-apple-pop">
+      <div
+        class="studio-glass-modal p-6 w-full max-w-[420px] flex flex-col gap-4 animate-apple-pop"
+        :class="isDark ? 'is-dark text-[#f5f5f5]' : 'text-[#111111]'"
+      >
         <div class="flex items-center justify-between">
-          <div class="flex items-center gap-2.5">
-            <div class="size-8 rounded-full bg-black text-white flex items-center justify-center shadow-sm">
-              <ShieldCheck class="w-4 h-4 stroke-[2.2]" />
+          <div class="flex items-center gap-3">
+            <div
+              class="size-8 rounded-full flex items-center justify-center border-[0.5px] shrink-0"
+              :class="isDark ? 'bg-white/[0.08] border-white/15 text-white' : 'bg-black/[0.05] border-black/10 text-[#111111]'"
+            >
+              <ShieldCheck class="w-4 h-4 stroke-[2]" />
             </div>
             <div>
-              <h3 class="font-sans font-light tracking-normal font-medium text-[15px] text-black">Superadmin Verification</h3>
-              <p class="font-sans font-light tracking-normal text-[11px] text-neutral-500">707 System Management & Approvals</p>
+              <h3 class="font-medium text-[15px] tracking-[-0.015em]" :class="isDark ? 'text-white' : 'text-[#111111]'">
+                Superadmin Verification
+              </h3>
+              <p class="text-[11.5px] font-normal" :class="isDark ? 'text-white/50' : 'text-black/48'">
+                707 System Management &amp; Approvals
+              </p>
             </div>
           </div>
           <button 
             type="button"
             @click="emit('close')" 
-            class="text-neutral-400 hover:text-black text-xl font-medium cursor-pointer"
+            class="editor-drawer-close"
+            :class="isDark ? 'is-dark' : ''"
+            title="Close"
           >
-            ×
+            <X class="w-3.5 h-3.5" />
           </button>
         </div>
 
-        <p class="font-sans font-light tracking-normal text-[13px] text-neutral-600 leading-relaxed">
-          The settings dashboard is restricted to <strong>Superadmin</strong> accounts. Enter your passkey to manage multi-user access, approvals, and brand systems.
+        <p class="text-[12.5px] font-normal leading-relaxed" :class="isDark ? 'text-white/65' : 'text-black/62'">
+          The settings dashboard is restricted to <strong class="font-medium" :class="isDark ? 'text-white' : 'text-black'">Superadmin</strong> accounts. Enter your passkey to manage multi-user access, approvals, and brand systems.
         </p>
 
-        <form @submit.prevent="handleVerify" class="flex flex-col gap-3">
+        <form @submit.prevent="handleVerify" class="flex flex-col gap-3.5">
           <div class="flex flex-col gap-1.5">
-            <label class="font-sans font-light tracking-normal text-[11px] font-medium text-neutral-700 tracking-wider uppercase">
+            <label
+              class="text-[11px] font-medium tracking-[0.06em] uppercase"
+              :class="isDark ? 'text-white/55' : 'text-black/55'"
+            >
               Superadmin Passkey
             </label>
             <input 
@@ -39,27 +54,30 @@
               v-model="passkey"
               type="password"
               placeholder="Enter superadmin passkey"
-              class="w-full h-[40px] px-3.5 rounded-[8px] bg-black/[0.04] border border-black/15 text-[13px] font-sans font-light tracking-normal text-black focus:border-black focus:bg-white outline-none transition-all placeholder:text-neutral-400"
+              class="w-full h-[40px] px-3.5 rounded-[12px] border-[0.5px] text-[13px] font-sans outline-none transition-all"
+              :class="isDark
+                ? 'bg-white/[0.07] border-white/14 focus:border-white/35 text-white placeholder:text-white/35'
+                : 'bg-white/75 border-black/14 focus:border-black/40 text-[#111111] placeholder:text-black/35'"
               autocomplete="current-password"
             />
           </div>
 
-          <div v-if="errorMessage" class="flex items-center gap-1.5 text-red-500 text-[12px] font-sans font-light tracking-normal">
+          <div v-if="errorMessage" class="flex items-center gap-1.5 text-red-500 text-[12px] font-sans">
             <AlertCircle class="w-3.5 h-3.5 shrink-0" />
             <span>{{ errorMessage }}</span>
           </div>
 
-          <div class="flex items-center justify-end gap-2.5 mt-2">
+          <div class="flex items-center justify-end gap-2.5 mt-1">
             <button 
               type="button"
               @click="emit('close')"
-              class="px-4 h-[36px] rounded-[8px] border border-black/15 text-neutral-600 hover:text-black font-sans font-light tracking-normal text-[13px] font-medium cursor-pointer transition-colors"
+              class="apple-glass-btn px-4 h-[36px] rounded-full text-[12.5px] font-medium cursor-pointer transition-all"
             >
               Cancel
             </button>
             <button 
               type="submit"
-              class="apple-glass-btn-dark bg-black text-white px-5 h-[36px] rounded-[8px] font-sans font-light tracking-normal text-[13px] font-medium apple-press cursor-pointer hover:bg-neutral-800 transition-all flex items-center justify-center gap-2 shadow-sm"
+              class="apple-glass-btn-dark px-5 h-[36px] rounded-full text-[12.5px] font-medium cursor-pointer transition-all flex items-center justify-center gap-2"
             >
               <Key class="w-3.5 h-3.5" />
               <span>Unlock Settings</span>
@@ -72,9 +90,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, nextTick } from 'vue';
-import { ShieldCheck, AlertCircle, Key } from 'lucide-vue-next';
+import { ref, computed, watch, nextTick } from 'vue';
+import { ShieldCheck, AlertCircle, Key, X } from 'lucide-vue-next';
 import { useAuthStore } from '../../stores/authStore.ts';
+import { useThemeStore } from '../../stores/themeStore.ts';
+
+const themeStore = useThemeStore();
+const isDark = computed(() => themeStore.isDark);
 
 const props = defineProps<{
   isOpen: boolean;

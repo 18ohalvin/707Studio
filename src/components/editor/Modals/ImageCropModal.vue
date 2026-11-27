@@ -9,50 +9,53 @@
   >
     <div 
       v-if="editorStore.isCropStudioOpen && currentImageUrl" 
-      class="fixed inset-0 z-50 flex items-center justify-center p-4 md:p-8 bg-[#0a0a0c]/90 backdrop-blur-2xl select-none"
+      class="fixed inset-0 z-[100] flex items-center justify-center p-4 md:p-8 bg-black/68 select-none"
       @keydown.esc="close"
+      @click.self="close"
       tabindex="-1"
     >
-      <!-- Main Studio Container -->
-      <div class="relative w-full max-w-[940px] h-[92vh] max-h-[820px] bg-[#121216] border border-white/10 rounded-2xl shadow-[0_25px_70px_rgba(0,0,0,0.8)] flex flex-col overflow-hidden text-white font-707">
+      <!-- Main Studio Container (Neutral #1a1a1a Apple Liquid Glass Darkroom) -->
+      <div class="studio-glass-modal is-dark relative w-full max-w-[940px] h-[92vh] max-h-[820px] flex flex-col overflow-hidden text-[#f5f5f5] font-sans">
         
         <!-- Header Bar -->
-        <div class="flex items-center justify-between px-6 py-4 border-b border-white/10 shrink-0 bg-[#16161b]">
+        <div class="flex items-center justify-between px-6 py-4 border-b-[0.5px] border-white/10 shrink-0 bg-[#1a1a1a]/70">
           <div class="flex items-center gap-3">
-            <div class="size-8 rounded-lg bg-white/10 flex items-center justify-center text-white">
+            <div class="size-8 rounded-full bg-white/[0.08] border-[0.5px] border-white/14 flex items-center justify-center text-white">
               <Crop class="size-4" />
             </div>
             <div>
-              <h2 class="text-[14px] font-semibold text-white tracking-tight">Interactive Crop & Framing Tool</h2>
-              <p class="text-[11px] text-neutral-400">Click & drag image freely to reposition • Scroll to zoom</p>
+              <h2 class="text-[14.5px] font-medium text-white tracking-[-0.015em]">Crop &amp; Framing</h2>
+              <p class="text-[11.5px] text-white/48 font-normal">Drag image to reposition · Scroll to zoom</p>
             </div>
           </div>
 
           <button 
             type="button"
             @click="close"
-            class="size-8 rounded-full bg-white/5 hover:bg-white/10 text-neutral-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+            class="editor-drawer-close is-dark"
             title="Close (Esc)"
           >
-            <X class="size-4" />
+            <X class="size-3.5" />
           </button>
         </div>
 
         <!-- Center Workspace Stage -->
         <div 
           ref="stageRef"
-          class="flex-1 w-full relative flex items-center justify-center overflow-hidden p-6 bg-[#0c0c0e]"
+          class="flex-1 w-full relative flex items-center justify-center overflow-hidden p-6 bg-[#141414]"
           @wheel.prevent="handleWheel"
         >
-          <!-- Ratio Selector Bar on Stage Top -->
-          <div class="absolute top-4 z-30 flex items-center gap-1.5 bg-black/60 backdrop-blur-xl border border-white/10 rounded-full px-2 py-1 shadow-lg overflow-x-auto max-w-[90%] no-scrollbar">
+          <!-- Ratio Selector Bar on Stage Top (Liquid Glass Pill Dock) -->
+          <div class="editor-liquid-dock is-dark absolute top-4 z-30 flex items-center gap-1 rounded-full px-1.5 py-1 overflow-x-auto max-w-[90%] no-scrollbar">
             <button
               v-for="r in cropRatios"
               :key="r.value"
               type="button"
               @click="setCropRatio(r.value)"
-              :class="activeRatio === r.value ? 'bg-white text-black font-medium shadow-sm' : 'text-neutral-400 hover:text-white'"
-              class="px-2.5 py-1 rounded-full text-[11px] transition-all whitespace-nowrap cursor-pointer"
+              :class="activeRatio === r.value
+                ? 'bg-white text-[#111111] font-medium shadow-[0_2px_8px_rgba(0,0,0,0.3)]'
+                : 'text-white/62 hover:text-white hover:bg-white/[0.08]'"
+              class="px-3 py-1 rounded-full text-[11.5px] transition-all whitespace-nowrap cursor-pointer"
             >
               {{ r.label }}
             </button>
@@ -108,15 +111,15 @@
         </div>
 
         <!-- Bottom Controls & Tooling -->
-        <div class="px-6 py-4 border-t border-white/10 shrink-0 bg-[#16161b] flex flex-col md:flex-row items-center justify-between gap-4">
+        <div class="px-6 py-4 border-t-[0.5px] border-white/10 shrink-0 bg-[#1a1a1a]/75 flex flex-col md:flex-row items-center justify-between gap-4">
           
           <!-- Left: Zoom & Scale Controls -->
-          <div class="flex items-center gap-3 w-full md:w-auto">
-            <span class="text-[12px] text-neutral-400 font-medium">Zoom</span>
+          <div class="flex items-center gap-2.5 w-full md:w-auto">
+            <span class="text-[12px] text-white/55 font-medium">Zoom</span>
             <button 
               type="button"
               @click="adjustZoom(-10)"
-              class="size-7 rounded-md bg-white/5 hover:bg-white/15 flex items-center justify-center text-white transition-colors cursor-pointer"
+              class="size-7 rounded-full bg-white/[0.08] hover:bg-white/[0.15] border-[0.5px] border-white/14 flex items-center justify-center text-white transition-colors cursor-pointer"
               title="Zoom out"
             >
               <Minus class="size-3.5" />
@@ -127,49 +130,49 @@
               max="300"
               step="1"
               v-model.number="zoom"
-              class="w-32 md:w-44 h-1.5 bg-neutral-700 rounded-lg appearance-none cursor-pointer accent-white"
+              class="w-32 md:w-40 cursor-pointer accent-white"
             />
             <button 
               type="button"
               @click="adjustZoom(10)"
-              class="size-7 rounded-md bg-white/5 hover:bg-white/15 flex items-center justify-center text-white transition-colors cursor-pointer"
+              class="size-7 rounded-full bg-white/[0.08] hover:bg-white/[0.15] border-[0.5px] border-white/14 flex items-center justify-center text-white transition-colors cursor-pointer"
               title="Zoom in"
             >
               <Plus class="size-3.5" />
             </button>
-            <span class="text-[11px] font-mono bg-white/10 px-2 py-0.5 rounded text-white min-w-[42px] text-center">
+            <span class="text-[11px] font-mono bg-white/[0.08] border-[0.5px] border-white/12 px-2.5 py-0.5 rounded-full text-white/90 min-w-[46px] text-center">
               {{ zoom }}%
             </span>
           </div>
 
           <!-- Center: Quick Alignment Presets -->
           <div class="flex items-center gap-1.5">
-            <span class="text-[11px] text-neutral-500 mr-1 hidden sm:inline">Align:</span>
+            <span class="text-[11.5px] text-white/45 mr-1 hidden sm:inline">Align</span>
             <button
               type="button"
               @click="setPresetPosition('top')"
-              class="px-2.5 py-1 text-[11px] rounded-md bg-white/5 hover:bg-white/10 text-neutral-300 hover:text-white transition-colors cursor-pointer"
+              class="px-3 h-[28px] text-[11.5px] rounded-full bg-white/[0.07] hover:bg-white/[0.14] border-[0.5px] border-white/12 text-white/80 hover:text-white transition-colors cursor-pointer"
             >
               Top
             </button>
             <button
               type="button"
               @click="setPresetPosition('center')"
-              class="px-2.5 py-1 text-[11px] rounded-md bg-white/5 hover:bg-white/10 text-neutral-300 hover:text-white transition-colors cursor-pointer"
+              class="px-3 h-[28px] text-[11.5px] rounded-full bg-white/[0.07] hover:bg-white/[0.14] border-[0.5px] border-white/12 text-white/80 hover:text-white transition-colors cursor-pointer"
             >
               Center
             </button>
             <button
               type="button"
               @click="setPresetPosition('bottom')"
-              class="px-2.5 py-1 text-[11px] rounded-md bg-white/5 hover:bg-white/10 text-neutral-300 hover:text-white transition-colors cursor-pointer"
+              class="px-3 h-[28px] text-[11.5px] rounded-full bg-white/[0.07] hover:bg-white/[0.14] border-[0.5px] border-white/12 text-white/80 hover:text-white transition-colors cursor-pointer"
             >
               Bottom
             </button>
             <button
               type="button"
               @click="resetCrop"
-              class="px-2.5 py-1 text-[11px] rounded-md bg-white/5 hover:bg-white/10 text-neutral-400 hover:text-white transition-colors cursor-pointer ml-1"
+              class="px-3 h-[28px] text-[11.5px] rounded-full bg-white/[0.05] hover:bg-white/[0.12] border-[0.5px] border-white/10 text-white/55 hover:text-white transition-colors cursor-pointer ml-1"
               title="Reset position and zoom"
             >
               Reset
@@ -181,16 +184,16 @@
             <button
               type="button"
               @click="close"
-              class="px-4 py-2 text-[12px] rounded-lg bg-white/5 hover:bg-white/10 text-neutral-300 hover:text-white transition-colors cursor-pointer"
+              class="h-[36px] px-4 text-[12.5px] font-medium rounded-full bg-white/[0.08] hover:bg-white/[0.15] border-[0.5px] border-white/14 text-white/85 hover:text-white transition-colors cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="button"
               @click="applyCrop"
-              class="px-5 py-2 text-[12px] font-medium rounded-lg bg-white text-black hover:bg-neutral-200 transition-colors shadow-lg cursor-pointer flex items-center gap-1.5"
+              class="h-[36px] px-5 text-[12.5px] font-medium rounded-full bg-white text-[#111111] hover:bg-neutral-200 transition-colors shadow-[0_2px_10px_rgba(0,0,0,0.35)] cursor-pointer flex items-center gap-1.5"
             >
-              <Check class="size-3.5 text-black" />
+              <Check class="size-3.5 text-[#111111]" />
               <span>Apply Crop</span>
             </button>
           </div>

@@ -1,5 +1,8 @@
 <template>
-  <div class="h-screen w-screen overflow-hidden flex flex-col bg-white text-black font-sans relative">
+  <div
+    class="h-screen w-screen overflow-hidden flex flex-col font-sans relative transition-colors duration-200"
+    :class="isDark ? 'bg-[#181818] text-[#f5f5f5]' : 'bg-[#f2f2f2] text-[#111111]'"
+  >
     <!-- Top Navigation Header (Figma Node 63:38) -->
     <EditorHeader />
 
@@ -20,12 +23,13 @@
 </template>
 
 <script setup lang="ts">
-import { watch, onUnmounted } from 'vue';
+import { computed, watch, onUnmounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useEditorStore } from '../stores/editorStore.ts';
 import { useBrandStore } from '../stores/brandStore.ts';
 import { useAuthStore } from '../stores/authStore.ts';
 import { usePresenceStore } from '../stores/presenceStore.ts';
+import { useThemeStore } from '../stores/themeStore.ts';
 import EditorHeader from '../components/editor/EditorHeader.vue';
 import FollowModeBanner from '../components/editor/FollowModeBanner.vue';
 import EditorCanvas from '../components/editor/EditorCanvas.vue';
@@ -40,6 +44,8 @@ const editorStore = useEditorStore();
 const brandStore = useBrandStore();
 const authStore = useAuthStore();
 const presenceStore = usePresenceStore();
+const themeStore = useThemeStore();
+const isDark = computed(() => themeStore.isDark);
 
 watch(
   () => editorStore.currentProjectId,
@@ -127,7 +133,19 @@ async function syncProjectFromRoute() {
   }
 
   const path = canonicalPath();
-  if (path && path !== route.path) router.replace(path);
+  if (path && path !== route.path) router.replace({ path, query: route.query });
+
+  if (route.query.focus === 'email') {
+    editorStore.addEmailPage();
+    const cleanQuery = { ...route.query };
+    delete cleanQuery.focus;
+    router.replace({ path: path || route.path, query: cleanQuery });
+  } else if (route.query.review === '1') {
+    editorStore.openReviewGate();
+    const cleanQuery = { ...route.query };
+    delete cleanQuery.review;
+    router.replace({ path: path || route.path, query: cleanQuery });
+  }
 }
 
 watch(() => [route.params.projectId, route.params.templateId], syncProjectFromRoute, { immediate: true });

@@ -9,95 +9,188 @@
     @touchcancel="handleCanvasTouchEnd"
     @click.self="handleCanvasClick"
     @dblclick="handleCanvasDoubleClick"
-    class="flex-1 bg-white relative overflow-hidden flex flex-col items-center justify-center select-none"
+    @dragover.prevent
+    @drop="handleDeskDrop"
+    class="editor-canvas-stage flex-1 relative overflow-hidden flex flex-col items-center justify-center select-none transition-colors duration-200"
     style="touch-action: none;"
     :class="[
+      isDark ? 'is-dark' : 'is-light',
       isPanning || isTouchPanning ? 'cursor-grabbing' : (isSpacePressed ? 'cursor-grab' : 'cursor-default')
     ]"
     data-node-id="63:37"
   >
-    <!-- Center Artboard Area: Adobe Transform Container (Supports Infinite Pan & Zoom) -->
+    <!-- Center Artboard Area: Adobe Transform Container (True Centering Without my-auto Collapse) -->
     <div 
       @click.self="handleCanvasClick"
-      class="flex-1 w-full flex items-center justify-center relative overflow-visible pointer-events-auto pt-[48px] pb-[96px]"
+      class="absolute inset-x-0 top-[48px] bottom-[80px] flex items-center justify-center overflow-visible pointer-events-auto"
     >
       <div 
         @click.self="handleCanvasClick"
-        class="origin-center flex items-center justify-center my-auto shrink-0 select-none relative"
+        class="origin-center flex items-center justify-center shrink-0 select-none relative"
         :class="[
           (isPanning || isModeTransitioning) ? 'transition-none' : 'transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]'
         ]"
         :style="{
-          transform: `translate3d(${editorStore.isPagesOpen ? 0 : editorStore.panX}px, ${editorStore.isPagesOpen ? 0 : editorStore.panY}px, 0px) scale(${editorStore.zoomLevel / 100})`
+          transform: `translate3d(${editorStore.panX}px, ${editorStore.panY}px, 0px) scale(${editorStore.zoomLevel / 100})`
         }"
       >
         <Transition name="canvas-zoom-switch" mode="out-in">
-          <!-- Mode 1: Scaled Down Mini Page Cards Overview (Figma Node 185:6590) - 5xX Centered Grid -->
-          <div 
+          <!-- Mode 1: Smart Route Overview (Clean Bus/Metro Flow Map + On-Card Smart Alerts) -->
+          <div
             v-if="editorStore.isPagesOpen"
-            key="pages-overview"
-            class="flex flex-wrap items-center justify-center gap-x-[24px] md:gap-x-[28px] gap-y-[64px] max-w-[805px] mx-auto shrink-0 pb-[72px]"
-            data-node-id="185:6590"
-            data-name="Pages Overview Mode"
+            key="pages-overview-flow"
+            class="flex items-center justify-center shrink-0"
+            data-name="Pages Flow Overview Mode"
           >
-            <MiniPageCard 
-              v-for="(page, pIdx) in editorStore.pages" 
-              :key="page.id"
-              :page="page"
-              :page-index="pIdx"
-              :is-selected="editorStore.activePageIndex === pIdx"
+            <PagesFlowOverview
               @select="handleSelectMiniPage"
               @open-edit="handleOpenEditMiniPage"
             />
-
-            <!-- Blank Canvas Card with Add Icon for Adding New Page -->
-            <div class="relative flex flex-col items-center select-none">
-              <div 
-                @click="handleAddNewPageFromOverview"
-                class="w-[138.6px] h-[300.5px] bg-[#f5f5f5]/50 hover:bg-[#f5f5f5] border-[0.5px] border-dashed border-black/25 hover:border-black relative flex flex-col items-center justify-center gap-2.5 cursor-pointer shrink-0 rounded-none transition-all duration-200 shadow-[0px_2px_12px_rgba(0,0,0,0.03)] hover:shadow-[0px_8px_24px_rgba(0,0,0,0.08)] group"
-                title="Add New Page"
-              >
-                <div class="size-9 rounded-full bg-white group-hover:bg-black text-black group-hover:text-white border border-black/10 group-hover:border-black flex items-center justify-center shadow-sm transition-all duration-200">
-                  <Plus class="w-4 h-4 stroke-[2]" />
-                </div>
-                <span class="font-707 text-[11px] font-medium text-neutral-500 group-hover:text-black transition-colors">
-                  Add Page
-                </span>
-              </div>
-            </div>
           </div>
 
-          <!-- Mode 2: Full-Size Editable Artboard Canvas View -->
-          <div 
+          <!-- Mode 2: Full-Size Editable Artboard Canvas View (Layout 1A: Single Horizontal Line with Separated Delivery Zone) -->
+          <div
             v-else
             key="canvas-edit"
-            class="flex items-center justify-center gap-[64px] shrink-0"
+            class="flex items-center justify-center shrink-0"
           >
-            <MobileArtboard 
-              v-for="(page, pIdx) in editorStore.pages" 
-              :key="page.id"
-              :page="page"
-              :page-index="pIdx"
-              :is-selected="editorStore.activePageIndex === pIdx"
-              @select-page="editorStore.selectPage(pIdx)"
-            />
-
-            <!-- Add Page Card directly on Canvas (Exact match to 393x852 iPhone 16/17 Pro Canvas Size) -->
-            <div 
-              @click="handleAddNewPageFromCanvas"
-              class="w-[393px] h-[852px] bg-[#f5f5f5]/50 hover:bg-[#f5f5f5] border-[0.5px] border-dashed border-black/30 hover:border-black relative flex flex-col items-center justify-center gap-3.5 cursor-pointer shrink-0 rounded-none transition-all duration-200 group select-none shadow-[0px_0px_30px_rgba(0,0,0,0.02)] hover:shadow-[0px_8px_30px_rgba(0,0,0,0.06)]"
-              title="Add New Page"
-            >
-              <div class="size-12 rounded-full bg-white group-hover:bg-black text-black group-hover:text-white border border-black/10 group-hover:border-black flex items-center justify-center shadow-sm transition-all duration-200 group-hover:scale-105">
-                <Plus class="w-5 h-5 stroke-[2]" />
+            <!-- ZONE 1: GUEST FLOW (Interactive Web Pages + Trailing Circular "+ Add Page") -->
+            <div class="flex flex-col items-start shrink-0">
+              <div
+                v-if="companionPageEntries.length > 0"
+                class="h-[34px] mb-[6px] pl-1 flex items-center gap-2 select-none"
+              >
+                <span
+                  class="font-sans text-[10.5px] font-medium uppercase tracking-[0.12em]"
+                  :class="isDark ? 'text-white/45' : 'text-black/45'"
+                >
+                  Guest Flow
+                </span>
+                <span
+                  class="font-sans text-[10.5px] tabular-nums"
+                  :class="isDark ? 'text-white/25' : 'text-black/28'"
+                >
+                  · {{ funnelPageEntries.length }} {{ funnelPageEntries.length === 1 ? 'page' : 'pages' }}
+                </span>
               </div>
-              <div class="flex flex-col items-center gap-1">
-                <span class="font-707 text-[14px] font-medium text-black tracking-tight">
-                  Add Page
+
+              <div class="flex items-center justify-center gap-[64px] shrink-0 min-h-[900px]">
+                <MobileArtboard
+                  v-for="entry in funnelPageEntries"
+                  :key="entry.page.id"
+                  :page="entry.page"
+                  :page-index="entry.index"
+                  :is-selected="editorStore.activePageIndex === entry.index"
+                  :dragging-page-index="draggingPageIndex"
+                  :page-drop-side="pageDropIndicator?.index === entry.index ? pageDropIndicator.side : null"
+                  @select-page="editorStore.selectPage(entry.index)"
+                  @page-drag-start="handleCanvasPageDragStart"
+                  @page-drag-over="handleCanvasPageDragOver"
+                  @page-drop="handleCanvasPageDrop"
+                  @page-drag-end="handleCanvasPageDragEnd"
+                />
+
+                <!-- Weightless Minimal "+ Add Page" Control with 707 Blue Sheen Ambience -->
+                <div
+                  v-if="!editorStore.isReadOnlyViewer"
+                  class="w-[64px] flex flex-col items-center justify-center gap-2 shrink-0 select-none"
+                >
+                  <button
+                    type="button"
+                    @click="handleAddNewPageFromCanvas"
+                    @mouseenter="onAddPageEnter"
+                    @mouseleave="isAddPageHovered = false"
+                    class="relative size-[48px] rounded-full border-[0.75px] flex items-center justify-center cursor-pointer transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group apple-press"
+                    :class="isDark
+                      ? 'bg-transparent hover:bg-[#0D72CB]/[0.12] border-white/[0.18] hover:border-[#0D72CB]/55 text-white/75 hover:text-[#4FA3EB] hover:shadow-[0_0_24px_rgba(13,114,203,0.34)] hover:scale-[1.06]'
+                      : 'bg-transparent hover:bg-[#0D72CB]/[0.07] border-black/[0.14] hover:border-[#0D72CB]/45 text-neutral-700 hover:text-[#0D72CB] hover:shadow-[0_0_22px_rgba(13,114,203,0.22)] hover:scale-[1.06]'"
+                    :title="`Add Page ${funnelPageEntries.length + 1}`"
+                    aria-label="Add Page"
+                  >
+                    <FocusBlueSheenBorder
+                      :active="isAddPageHovered"
+                      :radius="999"
+                      :stroke-width="2"
+                      :delay-ms="0"
+                      :trigger-key="addPageSheenTick"
+                    />
+                    <Plus class="w-[18px] h-[18px] stroke-[1.85] transition-transform duration-300 group-hover:rotate-90" />
+                  </button>
+                  <span
+                    class="font-sans text-[10.5px] font-medium tracking-[-0.01em] whitespace-nowrap transition-colors"
+                    :class="isAddPageHovered
+                      ? (isDark ? 'text-[#4FA3EB]' : 'text-[#0D72CB]')
+                      : (isDark ? 'text-white/45' : 'text-neutral-500')"
+                  >
+                    Add Page
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- VERTICAL ZONE SEPARATOR (128px breathing space + subtle vertical hairline) -->
+            <div
+              v-if="companionPageEntries.length > 0"
+              class="w-[128px] shrink-0 flex items-center justify-center self-stretch pointer-events-none select-none"
+              aria-hidden="true"
+            >
+              <div
+                class="w-px h-[780px] mt-[40px]"
+                :class="isDark
+                  ? 'bg-gradient-to-b from-transparent via-white/[0.14] to-transparent'
+                  : 'bg-gradient-to-b from-transparent via-black/[0.11] to-transparent'"
+              />
+            </div>
+
+            <!-- ZONE 2: DELIVERY ASSETS (Separated Companion Outputs — Ticket PDF & Guest Email) -->
+            <div
+              v-if="companionPageEntries.length > 0"
+              class="flex flex-col items-start shrink-0"
+            >
+              <div class="h-[34px] mb-[6px] pl-1 flex items-center gap-2 select-none">
+                <span
+                  class="font-sans text-[10.5px] font-medium uppercase tracking-[0.12em]"
+                  :class="isDark ? 'text-white/45' : 'text-black/45'"
+                >
+                  Delivery Assets
                 </span>
-                <span class="font-707 text-[12px] text-neutral-500 font-normal">
-                  Create Page {{ editorStore.pages.length + 1 }}
+                <span
+                  class="font-sans text-[10.5px]"
+                  :class="isDark ? 'text-white/25' : 'text-black/28'"
+                >
+                  · Automated PDF &amp; Email
                 </span>
+              </div>
+
+              <div class="flex items-center justify-center gap-[64px] shrink-0 min-h-[900px]">
+                <template
+                  v-for="entry in companionPageEntries"
+                  :key="entry.page.id"
+                >
+                  <EmailArtboard
+                    v-if="entry.page.kind === 'email'"
+                    :page="entry.page"
+                    :page-index="entry.index"
+                    :is-selected="editorStore.activePageIndex === entry.index"
+                    @select-page="editorStore.selectPage(entry.index)"
+                  />
+                  <TicketArtboard
+                    v-else-if="entry.page.kind === 'ticket'"
+                    :page="entry.page"
+                    :page-index="entry.index"
+                    :is-selected="editorStore.activePageIndex === entry.index"
+                    @select-page="editorStore.selectPage(entry.index)"
+                  />
+                  <MobileArtboard
+                    v-else
+                    :page="entry.page"
+                    :page-index="entry.index"
+                    :is-selected="editorStore.activePageIndex === entry.index"
+                    :dragging-page-index="null"
+                    :page-drop-side="null"
+                    @select-page="editorStore.selectPage(entry.index)"
+                  />
+                </template>
               </div>
             </div>
           </div>
@@ -122,26 +215,40 @@
       @select-request-widget="handleSelectRequestWidget"
     />
 
-    <!-- Done Action Button when in Pages Overview Mode (Access to exit overview page) -->
+    <!-- Subtle Whisper-Quiet Hint in Pages Overview Mode (No Bottom Dock Clutter) -->
     <Transition name="apple-dock-fade">
-      <div 
+      <p
         v-if="editorStore.isPagesOpen && !editorStore.isPreviewMode && !editorStore.isCropStudioOpen"
-        class="fixed left-1/2 -translate-x-1/2 bottom-[24px] z-[70] select-none pointer-events-auto"
+        class="hidden sm:block fixed left-1/2 -translate-x-1/2 bottom-[22px] z-[60] text-[11px] font-sans tracking-[-0.01em] select-none pointer-events-none whitespace-nowrap"
+        :class="isDark ? 'text-white/36' : 'text-black/38'"
       >
-        <button
-          @click="editorStore.closePages()"
-          class="apple-glass-btn-dark flex items-center justify-center gap-2 px-[24px] h-[40px] rounded-full shadow-[0px_10px_30px_rgba(0,0,0,0.25)] border border-white/20 cursor-pointer text-white hover:bg-neutral-900 transition-colors duration-150"
-          title="Exit Overview Page (Return to Canvas)"
-        >
-          <Check class="w-4 h-4 text-white stroke-[2.5]" />
-          <span class="font-707 font-medium text-white text-[13px] tracking-wide">
-            Done
-          </span>
-        </button>
-      </div>
+        <template v-if="overviewStats.edges.length > 0 && !editorStore.campaignAuditReport.isReady">
+          Click any route pill to trace its path · Hover alert badges for smart fixes
+        </template>
+        <template v-else-if="overviewStats.edges.length > 0">
+          Click any route pill to trace its path · Double-click a page to edit
+        </template>
+        <template v-else-if="!editorStore.campaignAuditReport.isReady">
+          Hover or click an alert badge on a page to view smart fixes
+        </template>
+        <template v-else>
+          Double-click any page to edit
+        </template>
+      </p>
     </Transition>
 
-    <!-- Center Floating Level 1 Bottom Toolbar when in normal canvas edit mode -->
+    <!-- Left Bottom Dock: Design | Hub Switcher -->
+    <Transition name="apple-dock-fade">
+      <EditorLeftDock
+        v-if="!editorStore.isPagesOpen && !editorStore.isPreviewMode && !editorStore.isCropStudioOpen"
+        @click.stop
+      />
+    </Transition>
+
+    <!-- Right-Edge Comments Overview Drawer -->
+    <CommentsPanel />
+
+    <!-- Center Floating Level 1 Bottom Toolbar (Viewers see Pages & Comment tools only) -->
     <Transition name="apple-dock-fade">
       <FloatingQuickAdd 
         v-if="!editorStore.isPagesOpen && !editorStore.isPreviewMode && !editorStore.isCropStudioOpen"
@@ -155,6 +262,8 @@
     <Transition name="apple-dock-fade">
       <ViewportControls 
         v-if="!editorStore.isPagesOpen && !editorStore.isPreviewMode && !editorStore.isCropStudioOpen"
+        :is-settings-open="showProjectSettingsModal || editorStore.isProjectSettingsOpen"
+        :is-shortcuts-open="showShortcutsModal"
         @click.stop
         @open-settings="showProjectSettingsModal = true"
         @open-shortcuts="showShortcutsModal = true"
@@ -243,14 +352,24 @@
       @close="editorStore.isTicketSidebarOpen = false"
     />
 
+    <!-- Structured Email Design setup (Guest Email page) -->
+    <EmailSetupSidebar
+      @click.stop
+      :is-open="editorStore.isEmailSidebarOpen"
+      @close="editorStore.isEmailSidebarOpen = false"
+    />
+
     <!-- Global Apple-Glass Floating Toast Notification -->
     <Transition name="apple-dock-fade">
       <div 
         v-if="editorStore.activeToastMessage" 
-        class="fixed top-[76px] left-1/2 -translate-x-1/2 z-[80] select-none pointer-events-none"
+        class="fixed top-[64px] left-1/2 -translate-x-1/2 z-[80] select-none pointer-events-none"
       >
-        <div class="apple-frost text-black border border-white/60 px-4 py-2.5 rounded-full text-[12px] font-707 font-medium shadow-[0px_12px_36px_rgba(0,0,0,0.12),0_1px_3px_rgba(0,0,0,0.06)] flex items-center gap-2.5 tracking-tight animate-apple-pop">
-          <AlertCircle class="w-4 h-4 text-amber-500 shrink-0" />
+        <div
+          class="editor-glass-popover px-4 py-2.5 rounded-full text-[12px] font-sans font-medium flex items-center gap-2.5 tracking-[-0.01em] animate-apple-pop"
+          :class="isDark ? 'is-dark' : ''"
+        >
+          <AlertCircle class="w-4 h-4 text-moss-500 shrink-0" />
           <span>{{ editorStore.activeToastMessage }}</span>
         </div>
       </div>
@@ -266,11 +385,17 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, onMounted, onUnmounted } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { useEditorStore } from '../../stores/editorStore.ts';
-import { Plus, Check, AlertCircle } from 'lucide-vue-next';
+import { useThemeStore } from '../../stores/themeStore.ts';
+import { Plus, AlertCircle } from 'lucide-vue-next';
 import MobileArtboard from './MobileArtboard.vue';
-import MiniPageCard from './MiniPageCard.vue';
+import EmailArtboard from './EmailArtboard.vue';
+import TicketArtboard from './TicketArtboard.vue';
+import PagesFlowOverview from './PagesFlowOverview.vue';
+import FocusBlueSheenBorder from '../common/FocusBlueSheenBorder.vue';
+import { buildPageFlowLayout } from '../../utils/pageFlowGraph.ts';
+import EditorLeftDock from './EditorLeftDock.vue';
 import FloatingQuickAdd from './FloatingQuickAdd.vue';
 import QuickAddLevel2Menu from './QuickAddLevel2Menu.vue';
 import ViewportControls from './ViewportControls.vue';
@@ -285,22 +410,88 @@ import DocumentSetupSidebar from './DocumentSetupSidebar.vue';
 import ModalSetupSidebar from './ModalSetupSidebar.vue';
 import EPassSetupSidebar from './EPassSetupSidebar.vue';
 import TicketSetupSidebar from './TicketSetupSidebar.vue';
+import EmailSetupSidebar from './EmailSetupSidebar.vue';
 import LayersSidebar from './LayersSidebar.vue';
+import CommentsPanel from './CommentsPanel.vue';
 import ProjectInfoSettingsModal from './Modals/ProjectInfoSettingsModal.vue';
 import KeyboardShortcutsModal from './Modals/KeyboardShortcutsModal.vue';
 
 const editorStore = useEditorStore();
+const themeStore = useThemeStore();
+const isDark = computed(() => themeStore.isDark);
 const canvasRef = ref<HTMLElement | null>(null);
 const showProjectSettingsModal = ref(false);
 const showShortcutsModal = ref(false);
+const isAddPageHovered = ref(false);
+const addPageSheenTick = ref(0);
+
+const funnelPageEntries = computed(() =>
+  editorStore.pages
+    .map((page, index) => ({ page, index }))
+    .filter(({ page }) => page.kind !== 'ticket' && page.kind !== 'email')
+);
+
+const companionPageEntries = computed(() =>
+  editorStore.pages
+    .map((page, index) => ({ page, index }))
+    .filter(({ page }) => page.kind === 'ticket' || page.kind === 'email')
+);
+
+function onAddPageEnter() {
+  isAddPageHovered.value = true;
+  addPageSheenTick.value += 1;
+}
 
 // Overview / Canvas Mode Zoom Transition State
 const isModeTransitioning = ref(false);
 let modeTransitionTimer: ReturnType<typeof setTimeout> | null = null;
 
-watch(() => editorStore.isPagesOpen, () => {
+const overviewStats = computed(() => buildPageFlowLayout(editorStore.pages));
+
+function centerOverviewOnSelectedPage(zoom = editorStore.zoomLevel) {
+  if (!editorStore.isPagesOpen) return;
+  const flow = overviewStats.value;
+  if (!flow.nodes.length) {
+    editorStore.panX = 0;
+    editorStore.panY = 0;
+    return;
+  }
+  const activePage = editorStore.pages[editorStore.activePageIndex];
+  const node =
+    (activePage && flow.nodes.find(n => n.pageId === activePage.id)) ||
+    flow.nodes[0];
+  if (!node) return;
+  const scale = zoom / 100;
+  const nodeCenterX = node.x + node.width / 2;
+  const nodeCenterY = node.y + node.height / 2;
+  editorStore.panX = Math.round(((flow.width / 2) - nodeCenterX) * scale * 100) / 100;
+  editorStore.panY = Math.round(((flow.height / 2) - nodeCenterY) * scale * 100) / 100;
+}
+
+function fitOverviewToViewport() {
+  if (!editorStore.isPagesOpen) return;
+  const rect = canvasRef.value?.getBoundingClientRect();
+  if (!rect || rect.width === 0 || rect.height === 0) {
+    editorStore.zoomLevel = 88;
+    centerOverviewOnSelectedPage(88);
+    return;
+  }
+  const flow = overviewStats.value;
+  const availW = Math.max(360, rect.width - 96);
+  const availH = Math.max(320, rect.height - 150);
+  const scaleW = (availW / Math.max(flow.width, 320)) * 100;
+  const scaleH = (availH / Math.max(flow.height, 320)) * 100;
+  const fitted = Math.round(Math.min(100, Math.max(48, Math.min(scaleW, scaleH))));
+  editorStore.zoomLevel = fitted;
+  centerOverviewOnSelectedPage(fitted);
+}
+
+watch(() => editorStore.isPagesOpen, (open) => {
   isModeTransitioning.value = true;
   if (modeTransitionTimer) clearTimeout(modeTransitionTimer);
+  if (open) {
+    fitOverviewToViewport();
+  }
   modeTransitionTimer = setTimeout(() => {
     isModeTransitioning.value = false;
   }, 260);
@@ -338,14 +529,93 @@ function isInputElement(target: EventTarget | null): boolean {
   return tagName === 'input' || tagName === 'textarea' || target.isContentEditable;
 }
 
+function zoomCanvasByStep(delta: number) {
+  const prevZoom = editorStore.zoomLevel || 100;
+  const minZoom = editorStore.isPagesOpen ? 25 : 30;
+  const maxZoom = editorStore.isPagesOpen ? 180 : 250;
+  const nextZoom = Math.min(maxZoom, Math.max(minZoom, Math.round(prevZoom + delta)));
+  if (nextZoom === prevZoom) return;
+  const scaleRatio = nextZoom / prevZoom;
+  editorStore.isFitMode = false;
+  editorStore.zoomLevel = nextZoom;
+  editorStore.panX = Math.round(editorStore.panX * scaleRatio * 100) / 100;
+  editorStore.panY = Math.round(editorStore.panY * scaleRatio * 100) / 100;
+}
+
 function handleKeyDown(e: KeyboardEvent) {
+  const isCmdOrCtrlEarly = e.metaKey || e.ctrlKey;
+
+  // Canvas Zoom Shortcuts (Cmd/Ctrl + , Cmd/Ctrl - , Cmd/Ctrl 0 , Cmd/Ctrl 1)
+  // Always intercept before browser page-zoom so Chrome never scales the studio UI.
+  if (isCmdOrCtrlEarly && !e.altKey) {
+    if (e.key === '+' || e.key === '=' || e.code === 'Equal' || e.code === 'NumpadAdd') {
+      e.preventDefault();
+      zoomCanvasByStep(10);
+      return;
+    }
+    if (e.key === '-' || e.key === '_' || e.code === 'Minus' || e.code === 'NumpadSubtract') {
+      e.preventDefault();
+      zoomCanvasByStep(-10);
+      return;
+    }
+    if (e.key === '0' || e.code === 'Digit0' || e.code === 'Numpad0') {
+      e.preventDefault();
+      if (editorStore.isPagesOpen) {
+        fitOverviewToViewport();
+      } else {
+        editorStore.isFitMode = true;
+        editorStore.zoomLevel = editorStore.fitZoomLevel;
+        editorStore.panX = editorStore.getPageCenterOffsetX(editorStore.activePageIndex, editorStore.fitZoomLevel);
+        editorStore.panY = editorStore.getPageCenterOffsetY(editorStore.activePageIndex, editorStore.fitZoomLevel);
+      }
+      return;
+    }
+    if (e.key === '1' || e.code === 'Digit1' || e.code === 'Numpad1') {
+      e.preventDefault();
+      editorStore.isFitMode = false;
+      editorStore.zoomLevel = 100;
+      if (editorStore.isPagesOpen) {
+        centerOverviewOnSelectedPage(100);
+      } else {
+        editorStore.panX = editorStore.getPageCenterOffsetX(editorStore.activePageIndex, 100);
+        editorStore.panY = editorStore.getPageCenterOffsetY(editorStore.activePageIndex, 100);
+      }
+      return;
+    }
+  }
+
   if (e.key === 'Escape' || e.code === 'Escape') {
     if (showShortcutsModal.value) {
       showShortcutsModal.value = false;
       return;
     }
+    if (editorStore.draftCommentAnchor) {
+      editorStore.cancelDraftComment();
+      return;
+    }
+    if (editorStore.activeCommentThreadId) {
+      editorStore.openCommentThread(null);
+      return;
+    }
+    if (editorStore.isCommentMode) {
+      editorStore.toggleCommentMode(false);
+      return;
+    }
+    if (editorStore.isCommentsPanelOpen) {
+      editorStore.toggleCommentsPanel(false);
+      return;
+    }
+    if (editorStore.pinnedAuditPageId) {
+      editorStore.pinnedAuditPageId = null;
+      return;
+    }
+    if (editorStore.isPagesOpen) {
+      editorStore.closePages();
+      return;
+    }
     editorStore.closeAllSidebars();
     editorStore.selectWidget(null);
+    editorStore.exitCanvasSpotlight();
     return;
   }
 
@@ -369,6 +639,21 @@ function handleKeyDown(e: KeyboardEvent) {
     e.preventDefault();
     return;
   }
+
+  // 0b. Figma-Style Comment Shortcuts (C = Comment Mode, Shift+C = Toggle Pins) — Available to Editors & Viewers
+  if (!isCmdOrCtrl && !e.altKey && key === 'c' && !editorStore.isTemplateMode && !editorStore.isPreviewMode) {
+    e.preventDefault();
+    if (e.shiftKey) {
+      editorStore.showCommentPins = !editorStore.showCommentPins;
+      editorStore.showToast(editorStore.showCommentPins ? 'Comment pins visible.' : 'Comment pins hidden.');
+    } else {
+      editorStore.toggleCommentMode();
+    }
+    return;
+  }
+
+  // View-only collaborators can pan/zoom/inspect shortcuts & comment, never mutate blocks or history
+  if (editorStore.isReadOnlyViewer) return;
 
   // 1. History (Undo: Cmd+Z, Redo: Cmd+Shift+Z or Cmd+Y)
   if (isCmdOrCtrl && key === 'z') {
@@ -429,7 +714,7 @@ function handleKeyDown(e: KeyboardEvent) {
       editorStore.removeWidget(editorStore.selectedWidgetId);
     } else if (editorStore.pages.length > 1 && editorStore.activePageIndex >= 0) {
       const pIdx = editorStore.activePageIndex;
-      if (editorStore.pages[pIdx]?.kind !== 'ticket') {
+      if (editorStore.pages[pIdx]?.kind !== 'ticket' && editorStore.pages[pIdx]?.kind !== 'email') {
         e.preventDefault();
         editorStore.removePage(pIdx);
         editorStore.showToast(`Page ${pIdx + 1} removed.`);
@@ -460,10 +745,17 @@ function handleKeyUp(e: KeyboardEvent) {
 }
 
 function handleCanvasMouseDown(e: MouseEvent) {
-  // Freeform move requires holding Space (Hand tool) or middle click
+  // Freeform move requires holding Space (Hand tool), middle click,
+  // or dragging empty canvas background inside Pages Overview mode
   const isMiddleClick = e.button === 1;
+  const target = e.target as HTMLElement | null;
+  const isOverviewBgDrag =
+    editorStore.isPagesOpen &&
+    e.button === 0 &&
+    Boolean(target) &&
+    !target!.closest('button, input, textarea, [data-flow-page-id], [data-name="Template Container"], .editor-liquid-dock, .editor-glass-popover');
 
-  if (isSpacePressed.value || isMiddleClick) {
+  if (isSpacePressed.value || isMiddleClick || isOverviewBgDrag) {
     isPanning.value = true;
     startClientX = e.clientX;
     startClientY = e.clientY;
@@ -539,7 +831,10 @@ function handleWheel(e: WheelEvent) {
 function handleCanvasDoubleClick(e: MouseEvent) {
   if (isInputElement(e.target)) return;
   const target = e.target as HTMLElement | null;
-  if (target && !target.closest('.apple-card-hover') && !target.closest('[data-name="Template Container"]')) {
+  if (
+    target &&
+    !target.closest('aside, header, button, [role="dialog"], .editor-liquid-dock, .apple-card-hover, [data-name="Template Container"]')
+  ) {
     editorStore.focusPage(editorStore.activePageIndex);
   }
 }
@@ -667,12 +962,44 @@ function handleCanvasTouchEnd(e: TouchEvent) {
     // Re-center smoothly if user panned slightly
     if (!editorStore.isPagesOpen) {
       const expectedPanX = editorStore.getPageCenterOffsetX(editorStore.activePageIndex);
-      if (Math.abs(editorStore.panX - expectedPanX) < 50 && Math.abs(editorStore.panY) < 50) {
+      const expectedPanY = editorStore.getPageCenterOffsetY(editorStore.activePageIndex);
+      if (Math.abs(editorStore.panX - expectedPanX) < 50 && Math.abs(editorStore.panY - expectedPanY) < 50) {
         editorStore.panX = expectedPanX;
-        editorStore.panY = 0;
+        editorStore.panY = expectedPanY;
       }
     }
   }
+}
+
+const draggingPageIndex = ref<number | null>(null);
+const pageDropIndicator = ref<{ index: number; side: 'left' | 'right' } | null>(null);
+
+function handleCanvasPageDragStart(index: number) {
+  draggingPageIndex.value = index;
+  pageDropIndicator.value = null;
+}
+
+function handleCanvasPageDragOver(payload: { index: number; side: 'left' | 'right' }) {
+  if (draggingPageIndex.value === null) return;
+  pageDropIndicator.value = payload;
+}
+
+function handleCanvasPageDrop(payload: { index: number; side: 'left' | 'right' }) {
+  if (draggingPageIndex.value !== null) {
+    const from = draggingPageIndex.value;
+    let to = payload.side === 'right' ? payload.index + 1 : payload.index;
+    if (from < to) to -= 1;
+    if (from !== to) {
+      editorStore.movePage(from, to);
+    }
+  }
+  draggingPageIndex.value = null;
+  pageDropIndicator.value = null;
+}
+
+function handleCanvasPageDragEnd() {
+  draggingPageIndex.value = null;
+  pageDropIndicator.value = null;
 }
 
 function handleSelectMiniPage(index: number) {
@@ -696,14 +1023,34 @@ function handleSelectNewPage() {
   editorStore.closeAddMenu();
 }
 
-function handleAddNewPageFromOverview() {
-  editorStore.addPage();
+function handleDeskDrop(e: DragEvent) {
+  let dragData = editorStore.draggedWidget;
+  if (!dragData && e.dataTransfer) {
+    try {
+      const raw = e.dataTransfer.getData('application/json');
+      if (raw) dragData = JSON.parse(raw);
+    } catch {
+      // ignore non-json drag payloads
+    }
+  }
+  if (dragData?.customProps?.isEmailCompanion) {
+    e.preventDefault();
+    editorStore.draggedWidget = null;
+    editorStore.isDraggingOverCanvas = false;
+    editorStore.addEmailPage();
+    return;
+  }
+  if (dragData?.customProps?.isTicketCompanion) {
+    e.preventDefault();
+    editorStore.draggedWidget = null;
+    editorStore.isDraggingOverCanvas = false;
+    editorStore.addTicketPage();
+  }
 }
 
 function handleAddNewPageFromCanvas() {
   editorStore.addPage();
-  editorStore.selectPage(editorStore.pages.length - 1);
-  editorStore.showToast(`Page ${editorStore.pages.length} created.`);
+  editorStore.showToast(`Page ${editorStore.activePageIndex + 1} created.`);
 }
 
 function handleSelectRequestWidget() {
@@ -714,6 +1061,7 @@ function handleSelectRequestWidget() {
 function handleCanvasClick() {
   editorStore.selectWidget(null);
   editorStore.closeAllSidebars();
+  editorStore.exitCanvasSpotlight();
 }
 
 function toggleLayers() {
@@ -725,11 +1073,20 @@ function togglePages() {
 }
 
 watch(
-  () => [editorStore.activePageIndex, editorStore.pages.length, editorStore.zoomLevel],
+  () => [
+    editorStore.activePageIndex,
+    editorStore.pages.length,
+    editorStore.zoomLevel,
+    overviewStats.value.width,
+    overviewStats.value.height
+  ],
   () => {
-    if (!editorStore.isPagesOpen && !isPanning.value && !isWheelActive.value) {
+    if (isPanning.value || isWheelActive.value) return;
+    if (editorStore.isPagesOpen) {
+      centerOverviewOnSelectedPage(editorStore.zoomLevel);
+    } else {
       editorStore.panX = editorStore.getPageCenterOffsetX(editorStore.activePageIndex);
-      editorStore.panY = 0;
+      editorStore.panY = editorStore.getPageCenterOffsetY(editorStore.activePageIndex);
     }
   }
 );
@@ -760,7 +1117,7 @@ onMounted(() => {
   }
   // Guarantee active selected page is centered in viewport
   editorStore.panX = editorStore.getPageCenterOffsetX(editorStore.activePageIndex);
-  editorStore.panY = 0;
+  editorStore.panY = editorStore.getPageCenterOffsetY(editorStore.activePageIndex);
 });
 
 onUnmounted(() => {

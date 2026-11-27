@@ -2,8 +2,9 @@ import { Router, Request, Response } from 'express';
 import { pool, getDbStatus } from '../db.js';
 import { readDataFile, writeDataFile } from '../fileStorage.js';
 import { externalizeInlineImages } from '../inlineImages.js';
-import { requireAuth, getClaims, isSuperAdminClaims, optionalClaims } from '../auth.js';
-import { canAccessProject, canUseBrandSlug, findProject } from '../access.js';
+import { requireAuth, getClaims, isSuperAdminClaims, optionalClaims, type SessionClaims } from '../auth.js';
+import { canAccessProject, canEditProject, canManageCollaborators, canUseBrandSlug, findProject, userHasBrandEligibility } from '../access.js';
+import { broadcastProjectEvent } from '../presence.js';
 import { clearSlotCache } from '../slots.js';
 import {
   rowToProject, forClient, liveView, isLive, listHistory,
@@ -27,6 +28,56 @@ async function denyIfForeign(res: Response, id: string): Promise<boolean> {
     return true;
   }
   return false;
+}
+
+async function denyIfReadOnly(res: Response, id: string): Promise<boolean> {
+  const existing = await findProject(id);
+  if (!existing) return false;
+  const claims = getClaims(res);
+  if (!canAccessProject(claims, existing)) {
+    res.status(403).json({ success: false, error: 'This project belongs to another account.' });
+    return true;
+  }
+  if (!canEditProject(claims, existing)) {
+    res.status(403).json({ success: false, error: 'You have view-only access to this campaign.' });
+    return true;
+  }
+  return false;
+}
+
+async function loadAllUsersSafe(): Promise<any[]> {
+  if (getDbStatus().isConnected) {
+    try {
+      const result = await pool.query('SELECT id, name, email, role, assigned_brands, avatar_url, status FROM users ORDER BY name ASC');
+      return result.rows.map((r: any) => ({
+        id: r.id,
+        name: r.name,
+        email: r.email,
+        role: r.role || 'editor',
+        assignedBrands: typeof r.assigned_brands === 'string' ? JSON.parse(r.assigned_brands) : (r.assigned_brands || []),
+        avatarUrl: r.avatar_url || '',
+        status: r.status || 'active'
+      }));
+    } catch (err: any) {
+      console.error('[DB] Error reading users for collaborator lookup:', err.message);
+    }
+  }
+  const raw = readDataFile<any[]>('users.json', []);
+  return raw.map((u: any) => ({
+    id: u.id,
+    name: u.name,
+    email: u.email,
+    role: u.role || 'editor',
+    assignedBrands: Array.isArray(u.assignedBrands) ? u.assignedBrands : (Array.isArray(u.assigned_brands) ? u.assigned_brands : []),
+    avatarUrl: u.avatarUrl || u.avatar_url || '',
+    status: u.status || 'active'
+  }));
+}
+
+function makeInitials(name: string): string {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length > 1) return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  return String(name || 'U').slice(0, 2).toUpperCase();
 }
 
 /** Display name for history entries ("who did this"), sent by the studio UI. */
@@ -73,6 +124,433 @@ pagesRouter.get('/', requireAuth, async (req: Request, res: Response) => {
     filtered = filtered.filter(p => p.status === status);
   }
   return res.json({ success: true, data: filtered.map(rowToProject).filter(p => canAccessProject(claims, p)).map(forClient) });
+});
+
+// GET /api/pages/:id/eligible-collaborators - Same-brand active team members eligible to be invited
+pagesRouter.get('/:id/eligible-collaborators', requireAuth, async (req: Request, res: Response) => {
+  const id = String(req.params.id);
+  const project = await findProject(id);
+  if (!project) return res.status(404).json({ success: false, error: 'Project not found.' });
+  const claims = getClaims(res);
+  if (!canAccessProject(claims, project)) {
+    return res.status(403).json({ success: false, error: 'This project belongs to another account.' });
+  }
+
+  const brandSlug = String(project.brand_slug || 'atmos');
+  const ownerId = String(project.owner_id || '');
+  const ownerEmail = String(project.owner_email || '').toLowerCase().trim();
+  const users = await loadAllUsersSafe();
+
+  const eligible = users
+    .filter((u) => {
+      if (u.status && u.status !== 'active') return false;
+      if (u.role === 'gate') return false;
+      const uEmail = String(u.email || '').toLowerCase().trim();
+      if ((ownerId && u.id === ownerId) || (ownerEmail && uEmail === ownerEmail)) return false;
+      if (u.role === 'superadmin') return true;
+      return userHasBrandEligibility(u.assignedBrands, brandSlug);
+    })
+    .map((u) => ({
+      userId: u.id,
+      name: u.name,
+      email: u.email,
+      initials: makeInitials(u.name),
+      avatarUrl: u.avatarUrl || '',
+      role: u.role,
+      assignedBrands: u.assignedBrands
+    }));
+
+  return res.json({ success: true, data: eligible, brand_slug: brandSlug });
+});
+
+// PUT /api/pages/:id/collaborators - Owner/Superadmin manages invited same-brand teammates & roles
+pagesRouter.put('/:id/collaborators', requireAuth, async (req: Request, res: Response) => {
+  const id = String(req.params.id);
+  const project = await findProject(id);
+  if (!project) return res.status(404).json({ success: false, error: 'Project not found.' });
+  const claims = getClaims(res);
+  if (!canManageCollaborators(claims, project)) {
+    return res.status(403).json({ success: false, error: 'Only the project owner or superadmin can manage collaborators.' });
+  }
+
+  const brandSlug = String(project.brand_slug || 'atmos');
+  const requestedList = Array.isArray(req.body?.collaborators) ? req.body.collaborators : [];
+  const requestedMode = req.body?.access_mode === 'brand' ? 'brand' : 'invite_only';
+  const users = await loadAllUsersSafe();
+  const now = new Date().toISOString();
+  const ownerId = String(project.owner_id || '');
+  const ownerEmail = String(project.owner_email || '').toLowerCase().trim();
+
+  const sanitized: any[] = [];
+  const seen = new Set<string>();
+
+  for (const item of requestedList) {
+    const rawId = String(item?.userId || '').trim();
+    const rawEmail = String(item?.email || '').toLowerCase().trim();
+    const matched = users.find((u) =>
+      (rawId && u.id === rawId) || (rawEmail && String(u.email || '').toLowerCase().trim() === rawEmail)
+    );
+    if (!matched) {
+      return res.status(400).json({ success: false, error: `Team member "${item?.email || item?.name || 'unknown'}" was not found.` });
+    }
+    if (matched.status && matched.status !== 'active') {
+      return res.status(400).json({ success: false, error: `${matched.name} is not an active account.` });
+    }
+    if (matched.role === 'gate') {
+      return res.status(400).json({ success: false, error: 'Door scanner (gate) accounts cannot be invited as campaign collaborators.' });
+    }
+    const mEmail = String(matched.email || '').toLowerCase().trim();
+    if ((ownerId && matched.id === ownerId) || (ownerEmail && mEmail === ownerEmail)) continue;
+    if (matched.role !== 'superadmin' && !userHasBrandEligibility(matched.assignedBrands, brandSlug)) {
+      return res.status(403).json({
+        success: false,
+        error: `${matched.name} does not have access to the "${brandSlug}" brand workspace. Ask a Superadmin to grant multi-brand access first.`
+      });
+    }
+    if (seen.has(matched.id)) continue;
+    seen.add(matched.id);
+
+    sanitized.push({
+      userId: matched.id,
+      email: mEmail,
+      name: matched.name,
+      initials: makeInitials(matched.name),
+      avatarUrl: matched.avatarUrl || '',
+      role: item?.role === 'viewer' ? 'viewer' : 'editor',
+      invitedAt: item?.invitedAt || now,
+      invitedBy: item?.invitedBy || claims.email || claims.sub
+    });
+  }
+
+  if (getDbStatus().isConnected) {
+    try {
+      const result = await pool.query(
+        `UPDATE pages SET collaborators = $1, access_mode = $2, updated_at = $3 WHERE id = $4 RETURNING *`,
+        [JSON.stringify(sanitized), requestedMode, now, id]
+      );
+      if (!result.rows[0]) return res.status(404).json({ success: false, error: 'Project not found.' });
+      broadcastProjectEvent(id, {
+        type: 'collaborators_updated',
+        projectId: id,
+        collaborators: sanitized,
+        access_mode: requestedMode
+      });
+      return res.json({ success: true, data: forClient(rowToProject(result.rows[0])) });
+    } catch (err: any) {
+      console.error('[DB] Error saving collaborators:', err.message);
+      return res.status(500).json({ success: false, error: 'Could not save collaborators.' });
+    }
+  }
+
+  inMemoryPages = readDataFile<any[]>('pages.json', inMemoryPages);
+  const idx = inMemoryPages.findIndex(p => p.id === id);
+  if (idx < 0) return res.status(404).json({ success: false, error: 'Project not found.' });
+  inMemoryPages[idx] = { ...inMemoryPages[idx], collaborators: sanitized, access_mode: requestedMode, updated_at: now };
+  writeDataFile('pages.json', inMemoryPages);
+  broadcastProjectEvent(id, {
+    type: 'collaborators_updated',
+    projectId: id,
+    collaborators: sanitized,
+    access_mode: requestedMode
+  });
+  return res.json({ success: true, data: forClient(rowToProject(inMemoryPages[idx])) });
+});
+
+// ============================================================================
+// FIGMA-STYLE LIVE WIDGET & CANVAS COMMENTS (Owner, Editor, Viewer, Superadmin)
+// ============================================================================
+
+const COMMENT_COLORS = ['#0D72CB', '#2e7d32', '#7e2c32', '#8f7c50', '#6366f1', '#0f766e', '#c2410c'];
+
+function pickAuthorColor(seed: string): string {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) hash = ((hash << 5) - hash) + seed.charCodeAt(i);
+  return COMMENT_COLORS[Math.abs(hash) % COMMENT_COLORS.length];
+}
+
+function parseCommentsList(raw: any): any[] {
+  if (Array.isArray(raw)) return raw;
+  if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+function extractCommentMentions(body: string, rawMentions: any, project: any, claims: SessionClaims): string[] {
+  const out = new Set<string>();
+  if (Array.isArray(rawMentions)) {
+    for (const m of rawMentions) {
+      const v = String(m || '').trim();
+      if (v) out.add(v);
+    }
+  }
+  const lowerBody = body.toLowerCase();
+  if (/(?:^|\s)@(superadmin|707\s*admin|admin)\b/i.test(body)) {
+    out.add('superadmin');
+  }
+  const ownerId = String(project?.owner_id || '').trim();
+  const ownerEmail = String(project?.owner_email || '').toLowerCase().trim();
+  const ownerName = String(project?.created_by || '').trim();
+  if (ownerName && lowerBody.includes(`@${ownerName.toLowerCase()}`)) {
+    if (ownerId) out.add(ownerId);
+    if (ownerEmail) out.add(ownerEmail);
+  }
+  if (ownerEmail && lowerBody.includes(`@${ownerEmail}`)) {
+    if (ownerId) out.add(ownerId);
+    out.add(ownerEmail);
+  }
+  const collabs = Array.isArray(project?.collaborators) ? project.collaborators : [];
+  for (const c of collabs) {
+    const cName = String(c?.name || '').trim();
+    const cEmail = String(c?.email || '').toLowerCase().trim();
+    const cId = String(c?.userId || '').trim();
+    if ((cName && lowerBody.includes(`@${cName.toLowerCase()}`)) || (cEmail && lowerBody.includes(`@${cEmail}`))) {
+      if (cId) out.add(cId);
+      if (cEmail) out.add(cEmail);
+    }
+  }
+  // Whenever Superadmin comments on a brand campaign, automatically tag the project owner
+  if (isSuperAdminClaims(claims)) {
+    const isSelfOwned = (ownerId && ownerId === claims.sub) || (ownerEmail && ownerEmail === String(claims.email || '').toLowerCase());
+    if (!isSelfOwned) {
+      if (ownerId) out.add(ownerId);
+      if (ownerEmail) out.add(ownerEmail);
+    }
+  }
+  return Array.from(out);
+}
+
+async function resolveCommentAuthor(claims: SessionClaims): Promise<{ id: string; name: string; email: string; initials: string; color: string }> {
+  const users = await loadAllUsersSafe();
+  const matched = users.find(
+    u => u.id === claims.sub || (claims.email && String(u.email || '').toLowerCase() === String(claims.email).toLowerCase())
+  );
+  const name = matched?.name || (claims.email ? claims.email.split('@')[0] : 'Studio Member');
+  const email = matched?.email || claims.email || '';
+  const id = matched?.id || claims.sub || email || 'member';
+  return {
+    id,
+    name,
+    email,
+    initials: makeInitials(name),
+    color: claims.role === 'superadmin' ? '#7e2c32' : pickAuthorColor(id)
+  };
+}
+
+async function persistProjectComments(projectId: string, comments: any[], actorName?: string, threadId?: string) {
+  const now = new Date().toISOString();
+  if (getDbStatus().isConnected) {
+    await pool.query(
+      `UPDATE pages SET comments = $1::jsonb, updated_at = $2 WHERE id = $3`,
+      [JSON.stringify(comments), now, projectId]
+    );
+  } else {
+    inMemoryPages = readDataFile<any[]>('pages.json', inMemoryPages);
+    const idx = inMemoryPages.findIndex(p => p.id === projectId);
+    if (idx >= 0) {
+      inMemoryPages[idx] = { ...inMemoryPages[idx], comments, updated_at: now };
+      writeDataFile('pages.json', inMemoryPages);
+    }
+  }
+  broadcastProjectEvent(projectId, {
+    type: 'comments_updated',
+    projectId,
+    comments,
+    actorName,
+    threadId
+  });
+}
+
+// GET /api/pages/:id/comments/threads - List all canvas comment threads for a campaign
+pagesRouter.get('/:id/comments/threads', requireAuth, async (req: Request, res: Response) => {
+  const id = String(req.params.id);
+  const project = await findProject(id);
+  if (!project) return res.status(404).json({ success: false, error: 'Project not found.' });
+  const claims = getClaims(res);
+  if (claims.role === 'gate' || !canAccessProject(claims, project)) {
+    return res.status(403).json({ success: false, error: 'You do not have access to this campaign.' });
+  }
+  return res.json({ success: true, data: parseCommentsList(project.comments) });
+});
+
+// POST /api/pages/:id/comments/threads - Drop a new Figma-style comment pin (Owner, Editor, Viewer, Superadmin)
+pagesRouter.post('/:id/comments/threads', requireAuth, async (req: Request, res: Response) => {
+  const id = String(req.params.id);
+  const project = await findProject(id);
+  if (!project) return res.status(404).json({ success: false, error: 'Project not found.' });
+  const claims = getClaims(res);
+  if (claims.role === 'gate' || !canAccessProject(claims, project)) {
+    return res.status(403).json({ success: false, error: 'You do not have access to comment on this campaign.' });
+  }
+
+  const body = String(req.body?.body || '').trim().slice(0, 1500);
+  if (!body) return res.status(400).json({ success: false, error: 'Comment text is required.' });
+
+  const author = await resolveCommentAuthor(claims);
+  const mentions = extractCommentMentions(body, req.body?.mentions, project, claims);
+  const now = new Date().toISOString();
+  const thread = {
+    id: `cmt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    pageId: String(req.body?.pageId || ''),
+    pageIndex: Math.max(0, Number(req.body?.pageIndex ?? 0) || 0),
+    widgetId: req.body?.widgetId ? String(req.body.widgetId) : null,
+    widgetLabel: req.body?.widgetLabel ? String(req.body.widgetLabel).slice(0, 80) : null,
+    xPct: Math.min(98, Math.max(2, Number(req.body?.xPct ?? 50) || 50)),
+    yPct: Math.min(98, Math.max(2, Number(req.body?.yPct ?? 50) || 50)),
+    status: 'open' as const,
+    authorId: author.id,
+    authorName: author.name,
+    authorEmail: author.email,
+    authorInitials: author.initials,
+    authorColor: author.color,
+    body,
+    mentions,
+    replies: [],
+    createdAt: now,
+    updatedAt: now,
+    resolvedAt: null,
+    resolvedBy: null
+  };
+
+  const comments = [...parseCommentsList(project.comments), thread];
+  try {
+    await persistProjectComments(id, comments, author.name, thread.id);
+    return res.status(201).json({ success: true, data: thread, comments });
+  } catch (err: any) {
+    console.error('[Comments] Create error:', err.message);
+    return res.status(500).json({ success: false, error: 'Could not save comment.' });
+  }
+});
+
+// POST /api/pages/:id/comments/:threadId/replies - Reply to an existing comment thread
+pagesRouter.post('/:id/comments/:threadId/replies', requireAuth, async (req: Request, res: Response) => {
+  const id = String(req.params.id);
+  const threadId = String(req.params.threadId);
+  const project = await findProject(id);
+  if (!project) return res.status(404).json({ success: false, error: 'Project not found.' });
+  const claims = getClaims(res);
+  if (claims.role === 'gate' || !canAccessProject(claims, project)) {
+    return res.status(403).json({ success: false, error: 'You do not have access to reply on this campaign.' });
+  }
+
+  const body = String(req.body?.body || '').trim().slice(0, 1500);
+  if (!body) return res.status(400).json({ success: false, error: 'Reply text is required.' });
+
+  const comments = parseCommentsList(project.comments);
+  const idx = comments.findIndex(c => c.id === threadId);
+  if (idx < 0) return res.status(404).json({ success: false, error: 'Comment thread not found.' });
+
+  const author = await resolveCommentAuthor(claims);
+  const mentions = extractCommentMentions(body, req.body?.mentions, project, claims);
+  const now = new Date().toISOString();
+  const reply = {
+    id: `rep_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    authorId: author.id,
+    authorName: author.name,
+    authorEmail: author.email,
+    authorInitials: author.initials,
+    authorColor: author.color,
+    body,
+    mentions,
+    createdAt: now
+  };
+
+  const nextThread = {
+    ...comments[idx],
+    replies: [...(Array.isArray(comments[idx].replies) ? comments[idx].replies : []), reply],
+    updatedAt: now
+  };
+  const nextComments = [...comments];
+  nextComments[idx] = nextThread;
+
+  try {
+    await persistProjectComments(id, nextComments, author.name, threadId);
+    return res.status(201).json({ success: true, data: nextThread, comments: nextComments });
+  } catch (err: any) {
+    console.error('[Comments] Reply error:', err.message);
+    return res.status(500).json({ success: false, error: 'Could not save reply.' });
+  }
+});
+
+// PATCH /api/pages/:id/comments/:threadId - Resolve/Reopen or reposition a comment pin
+pagesRouter.patch('/:id/comments/:threadId', requireAuth, async (req: Request, res: Response) => {
+  const id = String(req.params.id);
+  const threadId = String(req.params.threadId);
+  const project = await findProject(id);
+  if (!project) return res.status(404).json({ success: false, error: 'Project not found.' });
+  const claims = getClaims(res);
+  if (claims.role === 'gate' || !canAccessProject(claims, project)) {
+    return res.status(403).json({ success: false, error: 'You do not have access to this campaign.' });
+  }
+
+  const comments = parseCommentsList(project.comments);
+  const idx = comments.findIndex(c => c.id === threadId);
+  if (idx < 0) return res.status(404).json({ success: false, error: 'Comment thread not found.' });
+
+  const current = comments[idx];
+  const isAuthor = current.authorId === claims.sub || (claims.email && String(current.authorEmail || '').toLowerCase() === claims.email.toLowerCase());
+  if (!canEditProject(claims, project) && !isAuthor) {
+    return res.status(403).json({ success: false, error: 'Only Editors, the Owner, or the comment author can update this thread.' });
+  }
+
+  const author = await resolveCommentAuthor(claims);
+  const now = new Date().toISOString();
+  const nextStatus = req.body?.status === 'resolved' ? 'resolved' : (req.body?.status === 'open' ? 'open' : current.status);
+  const nextThread = {
+    ...current,
+    status: nextStatus,
+    resolvedAt: nextStatus === 'resolved' ? (current.resolvedAt || now) : null,
+    resolvedBy: nextStatus === 'resolved' ? (current.resolvedBy || author.name) : null,
+    xPct: req.body?.xPct !== undefined ? Math.min(98, Math.max(2, Number(req.body.xPct))) : current.xPct,
+    yPct: req.body?.yPct !== undefined ? Math.min(98, Math.max(2, Number(req.body.yPct))) : current.yPct,
+    updatedAt: now
+  };
+  const nextComments = [...comments];
+  nextComments[idx] = nextThread;
+
+  try {
+    await persistProjectComments(id, nextComments, author.name, threadId);
+    return res.json({ success: true, data: nextThread, comments: nextComments });
+  } catch (err: any) {
+    console.error('[Comments] Patch error:', err.message);
+    return res.status(500).json({ success: false, error: 'Could not update comment.' });
+  }
+});
+
+// DELETE /api/pages/:id/comments/:threadId - Delete a comment thread
+pagesRouter.delete('/:id/comments/:threadId', requireAuth, async (req: Request, res: Response) => {
+  const id = String(req.params.id);
+  const threadId = String(req.params.threadId);
+  const project = await findProject(id);
+  if (!project) return res.status(404).json({ success: false, error: 'Project not found.' });
+  const claims = getClaims(res);
+  if (claims.role === 'gate' || !canAccessProject(claims, project)) {
+    return res.status(403).json({ success: false, error: 'You do not have access to this campaign.' });
+  }
+
+  const comments = parseCommentsList(project.comments);
+  const target = comments.find(c => c.id === threadId);
+  if (!target) return res.status(404).json({ success: false, error: 'Comment thread not found.' });
+
+  const isAuthor = target.authorId === claims.sub || (claims.email && String(target.authorEmail || '').toLowerCase() === claims.email.toLowerCase());
+  if (!canEditProject(claims, project) && !isAuthor) {
+    return res.status(403).json({ success: false, error: 'Only Editors, the Owner, or the comment author can delete this thread.' });
+  }
+
+  const nextComments = comments.filter(c => c.id !== threadId);
+  const author = await resolveCommentAuthor(claims);
+  try {
+    await persistProjectComments(id, nextComments, author.name, threadId);
+    return res.json({ success: true, comments: nextComments });
+  } catch (err: any) {
+    console.error('[Comments] Delete error:', err.message);
+    return res.status(500).json({ success: false, error: 'Could not delete comment.' });
+  }
 });
 
 // GET /api/pages/:id/history/entries - Build history of a project, newest first.
@@ -137,8 +615,8 @@ pagesRouter.get('/:brandSlug/:pageSlug', async (req: Request, res: Response) => 
   if (isLive(project)) {
     const live = forClient(liveView(project));
     if (isStaff) return res.json({ success: true, data: live });
-    // Visitors get the page, not who on the team made it.
-    const { owner_id, owner_email, created_by, published_by, ...publicPage } = live;
+    // Visitors get the page, not who on the team made it or who collaborates on it.
+    const { owner_id, owner_email, created_by, published_by, collaborators, access_mode, comments, ...publicPage } = live;
     return res.json({ success: true, data: publicPage });
   }
 
@@ -156,7 +634,7 @@ function transition(handler: (id: string, req: Request, res: Response) => Promis
     if (opts.superadminOnly && !isSuperAdminClaims(getClaims(res))) {
       return res.status(403).json({ success: false, error: 'Only the superadmin can publish or decline a project.' });
     }
-    if (await denyIfForeign(res, id)) return;
+    if (await denyIfReadOnly(res, id)) return;
     try {
       const project = await handler(id, req, res);
       // Publishing, discarding or restoring can change the places a campaign offers: apply them now, not in ten seconds.
@@ -209,7 +687,7 @@ pagesRouter.post('/', requireAuth, async (req: Request, res: Response) => {
   const targetBrandSlug = cleanRequestedBrand || previousBrandSlug || 'atmos';
   const pageTitle = title || 'Untitled Activation Drop';
   const pageSlug = slug || pageTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
-  if (await denyIfForeign(res, pageId)) return;
+  if (await denyIfReadOnly(res, pageId)) return;
   if (previousBrandSlug && targetBrandSlug !== previousBrandSlug && !canUseBrandSlug(claims, targetBrandSlug)) {
     return res.status(403).json({ success: false, error: 'You do not have permission to move this campaign to that brand.' });
   }
@@ -254,6 +732,9 @@ pagesRouter.post('/', requireAuth, async (req: Request, res: Response) => {
     owner_id: owner_id || existing?.owner_id || claims.sub || '',
     owner_email: owner_email || existing?.owner_email || claims.email || '',
     created_by: created_by || existing?.created_by || claims.email || '',
+    collaborators: existingDbRow?.collaborators ?? existing?.collaborators ?? [],
+    access_mode: existingDbRow?.access_mode ?? existing?.access_mode ?? (req.body?.access_mode === 'brand' ? 'brand' : 'invite_only'),
+    comments: existingDbRow?.comments ?? existing?.comments ?? [],
     updated_at: now,
     created_at: existing?.created_at || now
   };
@@ -261,8 +742,8 @@ pagesRouter.post('/', requireAuth, async (req: Request, res: Response) => {
   if (getDbStatus().isConnected) {
     try {
       const result = await pool.query(
-        `INSERT INTO pages (id, brand_slug, title, slug, status, current_version, widget_tree, pages, page_settings, owner_id, owner_email, created_by, updated_at, created_at)
-         VALUES ($1, $2, $3, $4, 'draft', $5, $6, $7, $8, $9, $10, $11, $12, $13)
+        `INSERT INTO pages (id, brand_slug, title, slug, status, current_version, widget_tree, pages, page_settings, owner_id, owner_email, created_by, collaborators, access_mode, updated_at, created_at)
+         VALUES ($1, $2, $3, $4, 'draft', $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
          ON CONFLICT (id) DO UPDATE SET
            title = EXCLUDED.title,
            brand_slug = EXCLUDED.brand_slug,
@@ -287,6 +768,8 @@ pagesRouter.post('/', requireAuth, async (req: Request, res: Response) => {
           pageData.owner_id || null,
           pageData.owner_email || null,
           pageData.created_by || null,
+          JSON.stringify(pageData.collaborators),
+          pageData.access_mode,
           pageData.updated_at,
           pageData.created_at
         ]
@@ -328,7 +811,7 @@ pagesRouter.put('/:id', requireAuth, async (req: Request, res: Response) => {
   const id = String(req.params.id);
   const { status: _ignored, ...updates } = req.body || {};
   const now = new Date().toISOString();
-  if (await denyIfForeign(res, id)) return;
+  if (await denyIfReadOnly(res, id)) return;
 
   const allowed = ['title', 'slug', 'brand_slug', 'widget_tree', 'pages', 'page_settings'];
   const fields = Object.fromEntries(Object.entries(updates).filter(([k]) => allowed.includes(k)));
@@ -370,10 +853,13 @@ pagesRouter.put('/:id', requireAuth, async (req: Request, res: Response) => {
   return res.json({ success: true, data: forClient(rowToProject(inMemoryPages[idx])) });
 });
 
-// DELETE /api/pages/:id - Delete page / project permanently from cloud DB
+// DELETE /api/pages/:id - Delete page / project permanently from cloud DB (Owner / Superadmin only)
 pagesRouter.delete('/:id', requireAuth, async (req: Request, res: Response) => {
   const { id } = req.params;
-  if (await denyIfForeign(res, String(id))) return;
+  const existing = await findProject(String(id));
+  if (existing && !canManageCollaborators(getClaims(res), existing)) {
+    return res.status(403).json({ success: false, error: 'Only the project owner or superadmin can delete this campaign.' });
+  }
   inMemoryPages = readDataFile<any[]>('pages.json', inMemoryPages);
   inMemoryPages = inMemoryPages.filter(p => p.id !== id);
   writeDataFile('pages.json', inMemoryPages);

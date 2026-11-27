@@ -1,279 +1,261 @@
 <template>
-  <div class="relative" ref="rootRef">
-    <NotificationBell :has-unread="unreadCount > 0" :dark="isDark" @click="toggle" />
+  <div class="relative inline-flex items-center justify-center" ref="rootRef">
+    <NotificationBell
+      :has-unread="unreadCount > 0"
+      :ringing="isRinging"
+      :dark="isDark"
+      @click="toggle"
+    />
 
     <Teleport to="body">
-    <Transition name="notif-pop">
-      <div
-        v-if="isOpen"
-        ref="panelRef"
-        :style="popoverStyle"
-        class="w-[390px] max-h-[78vh] flex flex-col backdrop-blur-2xl rounded-[16px] apple-popover-box z-[90] font-707 overflow-hidden select-none transition-all duration-200"
-        :class="isDark 
-          ? 'bg-[#141414]/95 border border-white/15 text-white shadow-[0px_24px_70px_0px_rgba(0,0,0,0.85)]' 
-          : 'bg-white/95 border-[0.5px] border-black/10 text-black shadow-[0px_20px_60px_0px_rgba(0,0,0,0.14),0_1px_3px_rgba(0,0,0,0.05)]'"
-        role="dialog"
-        aria-label="Notifications"
-      >
-        <!-- Modal Header (Matching global modal token px-[20px] py-[16px]) -->
-        <div 
-          class="px-[20px] py-[16px] flex items-center justify-between shrink-0"
-          :class="isDark ? 'border-b border-white/10' : 'border-b border-black/10'"
+      <Transition name="notif-pop">
+        <div
+          v-if="isOpen"
+          ref="panelRef"
+          :style="popoverStyle"
+          class="notif-popover w-[min(368px,calc(100vw-24px))] max-h-[76vh] flex flex-col rounded-[18px] p-[10px] z-[110] font-sans select-none overflow-hidden"
+          :class="isDark ? 'notif-popover-dark text-[#f5f5f5]' : 'notif-popover-light text-[#111111]'"
+          role="dialog"
+          aria-label="Notifications"
         >
-          <div class="flex items-center gap-2">
-            <h2 
-              class="font-707 text-[14px] font-medium leading-[18px]"
-              :class="isDark ? 'text-white' : 'text-black'"
+          <!-- Compact Single-Row Header (707 AI Studio Minimal Liquid Glass Spec) -->
+          <div class="flex items-center justify-between gap-2 px-[6px] pt-[4px] pb-[8px] shrink-0">
+            <span
+              class="text-[13px] font-medium leading-[18px] tracking-[-0.01em] whitespace-nowrap shrink-0"
+              :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'"
             >
               Notifications
-            </h2>
-            <span 
-              v-if="unreadCount > 0" 
-              class="text-[10.5px] px-1.5 py-0.5 rounded-full font-medium tabular-nums"
-              :class="isDark ? 'bg-white text-black font-semibold' : 'bg-black text-white'"
-            >
-              {{ unreadCount }}
-            </span>
-          </div>
-
-          <!-- Header Actions: Mark All Read, Clear All & Close Button -->
-          <div class="flex items-center gap-2.5">
-            <!-- Mark All Read -->
-            <button 
-              v-if="hasUnreadItems"
-              type="button"
-              @click="markAllSeen"
-              class="text-[11.5px] transition-colors cursor-pointer bg-transparent border-0 p-0 font-normal hover:underline underline-offset-2"
-              :class="isDark ? 'text-neutral-400 hover:text-white' : 'text-neutral-500 hover:text-black'"
-              title="Mark all notifications as read"
-            >
-              Mark read
-            </button>
-
-            <!-- Clear All Notifications -->
-            <button 
-              v-if="activeItems.length > 0"
-              type="button"
-              @click="clearAllNotifications"
-              class="text-[11.5px] transition-colors cursor-pointer bg-transparent border-0 p-0 font-normal hover:underline underline-offset-2"
-              :class="isDark ? 'text-neutral-400 hover:text-white' : 'text-neutral-500 hover:text-black'"
-              title="Clear all notifications"
-            >
-              Clear all
-            </button>
-
-            <!-- Waiting count indicator for Superadmin -->
-            <span 
-              v-if="pendingCount > 0" 
-              class="text-[10px] px-2 py-0.5 rounded-full tabular-nums font-medium border"
-              :class="isDark ? 'bg-amber-950/60 text-amber-300 border-amber-800/60' : 'bg-amber-50 text-amber-800 border-amber-200'"
-            >
-              {{ pendingCount }} pending
             </span>
 
-            <!-- Close Modal Button (X) matching UserProfileModal -->
-            <button 
-              type="button"
-              @click="isOpen = false"
-              class="size-[24px] rounded-full flex items-center justify-center apple-press cursor-pointer transition-colors shrink-0 border-0 outline-none ml-1"
-              :class="isDark ? 'bg-white/10 hover:bg-white/20 active:bg-white/30 text-white' : 'bg-[#ededed] hover:bg-[#d9d9d9] active:bg-[#ccc] text-black'"
-              title="Close notifications"
-            >
-              <X class="w-3.5 h-3.5" :class="isDark ? 'text-white' : 'text-black'" />
-            </button>
-          </div>
-        </div>
+            <div class="inline-flex items-center gap-[6px] shrink-0">
+              <!-- Compact Pill Filter Group -->
+              <div
+                class="inline-flex items-center p-[2px] rounded-full shrink-0"
+                :class="isDark ? 'bg-white/[0.08]' : 'bg-[#111111]/[0.06]'"
+                role="tablist"
+                aria-label="Filter notifications"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  :aria-selected="activeFilter === 'all'"
+                  @click="activeFilter = 'all'"
+                  class="min-h-[22px] px-[8px] rounded-full border-0 text-[11px] font-medium whitespace-nowrap cursor-pointer transition-all"
+                  :class="activeFilter === 'all'
+                    ? (isDark ? 'bg-[#2c2c2e] text-white' : 'bg-white text-[#111111] shadow-[0_1px_3px_rgba(0,0,0,0.10)]')
+                    : (isDark ? 'bg-transparent text-[#a1a1aa] hover:text-white' : 'bg-transparent text-[#666666] hover:text-[#111111]')"
+                >
+                  All
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  :aria-selected="activeFilter === 'unread'"
+                  @click="activeFilter = 'unread'"
+                  class="min-h-[22px] px-[8px] rounded-full border-0 text-[11px] font-medium whitespace-nowrap cursor-pointer transition-all inline-flex items-center gap-1"
+                  :class="activeFilter === 'unread'
+                    ? (isDark ? 'bg-[#2c2c2e] text-white' : 'bg-white text-[#111111] shadow-[0_1px_3px_rgba(0,0,0,0.10)]')
+                    : (isDark ? 'bg-transparent text-[#a1a1aa] hover:text-white' : 'bg-transparent text-[#666666] hover:text-[#111111]')"
+                >
+                  <span>Unread</span>
+                  <span
+                    v-if="unreadCount > 0"
+                    class="size-[5px] rounded-full shrink-0"
+                    :class="isDark ? 'bg-[#60a5fa]' : 'bg-[#0D72CB]'"
+                  />
+                </button>
+                <button
+                  v-if="authStore.isSuperAdmin || pendingCount > 0"
+                  type="button"
+                  role="tab"
+                  :aria-selected="activeFilter === 'pending'"
+                  @click="activeFilter = 'pending'"
+                  class="min-h-[22px] px-[8px] rounded-full border-0 text-[11px] font-medium whitespace-nowrap cursor-pointer transition-all inline-flex items-center gap-1"
+                  :class="activeFilter === 'pending'
+                    ? (isDark ? 'bg-[#2c2c2e] text-white' : 'bg-white text-[#111111] shadow-[0_1px_3px_rgba(0,0,0,0.10)]')
+                    : (isDark ? 'bg-transparent text-[#a1a1aa] hover:text-white' : 'bg-transparent text-[#666666] hover:text-[#111111]')"
+                >
+                  <span>Reviews</span>
+                  <span v-if="pendingCount > 0" class="size-[5px] rounded-full bg-bronze-500 shrink-0" />
+                </button>
+              </div>
 
-        <!-- Segmented Filter Control (Apple-spec segmented control) -->
-        <div class="px-[20px] pt-3 pb-2 shrink-0">
-          <div 
-            class="p-1 rounded-[9px] flex items-center gap-1 border"
-            :class="isDark ? 'bg-white/[0.05] border-white/10' : 'bg-black/[0.04] border-black/5'"
-          >
-            <button 
-              type="button" 
-              @click="activeFilter = 'all'"
-              :class="activeFilter === 'all' 
-                ? (isDark ? 'bg-white/15 text-white font-medium border-white/25 shadow-none' : 'bg-white text-black shadow-2xs font-medium border-black/10') 
-                : (isDark ? 'text-neutral-400 hover:text-white border-transparent' : 'text-neutral-500 hover:text-black border-transparent')"
-              class="flex-1 py-1 rounded-[6px] text-[11.5px] transition-all text-center cursor-pointer border-[0.5px]"
-            >
-              All ({{ activeItems.length }})
-            </button>
-            <button 
-              type="button" 
-              @click="activeFilter = 'pending'"
-              :class="activeFilter === 'pending' 
-                ? (isDark ? 'bg-white/15 text-white font-medium border-white/25 shadow-none' : 'bg-white text-black shadow-2xs font-medium border-black/10') 
-                : (isDark ? 'text-neutral-400 hover:text-white border-transparent' : 'text-neutral-500 hover:text-black border-transparent')"
-              class="flex-1 py-1 rounded-[6px] text-[11.5px] transition-all text-center cursor-pointer border-[0.5px] flex items-center justify-center gap-1.5"
-            >
-              <span>Reviews</span>
-              <span v-if="pendingCount > 0" class="size-1.5 rounded-full bg-amber-500 shrink-0" />
-            </button>
-            <button 
-              type="button" 
-              @click="activeFilter = 'published'"
-              :class="activeFilter === 'published' 
-                ? (isDark ? 'bg-white/15 text-white font-medium border-white/25 shadow-none' : 'bg-white text-black shadow-2xs font-medium border-black/10') 
-                : (isDark ? 'text-neutral-400 hover:text-white border-transparent' : 'text-neutral-500 hover:text-black border-transparent')"
-              class="flex-1 py-1 rounded-[6px] text-[11.5px] transition-all text-center cursor-pointer border-[0.5px]"
-            >
-              Published
-            </button>
-          </div>
-        </div>
-
-        <!-- Scrollable Notifications List -->
-        <div class="flex-1 overflow-y-auto px-[20px] py-1 flex flex-col gap-2 max-h-[50vh]">
-          <!-- Error banner -->
-          <p 
-            v-if="error" 
-            class="text-[12px] p-3 rounded-[8px] border"
-            :class="isDark ? 'text-red-400 bg-red-950/40 border-red-800/40' : 'text-red-600 bg-red-50 border-red-200'"
-          >
-            {{ error }}
-          </p>
-
-          <!-- Empty State -->
-          <div v-else-if="!filteredItems.length" class="py-12 px-4 flex flex-col items-center justify-center text-center gap-3">
-            <div 
-              class="size-12 rounded-full flex items-center justify-center shadow-2xs border"
-              :class="isDark ? 'bg-white/[0.06] border-white/15 text-neutral-400' : 'bg-neutral-100 border-black/10 text-neutral-400'"
-            >
-              <BellOff v-if="activeFilter === 'all'" class="w-5 h-5 stroke-[1.4]" />
-              <CheckCircle2 v-else class="w-5 h-5 stroke-[1.4]" />
+              <!-- Mark Read (707 Studio Blue — always single line) -->
+              <button
+                v-if="hasUnreadItems"
+                type="button"
+                @click="markAllSeen"
+                class="border-0 bg-transparent text-[11px] font-medium whitespace-nowrap shrink-0 px-[6px] py-[4px] rounded-[6px] cursor-pointer transition-colors"
+                :class="isDark ? 'text-[#60a5fa] hover:bg-[#60a5fa]/10' : 'text-[#0D72CB] hover:bg-[#0D72CB]/[0.08]'"
+                title="Mark all notifications as read"
+              >
+                Mark read
+              </button>
             </div>
-            <div class="flex flex-col items-center gap-1">
-              <p 
-                class="text-[13.5px] font-medium"
-                :class="isDark ? 'text-white' : 'text-black'"
+          </div>
+
+          <!-- Scrollable Minimal Borderless List -->
+          <div class="flex-1 overflow-y-auto flex flex-col gap-[2px] max-h-[340px]">
+            <!-- Error Banner -->
+            <p
+              v-if="error"
+              class="text-[12px] px-3 py-2.5 rounded-[10px] border-[0.5px]"
+              :class="isDark ? 'text-oxblood-300 bg-oxblood-800/40 border-oxblood-600/40' : 'text-oxblood-600 bg-oxblood-50 border-oxblood-200'"
+            >
+              {{ error }}
+            </p>
+
+            <!-- Empty State -->
+            <div
+              v-else-if="!filteredItems.length"
+              class="py-[28px] px-[12px] text-center flex flex-col items-center justify-center gap-1"
+            >
+              <span
+                class="text-[12.5px] font-normal"
+                :class="isDark ? 'text-[#9ca3af]' : 'text-[#737373]'"
               >
-                {{ activeFilter === 'all' ? 'All caught up' : (activeFilter === 'pending' ? 'No pending reviews' : 'No published drops') }}
-              </p>
-              <p 
-                class="text-[11.5px] max-w-[260px] leading-relaxed font-light"
-                :class="isDark ? 'text-neutral-400' : 'text-neutral-400'"
+                {{ activeFilter === 'unread' ? 'All caught up' : (activeFilter === 'pending' ? 'No pending reviews' : 'All caught up') }}
+              </span>
+              <span
+                class="text-[11px] max-w-[240px] leading-[15px]"
+                :class="isDark ? 'text-[#6b7280]' : 'text-[#a3a3a3]'"
               >
-                {{ authStore.isSuperAdmin 
-                  ? 'Campaign submissions, brand reviews, and publishing activity will be delivered here.' 
-                  : 'Campaign approvals, live drop updates, and door scanner alerts will be delivered here.' 
+                {{ authStore.isSuperAdmin
+                  ? 'Campaign submissions, reviews, and live updates appear here.'
+                  : 'Campaign approvals and live drop updates appear here.'
                 }}
-              </p>
+              </span>
             </div>
-          </div>
 
-          <!-- Notification Item Cards with Individual Dismiss -->
-          <div
-            v-for="item in filteredItems"
-            :key="item.id"
-            @click="openItem(item)"
-            class="group relative w-full text-left flex items-start gap-3 p-3 rounded-[12px] transition-all cursor-pointer border"
-            :class="[
-              isDark ? 'hover:bg-white/[0.05] active:bg-white/[0.09]' : 'hover:bg-black/[0.03] active:bg-black/[0.06]',
-              isUnread(item)
-                ? (isDark ? 'bg-white/[0.04] border-white/15' : 'bg-black/[0.015] border-black/10 shadow-2xs')
-                : (isDark ? 'border-white/10 bg-transparent' : 'border-black/5 bg-transparent')
-            ]"
-          >
-            <!-- Status Icon Pill -->
-            <div 
-              class="size-[32px] rounded-[9px] flex items-center justify-center shrink-0 border mt-0.5"
-              :class="statusBadgeClasses(item)"
+            <!-- Minimal Notification Rows -->
+            <div
+              v-for="item in filteredItems"
+              :key="item.id"
+              @click="openItem(item)"
+              class="group relative w-full min-h-[48px] flex items-start gap-[10px] px-[9px] py-[8px] rounded-[12px] text-left cursor-pointer transition-colors"
+              :class="isDark ? 'hover:bg-white/[0.07] active:bg-white/[0.11]' : 'hover:bg-[#111111]/[0.045] active:bg-[#111111]/[0.08]'"
+              role="menuitem"
             >
-              <Clock v-if="item.kind === 'submitted'" class="w-4 h-4 stroke-[1.7]" />
-              <CheckCircle2 v-else-if="item.kind === 'published'" class="w-4 h-4 stroke-[1.7]" />
-              <AlertCircle v-else class="w-4 h-4 stroke-[1.7]" />
-            </div>
+              <!-- Compact Borderless Status Icon -->
+              <span
+                class="w-[22px] h-[22px] inline-flex items-center justify-center shrink-0 mt-[1px]"
+                :class="iconAccentClass(item)"
+              >
+                <Clock v-if="item.kind === 'submitted'" class="w-[16px] h-[16px] stroke-[1.6]" />
+                <CheckCircle2 v-else-if="item.kind === 'published'" class="w-[16px] h-[16px] stroke-[1.6]" />
+                <MessageCircle v-else-if="item.kind === 'mention'" class="w-[16px] h-[16px] stroke-[1.7] text-[#0D72CB]" />
+                <AlertCircle v-else class="w-[16px] h-[16px] stroke-[1.6]" />
+              </span>
 
-            <!-- Content Details -->
-            <div class="flex flex-col min-w-0 flex-1 pr-6">
-              <div class="flex items-baseline justify-between gap-2">
-                <span 
-                  class="text-[13px] font-medium truncate leading-snug"
-                  :class="isDark ? 'text-white' : 'text-black'"
+              <!-- Body -->
+              <div class="flex-1 min-w-0 flex flex-col gap-[2px]">
+                <span
+                  class="text-[12.5px] font-medium leading-[17px] truncate pr-4"
+                  :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'"
                 >
                   {{ item.project_title }}
                 </span>
-                <span class="text-[10.5px] text-neutral-400 tabular-nums shrink-0 font-light">
-                  {{ formatWhen(item.created_at) }}
-                </span>
-              </div>
 
-              <!-- Status line -->
-              <p 
-                class="text-[11.5px] mt-0.5 leading-snug"
-                :class="isDark ? 'text-neutral-300' : 'text-neutral-600'"
-              >
-                {{ describe(item) }}
-              </p>
-
-              <!-- Optional note / review feedback -->
-              <div 
-                v-if="item.note" 
-                class="mt-1.5 p-2 rounded-[6px] text-[11px] italic line-clamp-2 leading-relaxed border"
-                :class="isDark ? 'bg-white/[0.04] border-white/10 text-neutral-300' : 'bg-black/[0.03] border-black/5 text-neutral-700'"
-              >
-                “{{ item.note }}”
-              </div>
-
-              <!-- Author / Brand metadata & CTA -->
-              <div 
-                class="flex items-center justify-between mt-2 pt-1 border-t"
-                :class="isDark ? 'border-white/10' : 'border-black/5'"
-              >
-                <span class="text-[10.5px] text-neutral-400 font-light">
-                  {{ item.created_by }} · {{ item.brand_slug?.toUpperCase() }}
+                <span
+                  class="text-[11.5px] leading-[15px] truncate"
+                  :class="isDark ? 'text-[#9ca3af]' : 'text-[#737373]'"
+                >
+                  {{ describe(item) }} · {{ formatWhen(item.created_at) }}
                 </span>
 
-                <div class="flex items-center gap-1.5">
+                <p
+                  v-if="item.note"
+                  class="mt-[3px] text-[11px] leading-[15px] line-clamp-2 italic"
+                  :class="isDark ? 'text-[#d1d5db]' : 'text-[#525252]'"
+                >
+                  “{{ item.note }}”
+                </p>
+
+                <!-- Inline Action Row (only shown when pending Review or live Link exists) -->
+                <div
+                  v-if="item.still_pending || item.live_path"
+                  class="flex items-center justify-between gap-2 mt-[5px]"
+                >
                   <span
-                    v-if="item.still_pending"
-                    class="h-[24px] px-2.5 rounded-[6px] text-[11px] font-medium flex items-center justify-center transition-colors apple-press"
-                    :class="isDark ? 'bg-white hover:bg-neutral-200 text-black font-semibold' : 'bg-black hover:bg-neutral-800 text-white'"
+                    class="text-[10.5px] truncate"
+                    :class="isDark ? 'text-[#6b7280]' : 'text-[#a3a3a3]'"
                   >
-                    Review
+                    {{ item.created_by || 'Studio' }} · {{ (item.brand_slug || 'studio').toUpperCase() }}
                   </span>
-                  <button
-                    v-else-if="item.live_path"
-                    type="button"
-                    @click.stop="copy(item.id, absoluteLink(item.live_path))"
-                    class="h-[24px] px-2 rounded-[6px] border flex items-center gap-1 text-[10.5px] transition-colors shadow-2xs apple-press cursor-pointer"
-                    :class="isDark ? 'bg-white/10 hover:bg-white/20 border-white/20 text-white' : 'bg-white hover:bg-neutral-100 border-black/10 text-neutral-700'"
-                    :title="`Copy live link: ${absoluteLink(item.live_path)}`"
-                  >
-                    <Check v-if="copiedKey === item.id" class="w-3 h-3 text-moss-400" />
-                    <LinkIcon v-else class="w-3 h-3" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'" />
-                    <span>{{ copiedKey === item.id ? 'Copied' : 'Link' }}</span>
-                  </button>
+
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <span
+                      v-if="item.still_pending"
+                      class="h-[22px] px-[9px] rounded-full text-[10.5px] font-medium inline-flex items-center justify-center transition-colors apple-press"
+                      :class="isDark ? 'bg-white text-black hover:bg-neutral-200' : 'bg-[#111111] text-white hover:bg-neutral-800'"
+                    >
+                      Review
+                    </span>
+                    <button
+                      v-else-if="item.live_path"
+                      type="button"
+                      @click.stop="copy(item.id, absoluteLink(item.live_path))"
+                      class="h-[22px] px-[8px] rounded-full border-[0.5px] inline-flex items-center gap-1 text-[10.5px] font-medium transition-colors apple-press cursor-pointer"
+                      :class="isDark
+                        ? 'bg-white/[0.08] hover:bg-white/[0.15] border-white/15 text-[#f5f5f5]'
+                        : 'bg-white hover:bg-[#f5f5f5] border-black/10 text-[#404040]'"
+                      :title="`Copy live link: ${absoluteLink(item.live_path)}`"
+                    >
+                      <Check v-if="copiedKey === item.id" class="w-3 h-3 text-moss-500" />
+                      <LinkIcon v-else class="w-3 h-3" :class="isDark ? 'text-[#9ca3af]' : 'text-[#737373]'" />
+                      <span>{{ copiedKey === item.id ? 'Copied' : 'Link' }}</span>
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <!-- Discrete Individual Dismiss Button (X) on hover -->
+              <!-- Right column: Unread Blue Dot + Hover Dismiss -->
+              <div class="flex flex-col items-end justify-between self-stretch shrink-0 pt-[5px]">
+                <span
+                  class="w-[6.5px] h-[6.5px] rounded-full transition-opacity"
+                  :class="[
+                    isDark ? 'bg-[#60a5fa]' : 'bg-[#0D72CB]',
+                    isUnread(item) || item.still_pending ? 'opacity-100' : 'opacity-0'
+                  ]"
+                  aria-hidden="true"
+                />
+                <button
+                  type="button"
+                  @click.stop="dismissNotification(item.id)"
+                  class="size-[18px] rounded-full bg-transparent opacity-0 group-hover:opacity-100 transition-all flex items-center justify-center cursor-pointer border-0 outline-none mt-1"
+                  :class="isDark ? 'text-[#9ca3af] hover:bg-white/15 hover:text-white' : 'text-[#a3a3a3] hover:bg-black/10 hover:text-black'"
+                  title="Dismiss notification"
+                  aria-label="Dismiss notification"
+                >
+                  <X class="w-3 h-3" />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Subtle Clear Link (only when multiple items exist) -->
+          <div
+            v-if="activeItems.length > 0"
+            class="flex items-center justify-between px-[8px] pt-[6px] mt-[4px] border-t-[0.5px] shrink-0"
+            :class="isDark ? 'border-white/10' : 'border-black/[0.06]'"
+          >
+            <span
+              class="text-[10.5px]"
+              :class="isDark ? 'text-[#6b7280]' : 'text-[#a3a3a3]'"
+            >
+              {{ usingDevMock ? 'Local preview notifications' : `${activeItems.length} notifications` }}
+            </span>
             <button
               type="button"
-              @click.stop="dismissNotification(item.id)"
-              class="absolute top-2.5 right-2.5 size-[20px] rounded-full bg-transparent text-neutral-400 opacity-0 group-hover:opacity-100 transition-all flex items-center justify-center cursor-pointer border-0 outline-none"
-              :class="isDark ? 'hover:bg-white/20 hover:text-white' : 'hover:bg-neutral-200/80 hover:text-black'"
-              title="Dismiss notification"
-              aria-label="Dismiss notification"
+              @click="clearAllNotifications"
+              class="border-0 bg-transparent p-0 text-[10.5px] font-medium cursor-pointer transition-colors"
+              :class="isDark ? 'text-[#9ca3af] hover:text-white' : 'text-[#737373] hover:text-[#111111]'"
             >
-              <X class="w-3 h-3" />
+              Clear all
             </button>
           </div>
         </div>
-
-        <!-- Footer Helper / Clear info -->
-        <div 
-          class="px-[20px] py-2.5 border-t flex items-center justify-between text-[11px] text-neutral-400 shrink-0"
-          :class="isDark ? 'border-white/10' : 'border-black/5'"
-        >
-          <span>707 Live Notifications</span>
-          <span>{{ activeItems.length }} total</span>
-        </div>
-      </div>
-    </Transition>
+      </Transition>
     </Teleport>
   </div>
 </template>
@@ -281,16 +263,18 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
-import { Check, Link as LinkIcon, Clock, CheckCircle2, AlertCircle, BellOff, X } from 'lucide-vue-next';
+import { Check, Link as LinkIcon, Clock, CheckCircle2, AlertCircle, MessageCircle, X } from 'lucide-vue-next';
 import NotificationBell from './NotificationBell.vue';
 import { useAnchoredPopover } from './anchoredPopover.ts';
 import { useAuthStore } from '../../stores/authStore.ts';
+import { useEditorStore } from '../../stores/editorStore.ts';
+import { useThemeStore } from '../../stores/themeStore.ts';
 import { useCopiedFlag, absoluteLink } from '../../services/campaignLink.ts';
 import { apiJson } from '../../services/apiClient.ts';
 
 interface NotificationItem {
   id: string;
-  kind: 'submitted' | 'published' | 'declined';
+  kind: 'submitted' | 'published' | 'declined' | 'mention';
   project_id: string;
   project_title: string;
   brand_slug: string;
@@ -302,6 +286,8 @@ interface NotificationItem {
   still_pending?: boolean;
   /** Public path while the campaign is live, e.g. /atmos/drop. */
   live_path?: string | null;
+  thread_id?: string | null;
+  widget_label?: string | null;
 }
 
 const props = withDefaults(defineProps<{
@@ -310,22 +296,27 @@ const props = withDefaults(defineProps<{
   dark: undefined,
 });
 
+const isDevPreview = import.meta.env.DEV;
 const { copiedKey, copy } = useCopiedFlag();
 
 const router = useRouter();
 const route = useRoute();
 const authStore = useAuthStore();
+const editorStore = useEditorStore();
+const themeStore = useThemeStore();
 
 const isDark = computed(() => {
   if (typeof props.dark === 'boolean') return props.dark;
-  return route.path.startsWith('/dev') || route.path.startsWith('/settings');
+  return themeStore.isDark || route.path.startsWith('/dev') || route.path.startsWith('/settings');
 });
 
 const rawItems = ref<NotificationItem[]>([]);
 const pendingCount = ref(0);
 const error = ref('');
 const isOpen = ref(false);
-const activeFilter = ref<'all' | 'pending' | 'published'>('all');
+const activeFilter = ref<'all' | 'unread' | 'pending'>('all');
+const isRinging = ref(false);
+const usingDevMock = ref(false);
 
 const rootRef = ref<HTMLElement | null>(null);
 const panelRef = ref<HTMLElement | null>(null);
@@ -339,6 +330,63 @@ const seenAt = ref(0);
 /** Dismissed notification IDs stored in localStorage */
 const dismissedKey = computed(() => `707_notifications_dismissed:${authStore.currentUser?.id || 'anon'}`);
 const dismissedIds = ref<Set<string>>(new Set());
+
+/** Track previously seen notification IDs so newly arrived items ring the bell in production */
+const knownIds = new Set<string>();
+let initialLoadDone = false;
+let ringTimer: ReturnType<typeof setTimeout> | null = null;
+let devAutoRingTimer: ReturnType<typeof setTimeout> | null = null;
+
+function buildDevPreviewItems(): NotificationItem[] {
+  const now = Date.now();
+  return [
+    {
+      id: 'dev_notif_published_1',
+      kind: 'published',
+      project_id: 'dev_preview_1',
+      project_title: 'Elite Court Session — On Tennis',
+      brand_slug: 'orp',
+      live_version: 16,
+      created_by: 'Superadmin',
+      created_at: new Date(now - 4 * 60 * 1000).toISOString(),
+      live_path: '/orp/elite-court-session'
+    },
+    {
+      id: 'dev_notif_submitted_2',
+      kind: 'submitted',
+      project_id: 'dev_preview_2',
+      project_title: 'Atmos Tokyo Exclusive Drop',
+      brand_slug: 'atmos',
+      is_update: true,
+      note: 'Updated Question 2 Yes/No capacity slots and dual-button popup modal.',
+      created_by: 'Rian Atmos PIC',
+      created_at: new Date(now - 18 * 60 * 1000).toISOString(),
+      still_pending: true
+    },
+    {
+      id: 'dev_notif_published_3',
+      kind: 'published',
+      project_id: 'dev_preview_3',
+      project_title: '707 Community Run Jakarta',
+      brand_slug: 'general',
+      live_version: 4,
+      created_by: 'Superadmin',
+      created_at: new Date(now - 2 * 60 * 60 * 1000).toISOString(),
+      live_path: '/general/community-run'
+    }
+  ];
+}
+
+function triggerNotifAlert() {
+  if (ringTimer) clearTimeout(ringTimer);
+  isRinging.value = false;
+  requestAnimationFrame(() => {
+    isRinging.value = true;
+    ringTimer = setTimeout(() => {
+      isRinging.value = false;
+    }, 1900);
+  });
+}
 
 function loadSeenAt() {
   try { seenAt.value = Number(localStorage.getItem(seenKey.value) || 0); } catch { seenAt.value = 0; }
@@ -388,52 +436,82 @@ const unreadCount = computed(() => activeItems.value.filter(i => isUnread(i) || 
 const hasUnreadItems = computed(() => activeItems.value.some(i => isUnread(i)));
 
 const filteredItems = computed(() => {
+  if (activeFilter.value === 'unread') {
+    return activeItems.value.filter(i => isUnread(i) || i.still_pending);
+  }
   if (activeFilter.value === 'pending') {
     return activeItems.value.filter(i => i.still_pending || i.kind === 'submitted');
-  }
-  if (activeFilter.value === 'published') {
-    return activeItems.value.filter(i => i.kind === 'published');
   }
   return activeItems.value;
 });
 
-function statusBadgeClasses(item: NotificationItem) {
-  if (isDark.value) {
-    if (item.kind === 'submitted') {
-      return 'bg-amber-950/60 text-amber-300 border-amber-800/60';
-    }
-    if (item.kind === 'published') {
-      return 'bg-moss-950/60 text-moss-300 border-moss-700/50';
-    }
-    return 'bg-rose-950/60 text-rose-300 border-rose-800/60';
+function iconAccentClass(item: NotificationItem): string {
+  if (item.kind === 'published') {
+    return isUnread(item)
+      ? (isDark.value ? 'text-[#60a5fa]' : 'text-[#2563eb]')
+      : (isDark.value ? 'text-[#a1a1aa]' : 'text-[#52525b]');
   }
   if (item.kind === 'submitted') {
-    return 'bg-amber-50 text-amber-700 border-amber-200/80';
+    return item.still_pending
+      ? (isDark.value ? 'text-[#60a5fa]' : 'text-[#0D72CB]')
+      : (isDark.value ? 'text-[#a1a1aa]' : 'text-[#52525b]');
   }
-  if (item.kind === 'published') {
-    return 'bg-moss-50 text-moss-700 border-moss-200/80';
-  }
-  return 'bg-rose-50 text-rose-700 border-rose-200/80';
+  return isDark.value ? 'text-oxblood-300' : 'text-oxblood-500';
 }
 
 async function load() {
   if (!authStore.isAuthenticated) {
     rawItems.value = [];
+    usingDevMock.value = false;
     return;
   }
   try {
     const json = await apiJson<{ success: boolean; data: NotificationItem[]; pending_count: number }>('/api/notifications');
-    rawItems.value = Array.isArray(json?.data) ? json.data : [];
-    pendingCount.value = Number(json?.pending_count || 0);
+    const serverItems = Array.isArray(json?.data) ? json.data : [];
+
+    if (serverItems.length > 0) {
+      rawItems.value = serverItems;
+      pendingCount.value = Number(json?.pending_count || 0);
+      usingDevMock.value = false;
+    } else if (isDevPreview) {
+      rawItems.value = buildDevPreviewItems();
+      pendingCount.value = 1;
+      usingDevMock.value = true;
+    } else {
+      rawItems.value = [];
+      pendingCount.value = 0;
+      usingDevMock.value = false;
+    }
     error.value = '';
+
+    // Ring the bell when a genuinely new unread notification arrives after initial load
+    const newlyArrivedUnread = rawItems.value.some(
+      (item) => !knownIds.has(item.id) && (isUnread(item) || item.still_pending)
+    );
+    rawItems.value.forEach((item) => knownIds.add(item.id));
+    if (initialLoadDone && newlyArrivedUnread) {
+      triggerNotifAlert();
+    }
+    initialLoadDone = true;
   } catch (err: any) {
-    error.value = err?.status === 401 ? '' : 'Could not load notifications.';
+    if (isDevPreview && !rawItems.value.length) {
+      rawItems.value = buildDevPreviewItems();
+      pendingCount.value = 1;
+      usingDevMock.value = true;
+      error.value = '';
+    } else {
+      error.value = err?.status === 401 ? '' : 'Could not load notifications.';
+    }
   }
 }
 
 function describe(item: NotificationItem): string {
+  if (item.kind === 'mention') {
+    const who = item.created_by || 'Teammate';
+    return item.widget_label ? `${who} mentioned you on ${item.widget_label}` : `${who} mentioned you in a comment`;
+  }
   if (item.kind === 'submitted') return item.is_update ? 'Update submitted for review' : 'Submitted for review';
-  if (item.kind === 'published') return `Published as live v${item.live_version}`;
+  if (item.kind === 'published') return `Published live v${item.live_version}`;
   return 'Changes requested';
 }
 
@@ -441,8 +519,8 @@ function formatWhen(iso: string): string {
   const d = new Date(iso);
   const mins = Math.round((Date.now() - d.getTime()) / 60000);
   if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
-  if (mins < 60 * 24) return `${Math.round(mins / 60)}h ago`;
+  if (mins < 60) return `${mins}m`;
+  if (mins < 60 * 24) return `${Math.round(mins / 60)}h`;
   return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
 }
 
@@ -453,10 +531,16 @@ function toggle() {
   }
 }
 
-function openItem(item: NotificationItem) {
+async function openItem(item: NotificationItem) {
   isOpen.value = false;
   markAllSeen();
-  router.push(`/editor/${encodeURIComponent((item.brand_slug || 'brand').toLowerCase())}/${encodeURIComponent(item.project_id)}`);
+  if (usingDevMock.value) return;
+  await router.push(`/editor/${encodeURIComponent((item.brand_slug || 'brand').toLowerCase())}/${encodeURIComponent(item.project_id)}`);
+  if (item.kind === 'mention' && item.thread_id) {
+    setTimeout(() => {
+      editorStore.openCommentThread(item.thread_id || null);
+    }, 180);
+  }
 }
 
 function handleOutside(e: MouseEvent) {
@@ -469,6 +553,8 @@ function handleOutside(e: MouseEvent) {
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 
 watch(() => authStore.currentUser?.id, () => {
+  knownIds.clear();
+  initialLoadDone = false;
   loadSeenAt();
   loadDismissed();
   load();
@@ -477,6 +563,16 @@ watch(() => authStore.currentUser?.id, () => {
 onMounted(() => {
   loadSeenAt();
   loadDismissed();
+
+  if (isDevPreview) {
+    // Localhost preview: reset seenAt on each page refresh so the blue bell rings automatically for testing
+    seenAt.value = Date.now() - 30 * 60 * 1000;
+    (window as any).triggerNotifAlert = triggerNotifAlert;
+    devAutoRingTimer = setTimeout(() => {
+      if (authStore.isAuthenticated) triggerNotifAlert();
+    }, 650);
+  }
+
   load();
   document.addEventListener('mousedown', handleOutside);
   pollTimer = setInterval(() => {
@@ -487,15 +583,40 @@ onMounted(() => {
 onUnmounted(() => {
   document.removeEventListener('mousedown', handleOutside);
   if (pollTimer) clearInterval(pollTimer);
+  if (ringTimer) clearTimeout(ringTimer);
+  if (devAutoRingTimer) clearTimeout(devAutoRingTimer);
 });
 </script>
 
 <style scoped>
-.notif-pop-enter-active, .notif-pop-leave-active {
-  transition: opacity 0.16s ease, transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+.notif-popover {
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
+  transform-origin: top right;
 }
-.notif-pop-enter-from, .notif-pop-leave-to {
+
+.notif-popover-light {
+  border: 0.5px solid rgba(27, 27, 27, 0.10);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(250, 250, 250, 0.94) 100%);
+  box-shadow:
+    0 24px 52px -12px rgba(0, 0, 0, 0.16),
+    0 6px 16px -4px rgba(0, 0, 0, 0.06);
+}
+
+.notif-popover-dark {
+  border: 0.5px solid rgba(255, 255, 255, 0.14);
+  background: linear-gradient(180deg, rgba(28, 28, 30, 0.96) 0%, rgba(20, 20, 22, 0.96) 100%);
+  box-shadow: 0 28px 60px -12px rgba(0, 0, 0, 0.72);
+}
+
+.notif-pop-enter-active,
+.notif-pop-leave-active {
+  transition: opacity 0.16s ease, transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.notif-pop-enter-from,
+.notif-pop-leave-to {
   opacity: 0;
-  transform: translateY(6px) scale(0.98);
+  transform: translateY(-6px) scale(0.97);
 }
 </style>

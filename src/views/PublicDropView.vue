@@ -421,7 +421,7 @@ provide(TICKET_SOURCE_KEY, ticketSource);
 function setCampaignPages(pages: ActivationPage[], title?: string) {
   // A guest's form always starts empty, whatever a project saved earlier holds.
   stripTextAnswers(pages);
-  projectPages.value = pages.filter(p => p.kind !== 'ticket');
+  projectPages.value = pages.filter(p => p.kind !== 'ticket' && p.kind !== 'email');
   const design = resolveTicketDesign(pages, title || '', campaignBrandSlug.value);
   ticketSource.page = design.page;
   ticketSource.context = design.context;
