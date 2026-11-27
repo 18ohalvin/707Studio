@@ -1716,7 +1716,11 @@ async function applyStatus(ids: string[], status: GuestStatus) {
   if (!ids.length) return;
   // Optimistic: reflect instantly, roll back on failure
   const previous = props.rows.filter(r => ids.includes(r.id));
-  const pendingIds = new Set(previous.filter(r => normalizeStatus(r.status) === 'pending').map(r => r.id));
+  const approvalEmailIds = new Set(
+    previous
+      .filter(r => normalizeStatus(r.status) === 'pending' || (!r.ticket_emailed_at && (status === 'winner' || status === 'confirmed')))
+      .map(r => r.id)
+  );
   emit('updated', previous.map(r => ({ ...r, status })));
   try {
     const updated = ids.length === 1
@@ -1726,15 +1730,16 @@ async function applyStatus(ids: string[], status: GuestStatus) {
     emit('toast', ids.length === 1 ? `Marked as ${statusLabel(status)}.` : `${ids.length} guests marked as ${statusLabel(status)}.`);
     if (ids.length > 1) selected.value = new Set();
 
-    // When approving pending applicants, offer one-click QR E-Ticket PDF dispatch right away
-    if ((status === 'confirmed' || status === 'winner') && pendingIds.size > 0) {
+    // When approving pending applicants or selecting winners who haven't received their QR pass yet,
+    // offer one-click Ticket & Pass Email + QR E-Ticket PDF dispatch right away
+    if ((status === 'confirmed' || status === 'winner') && approvalEmailIds.size > 0) {
       const approvedRows = (updated.length ? updated : previous.map(r => ({ ...r, status })))
-        .filter(r => pendingIds.has(r.id) && ticketSender.eligibility(r, false).ok);
+        .filter(r => approvalEmailIds.has(r.id) && ticketSender.eligibility(r, false).ok);
       if (approvedRows.length > 0) {
-        const who = `${approvedRows.length} approved ${approvedRows.length === 1 ? 'guest' : 'guests'}`;
+        const who = `${approvedRows.length} ${status === 'winner' ? 'selected' : 'approved'} ${approvedRows.length === 1 ? 'guest' : 'guests'}`;
         const sendNow = await glassConfirm({
-          title: `Send QR E-Ticket to ${who}?`,
-          message: `They are now ${statusLabel(status)}. Send their official e-ticket PDF with QR code to their email now?`,
+          title: `Send Ticket & Pass Email to ${who}?`,
+          message: `They are now ${statusLabel(status)}. Send their official Ticket & Pass Email with attached QR e-ticket PDF now?`,
           confirmLabel: 'Send QR Tickets Now',
           cancelLabel: 'Later'
         });

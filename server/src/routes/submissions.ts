@@ -582,17 +582,20 @@ submissionsRouter.put('/:id/send-ticket', requireAuth, express.raw({ type: 'appl
   );
 
   const { campaign, liveUrl, liveLabel } = await campaignAndLiveLink(row);
+  const qs = await getQueueSettings(row.page_id);
+  const isResend = req.query.force === '1';
 
   const outcome: any = await sendPassEmail({
     email,
-    fullName: String(form.fullName || '').trim(),
+    fullName: String(form.fullName || form.name || '').trim(),
     ticketCode: row.ticket_code || '',
     campaign,
     liveUrl,
     liveLabel,
     ticketPdf: pdf,
-    resend: true
-  });
+    queueNumber: row.queue_number,
+    resend: isResend
+  }, qs.emailTemplates?.pass);
   if (outcome.skipped) return res.json({ success: true, result: 'mail_off' });
   if (!outcome.success) return res.json({ success: true, result: 'failed', error: outcome.error || 'The mail server refused it.' });
   await markTicketEmailed(id, outcome);

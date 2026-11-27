@@ -1185,10 +1185,32 @@ async function confirmWinners() {
       await promoteFromWaitlist();
       return;
     }
+    const targetIds = new Set(drawn.value.map(s => s.id));
     const updated = await bulkSetStatus(drawn.value.map(s => s.id), 'winner');
     emit('updated', updated);
     emit('toast', `${updated.length} winner${updated.length === 1 ? '' : 's'} saved.`);
     drawn.value = [];
+
+    // Offer immediate Ticket & Pass Email + QR E-Ticket PDF dispatch for newly selected winners
+    // who have not received a ticket email yet (e.g. Curated List / Pending Review applicants)
+    const toEmail = updated.filter(r => targetIds.has(r.id) && ticketSender.eligibility(r, false).ok);
+    if (toEmail.length > 0) {
+      const who = `${toEmail.length} selected ${toEmail.length === 1 ? 'winner' : 'winners'}`;
+      const sendNow = await glassConfirm({
+        title: `Send Ticket & Pass Email to ${who}?`,
+        message: `Send their official Ticket & Pass Email with attached QR e-ticket PDF now? Keep this tab open until sending finishes.`,
+        confirmLabel: 'Send QR Tickets Now',
+        cancelLabel: 'Later'
+      });
+      if (sendNow) {
+        const stamp = new Date().toISOString();
+        const result = await ticketSender.run(toEmail, id => {
+          const row = updated.find(r => r.id === id);
+          if (row) emit('updated', [{ ...row, status: 'winner', ticket_emailed_at: stamp }]);
+        }, { force: false });
+        emit('toast', `Tickets: ${result.sent} sent${result.failed ? `, ${result.failed} failed` : ''}${result.skipped ? `, ${result.skipped} skipped` : ''}.`);
+      }
+    }
   } catch (err: any) {
     emit('toast', `Couldn't save winners: ${err?.message || 'network error'}`);
   } finally {
