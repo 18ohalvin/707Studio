@@ -23,7 +23,8 @@ export type WidgetType =
      PassCTA widget currently displays nothing — needs a display built before
      it is used on a live page. */
   | 'PassCTA'
-  | 'DocumentUpload';
+  | 'DocumentUpload'
+  | 'AccessVerification';
 
 export interface UploadedFileItem {
   url: string;
@@ -126,6 +127,72 @@ export interface Brand {
 }
 
 export type BackNavigationMode = 'allow' | 'block' | 'restart';
+export type HeaderLogoMode = 'all' | 'cover_confirmation';
+
+export type EmailTemplateVariantKey =
+  | 'pass'
+  | 'applicationReceived'
+  | 'declined'
+  | 'waitlist'
+  | 'promoted'
+  | 'ready'
+  | 'reminder';
+
+export interface EmailTemplateDesign {
+  /** Whether this email notification stage is active and sent to guests. */
+  enabled?: boolean;
+  subject: string;
+  heading: string;
+  body: string;
+  footer?: string;
+  bannerUrl?: string;
+  includeLiveTrackingButton?: boolean;
+  liveTrackingButtonLabel?: string;
+}
+
+export interface CampaignEmailDesignConfig {
+  activeVariant?: EmailTemplateVariantKey;
+  pass: EmailTemplateDesign;
+  applicationReceived: EmailTemplateDesign;
+  declined: EmailTemplateDesign;
+  waitlist: EmailTemplateDesign;
+  promoted: EmailTemplateDesign;
+  ready: EmailTemplateDesign;
+  reminder: EmailTemplateDesign;
+}
+
+export type TicketThemeMode = 'light' | 'dark';
+
+export interface TicketDesignConfig {
+  /** Strictly two modes matching our Studio theme system. */
+  theme: TicketThemeMode;
+  title: string;
+  badgeLabel: string;
+  showHeaderBanner: boolean;
+  bannerUrl?: string;
+  showBrandLogo: boolean;
+  /** 'normal' keeps brand colors; 'black' renders monochrome (black on Light, white on Dark). */
+  logoColorMode: 'normal' | 'black';
+  logoHeight: number;
+  showQr: boolean;
+  showGuestName: boolean;
+  showGuestType: boolean;
+  showAccessId: boolean;
+  showVenue: boolean;
+  showEmail: boolean;
+  showSessions: boolean;
+  showQueueNumber: boolean;
+  footerNote?: string;
+}
+
+export type CampaignGoal =
+  | 'auto'
+  | 'ticketing'
+  | 'invite_only'
+  | 'queue'
+  | 'raffle'
+  | 'form'
+  | 'announcement';
 
 export interface PageSettings {
   seoTitle: string;
@@ -137,6 +204,11 @@ export interface PageSettings {
   customCss?: string;
   eventConfig?: EventConfig;
   backNavigationMode?: BackNavigationMode;
+  headerLogoMode?: HeaderLogoMode;
+  campaignGoal?: CampaignGoal;
+  ignoredAuditIssueIds?: string[];
+  emailDesign?: CampaignEmailDesignConfig;
+  ticketDesign?: TicketDesignConfig;
 }
 
 export type EventType = 'single' | 'daily_rolling' | 'multiday';
@@ -152,10 +224,11 @@ export interface EventConfig {
 export interface ActivationPage {
   id: string;
   /**
-   * 'ticket' marks the page that designs the downloadable PDF ticket. It is
-   * never part of the guest funnel; unset means a normal funnel page.
+   * 'ticket' marks the page that designs the downloadable PDF ticket.
+   * 'email' marks the structured guest confirmation email design canvas.
+   * Neither is part of the interactive guest funnel; unset means a normal funnel page.
    */
-  kind?: 'ticket';
+  kind?: 'ticket' | 'email';
   brand_id: string;
   brand_slug: string;
   title: string;
@@ -189,6 +262,55 @@ export interface GlobalTemplate {
   updated_at?: string;
 }
 
+export type ProjectCollaboratorRole = 'editor' | 'viewer';
+export type ProjectAccessMode = 'invite_only' | 'brand';
+
+export interface ProjectCollaborator {
+  userId: string;
+  email: string;
+  name: string;
+  initials?: string;
+  avatarUrl?: string;
+  role: ProjectCollaboratorRole;
+  invitedAt: string;
+  invitedBy?: string;
+}
+
+export interface CanvasCommentReply {
+  id: string;
+  authorId: string;
+  authorName: string;
+  authorEmail: string;
+  authorInitials: string;
+  authorColor: string;
+  body: string;
+  mentions?: string[];
+  createdAt: string;
+}
+
+export interface CanvasCommentThread {
+  id: string;
+  pageId: string;
+  pageIndex: number;
+  widgetId?: string | null;
+  widgetLabel?: string | null;
+  xPct: number;
+  yPct: number;
+  status: 'open' | 'resolved';
+  authorId: string;
+  authorName: string;
+  authorEmail: string;
+  authorInitials: string;
+  authorColor: string;
+  body: string;
+  mentions?: string[];
+  replies: CanvasCommentReply[];
+  createdAt: string;
+  updatedAt: string;
+  resolvedAt?: string | null;
+  resolvedBy?: string | null;
+}
+
 export interface ProjectItem {
   id: string;
   brand_id?: string;
@@ -205,6 +327,9 @@ export interface ProjectItem {
   owner_id?: string;
   owner_email?: string;
   created_by?: string;
+  collaborators?: ProjectCollaborator[];
+  access_mode?: ProjectAccessMode;
+  comments?: CanvasCommentThread[];
   created_at: string;
   updated_at: string;
   /** Live version number; 0 = never published. Set by the server. */

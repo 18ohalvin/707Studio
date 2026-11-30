@@ -11,48 +11,94 @@
             : 'w-[393px] h-[852px] shrink-0')
     ]"
     @click="handleSelectThisPage"
-    @dblclick="handleDoubleClickThisPage"
+    @dblclick.stop="handleDoubleClickThisPage"
+    @dragover="handleArtboardPageReorderDragOver"
+    @drop="handleArtboardPageReorderDrop"
   >
+    <!-- Crisp 707 Blue Vertical Drop Beam (Shown while dragging a page across artboards) -->
+    <div
+      v-if="pageDropSide === 'left'"
+      class="pointer-events-none absolute -left-[34px] top-[18px] bottom-[18px] w-[3px] rounded-full bg-[#0D72CB] shadow-[0_0_16px_rgba(13,114,203,0.55)] z-[85]"
+    >
+      <span class="absolute -top-[4px] left-1/2 -translate-x-1/2 size-[9px] rounded-full bg-white border-[2px] border-[#0D72CB]" />
+      <span class="absolute -bottom-[4px] left-1/2 -translate-x-1/2 size-[9px] rounded-full bg-white border-[2px] border-[#0D72CB]" />
+    </div>
+    <div
+      v-if="pageDropSide === 'right'"
+      class="pointer-events-none absolute -right-[34px] top-[18px] bottom-[18px] w-[3px] rounded-full bg-[#0D72CB] shadow-[0_0_16px_rgba(13,114,203,0.55)] z-[85]"
+    >
+      <span class="absolute -top-[4px] left-1/2 -translate-x-1/2 size-[9px] rounded-full bg-white border-[2px] border-[#0D72CB]" />
+      <span class="absolute -bottom-[4px] left-1/2 -translate-x-1/2 size-[9px] rounded-full bg-white border-[2px] border-[#0D72CB]" />
+    </div>
+
+    <!-- Hover-Reveal "+ Insert Page Before" Gap Trigger (Before Page 1 & Between Every Funnel Artboard — Zero Layout Shift) -->
+    <div
+      v-if="!isMiniPreview && !isPreviewModal && !isLivePage && !isTicketPage && !editorStore.isReadOnlyViewer && draggingPageIndex === null"
+      @click.stop
+      @dblclick.stop
+      class="group/insert-gap absolute -left-[56px] top-1/2 -translate-y-1/2 w-[48px] h-[240px] flex items-center justify-center z-[65] pointer-events-auto"
+    >
+      <button
+        type="button"
+        @click.stop="editorStore.insertPageAt(pageIndex ?? 0)"
+        class="opacity-0 group-hover/insert-gap:opacity-100 focus:opacity-100 scale-90 group-hover/insert-gap:scale-100 size-[34px] rounded-full border-[0.5px] flex items-center justify-center transition-all duration-200 cursor-pointer backdrop-blur-xl apple-press"
+        :class="isEditorDark
+          ? 'bg-[#222224]/92 hover:bg-white text-white/85 hover:text-[#111111] border-white/20 shadow-[0_8px_24px_rgba(0,0,0,0.48)]'
+          : 'bg-white/92 hover:bg-[#111111] text-[#111111] hover:text-white border-black/14 shadow-[0_8px_24px_rgba(0,0,0,0.12)]'"
+        :title="(pageIndex ?? 0) === 0 ? pick('Insert blank page before Page 1', 'Sisipkan halaman kosong sebelum Halaman 1') : pick(`Insert blank page between Page ${pageIndex} & Page ${(pageIndex ?? 0) + 1}`, `Sisipkan halaman kosong antara Halaman ${pageIndex} & Halaman ${(pageIndex ?? 0) + 1}`)"
+        :aria-label="(pageIndex ?? 0) === 0 ? pick('Insert page before Page 1', 'Sisipkan halaman sebelum Halaman 1') : pick(`Insert page before Page ${(pageIndex ?? 0) + 1}`, `Sisipkan halaman sebelum Halaman ${(pageIndex ?? 0) + 1}`)"
+      >
+        <Plus class="w-[15px] h-[15px] stroke-[2]" />
+      </button>
+    </div>
+
     <!-- Artboard Tab Label (Positioned absolutely above artboard so it never pushes or shifts canvas vertical centering) -->
     <template v-if="!isMiniPreview && !isPreviewModal && !isLivePage">
       <div 
-        v-if="isSelected || isMissingActionButton"
-        class="animate-apple-pop absolute bottom-full left-0 mb-[12px] group border-[0.5px] border-solid content-stretch flex h-[26px] items-center justify-center px-[8px] rounded-[10px] shadow-sm transition-all cursor-pointer will-change-transform backdrop-blur-md z-30"
-        :class="isMissingActionButton 
-          ? 'bg-white border-[#9b0707] text-black shadow-xs' 
-          : 'bg-[#ececec]/50 hover:bg-[#ececec] border-black/15 hover:border-black/50 text-black'"
+        v-if="isSelected"
+        ref="pagePillRef"
+        :draggable="!isTicketPage && !isEditingPageName && !editorStore.isReadOnlyViewer && funnelPageCount > 1"
+        @dragstart.stop="handlePagePillDragStart"
+        @dragend.stop="emit('page-drag-end')"
+        class="animate-apple-pop absolute bottom-full left-0 mb-[12px] group border-[0.5px] border-solid content-stretch flex h-[28px] items-center justify-center px-[10px] rounded-full shadow-sm transition-all cursor-pointer will-change-transform backdrop-blur-md z-[70]"
+        :class="editorStore.isCanvasSpotlightActive && isSelected
+          ? (isEditorDark
+              ? 'bg-white hover:bg-white/90 border-white text-[#111111] shadow-[0_6px_18px_rgba(0,0,0,0.45)]'
+              : 'bg-[#111111] hover:bg-black border-[#111111] text-white shadow-[0_6px_18px_rgba(0,0,0,0.22)]')
+          : (isEditorDark
+              ? 'bg-[#1a1a1a]/88 hover:bg-[#262626]/95 border-white/15 hover:border-white/35 text-[#f5f5f5]'
+              : 'bg-white/80 hover:bg-white/95 border-black/12 hover:border-black/35 text-[#111111]')"
         :style="{
           transform: `scale(${100 / editorStore.zoomLevel})`,
           transformOrigin: 'bottom left'
         }"
         @click.stop="!isTicketPage && startEditingPageName()"
-        :title="isTicketPage ? 'Design the downloadable ticket. Guest data blocks are filled in per guest.' : (isEditingPageName ? '' : (isMissingActionButton ? 'Missing action button — click warning icon to resolve' : 'Click to rename page'))"
+        @dblclick.stop
+        :title="isTicketPage ? pick('Design the downloadable ticket PDF. Guest details fill in automatically for each guest.', 'Desain tiket PDF yang bisa diunduh. Data tamu otomatis terisi untuk setiap orang.') : (isEditingPageName ? '' : pick('Drag handle to reorder page · Click name to rename', 'Geser pegangan untuk atur urutan · Klik nama untuk ubah'))"
       >
         <!-- View mode -->
-        <div v-if="!isEditingPageName" class="flex items-center gap-[6px]">
-          <p class="font-707 font-light text-caption whitespace-nowrap">
-            <template v-if="isTicketPage">Ticket · PDF — height follows its content; not shown as a page to guests</template>
-            <template v-else>Page {{ pageNumber }}: {{ currentPageName }}</template>
-          </p>
-          <Pencil v-if="!isMissingActionButton" class="w-2.5 h-2.5 text-neutral-400 opacity-0 group-hover:opacity-100 transition-opacity" />
-
-          <!-- Warning (i) / Alert Icon & Trigger Button -->
-          <button
-            v-if="isMissingActionButton"
-            type="button"
-            @click.stop="openMissingButtonModal"
-            class="flex items-center gap-1 ml-1.5 px-2 py-0.5 rounded-full bg-[#9b0707] hover:bg-[#7f0606] active:scale-95 text-white text-[10px] font-707 font-medium transition-all shadow-xs cursor-pointer"
-            title="Warning: Missing action button to next page. Click to add button."
+        <div v-if="!isEditingPageName" class="flex items-center gap-[5px]">
+          <!-- Draggable Page Reorder Grip Handle -->
+          <span
+            v-if="!isTicketPage && !editorStore.isReadOnlyViewer && funnelPageCount > 1"
+            @click.stop
+            class="inline-flex items-center justify-center -ml-[3px] pr-[2px] opacity-45 group-hover:opacity-85 cursor-grab active:cursor-grabbing transition-opacity"
+            :title="pick('Drag to reorder page', 'Geser untuk urutkan halaman')"
           >
-            <AlertCircle class="w-2.5 h-2.5 text-white" />
-            <span>Add Button</span>
-          </button>
+            <GripVertical class="w-[12.5px] h-[12.5px] stroke-[2]" />
+          </span>
+
+          <p class="font-sans font-normal text-[11.5px] tracking-[-0.01em] whitespace-nowrap">
+            <template v-if="isTicketPage">{{ pick('Ticket · PDF — height fits its content; not shown as a funnel page', 'Tiket · PDF — tinggi otomatis ikut isi; tidak tampil sebagai halaman biasa') }}</template>
+            <template v-else>{{ pick('Page', 'Halaman') }} {{ pageNumber }}: {{ currentPageName }}</template>
+          </p>
+          <Pencil v-if="!isTicketPage" class="w-2.5 h-2.5 opacity-0 group-hover:opacity-65 transition-opacity" />
         </div>
 
         <!-- Edit mode -->
-        <div v-else class="flex items-center gap-1 relative" @click.stop>
-          <span class="font-707 font-light text-caption text-neutral-500 whitespace-nowrap select-none">
-            Page {{ pageNumber }}:
+        <div v-else class="flex items-center gap-1.5 relative" @click.stop>
+          <span class="font-sans font-normal text-[11.5px] opacity-60 whitespace-nowrap select-none">
+            {{ pick('Page', 'Halaman') }} {{ pageNumber }}:
           </span>
           <input 
             ref="pageNameInputRef"
@@ -60,82 +106,78 @@
             @keydown.enter.prevent="savePageName()"
             @keydown.esc.prevent="cancelPageName"
             @blur="savePageName()"
-            class="font-707 font-normal text-caption text-black bg-transparent border-b border-black outline-none px-0.5 py-0 w-auto min-w-[70px] max-w-[140px]"
+            class="font-sans font-normal text-[11.5px] !bg-transparent border-b outline-none px-0.5 py-0 w-auto min-w-[72px] max-w-[140px]"
+            :class="isEditorDark ? 'text-white border-white/55' : 'text-[#111111] border-black/60'"
           />
           <button 
             type="button"
             @click.stop="savePageName()" 
-            class="size-3.5 flex items-center justify-center text-moss-600 hover:text-moss-700 cursor-pointer"
-            title="Save Name"
+            class="size-4 rounded-full flex items-center justify-center transition-colors cursor-pointer"
+            :class="isEditorDark ? 'text-white/80 hover:text-white hover:bg-white/10' : 'text-black/75 hover:text-black hover:bg-black/8'"
+            :title="pick('Save name', 'Simpan nama')"
           >
             <Check class="w-3 h-3" />
           </button>
-          <button
-            type="button"
-            @pointerdown.prevent="resetToAutoPageName"
-            class="ml-1 px-1.5 py-0.2 rounded text-[9px] font-mono font-medium border cursor-pointer transition-colors"
-            :class="!activePage.is_custom_name ? 'bg-moss-950/20 text-moss-700 border-moss-400/50' : 'bg-black/5 hover:bg-black/10 text-neutral-500 border-black/10'"
-            title="Reset to smart auto-naming"
-          >
-            Auto ✦
-          </button>
-
-          <!-- Quick Suggestion Preset Chips -->
-          <div class="absolute left-0 top-full mt-2 flex items-center gap-1 p-1 bg-white/95 backdrop-blur-md rounded-[8px] border border-black/10 shadow-[0_6px_20px_rgba(0,0,0,0.12)] z-40 animate-apple-pop whitespace-nowrap pointer-events-auto">
-            <span class="text-[9px] font-mono text-neutral-400 uppercase tracking-wider px-1">Presets:</span>
-            <button
-              v-for="preset in ['Landing', 'Registration', 'Select Model', 'E-Pass', 'Rules & Terms']"
-              :key="preset"
-              type="button"
-              @pointerdown.prevent="savePageName(preset)"
-              class="px-2 py-0.5 rounded-[5px] bg-black/[0.04] hover:bg-black hover:text-white border border-black/5 text-[10px] font-707 text-neutral-700 transition-colors cursor-pointer"
-            >
-              {{ preset }}
-            </button>
-          </div>
         </div>
       </div>
     </template>
 
+    <!-- Figma-Style Live Widget & Canvas Comment Pins Layer (Canvas Edit Mode Only) -->
+    <CanvasCommentLayer
+      v-if="page && !isMiniPreview && !isPreviewModal && !isLivePage && !editorStore.isTemplateMode"
+      :page="page"
+      :page-index="pageIndex ?? 0"
+      :artboard-el="artboardFrameRef"
+    />
+
     <!-- Main Artboard (Figma Node 63:3386 / 134:4207) -->
     <div 
+      ref="artboardFrameRef"
       data-artboard-frame="true"
       @wheel="handleArtboardWheel"
       class="relative flex flex-col overflow-hidden transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
       :class="[
         'bg-[#f5f5f5]',
         isTicketPage
-          ? ((isPreviewModal || isLivePage) ? 'w-[340px] h-auto border-none shadow-none' : 'border-[0.5px] w-[340px] h-auto min-h-[240px]')
+          ? ((isPreviewModal || isLivePage) ? 'w-[340px] h-auto border-none shadow-none' : 'border-[0.5px] w-[340px] h-auto min-h-[240px] rounded-[16px]')
           : isLivePage
           ? 'w-full h-full min-h-0 flex-1 border-none shadow-none'
           : (isPreviewModal
               ? 'w-full h-full min-h-0 flex-1 border-none shadow-none'
               : (isMiniPreview 
                   ? 'w-[393px] h-[852px] border-none shadow-none' 
-                  : 'border-[0.5px] w-[393px] h-[852px]')),
-        !isMiniPreview && !isPreviewModal && !isLivePage && isMissingActionButton
-          ? '!border-[#9b0707] !border-[0.5px] shadow-[0px_16px_48px_rgba(0,0,0,0.08)]'
-          : (!isMiniPreview && !isPreviewModal && !isLivePage && isSelected 
-              ? 'border-black shadow-[0px_16px_48px_rgba(0,0,0,0.12)]' 
-              : (!isMiniPreview && !isPreviewModal && !isLivePage ? 'border-neutral-300 opacity-80 shadow-[0px_0px_30px_rgba(0,0,0,0.04)] cursor-pointer' : ''))
+                  : 'border-[0.5px] w-[393px] h-[852px] rounded-[16px]')),
+        !isMiniPreview && !isPreviewModal && !isLivePage && draggingPageIndex === pageIndex
+          ? '!opacity-45 !scale-[0.975]'
+          : '',
+        !isMiniPreview && !isPreviewModal && !isLivePage && isSelected 
+          ? (editorStore.isCanvasSpotlightActive
+              ? (isEditorDark
+                  ? 'border-white/35 scale-100 opacity-100 shadow-[0_36px_88px_rgba(0,0,0,0.75),0_10px_24px_rgba(0,0,0,0.48)]'
+                  : 'border-black/40 scale-100 opacity-100 shadow-[0_32px_80px_rgba(0,0,0,0.18),0_10px_24px_rgba(0,0,0,0.08)]')
+              : (isEditorDark
+                  ? 'border-white/20 scale-100 opacity-100 shadow-[0_24px_60px_rgba(0,0,0,0.62),0_4px_16px_rgba(0,0,0,0.38)]'
+                  : 'border-black/15 scale-100 opacity-100 shadow-[0_20px_52px_rgba(0,0,0,0.11),0_4px_14px_rgba(0,0,0,0.05)]'))
+          : (!isMiniPreview && !isPreviewModal && !isLivePage
+              ? (editorStore.isCanvasSpotlightActive
+                  ? 'border-neutral-300/70 scale-[0.975] opacity-45 hover:opacity-80 shadow-[0_4px_16px_rgba(0,0,0,0.04)] cursor-pointer'
+                  : 'border-neutral-300/80 scale-100 opacity-100 shadow-[0_8px_28px_rgba(0,0,0,0.06)] cursor-pointer')
+              : '')
       ]"
     >
-      <!-- Persistent Red Warning Outline Overlay when missing action button (707 red heart token 0.5px) -->
+      <!-- Apple Keynote / Freeform Canvas Frame: Crisp Neutral Hairline Elevation (Popped in Double-Click Spotlight) -->
       <div 
-        v-if="!isMiniPreview && !isPreviewModal && !isLivePage && isMissingActionButton" 
-        class="pointer-events-none absolute inset-0 z-50 border-[0.5px] border-[#9b0707] border-solid" 
-      />
-      <!-- Persistent Thin 0.5px Black Selected Page Outline Overlay (Only on selected artboard when no warning) -->
-      <div 
-        v-else-if="!isMiniPreview && !isPreviewModal && !isLivePage && isSelected" 
-        class="pointer-events-none absolute inset-0 z-50 border-[0.5px] border-black border-solid" 
+        v-if="!isMiniPreview && !isPreviewModal && !isLivePage && isSelected" 
+        class="pointer-events-none absolute inset-0 z-50 border-solid rounded-[16px] transition-all duration-300"
+        :class="editorStore.isCanvasSpotlightActive
+          ? (isEditorDark ? 'border-[1px] border-white/40' : 'border-[1px] border-black/45')
+          : (isEditorDark ? 'border-[0.75px] border-white/25' : 'border-[0.75px] border-black/22')"
       />
 
-      <!-- Fixed 48px Header with Right 707 Logo (Figma Node 107:3820). Not on the Ticket: it is printed as designed. -->
+      <!-- Fixed 48px Header Bar — Rendered ONLY on Cover (Page 1) where the 707 Mark lives -->
       <div 
-        v-if="!isTicketPage"
-        @click="handleArtboardClick"
-        class="sticky top-0 left-0 right-0 h-[48px] w-full z-30 flex items-center justify-end px-[16px] shrink-0 cursor-default bg-[#f5f5f5]"
+        v-if="!isTicketPage && isCoverHeaderPage"
+        class="sticky top-0 left-0 right-0 h-[48px] w-full z-30 flex items-center justify-end px-[24px] shrink-0 bg-[#f5f5f5]"
       >
         <div class="h-[15px] w-[48px] relative flex items-center justify-end">
           <img 
@@ -148,14 +190,14 @@
         </div>
       </div>
 
-      <!-- Blank Canvas / Active Widgets Container (0px Top, Side & Bottom Padding) -->
+      <!-- Blank Canvas / Active Widgets Container (Platform-Exact Top Clearance on Non-Cover Pages: iPhone 64px incl. Dynamic Island, Android 32px) -->
       <div 
         ref="scrollContainerRef"
         @click.self="handleArtboardClick"
         @scroll="handleScroll"
         @wheel.stop="handleArtboardWheel"
         @mousedown="handleArtboardMouseDown"
-        class="artboard-scroll-container flex-1 flex flex-col no-scrollbar px-0 pt-0 pb-0 relative overscroll-contain will-change-scroll select-none w-full"
+        class="artboard-scroll-container flex-1 flex flex-col no-scrollbar px-0 pb-0 relative overscroll-contain will-change-scroll select-none w-full"
         :class="[
           'bg-[#f5f5f5]',
           isDragOver ? 'bg-neutral-200/60' : '',
@@ -163,7 +205,7 @@
           isSingleFullScreenHero ? 'overflow-hidden cursor-default' : (isArtboardDragging ? 'cursor-grabbing' : (isContentScrollable ? 'cursor-grab' : 'cursor-default')),
           (isSingleFullScreenHero || isAnyBottomSheetOpen) ? 'overflow-hidden' : 'overflow-y-auto'
         ]"
-        style="scrollbar-width: none; -ms-overflow-style: none; -webkit-overflow-scrolling: touch;"
+        :style="artboardScrollContainerStyle"
         @dragenter.prevent="handleDragEnter"
         @dragover.prevent="handleDragOver($event)"
         @dragleave="handleDragLeave"
@@ -176,7 +218,7 @@
         >
           <div class="bg-black text-white px-3 py-1.5 rounded-full shadow-lg font-707 text-caption flex items-center gap-1.5 animate-bounce">
             <Plus class="w-3.5 h-3.5" />
-            <span>Drop to add {{ editorStore.draggedWidget?.label || 'block' }}</span>
+            <span>{{ pick('Drop to add', 'Lepas untuk tambah') }} {{ editorStore.draggedWidget?.label || pick('block', 'blok') }}</span>
           </div>
         </div>
 
@@ -194,22 +236,22 @@
               <Plus class="w-5 h-5" />
             </div>
             <p class="font-707 font-medium text-bodytext text-black">
-              Drop block here
+              {{ pick('Drop block here', 'Lepas blok di sini') }}
             </p>
             <p class="font-707 text-caption text-neutral-500 mt-0.5">
-              To assemble your activation page
+              {{ pick('To start building this page', 'Untuk mulai susun halaman ini') }}
             </p>
           </div>
         </div>
 
-        <!-- Widgets Stack (0px top for first widget, 8px between text-text, 16px between other widgets, dynamic 1-screen fit for Hero + Button) -->
+        <!-- Widgets Stack (0px top for first widget, 8px between text-text, 16px between other widgets, dynamic 1-screen fit for Hero + Button, centered for Invite Check) -->
         <div 
           v-else 
           @click.self="handleArtboardClick"
           class="flex-1 flex flex-col w-full min-h-full cursor-default"
           :class="[
-            (isPreviewModal || isLivePage || isHeroWithButtonOnly) ? '' : 'shrink-0',
-            containerBottomPaddingClass,
+            (isPreviewModal || isLivePage || isHeroWithButtonOnly || isVerificationFocusedPage) ? '' : 'shrink-0',
+            isVerificationFocusedPage ? 'h-full justify-center pb-[48px]' : containerBottomPaddingClass,
             isHeroWithButtonOnly ? 'h-full justify-between' : ''
           ]"
         >
@@ -228,14 +270,36 @@
             @dragover.prevent.stop="handleDragOver($event, index)"
             @drop.prevent.stop="handleDrop($event, index)"
             :class="[
-              (widget.type === 'TextBanner' || widget.type === 'MultipleChoice' || widget.type === 'FieldInput' || widget.type === 'RegistrationForm' || widget.type === 'ActionButton' || widget.type === 'DocumentUpload') ? 'overflow-visible' : 'overflow-hidden',
+              (widget.type === 'TextBanner' || widget.type === 'MultipleChoice' || widget.type === 'FieldInput' || widget.type === 'RegistrationForm' || widget.type === 'RaffleForm' || widget.type === 'ActionButton' || widget.type === 'DocumentUpload' || widget.type === 'AccessVerification' || widget.type === 'GuestEPass' || widget.type === 'LiveQueuePass') ? 'overflow-visible' : 'overflow-hidden',
               getWidgetMarginTopClass(index),
               (isHeroWithButtonOnly && widget.type === 'HeroDrop') ? 'h-full min-h-0 flex-1' : '',
               (isHeroWithButtonOnly && (widget.type === 'ActionButton' || widget.type === 'TextBanner')) ? 'shrink-0' : '',
-              'group relative cursor-pointer w-full',
-              (isHeroWithButtonOnly && widget.type === 'HeroDrop') ? '' : 'shrink-0'
+              'group relative cursor-pointer w-full transition-opacity duration-300',
+              (isHeroWithButtonOnly && widget.type === 'HeroDrop') ? '' : 'shrink-0',
+              copyFocusTarget
+                ? (isWidgetCopyFocused(widget) ? 'z-30 opacity-100' : 'opacity-20')
+                : ''
             ]"
           >
+            <!-- Review Copy-Check Spotlight Frame: Normal Brightness + Animated 707 Blue Ambience Bar -->
+            <div
+              v-if="isWidgetCopyFocused(widget)"
+              class="copy-focus-spotlight pointer-events-none absolute inset-x-[6px] -inset-y-[4px] rounded-[12px] z-40 overflow-hidden"
+              aria-hidden="true"
+            >
+              <div class="copy-ambience-glow absolute inset-0 rounded-[12px]" />
+              <div class="copy-ambience-bar copy-ambience-bar-top" />
+              <div class="copy-ambience-bar copy-ambience-bar-bottom" />
+              <FocusBlueSheenBorder
+                :active="true"
+                :loop="true"
+                :loop-duration-ms="2200"
+                :radius="12"
+                :stroke-width="2.4"
+                :trigger-key="`${widget.id}-${copyFocusTarget?.propPath || ''}`"
+                :delay-ms="30"
+              />
+            </div>
             <!-- Floating Touch Quick-Actions Bar for iPad & Touch (Move Up, Move Down, Duplicate, Settings, Delete) -->
             <div 
               v-if="!isMiniPreview && !isPreviewModal && !isLivePage && isSelected && editorStore.selectedWidgetId === widget.id && (touchActionWidgetId === widget.id || isTouchDevice)"
@@ -298,12 +362,33 @@
                 <Trash2 class="w-3.5 h-3.5" />
               </button>
             </div>
-            <!-- Selected / Hovered Dashed Outline Border for non-TextBanner widgets (matching Text widget outline) -->
+            <!-- Apple Keynote / Freeform Inset Vector Selection Frame + White Corner Handles + Element Label -->
             <div 
-              v-if="!isMiniPreview && !isPreviewModal && widget.type !== 'TextBanner' && (editorStore.selectedWidgetId === widget.id || hoveredWidgetId === widget.id)" 
-              class="absolute inset-0 border-[0.5px] border-black border-dashed pointer-events-none z-20 transition-opacity"
-              :class="editorStore.selectedWidgetId === widget.id ? 'opacity-100' : 'opacity-60'"
-            />
+              v-if="!isMiniPreview && !isPreviewModal && !isLivePage && widget.type !== 'TextBanner' && (editorStore.selectedWidgetId === widget.id || hoveredWidgetId === widget.id)" 
+              class="absolute inset-[3px] rounded-[6px] pointer-events-none z-[25] transition-all duration-150"
+              :class="editorStore.selectedWidgetId === widget.id
+                ? 'border-[1.5px] border-solid border-[#0D72CB]'
+                : 'border-[1px] border-solid border-[#0D72CB]/40'"
+            >
+              <FocusBlueSheenBorder
+                v-if="editorStore.selectedWidgetId === widget.id"
+                :active="true"
+                :radius="6"
+                :stroke-width="2"
+                :trigger-key="widget.id"
+              />
+              <!-- 4 Crisp Apple White-Filled Corner Anchor Dots -->
+              <template v-if="editorStore.selectedWidgetId === widget.id">
+                <span class="absolute -top-[3.5px] -left-[3.5px] size-[6px] rounded-full bg-white border-[1.5px] border-[#0D72CB] shadow-[0_1px_2px_rgba(0,0,0,0.16)]" />
+                <span class="absolute -top-[3.5px] -right-[3.5px] size-[6px] rounded-full bg-white border-[1.5px] border-[#0D72CB] shadow-[0_1px_2px_rgba(0,0,0,0.16)]" />
+                <span class="absolute -bottom-[3.5px] -left-[3.5px] size-[6px] rounded-full bg-white border-[1.5px] border-[#0D72CB] shadow-[0_1px_2px_rgba(0,0,0,0.16)]" />
+                <span class="absolute -bottom-[3.5px] -right-[3.5px] size-[6px] rounded-full bg-white border-[1.5px] border-[#0D72CB] shadow-[0_1px_2px_rgba(0,0,0,0.16)]" />
+                <!-- Compact Element Type Chip -->
+                <span class="absolute top-[5px] left-[5px] px-[6px] py-[2.5px] rounded-[4px] bg-[#0D72CB] text-white font-sans font-medium text-[9.5px] leading-none tracking-[-0.01em] shadow-[0_2px_6px_rgba(13,114,203,0.28)]">
+                  {{ getWidgetBadgeLabel(widget) }}
+                </span>
+              </template>
+            </div>
 
             <!-- Remote Collaborator (Superadmin/Editor) Live Selection Ring & Name Tag (Google Workspace / Figma style) -->
             <div 
@@ -418,7 +503,7 @@
               <!-- Brand Logo Area under header (Only available and rendered on the top-most banner) -->
               <div 
                 v-if="index === 0 && (widget.props.isBrandLogoEnabled || widget.props.brandLogoUrl)"
-                class="relative z-20 w-full px-[16px] flex items-center transition-all"
+                class="relative z-20 w-full px-[24px] flex items-center transition-all"
                 :class="[
                   widget.props.brandLogoAlign === 'center' ? 'justify-center' : 
                   widget.props.brandLogoAlign === 'right' ? 'justify-end' : 
@@ -456,7 +541,7 @@
               <!-- Banner Text Content Overlay if present (Presets: Top, Center, Bottom) -->
               <div 
                 v-if="((widget.props.showBannerText ?? true) && (widget.props.title || widget.props.headline || widget.props.subtitle || widget.props.subheadline)) || ((widget.props.isCtaEnabled ?? (!!widget.props.buttonText || !!widget.props.ctaLabel || !!widget.props.showButton)) && (widget.props.layoutMode === 'dual' || widget.props.buttonText || widget.props.ctaLabel || widget.props.showButton))" 
-                class="absolute left-0 right-0 px-[16px] z-20 flex flex-col transition-all duration-200"
+                class="absolute left-0 right-0 px-[24px] z-20 flex flex-col transition-all duration-200"
                 :class="[
                   widget.props.textPosition === 'top' ? ((index === 0 && (widget.props.isBrandLogoEnabled || widget.props.brandLogoUrl)) ? 'top-0 pt-[68px] pb-[24px]' : 'top-0 pt-[36px] pb-[24px]') : 
                   widget.props.textPosition === 'center' ? 'top-1/2 -translate-y-1/2 py-[24px]' : 
@@ -600,62 +685,11 @@
               </div>
             </div>
 
-            <!-- 3. RaffleForm Widget (24px top-bottom, 16px side padding) -->
-            <div 
-              v-else-if="widget.type === 'RaffleForm'" 
-              @click.stop="handleWidgetClick(widget)"
-              class="py-[24px] px-[16px] bg-white text-black space-y-3.5 cursor-pointer relative"
-              :class="[
-                !isMiniPreview && (editorStore.selectedWidgetId === widget.id || hoveredWidgetId === widget.id)
-                  ? 'ring-1 ring-black/40' 
-                  : ''
-              ]"
-            >
-              <div>
-                <div class="text-[9px] font-mono uppercase tracking-wider text-neutral-500 font-bold">
-                  OFFICIAL ENTRY FORM
-                </div>
-                <h2 class="text-base font-black tracking-tight uppercase font-707">
-                  {{ widget.props.heading || 'ENTER RAFFLE' }}
-                </h2>
-                <p class="text-[11px] text-neutral-600 mt-0.5 font-707">
-                  {{ widget.props.subheading || 'One entry per verified ID/KTP' }}
-                </p>
-              </div>
-
-              <!-- Shoe Sizing Selector -->
-              <div>
-                <div class="flex items-center justify-between text-[11px] font-bold mb-1.5">
-                  <span>SELECT SIZE ({{ widget.props.sizeSystem || 'US Mens' }})</span>
-                  <span class="text-[10px] text-neutral-500 font-mono underline">Size Chart</span>
-                </div>
-                <div class="grid grid-cols-4 gap-1.5">
-                  <div 
-                    v-for="(sz, i) in (widget.props.sizes || ['7', '7.5', '8', '8.5', '9', '9.5', '10', '10.5', '11'])"
-                    :key="sz"
-                    :class="i === 3 ? 'bg-black text-white border-black' : 'bg-neutral-100 text-black border-neutral-200'"
-                    class="h-8 rounded border font-bold text-[11px] flex items-center justify-center font-mono"
-                  >
-                    {{ sz }}
-                  </div>
-                </div>
-              </div>
-
-              <button class="w-full h-[48px] bg-black text-white font-707 font-medium text-[14px] leading-[18px] tracking-normal uppercase rounded-none apple-cta-btn apple-cta-btn-dark border-0 border-none outline-none cursor-pointer">
-                {{ widget.props.ctaLabel || 'SUBMIT ENTRY' }}
-              </button>
-            </div>
-
             <!-- 4. RsvpForm Widget (24px top-bottom, 16px side padding) -->
             <div 
               v-else-if="widget.type === 'RsvpForm'" 
               @click.stop="handleWidgetClick(widget)"
               class="py-[24px] px-[16px] bg-white text-black space-y-3.5 cursor-pointer relative"
-              :class="[
-                !isMiniPreview && (editorStore.selectedWidgetId === widget.id || hoveredWidgetId === widget.id)
-                  ? 'ring-1 ring-black/40' 
-                  : ''
-              ]"
             >
               <div>
                 <div class="text-[9px] font-mono uppercase tracking-wider text-neutral-500 font-bold">
@@ -723,21 +757,36 @@
             <!-- 6. TextBanner Widget (Free Text Tool, Figma Nodes 180:5836 & 181:6087 - Zero vertical padding for precise 4px text-to-text spacing) -->
             <div 
               v-else-if="widget.type === 'TextBanner'" 
-              class="relative w-full px-[16px] py-0 select-text overflow-visible"
+              class="relative w-full px-[24px] py-0 select-text overflow-visible"
               @click.stop="handleWidgetClick(widget)"
             >
-              <!-- Container with dynamic dashed border (Zero padding so text starts directly on 16px global line) -->
+              <!-- Container with Apple Keynote / Freeform Crisp Vector Selection Frame (Zero Fuzzy Glow) -->
               <div 
-                class="w-full relative flex flex-col justify-center rounded-[8px] transition-all"
+                class="w-full relative flex flex-col justify-center rounded-[6px] transition-all"
                 :class="[
                   widget.props.variant === 'scrim' ? 'bg-black/90 text-white p-4 shadow-sm' : 'p-0',
-                  !isMiniPreview && !isPreviewModal && (editorStore.selectedWidgetId === widget.id || hoveredWidgetId === widget.id)
-                    ? 'border-[0.5px] border-black border-dashed bg-transparent' 
-                    : 'border-[0.5px] border-transparent'
+                  !isMiniPreview && !isPreviewModal && !isLivePage && editorStore.selectedWidgetId === widget.id
+                    ? 'border-[1.5px] border-solid border-[#0D72CB]'
+                    : (!isMiniPreview && !isPreviewModal && !isLivePage && hoveredWidgetId === widget.id
+                        ? 'border-[1px] border-solid border-[#0D72CB]/40 bg-transparent'
+                        : 'border-[0.5px] border-transparent')
                 ]"
                 data-node-id="181:5864"
                 data-name="Container"
               >
+                <FocusBlueSheenBorder
+                  v-if="!isMiniPreview && !isPreviewModal && !isLivePage && editorStore.selectedWidgetId === widget.id"
+                  :active="true"
+                  :radius="6"
+                  :stroke-width="2"
+                  :trigger-key="widget.id"
+                />
+                <template v-if="!isMiniPreview && !isPreviewModal && !isLivePage && editorStore.selectedWidgetId === widget.id">
+                  <span class="pointer-events-none absolute -top-[3.5px] -left-[3.5px] size-[6px] rounded-full bg-white border-[1.5px] border-[#0D72CB] shadow-[0_1px_2px_rgba(0,0,0,0.16)] z-30" />
+                  <span class="pointer-events-none absolute -top-[3.5px] -right-[3.5px] size-[6px] rounded-full bg-white border-[1.5px] border-[#0D72CB] shadow-[0_1px_2px_rgba(0,0,0,0.16)] z-30" />
+                  <span class="pointer-events-none absolute -bottom-[3.5px] -left-[3.5px] size-[6px] rounded-full bg-white border-[1.5px] border-[#0D72CB] shadow-[0_1px_2px_rgba(0,0,0,0.16)] z-30" />
+                  <span class="pointer-events-none absolute -bottom-[3.5px] -right-[3.5px] size-[6px] rounded-full bg-white border-[1.5px] border-[#0D72CB] shadow-[0_1px_2px_rgba(0,0,0,0.16)] z-30" />
+                </template>
                 <!-- Floating Action Toolbar for Text Widget (Figma Node 180:5844 / 181:6098) -->
                 <div 
                   v-if="!isMiniPreview && !isPreviewModal && (hoveredWidgetId === widget.id || editorStore.selectedWidgetId === widget.id)"
@@ -906,7 +955,7 @@
             <!-- 7. FieldInput Widget (Gucci & 707 Luxury Animated Form Input - Figma Node 236:11400) -->
             <div 
               v-else-if="widget.type === 'FieldInput'" 
-              class="relative w-full px-[16px] py-[4px] select-text overflow-visible cursor-text"
+              class="relative w-full px-[24px] py-[4px] select-text overflow-visible cursor-text"
               @click.stop="handleFieldContainerClick(widget)"
               data-node-id="236:11400"
               data-name="Input field base"
@@ -914,8 +963,8 @@
               <!-- Field Content Structure with Luxury Underline & Direct Placeholder -->
               <div 
                 class="w-full flex flex-col items-start relative pt-[6px]"
-                :class="isDateField(widget) ? 'cursor-pointer' : ''"
-                @click.stop="isDateField(widget) ? openDateSelectorSheet(widget) : undefined"
+                :class="isDesignCanvas || isDateField(widget) ? 'cursor-pointer' : ''"
+                @click.stop="isDesignCanvas ? handleFieldContainerClick(widget) : (isDateField(widget) ? openDateSelectorSheet(widget) : undefined)"
               >
                 <!-- Input Row with Underline Stack & Jitter Shake on Error -->
                 <div 
@@ -928,7 +977,7 @@
                   <div 
                     v-if="isPhoneField(widget)"
                     class="flex items-center gap-[4px] shrink-0 select-none cursor-pointer pr-[4px] group/code relative z-20"
-                    @click.stop="openCountryCodeSheet(widget)"
+                    @click.stop="isDesignCanvas ? handleFieldContainerClick(widget) : openCountryCodeSheet(widget)"
                     title="Select Country Calling Code"
                   >
                     <span class="font-707 text-[14px] leading-[20px] text-black font-normal tracking-tight">
@@ -983,7 +1032,7 @@
                   <div 
                     v-if="isDateField(widget)"
                     class="size-[18px] shrink-0 flex items-center justify-center text-neutral-400 hover:text-black cursor-pointer transition-colors relative z-10"
-                    @click.stop="openDateSelectorSheet(widget)"
+                    @click.stop="isDesignCanvas ? handleFieldContainerClick(widget) : openDateSelectorSheet(widget)"
                     title="Select Date"
                   >
                     <Calendar class="size-4 stroke-[1.75]" />
@@ -1031,12 +1080,12 @@
               </div>
             </div>
 
-            <!-- 7b. RegistrationForm Widget (Unified Form Section with Title, Subtitle, & Configurable Fields Stack) -->
+            <!-- 7b. RegistrationForm & RaffleForm Widget (Unified 707 Form Section with Title, Subtitle, Optional Raffle Size Picker, & Underline Fields) -->
             <div 
-              v-else-if="widget.type === 'RegistrationForm'"
-              class="relative w-full px-[16px] py-[4px] select-text overflow-visible cursor-pointer"
+              v-else-if="widget.type === 'RegistrationForm' || widget.type === 'RaffleForm'"
+              class="relative w-full px-[24px] py-[4px] select-text overflow-visible cursor-pointer"
               @click.stop="handleRegistrationFormContainerClick(widget)"
-              data-name="Registration Form Section"
+              :data-name="widget.type === 'RaffleForm' ? 'Raffle Entry Section' : 'Registration Form Section'"
             >
               <!-- Floating Action Toolbar for RegistrationForm -->
               <div 
@@ -1106,18 +1155,73 @@
               <!-- Form Header Stack: Title + Subtitle -->
               <div class="flex flex-col items-start w-full">
                 <h3 
-                  v-if="widget.props.title" 
+                  v-if="widget.props.title || widget.props.heading" 
                   :class="getTitleTypographyClass(widget.props.titleTypographyStyle || widget.props.typographyStyle || 'heading-3')"
-                  class="font-707 font-medium text-black uppercase tracking-tight"
+                  class="font-707 font-medium text-black uppercase tracking-tight whitespace-pre-line"
                 >
-                  {{ widget.props.title }}
+                  {{ widget.props.title || widget.props.heading }}
                 </h3>
 
                 <p 
-                  v-if="widget.props.subtitle" 
-                  class="font-707 font-normal text-[12px] leading-[18px] text-[#737373] mt-[8px]"
+                  v-if="widget.props.subtitle || widget.props.subheading" 
+                  class="font-707 font-normal text-[12px] leading-[18px] text-[#737373] mt-[8px] whitespace-pre-line"
                 >
-                  {{ widget.props.subtitle }}
+                  {{ widget.props.subtitle || widget.props.subheading }}
+                </p>
+              </div>
+
+              <!-- Optional Raffle Size / Option Picker (Clean 707 Monochrome Tiles) -->
+              <div
+                v-if="widget.type === 'RaffleForm' && widget.props.showSizePicker !== false && raffleSizesFor(widget).length > 0"
+                class="w-full flex flex-col items-start mt-[20px]"
+                :class="shakingFieldIds.has(`${widget.id}_size`) ? 'animate-luxury-jitter' : ''"
+              >
+                <div class="w-full flex items-baseline justify-between gap-2 mb-[10px]">
+                  <span
+                    class="font-707 font-medium text-[11px] leading-[14px] uppercase tracking-[0.04em]"
+                    :class="widget.props.sizeError ? 'text-[#9b0707]' : 'text-black'"
+                  >
+                    {{ widget.props.sizeLabel || 'Select Size' }}<span v-if="widget.props.sizeRequired !== false">*</span>
+                  </span>
+                  <span
+                    v-if="widget.props.sizeSystem && widget.props.sizeSystem !== 'Custom'"
+                    class="font-707 font-normal text-[11px] leading-[14px] text-[#737373]"
+                  >
+                    {{ widget.props.sizeSystem }}
+                  </span>
+                </div>
+
+                <div
+                  class="w-full grid gap-[6px]"
+                  :class="raffleSizeGridColsClass(widget)"
+                >
+                  <div
+                    v-for="sz in raffleSizesFor(widget)"
+                    :key="sz"
+                    role="button"
+                    :tabindex="isDesignCanvas ? -1 : 0"
+                    @click.stop="isDesignCanvas ? handleRegistrationFormContainerClick(widget) : selectRaffleSize(widget, sz)"
+                    @keydown.enter.prevent="!isDesignCanvas && selectRaffleSize(widget, sz)"
+                    @keydown.space.prevent="!isDesignCanvas && selectRaffleSize(widget, sz)"
+                    class="h-[38px] px-2 flex items-center justify-center font-707 text-[12.5px] leading-none transition-colors select-none truncate"
+                    :class="[
+                      !isDesignCanvas && widget.props.selectedSize === sz
+                        ? 'bg-black text-white border border-black font-medium'
+                        : widget.props.sizeError
+                          ? 'bg-white text-black border border-[#9b0707]/50 hover:border-black font-normal'
+                          : 'bg-white text-black border border-black/15 hover:border-black font-normal',
+                      isDesignCanvas ? 'cursor-pointer' : 'cursor-pointer active:scale-[0.98]'
+                    ]"
+                  >
+                    <span class="truncate">{{ sz }}</span>
+                  </div>
+                </div>
+
+                <p
+                  v-if="widget.props.sizeError"
+                  class="font-707 font-normal text-[11px] leading-[15px] text-[#9b0707] mt-[6px]"
+                >
+                  {{ widget.props.sizeError }}
                 </p>
               </div>
 
@@ -1127,8 +1231,8 @@
                   v-for="(field, fIdx) in (widget.props.fields || [])"
                   :key="field.id || fIdx"
                   class="w-full flex flex-col items-start relative pt-[6px]"
-                  :class="isDateItem(field) || field.type === 'file' ? 'cursor-pointer' : 'cursor-text'"
-                  @click.stop="isDateItem(field) ? openDateSelectorSheet(widget, field) : (field.type === 'file' ? (isLivePage || isPreviewModal ? triggerDocumentPicker(`${widget.id}_${field.id}`) : undefined) : focusRegistrationFormField(widget.id, field.id))"
+                  :class="isDesignCanvas || isDateItem(field) || field.type === 'file' ? 'cursor-pointer' : 'cursor-text'"
+                  @click.stop="isDesignCanvas ? handleRegistrationFormContainerClick(widget) : (isDateItem(field) ? openDateSelectorSheet(widget, field) : (field.type === 'file' ? (isLivePage || isPreviewModal ? triggerDocumentPicker(`${widget.id}_${field.id}`) : undefined) : focusRegistrationFormField(widget.id, field.id)))"
                 >
                   <!-- File Upload: Dropzone style with sharp edges (707 Token UI) -->
                   <div 
@@ -1153,7 +1257,7 @@
                           ? 'border-[#9b0707] bg-[#f8f1f1]' 
                           : 'border-black/15 hover:border-black/35 bg-[#f0f0f0] hover:bg-[#ebebeb]'
                       ]"
-                      @click.stop="isLivePage || isPreviewModal ? triggerDocumentPicker(`${widget.id}_${field.id}`) : undefined"
+                      @click.stop="isDesignCanvas ? handleRegistrationFormContainerClick(widget) : (isLivePage || isPreviewModal ? triggerDocumentPicker(`${widget.id}_${field.id}`) : undefined)"
                     >
                       <!-- State 1: Uploading Spinner -->
                       <div v-if="uploadingWidgetIds.has(`${widget.id}_${field.id}`)" class="py-2.5 flex flex-col items-center gap-2">
@@ -1231,7 +1335,7 @@
                     <div 
                       v-if="isPhoneItem(field)"
                       class="flex items-center gap-[4px] shrink-0 select-none cursor-pointer pr-[4px] group/code relative z-20"
-                      @click.stop="openCountryCodeSheet(widget, field)"
+                      @click.stop="isDesignCanvas ? handleRegistrationFormContainerClick(widget) : openCountryCodeSheet(widget, field)"
                       title="Select Country Calling Code"
                     >
                       <span class="font-707 text-[14px] leading-[20px] text-black font-normal tracking-tight">
@@ -1286,7 +1390,7 @@
                     <div 
                       v-if="isDateItem(field)"
                       class="size-[18px] shrink-0 flex items-center justify-center text-neutral-400 hover:text-black cursor-pointer transition-colors relative z-10"
-                      @click.stop="openDateSelectorSheet(widget, field)"
+                      @click.stop="isDesignCanvas ? handleRegistrationFormContainerClick(widget) : openDateSelectorSheet(widget, field)"
                       title="Select Date"
                     >
                       <Calendar class="size-4 stroke-[1.75]" />
@@ -1335,10 +1439,61 @@
               </div>
             </div>
 
+            <!-- 7.6. AccessVerification Widget (Invited Guest Allowlist Gate) -->
+            <div
+              v-else-if="widget.type === 'AccessVerification'"
+              class="relative w-full select-none"
+              @click.stop="handleAdjustWidget(widget)"
+              data-name="Guest Verification Widget"
+            >
+              <!-- Floating Action Toolbar (Editor Mode) -->
+              <div
+                v-if="!isMiniPreview && !isPreviewModal && !isLivePage && (hoveredWidgetId === widget.id || editorStore.selectedWidgetId === widget.id)"
+                class="absolute top-[4px] right-[12px] z-30 apple-glass-modal flex gap-[4px] items-center p-[4px] rounded-[8px] shadow-[0px_4px_16px_rgba(0,0,0,0.18)] border border-black/10 transition-all animate-in fade-in duration-150 select-none"
+              >
+                <button
+                  v-if="!isWidgetSetupModalOpen(widget)"
+                  @click.stop="handleAdjustWidget(widget)"
+                  class="apple-glass-icon-btn size-[24px] flex items-center justify-center rounded-[6px] text-black cursor-pointer hover:bg-black/10"
+                  :title="pick('Invite Check setup', 'Atur Cek Undangan')"
+                >
+                  <SlidersHorizontal class="w-3.5 h-3.5" />
+                </button>
+                <button
+                  @click.stop="editorStore.removeWidget(widget.id)"
+                  class="apple-glass-icon-btn size-[24px] flex items-center justify-center rounded-[6px] text-red-500 cursor-pointer hover:bg-red-50"
+                  :title="pick('Delete', 'Hapus')"
+                >
+                  <Trash2 class="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <AccessVerificationWidget
+                :ref="(el) => setAccessVerificationRef(widget.id, el)"
+                :title="widget.props.title"
+                :subtitle="widget.props.subtitle"
+                :title-typography-style="widget.props.titleTypographyStyle || widget.props.typographyStyle || 'heading-3'"
+                :country-code="widget.props.countryCode || '+62'"
+                :placeholder="widget.props.placeholder"
+                :target-page-id="widget.props.targetPageId"
+                :page-id="submissionPageId || activePage?.id"
+                :is-live="isLivePage"
+                :is-preview="isPreviewModal"
+                :show-why-we-need-this="widget.props.showWhyWeNeedThis !== false"
+                :why-we-need-this-label="widget.props.whyWeNeedThisLabel"
+                :why-we-need-this-body="widget.props.whyWeNeedThisBody"
+                @verified="(payload) => emit('access-verified', payload)"
+                @preview-verified="(payload) => goToNextPage(undefined, payload.targetPageId)"
+                @open-country-code="openCountryCodeSheet(widget)"
+                @open-modal="(payload) => { activeTriggeredModal = payload; }"
+                @state-change="(nextState) => { verificationUiState = nextState; }"
+              />
+            </div>
+
             <!-- 7.5. DocumentUpload Widget (Option A - Luxury Document / File Upload Dropzone) -->
             <div 
               v-else-if="widget.type === 'DocumentUpload'"
-              class="relative w-full px-[16px] py-[6px] select-none"
+              class="relative w-full px-[24px] py-[6px] select-none"
               :class="[
                 shakingFieldIds.has(widget.id) ? 'animate-luxury-jitter' : ''
               ]"
@@ -1440,7 +1595,7 @@
                 <div v-else-if="widget.props.uploadedFiles && widget.props.uploadedFiles.length > 0" class="w-full flex flex-col gap-2">
                   <div class="flex items-center justify-between w-full pb-1 border-b border-black/5">
                     <span class="font-707 text-[12px] font-medium text-black uppercase tracking-tight">{{ widget.props.title || 'UPLOADED DOCUMENT' }}</span>
-                    <span class="font-707 text-[10.5px] text-[#667557] font-medium flex items-center gap-1">
+                    <span class="font-707 text-[10.5px] text-[#0d72cb] font-medium flex items-center gap-1">
                       <Check class="size-3 stroke-[2.5]" />
                       <span>Ready</span>
                     </span>
@@ -1514,7 +1669,7 @@
             <!-- 8. ActionButton Widget (707 Standard Action Button - Figma Node 244:11560) -->
             <div 
               v-else-if="widget.type === 'ActionButton' && widget.props.positionMode !== 'sticky-bottom'" 
-              class="relative w-full px-[16px] py-[4px] select-none group/btn"
+              class="relative w-full px-[24px] py-[4px] select-none group/btn"
               @click.stop="handleActionButtonClick(widget)"
               data-node-id="244:11560"
               data-name="Action Button Container"
@@ -1644,7 +1799,7 @@
             <!-- 9. MultipleChoice Widget (Figma Node 276:4224 - Exact Dimensions, Typography, Checkbox Inset & Add-Filled Icon) -->
             <div 
               v-else-if="widget.type === 'MultipleChoice'" 
-              class="relative w-full px-[16px] py-0 select-none group/choice text-black"
+              class="relative w-full px-[24px] py-0 select-none group/choice text-black"
               @click.stop="handleMultipleChoiceContainerClick(widget)"
               data-node-id="276:4224"
               data-name="Multiple Choice Container"
@@ -1877,7 +2032,7 @@
                   v-for="opt in (widget.props.options || [])" 
                   :key="opt.id"
                   @click.stop="toggleChoiceOption(widget, opt.id)"
-                  class="luxury-choice-tile min-w-[128px] max-w-[200px] min-h-[48px] h-[48px] px-[16px] py-[12px] flex items-center justify-start shrink-0 border-[0.5px] border-solid border-[#d4d4d4] select-none font-707 rounded-none"
+                  class="luxury-choice-tile min-w-[128px] max-w-[200px] min-h-[48px] px-[16px] py-[10px] flex flex-col items-start justify-center gap-[2px] shrink-0 border-[0.5px] border-solid border-[#d4d4d4] select-none font-707 rounded-none"
                   :class="[
                     isChoiceSelected(widget, opt.id) ? 'is-selected' : '',
                     isChoiceOptionDisabled(widget, opt)
@@ -1885,7 +2040,14 @@
                       : 'cursor-pointer bg-transparent'
                   ]"
                 >
-                  <span class="font-707 truncate" :class="getChoiceOptionTypographyClass(widget, opt)">{{ opt.label }}</span>
+                  <span class="font-707 truncate max-w-full" :class="getChoiceOptionTypographyClass(widget, opt)">{{ opt.label }}</span>
+                  <span
+                    v-if="getOptionSlotsBadge(widget, opt)"
+                    class="font-707 text-[10px] leading-[12px] truncate max-w-full"
+                    :class="isChoiceSelected(widget, opt.id) ? 'text-white/75' : 'text-neutral-500'"
+                  >
+                    {{ getOptionSlotsBadge(widget, opt) }}
+                  </span>
                 </div>
 
                 <!-- Add More Button -->
@@ -1946,6 +2108,14 @@
                     :class="isChoiceSelected(widget, opt.id) ? 'scale-100 opacity-100' : 'scale-50 opacity-0'"
                   >
                     <Check class="size-6 text-white stroke-[2.5] drop-shadow-[0_1px_3px_rgba(0,0,0,0.4)]" />
+                  </div>
+
+                  <!-- Capacity / Full / Waitlist Pill for Image Matrix -->
+                  <div
+                    v-if="getOptionSlotsBadge(widget, opt)"
+                    class="absolute bottom-1.5 left-1.5 right-1.5 z-[3] px-1.5 py-0.5 bg-black/75 backdrop-blur-sm text-white font-707 text-[9.5px] leading-[12px] text-center truncate pointer-events-none"
+                  >
+                    {{ getOptionSlotsBadge(widget, opt) }}
                   </div>
 
                   <!-- Drop Highlight Overlay -->
@@ -2058,15 +2228,16 @@ more</span>
             <!-- 10. GuestEPass / LiveQueuePass Widget (Figma Node 222:4188 & 328:3545) -->
             <div 
               v-else-if="widget.type === 'GuestEPass' || widget.type === 'LiveQueuePass'" 
-              class="relative w-full px-[16px] pb-[16px] pt-0 select-none group/epass text-black bg-transparent flex flex-col gap-[20px]"
+              class="ticket-canvas relative w-full px-[24px] pb-[24px] pt-0 select-none group/epass text-black bg-transparent flex flex-col gap-[18px] tracking-normal"
+              style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; letter-spacing: 0;"
               @click.stop="handleWidgetClick(widget)"
               data-node-id="222:4188"
               data-name="Guest E-Pass Container"
             >
-              <!-- Floating Action Toolbar on Canvas -->
+              <!-- Floating Action Toolbar on Canvas (Floats Cleanly Above Brand Row Inside Top Margin) -->
               <div 
                 v-if="!isMiniPreview && !isPreviewModal && (hoveredWidgetId === widget.id || editorStore.selectedWidgetId === widget.id)"
-                class="absolute z-40 apple-glass-modal flex gap-[4px] items-center p-[4px] rounded-[8px] shadow-[0px_4px_16px_rgba(0,0,0,0.18)] transition-all animate-in fade-in duration-150 select-none top-[12px] right-[12px]"
+                class="absolute z-40 apple-glass-modal flex gap-[4px] items-center p-[4px] rounded-[8px] shadow-[0px_4px_16px_rgba(0,0,0,0.18)] transition-all animate-in fade-in duration-150 select-none -top-[22px] right-[16px]"
                 data-name="Buttons Container"
               >
                 <!-- Button 1: Adjust / Setup -->
@@ -2103,7 +2274,7 @@ more</span>
                     class="absolute top-full right-0 mt-1 min-w-[160px] bg-white border border-black/10 rounded-[10px] shadow-xl p-1 z-50 animate-in fade-in zoom-in-95 duration-100 flex flex-col gap-0.5"
                     @click.stop
                   >
-                    <div class="px-2 py-1 text-[9.5px] uppercase font-mono text-neutral-400 font-medium border-b border-black/5">Move to Page</div>
+                    <div class="px-2 py-1 text-[9.5px] uppercase text-neutral-400 font-medium border-b border-black/5">Move to Page</div>
                     <button 
                       v-for="(p, pIdx) in editorStore.pages" 
                       :key="p.id"
@@ -2128,47 +2299,47 @@ more</span>
                 </button>
               </div>
 
-              <!-- Top Brand Logo (Switchable via active toggle, Normal vs Black mode) -->
-              <div 
-                v-if="shouldShowBrandLogo(widget) && getBrandLogo(widget)" 
-                class="w-full flex items-center pt-0"
+              <!-- 1. Brand Logo (Part of Summary Page Flow — Scrolls Naturally & Follows Global Cover Hero Banner Alignment & Size) -->
+              <div
+                v-if="shouldShowBrandLogo(widget) && getBrandLogo(widget)"
+                class="w-full flex items-center mb-[12px]"
                 :class="[
                   getBrandLogoAlign(widget) === 'center' ? 'justify-center' :
                   getBrandLogoAlign(widget) === 'right' ? 'justify-end' :
                   'justify-start'
                 ]"
               >
-                <div class="flex items-center min-w-0 max-w-full" :style="{ height: `${getBrandLogoHeight(widget)}px` }">
-                  <img 
-                    :src="sizedUrl(getBrandLogo(widget), logoImageWidth(getBrandLogoHeight(widget)))" 
-                    alt="Brand Logo" 
-                    class="w-auto max-w-full object-contain transition-all" 
-                    :class="{ 'brightness-0': getLogoColorMode(widget) === 'black' }"
-                    :style="{ 
-                      height: `${getBrandLogoHeight(widget)}px`, 
-                      filter: getLogoColorMode(widget) === 'black' ? 'brightness(0)' : 'none' 
-                    }"
-                  />
-                </div>
+                <img 
+                  :src="sizedUrl(getBrandLogo(widget), logoImageWidth(getBrandLogoHeight(widget)))" 
+                  alt="Brand Logo" 
+                  class="w-auto max-w-full object-contain block transition-all" 
+                  :class="{ 'brightness-0': getLogoColorMode(widget) === 'black' }"
+                  :style="{ 
+                    height: `${getBrandLogoHeight(widget)}px`, 
+                    filter: getLogoColorMode(widget) === 'black' ? 'brightness(0)' : 'none' 
+                  }"
+                />
               </div>
 
-              <!-- 1. Big Headline Display (H2 - responsive multiline, Figma Node 328:3552 32px) -->
-              <h2 class="font-707 font-normal text-[28px] sm:text-[32px] leading-[30px] sm:leading-[32px] tracking-tight uppercase text-black whitespace-pre-line break-words mt-[2px]">
-                {{ getPassHeadline(widget) }}
-              </h2>
-              <p v-if="isLivePass && livePass!.waitlisted" class="font-707 text-[13px] leading-[19px] text-neutral-600 -mt-[6px]">
-                Your details are held. We will write to you the moment a place opens — this code does not admit you until then.
-              </p>
+              <!-- 2. Editorial Headline (Regular Weight 400 · Helvetica Neue · 0 Kerning) -->
+              <div class="flex flex-col gap-[6px]">
+                <h2 class="font-normal text-[23px] sm:text-[25px] leading-[1.15] uppercase text-black whitespace-pre-line break-words">
+                  {{ getPassHeadline(widget) }}
+                </h2>
+                <p v-if="isLivePass && livePass!.waitlisted" class="text-[12.5px] leading-[18px] text-neutral-600">
+                  Your details are held. We will write to you the moment a place opens — this code does not admit you until then.
+                </p>
+              </div>
 
-              <!-- 2a. Live Queue Pass Presentation (Matches Figma Node 328:3545) -->
+              <!-- 3a. Live Queue Pass Presentation (Matches Figma Node 328:3545) -->
               <div 
                 v-if="(widget.type === 'LiveQueuePass' || widget.props?.passMode === 'queue') && !(isLivePass && livePass!.waitlisted)" 
-                class="w-full flex flex-col gap-[18px] pt-[2px]"
+                class="w-full flex flex-col gap-[16px] pt-[2px]"
               >
                 <!-- Standalone Queue Number on canvas background -->
                 <div class="flex items-baseline justify-between w-full">
                   <div class="flex flex-col">
-                    <span class="font-707 font-medium text-[54px] sm:text-[62px] leading-none text-black tracking-tight font-mono">
+                    <span class="font-medium text-[54px] sm:text-[60px] leading-none text-black tabular-nums">
                       #{{ String(getQueueStatus(widget).myNumber).padStart(3, '0') }}
                     </span>
                   </div>
@@ -2176,37 +2347,31 @@ more</span>
 
                 <!-- Message Info / Live Status Card with agreed color status border -->
                 <div 
-                  class="w-full rounded-[8px] border-[0.5px] border-solid p-[16px] sm:p-[18px] flex flex-col gap-[14px] bg-transparent transition-colors"
+                  class="w-full rounded-[10px] border-[0.5px] border-solid p-[16px] sm:p-[18px] flex flex-col gap-[14px] bg-transparent transition-colors"
                   :style="{ borderColor: getQueueStatus(widget).accentColor }"
                 >
-                  <!-- Top Row: Premium Animated Indicator Dot + Short status and vibing text (16px font, bullet anchored to first line) -->
                   <div class="flex items-start gap-[10px]">
-                    <!-- Premium Animated Status Bullet Indicator (Radar ripple + breathing luminous core) -->
                     <div class="relative flex items-center justify-center size-[12px] shrink-0 mt-[5px]">
-                      <!-- Concentric expanding radar wave ring -->
                       <span 
                         class="absolute inline-flex size-full rounded-full opacity-75 pointer-events-none"
                         :class="getQueueStatus(widget).kind === 'calling' ? 'bullet-radar-ping-fast' : 'bullet-radar-ping'"
                         :style="{ backgroundColor: getQueueStatus(widget).accentColor }"
                       />
-                      <!-- Ambient soft glow aura -->
                       <span 
                         class="absolute inline-flex size-[14px] rounded-full opacity-30 blur-[2px] pointer-events-none transition-all"
                         :style="{ backgroundColor: getQueueStatus(widget).accentColor }"
                       />
-                      <!-- Solid vibrant bullet core -->
                       <span 
                         class="relative inline-flex size-[8px] rounded-full shadow-xs bullet-core-breathe transition-colors"
                         :style="{ backgroundColor: getQueueStatus(widget).accentColor }"
                       />
                     </div>
-                    <span class="font-707 text-[16px] leading-[22px] font-normal text-black tracking-tight">
+                    <span class="text-[15px] leading-[21px] font-normal text-black">
                       {{ getQueueStatus(widget).vibingText }}
                     </span>
                   </div>
 
-                  <!-- Remaining Queue Progress Bar with agreed status color -->
-                  <div class="h-[7px] w-full bg-[#d9d9d9] rounded-full overflow-hidden">
+                  <div class="h-[6px] w-full bg-[#d9d9d9] rounded-full overflow-hidden">
                     <div 
                       class="h-full rounded-full transition-all duration-500 ease-out"
                       :style="{ 
@@ -2216,82 +2381,74 @@ more</span>
                     />
                   </div>
 
-                  <!-- Bottom 2-Column Stats: Now Calling and Remaining Guest Ahead (Grid 2-col prevents overlapping) -->
-                  <div class="grid grid-cols-2 gap-3 w-full pt-1 border-t border-black/5">
-                    <!-- Col 1: Now Calling at Gate -->
+                  <div class="grid grid-cols-2 gap-3 w-full pt-1.5 border-t border-black/5">
                     <div class="flex flex-col gap-[2px] items-start min-w-0">
-                      <span class="font-mono text-[10px] sm:text-[10.5px] uppercase tracking-wider text-black/60 truncate w-full">
+                      <span class="text-[10px] uppercase text-black/55 truncate w-full">
                         NOW CALLING AT GATE
                       </span>
-                      <span class="font-mono font-medium text-[18px] sm:text-[20px] text-black leading-tight">
+                      <span class="font-medium text-[18px] sm:text-[20px] text-black leading-tight tabular-nums">
                         #{{ String(getQueueStatus(widget).serving).padStart(3, '0') }}
                       </span>
                     </div>
 
-                    <!-- Col 2: Remaining Guest Ahead of You -->
                     <div class="flex flex-col gap-[2px] items-end text-right min-w-0">
-                      <span class="font-mono text-[10px] sm:text-[10.5px] uppercase tracking-wider text-black/60 truncate w-full">
+                      <span class="text-[10px] uppercase text-black/55 truncate w-full">
                         GUEST AHEAD OF YOU
                       </span>
-                      <span class="font-mono font-medium text-[18px] sm:text-[20px] text-black leading-tight">
+                      <span class="font-medium text-[18px] sm:text-[20px] text-black leading-tight tabular-nums">
                         {{ getQueueStatus(widget).aheadDisplay }}
                       </span>
                     </div>
                   </div>
 
-                  <!-- Re-generate Queue Number Action (shown only for Black / Expired state, 707 button style) -->
                   <button
                     v-if="getQueueStatus(widget).kind === 'black'"
                     type="button"
                     @click.stop="isLivePass ? livePass!.retry() : null"
-                    class="mt-1 h-[48px] w-full rounded-none bg-black text-white text-[14px] font-medium font-707 uppercase apple-cta-btn apple-cta-btn-dark flex items-center justify-center gap-2 cursor-pointer transition-colors shadow-none"
+                    class="mt-1 h-[46px] w-full rounded-none bg-black text-white text-[13px] font-medium uppercase apple-cta-btn apple-cta-btn-dark flex items-center justify-center gap-2 cursor-pointer transition-colors shadow-none"
                   >
                     <RefreshCw class="w-4 h-4" />
                     <span>Re-Generate Queue Number</span>
                   </button>
                 </div>
 
-                <!-- E-PASS DETAIL Action Button (Figma Node 328:4042, 707 Design Token Button Style) -->
+                <!-- E-PASS DETAIL Action Button -->
                 <button
                   type="button"
-                  @click="showEPassDetail = !showEPassDetail"
-                  class="w-full h-[48px] px-[16px] py-[12px] rounded-none border border-black bg-white text-black font-707 font-medium text-[14px] leading-[18px] tracking-normal uppercase apple-cta-btn apple-cta-btn-white flex items-center justify-center gap-[10px] cursor-pointer select-none outline-none shadow-none transition-all"
+                  @click.stop="showEPassDetail = !showEPassDetail"
+                  class="w-full h-[46px] px-[16px] py-[12px] rounded-none border border-black bg-white text-black font-medium text-[13px] leading-[18px] uppercase apple-cta-btn apple-cta-btn-white flex items-center justify-center gap-[10px] cursor-pointer select-none outline-none shadow-none transition-all"
                 >
                   <span class="whitespace-nowrap uppercase">{{ showEPassDetail ? 'HIDE E-PASS DETAIL' : 'E-PASS DETAIL' }}</span>
                   <ChevronDown class="size-[16px] shrink-0 transition-transform duration-200" :class="{ 'rotate-180': showEPassDetail }" />
                 </button>
               </div>
 
-              <!-- 2b. QR Code Section (Positioned directly under Headline in Standard E-Pass mode) -->
+              <!-- 3b. Clean Transparent Centered QR Hero (Standard E-Pass — Exact Parity with Revamped Ticket PDF) -->
               <div 
                 v-else-if="widget.props?.showQrCode !== false && !(isLivePass && livePass!.waitlisted)" 
-                class="w-full flex items-start justify-start pt-[4px]"
+                class="w-full py-[8px] flex flex-col items-center gap-[12px] bg-transparent"
               >
-                <div class="size-[132px] border-[0.5px] border-black bg-transparent rounded-[6px] p-[10px] flex items-center justify-center relative overflow-hidden shadow-xs apple-hologram-card">
+                <div class="size-[148px] flex items-center justify-center bg-transparent">
                   <!-- Live page: the real, scannable pass for this guest -->
                   <template v-if="isLivePass">
                     <img v-if="livePass!.status === 'ready' && livePassQr" :src="livePassQr" :alt="`QR code for ${livePass!.code}`" class="size-full object-contain [image-rendering:pixelated]" />
                     <div v-else-if="livePass!.status === 'error'" class="flex flex-col items-center justify-center text-center gap-1.5 px-1">
-                      <span class="font-707 text-[10px] leading-[13px] text-neutral-600">{{ livePass!.error }}</span>
-                      <button type="button" @click.stop="livePass!.retry()" class="font-707 text-[10px] font-medium underline underline-offset-2 cursor-pointer">Try again</button>
+                      <span class="text-[10.5px] leading-[14px] text-neutral-600">{{ livePass!.error }}</span>
+                      <button type="button" @click.stop="livePass!.retry()" class="text-[10.5px] font-medium underline underline-offset-2 cursor-pointer">Try again</button>
                     </div>
                     <div v-else class="flex flex-col items-center justify-center gap-2">
                       <span class="size-5 rounded-full border-2 border-black/15 border-t-black animate-spin" />
-                      <span class="font-707 text-[10px] text-neutral-500 uppercase tracking-tight">Issuing pass…</span>
+                      <span class="text-[10px] text-neutral-500 uppercase">Issuing pass…</span>
                     </div>
                   </template>
-                  <!-- Editor: decorative placeholder QR -->
+                  <!-- Editor: clean transparent QR preview -->
                   <svg v-else class="size-full text-black" viewBox="0 0 100 100" fill="currentColor">
-                    <!-- Top-Left Position Marker -->
                     <rect x="6" y="6" width="28" height="28" fill="none" stroke="currentColor" stroke-width="5" />
                     <rect x="15" y="15" width="10" height="10" />
-                    <!-- Top-Right Position Marker -->
                     <rect x="66" y="6" width="28" height="28" fill="none" stroke="currentColor" stroke-width="5" />
                     <rect x="75" y="15" width="10" height="10" />
-                    <!-- Bottom-Left Position Marker -->
                     <rect x="6" y="66" width="28" height="28" fill="none" stroke="currentColor" stroke-width="5" />
                     <rect x="15" y="75" width="10" height="10" />
-                    <!-- QR Data Pattern Matrix -->
                     <rect x="42" y="8" width="6" height="6" />
                     <rect x="52" y="8" width="6" height="6" />
                     <rect x="42" y="20" width="6" height="12" />
@@ -2315,128 +2472,144 @@ more</span>
                     <rect x="86" y="84" width="6" height="8" />
                   </svg>
                 </div>
+
+                <!-- Tappable Access ID Readout + Scan Micro-Caption -->
+                <div class="flex flex-col items-center gap-[3px] text-center">
+                  <button
+                    type="button"
+                    @click.stop="copyAccessId(getAccessId(widget))"
+                    class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[6px] hover:bg-black/[0.05] transition-colors cursor-pointer group/copy"
+                    title="Copy Access ID"
+                  >
+                    <span class="text-[14px] font-medium uppercase text-black tabular-nums">
+                      {{ getAccessId(widget) }}
+                    </span>
+                    <Check v-if="copiedAccessId" class="w-3 h-3 text-emerald-600 shrink-0" />
+                    <Copy v-else class="w-3 h-3 text-black/35 group-hover/copy:text-black/75 transition-colors shrink-0" />
+                  </button>
+                  <span class="text-[9.5px] font-normal uppercase text-black/42">
+                    {{ copiedAccessId ? 'Copied to clipboard' : 'Scan at entrance' }}
+                  </span>
+                </div>
               </div>
 
               <!-- Collapsible Pass Details (Always visible for Standard Pass; toggleable via [ E-PASS DETAIL ] for Live Queue Pass) -->
               <div 
                 v-if="(widget.type !== 'LiveQueuePass' && widget.props?.passMode !== 'queue') || showEPassDetail"
-                class="w-full flex flex-col gap-[20px] pt-1 transition-all"
+                class="w-full flex flex-col gap-[18px] transition-all"
               >
-                <!-- 3. Pass Information Fields Grid (Positioned below QR Code, medium font weight for data values only, no bold) -->
-                <div class="grid grid-cols-2 gap-x-[20px] gap-y-[16px] w-full pt-[2px]">
+                <!-- Subtle Perforated Boarding-Pass Divider -->
+                <div class="w-full border-t border-dashed border-black/[0.14]" />
+
+                <!-- 4. Pass Information Fields Grid (Balanced 2-Column Editorial Layout) -->
+                <div class="grid grid-cols-2 gap-x-[16px] gap-y-[15px] w-full">
                   <!-- Guest Name -->
-                  <div class="flex flex-col">
-                    <span class="font-707 font-normal text-caption text-[11px] leading-[14px] text-neutral-500 uppercase tracking-tight">
+                  <div class="flex flex-col gap-[3px] min-w-0">
+                    <span class="text-[9.5px] font-normal text-black/45 uppercase">
                       GUEST NAME
                     </span>
-                    <span class="font-707 font-medium text-[13px] leading-[18px] text-black uppercase tracking-tight break-words mt-[2px]">
+                    <span class="text-[12.5px] font-medium leading-[1.3] text-black uppercase break-words">
                       {{ getGuestName(widget) }}
                     </span>
                   </div>
 
+                  <!-- Guest Type Pill -->
+                  <div class="flex flex-col gap-[3px] min-w-0">
+                    <span class="text-[9.5px] font-normal text-black/45 uppercase">
+                      GUEST TYPE
+                    </span>
+                    <span class="inline-flex items-center self-start h-[22px] px-[8px] rounded-[6px] bg-black/[0.07] text-[10.5px] font-medium uppercase text-black mt-[1px]">
+                      {{ getGuestType(widget) }}
+                    </span>
+                  </div>
+
                   <!-- Venue -->
-                  <div class="flex flex-col">
-                    <span class="font-707 font-normal text-caption text-[11px] leading-[14px] text-neutral-500 uppercase tracking-tight">
+                  <div class="flex flex-col gap-[3px] min-w-0">
+                    <span class="text-[9.5px] font-normal text-black/45 uppercase">
                       VENUE
                     </span>
-                    <span class="font-707 font-medium text-[13px] leading-[18px] text-black uppercase tracking-tight break-words mt-[2px]">
+                    <span class="text-[12.5px] font-medium leading-[1.3] text-black uppercase break-words">
                       {{ getVenue(widget) }}
                     </span>
                   </div>
 
                   <!-- Access ID -->
-                  <div class="flex flex-col">
-                    <span class="font-707 font-normal text-caption text-[11px] leading-[14px] text-neutral-500 uppercase tracking-tight">
+                  <div class="flex flex-col gap-[3px] min-w-0">
+                    <span class="text-[9.5px] font-normal text-black/45 uppercase">
                       ACCESS ID
                     </span>
-                    <span class="font-707 font-medium text-[13px] leading-[18px] text-black uppercase tracking-tight break-words mt-[2px] font-mono">
+                    <span class="text-[12.5px] font-medium leading-[1.3] text-black uppercase break-words tabular-nums">
                       {{ getAccessId(widget) }}
                     </span>
                   </div>
 
-                  <!-- Guest Type -->
-                  <div class="flex flex-col">
-                    <span class="font-707 font-normal text-caption text-[11px] leading-[14px] text-neutral-500 uppercase tracking-tight">
-                      GUEST TYPE
-                    </span>
-                    <span class="font-707 font-medium text-[13px] leading-[18px] text-black uppercase tracking-tight break-words mt-[2px]">
-                      {{ getGuestType(widget) }}
-                    </span>
-                  </div>
-
                   <!-- Email -->
-                  <div class="flex flex-col col-span-2">
-                    <span class="font-707 font-normal text-caption text-[11px] leading-[14px] text-neutral-500 uppercase tracking-tight">
+                  <div class="flex flex-col gap-[3px] col-span-2 min-w-0">
+                    <span class="text-[9.5px] font-normal text-black/45 uppercase">
                       EMAIL
                     </span>
-                    <span class="font-707 font-medium text-[13px] leading-[18px] text-black lowercase tracking-tight break-words mt-[2px]">
+                    <span class="text-[12.5px] font-medium leading-[1.3] text-black lowercase break-words">
                       {{ getEmail(widget) }}
                     </span>
                   </div>
                 </div>
 
-                <!-- 4. ACCESS VALID FOR Section (Strictly matching choice form font size [12px], font weight [medium], line height [18px], and natural casing) -->
-                <div class="flex flex-col gap-[8px] w-full pt-[4px]">
-                  <span class="font-707 font-normal text-caption text-[11px] leading-[14px] text-black uppercase tracking-tight">
-                    ACCESS VALID FOR:
+                <!-- 5. ACCESS VALID FOR Section (Matches Ticket PDF Refined Rows) -->
+                <div class="flex flex-col gap-[8px] w-full">
+                  <span class="text-[9.5px] font-normal text-black/45 uppercase">
+                    ACCESS VALID FOR
                   </span>
 
-                  <div class="flex flex-col gap-[8px] w-full">
+                  <div class="flex flex-col gap-[7px] w-full">
                     <div 
                       v-for="(sessionItem, sIdx) in getValidForSessions(widget)" 
                       :key="sessionItem.id || sIdx"
-                      class="border-[0.5px] border-solid border-[#d4d4d4] bg-transparent w-full select-none rounded-none"
-                      :class="[
-                        sessionItem.description && sessionItem.description.trim()
-                          ? 'p-[16px] flex flex-col gap-[8px] items-start'
-                          : 'min-h-[48px] h-[48px] px-[16px] py-[12px] flex items-center justify-between'
-                      ]"
+                      class="border border-black/[0.08] bg-black/[0.025] w-full select-none rounded-[10px] px-[13px] py-[10px] flex flex-col gap-[4px]"
                     >
-                      <!-- Layout A: With Description -->
-                      <div v-if="sessionItem.description && sessionItem.description.trim()" class="w-full flex flex-col gap-[8px]">
-                        <div class="flex items-baseline justify-between w-full font-707 gap-3">
-                          <span class="font-707 font-medium text-[12px] leading-[18px] text-black truncate">
-                            {{ sessionItem.label }}
-                          </span>
-                          <span v-if="sessionItem.sublabel" class="shrink-0 font-707 font-normal text-[12px] leading-[18px] text-neutral-500">
-                            {{ sessionItem.sublabel }}
-                          </span>
-                        </div>
-                        <div class="font-707 font-normal text-bodytext text-[12px] leading-[18px] text-neutral-600 whitespace-pre-line">
-                          {{ sessionItem.description }}
-                        </div>
-                      </div>
-
-                      <!-- Layout B: Without Description -->
-                      <div v-else class="flex items-center justify-between w-full font-707 gap-3">
-                        <span class="font-707 font-medium text-[12px] leading-[18px] text-black truncate">
+                      <div class="flex items-baseline justify-between w-full gap-3">
+                        <span class="font-medium text-[12px] leading-[16px] text-black truncate">
                           {{ sessionItem.label }}
                         </span>
-                        <span v-if="sessionItem.sublabel" class="shrink-0 font-707 font-normal text-[12px] leading-[16px] text-neutral-500">
+                        <span v-if="sessionItem.sublabel" class="shrink-0 font-normal text-[11px] leading-[16px] text-black/50 tabular-nums">
                           {{ sessionItem.sublabel }}
                         </span>
+                      </div>
+                      <div
+                        v-if="sessionItem.description && sessionItem.description.trim()"
+                        class="font-normal text-[11.5px] leading-[16px] text-black/55 whitespace-pre-line"
+                      >
+                        {{ sessionItem.description }}
                       </div>
                     </div>
                   </div>
                 </div>
 
-                <!-- 5. Footer Troubleshoot / Disclaimer Notice with Hyperlink and Modal Pop Up Support -->
-                <div v-if="widget.props?.showFooterNotice ?? true" class="flex items-start gap-[10px] w-full pt-[6px]">
-                  <div class="size-[18px] rounded-full bg-black text-white flex items-center justify-center shrink-0 mt-[1px]">
-                    <span class="font-707 font-bold text-[11px] leading-none italic">i</span>
-                  </div>
-                  <div class="flex flex-col">
-                    <span class="font-707 font-bold text-[11px] leading-[15px] text-black uppercase tracking-tight">
+                <!-- 6. Built-In 1-Tap Download PDF Pass Action (Shown when no custom sticky CTA is already pinned) -->
+                <button
+                  v-if="!stickyButtonForThisPage && !(isLivePass && livePass!.waitlisted)"
+                  type="button"
+                  @click.stop="downloadPass(widget)"
+                  class="w-full h-[46px] px-[16px] rounded-none bg-black text-white text-[13px] font-medium uppercase apple-cta-btn apple-cta-btn-dark flex items-center justify-center gap-2 cursor-pointer transition-all"
+                >
+                  <Download class="w-4 h-4 stroke-[1.9]" />
+                  <span>Download PDF Pass</span>
+                </button>
+
+                <!-- 7. Quiet, Refined Support Footer -->
+                <div v-if="widget.props?.showFooterNotice ?? true" class="flex items-start gap-[8px] w-full pt-[14px] border-t border-black/[0.08]">
+                  <Info class="size-[14px] text-black/40 shrink-0 mt-[1px]" />
+                  <div class="flex flex-col gap-[2px] min-w-0">
+                    <span class="font-medium text-[10.5px] leading-[14px] text-black/75 uppercase">
                       {{ widget.props?.footerNoticeTitle || "DIDN'T RECEIVE THE EMAIL?" }}
                     </span>
-                    <p class="font-707 font-normal text-[11px] leading-[15px] text-black mt-[1px]">
+                    <p class="font-normal text-[11px] leading-[15px] text-black/55">
                       <template v-for="(token, tkIdx) in parseNoticeTokens(widget)" :key="tkIdx">
                         <span v-if="token.type === 'text'">{{ token.text }}</span>
                         <a 
                           v-else-if="token.type === 'link'"
                           :href="token.url || '#'"
                           @click.stop.prevent="handleNoticeLinkClick(token, widget)"
-                          class="underline underline-offset-2 cursor-pointer font-medium hover:text-neutral-600 transition-colors inline"
+                          class="underline underline-offset-2 cursor-pointer font-medium text-black/80 hover:text-black transition-colors inline"
                         >
                           {{ token.text }}
                         </a>
@@ -2480,17 +2653,71 @@ more</span>
         }"
       />
 
+      <!-- Fullscreen Monochrome Stippled Particle Orb Verification State -->
+      <VerificationOrbOverlay
+        v-if="isVerificationFocusedPage"
+        :status="verificationUiState"
+      />
+
       <!-- Floating Viewport Sticky Bottom Button (Figma Node 244:11560) -->
       <div 
         v-if="stickyButtonForThisPage"
+        :data-widget-id="stickyButtonForThisPage.id"
         @click.stop="handleStickyWrapperClick(stickyButtonForThisPage)"
         @mouseenter="hoveredWidgetId = stickyButtonForThisPage.id"
         @mouseleave="hoveredWidgetId = null"
-        class="absolute bottom-0 inset-x-0 z-30 w-full p-0 transition-all select-none group/sticky cursor-pointer"
+        class="absolute bottom-0 inset-x-0 z-30 w-full p-0 transition-all duration-300 select-none group/sticky cursor-pointer"
         :class="[
-          isStickyButtonOnDarkBackground ? 'bg-transparent' : 'bg-white border-t border-black/5'
+          isStickyButtonOnDarkBackground ? 'bg-transparent' : 'bg-white border-t border-black/5',
+          copyFocusTarget
+            ? (isStickyCtaCopyFocused ? '!z-40 opacity-100' : 'opacity-20')
+            : ''
         ]"
       >
+        <!-- Review Copy-Check Spotlight Frame on Sticky Bottom Button -->
+        <div
+          v-if="isStickyCtaCopyFocused"
+          class="copy-focus-spotlight pointer-events-none absolute inset-[2px] rounded-[6px] z-40 overflow-hidden"
+          aria-hidden="true"
+        >
+          <div class="copy-ambience-glow absolute inset-0 rounded-[6px]" />
+          <div class="copy-ambience-bar copy-ambience-bar-top" />
+          <div class="copy-ambience-bar copy-ambience-bar-bottom" />
+          <FocusBlueSheenBorder
+            :active="true"
+            :loop="true"
+            :loop-duration-ms="2200"
+            :radius="6"
+            :stroke-width="2.4"
+            :trigger-key="`${stickyButtonForThisPage.id}-${copyFocusTarget?.propPath || ''}`"
+            :delay-ms="30"
+          />
+        </div>
+        <!-- Apple Keynote / Freeform Inset Vector Selection Frame for Sticky Bottom Button -->
+        <div
+          v-if="!isMiniPreview && !isPreviewModal && !isLivePage && (editorStore.selectedWidgetId === stickyButtonForThisPage.id || hoveredWidgetId === stickyButtonForThisPage.id)"
+          class="pointer-events-none absolute inset-[3px] rounded-[5px] z-40 transition-all duration-150"
+          :class="editorStore.selectedWidgetId === stickyButtonForThisPage.id
+            ? 'border-[1.5px] border-solid border-[#0D72CB]'
+            : 'border-[1px] border-solid border-[#0D72CB]/45'"
+        >
+          <FocusBlueSheenBorder
+            v-if="editorStore.selectedWidgetId === stickyButtonForThisPage.id"
+            :active="true"
+            :radius="5"
+            :stroke-width="2"
+            :trigger-key="stickyButtonForThisPage.id"
+          />
+          <template v-if="editorStore.selectedWidgetId === stickyButtonForThisPage.id">
+            <span class="absolute -top-[3.5px] -left-[3.5px] size-[6px] rounded-full bg-white border-[1.5px] border-[#0D72CB] shadow-[0_1px_2px_rgba(0,0,0,0.16)]" />
+            <span class="absolute -top-[3.5px] -right-[3.5px] size-[6px] rounded-full bg-white border-[1.5px] border-[#0D72CB] shadow-[0_1px_2px_rgba(0,0,0,0.16)]" />
+            <span class="absolute -bottom-[3.5px] -left-[3.5px] size-[6px] rounded-full bg-white border-[1.5px] border-[#0D72CB] shadow-[0_1px_2px_rgba(0,0,0,0.16)]" />
+            <span class="absolute -bottom-[3.5px] -right-[3.5px] size-[6px] rounded-full bg-white border-[1.5px] border-[#0D72CB] shadow-[0_1px_2px_rgba(0,0,0,0.16)]" />
+            <span class="absolute top-[5px] left-[5px] px-[6px] py-[2.5px] rounded-[4px] bg-[#0D72CB] text-white font-sans font-medium text-[9.5px] leading-none tracking-[-0.01em] shadow-[0_2px_6px_rgba(13,114,203,0.28)]">
+              Button
+            </span>
+          </template>
+        </div>
         <!-- Floating Toolbar on Hover for Sticky Bottom Button in Editor -->
         <div 
           v-if="!isMiniPreview && !isPreviewModal && !isLivePage && (hoveredWidgetId === stickyButtonForThisPage.id || editorStore.selectedWidgetId === stickyButtonForThisPage.id)"
@@ -2505,6 +2732,7 @@ more</span>
             <SlidersHorizontal class="w-3.5 h-3.5" />
           </button>
           <button 
+            v-if="stickyButtonForThisPage.type !== 'AccessVerification'"
             @click.stop="handleRemoveStickyButton(stickyButtonForThisPage)"
             class="apple-glass-icon-btn size-[22px] hover:text-red-600 flex items-center justify-center rounded-[6px] text-black cursor-pointer"
             title="Remove Sticky Button"
@@ -2518,30 +2746,53 @@ more</span>
           v-if="stickyButtonForThisPage.props?.layoutMode !== 'dual'"
           type="button"
           @click.stop="handleActionButtonClick(stickyButtonForThisPage, 'primary')"
-          :disabled="isButtonInactive(stickyButtonForThisPage, 'primary')"
+          :disabled="isButtonInactive(stickyButtonForThisPage, 'primary') || (stickyButtonForThisPage.type === 'AccessVerification' && (verificationUiState === 'checking' || verificationUiState === 'verified' || verificationUiState === 'exiting'))"
           :class="[
-            isButtonInactive(stickyButtonForThisPage, 'primary')
-              ? ((stickyButtonForThisPage.props?.variant === 'white' || stickyButtonForThisPage.props?.buttonVariant === 'white')
-                  ? '!bg-[#e5e5e5] !text-[#8e8e93] cursor-not-allowed pointer-events-none'
-                  : '!bg-[#262626] !text-[#737373] cursor-not-allowed pointer-events-none')
-              : ((stickyButtonForThisPage.props?.variant === 'white' || stickyButtonForThisPage.props?.buttonVariant === 'white')
-                  ? 'bg-white text-black apple-cta-btn-white border-t border-black/10 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] apple-cta-btn'
-                  : (stickyButtonForThisPage.props?.variant === 'black' || stickyButtonForThisPage.props?.buttonVariant === 'black')
-                    ? 'bg-black text-white apple-cta-btn-dark apple-cta-btn'
-                    : (isStickyButtonOnDarkBackground
-                        ? 'bg-white text-black apple-cta-btn-white border-t border-black/10 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] apple-cta-btn'
-                        : 'bg-black text-white apple-cta-btn-dark apple-cta-btn'))
+            stickyButtonForThisPage.type === 'AccessVerification' && (verificationUiState === 'verified' || verificationUiState === 'exiting')
+              ? '!bg-black !text-white transition-colors duration-300'
+              : stickyButtonForThisPage.type === 'AccessVerification' && verificationUiState === 'checking'
+                ? 'bg-black text-white/90 cursor-wait transition-colors duration-300'
+                : isButtonInactive(stickyButtonForThisPage, 'primary')
+                  ? ((stickyButtonForThisPage.props?.variant === 'white' || stickyButtonForThisPage.props?.buttonVariant === 'white')
+                      ? '!bg-[#e5e5e5] !text-[#8e8e93] cursor-not-allowed pointer-events-none'
+                      : '!bg-[#262626] !text-[#737373] cursor-not-allowed pointer-events-none')
+                  : ((stickyButtonForThisPage.props?.variant === 'white' || stickyButtonForThisPage.props?.buttonVariant === 'white')
+                      ? 'bg-white text-black apple-cta-btn-white border-t border-black/10 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] apple-cta-btn'
+                      : (stickyButtonForThisPage.props?.variant === 'black' || stickyButtonForThisPage.props?.buttonVariant === 'black')
+                        ? 'bg-black text-white apple-cta-btn-dark apple-cta-btn'
+                        : (isStickyButtonOnDarkBackground
+                            ? 'bg-white text-black apple-cta-btn-white border-t border-black/10 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] apple-cta-btn'
+                            : 'bg-black text-white apple-cta-btn-dark apple-cta-btn'))
           ]"
           :style="{ height: `${stickyButtonForThisPage.props?.height || 48}px` }"
           class="w-full px-[16px] py-[12px] rounded-none flex items-center justify-center gap-[10px] font-707 font-medium text-[14px] leading-[18px] tracking-normal cursor-pointer border-0 border-none outline-none shadow-none"
         >
+          <!-- Verification Checking / Verified Icons -->
+          <Loader2
+            v-if="stickyButtonForThisPage.type === 'AccessVerification' && verificationUiState === 'checking'"
+            class="size-[15px] shrink-0 animate-spin"
+          />
+          <Check
+            v-else-if="stickyButtonForThisPage.type === 'AccessVerification' && verificationUiState === 'verified'"
+            class="size-[16px] shrink-0 stroke-[2.25]"
+          />
           <!-- Action Icon (E-Pass / Queue Pass download buttons only) -->
           <component
             :is="getButtonIcon(stickyButtonForThisPage)"
-            v-if="(stickyButtonForThisPage.type === 'GuestEPass' || stickyButtonForThisPage.type === 'LiveQueuePass') && stickyButtonForThisPage.props?.showIcon"
+            v-else-if="(stickyButtonForThisPage.type === 'GuestEPass' || stickyButtonForThisPage.type === 'LiveQueuePass') && stickyButtonForThisPage.props?.showIcon"
             class="size-[16px] shrink-0"
           />
-          <span class="whitespace-nowrap uppercase">{{ stickyButtonForThisPage.props?.label || stickyButtonForThisPage.props?.buttonText || stickyButtonForThisPage.props?.ctaLabel || 'BUTTON CTA' }}</span>
+          <span class="whitespace-nowrap uppercase">
+            <template v-if="stickyButtonForThisPage.type === 'AccessVerification' && verificationUiState === 'checking'">
+              CHECKING…
+            </template>
+            <template v-else-if="stickyButtonForThisPage.type === 'AccessVerification' && (verificationUiState === 'verified' || verificationUiState === 'exiting')">
+              VERIFIED
+            </template>
+            <template v-else>
+              {{ stickyButtonForThisPage.props?.buttonLabel || stickyButtonForThisPage.props?.label || stickyButtonForThisPage.props?.buttonText || stickyButtonForThisPage.props?.ctaLabel || (stickyButtonForThisPage.type === 'AccessVerification' ? 'VERIFY & CONTINUE' : 'BUTTON CTA') }}
+            </template>
+          </span>
         </button>
 
         <!-- Dual Sticky Buttons (Side-by-Side or Stacked) -->
@@ -3274,7 +3525,7 @@ more</span>
 import { clampLogoHeight, clampLogoVerticalPosition, logoImageWidth, TICKET_LOGO_HEIGHT } from './logoSize.ts';
 import { ref, reactive, computed, watch, nextTick, onMounted, onUnmounted, inject } from 'vue';
 import QRCode from 'qrcode';
-import { PLACES_KEY, placeStatus, placeKey, configuredLimit, type PlaceStatus } from '../../services/places.ts';
+import { PLACES_KEY, PAUSED_ALERT_KEY, placeStatus, placeKey, configuredLimit, type PlaceStatus } from '../../services/places.ts';
 import { LIVE_PASS_KEY, SESSIONS_ANSWER_KEY, type PassSession } from './livePass.ts';
 import { normalizeCtaAction, normalizeExternalUrl, resolveTargetPageIndex, resolveChoiceRouteOverride, DEFAULT_CHOICE_ROUTE_MODAL_PROPS } from './ctaActions.ts';
 import { resolveUploadExtensions, formatUploadHelperSummary } from './uploadFieldConfig.ts';
@@ -3286,7 +3537,12 @@ import { openPendingPdfWindow, closePendingPdfWindow } from './ticket/pdfDeliver
 import { blackenLogo } from './ticket/blackLogo.ts';
 import { useEditorStore } from '../../stores/editorStore.ts';
 import { usePresenceStore } from '../../stores/presenceStore.ts';
-import { glassConfirm } from '../../services/glassDialog.ts';
+import { useThemeStore } from '../../stores/themeStore.ts';
+import { useI18n } from '../../i18n/index.ts';
+import FocusBlueSheenBorder from '../common/FocusBlueSheenBorder.vue';
+import CanvasCommentLayer from './CanvasCommentLayer.vue';
+import AccessVerificationWidget from './widgets/AccessVerificationWidget.vue';
+import VerificationOrbOverlay from './widgets/VerificationOrbOverlay.vue';
 import { FIGMA_ASSETS } from '../../constants/figmaAssets.ts';
 import { COUNTRY_CODES, type CountryCodeItem } from '../../constants/countryCodes.ts';
 import { 
@@ -3299,6 +3555,7 @@ import {
   AlertCircle, 
   ChevronDown, 
   ChevronUp,
+  GripVertical,
   LayoutGrid,
   ArrowRight,
   Ticket,
@@ -3318,7 +3575,9 @@ import {
   FileUp,
   FileText,
   Paperclip,
-  Loader2
+  Loader2,
+  Download,
+  Info
 } from 'lucide-vue-next';
 import { fetchPublicQueueNow } from '../hub/hubUtils.ts';
 import { uploadMediaDirectly } from '../../services/mediaService.ts';
@@ -3327,25 +3586,84 @@ import type { ActivationPage } from '../../types/editor.ts';
 const props = withDefaults(defineProps<{
   page?: ActivationPage;
   pageIndex?: number;
+  submissionPageId?: string;
   isSelected?: boolean;
   isMiniPreview?: boolean;
   isPreviewModal?: boolean;
   isLivePage?: boolean;
+  draggingPageIndex?: number | null;
+  pageDropSide?: 'left' | 'right' | null;
 }>(), {
   isSelected: true,
   isMiniPreview: false,
   isPreviewModal: false,
-  isLivePage: false
+  isLivePage: false,
+  draggingPageIndex: null,
+  pageDropSide: null
 });
 
 const emit = defineEmits<{
   (e: 'select-page', index: number): void;
   (e: 'next-page', formData?: Record<string, any>, targetPageId?: string): void;
   (e: 'prev-page'): void;
+  (e: 'access-verified', payload: {
+    verificationToken: string;
+    matched?: { fullName: string; email: string; phone: string; note: string };
+    targetPageId?: string;
+    rawValue: string;
+  }): void;
+  (e: 'page-drag-start', index: number): void;
+  (e: 'page-drag-over', payload: { index: number; side: 'left' | 'right' }): void;
+  (e: 'page-drop', payload: { index: number; side: 'left' | 'right' }): void;
+  (e: 'page-drag-end'): void;
 }>();
+
+const pagePillRef = ref<HTMLElement | null>(null);
+
+function handlePagePillDragStart(e: DragEvent) {
+  if (isTicketPage.value || props.pageIndex === undefined) {
+    e.preventDefault();
+    return;
+  }
+  if (e.dataTransfer) {
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('application/x-707-page-index', String(props.pageIndex));
+    if (pagePillRef.value) {
+      e.dataTransfer.setDragImage(pagePillRef.value, 24, 14);
+    }
+  }
+  emit('page-drag-start', props.pageIndex);
+}
+
+function handleArtboardPageReorderDragOver(e: DragEvent) {
+  if (props.draggingPageIndex === null || isTicketPage.value || props.pageIndex === undefined) return;
+  if (props.draggingPageIndex === props.pageIndex) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+  const el = e.currentTarget as HTMLElement | null;
+  if (!el) return;
+  const rect = el.getBoundingClientRect();
+  const side: 'left' | 'right' = e.clientX < rect.left + rect.width / 2 ? 'left' : 'right';
+  emit('page-drag-over', { index: props.pageIndex, side });
+}
+
+function handleArtboardPageReorderDrop(e: DragEvent) {
+  if (props.draggingPageIndex === null || isTicketPage.value || props.pageIndex === undefined) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const el = e.currentTarget as HTMLElement | null;
+  const side: 'left' | 'right' = el && e.clientX < el.getBoundingClientRect().left + el.getBoundingClientRect().width / 2
+    ? 'left'
+    : 'right';
+  emit('page-drop', { index: props.pageIndex, side });
+}
 
 const editorStore = useEditorStore();
 const presenceStore = usePresenceStore();
+const themeStore = useThemeStore();
+const { pick } = useI18n();
+const isEditorDark = computed(() => themeStore.isDark);
 
 function getPeerOnWidget(widgetId: string) {
   return presenceStore.onlineCollaborators.find(p => p.selectedWidgetId === widgetId);
@@ -3358,6 +3676,7 @@ function toggleMoveMenu(widgetId: string) {
 // Real pass state on a published page (provided by PublicDropView); absent in the editor.
 const livePass = inject(LIVE_PASS_KEY, null);
 const livePlaces = inject(PLACES_KEY, null);
+const pausedAlert = inject(PAUSED_ALERT_KEY, null);
 const isLivePass = computed(() => Boolean(props.isLivePage && livePass));
 const livePassQr = ref('');
 
@@ -3509,65 +3828,6 @@ const currentPageName = computed(() => {
   return editorStore.inferPageName(activePage.value, pageNumber.value - 1);
 });
 
-// Action Button Navigation Health Check
-const nonTicketPages = computed(() => editorStore.pages.filter(p => p.kind !== 'ticket'));
-
-const isLastNonTicketPage = computed(() => {
-  const currentId = activePage.value?.id;
-  const idx = nonTicketPages.value.findIndex(p => p.id === currentId);
-  return idx !== -1 && idx === nonTicketPages.value.length - 1;
-});
-
-const hasContent = computed(() => {
-  return (activePage.value?.widget_tree?.length || 0) > 0;
-});
-
-const hasNavigationButton = computed(() => {
-  const tree = activePage.value?.widget_tree || [];
-  return tree.some((w: any) => {
-    if (w.type === 'ActionButton') return true;
-    if (w.type === 'HeroDrop' && (w.props?.isCtaEnabled || w.props?.buttonText || w.props?.ctaLabel || w.props?.showButton)) return true;
-    return false;
-  });
-});
-
-const isMissingActionButton = computed(() => {
-  if (props.isMiniPreview || props.isPreviewModal || props.isLivePage) return false;
-  if (isTicketPage.value || activePage.value?.kind === 'ticket') return false;
-  if (isLastNonTicketPage.value) return false;
-  if (!hasContent.value) return false;
-  return !hasNavigationButton.value;
-});
-
-async function openMissingButtonModal() {
-  handleSelectThisPage();
-
-  const shouldAdd = await glassConfirm({
-    title: 'Add Navigation Button',
-    message: `Page ${pageNumber.value} has no button linking to the next page.`,
-    confirmLabel: 'Add Button',
-    cancelLabel: 'Cancel'
-  });
-
-  if (shouldAdd) {
-    addNextActionButton();
-  }
-}
-
-function addNextActionButton() {
-  handleSelectThisPage();
-  editorStore.addWidget('ActionButton', undefined, {
-    label: 'CONTINUE',
-    variant: 'black',
-    buttonVariant: 'black',
-    actionType: 'submit',
-    positionMode: 'in-flow',
-    height: 48,
-    showIcon: false
-  });
-  editorStore.showToast(`Action button added to Page ${pageNumber.value}`);
-}
-
 function handleSelectThisPage() {
   if (typeof props.pageIndex === 'number' && !props.isSelected) {
     editorStore.selectPage(props.pageIndex);
@@ -3575,17 +3835,50 @@ function handleSelectThisPage() {
   }
 }
 
+function getWidgetBadgeLabel(widget: any): string {
+  switch (widget?.type) {
+    case 'HeroDrop':
+      return 'Media & Banner';
+    case 'RegistrationForm':
+      return 'Registration Form';
+    case 'RaffleForm':
+      return 'Raffle Entry';
+    case 'RsvpForm':
+      return 'RSVP Form';
+    case 'FieldInput':
+      return 'Form Field';
+    case 'MultipleChoice':
+      return 'Multiple Choice';
+    case 'DocumentUpload':
+      return 'Document Upload';
+    case 'GuestEPass':
+      return 'Guest E-Pass';
+    case 'LiveQueuePass':
+      return 'Live Queue Pass';
+    case 'CountdownTimer':
+      return 'Countdown';
+    case 'ActionButton':
+      return 'Button';
+    case 'TextBanner':
+      return 'Text';
+    default:
+      return String(widget?.type || 'Element');
+  }
+}
+
 function handleDoubleClickThisPage(e?: MouseEvent) {
-  // If double clicking inside an active text input or textarea, allow native text selection
-  if (e?.target instanceof HTMLInputElement || e?.target instanceof HTMLTextAreaElement) {
+  if (props.isMiniPreview || props.isPreviewModal || props.isLivePage) return;
+  // If double clicking inside an active text input, textarea, or editable element, allow native text selection
+  const target = e?.target as HTMLElement | null;
+  if (target && (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target.isContentEditable)) {
     return;
   }
   const pIdx = typeof props.pageIndex === 'number' ? props.pageIndex : editorStore.activePageIndex;
-  editorStore.focusPage(pIdx);
+  editorStore.activateCanvasSpotlight(pIdx);
 }
 
 function startEditingPageName() {
-  if (wasDraggingRecently.value) return;
+  if (wasDraggingRecently.value || editorStore.isReadOnlyViewer) return;
   pageNameInput.value = currentPageName.value;
   isEditingPageName.value = true;
   nextTick(() => {
@@ -3594,24 +3887,19 @@ function startEditingPageName() {
   });
 }
 
-function savePageName(customName?: string) {
+function savePageName() {
   if (isEditingPageName.value) {
-    const raw = typeof customName === 'string' ? customName : pageNameInput.value;
-    const trimmed = raw.trim();
+    const trimmed = pageNameInput.value.trim();
     if (trimmed) {
       activePage.value.page_name = trimmed;
       activePage.value.is_custom_name = true;
       activePage.value.title = `Page ${pageNumber.value}: ${trimmed}`;
+    } else {
+      activePage.value.is_custom_name = false;
+      editorStore.syncPageName(activePage.value, pageNumber.value - 1);
     }
     isEditingPageName.value = false;
   }
-}
-
-function resetToAutoPageName() {
-  activePage.value.is_custom_name = false;
-  editorStore.syncPageName(activePage.value, pageNumber.value - 1);
-  pageNameInput.value = currentPageName.value;
-  isEditingPageName.value = false;
 }
 
 function cancelPageName() {
@@ -3622,6 +3910,7 @@ const isDragOver = ref(false);
 const dropTargetIndex = ref<number | null>(null);
 const hoveredWidgetId = ref<string | null>(null);
 
+const artboardFrameRef = ref<HTMLElement | null>(null);
 const scrollContainerRef = ref<HTMLElement | null>(null);
 const modalScrollRef = ref<HTMLElement | null>(null);
 const genderListRef = ref<HTMLElement | null>(null);
@@ -3743,6 +4032,106 @@ function updateScrollMetrics() {
     isContentScrollable.value = scrollHeight > clientHeight + 4;
   }
 }
+
+const funnelPageCount = computed(
+  () => editorStore.pages.filter(p => p.kind !== 'ticket').length
+);
+
+// 707 Mark appears ONLY on Cover (Page 1) header; Pages 2+ use platform-exact top clearance:
+// - iPhone (Preview & Live iOS): 64px total including Dynamic Island (46px bar + 18px content offset)
+// - Android: 32px top clearance
+const isCoverHeaderPage = computed(() => {
+  if (isTicketPage.value) return false;
+  const pIdx = typeof props.pageIndex === 'number' ? props.pageIndex : editorStore.activePageIndex;
+  return pIdx === 0;
+});
+
+const detectedMobilePlatform = computed<'ios' | 'android' | 'other'>(() => {
+  if (typeof navigator === 'undefined') return 'other';
+  const ua = navigator.userAgent || '';
+  if (/iPhone|iPad|iPod/i.test(ua)) return 'ios';
+  if (/Android/i.test(ua)) return 'android';
+  return 'other';
+});
+
+const isStandaloneDisplay = computed(() => {
+  if (typeof window === 'undefined') return false;
+  return Boolean(
+    window.matchMedia?.('(display-mode: standalone)').matches ||
+    (window.navigator as any)?.standalone === true
+  );
+});
+
+const artboardScrollContainerStyle = computed<Record<string, string>>(() => {
+  const base: Record<string, string> = {
+    scrollbarWidth: 'none',
+    msOverflowStyle: 'none',
+    WebkitOverflowScrolling: 'touch'
+  };
+  if (isTicketPage.value || isCoverHeaderPage.value || isVerificationFocusedPage.value) {
+    return base;
+  }
+  // Pages 2+ (no 707 header bar):
+  // 1) Studio iPhone Preview Mockup: 46px Dynamic Island bar + 18px = 64px total
+  if (props.isPreviewModal) {
+    base.paddingTop = '18px';
+    return base;
+  }
+  // 2) Live guest mobile page: iPhone 64px total incl. Dynamic Island, Android 32px
+  if (props.isLivePage) {
+    if (detectedMobilePlatform.value === 'ios') {
+      base.paddingTop = isStandaloneDisplay.value
+        ? 'max(64px, calc(env(safe-area-inset-top, 46px) + 8px))'
+        : '18px';
+    } else {
+      base.paddingTop = '32px';
+    }
+    return base;
+  }
+  // 3) Editor Canvas / Mini Overview: clean 24px matching 24px side margins
+  base.paddingTop = '24px';
+  return base;
+});
+
+const globalHeroLogoWidget = computed(() => {
+  const fromStore = editorStore.pages
+    .flatMap(p => p.widget_tree || [])
+    .find(w => w.type === 'HeroDrop' && w.props?.brandLogoUrl);
+  if (fromStore) return fromStore;
+  const localHero = (activePage.value?.widget_tree || []).find((w: any) => w.type === 'HeroDrop' && w.props?.brandLogoUrl);
+  return localHero || null;
+});
+
+// Auto-scroll the artboard's internal viewport whenever a layer outside the current fold is selected (e.g. 2nd Media Banner from Layers panel)
+watch(
+  () => [editorStore.selectedWidgetId, props.isSelected] as const,
+  ([selectedId, selectedPage]) => {
+    if (!selectedPage || !selectedId || props.isMiniPreview || props.isPreviewModal || props.isLivePage) return;
+    const belongsHere = (activePage.value?.widget_tree || []).some(w => w.id === selectedId && !w.isHidden);
+    if (!belongsHere) return;
+    nextTick(() => {
+      const scroller = scrollContainerRef.value;
+      if (!scroller) return;
+      const targetEl = scroller.querySelector(`[data-widget-id="${selectedId}"]`) as HTMLElement | null;
+      if (!targetEl) return;
+      const scrollerRect = scroller.getBoundingClientRect();
+      const targetRect = targetEl.getBoundingClientRect();
+      if (targetRect.height <= 0 || scrollerRect.height <= 0) return;
+      const isAbove = targetRect.top < scrollerRect.top + 8;
+      const isBelow = targetRect.bottom > scrollerRect.bottom - 8;
+      if (isAbove || isBelow) {
+        const scale = scrollerRect.height / Math.max(scroller.clientHeight, 1);
+        const relTop = (targetRect.top - scrollerRect.top) / Math.max(scale, 0.01);
+        const desiredTop = Math.max(0, scroller.scrollTop + relTop - 16);
+        if (typeof scroller.scrollTo === 'function') {
+          scroller.scrollTo({ top: desiredTop, behavior: 'smooth' });
+        } else {
+          scroller.scrollTop = desiredTop;
+        }
+      }
+    });
+  }
+);
 
 function scrollContainerByWheel(e: WheelEvent, container: HTMLElement | null) {
   if (e.ctrlKey || e.metaKey) return;
@@ -4016,8 +4405,6 @@ function isChoiceOptionDisabled(widget: any, opt: any): boolean {
 }
 
 function getOptionSlotsBadge(widget: any, opt?: any): string {
-  const v = widget?.props?.variant || 'detailed-card';
-  if (v !== 'detailed-card' && v !== 'simple-row') return '';
   if (widget?.props?.showSlotsCapacity === false) return '';
   return placeStatusOf(widget, opt).label;
 }
@@ -4100,12 +4487,14 @@ function moveWidgetStep(currentIndex: number, delta: number) {
 }
 
 function duplicateThisWidget(widgetId: string) {
+  if (editorStore.isReadOnlyViewer) return;
   if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(20);
   editorStore.duplicateWidget(widgetId);
   editorStore.showToast('Widget duplicated.');
 }
 
 function deleteThisWidget(widgetId: string) {
+  if (editorStore.isReadOnlyViewer) return;
   if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(25);
   editorStore.removeWidget(widgetId);
   touchActionWidgetId.value = null;
@@ -4113,7 +4502,7 @@ function deleteThisWidget(widgetId: string) {
 }
 
 function handleWidgetClick(widget: any) {
-  if (wasDraggingRecently.value) return;
+  if (wasDraggingRecently.value || editorStore.isReadOnlyViewer) return;
   if (props.isPreviewModal || props.isMiniPreview) return;
   handleSelectThisPage();
   editorStore.selectWidget(widget.id);
@@ -4134,11 +4523,14 @@ function isWidgetSetupModalOpen(widget: any): boolean {
   if (widget.type === 'MultipleChoice') {
     return editorStore.isChoiceSidebarOpen;
   }
-  if (widget.type === 'RegistrationForm') {
+  if (widget.type === 'RegistrationForm' || widget.type === 'RaffleForm') {
     return editorStore.isFormSidebarOpen;
   }
   if (widget.type === 'DocumentUpload') {
     return editorStore.isDocumentSidebarOpen;
+  }
+  if (widget.type === 'AccessVerification') {
+    return editorStore.isVerificationSidebarOpen;
   }
   if (widget.type === 'ModalOverlay') {
     return editorStore.isModalSidebarOpen;
@@ -4153,7 +4545,7 @@ function isWidgetSetupModalOpen(widget: any): boolean {
 }
 
 function handleAdjustWidget(widget: any) {
-  if (props.isPreviewModal || props.isMiniPreview) return;
+  if (props.isPreviewModal || props.isMiniPreview || editorStore.isReadOnlyViewer) return;
   editorStore.selectWidget(widget.id);
   if (widget.type === 'HeroDrop') {
     editorStore.openMediaSidebar(widget.props?.ratio);
@@ -4163,10 +4555,12 @@ function handleAdjustWidget(widget: any) {
     editorStore.openButtonSidebar();
   } else if (widget.type === 'MultipleChoice') {
     editorStore.openChoiceSidebar();
-  } else if (widget.type === 'RegistrationForm') {
+  } else if (widget.type === 'RegistrationForm' || widget.type === 'RaffleForm') {
     editorStore.openFormSidebar();
   } else if (widget.type === 'DocumentUpload') {
     editorStore.openDocumentSidebar();
+  } else if (widget.type === 'AccessVerification') {
+    editorStore.openVerificationSidebar();
   } else if (widget.type === 'ModalOverlay') {
     editorStore.openModalSidebar();
   } else if (widget.type === 'GuestEPass' || widget.type === 'LiveQueuePass') {
@@ -4302,7 +4696,7 @@ function collectPageAnswers(): Record<string, any> {
             : (digits.startsWith(country) ? digits : (digits.startsWith('8') ? country + digits : digits));
         }
       }
-    } else if (w.type === 'RegistrationForm') {
+    } else if (w.type === 'RegistrationForm' || w.type === 'RaffleForm') {
       const fields = (w.props?.fields || []) as any[];
       fields.forEach((f: any) => {
         const key = f.name || f.label || f.placeholder || 'field';
@@ -4325,6 +4719,15 @@ function collectPageAnswers(): Record<string, any> {
           }
         }
       });
+      if (w.type === 'RaffleForm' && w.props?.showSizePicker !== false && w.props?.selectedSize) {
+        const sizeKey = String(w.props?.sizeLabel || 'Size').trim() || 'Size';
+        const sizeVal = w.props?.sizeSystem && w.props.sizeSystem !== 'Custom'
+          ? `${w.props.selectedSize} (${w.props.sizeSystem})`
+          : String(w.props.selectedSize);
+        formData[sizeKey] = sizeVal;
+        formData.selectedSize = sizeVal;
+        if (w.id) fieldMap[`raffle:${w.id}:size`] = sizeKey;
+      }
     } else if (w.type === 'DocumentUpload') {
       const key = w.props?.fieldName || w.props?.title || 'Uploaded Document';
       const files = w.props?.uploadedFiles || [];
@@ -4411,7 +4814,19 @@ function validateActivePageRequiredFields(): boolean {
         allValid = false;
         if (!firstInvalidWidget) firstInvalidWidget = w;
       }
-    } else if (w.type === 'RegistrationForm') {
+    } else if (w.type === 'RegistrationForm' || w.type === 'RaffleForm') {
+      if (
+        w.type === 'RaffleForm' &&
+        w.props?.showSizePicker !== false &&
+        w.props?.sizeRequired !== false &&
+        raffleSizesFor(w).length > 0 &&
+        !String(w.props?.selectedSize || '').trim()
+      ) {
+        w.props.sizeError = 'Please choose an option to continue.';
+        allValid = false;
+        if (!firstInvalidWidget) firstInvalidWidget = w;
+        triggerFieldShake(`${w.id}_size`);
+      }
       const fields = (w.props?.fields || []) as any[];
       fields.forEach((f: any) => {
         if (f.required !== false) {
@@ -4472,6 +4887,46 @@ function validateActivePageRequiredFields(): boolean {
   return allValid;
 }
 
+const accessVerificationRefs = new Map<string, any>();
+
+function setAccessVerificationRef(widgetId: string, el: any) {
+  if (el) accessVerificationRefs.set(widgetId, el);
+  else accessVerificationRefs.delete(widgetId);
+}
+
+const verificationUiState = ref<'idle' | 'checking' | 'verified' | 'exiting' | 'error'>('idle');
+
+const isVerificationFocusedPage = computed(() =>
+  !isTicketPage.value && (activePage.value?.widget_tree || []).some(w => w.type === 'AccessVerification' && !w.isHidden)
+);
+
+const copyFocusTarget = computed(() =>
+  (props.isMiniPreview && editorStore.focusedCopyTarget?.pageId === activePage.value?.id)
+    ? editorStore.focusedCopyTarget
+    : null
+);
+
+const isStickyCtaCopyFocused = computed(() => {
+  const target = copyFocusTarget.value;
+  const sticky = stickyButtonForThisPage.value;
+  if (!target || !sticky || target.widgetId !== sticky.id) return false;
+  if (sticky.type === 'AccessVerification') {
+    return target.propPath === 'buttonLabel';
+  }
+  return true;
+});
+
+function isWidgetCopyFocused(widget: any): boolean {
+  const target = copyFocusTarget.value;
+  if (!target || !widget) return false;
+  if (isStickyCtaCopyFocused.value) return false;
+  return target.widgetId === widget.id;
+}
+
+watch(() => activePage.value?.id, () => {
+  verificationUiState.value = 'idle';
+});
+
 function handleButtonClick(widget: any, target: 'primary' | 'secondary' = 'primary') {
   if (widget.props?.disabled) return;
   const rawAction = target === 'secondary'
@@ -4480,6 +4935,17 @@ function handleButtonClick(widget: any, target: 'primary' | 'secondary' = 'prima
   const actionType = normalizeCtaAction(rawAction) || (target === 'secondary' ? 'link' : 'submit');
 
   if (actionType === 'submit') {
+    const verificationWidget = (activePage.value?.widget_tree || []).find(w => w.type === 'AccessVerification' && !w.isHidden);
+    if (verificationWidget) {
+      const baseTargetPageId = target === 'secondary'
+        ? widget.props?.secondaryTargetPageId
+        : (widget.props?.targetPageId || widget.props?.ctaTargetPageId);
+      const instance = accessVerificationRefs.get(verificationWidget.id);
+      if (instance?.verify) {
+        instance.verify(baseTargetPageId);
+      }
+      return;
+    }
     if (!validateActivePageRequiredFields()) {
       return;
     }
@@ -4967,13 +5433,22 @@ function getWidgetMarginTopClass(index: number) {
   const tree = inFlowWidgets.value;
   const currentWidget = tree[index];
 
+  // Dedicated Invite Check pages vertically center the verification widget via parent justify-center
+  if (isVerificationFocusedPage.value) {
+    return '';
+  }
+
   if (index === 0) {
-    // If GuestEPass or LiveQueuePass is the first top widget, place it exactly 8px under the header
+    // Non-cover pages (Pages 2+) handle exact platform top clearance on the scroll container (iPhone 64px total / Android 32px / Canvas 24px)
+    if (!isCoverHeaderPage.value && !isTicketPage.value) {
+      return 'mt-0';
+    }
+    // If GuestEPass or LiveQueuePass is the first top widget on Cover, place it 8px under the header
     if (currentWidget?.type === 'GuestEPass' || currentWidget?.type === 'LiveQueuePass') {
       return 'mt-[8px]';
     }
-    // If text widget, MultipleChoice, FieldInput, or RegistrationForm is the first top widget, apply 24px top margin for breathing room from header
-    if (currentWidget?.type === 'TextBanner' || currentWidget?.type === 'MultipleChoice' || currentWidget?.type === 'FieldInput' || currentWidget?.type === 'RegistrationForm') {
+    // If text widget, MultipleChoice, FieldInput, RegistrationForm, RaffleForm, or AccessVerification is the first top widget on Cover, apply 24px top margin
+    if (currentWidget?.type === 'TextBanner' || currentWidget?.type === 'MultipleChoice' || currentWidget?.type === 'FieldInput' || currentWidget?.type === 'RegistrationForm' || currentWidget?.type === 'RaffleForm' || currentWidget?.type === 'AccessVerification') {
       return 'mt-[24px]';
     }
     // If action button is the first top widget
@@ -5179,7 +5654,7 @@ function handleFieldContainerClick(widget: any) {
   handleSelectThisPage();
   editorStore.selectWidget(widget.id);
   handleAdjustWidget(widget);
-  if (!props.isMiniPreview) {
+  if (!props.isMiniPreview && !isDesignCanvas.value) {
     const inputEl = inputFieldRefs.get(widget.id);
     if (inputEl && inputEl !== document.activeElement) {
       inputEl.focus();
@@ -6075,8 +6550,29 @@ function handleFieldInputChange(e: Event, widget: any) {
   }
 }
 
-// --- RegistrationForm Section Field Helpers ---
+// --- RegistrationForm & RaffleForm Section Field Helpers ---
 const focusedFormItemKey = ref<string | null>(null);
+
+function raffleSizesFor(widget: any): string[] {
+  const list = Array.isArray(widget?.props?.sizes) ? widget.props.sizes : [];
+  return list.map((s: any) => String(s || '').trim()).filter(Boolean);
+}
+
+function raffleSizeGridColsClass(widget: any): string {
+  const list = raffleSizesFor(widget);
+  const hasLongOption = list.some(s => s.length > 5);
+  if (hasLongOption) return list.length === 1 ? 'grid-cols-1' : 'grid-cols-2';
+  if (list.length <= 3) return 'grid-cols-3';
+  return 'grid-cols-4';
+}
+
+function selectRaffleSize(widget: any, size: string) {
+  if (!widget?.props) return;
+  widget.props.selectedSize = widget.props.selectedSize === size ? '' : size;
+  if (widget.props.sizeError) {
+    delete widget.props.sizeError;
+  }
+}
 
 function handleRegistrationFormContainerClick(widget: any) {
   handleSelectThisPage();
@@ -6388,7 +6884,9 @@ function removeRegistrationFormFile(widget: any, field: any, index = 0) {
 }
 
 const inFlowWidgets = computed(() => {
-  return activePage.value.widget_tree.filter(w => w.type !== 'ModalOverlay' && !(w.type === 'ActionButton' && w.props?.positionMode === 'sticky-bottom'));
+  return activePage.value.widget_tree.filter(
+    w => !w.isHidden && w.type !== 'ModalOverlay' && !(w.type === 'ActionButton' && w.props?.positionMode === 'sticky-bottom')
+  );
 });
 
 // Pop Up Modal State & Interactions (Figma Node 276:4722)
@@ -6606,7 +7104,16 @@ const isPageRequiredFieldsComplete = computed(() => {
           if (!emailRegex.test(val)) return false;
         }
       }
-    } else if (w.type === 'RegistrationForm') {
+    } else if (w.type === 'RegistrationForm' || w.type === 'RaffleForm') {
+      if (
+        w.type === 'RaffleForm' &&
+        w.props?.showSizePicker !== false &&
+        w.props?.sizeRequired !== false &&
+        raffleSizesFor(w).length > 0 &&
+        !String(w.props?.selectedSize || '').trim()
+      ) {
+        return false;
+      }
       const fields = (w.props?.fields || []) as any[];
       for (const f of fields) {
         if (f.required !== false) {
@@ -6684,6 +7191,9 @@ function isButtonInactive(widget: any, target: 'primary' | 'secondary' = 'primar
   const action = normalizeCtaAction(rawAction) || (target === 'secondary' ? 'link' : 'submit');
   if (action === 'link') {
     return false;
+  }
+  if (props.isLivePage && pausedAlert?.value?.active && widget.type !== 'GuestEPass' && widget.type !== 'LiveQueuePass') {
+    return true;
   }
   if (action === 'modal' && !modalRequiresFormValidation(widget, target)) {
     return false;
@@ -6902,8 +7412,9 @@ function handleRemoveStickyButton(widget: any) {
 }
 
 const stickyButtonForThisPage = computed(() => {
-  // 1. Check if active page has a HeroDrop with sticky CTA (part of Hero banner)
+  // 1. Check if active page has a visible HeroDrop with sticky CTA (part of Hero banner)
   const heroWithStickyCta = activePage.value.widget_tree.find(w => 
+    !w.isHidden &&
     w.type === 'HeroDrop' && 
     (w.props?.isCtaEnabled ?? (!!w.props?.buttonText || !!w.props?.ctaLabel || !!w.props?.showButton)) && 
     (w.props?.layoutMode === 'dual' || w.props?.buttonText || w.props?.ctaLabel || w.props?.showButton) &&
@@ -6911,22 +7422,29 @@ const stickyButtonForThisPage = computed(() => {
   );
   if (heroWithStickyCta) return heroWithStickyCta;
 
-  // 1b. Check if active page has a GuestEPass or LiveQueuePass with sticky CTA (part of E-Pass setup)
+  // 1b. Check if active page has a visible GuestEPass or LiveQueuePass with sticky CTA (part of E-Pass setup)
   const epassWithStickyCta = activePage.value.widget_tree.find(w => 
+    !w.isHidden &&
     (w.type === 'GuestEPass' || w.type === 'LiveQueuePass') && 
     (w.props?.isCtaEnabled ?? (!!w.props?.buttonText || !!w.props?.ctaLabel || !!w.props?.showButton || !!w.props?.showStickyButton)) && 
     (w.props?.buttonText || w.props?.ctaLabel || w.props?.showButton || w.props?.showStickyButton)
   );
   if (epassWithStickyCta) return epassWithStickyCta;
 
-  // 2. Check if active page has an independent ActionButton with sticky-bottom
-  const localBtn = activePage.value.widget_tree.find(w => w.type === 'ActionButton' && w.props?.positionMode === 'sticky-bottom');
+  // 1c. Check if active page has a visible AccessVerification (always uses its built-in sticky-bottom CTA)
+  const verificationWithStickyCta = activePage.value.widget_tree.find(w =>
+    !w.isHidden && w.type === 'AccessVerification'
+  );
+  if (verificationWithStickyCta) return verificationWithStickyCta;
+
+  // 2. Check if active page has an independent visible ActionButton with sticky-bottom
+  const localBtn = activePage.value.widget_tree.find(w => !w.isHidden && w.type === 'ActionButton' && w.props?.positionMode === 'sticky-bottom');
   if (localBtn) return localBtn;
 
-  // 3. Check other pages for global/shared ActionButton sticky (scope === 'all' or custom)
+  // 3. Check other pages for global/shared visible ActionButton sticky (scope === 'all' or custom)
   for (const p of editorStore.pages) {
     if (p.id === activePage.value.id) continue;
-    const btn = p.widget_tree.find(w => w.type === 'ActionButton' && w.props?.positionMode === 'sticky-bottom');
+    const btn = p.widget_tree.find(w => !w.isHidden && w.type === 'ActionButton' && w.props?.positionMode === 'sticky-bottom');
     if (btn) {
       const scope = btn.props?.stickyScope || 'current';
       if (scope === 'all') return btn;
@@ -6968,12 +7486,14 @@ const containerBottomPaddingClass = computed(() => {
 });
 
 function handleDragEnter() {
+  if (props.draggingPageIndex !== null) return;
   handleSelectThisPage();
   isDragOver.value = true;
   editorStore.isDraggingOverCanvas = true;
 }
 
 function handleDragOver(e: DragEvent, index?: number) {
+  if (props.draggingPageIndex !== null) return;
   e.preventDefault();
   if (e.dataTransfer) {
     e.dataTransfer.dropEffect = 'copy';
@@ -6983,6 +7503,7 @@ function handleDragOver(e: DragEvent, index?: number) {
 }
 
 function handleDragLeave(e: DragEvent) {
+  if (props.draggingPageIndex !== null) return;
   const relatedTarget = e.relatedTarget as HTMLElement;
   const currentTarget = e.currentTarget as HTMLElement;
   if (!currentTarget || !currentTarget.contains(relatedTarget)) {
@@ -6993,6 +7514,7 @@ function handleDragLeave(e: DragEvent) {
 }
 
 function handleDrop(e: DragEvent, targetIndex?: number) {
+  if (props.draggingPageIndex !== null) return;
   e.preventDefault();
   handleSelectThisPage();
   isDragOver.value = false;
@@ -7082,10 +7604,21 @@ function handleDrop(e: DragEvent, targetIndex?: number) {
   }
 
   if (dragData) {
+    if (dragData.customProps?.isEmailCompanion) {
+      editorStore.draggedWidget = null;
+      editorStore.addEmailPage();
+      return;
+    }
+    if (dragData.customProps?.isTicketCompanion) {
+      editorStore.draggedWidget = null;
+      editorStore.addTicketPage();
+      return;
+    }
+
     const insertIdx = typeof targetIndex === 'number' ? targetIndex : undefined;
 
     if (dragData.type === 'HeroDrop') {
-      const check = editorStore.canAddWidget('HeroDrop');
+      const check = editorStore.canAddWidget('HeroDrop', activePage.value);
       if (!check.allowed) {
         if (check.reason) editorStore.showToast(check.reason);
         return;
@@ -7115,7 +7648,7 @@ function handleDrop(e: DragEvent, targetIndex?: number) {
         }
       }
     } else {
-      const check = editorStore.canAddWidget(dragData.type);
+      const check = editorStore.canAddWidget(dragData.type, activePage.value);
       if (!check.allowed) {
         if (check.reason) editorStore.showToast(check.reason);
         return;
@@ -7315,7 +7848,7 @@ function getQueueStatus(widget: any) {
 
   const ahead = myNumber - serving;
 
-  // 1. Green (> 10 ahead) - Matches Figma 328:4027
+  // 1. Calm Steel Blue (> 10 ahead) — Relax and explore
   if (ahead > 10) {
     const span = Math.max(myNumber, 42);
     const progressPercent = Math.min(95, Math.max(12, Math.round(((span - ahead) / span) * 100)));
@@ -7325,7 +7858,7 @@ function getQueueStatus(widget: any) {
       serving,
       partySize: pSize,
       ahead,
-      accentColor: '#6f8c75', // Figma green
+      accentColor: '#5b84a8', // Calm 707 Steel Blue
       vibingText: 'Relax and explore.',
       aheadDisplay: String(ahead),
       progressPercent
@@ -7357,7 +7890,7 @@ function getQueueStatus(widget: any) {
       serving,
       partySize: pSize,
       ahead,
-      accentColor: '#7b8b67', // Earthy Moss (No neon green)
+      accentColor: '#0d72cb', // 707 Studio Blue (Active Turn)
       vibingText: "It's your turn! Proceed to gate.",
       aheadDisplay: 'Now Calling',
       progressPercent: 100
@@ -7396,8 +7929,8 @@ function getQueueStatus(widget: any) {
 
 function getGuestName(widget: any) {
   if (isLivePass.value) return (livePass!.guestName || 'GUEST').toUpperCase();
-  // 1. Check if any RegistrationForm has a filled name field
-  const regWidgets = editorStore.pages.flatMap(p => p.widget_tree).filter(w => w.type === 'RegistrationForm');
+  // 1. Check if any RegistrationForm / RaffleForm has a filled name field
+  const regWidgets = editorStore.pages.flatMap(p => p.widget_tree).filter(w => w.type === 'RegistrationForm' || w.type === 'RaffleForm');
   for (const rw of regWidgets) {
     const fields = (rw.props?.fields || []) as any[];
     const fn = fields.find((f: any) => f.name?.toLowerCase().includes('first') || f.name?.toLowerCase().includes('given'))?.value?.trim();
@@ -7433,11 +7966,28 @@ function getGuestName(widget: any) {
     }
   }
 
-  return widget.props?.guestNameFallback || '[GUEST NAME]';
+  return widget.props?.guestNameFallback || 'SARAH JENKINS';
 }
 
 function getVenue(widget: any) {
-  return widget.props?.venue || '[EVENT VENUE LOCATION]';
+  return widget.props?.venue || '707 EVENT SPACE';
+}
+
+const copiedAccessId = ref(false);
+let copiedAccessIdTimer: ReturnType<typeof setTimeout> | null = null;
+
+function copyAccessId(code: string) {
+  if (!code) return;
+  try {
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(code).catch(() => {});
+    }
+  } catch { /* ignore clipboard errors */ }
+  copiedAccessId.value = true;
+  if (copiedAccessIdTimer) clearTimeout(copiedAccessIdTimer);
+  copiedAccessIdTimer = setTimeout(() => {
+    copiedAccessId.value = false;
+  }, 1800);
 }
 
 /** The options a guest picked in these widgets (choice blocks first, then choice pop-ups). */
@@ -7604,17 +8154,15 @@ function logoVerticalPositionOf(widget: any): number {
   return clampLogoVerticalPosition(widget?.props?.brandLogoVerticalPosition ?? widget?.props?.brandLogoTop);
 }
 
-/** The e-pass inherits the logo — and its height — from the banner. */
+/** The e-pass inherits the logo — and its height — globally from the Cover Hero Banner. */
 function getBrandLogoHeight(widget: any): number {
-  if (widget?.props?.brandLogoHeight) return clampLogoHeight(widget.props.brandLogoHeight);
-  const heroHere = activePage.value.widget_tree.find((w: any) => w.type === 'HeroDrop' && w.props?.brandLogoUrl);
-  if (heroHere) return logoHeightOf(heroHere);
-  if (!props.isLivePage) {
-    for (const page of editorStore.pages) {
-      const hero = page.widget_tree.find((w: any) => w.type === 'HeroDrop' && w.props?.brandLogoUrl);
-      if (hero) return logoHeightOf(hero);
-    }
+  if (globalHeroLogoWidget.value?.props?.brandLogoHeight) {
+    return logoHeightOf(globalHeroLogoWidget.value);
   }
+  if (props.isLivePage && typeof ticketSource?.context.logoHeight === 'number') {
+    return clampLogoHeight(ticketSource.context.logoHeight);
+  }
+  if (widget?.props?.brandLogoHeight) return clampLogoHeight(widget.props.brandLogoHeight);
   return clampLogoHeight(undefined);
 }
 
@@ -7623,20 +8171,19 @@ function ticketLogoHeight(widget: any): number {
 }
 
 function getBrandLogoAlign(widget: any) {
-  if (widget?.props?.brandLogoAlign) return widget.props.brandLogoAlign;
-  for (const page of editorStore.pages) {
-    for (const w of page.widget_tree) {
-      if (w.type === 'HeroDrop' && w.props?.brandLogoAlign) {
-        return w.props.brandLogoAlign;
-      }
-    }
+  if (globalHeroLogoWidget.value?.props?.brandLogoAlign) {
+    return globalHeroLogoWidget.value.props.brandLogoAlign;
   }
+  if (props.isLivePage && ticketSource?.context.logoAlign) {
+    return ticketSource.context.logoAlign;
+  }
+  if (widget?.props?.brandLogoAlign) return widget.props.brandLogoAlign;
   return 'left';
 }
 
 function getEmail(widget: any) {
   if (isLivePass.value) return livePass!.email.toLowerCase();
-  const regWidgets = editorStore.pages.flatMap(p => p.widget_tree).filter(w => w.type === 'RegistrationForm');
+  const regWidgets = editorStore.pages.flatMap(p => p.widget_tree).filter(w => w.type === 'RegistrationForm' || w.type === 'RaffleForm');
   for (const rw of regWidgets) {
     const fields = (rw.props?.fields || []) as any[];
     const emailField = fields.find((f: any) => (f.name?.toLowerCase().includes('email') || f.type === 'email') && f.value?.trim());
@@ -7665,7 +8212,7 @@ function getEmail(widget: any) {
     }
   }
 
-  return 'guest@email.com';
+  return 'sarah.jenkins@icloud.com';
 }
 
 function getAccessId(widget: any) {
@@ -7764,3 +8311,74 @@ function handleNoticeLinkClick(token: any, widget?: any) {
   }
 }
 </script>
+
+<style scoped>
+.copy-focus-spotlight {
+  border: 2px solid #0D72CB;
+  box-shadow:
+    0 0 0 2px rgba(96, 165, 250, 0.35),
+    0 0 34px rgba(13, 114, 203, 0.52),
+    0 0 14px rgba(59, 155, 240, 0.42),
+    inset 0 0 22px rgba(13, 114, 203, 0.16);
+}
+
+.copy-ambience-glow {
+  background: radial-gradient(
+    ellipse at 50% 50%,
+    rgba(59, 155, 240, 0.2) 0%,
+    rgba(13, 114, 203, 0.06) 55%,
+    transparent 100%
+  );
+  animation: copyAmbiencePulse 1.8s ease-in-out infinite;
+}
+
+.copy-ambience-bar {
+  position: absolute;
+  left: -40%;
+  width: 68%;
+  height: 3.5px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    90deg,
+    rgba(13, 114, 203, 0) 0%,
+    rgba(13, 114, 203, 0.95) 30%,
+    rgba(219, 234, 254, 1) 50%,
+    rgba(13, 114, 203, 0.95) 70%,
+    rgba(13, 114, 203, 0) 100%
+  );
+  filter: drop-shadow(0 0 10px rgba(96, 165, 250, 1));
+  animation: copyAmbienceSweep 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.copy-ambience-bar-top {
+  top: 0;
+}
+
+.copy-ambience-bar-bottom {
+  bottom: 0;
+  animation-delay: 0.85s;
+}
+
+@keyframes copyAmbienceSweep {
+  0% {
+    transform: translateX(0%);
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(220%);
+    opacity: 0.25;
+  }
+}
+
+@keyframes copyAmbiencePulse {
+  0%, 100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+</style>

@@ -10,13 +10,14 @@ import { brandsRouter } from './routes/brands.js';
 import { usersRouter } from './routes/users.js';
 import { pagesRouter } from './routes/pages.js';
 import { templatesRouter } from './routes/templates.js';
-import { submissionsRouter } from './routes/submissions.js';
+import { submissionsRouter, startReminderScheduler } from './routes/submissions.js';
 import { gateGuard } from './gateGuard.js';
 import { gateAccountsRouter } from './routes/gateAccounts.js';
 import { mediaRouter } from './routes/media.js';
 import { notificationsRouter } from './routes/notifications.js';
 import { rememberBaseUrl } from './publicUrl.js';
 import { whatsappRouter } from './routes/whatsapp.js';
+import { aiRouter } from './routes/ai.js';
 import { autoRestoreSessions, sendBaileysMessage, shutdownWhatsApp } from './baileysManager.js';
 import { setBaileysDispatcher } from './queueHelpers.js';
 import { resolveUploadDir } from './uploads.js';
@@ -27,6 +28,12 @@ import { setupPresenceWebSocket, presenceRouter } from './presence.js';
 setBaileysDispatcher(sendBaileysMessage);
 
 dotenv.config();
+if (!process.env.GEMINI_API_KEY) {
+  dotenv.config({ path: path.resolve(process.cwd(), 'server/.env') });
+}
+if (!process.env.GEMINI_API_KEY) {
+  dotenv.config({ path: path.resolve(process.cwd(), '../.env') });
+}
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3001;
@@ -87,6 +94,7 @@ app.use((req, _res, next) => { rememberBaseUrl(req); next(); });
 app.use('/api/whatsapp', requireAuth, whatsappRouter);
 app.use('/api/media', requireAuth, mediaRouter);
 app.use('/api/notifications', requireAuth, notificationsRouter);
+app.use('/api/ai', requireAuth, aiRouter);
 app.use('/api/presence', presenceRouter);
 
 // Any unmatched /api path must fail as JSON. Letting it fall through to the SPA
@@ -150,6 +158,7 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
 async function startServer() {
   await testDbConnection();
   void autoRestoreSessions();
+  startReminderScheduler();
   // The database may come up after the server (a deploy restarts both): keep looking for
   // linked phones until it has, so the WhatsApp link is not left down until someone re-scans.
   if (!getDbStatus().isConnected) {

@@ -43,6 +43,9 @@ export interface TicketContext {
   /** logoUrl is already the solid-black version (made for the PDF), so it is shown as is. */
   logoIsBlack?: boolean;
   logoColorMode?: 'normal' | 'black';
+  /** Inherited from the campaign Cover Hero Banner global logo setting. */
+  logoAlign?: 'left' | 'center' | 'right';
+  logoHeight?: number;
 }
 
 export const TICKET_CONTEXT_KEY: InjectionKey<TicketContext> = Symbol('ticketContext');

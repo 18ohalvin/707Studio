@@ -20,13 +20,17 @@ export function campaignPath(brandSlug?: string, slug?: string): string {
   return `/${encodeURIComponent(String(brandSlug || '').toLowerCase())}/${encodeURIComponent(String(slug || ''))}`;
 }
 
+function safeOrigin(): string {
+  return typeof window !== 'undefined' && window.location ? window.location.origin : '';
+}
+
 export function liveLinkFor(p: LinkableProject): string {
-  return `${window.location.origin}${campaignPath(p.brand_slug, p.slug)}`;
+  return `${safeOrigin()}${campaignPath(p.brand_slug, p.slug)}`;
 }
 
 /** Absolute URL from a path such as "/atmos/drop". */
 export function absoluteLink(path: string): string {
-  return `${window.location.origin}${path}`;
+  return `${safeOrigin()}${path}`;
 }
 
 export async function copyText(text: string): Promise<boolean> {

@@ -67,7 +67,18 @@ export function useCampaignGuests(opts: { pollMs?: number; requireProject?: bool
       return data.length;
     } catch (err: any) {
       if (seq !== requestSeq) return null;
-      loadError.value = err?.message ? `Couldn't reach the guest database (${err.message}).` : "Couldn't reach the guest database.";
+      const msg = String(err?.message || '');
+      const isDraftOrNotFound =
+        err?.status === 404 ||
+        msg.includes('404') ||
+        (selectedProject.value && (selectedProject.value.status === 'draft' || !selectedProject.value.status) && msg.includes('401'));
+      if (isDraftOrNotFound) {
+        rows.value = [];
+        loadError.value = '';
+        lastSyncedAt.value = Date.now();
+        return 0;
+      }
+      loadError.value = msg ? `Couldn't reach the guest database (${msg}).` : "Couldn't reach the guest database.";
       return null;
     } finally {
       if (seq === requestSeq) {

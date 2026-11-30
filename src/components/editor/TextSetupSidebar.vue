@@ -5,40 +5,49 @@
     ref="sidebarRef"
     @click.stop
     @wheel.stop
-    class="max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:translate-y-0 max-sm:w-full max-sm:max-w-none max-sm:min-h-0 max-sm:max-h-[82vh] max-sm:rounded-b-none max-sm:rounded-t-[20px] max-sm:border-x-0 max-sm:border-b-0 max-sm:shadow-[0_-16px_40px_rgba(0,0,0,0.18)] sm:absolute sm:right-[24px] sm:top-1/2 sm:-translate-y-1/2 sm:w-[464px] sm:min-h-[460px] max-h-[calc(100vh-140px)] backdrop-blur-2xl bg-[rgba(255,255,255,0.95)] border border-black/8 content-stretch flex flex-col items-start overflow-y-auto pb-[32px] sm:rounded-[12px] shadow-[0px_20px_50px_0px_rgba(0,0,0,0.12),0_1px_3px_rgba(0,0,0,0.05)] z-40 select-none transition-all sm:animate-apple-slide-right-center max-sm:animate-apple-slide-up no-scrollbar"
+    class="editor-sidedrawer editor-sidedrawer-right editor-inspector-rail max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:w-full max-sm:max-h-[82vh] max-sm:rounded-b-none max-sm:rounded-t-[24px] max-sm:shadow-[0_-16px_40px_rgba(0,0,0,0.22)] max-sm:z-[55] max-sm:animate-apple-slide-up content-stretch flex flex-col items-start overflow-y-auto pb-[28px] select-none no-scrollbar"
     data-node-id="181:5929"
     data-name="Text Tool Sidebar"
   >
     <!-- Mobile Sheet Drag Handle Pill -->
     <div class="sm:hidden w-10 h-1 bg-black/20 rounded-full mx-auto my-2.5 shrink-0 self-center" />
-    <!-- Header -->
-    <div class="content-stretch flex flex-col gap-[6px] items-start p-[24px] pb-[16px] shrink-0 w-full border-b border-[#f0f0f0]" data-node-id="181:5930">
-      <div class="content-stretch flex items-center justify-between shrink-0 w-full" data-node-id="181:5931">
-        <p class="font-707 font-medium text-[16px] leading-[22px] text-black whitespace-nowrap" data-node-id="181:5932">
-          Text
-        </p>
-        <button 
-          @click="$emit('close')"
-          class="apple-glass-icon-btn size-7 rounded-full flex items-center justify-center cursor-pointer"
-        >
-          <img :src="FIGMA_ASSETS.closeIcon" class="w-3.5 h-3.5" alt="Close" />
-        </button>
-      </div>
+    <!-- Compact Pixelmator Single-Row Header -->
+    <div class="flex items-center justify-between gap-2 px-[16px] pt-[14px] pb-[11px] shrink-0 w-full border-b-[0.5px] border-[#f0f0f0]" data-node-id="181:5930">
+      <p class="font-sans font-medium text-[14px] leading-[18px] tracking-[-0.012em] text-black whitespace-nowrap" data-node-id="181:5932">
+        {{ pick('Text', 'Pengaturan Teks') }}
+      </p>
+      <button
+        type="button"
+        @click="$emit('close')"
+        class="editor-drawer-close apple-press"
+        :title="pick('Close', 'Tutup')"
+        :aria-label="pick('Close', 'Tutup')"
+      >
+        <X class="w-[13.5px] h-[13.5px] stroke-[2]" />
+      </button>
     </div>
 
     <!-- Section 0: Text Content Input (Direct access from sidebar) -->
     <div class="content-stretch flex flex-col gap-[12px] items-start p-[24px] shrink-0 w-full border-b border-[#f0f0f0]">
       <div class="flex flex-col gap-[6px] w-full">
         <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-          {{ hasBodyText ? 'Head Title' : 'Content' }}
+          {{ hasBodyText ? pick('Heading', 'Judul') : pick('Text Content', 'Isi Teks') }}
         </p>
-        <div class="border border-[#aaa] focus-within:border-black border-solid flex min-h-[44px] h-auto items-center px-[14px] py-[8px] rounded-[8px] w-full bg-white transition-all shadow-sm">
+        <div class="relative border border-[#aaa] focus-within:border-black border-solid flex min-h-[44px] h-auto items-start px-[14px] py-[8px] rounded-[8px] w-full bg-white transition-all shadow-sm">
           <textarea 
             ref="sidebarTextareaRef"
             v-model="textContent"
             rows="2"
-            :placeholder="targetWidget?.props?.placeholder || (hasBodyText ? 'HEAD TITLE' : 'WRITE YOUR TEXT HERE')"
-            class="w-full text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 resize-none bg-transparent leading-[20px] overflow-y-auto max-h-[140px] p-0 m-0"
+            :placeholder="targetWidget?.props?.placeholder || (hasBodyText ? pick('Write your heading...', 'Tulis judul di sini...') : pick('Write your text here...', 'Tulis teks di sini...'))"
+            class="w-full pr-[30px] text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 resize-none bg-transparent leading-[20px] overflow-y-auto max-h-[140px] p-0 m-0"
+          />
+          <AiRefineButton
+            :text="textContent"
+            :field-role="hasBodyText ? 'heading' : 'text'"
+            widget-type="TextBanner"
+            :sibling-context="bodyTextContent"
+            :multiline="true"
+            @apply="textContent = $event"
           />
         </div>
       </div>
@@ -47,46 +56,54 @@
       <div class="flex items-center justify-between w-full pt-1">
         <div class="flex items-center gap-1.5">
           <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-            Body Text
+            {{ pick('Body Text', 'Teks Paragraf') }}
           </p>
-          <InfoHint text="Pair a supporting paragraph directly below the head title." />
+          <InfoHint :text="pick('Add a short paragraph right below the heading.', 'Tambahkan paragraf pendukung tepat di bawah judul.')" />
         </div>
         <button
           type="button"
           role="switch"
           :aria-checked="hasBodyText"
           @click="toggleBodyText"
-          class="relative inline-flex h-[22px] w-[40px] shrink-0 cursor-pointer rounded-full p-[2px] transition-colors duration-200 ease-in-out focus:outline-none"
-          :class="hasBodyText ? 'bg-black' : 'bg-[#e5e5ea]'"
+          class="apple-glass-switch h-[22px] w-[40px] focus:outline-none"
+          :class="{ 'is-on': hasBodyText }"
         >
           <span
             aria-hidden="true"
-            class="pointer-events-none inline-block h-[18px] w-[18px] transform rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.2)] ring-0 transition duration-200 ease-in-out"
+            class="apple-glass-switch-thumb h-[17px] w-[17px]"
             :class="hasBodyText ? 'translate-x-[18px]' : 'translate-x-0'"
           />
         </button>
       </div>
 
-      <div v-if="hasBodyText" class="border border-[#aaa] focus-within:border-black border-solid flex min-h-[56px] h-auto items-center px-[14px] py-[8px] rounded-[8px] w-full bg-white transition-all shadow-sm">
+      <div v-if="hasBodyText" class="relative border border-[#aaa] focus-within:border-black border-solid flex min-h-[56px] h-auto items-start px-[14px] py-[8px] rounded-[8px] w-full bg-white transition-all shadow-sm">
         <textarea
           v-model="bodyTextContent"
           rows="3"
-          :placeholder="targetWidget?.props?.bodyPlaceholder || 'Write body text here...'"
-          class="w-full text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 resize-none bg-transparent leading-[20px] overflow-y-auto max-h-[160px] p-0 m-0"
+          :placeholder="targetWidget?.props?.bodyPlaceholder || pick('Write body text here...', 'Tulis teks paragraf di sini...')"
+          class="w-full pr-[30px] text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 resize-none bg-transparent leading-[20px] overflow-y-auto max-h-[160px] p-0 m-0"
+        />
+        <AiRefineButton
+          :text="bodyTextContent"
+          field-role="body"
+          widget-type="TextBanner"
+          :sibling-context="textContent"
+          :multiline="true"
+          @apply="bodyTextContent = $event"
         />
       </div>
     </div>
 
     <!-- Section 1: Typography Style (Figma Node 181:6024) -->
-    <div class="content-stretch flex flex-col gap-[12px] items-start p-[24px] shrink-0 w-full border-b border-[#f0f0f0] overflow-visible" data-node-id="181:6024">
-      <div class="content-stretch flex gap-[32px] items-center justify-between shrink-0 w-full overflow-visible" data-node-id="181:6025">
-        <div class="flex items-center gap-1.5 whitespace-nowrap shrink-0 w-[140px]">
+    <div class="content-stretch flex flex-col gap-[16px] items-start p-[24px] shrink-0 w-full border-b border-[#f0f0f0] overflow-visible" data-node-id="181:6024">
+      <div class="content-stretch flex flex-col gap-[7px] items-start shrink-0 w-full overflow-visible" data-node-id="181:6025">
+        <div class="flex items-center gap-1.5 whitespace-nowrap">
           <p class="font-707 font-medium text-[13px] leading-[18px] text-black" data-node-id="181:6026">
-            {{ hasBodyText ? 'Title Style' : 'Font Style' }}
+            {{ hasBodyText ? pick('Heading Style', 'Gaya Judul') : pick('Text Style', 'Gaya Teks') }}
           </p>
-          <InfoHint text="Typography preset and scale from the 707 type system." />
+          <InfoHint :text="pick('Pick a preset size and weight for this text.', 'Pilih ukuran dan ketebalan teks bawaan.')" />
         </div>
-        <div class="relative flex-1" ref="dropdownRef">
+        <div class="relative w-full" ref="dropdownRef">
           <button 
             type="button"
             @click="isDropdownOpen = !isDropdownOpen"
@@ -108,21 +125,21 @@
               v-if="isDropdownOpen"
               ref="menuRef"
               :style="popoverStyle"
-              class="bg-white/95 backdrop-blur-xl border border-black/10 rounded-[8px] shadow-[0px_8px_30px_rgba(0,0,0,0.15)] overflow-y-auto py-1 animate-in fade-in duration-150 select-none"
+              class="editor-glass-popover rounded-[12px] overflow-y-auto py-1 animate-in fade-in duration-150 select-none"
             >
               <button 
                 v-for="opt in typographyOptions"
                 :key="opt.id"
                 type="button"
                 @click="selectTypography(opt.id)"
-                :class="currentTypographyId === opt.id ? 'bg-black/5 font-medium text-black' : 'text-neutral-700 hover:bg-black/5'"
-                class="w-full text-left px-4 py-2 text-[13px] font-707 flex items-center justify-between transition-colors cursor-pointer border-b border-neutral-100 last:border-b-0"
+                :class="currentTypographyId === opt.id ? 'bg-black/5 dark:bg-white/10 font-medium' : 'opacity-85 hover:bg-black/5 dark:hover:bg-white/10'"
+                class="w-full text-left px-4 py-2 text-[13px] font-sans flex items-center justify-between transition-colors cursor-pointer"
               >
                 <div class="flex flex-col">
                   <span :class="opt.previewClass">{{ opt.label }}</span>
-                  <span class="text-[10px] text-neutral-400 font-normal">{{ opt.desc }}</span>
+                  <span class="text-[10px] opacity-55 font-normal">{{ opt.desc }}</span>
                 </div>
-                <span class="text-[11px] text-neutral-400 font-mono shrink-0 ml-2">{{ opt.size }}</span>
+                <span class="text-[11px] opacity-55 font-mono shrink-0 ml-2">{{ opt.size }}</span>
               </button>
             </div>
           </Teleport>
@@ -130,13 +147,13 @@
       </div>
 
       <!-- Body Typography Style (visible when Body Text is active) -->
-      <div v-if="hasBodyText" class="content-stretch flex gap-[32px] items-center justify-between shrink-0 w-full overflow-visible">
-        <div class="flex items-center gap-1.5 whitespace-nowrap shrink-0 w-[140px]">
+      <div v-if="hasBodyText" class="content-stretch flex flex-col gap-[7px] items-start shrink-0 w-full overflow-visible">
+        <div class="flex items-center gap-1.5 whitespace-nowrap">
           <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-            Body Style
+            {{ pick('Body Style', 'Gaya Paragraf') }}
           </p>
         </div>
-        <div class="relative flex-1" ref="bodyDropdownRef">
+        <div class="relative w-full" ref="bodyDropdownRef">
           <button
             type="button"
             @click="isBodyDropdownOpen = !isBodyDropdownOpen"
@@ -156,21 +173,21 @@
               v-if="isBodyDropdownOpen"
               ref="bodyMenuRef"
               :style="bodyPopoverStyle"
-              class="bg-white/95 backdrop-blur-xl border border-black/10 rounded-[8px] shadow-[0px_8px_30px_rgba(0,0,0,0.15)] overflow-y-auto py-1 animate-in fade-in duration-150 select-none"
+              class="editor-glass-popover rounded-[12px] overflow-y-auto py-1 animate-in fade-in duration-150 select-none"
             >
               <button
                 v-for="opt in typographyOptions"
                 :key="opt.id"
                 type="button"
                 @click="selectBodyTypography(opt.id)"
-                :class="currentBodyTypographyId === opt.id ? 'bg-black/5 font-medium text-black' : 'text-neutral-700 hover:bg-black/5'"
-                class="w-full text-left px-4 py-2 text-[13px] font-707 flex items-center justify-between transition-colors cursor-pointer border-b border-neutral-100 last:border-b-0"
+                :class="currentBodyTypographyId === opt.id ? 'bg-black/5 dark:bg-white/10 font-medium' : 'opacity-85 hover:bg-black/5 dark:hover:bg-white/10'"
+                class="w-full text-left px-4 py-2 text-[13px] font-sans flex items-center justify-between transition-colors cursor-pointer"
               >
                 <div class="flex flex-col">
                   <span :class="opt.previewClass">{{ opt.label }}</span>
-                  <span class="text-[10px] text-neutral-400 font-normal">{{ opt.desc }}</span>
+                  <span class="text-[10px] opacity-55 font-normal">{{ opt.desc }}</span>
                 </div>
-                <span class="text-[11px] text-neutral-400 font-mono shrink-0 ml-2">{{ opt.size }}</span>
+                <span class="text-[11px] opacity-55 font-mono shrink-0 ml-2">{{ opt.size }}</span>
               </button>
             </div>
           </Teleport>
@@ -180,9 +197,9 @@
 
     <!-- Section 2: Text Alignment (Figma Node 181:6033) -->
     <div class="content-stretch flex flex-col items-start p-[24px] shrink-0 w-full" data-node-id="181:6033">
-      <div class="content-stretch flex gap-[32px] items-center justify-between shrink-0 w-full" data-node-id="181:6059">
-        <p class="font-707 font-medium text-[13px] leading-[18px] text-black whitespace-nowrap shrink-0 w-[140px]" data-node-id="181:6060">
-          Alignment
+      <div class="content-stretch flex gap-3 items-center justify-between shrink-0 w-full" data-node-id="181:6059">
+        <p class="font-707 font-medium text-[13px] leading-[18px] text-black whitespace-nowrap shrink-0" data-node-id="181:6060">
+          {{ pick('Alignment', 'Perataan Teks') }}
         </p>
         <div class="flex items-center gap-[12px] shrink-0" data-node-id="181:6061">
           <!-- Align Left -->
@@ -190,7 +207,7 @@
             @click="setAlignment('left')"
             :class="currentAlignment === 'left' ? 'apple-glass-btn-dark' : 'apple-glass-btn'"
             class="size-[32px] rounded-[8px] flex items-center justify-center cursor-pointer"
-            title="Align Left"
+            :title="pick('Align Left', 'Rata Kiri')"
             data-node-id="181:6062"
           >
             <AlignLeft class="w-4 h-4" />
@@ -201,7 +218,7 @@
             @click="setAlignment('center')"
             :class="currentAlignment === 'center' ? 'apple-glass-btn-dark' : 'apple-glass-btn'"
             class="size-[32px] rounded-[8px] flex items-center justify-center cursor-pointer"
-            title="Align Center"
+            :title="pick('Align Center', 'Rata Tengah')"
             data-node-id="181:6066"
           >
             <AlignCenter class="w-4 h-4" />
@@ -212,7 +229,7 @@
             @click="setAlignment('right')"
             :class="currentAlignment === 'right' ? 'apple-glass-btn-dark' : 'apple-glass-btn'"
             class="size-[32px] rounded-[8px] flex items-center justify-center cursor-pointer"
-            title="Align Right"
+            :title="pick('Align Right', 'Rata Kanan')"
             data-node-id="181:6071"
           >
             <AlignRight class="w-4 h-4" />
@@ -226,10 +243,11 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
 import { useEditorStore } from '../../stores/editorStore.ts';
-import { FIGMA_ASSETS } from '../../constants/figmaAssets.ts';
-import { ChevronDown, AlignLeft, AlignCenter, AlignRight } from 'lucide-vue-next';
+import { useI18n } from '../../i18n/index.ts';
+import { X, ChevronDown, AlignLeft, AlignCenter, AlignRight } from 'lucide-vue-next';
 import { useModalPopover } from '../common/modalPopover.ts';
 import InfoHint from '../common/InfoHint.vue';
+import AiRefineButton from './AiRefineButton.vue';
 
 defineProps<{
   isOpen: boolean;
@@ -240,6 +258,7 @@ defineEmits<{
 }>();
 
 const editorStore = useEditorStore();
+const { pick } = useI18n();
 const isDropdownOpen = ref(false);
 const dropdownRef = ref<HTMLElement | null>(null);
 const isBodyDropdownOpen = ref(false);
@@ -291,16 +310,16 @@ function toggleBodyText() {
   }
 }
 
-const typographyOptions = [
-  { id: 'headline-1', label: 'Headline 1', size: '32px', desc: 'Display title / primary punchy headline', previewClass: 'font-medium' },
-  { id: 'heading-2', label: 'Heading 2', size: '22px', desc: 'Section header / secondary headline', previewClass: 'font-medium' },
-  { id: 'heading-3', label: 'Heading 3', size: '18px', desc: 'Sub-section heading', previewClass: 'font-medium' },
-  { id: 'subtext-lead', label: 'Subtext Lead', size: '16px', desc: 'Introductory lead text / bold subheader', previewClass: 'font-medium' },
-  { id: 'body-text', label: 'Body Text', size: '12px', desc: 'Standard readable paragraph body text', previewClass: 'font-normal text-[12px]' },
-  { id: 'body-text-medium', label: 'Body Text (Medium)', size: '12px', desc: 'Emphasized body copy / subheadings', previewClass: 'font-medium text-[12px]' },
-  { id: 'caption', label: 'Caption', size: '11px', desc: 'Secondary annotations and instructions', previewClass: 'font-normal text-[11px]' },
-  { id: 'legal-micro', label: 'Legal / Micro', size: '11px', desc: 'Footnotes, terms, and micro meta', previewClass: 'font-normal text-[11px] text-neutral-500' }
-];
+const typographyOptions = computed(() => [
+  { id: 'headline-1', label: pick('Headline 1', 'Judul Besar 1'), size: '32px', desc: pick('Big main title', 'Judul utama paling besar'), previewClass: 'font-medium' },
+  { id: 'heading-2', label: pick('Heading 2', 'Judul 2'), size: '22px', desc: pick('Section heading', 'Judul bagian'), previewClass: 'font-medium' },
+  { id: 'heading-3', label: pick('Heading 3', 'Judul 3'), size: '18px', desc: pick('Sub-section heading', 'Subjudul bagian'), previewClass: 'font-medium' },
+  { id: 'subtext-lead', label: pick('Lead Text', 'Teks Pengantar'), size: '16px', desc: pick('Intro text or bold subheading', 'Teks pengantar atau subjudul tegas'), previewClass: 'font-medium' },
+  { id: 'body-text', label: pick('Body Text', 'Teks Isi'), size: '12px', desc: pick('Regular readable paragraph', 'Paragraf biasa yang mudah dibaca'), previewClass: 'font-normal text-[12px]' },
+  { id: 'body-text-medium', label: pick('Body Medium', 'Teks Isi Tebal'), size: '12px', desc: pick('Slightly bold body copy', 'Teks isi dengan sedikit penekanan'), previewClass: 'font-medium text-[12px]' },
+  { id: 'caption', label: pick('Caption', 'Keterangan'), size: '11px', desc: pick('Short notes and instructions', 'Catatan singkat dan instruksi'), previewClass: 'font-normal text-[11px]' },
+  { id: 'legal-micro', label: pick('Fine Print', 'Catatan Kecil'), size: '11px', desc: pick('Footnotes, terms, and small details', 'Catatan kaki, syarat, dan detail kecil'), previewClass: 'font-normal text-[11px] text-neutral-500' }
+]);
 
 const targetWidget = computed(() => {
   if (editorStore.selectedWidget && editorStore.selectedWidget.type === 'TextBanner') {
@@ -315,8 +334,8 @@ const currentTypographyId = computed(() => {
 });
 
 const currentTypographyLabel = computed(() => {
-  const opt = typographyOptions.find(o => o.id === currentTypographyId.value);
-  return opt ? opt.label : 'Headline 1';
+  const opt = typographyOptions.value.find(o => o.id === currentTypographyId.value);
+  return opt ? opt.label : pick('Headline 1', 'Judul Besar 1');
 });
 
 const currentBodyTypographyId = computed(() => {
@@ -324,8 +343,8 @@ const currentBodyTypographyId = computed(() => {
 });
 
 const currentBodyTypographyLabel = computed(() => {
-  const opt = typographyOptions.find(o => o.id === currentBodyTypographyId.value);
-  return opt ? opt.label : 'Body Text';
+  const opt = typographyOptions.value.find(o => o.id === currentBodyTypographyId.value);
+  return opt ? opt.label : pick('Body Text', 'Teks Isi');
 });
 
 const currentAlignment = computed(() => {

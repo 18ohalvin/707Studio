@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { setActivePinia, createPinia } from 'pinia';
 import { useEditorStore } from '../stores/editorStore.ts';
+import { resolveTicketDesignConfig } from '../components/editor/ticket/ticketDesign.ts';
 
 function addPassPrerequisites(store: ReturnType<typeof useEditorStore>) {
   store.addWidget('FieldInput', undefined, { label: 'Full Name', placeholder: 'Your Name*' });
@@ -71,6 +72,41 @@ describe('Ticket page (PDF ticket design)', () => {
     expect(store.currentPage.widget_tree.length).toBe(before + 1);
     store.removeWidget(banner.id);
     expect(store.currentPage.widget_tree.some(w => w.id === banner.id)).toBe(false);
+  });
+
+  it('supports structured Light & Dark ticket themes, field switches, and removal', () => {
+    const store = useEditorStore();
+    store.addTicketPage();
+    expect(store.ticketPageIndex).toBeGreaterThanOrEqual(0);
+    expect(store.isTicketSidebarOpen).toBe(true);
+
+    // Defaults to crisp Light theme with QR & guest details on
+    const initial = resolveTicketDesignConfig(store.pages[store.ticketPageIndex]);
+    expect(initial.theme).toBe('light');
+    expect(initial.showQr).toBe(true);
+    expect(initial.showEmail).toBe(false);
+
+    // Switch to Dark mode, customize title, enable header banner & email
+    store.updateTicketDesign({
+      theme: 'dark',
+      title: 'VIP BACKSTAGE',
+      badgeLabel: 'VIP ONLY',
+      showHeaderBanner: true,
+      bannerUrl: '/uploads/vip-cover.jpg',
+      showEmail: true
+    });
+    const updated = resolveTicketDesignConfig(store.pages[store.ticketPageIndex]);
+    expect(updated.theme).toBe('dark');
+    expect(updated.title).toBe('VIP BACKSTAGE');
+    expect(updated.badgeLabel).toBe('VIP ONLY');
+    expect(updated.showHeaderBanner).toBe(true);
+    expect(updated.bannerUrl).toBe('/uploads/vip-cover.jpg');
+    expect(updated.showEmail).toBe(true);
+
+    // Removing the Ticket page closes the inspector cleanly
+    store.removeTicketPage();
+    expect(store.ticketPageIndex).toBe(-1);
+    expect(store.isTicketSidebarOpen).toBe(false);
   });
 });
 

@@ -33,13 +33,17 @@ export function getFunnelTargetPages(
 ): FunnelTargetPageOption[] {
   return pages
     .map((p, index) => ({ p, index }))
-    .filter(({ p }) => p.kind !== 'ticket')
-    .map(({ p, index }, stepIdx) => ({
-      id: p.id,
-      index,
-      label: `Page ${stepIdx + 1}: ${p.title || p.page_name || `Step ${stepIdx + 1}`}`,
-      isCurrent: Boolean(currentPageId && p.id === currentPageId)
-    }));
+    .filter(({ p }) => p.kind !== 'ticket' && p.kind !== 'email')
+    .map(({ p, index }, stepIdx) => {
+      const rawName = String(p.title || p.page_name || '').trim();
+      const cleanedName = rawName.replace(/^page\s+\d+\s*[:·-]\s*/i, '').trim() || `Step ${stepIdx + 1}`;
+      return {
+        id: p.id,
+        index,
+        label: `Page ${stepIdx + 1}: ${cleanedName}`,
+        isCurrent: Boolean(currentPageId && p.id === currentPageId)
+      };
+    });
 }
 
 /**
@@ -56,11 +60,11 @@ export function resolveTargetPageIndex(
 ): number {
   const target = String(targetPageId || '').trim();
   if (target && target !== 'next') {
-    const explicitIdx = pages.findIndex(p => p.id === target && p.kind !== 'ticket');
+    const explicitIdx = pages.findIndex(p => p.id === target && p.kind !== 'ticket' && p.kind !== 'email');
     if (explicitIdx >= 0) return explicitIdx;
   }
   const next = pages[currentIdx + 1];
-  if (next && next.kind !== 'ticket') {
+  if (next && next.kind !== 'ticket' && next.kind !== 'email') {
     return currentIdx + 1;
   }
   return -1;

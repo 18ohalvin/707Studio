@@ -20,28 +20,84 @@ export function canUseBrandSlug(claims: SessionClaims, targetSlug: string): bool
   return brands.includes(target);
 }
 
-export function canAccessProject(claims: SessionClaims, project: any): boolean {
-  if (!project) return false;
-  if (isSuperAdminClaims(claims)) return true;
+export type EffectiveProjectRole = 'owner' | 'editor' | 'viewer' | 'gate' | null;
+
+function parseCollaborators(project: any): Array<{ userId?: string; email?: string; role?: string }> {
+  let raw = project?.collaborators;
+  if (typeof raw === 'string') {
+    try { raw = JSON.parse(raw); } catch { raw = []; }
+  }
+  return Array.isArray(raw) ? raw : [];
+}
+
+/** Whether a user's assignedBrands array covers the given brand slug. */
+export function userHasBrandEligibility(assignedBrands: string[] | undefined, brandSlug: string): boolean {
+  const brands = (assignedBrands || []).map(normalizeBrand);
+  if (brands.includes('all')) return true;
+  const slug = normalizeBrand(brandSlug);
+  if (!slug) return false;
+  return brands.includes(slug);
+}
+
+/**
+ * Resolves this account's effective role on a campaign:
+ * - Superadmin -> 'owner'
+ * - Gate security -> 'gate' (only for their single assigned project)
+ * - Project creator -> 'owner'
+ * - Same-brand eligibility is strictly required for any collaborator (no cross-brand unless multi-brand eligible)
+ * - Invited collaborator -> their owner-assigned role ('editor' | 'viewer')
+ * - Projects with access_mode === 'invite_only' reject uninvited teammates (Studio 2.0 default)
+ * - Legacy projects without access_mode keep brand-level sharing for backwards compatibility
+ */
+export function getProjectRole(claims: SessionClaims, project: any): EffectiveProjectRole {
+  if (!project) return null;
+  if (isSuperAdminClaims(claims)) return 'owner';
 
   // Gate security sees the one campaign they were assigned, whoever owns it or whatever brand it is.
-  if (claims.role === 'gate') return Boolean(claims.project) && String(project.id) === claims.project;
+  if (claims.role === 'gate') {
+    return (Boolean(claims.project) && String(project.id) === claims.project) ? 'gate' : null;
+  }
 
   const ownerId = String(project.owner_id || '');
   const ownerEmail = String(project.owner_email || '').toLowerCase().trim();
   const email = claims.email.toLowerCase().trim();
 
-  if (ownerId && ownerId === claims.sub) return true;
-  if (ownerEmail && email && ownerEmail === email) return true;
+  if (ownerId && ownerId === claims.sub) return 'owner';
+  if (ownerEmail && email && ownerEmail === email) return 'owner';
 
-  // Everyone assigned to a brand shares its projects: an owner is who made
-  // it, not the only person who may see it. Exact match, so "atmos" never
-  // reaches a brand that merely contains the word.
-  const brands = claims.brands.map(normalizeBrand);
-  if (brands.includes('all')) return true;
-  const slug = normalizeBrand(project.brand_slug);
-  if (!slug) return false;
-  return brands.includes(slug);
+  // Hard brand boundary: cross-brand access is never allowed unless this account
+  // has been granted multi-brand eligibility by a Superadmin.
+  if (!userHasBrandEligibility(claims.brands, project.brand_slug)) return null;
+
+  // Check explicit owner-assigned collaborator entry first
+  const collaborators = parseCollaborators(project);
+  const match = collaborators.find((c) => {
+    const cId = String(c?.userId || '');
+    const cEmail = String(c?.email || '').toLowerCase().trim();
+    return (cId && cId === claims.sub) || (cEmail && email && cEmail === email);
+  });
+  if (match) {
+    return match.role === 'viewer' ? 'viewer' : 'editor';
+  }
+
+  // Invite-only mode (Studio 2.0 default): only owner, superadmin, and invited teammates may access.
+  if (project.access_mode === 'invite_only') return null;
+
+  // Legacy projects without access_mode keep same-brand team sharing.
+  return 'editor';
+}
+
+export function canAccessProject(claims: SessionClaims, project: any): boolean {
+  return getProjectRole(claims, project) !== null;
+}
+
+export function canEditProject(claims: SessionClaims, project: any): boolean {
+  const role = getProjectRole(claims, project);
+  return role === 'owner' || role === 'editor';
+}
+
+export function canManageCollaborators(claims: SessionClaims, project: any): boolean {
+  return getProjectRole(claims, project) === 'owner';
 }
 
 /**
@@ -81,7 +137,7 @@ async function loadAllProjects(strict = false): Promise<any[]> {
     try {
       // status / live_version are needed by callers that decide whether a
       // campaign is public (findProjectForPageId → canViewPublicPage).
-      const result = await pool.query('SELECT id, brand_slug, owner_id, owner_email, pages, status, live_version FROM pages');
+      const result = await pool.query('SELECT id, brand_slug, owner_id, owner_email, collaborators, access_mode, pages, status, live_version FROM pages');
       return result.rows;
     } catch (err: any) {
       console.error('[Access] Could not read projects:', err.message);
@@ -105,14 +161,18 @@ export async function findProject(id: string): Promise<any | null> {
 }
 
 /**
- * Page ids whose submissions this account may read or change.
+ * Page ids whose submissions this account may read (or modify when `write: true`).
  * null means unrestricted (superadmin).
  */
-export async function accessiblePageIds(claims: SessionClaims, opts: { strict?: boolean } = {}): Promise<Set<string> | null> {
+export async function accessiblePageIds(
+  claims: SessionClaims,
+  opts: { strict?: boolean; write?: boolean } = {}
+): Promise<Set<string> | null> {
   if (isSuperAdminClaims(claims)) return null;
   const ids = new Set<string>();
+  const check = opts.write ? canEditProject : canAccessProject;
   (await loadAllProjects(opts.strict))
-    .filter(p => canAccessProject(claims, p))
+    .filter(p => check(claims, p))
     .forEach(p => projectPageIds(p).forEach(id => ids.add(id)));
   return ids;
 }

@@ -1,340 +1,454 @@
 <template>
-  <div class="flex flex-col gap-4 w-full font-sans font-light tracking-normal" @keydown.esc="handleEscape">
-    <!-- Calm Tranquil Toolbar -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 w-full select-none">
-      <!-- Left: Minimalist Search & Quiet Segmented View Tabs -->
-      <div class="flex flex-col sm:flex-row sm:items-center gap-3 flex-1 min-w-0">
-        <!-- Minimalist Search -->
-        <div class="relative w-full sm:max-w-[300px]">
-          <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-neutral-400" />
-          <input
-            id="guest-search-input"
-            ref="searchRef"
-            v-model="search"
-            type="text"
-            placeholder="Search guest, pass ID, phone…"
-            class="w-full h-[36px] pl-9 pr-8 rounded-[8px] border text-[12.5px] font-sans font-light outline-none transition-all"
-            :class="isDark 
-              ? 'bg-white/5 hover:bg-white/10 focus:bg-[#1a1a1a] border-white/10 focus:border-white/30 text-white placeholder:text-neutral-500' 
-              : 'bg-neutral-100/80 hover:bg-neutral-100 focus:bg-white border-transparent focus:border-black/20 text-black placeholder:text-neutral-400'"
-          />
-          <kbd v-if="!search" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-mono text-neutral-400">⌘K</kbd>
-          <button v-else type="button" @click="search = ''" class="absolute right-2 top-1/2 -translate-y-1/2 size-5 rounded-full flex items-center justify-center cursor-pointer transition-colors" :class="isDark ? 'hover:bg-white/10 text-neutral-400 hover:text-white' : 'hover:bg-black/10 text-neutral-500'">
-            <X class="w-3 h-3" />
-          </button>
-        </div>
-
-        <!-- 3 Calm Segmented Tabs (No heavy boxes) -->
-        <div class="flex items-center gap-1 text-[12px] font-sans overflow-x-auto no-scrollbar py-0.5">
-          <button
-            v-for="t in primaryTabs"
-            :key="t.id"
-            type="button"
-            @click="setPrimaryView(t.id)"
-            class="px-3 py-1.5 rounded-[6px] transition-all cursor-pointer whitespace-nowrap font-medium text-[12px]"
-            :class="primaryView === t.id 
-              ? (isDark ? 'bg-white text-black shadow-2xs' : 'bg-black text-white shadow-2xs') 
-              : (isDark ? 'text-neutral-400 hover:text-white hover:bg-white/10' : 'text-neutral-500 hover:text-black hover:bg-black/[0.04]')"
-          >
-            {{ t.label }} <span class="tabular-nums text-[11px] ml-1" :class="primaryView === t.id ? (isDark ? 'text-black/70' : 'text-white/70') : 'text-neutral-400'">{{ t.count }}</span>
-          </button>
-        </div>
+  <div class="flex flex-col gap-5 pt-1 pb-20 w-full font-sans font-normal tracking-normal" @keydown.esc="handleEscape">
+    <!-- Single Frameless Header Row (Exact Parity with Rules & Notifications) -->
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+      <div class="min-w-0">
+        <h2
+          class="text-[20px] font-medium tracking-[-0.02em] leading-tight"
+          :class="isDark ? 'text-white' : 'text-[#111111]'"
+        >
+          {{ pick('Guest List', 'Daftar Tamu') }}
+        </h2>
+        <p class="text-[12px] mt-1 truncate" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">
+          {{ guestLedgerSummary }}
+        </p>
       </div>
 
-      <!-- Right: Action Buttons & Secondary Filter Menu -->
-      <div class="flex items-center gap-2 shrink-0">
-        <!-- Add Guest -->
-        <button
-          v-if="pageId"
-          id="guest-add-walkin"
-          type="button"
-          @click="openAddGuestModal"
-          class="h-[34px] px-3.5 rounded-[8px] border flex items-center gap-1.5 text-[12px] font-medium cursor-pointer transition-colors apple-press"
-          :class="isDark ? 'border-white/10 bg-[#141414] hover:bg-white/10 text-white' : 'border-black/15 bg-white hover:bg-neutral-50 text-neutral-700 hover:text-black'"
-          title="Manually register a walk-in guest or VIP"
-        >
-          <UserPlus class="w-3.5 h-3.5" :class="isDark ? 'text-white' : 'text-neutral-700'" />
-          <span>Add Guest</span>
-        </button>
-
-        <!-- Export CSV -->
-        <button
-          id="guest-export-csv"
-          type="button"
-          @click="exportCsv(selected.size ? selectedRows : sortedRows)"
-          class="h-[34px] px-3 rounded-[8px] border flex items-center gap-1.5 text-[12px] font-medium cursor-pointer transition-colors"
-          :class="isDark ? 'border-white/10 bg-[#141414] hover:bg-white/10 text-white' : 'border-black/15 bg-white hover:bg-neutral-50 text-neutral-700 hover:text-black'"
-          :title="selected.size ? 'Export selected guests' : 'Export filtered guests'"
-        >
-          <Download class="w-3.5 h-3.5" />
-          <span class="hidden sm:inline">Export</span>
-        </button>
-
-        <!-- Secondary Filters & Display Popover -->
+      <div class="flex items-center gap-2 shrink-0 flex-wrap">
+        <!-- Columns & Display Popover -->
         <div class="relative" ref="columnsMenuRef">
           <button
             type="button"
             @click="isColumnsOpen = !isColumnsOpen"
-            class="h-[34px] px-2.5 rounded-[8px] border flex items-center gap-1.5 text-[12px] font-medium cursor-pointer transition-colors"
+            class="editor-glass-btn h-[32px] px-3 rounded-full flex items-center gap-1.5 text-[12px] font-medium cursor-pointer apple-press"
             :class="[
-              hasSecondaryFilters ? 'border-moss-600 text-moss-800' : '',
-              isDark ? 'border-white/10 bg-[#141414] hover:bg-white/10 text-white' : 'border-black/15 bg-white hover:bg-neutral-50 text-neutral-700 hover:text-black'
+              isDark ? 'is-dark' : '',
+              hasSecondaryFilters ? (isDark ? '!border-[#0D72CB]/60 !text-[#4FA3EB]' : '!border-[#0D72CB]/40 !text-[#0D72CB]') : ''
             ]"
-            title="Display options & filters"
+            :title="pick('Display options & columns', 'Pengaturan tampilan & kolom')"
           >
             <SlidersHorizontal class="w-3.5 h-3.5" />
-            <span class="hidden md:inline">View</span>
+            <span>{{ pick('Columns', 'Kolom') }}</span>
           </button>
 
           <Transition name="hub-pop">
-            <div v-if="isColumnsOpen" class="absolute right-0 top-[calc(100%+6px)] z-40 w-[240px] rounded-[12px] border p-2 font-sans font-light tracking-normal" :class="isDark ? 'bg-[#141414] border-white/10 text-white shadow-[0px_20px_50px_rgba(0,0,0,0.6)]' : 'bg-white border-black/10 text-black shadow-[0px_20px_50px_rgba(0,0,0,0.16)]'">
-              <!-- Columns & Filters Popover -->
-              <div class="pb-2 mb-2 border-b flex items-center justify-between px-2" :class="isDark ? 'border-white/10' : 'border-black/5'">
-                <span class="text-[10px] uppercase tracking-[0.12em] text-neutral-400">Display & Columns</span>
+            <div
+              v-if="isColumnsOpen"
+              class="editor-glass-popover absolute right-0 top-[calc(100%+6px)] z-40 w-[248px] rounded-[18px] p-2 font-sans font-normal tracking-normal"
+              :class="isDark ? 'is-dark' : ''"
+            >
+              <div class="pb-2 mb-2 border-b-[0.5px] flex items-center justify-between px-2" :class="isDark ? 'border-white/10' : 'border-black/[0.06]'">
+                <span class="text-[10px] uppercase tracking-[0.08em] font-medium opacity-55">{{ pick('Display & Columns', 'Tampilan & Kolom') }}</span>
                 <button
                   type="button"
                   @click="resetColumnPrefs"
-                  class="text-[10.5px] font-medium underline underline-offset-2 cursor-pointer"
-                  :class="isDark ? 'text-neutral-400 hover:text-white' : 'text-neutral-500 hover:text-black'"
+                  class="text-[10.5px] font-medium cursor-pointer"
+                  :class="isDark ? 'text-[#4FA3EB] hover:text-white' : 'text-[#0D72CB] hover:text-black'"
                 >
-                  Reset
+                  {{ pick('Reset', 'Reset') }}
                 </button>
               </div>
 
-              <!-- Event Date Filter inside dropdown if multiple dates -->
-              <div v-if="availableDates.length > 1" class="pb-2 mb-2 border-b" :class="isDark ? 'border-white/10' : 'border-black/5'">
-                <p class="px-2 text-[10px] uppercase tracking-normal text-neutral-400 mb-1">Event Date</p>
-                <select 
+              <div v-if="availableDates.length > 1" class="pb-2 mb-2 border-b-[0.5px]" :class="isDark ? 'border-white/10' : 'border-black/[0.06]'">
+                <p class="px-2 text-[10px] uppercase tracking-[0.06em] opacity-55 mb-1">{{ pick('Event Date', 'Tanggal Acara') }}</p>
+                <select
                   v-model="dateFilter"
-                  class="w-full h-[30px] px-2 rounded-[6px] text-[11.5px] font-sans focus:outline-none cursor-pointer border-0"
-                  :class="isDark ? 'bg-white/10 text-white' : 'bg-black/[0.04] text-black'"
+                  class="w-full h-[30px] px-2 rounded-[7px] text-[11.5px] font-sans focus:outline-none cursor-pointer border-0"
+                  :class="isDark ? 'bg-white/10 text-white' : 'bg-[#F2F2F2] text-black'"
                 >
-                  <option value="all">All Dates ({{ props.rows.length }})</option>
+                  <option value="all">{{ pick('All Dates ({count})', 'Semua Tanggal ({count})', { count: props.rows.length }) }}</option>
                   <option v-for="d in availableDates" :key="d" :value="d">{{ d }}</option>
                 </select>
               </div>
 
-              <!-- Duplicates only toggle -->
-              <div v-if="duplicateCount > 0" class="pb-2 mb-2 border-b" :class="isDark ? 'border-white/10' : 'border-black/5'">
+              <div v-if="duplicateCount > 0" class="pb-2 mb-2 border-b-[0.5px]" :class="isDark ? 'border-white/10' : 'border-black/[0.06]'">
                 <label class="flex items-center justify-between px-2 py-1 text-[12px] cursor-pointer rounded-[6px]" :class="isDark ? 'hover:bg-white/10' : 'hover:bg-black/5'">
-                  <span>Duplicates only ({{ duplicateCount }})</span>
-                  <input type="checkbox" v-model="duplicatesOnly" class="accent-black rounded" />
+                  <span>{{ pick('Duplicates only ({count})', 'Hanya duplikat ({count})', { count: duplicateCount }) }}</span>
+                  <input type="checkbox" v-model="duplicatesOnly" class="accent-[#0D72CB] rounded" />
                 </label>
               </div>
 
               <div class="max-h-[260px] overflow-y-auto no-scrollbar">
-                <!-- Editor Form Fields -->
                 <template v-if="formToggleColumns.length">
-                  <p class="px-2 pt-0.5 pb-1 text-[10px] uppercase tracking-[0.12em] text-neutral-400">Form Fields</p>
+                  <p class="px-2 pt-0.5 pb-1 text-[10px] uppercase tracking-[0.08em] opacity-55">{{ pick('Form Fields ({count})', 'Kolom Formulir ({count})', { count: formToggleColumns.length }) }}</p>
                   <label
                     v-for="col in formToggleColumns"
                     :key="col.key"
-                    class="flex items-center justify-between gap-2 px-2 py-1.5 rounded-[6px] cursor-pointer text-[12px]"
-                    :class="isDark ? 'hover:bg-white/10 text-neutral-200' : 'hover:bg-black/5 text-neutral-700'"
+                    class="flex items-center justify-between gap-2 px-2 py-1.5 rounded-[7px] cursor-pointer text-[12px]"
+                    :class="isDark ? 'hover:bg-white/10 text-white/85' : 'hover:bg-black/5 text-neutral-700'"
                   >
                     <span class="flex items-center gap-2 min-w-0">
-                      <input type="checkbox" class="accent-black rounded shrink-0" :checked="!hiddenColumns.has(col.key)" @change="toggleColumn(col.key)" />
+                      <input type="checkbox" class="accent-[#0D72CB] rounded shrink-0" :checked="!hiddenColumns.has(col.key)" @change="toggleColumn(col.key)" />
                       <span class="truncate">{{ col.label }}</span>
                     </span>
-                    <span v-if="col.kind" class="text-[9.5px] uppercase tracking-wider px-1.5 py-0.5 rounded-[4px] shrink-0" :class="isDark ? 'bg-white/10 text-neutral-400' : 'bg-black/[0.05] text-neutral-500'">
-                      {{ col.kind }}
+                    <span v-if="col.kind" class="text-[9.5px] uppercase px-1.5 py-0.5 rounded-[4px] shrink-0" :class="isDark ? 'bg-white/10 text-white/55' : 'bg-black/[0.05] text-neutral-500'">
+                      {{ fieldKindLabel(col.kind) }}
                     </span>
                   </label>
                 </template>
 
-                <!-- System / Operational Columns -->
-                <p class="px-2 pt-2 pb-1 text-[10px] uppercase tracking-[0.12em] text-neutral-400">System</p>
+                <p class="px-2 pt-2 pb-1 text-[10px] uppercase tracking-[0.08em] opacity-55">{{ pick('Built-in', 'Bawaan') }}</p>
                 <label
                   v-for="col in systemToggleColumns"
                   :key="col.key"
-                  class="flex items-center gap-2 px-2 py-1.5 rounded-[6px] cursor-pointer text-[12px]"
-                  :class="isDark ? 'hover:bg-white/10 text-neutral-200' : 'hover:bg-black/5 text-neutral-700'"
+                  class="flex items-center gap-2 px-2 py-1.5 rounded-[7px] cursor-pointer text-[12px]"
+                  :class="isDark ? 'hover:bg-white/10 text-white/85' : 'hover:bg-black/5 text-neutral-700'"
                 >
-                  <input type="checkbox" class="accent-black rounded shrink-0" :checked="!hiddenColumns.has(col.key)" @change="toggleColumn(col.key)" />
+                  <input type="checkbox" class="accent-[#0D72CB] rounded shrink-0" :checked="!hiddenColumns.has(col.key)" @change="toggleColumn(col.key)" />
                   <span class="truncate">{{ col.label }}</span>
                 </label>
 
-                <!-- Archived / Legacy Columns -->
                 <template v-if="archivedToggleColumns.length">
-                  <p class="px-2 pt-2 pb-1 text-[10px] uppercase tracking-[0.12em] text-neutral-400">Archived Fields</p>
+                  <p class="px-2 pt-2 pb-1 text-[10px] uppercase tracking-[0.08em] opacity-55">{{ pick('Archived Fields', 'Kolom Arsip') }}</p>
                   <label
                     v-for="col in archivedToggleColumns"
                     :key="col.key"
-                    class="flex items-center gap-2 px-2 py-1.5 rounded-[6px] cursor-pointer text-[12px]"
-                    :class="isDark ? 'hover:bg-white/10 text-neutral-200' : 'hover:bg-black/5 text-neutral-700'"
+                    class="flex items-center gap-2 px-2 py-1.5 rounded-[7px] cursor-pointer text-[12px]"
+                    :class="isDark ? 'hover:bg-white/10 text-white/85' : 'hover:bg-black/5 text-neutral-700'"
                   >
-                    <input type="checkbox" class="accent-black rounded shrink-0" :checked="!hiddenColumns.has(col.key)" @change="toggleColumn(col.key)" />
+                    <input type="checkbox" class="accent-[#0D72CB] rounded shrink-0" :checked="!hiddenColumns.has(col.key)" @change="toggleColumn(col.key)" />
                     <span class="truncate">{{ col.label }}</span>
                   </label>
                 </template>
               </div>
 
-              <div class="h-px my-1.5" :class="isDark ? 'bg-white/10' : 'bg-black/5'" />
+              <div class="h-px my-1.5" :class="isDark ? 'bg-white/10' : 'bg-black/[0.06]'" />
               <div class="flex items-center justify-between px-2 py-1 text-[12px]">
-                <span>Compact mode</span>
+                <span>{{ pick('Compact rows', 'Tampilan ringkas') }}</span>
                 <button type="button" @click="compact = !compact" class="hub-switch" :class="compact ? 'is-on' : ''" role="switch"><span /></button>
               </div>
             </div>
           </Transition>
         </div>
-      </div>
-    </div>
 
-    <!-- Dynamic Form Facet Filters & Schema Sync Bar -->
-    <div
-      v-if="facetFilterFields.length || hasFileSchemaFields || formToggleColumns.length"
-      class="flex flex-wrap items-center gap-2 w-full select-none -mt-1"
-    >
-      <span
-        v-if="formToggleColumns.length"
-        class="inline-flex items-center gap-1.5 h-[28px] px-2.5 rounded-[7px] text-[11px] font-medium border"
-        :class="isDark ? 'border-white/10 bg-white/[0.04] text-neutral-300' : 'border-black/10 bg-neutral-100/80 text-neutral-600'"
-        title="Columns are automatically synced from your Editor form design"
-      >
-        <span class="size-1.5 rounded-full bg-moss-500" />
-        {{ formToggleColumns.length }} Form {{ formToggleColumns.length === 1 ? 'Field' : 'Fields' }} Synced
-      </span>
-
-      <div
-        v-for="f in facetFilterFields"
-        :key="f.key"
-        class="inline-flex items-center h-[28px] rounded-[7px] border px-2 text-[11.5px] transition-colors"
-        :class="[
-          fieldFilters[f.key]
-            ? (isDark ? 'border-white/40 bg-white/15 text-white' : 'border-black bg-black text-white')
-            : (isDark ? 'border-white/10 bg-[#141414] text-neutral-300' : 'border-black/10 bg-white text-neutral-700')
-        ]"
-      >
-        <span class="mr-1.5 opacity-65 text-[10.5px] uppercase tracking-wide truncate max-w-[110px]">{{ f.label }}:</span>
-        <select
-          :value="fieldFilters[f.key] || ''"
-          @change="setFieldFilter(f.key, ($event.target as HTMLSelectElement).value)"
-          class="bg-transparent text-[11.5px] font-medium outline-none cursor-pointer pr-1 max-w-[140px]"
-          :class="fieldFilters[f.key] ? (isDark ? 'text-white' : 'text-white') : (isDark ? 'text-white' : 'text-black')"
+        <!-- Export CSV -->
+        <button
+          id="guest-export-csv"
+          type="button"
+          @click="primaryView === 'invited' ? exportInvitedCsv() : exportCsv(selected.size ? selectedRows : sortedRows)"
+          class="editor-glass-btn h-[32px] px-3 rounded-full flex items-center gap-1.5 text-[12px] font-medium cursor-pointer apple-press"
+          :class="isDark ? 'is-dark' : ''"
+          :title="primaryView === 'invited' ? pick('Download invited list as CSV', 'Unduh daftar undangan (CSV)') : (selected.size ? pick('Download selected guests as CSV', 'Unduh tamu terpilih (CSV)') : pick('Download filtered guests as CSV', 'Unduh daftar tamu (CSV)'))"
         >
-          <option value="" class="text-black bg-white">All</option>
-          <option v-for="opt in fieldFilterOptions(f, rows)" :key="opt" :value="opt" class="text-black bg-white">
-            {{ opt }}
-          </option>
-        </select>
-      </div>
+          <Download class="w-3.5 h-3.5" />
+          <span>{{ pick('Export CSV', 'Unduh CSV') }}</span>
+        </button>
 
-      <div
-        v-if="hasFileSchemaFields"
-        class="inline-flex items-center h-[28px] rounded-[7px] border px-2 text-[11.5px] transition-colors"
-        :class="[
-          uploadFilter !== 'all'
-            ? (isDark ? 'border-white/40 bg-white/15 text-white' : 'border-black bg-black text-white')
-            : (isDark ? 'border-white/10 bg-[#141414] text-neutral-300' : 'border-black/10 bg-white text-neutral-700')
-        ]"
-      >
-        <span class="mr-1.5 opacity-65 text-[10.5px] uppercase tracking-wide">Uploads:</span>
-        <select
-          v-model="uploadFilter"
-          class="bg-transparent text-[11.5px] font-medium outline-none cursor-pointer pr-1"
-          :class="uploadFilter !== 'all' ? 'text-white' : (isDark ? 'text-white' : 'text-black')"
+        <!-- Primary CTA: Import Invited List (when on Invited List tab) or Add Guest -->
+        <button
+          v-if="pageId && !readOnly && primaryView === 'invited'"
+          type="button"
+          @click="isImportAllowlistOpen = true"
+          class="editor-primary-btn h-[32px] px-4 rounded-full flex items-center gap-1.5 text-[12px] font-medium cursor-pointer apple-press"
+          :class="isDark ? 'is-dark' : ''"
+          :title="pick('Import invited guests from Excel or CSV', 'Impor daftar undangan dari Excel atau CSV')"
         >
-          <option value="all" class="text-black bg-white">All ({{ rows.length }})</option>
-          <option value="has" class="text-black bg-white">With Files ({{ fileUploadedRowCount }})</option>
-          <option value="missing" class="text-black bg-white">Missing ({{ Math.max(0, rows.length - fileUploadedRowCount) }})</option>
-        </select>
+          <Upload class="w-3.5 h-3.5" />
+          <span>{{ pick('Import Excel / CSV', 'Impor Excel / CSV') }}</span>
+        </button>
+
+        <button
+          v-else-if="pageId && !readOnly"
+          id="guest-add-walkin"
+          type="button"
+          @click="openAddGuestModal"
+          class="editor-primary-btn h-[32px] px-4 rounded-full flex items-center gap-1.5 text-[12px] font-medium cursor-pointer apple-press"
+          :class="isDark ? 'is-dark' : ''"
+          :title="pick('Add a walk-in guest or VIP', 'Tambahkan tamu walk-in atau VIP')"
+        >
+          <UserPlus class="w-3.5 h-3.5" />
+          <span>{{ pick('Add Guest', 'Tambah Tamu') }}</span>
+        </button>
       </div>
     </div>
 
-    <!-- Result Meta Line -->
-    <div class="flex items-center justify-between text-[11.5px] text-neutral-400 select-none -mt-1 px-0.5">
-      <span class="tabular-nums">
-        Showing <b class="font-medium" :class="isDark ? 'text-white' : 'text-black'">{{ sortedRows.length }}</b> of {{ rows.length }} guests
-        <template v-if="hasActiveFilters"> · <button type="button" @click="clearFilters" class="underline underline-offset-2 cursor-pointer" :class="isDark ? 'text-neutral-400 hover:text-white' : 'text-neutral-500 hover:text-black'">Reset</button></template>
-      </span>
-      <span class="hidden md:inline">Click any guest row to view full pass details</span>
-    </div>
-
-    <!-- Smart Sticky Header: Appears on Scroll-Up, Disappears on Scroll-Down -->
+    <!-- Unified Studio v2.5 Guest Ledger Card (Clean Search + Status Filter Toolbar + Table) -->
     <div
-      class="fixed z-20 transition-all duration-200 ease-out"
-      :style="{
-        top: `${navBottom}px`,
-        left: `${tableContainerRect.left}px`,
-        width: `${tableContainerRect.width}px`
-      }"
-      :class="showStickyHeader ? 'opacity-100 translate-y-0 pointer-events-auto' : 'opacity-0 -translate-y-3 pointer-events-none'"
+      ref="tableContainerRef"
+      class="studio-glass-card w-full overflow-hidden"
+      :class="isDark ? 'is-dark text-white' : 'text-[#111111]'"
     >
-      <div class="w-full border rounded-[10px] backdrop-blur-md overflow-hidden pointer-events-auto" :class="isDark ? 'border-white/10 bg-[#141414]/95 text-white shadow-[0_4px_20px_rgba(0,0,0,0.5)]' : 'border-black/10 bg-white/95 text-black shadow-[0_4px_20px_rgba(0,0,0,0.08)]'">
-        <div ref="floatingScrollRef" class="overflow-x-auto w-full no-scrollbar" @scroll="onFloatingScroll">
-          <table class="w-full text-left border-collapse min-w-[760px]" :style="{ width: tableWidth ? `${tableWidth}px` : '100%' }">
-            <thead class="border-b" :class="isDark ? 'bg-[#181818]/90 border-white/10' : 'bg-neutral-50/90 border-black/[0.08]'">
-              <tr class="text-[10.5px] uppercase tracking-normal text-neutral-400 select-none">
-                <th class="w-[40px] pl-4 pr-1 py-2.5" :style="getColStyle(0)">
-                  <input
-                    type="checkbox"
-                    class="accent-black rounded cursor-pointer"
-                    :checked="allVisibleSelected"
-                    :indeterminate.prop="someVisibleSelected && !allVisibleSelected"
-                    @change="toggleSelectAll"
-                    aria-label="Select all"
-                  />
-                </th>
-                <th
-                  v-for="(col, idx) in visibleColumns"
-                  :key="col.key"
-                  class="px-3.5 py-2.5 font-normal whitespace-nowrap"
-                  :class="col.thClass"
-                  :style="getColStyle(idx + 1)"
-                >
-                  <button
-                    v-if="col.sortable"
-                    type="button"
-                    @click="toggleSort(col.key)"
-                    class="inline-flex items-center gap-1 uppercase tracking-normal cursor-pointer font-normal"
-                    :class="[
-                      sortKey === col.key ? (isDark ? 'text-white font-medium' : 'text-black font-medium') : (isDark ? 'text-neutral-400 hover:text-white' : 'text-neutral-500 hover:text-black')
-                    ]"
-                  >
-                    {{ col.label }}
-                    <ArrowUpDown v-if="sortKey !== col.key" class="w-3 h-3 opacity-30" />
-                    <ArrowUp v-else-if="sortDir === 'asc'" class="w-3 h-3" :class="isDark ? 'text-white' : 'text-black'" />
-                    <ArrowDown v-else class="w-3 h-3" :class="isDark ? 'text-white' : 'text-black'" />
-                  </button>
-                  <span v-else>{{ col.label }}</span>
-                </th>
-              </tr>
-            </thead>
-          </table>
+      <!-- Single Consolidated Filter Toolbar -->
+      <div
+        class="flex flex-wrap items-center justify-between gap-2.5 px-4 py-3 border-b-[0.5px] select-none"
+        :class="isDark ? 'border-white/[0.08]' : 'border-black/[0.07]'"
+      >
+        <!-- Left: Pill Search + Pill Segmented Status Filter + Compact Dynamic Facets -->
+        <div class="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+          <!-- Pill Search (Exact AllProjectsModal Token) -->
+          <div class="relative w-full sm:w-[248px]">
+            <Search class="absolute left-3.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 opacity-45 pointer-events-none" />
+            <input
+              id="guest-search-input"
+              ref="searchRef"
+              v-model="search"
+              type="text"
+              :placeholder="pick('Search name, email, WhatsApp, or pass ID…', 'Cari nama, email, atau nomor WA…')"
+              class="studio-search-pill w-full h-[34px] pl-9 pr-8 text-[12.5px] font-sans font-normal outline-none"
+              :class="isDark ? 'is-dark' : ''"
+            />
+            <button
+              v-if="search"
+              type="button"
+              @click="search = ''"
+              class="absolute right-2 top-1/2 -translate-y-1/2 size-5 rounded-full flex items-center justify-center cursor-pointer transition-colors"
+              :class="isDark ? 'hover:bg-white/10 text-white/50 hover:text-white' : 'hover:bg-black/10 text-neutral-500'"
+            >
+              <X class="w-3 h-3" />
+            </button>
+          </div>
+
+          <!-- Compact Apple Liquid Glass Pill Segmented Status Tabs -->
+          <div
+            class="studio-segmented-track overflow-x-auto no-scrollbar"
+            :class="isDark ? 'is-dark' : ''"
+          >
+            <button
+              v-for="t in primaryTabs"
+              :key="t.id"
+              type="button"
+              @click="setPrimaryView(t.id)"
+              class="studio-segmented-tab h-[28px] px-3 cursor-pointer whitespace-nowrap text-[11.5px] inline-flex items-center gap-1.5"
+              :class="[isDark ? 'is-dark' : '', primaryView === t.id ? 'is-active' : '']"
+            >
+              <span>{{ t.label }}</span>
+              <span
+                class="tabular-nums text-[10.5px]"
+                :class="primaryView === t.id ? (isDark ? 'text-white/75' : 'text-[#0D72CB]') : 'opacity-50'"
+              >
+                {{ t.count }}
+              </span>
+            </button>
+          </div>
+
+          <!-- Inline Dynamic Facet Dropdown Pills (Only when form choices or uploads exist) -->
+          <div
+            v-for="f in facetFilterFields"
+            :key="f.key"
+            class="editor-glass-btn inline-flex items-center h-[32px] rounded-full px-3 text-[11.5px]"
+            :class="[
+              isDark ? 'is-dark' : '',
+              fieldFilters[f.key] ? (isDark ? '!border-[#0D72CB]/60 !text-[#76B8F1]' : '!border-[#0D72CB]/40 !text-[#0D72CB]') : ''
+            ]"
+          >
+            <span class="mr-1.5 opacity-60 text-[10.5px] font-medium truncate max-w-[96px]">{{ f.label }}:</span>
+            <select
+              :value="fieldFilters[f.key] || ''"
+              @change="setFieldFilter(f.key, ($event.target as HTMLSelectElement).value)"
+              class="bg-transparent text-[11.5px] font-medium outline-none cursor-pointer pr-0.5 max-w-[120px]"
+            >
+              <option value="" class="text-black bg-white">{{ pick('All', 'Semua') }}</option>
+              <option v-for="opt in fieldFilterOptions(f, rows)" :key="opt" :value="opt" class="text-black bg-white">
+                {{ opt }}
+              </option>
+            </select>
+          </div>
+
+          <div
+            v-if="hasFileSchemaFields"
+            class="editor-glass-btn inline-flex items-center h-[32px] rounded-full px-3 text-[11.5px]"
+            :class="[
+              isDark ? 'is-dark' : '',
+              uploadFilter !== 'all' ? (isDark ? '!border-[#0D72CB]/60 !text-[#76B8F1]' : '!border-[#0D72CB]/40 !text-[#0D72CB]') : ''
+            ]"
+          >
+            <span class="mr-1.5 opacity-60 text-[10.5px] font-medium">{{ pick('Files:', 'File:') }}</span>
+            <select
+              v-model="uploadFilter"
+              class="bg-transparent text-[11.5px] font-medium outline-none cursor-pointer pr-0.5"
+            >
+              <option value="all" class="text-black bg-white">{{ pick('All', 'Semua') }}</option>
+              <option value="has" class="text-black bg-white">{{ pick('Uploaded ({count})', 'Sudah unggah ({count})', { count: fileUploadedRowCount }) }}</option>
+              <option value="missing" class="text-black bg-white">{{ pick('Missing ({count})', 'Belum unggah ({count})', { count: Math.max(0, rows.length - fileUploadedRowCount) }) }}</option>
+            </select>
+          </div>
+
+          <button
+            v-if="hasActiveFilters"
+            type="button"
+            @click="clearFilters"
+            class="h-[28px] px-2.5 rounded-full text-[11px] font-medium cursor-pointer transition-colors"
+            :class="isDark ? 'text-[#4FA3EB] hover:bg-white/[0.06]' : 'text-[#0D72CB] hover:bg-[#0D72CB]/[0.07]'"
+          >
+            {{ pick('Reset', 'Reset') }}
+          </button>
         </div>
       </div>
-    </div>
 
-    <!-- Table Container (Clean Editorial Ledger) -->
-    <div ref="tableContainerRef" class="w-full border rounded-[12px] overflow-hidden shadow-2xs" :class="isDark ? 'border-white/10 bg-[#141414] text-white' : 'border-black/[0.06] bg-white text-black'">
+      <!-- INVITED GUEST ALLOWLIST TABLE VIEW (When Invited List tab is selected) -->
+      <div v-if="primaryView === 'invited'" class="w-full overflow-x-auto">
+        <div
+          v-if="filteredAllowlist.length"
+          class="w-full"
+        >
+          <table class="w-full text-left border-collapse min-w-[680px]">
+            <thead class="border-b-[0.5px]" :class="isDark ? 'bg-white/[0.02] border-white/[0.08]' : 'bg-[#F8F8FA] border-black/[0.07]'">
+              <tr class="text-[10.5px] uppercase tracking-[0.05em] text-neutral-400 select-none">
+                <th class="px-4 py-2.5 font-medium">{{ pick('Invited Guest', 'Tamu Undangan') }}</th>
+                <th class="px-3.5 py-2.5 font-medium">WhatsApp</th>
+                <th class="px-3.5 py-2.5 font-medium">Email</th>
+                <th class="px-3.5 py-2.5 font-medium">{{ pick('Note / Tier', 'Catatan / Kategori') }}</th>
+                <th class="px-3.5 py-2.5 font-medium">Status</th>
+                <th v-if="!readOnly" class="px-4 py-2.5 font-medium text-right w-[64px]"></th>
+              </tr>
+            </thead>
+            <tbody class="divide-y-[0.5px] text-[12.5px]" :class="isDark ? 'divide-white/[0.06]' : 'divide-black/[0.05]'">
+              <tr
+                v-for="entry in filteredAllowlist"
+                :key="entry.id"
+                class="transition-colors"
+                :class="isDark ? 'hover:bg-white/[0.03]' : 'hover:bg-black/[0.015]'"
+              >
+                <td class="px-4 py-3 font-medium">{{ entry.full_name || '—' }}</td>
+                <td class="px-3.5 py-3 font-mono text-[12px] tabular-nums" :class="isDark ? 'text-white/75' : 'text-[#3a3a3c]'">
+                  {{ entry.phone || '—' }}
+                </td>
+                <td class="px-3.5 py-3" :class="isDark ? 'text-white/70' : 'text-[#525252]'">
+                  {{ entry.email || '—' }}
+                </td>
+                <td class="px-3.5 py-3" :class="isDark ? 'text-white/55' : 'text-[#6e6e73]'">
+                  {{ entry.note || '—' }}
+                </td>
+                <td class="px-3.5 py-3">
+                  <span
+                    class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium"
+                    :class="entry.claimed_at
+                      ? (isDark ? 'bg-[#0D72CB]/20 text-[#76B8F1]' : 'bg-[#0D72CB]/10 text-[#0D72CB]')
+                      : (isDark ? 'bg-white/[0.07] text-white/55' : 'bg-black/[0.05] text-[#6e6e73]')"
+                  >
+                    <span class="size-1.5 rounded-full" :class="entry.claimed_at ? 'bg-[#0D72CB]' : 'bg-neutral-400'" />
+                    <span>{{ entry.claimed_at ? pick('Registered', 'Sudah Daftar') : pick('Not registered', 'Belum Daftar') }}</span>
+                  </span>
+                </td>
+                <td v-if="!readOnly" class="px-4 py-3 text-right">
+                  <button
+                    type="button"
+                    @click="removeAllowlistRow(entry.id)"
+                    class="size-7 rounded-full inline-flex items-center justify-center opacity-45 hover:opacity-100 hover:text-rose-500 transition-all cursor-pointer"
+                    :title="pick('Remove from invited list', 'Hapus dari daftar undangan')"
+                  >
+                    <Trash2 class="w-3.5 h-3.5" />
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Invited List Empty State -->
+        <div v-else class="flex flex-col items-center justify-center py-16 px-6 text-center select-none">
+          <div
+            class="size-12 rounded-[14px] border-[0.5px] flex items-center justify-center mb-3.5"
+            :class="isDark ? 'bg-white/[0.05] border-white/[0.10] text-[#76B8F1]' : 'bg-[#0D72CB]/[0.08] border-[#0D72CB]/20 text-[#0D72CB]'"
+          >
+            <FileSpreadsheet class="w-5 h-5 stroke-[1.7]" />
+          </div>
+          <h3 class="font-medium text-[15px] mb-1" :class="isDark ? 'text-white' : 'text-[#111111]'">
+            {{ allowlistEntries.length ? pick('No matching invited guests', 'Tamu undangan tidak ditemukan') : pick('Build your Invited List', 'Buat Daftar Undangan') }}
+          </h3>
+          <p class="text-[12.5px] max-w-[400px] leading-[1.5] mb-4" :class="isDark ? 'text-white/50' : 'text-neutral-500'">
+            {{ allowlistEntries.length
+              ? pick('Try another search for name, WhatsApp number, or email.', 'Coba kata kunci lain seperti nama, nomor WhatsApp, atau email.')
+              : pick('Upload an Excel (.xlsx / .xls) or CSV file of invited guests. When Invited List access is turned on in Rules, only guests on this list can register.', 'Unggah file Excel (.xlsx / .xls) atau CSV berisi tamu undangan. Jika akses khusus Daftar Undangan aktif di Aturan, hanya tamu di daftar ini yang bisa mendaftar.') }}
+          </p>
+          <button
+            v-if="pageId && !readOnly && !allowlistEntries.length"
+            type="button"
+            @click="isImportAllowlistOpen = true"
+            class="editor-primary-btn h-[34px] px-4 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer apple-press"
+            :class="isDark ? 'is-dark' : ''"
+          >
+            <Upload class="w-3.5 h-3.5" />
+            <span>{{ pick('Upload Excel / CSV', 'Unggah Excel / CSV') }}</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Smart Sticky Header: Appears on Scroll-Up, Disappears on Scroll-Down -->
+      <template v-else>
+      <div
+        class="fixed z-20 transition-all duration-200 ease-out"
+        :style="{
+          top: `${navBottom}px`,
+          left: `${tableContainerRect.left}px`,
+          width: `${tableContainerRect.width}px`
+        }"
+        :class="showStickyHeader ? 'opacity-100 translate-y-0 pointer-events-auto' : 'opacity-0 -translate-y-3 pointer-events-none'"
+      >
+        <div class="w-full border-[0.5px] rounded-[12px] backdrop-blur-xl overflow-hidden pointer-events-auto" :class="isDark ? 'border-white/[0.12] bg-[#202023]/95 text-white shadow-[0_8px_28px_rgba(0,0,0,0.55)]' : 'border-black/[0.09] bg-white/95 text-[#111111] shadow-[0_8px_24px_rgba(0,0,0,0.08)]'">
+          <div ref="floatingScrollRef" class="overflow-x-auto w-full no-scrollbar" @scroll="onFloatingScroll">
+            <table class="w-full text-left border-collapse min-w-[760px]" :style="{ width: tableWidth ? `${tableWidth}px` : '100%' }">
+              <thead class="border-b-[0.5px]" :class="isDark ? 'bg-[#1c1c1f]/90 border-white/[0.08]' : 'bg-[#F8F8FA]/90 border-black/[0.07]'">
+                <tr class="text-[10.5px] uppercase tracking-[0.05em] text-neutral-400 select-none">
+                  <th class="w-[40px] pl-4 pr-1 py-2.5" :style="getColStyle(0)">
+                    <input
+                      type="checkbox"
+                      class="accent-[#0D72CB] rounded cursor-pointer"
+                      :checked="allVisibleSelected"
+                      :indeterminate.prop="someVisibleSelected && !allVisibleSelected"
+                      @change="toggleSelectAll"
+                      :aria-label="pick('Select all', 'Pilih semua')"
+                    />
+                  </th>
+                  <th
+                    v-for="(col, idx) in visibleColumns"
+                    :key="col.key"
+                    class="px-3.5 py-2.5 font-medium whitespace-nowrap"
+                    :class="col.thClass"
+                    :style="getColStyle(idx + 1)"
+                  >
+                    <button
+                      v-if="col.sortable"
+                      type="button"
+                      @click="toggleSort(col.key)"
+                      class="inline-flex items-center gap-1 uppercase tracking-[0.05em] cursor-pointer font-medium"
+                      :class="[
+                        sortKey === col.key ? (isDark ? 'text-white' : 'text-[#111111]') : (isDark ? 'text-white/45 hover:text-white' : 'text-neutral-500 hover:text-black')
+                      ]"
+                    >
+                      {{ col.label }}
+                      <ArrowUpDown v-if="sortKey !== col.key" class="w-3 h-3 opacity-35" />
+                      <ArrowUp v-else-if="sortDir === 'asc'" class="w-3 h-3 text-[#0D72CB]" />
+                      <ArrowDown v-else class="w-3 h-3 text-[#0D72CB]" />
+                    </button>
+                    <span v-else>{{ col.label }}</span>
+                  </th>
+                </tr>
+              </thead>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Integrated Ledger Table -->
       <div class="overflow-x-auto w-full" ref="tableScrollRef" @scroll="onMainTableScroll">
         <table class="w-full text-left border-collapse min-w-[760px]" ref="tableRef">
-          <thead class="border-b" :class="isDark ? 'bg-[#181818]/80 border-white/10' : 'bg-neutral-50/60 border-black/[0.06]'">
-            <tr class="text-[10.5px] uppercase tracking-normal text-neutral-400 select-none">
-              <th class="w-[40px] pl-4 pr-1 py-3">
+          <thead class="border-b-[0.5px]" :class="isDark ? 'bg-white/[0.025] border-white/[0.07]' : 'bg-[#FAFAFB] border-black/[0.06]'">
+            <tr class="text-[10.5px] uppercase tracking-[0.05em] select-none" :class="isDark ? 'text-white/45' : 'text-neutral-500'">
+              <th class="w-[40px] pl-4 pr-1 py-2.5">
                 <input
                   type="checkbox"
-                  class="accent-black rounded cursor-pointer"
+                  class="accent-[#0D72CB] rounded cursor-pointer"
                   :checked="allVisibleSelected"
                   :indeterminate.prop="someVisibleSelected && !allVisibleSelected"
                   @change="toggleSelectAll"
-                  aria-label="Select all"
+                  :aria-label="pick('Select all', 'Pilih semua')"
                 />
               </th>
-              <th v-for="col in visibleColumns" :key="col.key" class="px-3.5 py-3 font-normal whitespace-nowrap" :class="col.thClass">
+              <th v-for="col in visibleColumns" :key="col.key" class="px-3.5 py-2.5 font-medium whitespace-nowrap" :class="col.thClass">
                 <button
                   v-if="col.sortable"
                   type="button"
                   @click="toggleSort(col.key)"
-                  class="inline-flex items-center gap-1 uppercase tracking-normal cursor-pointer font-normal"
+                  class="inline-flex items-center gap-1 uppercase tracking-[0.05em] cursor-pointer font-medium"
                   :class="[
-                    sortKey === col.key ? (isDark ? 'text-white font-medium' : 'text-black font-medium') : (isDark ? 'text-neutral-400 hover:text-white' : 'text-neutral-500 hover:text-black')
+                    sortKey === col.key ? (isDark ? 'text-white' : 'text-[#111111]') : (isDark ? 'text-white/45 hover:text-white' : 'text-neutral-500 hover:text-black')
                   ]"
                 >
                   {{ col.label }}
-                  <ArrowUpDown v-if="sortKey !== col.key" class="w-3 h-3 opacity-30" />
-                  <ArrowUp v-else-if="sortDir === 'asc'" class="w-3 h-3" :class="isDark ? 'text-white' : 'text-black'" />
-                  <ArrowDown v-else class="w-3 h-3" :class="isDark ? 'text-white' : 'text-black'" />
+                  <ArrowUpDown v-if="sortKey !== col.key" class="w-3 h-3 opacity-35" />
+                  <ArrowUp v-else-if="sortDir === 'asc'" class="w-3 h-3 text-[#0D72CB]" />
+                  <ArrowDown v-else class="w-3 h-3 text-[#0D72CB]" />
                 </button>
                 <span v-else>{{ col.label }}</span>
               </th>
@@ -356,7 +470,7 @@
               @click="openDrawer(s.id)"
             >
               <td class="pl-4 pr-1" :class="rowPad" @click.stop="toggleRow(s.id, idx, $event)">
-                <input type="checkbox" class="accent-black rounded pointer-events-none" :checked="selected.has(s.id)" :aria-label="`Select ${guestName(s)}`" />
+                <input type="checkbox" class="accent-black rounded pointer-events-none" :checked="selected.has(s.id)" :aria-label="pick('Select {name}', 'Pilih {name}', { name: guestName(s) })" />
               </td>
 
               <template v-for="col in visibleColumns" :key="col.key">
@@ -368,8 +482,8 @@
                       <span
                         v-if="s.duplicate_of"
                         class="shrink-0 px-1.5 py-0.2 rounded-[4px] bg-bronze-50 border border-bronze-200 text-bronze-800 text-[9.5px] font-medium tracking-wide"
-                        title="Duplicate entry"
-                      >Duplicate</span>
+                        :title="pick('Duplicate registration', 'Pendaftaran duplikat')"
+                      >{{ pick('Duplicate', 'Duplikat') }}</span>
                     </div>
                     <span v-if="!compact" class="text-[11.5px] text-neutral-400 font-normal truncate max-w-[260px] mt-0.5">
                       {{ guestEmail(s) || (guestPhone(s) ? guestPhone(s) : '—') }}
@@ -408,7 +522,7 @@
 
                 <td v-else-if="col.key === 'party_size'" class="px-3.5 text-[12px] font-mono whitespace-nowrap" :class="rowPad">
                   <span v-if="(Number(s.party_size) || 1) > 1" class="px-1.5 py-0.5 rounded-[4px] text-[11px] font-medium" :class="isDark ? 'bg-white/10 text-neutral-300' : 'bg-black/5 text-neutral-700'">
-                    {{ s.party_size }} pax
+                    {{ pick('{count} pax', '{count} orang', { count: s.party_size || 1 }) }}
                   </span>
                   <span v-else class="text-neutral-400 text-[11px]">1</span>
                 </td>
@@ -422,7 +536,7 @@
                     :class="statusBadgeClass(s.status)"
                   >
                     <span class="size-1.5 rounded-full" :class="statusDotClass(s.status)" />
-                    {{ statusLabel(s.status) }}
+                    {{ localizedStatusLabel(s.status) }}
                   </button>
                 </td>
 
@@ -433,10 +547,10 @@
                     @click="toggleCheckIn(s)"
                     class="inline-flex items-center gap-1.5 text-[11.5px] px-2 py-0.5 rounded-[6px] cursor-pointer transition-colors"
                     :class="s.checked_in_at ? 'text-moss-400 hover:bg-moss-950/40' : (isDark ? 'text-neutral-400 hover:text-white hover:bg-white/10' : 'text-neutral-400 hover:text-black hover:bg-black/5')"
-                    :title="s.checked_in_at ? 'Undo check-in' : 'Mark as checked in'"
+                    :title="s.checked_in_at ? pick('Undo check-in', 'Batalkan check-in') : pick('Mark as checked in', 'Tandai sudah check-in')"
                   >
                     <span v-if="s.checked_in_at" class="size-1.5 rounded-full bg-moss-600" />
-                    <span class="tabular-nums font-mono">{{ s.checked_in_at ? formatTime(s.checked_in_at) : 'Check in' }}</span>
+                    <span class="tabular-nums font-mono">{{ s.checked_in_at ? formatTime(s.checked_in_at) : pick('Check in', 'Check-in') }}</span>
                   </button>
                 </td>
 
@@ -446,7 +560,7 @@
                   </span>
                   <span v-else-if="s.checked_in_at" class="inline-flex items-center gap-1 text-[10.5px] font-medium text-moss-700 bg-moss-50 border border-moss-200 px-2 py-0.5 rounded-full">
                     <span class="size-1 rounded-full bg-moss-600" />
-                    Inside
+                    {{ pick('Inside', 'Di dalam') }}
                   </span>
                   <span v-else class="text-neutral-400">—</span>
                 </td>
@@ -467,7 +581,7 @@
                         type="button"
                         @click="openDocPreview(getColDocuments(s, col), 0, `${guestName(s)} — ${col.label}`)"
                         class="inline-flex items-center gap-1.5 pl-1 pr-2 py-0.5 rounded-[6px] border text-[11px] font-medium cursor-pointer transition-colors max-w-[175px]"
-                        :class="isDark ? 'border-white/15 bg-white/10 hover:bg-white/20 text-white' : 'border-black/12 bg-neutral-100 hover:bg-black hover:text-white text-black'"
+                        :class="isDark ? 'border-white/15 bg-white/10 hover:bg-white/20 text-white' : 'border-black/[0.12] bg-neutral-100 hover:bg-black hover:text-white text-black'"
                       >
                         <img
                           v-if="isImageDocument(getColDocuments(s, col)[0])"
@@ -554,27 +668,84 @@
         <!-- Load more -->
         <div v-if="sortedRows.length > renderLimit" class="flex justify-center py-4 border-t" :class="isDark ? 'border-white/10' : 'border-[#efefef]'">
           <button type="button" @click="renderLimit += 150" class="px-4 py-1.5 rounded-[8px] border text-[12px] font-medium transition-colors cursor-pointer" :class="isDark ? 'border-white/15 text-white hover:bg-white hover:text-black' : 'border-black/15 text-black hover:bg-black hover:text-white'">
-            Show {{ Math.min(150, sortedRows.length - renderLimit) }} more
+            {{ pick('Show {count} more', 'Tampilkan {count} lagi', { count: Math.min(150, sortedRows.length - renderLimit) }) }}
           </button>
         </div>
 
-        <!-- Empty -->
-        <div v-if="!sortedRows.length" class="flex flex-col items-center justify-center py-16 text-center select-none">
-          <div class="size-12 rounded-full flex items-center justify-center mb-3" :class="isDark ? 'bg-white/10 text-neutral-300' : 'bg-black/5 text-neutral-400'">
-            <Users class="w-6 h-6 stroke-[1.5]" />
+        <!-- Actionable Studio 2.0 Empty State -->
+        <div v-if="!sortedRows.length" class="flex flex-col items-center justify-center py-16 px-6 text-center select-none">
+          <div
+            class="size-12 rounded-[14px] border-[0.5px] flex items-center justify-center mb-3.5"
+            :class="isDark ? 'bg-white/[0.05] border-white/[0.10] text-white/55' : 'bg-[#F5F5F7] border-black/[0.07] text-neutral-500'"
+          >
+            <Users class="w-5 h-5 stroke-[1.6]" />
           </div>
-          <h3 class="font-medium text-[15px] mb-1" :class="isDark ? 'text-white' : 'text-black'">{{ rows.length ? 'No guests match' : 'No guests yet' }}</h3>
-          <p class="text-[12px] max-w-[380px]" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">
+          <h3 class="font-medium text-[15px] mb-1" :class="isDark ? 'text-white' : 'text-[#111111]'">
+            {{ rows.length ? pick('No matching guests', 'Tamu tidak ditemukan') : pick('No guests yet', 'Belum ada tamu') }}
+          </h3>
+          <p class="text-[12.5px] max-w-[380px] leading-[1.5]" :class="isDark ? 'text-white/50' : 'text-neutral-500'">
             {{
               rows.length
-                ? 'Try a different search or clear the filters.'
+                ? pick('Try a different search or clear your active filters.', 'Coba kata kunci lain atau reset filter yang aktif.')
                 : (formToggleColumns.length
-                    ? `${formToggleColumns.length} form ${formToggleColumns.length === 1 ? 'column' : 'columns'} from your Editor design ${formToggleColumns.length === 1 ? 'is' : 'are'} synced above and ready for submissions.`
-                    : 'Entries appear here the moment someone submits your published campaign.')
+                    ? pick(
+                        '{count} form {unit} from your form design {verb} ready for incoming guests.',
+                        '{count} kolom dari desain formulir sudah siap menerima data tamu.',
+                        {
+                          count: formToggleColumns.length,
+                          unit: formToggleColumns.length === 1 ? 'field' : 'fields',
+                          verb: formToggleColumns.length === 1 ? 'is' : 'are'
+                        }
+                      )
+                    : pick(
+                        'Guests will show up here as soon as someone registers on your published page.',
+                        'Daftar tamu akan langsung muncul di sini begitu ada yang mendaftar di halaman acaramu.'
+                      ))
             }}
           </p>
+          <div class="mt-4 flex items-center gap-2">
+            <button
+              v-if="rows.length && hasActiveFilters"
+              type="button"
+              @click="clearFilters"
+              class="h-[34px] px-4 rounded-full text-[12px] font-medium cursor-pointer transition-all apple-press"
+              :class="isDark ? 'bg-white text-[#111111] hover:bg-white/90' : 'bg-[#111111] text-white hover:bg-black/85'"
+            >
+              {{ pick('Reset Filters', 'Reset Filter') }}
+            </button>
+            <button
+              v-else-if="pageId && !readOnly"
+              type="button"
+              @click="openAddGuestModal"
+              class="editor-glass-btn h-[36px] px-5 rounded-full text-[12.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer apple-press"
+              :class="isDark ? 'is-dark' : ''"
+            >
+              <UserPlus class="w-3.5 h-3.5 text-[#0D72CB]" />
+              <span>{{ pick('Add First Guest', 'Tambah Tamu Pertama') }}</span>
+            </button>
+          </div>
         </div>
       </div>
+
+      <!-- Subtle Ledger Footer Meta Bar -->
+      <div
+        v-if="rows.length > 0"
+        class="px-4 py-2.5 border-t-[0.5px] flex items-center justify-between text-[11px] select-none"
+        :class="isDark ? 'border-white/[0.07] text-white/45 bg-white/[0.015]' : 'border-black/[0.06] text-neutral-500 bg-[#FAFAFB]'"
+      >
+        <span class="tabular-nums">
+          <template v-if="isId">
+            Menampilkan <strong class="font-medium" :class="isDark ? 'text-white/85' : 'text-[#111111]'">{{ sortedRows.length }}</strong> dari {{ rows.length }} tamu
+            <template v-if="formToggleColumns.length"> · {{ formToggleColumns.length }} kolom formulir tersinkron</template>
+          </template>
+          <template v-else>
+            Showing <strong class="font-medium" :class="isDark ? 'text-white/85' : 'text-[#111111]'">{{ sortedRows.length }}</strong> of {{ rows.length }} {{ rows.length === 1 ? 'guest' : 'guests' }}
+            <template v-if="formToggleColumns.length"> · {{ formToggleColumns.length }} form {{ formToggleColumns.length === 1 ? 'field' : 'fields' }} synced</template>
+          </template>
+        </span>
+        <span class="hidden sm:inline">{{ pick('Click any guest to view pass & check-in', 'Klik nama tamu untuk lihat tiket & check-in') }}</span>
+      </div>
+      </template>
     </div>
 
     <!-- Floating inline status menu -->
@@ -583,12 +754,12 @@
         <div
           v-if="statusMenu"
           ref="statusMenuRef"
-          class="fixed z-[80] w-[190px] border rounded-[12px] p-1.5 font-sans font-light tracking-normal"
-          :class="isDark ? 'bg-[#1a1a1a] border-white/10 text-white shadow-[0px_20px_50px_rgba(0,0,0,0.6)]' : 'bg-white border-black/10 text-black shadow-[0px_20px_50px_rgba(0,0,0,0.18)]'"
+          class="editor-glass-popover fixed z-[80] w-[190px] rounded-[16px] p-1.5 font-sans font-normal tracking-normal"
+          :class="isDark ? 'is-dark' : ''"
           :style="{ top: `${statusMenu.y}px`, left: `${statusMenu.x}px` }"
         >
           <button
-            v-for="o in STATUS_OPTIONS"
+            v-for="o in localizedStatusOptions"
             :key="o.value"
             type="button"
             @click="applyStatus([statusMenu.id], o.value)"
@@ -609,19 +780,23 @@
         <div class="pointer-events-auto flex flex-col gap-1.5 px-4 py-3 rounded-[14px] bg-[#0c0d0e]/[0.92] backdrop-blur-2xl border border-white/10 text-white shadow-[0_24px_60px_rgba(0,0,0,0.35)] w-full max-w-[420px]">
           <div class="flex items-center justify-between gap-3">
             <span class="text-[12px] font-medium tabular-nums">
-              {{ ticketSender.progress.value.finished ? 'Tickets finished' : 'Sending tickets' }} · {{ ticketSender.progress.value.done }} / {{ ticketSender.progress.value.total }}
+              {{ ticketSender.progress.value.finished ? pick('Passes sent', 'Pengiriman tiket selesai') : pick('Sending passes', 'Mengirim tiket') }} · {{ ticketSender.progress.value.done }} / {{ ticketSender.progress.value.total }}
             </span>
-            <button v-if="!ticketSender.progress.value.finished" type="button" @click="ticketSender.cancel()" class="px-2.5 h-[26px] rounded-[8px] text-[11.5px] hover:bg-white/10 cursor-pointer">Stop</button>
-            <button v-else type="button" @click="ticketSender.dismiss()" class="px-2.5 h-[26px] rounded-[8px] text-[11.5px] hover:bg-white/10 cursor-pointer">Close</button>
+            <button v-if="!ticketSender.progress.value.finished" type="button" @click="ticketSender.cancel()" class="px-2.5 h-[26px] rounded-[8px] text-[11.5px] hover:bg-white/10 cursor-pointer">{{ pick('Stop', 'Hentikan') }}</button>
+            <button v-else type="button" @click="ticketSender.dismiss()" class="px-2.5 h-[26px] rounded-[8px] text-[11.5px] hover:bg-white/10 cursor-pointer">{{ pick('Close', 'Tutup') }}</button>
           </div>
           <div class="h-1 rounded-full bg-white/15 overflow-hidden">
             <div class="h-full bg-white transition-all" :style="{ width: `${ticketSender.progress.value.total ? (ticketSender.progress.value.done / ticketSender.progress.value.total) * 100 : 0}%` }" />
           </div>
           <p class="text-[11px] text-white/70 tabular-nums">
-            {{ ticketSender.progress.value.sent }} sent · {{ ticketSender.progress.value.skipped }} skipped · {{ ticketSender.progress.value.failed }} failed
+            {{ pick('{sent} sent · {skipped} skipped · {failed} failed', '{sent} terkirim · {skipped} dilewati · {failed} gagal', {
+              sent: ticketSender.progress.value.sent,
+              skipped: ticketSender.progress.value.skipped,
+              failed: ticketSender.progress.value.failed
+            }) }}
             <span v-if="ticketSender.progress.value.current"> · {{ ticketSender.progress.value.current }}</span>
           </p>
-          <p v-if="!ticketSender.progress.value.finished" class="text-[11px] text-white/60">Keep this tab open until it finishes.</p>
+          <p v-if="!ticketSender.progress.value.finished" class="text-[11px] text-white/60">{{ pick('Keep this tab open until it finishes.', 'Biarkan tab ini tetap terbuka sampai selesai.') }}</p>
           <p v-if="ticketSender.progress.value.stopReason" class="text-[11px] text-bronze-300">{{ ticketSender.progress.value.stopReason }}</p>
         </div>
       </div>
@@ -632,10 +807,10 @@
       <Transition name="hub-bar">
         <div v-if="selected.size" class="fixed bottom-[24px] inset-x-0 z-[70] flex justify-center pointer-events-none px-3 sm:px-4 font-sans font-light tracking-normal">
           <div class="pointer-events-auto flex items-center gap-1 pl-3.5 sm:pl-4 pr-1.5 py-1.5 rounded-[14px] bg-[#0c0d0e]/[0.94] backdrop-blur-2xl border border-white/10 text-white shadow-[0_24px_60px_rgba(0,0,0,0.4)] max-w-[calc(100vw-24px)] sm:max-w-[calc(100vw-32px)] overflow-x-auto no-scrollbar scroll-smooth">
-            <span class="text-[12px] font-medium whitespace-nowrap tabular-nums pr-1.5 sm:pr-2 shrink-0">{{ selected.size }} <span class="hidden xs:inline">selected</span></span>
+            <span class="text-[12px] font-medium whitespace-nowrap tabular-nums pr-1.5 sm:pr-2 shrink-0">{{ selected.size }} <span class="hidden xs:inline">{{ pick('selected', 'dipilih') }}</span></span>
             <div class="w-px h-5 bg-white/15 mx-0.5 sm:mx-1 shrink-0" />
             <button
-              v-for="o in STATUS_OPTIONS"
+              v-for="o in localizedStatusOptions"
               :key="o.value"
               type="button"
               @click="applyStatus([...selected], o.value)"
@@ -644,19 +819,19 @@
               {{ o.label }}
             </button>
             <div class="w-px h-5 bg-white/15 mx-0.5 sm:mx-1 shrink-0" />
-            <button type="button" @click="sendTickets(selectedRows)" :disabled="!!ticketSender.progress.value && !ticketSender.progress.value.finished" class="px-2 sm:px-2.5 h-[30px] rounded-[8px] text-[11px] sm:text-[11.5px] hover:bg-white/10 cursor-pointer flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-40 disabled:cursor-not-allowed font-light" title="Email each selected guest their e-ticket PDF">
-              <Mail class="w-3.5 h-3.5" /> <span class="hidden sm:inline">Send ticket</span><span class="sm:hidden">Send</span>
+            <button type="button" @click="sendTickets(selectedRows)" :disabled="!!ticketSender.progress.value && !ticketSender.progress.value.finished" class="px-2 sm:px-2.5 h-[30px] rounded-[8px] text-[11px] sm:text-[11.5px] hover:bg-white/10 cursor-pointer flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-40 disabled:cursor-not-allowed font-light" :title="pick('Email each selected guest their QR pass PDF', 'Kirim tiket PDF ke email setiap tamu terpilih')">
+              <Mail class="w-3.5 h-3.5" /> <span class="hidden sm:inline">{{ pick('Send pass', 'Kirim tiket') }}</span><span class="sm:hidden">{{ pick('Send', 'Kirim') }}</span>
             </button>
-            <button type="button" @click="sendTickets(selectedRows, true)" :disabled="!!ticketSender.progress.value && !ticketSender.progress.value.finished" class="px-2 sm:px-2.5 h-[30px] rounded-[8px] text-[11px] sm:text-[11.5px] hover:bg-white/10 cursor-pointer flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-40 disabled:cursor-not-allowed font-light" title="Send the ticket again, also to guests who already received it">
-              <RotateCw class="w-3.5 h-3.5" /> <span class="hidden sm:inline">Resend ticket</span><span class="sm:hidden">Resend</span>
+            <button type="button" @click="sendTickets(selectedRows, true)" :disabled="!!ticketSender.progress.value && !ticketSender.progress.value.finished" class="px-2 sm:px-2.5 h-[30px] rounded-[8px] text-[11px] sm:text-[11.5px] hover:bg-white/10 cursor-pointer flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-40 disabled:cursor-not-allowed font-light" :title="pick('Send the pass again, including guests who already received it', 'Kirim ulang tiket, termasuk ke tamu yang sudah menerimanya')">
+              <RotateCw class="w-3.5 h-3.5" /> <span class="hidden sm:inline">{{ pick('Resend pass', 'Kirim ulang') }}</span><span class="sm:hidden">{{ pick('Resend', 'Ulang') }}</span>
             </button>
             <button type="button" @click="exportCsv(selectedRows)" class="px-2 sm:px-2.5 h-[30px] rounded-[8px] text-[11px] sm:text-[11.5px] hover:bg-white/10 cursor-pointer flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 font-light">
-              <Download class="w-3.5 h-3.5" /> <span class="hidden xs:inline">Export</span>
+              <Download class="w-3.5 h-3.5" /> <span class="hidden xs:inline">{{ pick('Export CSV', 'Unduh CSV') }}</span>
             </button>
             <button type="button" @click="deleteRows([...selected])" class="px-2 sm:px-2.5 h-[30px] rounded-[8px] text-[11px] sm:text-[11.5px] text-oxblood-200 hover:bg-oxblood-600/20 hover:text-oxblood-200 cursor-pointer flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 font-light">
-              <Trash2 class="w-3.5 h-3.5" /> <span>Delete</span>
+              <Trash2 class="w-3.5 h-3.5" /> <span>{{ pick('Delete', 'Hapus') }}</span>
             </button>
-            <button type="button" @click="selected = new Set()" class="size-[30px] rounded-[8px] hover:bg-white/10 flex items-center justify-center cursor-pointer shrink-0 ml-1" title="Clear selection (Esc)">
+            <button type="button" @click="selected = new Set()" class="size-[30px] rounded-[8px] hover:bg-white/10 flex items-center justify-center cursor-pointer shrink-0 ml-1" :title="pick('Clear selection (Esc)', 'Batalkan pilihan (Esc)')">
               <X class="w-4 h-4" />
             </button>
           </div>
@@ -667,28 +842,28 @@
     <!-- Guest detail drawer -->
     <Teleport to="body">
       <Transition name="hub-fade">
-        <div v-if="drawerRow" class="fixed inset-0 z-[75] backdrop-blur-[2px]" :class="isDark ? 'bg-black/75' : 'bg-white/40'" @click="drawerId = null" />
+        <div v-if="drawerRow" class="fixed inset-0 z-[75] studio-glass-scrim" @click="drawerId = null" />
       </Transition>
       <Transition name="hub-drawer">
         <aside
           v-if="drawerRow"
-          class="fixed top-0 right-0 bottom-0 z-[76] w-full sm:w-[440px] border-l flex flex-col font-sans font-light tracking-normal"
-          :class="isDark ? 'bg-[#141414] border-white/10 text-white shadow-[-24px_0_60px_rgba(0,0,0,0.6)]' : 'apple-frost-strong border-black/10 text-black shadow-[-24px_0_60px_rgba(0,0,0,0.12)]'"
+          class="editor-glass-popover fixed top-0 sm:top-[12px] right-0 sm:right-[12px] bottom-0 sm:bottom-[12px] z-[76] w-full sm:w-[430px] sm:rounded-[24px] flex flex-col font-sans font-normal tracking-normal overflow-hidden"
+          :class="isDark ? 'is-dark' : ''"
           role="dialog"
-          aria-label="Guest details"
+          :aria-label="pick('Guest details', 'Detail tamu')"
         >
-          <div class="flex items-center justify-between px-5 h-[56px] border-b shrink-0" :class="isDark ? 'border-white/10' : 'border-black/5'">
+          <div class="flex items-center justify-between px-5 h-[54px] border-b-[0.5px] shrink-0" :class="isDark ? 'border-white/[0.09]' : 'border-black/[0.07]'">
             <div class="flex items-center gap-1">
-              <button type="button" @click="stepDrawer(-1)" class="size-8 rounded-[8px] flex items-center justify-center cursor-pointer disabled:opacity-30 transition-colors" :class="isDark ? 'hover:bg-white/10 text-white' : 'hover:bg-black/5 text-black'" :disabled="drawerIndex <= 0" title="Previous guest">
+              <button type="button" @click="stepDrawer(-1)" class="size-7 rounded-full flex items-center justify-center cursor-pointer disabled:opacity-30 transition-colors" :class="isDark ? 'hover:bg-white/10 text-white' : 'hover:bg-black/5 text-black'" :disabled="drawerIndex <= 0" :title="pick('Previous guest', 'Tamu sebelumnya')">
                 <ChevronUp class="w-4 h-4" />
               </button>
-              <button type="button" @click="stepDrawer(1)" class="size-8 rounded-[8px] flex items-center justify-center cursor-pointer disabled:opacity-30 transition-colors" :class="isDark ? 'hover:bg-white/10 text-white' : 'hover:bg-black/5 text-black'" :disabled="drawerIndex >= sortedRows.length - 1" title="Next guest">
+              <button type="button" @click="stepDrawer(1)" class="size-7 rounded-full flex items-center justify-center cursor-pointer disabled:opacity-30 transition-colors" :class="isDark ? 'hover:bg-white/10 text-white' : 'hover:bg-black/5 text-black'" :disabled="drawerIndex >= sortedRows.length - 1" :title="pick('Next guest', 'Tamu berikutnya')">
                 <ChevronDown class="w-4 h-4" />
               </button>
               <span class="text-[11px] text-neutral-400 ml-1 tabular-nums">{{ drawerIndex + 1 }} / {{ sortedRows.length }}</span>
             </div>
-            <button type="button" @click="drawerId = null" class="size-[32px] rounded-full flex items-center justify-center cursor-pointer transition-colors" :class="isDark ? 'bg-white/10 hover:bg-white/20 text-white' : 'bg-black/5 hover:bg-black/10 text-black'" title="Close">
-              <X class="w-4 h-4" />
+            <button type="button" @click="drawerId = null" class="editor-drawer-close apple-press" :class="isDark ? 'is-dark' : ''" :title="pick('Close', 'Tutup')">
+              <X class="w-3.5 h-3.5 stroke-[2]" />
             </button>
           </div>
 
@@ -701,9 +876,9 @@
               <div class="min-w-0">
                 <h3 class="text-[19px] leading-[24px] font-medium truncate" :class="isDark ? 'text-white' : 'text-black'">{{ guestName(drawerRow) }}</h3>
                 <p v-if="drawerRow.duplicate_of" class="text-[11px] text-bronze-800 bg-bronze-50 border border-bronze-200 rounded-[6px] px-2 py-1 mt-1 w-fit">
-                  Registered more than once — this is an extra entry. Its pass still works at the door.
+                  {{ pick('Registered more than once — this is an extra entry, and the pass still works at the door.', 'Tamu ini mendaftar lebih dari sekali — ini pendaftaran tambahan, dan tiketnya tetap bisa dipakai di pintu masuk.') }}
                 </p>
-                <p class="text-[12px] truncate" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ guestEmail(drawerRow) || 'No email provided' }}</p>
+                <p class="text-[12px] truncate" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ guestEmail(drawerRow) || pick('No email provided', 'Email tidak diisi') }}</p>
               </div>
             </div>
 
@@ -711,13 +886,13 @@
             <div class="w-full shrink-0 min-h-[168px] rounded-[14px] bg-[#0c0d0e] text-white p-4 relative overflow-hidden flex flex-col justify-between gap-3 shadow-[0_4px_20px_rgba(0,0,0,0.12)] border border-white/10">
               <div class="absolute inset-0 opacity-[0.07] hub-grid pointer-events-none" />
               <div class="flex items-center justify-between gap-3 relative z-10">
-                <p class="text-[10px] uppercase tracking-normal text-white/50 font-medium">Access ID</p>
+                <p class="text-[10px] uppercase tracking-normal text-white/50 font-medium">{{ pick('Pass ID', 'ID Tiket') }}</p>
                 <button
                   type="button"
                   @click="copy(accessId(drawerRow))"
                   class="h-[26px] px-2.5 rounded-[7px] bg-white/10 hover:bg-white/20 active:bg-white/25 text-[11px] flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
                 >
-                  <Copy class="w-3.5 h-3.5" /> Copy
+                  <Copy class="w-3.5 h-3.5" /> {{ pick('Copy', 'Salin') }}
                 </button>
               </div>
               <!-- The ID sits in the middle of the space between the header and the status lines -->
@@ -727,21 +902,27 @@
               <div class="relative z-10 border-t border-white/10 pt-3 flex flex-col gap-2">
                 <div class="flex items-center gap-2 text-[11px]" :class="drawerRow.checked_in_at ? 'text-moss-300' : 'text-white/50'">
                   <span class="size-1.5 rounded-full shrink-0" :class="drawerRow.checked_in_at ? 'bg-moss-300' : 'bg-white/30'" />
-                  <span class="truncate">{{ drawerRow.checked_in_at ? `Checked in ${formatDateTime(drawerRow.checked_in_at)}${drawerRow.checked_in_by ? ` · by ${drawerRow.checked_in_by}` : ''}` : 'Not checked in yet' }}</span>
+                  <span class="truncate">{{
+                    drawerRow.checked_in_at
+                      ? (drawerRow.checked_in_by
+                          ? pick('Checked in {time} · by {by}', 'Check-in {time} · oleh {by}', { time: formatDateTime(drawerRow.checked_in_at), by: drawerRow.checked_in_by })
+                          : pick('Checked in {time}', 'Check-in {time}', { time: formatDateTime(drawerRow.checked_in_at) }))
+                      : pick('Not checked in yet', 'Belum check-in')
+                  }}</span>
                 </div>
                 <div v-if="drawerRow.checked_out_at" class="flex items-center gap-2 text-[11px] text-white/70">
                   <span class="size-1.5 rounded-full shrink-0 bg-neutral-400" />
-                  <span class="truncate">Checked out {{ formatDateTime(drawerRow.checked_out_at) }}</span>
+                  <span class="truncate">{{ pick('Checked out {time}', 'Check-out {time}', { time: formatDateTime(drawerRow.checked_out_at) }) }}</span>
                 </div>
                 <div class="flex items-center justify-between gap-2 text-[11px] text-white/50">
-                  <span class="truncate">{{ drawerRow.ticket_emailed_at ? `Ticket emailed ${formatDateTime(drawerRow.ticket_emailed_at)}` : 'Ticket not emailed yet' }}</span>
+                  <span class="truncate">{{ drawerRow.ticket_emailed_at ? pick('Pass emailed {time}', 'Tiket terkirim {time}', { time: formatDateTime(drawerRow.ticket_emailed_at) }) : pick('Pass not sent yet', 'Tiket belum dikirim') }}</span>
                   <button
                     type="button"
                     @click="sendTickets([drawerRow], true)"
                     :disabled="!!ticketSender.progress.value && !ticketSender.progress.value.finished"
                     class="h-[26px] px-2.5 rounded-[7px] bg-white/10 hover:bg-white/20 active:bg-white/25 text-white text-[11px] flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                   >
-                    <Mail class="w-3 h-3" /> {{ drawerRow.ticket_emailed_at ? 'Resend ticket' : 'Send ticket' }}
+                    <Mail class="w-3 h-3" /> {{ drawerRow.ticket_emailed_at ? pick('Resend pass', 'Kirim ulang') : pick('Send pass', 'Kirim tiket') }}
                   </button>
                 </div>
               </div>
@@ -749,10 +930,10 @@
 
             <!-- Status -->
             <div class="flex flex-col gap-2">
-              <p class="text-[10.5px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">Status</p>
+              <p class="text-[10.5px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Status', 'Status') }}</p>
               <div class="grid grid-cols-3 gap-1 p-1 rounded-[10px] border" :class="isDark ? 'bg-white/5 border-white/10' : 'bg-black/[0.04] border-black/5'">
                 <button
-                  v-for="o in STATUS_OPTIONS"
+                  v-for="o in localizedStatusOptions"
                   :key="o.value"
                   type="button"
                   @click="applyStatus([drawerRow.id], o.value)"
@@ -766,8 +947,8 @@
 
             <!-- Answers -->
             <div class="flex flex-col gap-2">
-              <p class="text-[10.5px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">Form answers</p>
-              <div class="rounded-[12px] border divide-y" :class="isDark ? 'border-white/10 bg-white/[0.04] divide-white/10 text-neutral-300' : 'border-black/8 bg-white divide-black/5 text-black'">
+              <p class="text-[10.5px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Form answers', 'Jawaban formulir') }}</p>
+              <div class="rounded-[12px] border divide-y" :class="isDark ? 'border-white/10 bg-white/[0.04] divide-white/10 text-neutral-300' : 'border-black/[0.08] bg-white divide-black/5 text-black'">
                 <div class="flex items-start justify-between gap-4 px-3.5 py-2.5">
                   <span class="text-[12px] font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">WhatsApp</span>
                   <a v-if="guestPhone(drawerRow)" :href="whatsappLink(guestPhone(drawerRow))" target="_blank" rel="noopener" class="text-[12px] font-mono text-right hover:underline underline-offset-2" :class="isDark ? 'text-white' : 'text-black'">{{ guestPhone(drawerRow) }}</a>
@@ -785,7 +966,7 @@
                       >
                         <img v-if="isImageDocument(doc)" :src="doc.url" alt="" class="size-4 rounded-[3px] object-cover bg-white/20" />
                         <FileText v-else class="size-3.5" />
-                        <span class="truncate max-w-[150px]">{{ doc.name || 'Preview File' }}</span>
+                        <span class="truncate max-w-[150px]">{{ doc.name || pick('Preview File', 'Lihat File') }}</span>
                       </button>
                       <a
                         :href="doc.url"
@@ -793,7 +974,7 @@
                         rel="noopener noreferrer"
                         class="size-7 rounded-[6px] border flex items-center justify-center transition-colors"
                         :class="isDark ? 'border-white/15 text-neutral-300 hover:bg-white/10' : 'border-black/15 text-neutral-700 hover:bg-black/5'"
-                        title="Open in new tab"
+                        :title="pick('Open in new tab', 'Buka di tab baru')"
                       >
                         <ExternalLink class="size-3.5" />
                       </a>
@@ -816,79 +997,79 @@
 
             <!-- Meta -->
             <div class="flex flex-col gap-2">
-              <p class="text-[10.5px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">Record</p>
-              <div class="rounded-[12px] border divide-y text-[12px]" :class="isDark ? 'border-white/10 bg-white/[0.04] divide-white/10 text-neutral-300' : 'border-black/8 bg-white divide-black/5 text-black'">
+              <p class="text-[10.5px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Registration details', 'Info pendaftaran') }}</p>
+              <div class="rounded-[12px] border divide-y text-[12px]" :class="isDark ? 'border-white/10 bg-white/[0.04] divide-white/10 text-neutral-300' : 'border-black/[0.08] bg-white divide-black/5 text-black'">
                 <div v-if="drawerRow.queue_number" class="flex justify-between px-3.5 py-2.5">
-                  <span class="font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">Queue Number</span>
+                  <span class="font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Queue Number', 'Nomor Antrean') }}</span>
                   <span class="font-mono font-medium" :class="isDark ? 'text-white' : 'text-black'">#{{ drawerRow.queue_number }}</span>
                 </div>
                 <div v-if="(Number(drawerRow.party_size) || 1) > 1" class="flex justify-between px-3.5 py-2.5">
-                  <span class="font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">Party Size</span>
-                  <span class="font-medium" :class="isDark ? 'text-white' : 'text-black'">{{ drawerRow.party_size }} pax</span>
+                  <span class="font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Party Size', 'Jumlah Tamu') }}</span>
+                  <span class="font-medium" :class="isDark ? 'text-white' : 'text-black'">{{ pick('{count} pax', '{count} orang', { count: drawerRow.party_size || 1 }) }}</span>
                 </div>
-                <div class="flex justify-between px-3.5 py-2.5"><span class="font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">Campaign</span><span class="text-right truncate ml-4 font-light" :class="isDark ? 'text-white' : 'text-black'">{{ campaignTitle(drawerRow.page_id) }}</span></div>
+                <div class="flex justify-between px-3.5 py-2.5"><span class="font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Event', 'Acara') }}</span><span class="text-right truncate ml-4 font-light" :class="isDark ? 'text-white' : 'text-black'">{{ campaignTitle(drawerRow.page_id) }}</span></div>
                 <div v-if="drawerRow.checked_in_at" class="flex justify-between px-3.5 py-2.5">
-                  <span class="font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">Checked In</span>
+                  <span class="font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Checked In', 'Waktu Check-In') }}</span>
                   <span class="tabular-nums font-mono font-medium" :class="isDark ? 'text-white' : 'text-black'">{{ formatDateTime(drawerRow.checked_in_at) }}</span>
                 </div>
                 <div v-if="drawerRow.checked_out_at" class="flex justify-between px-3.5 py-2.5">
-                  <span class="font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">Checked Out</span>
+                  <span class="font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Checked Out', 'Waktu Check-Out') }}</span>
                   <span class="tabular-nums font-mono font-medium" :class="isDark ? 'text-white' : 'text-black'">{{ formatDateTime(drawerRow.checked_out_at) }}</span>
                 </div>
-                <div class="flex justify-between px-3.5 py-2.5"><span class="font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">Submitted</span><span class="tabular-nums font-light" :class="isDark ? 'text-white' : 'text-black'">{{ formatDateTime(drawerRow.created_at) }}</span></div>
-                <div class="flex justify-between px-3.5 py-2.5"><span class="font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">Record ID</span><span class="font-mono text-[11px] truncate ml-4 font-light text-neutral-400">{{ drawerRow.id }}</span></div>
+                <div class="flex justify-between px-3.5 py-2.5"><span class="font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Registered', 'Waktu Daftar') }}</span><span class="tabular-nums font-light" :class="isDark ? 'text-white' : 'text-black'">{{ formatDateTime(drawerRow.created_at) }}</span></div>
+                <div class="flex justify-between px-3.5 py-2.5"><span class="font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Guest ID', 'ID Tamu') }}</span><span class="font-mono text-[11px] truncate ml-4 font-light text-neutral-400">{{ drawerRow.id }}</span></div>
               </div>
             </div>
           </div>
 
           <!-- Drawer footer -->
-          <div class="flex items-center gap-2 px-5 py-4 border-t shrink-0" :class="isDark ? 'border-white/10' : 'border-black/5'">
+          <div class="flex items-center gap-2 px-5 py-4 border-t-[0.5px] shrink-0" :class="isDark ? 'border-white/[0.09]' : 'border-black/[0.07]'">
             <template v-if="drawerRow.checked_in_at && (!drawerRow.checked_out_at || new Date(drawerRow.checked_out_at) < new Date(drawerRow.checked_in_at))">
               <button
                 type="button"
                 @click="toggleCheckOut(drawerRow)"
-                class="flex-1 h-[40px] rounded-[10px] text-[12.5px] font-medium flex items-center justify-center gap-2 cursor-pointer transition-colors"
-                :class="isDark ? 'bg-white text-black hover:bg-neutral-200' : 'bg-neutral-900 text-white hover:bg-black'"
-                title="Mark guest as checked out and left venue"
+                class="editor-primary-btn flex-1 h-[38px] rounded-full text-[12.5px] font-medium flex items-center justify-center gap-2 cursor-pointer apple-press"
+                :class="isDark ? 'is-dark' : ''"
+                :title="pick('Mark guest as checked out', 'Tandai tamu sudah check-out')"
               >
-                <LogOut class="w-4 h-4 text-moss-500" />
-                Check out guest
+                <LogOut class="w-4 h-4 text-moss-400" />
+                {{ pick('Check out guest', 'Check-out tamu') }}
               </button>
               <button
                 type="button"
                 @click="toggleCheckIn(drawerRow)"
-                class="h-[40px] px-3 rounded-[10px] border text-[11.5px] flex items-center justify-center gap-1.5 cursor-pointer transition-colors font-light"
-                :class="isDark ? 'border-white/15 text-white hover:bg-white/10' : 'border-black/15 text-neutral-600 hover:bg-black/5'"
-                title="Undo check-in"
+                class="editor-glass-btn h-[38px] px-3.5 rounded-full text-[11.5px] font-medium flex items-center justify-center gap-1.5 cursor-pointer apple-press"
+                :class="isDark ? 'is-dark' : ''"
+                :title="pick('Undo check-in', 'Batalkan check-in')"
               >
                 <RotateCw class="w-3.5 h-3.5" />
-                Undo in
+                {{ pick('Undo check-in', 'Batal masuk') }}
               </button>
             </template>
             <template v-else-if="drawerRow.checked_out_at">
               <button
                 type="button"
                 @click="toggleCheckOut(drawerRow)"
-                class="flex-1 h-[40px] rounded-[10px] text-[12.5px] font-medium flex items-center justify-center gap-2 cursor-pointer transition-colors border"
-                :class="isDark ? 'border-white/20 text-white hover:bg-white/10' : 'border-black/15 text-black hover:bg-black/5'"
-                title="Guest returned or checkout was accidental"
+                class="editor-glass-btn flex-1 h-[38px] rounded-full text-[12.5px] font-medium flex items-center justify-center gap-2 cursor-pointer apple-press"
+                :class="isDark ? 'is-dark' : ''"
+                :title="pick('Guest returned or check-out was accidental', 'Tamu kembali atau check-out tidak sengaja')"
               >
                 <RotateCw class="w-4 h-4" />
-                Undo checkout
+                {{ pick('Undo check-out', 'Batalkan check-out') }}
               </button>
             </template>
             <template v-else>
               <button
                 type="button"
                 @click="toggleCheckIn(drawerRow)"
-                class="flex-1 h-[40px] rounded-[10px] text-[12.5px] font-medium flex items-center justify-center gap-2 cursor-pointer transition-colors"
-                :class="isDark ? 'bg-white text-black hover:bg-neutral-200' : 'bg-black text-white hover:bg-neutral-800'"
+                class="editor-primary-btn flex-1 h-[38px] rounded-full text-[12.5px] font-medium flex items-center justify-center gap-2 cursor-pointer apple-press"
+                :class="isDark ? 'is-dark' : ''"
               >
                 <LogIn class="w-4 h-4" />
-                Check in guest
+                {{ pick('Check in guest', 'Check-in tamu') }}
               </button>
             </template>
-            <button type="button" @click="deleteRows([drawerRow.id])" class="size-[40px] rounded-[10px] border border-oxblood-200 text-oxblood-600 hover:bg-oxblood-600 hover:text-white flex items-center justify-center cursor-pointer transition-colors shrink-0" title="Delete guest">
+            <button type="button" @click="deleteRows([drawerRow.id])" class="size-[38px] rounded-full border-[0.5px] border-oxblood-200 text-oxblood-600 hover:bg-oxblood-600 hover:text-white flex items-center justify-center cursor-pointer transition-colors shrink-0 apple-press" :title="pick('Delete guest', 'Hapus tamu')">
               <Trash2 class="w-4 h-4" />
             </button>
           </div>
@@ -899,78 +1080,78 @@
     <!-- Add Walk-In Guest Modal -->
     <Teleport to="body">
       <Transition name="hub-fade">
-        <div v-if="isAddGuestOpen" class="fixed inset-0 z-[80] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 select-none font-sans font-light tracking-normal" @click.self="isAddGuestOpen = false">
-          <div class="relative w-full max-w-[420px] rounded-[20px] border p-6 flex flex-col gap-4 animate-apple-pop" :class="isDark ? 'bg-[#141414] border-white/15 text-white shadow-[0_24px_60px_rgba(0,0,0,0.85)]' : 'bg-white border-black/10 text-black shadow-[0_24px_60px_rgba(0,0,0,0.18)]'">
-            <div class="flex items-center justify-between">
+        <div v-if="isAddGuestOpen" class="fixed inset-0 z-[80] studio-glass-scrim flex items-center justify-center p-4 select-none font-sans tracking-normal" @click.self="isAddGuestOpen = false">
+          <div class="studio-glass-modal relative w-full max-w-[420px] p-6 flex flex-col gap-4 animate-apple-pop" :class="isDark ? 'is-dark text-white' : 'text-[#111111]'">
+            <div class="flex items-start justify-between gap-3">
               <div>
-                <h3 class="text-[17px] font-medium tracking-tight">Add Walk-In Guest</h3>
-                <p class="text-[12px] mt-0.5 font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">Quickly register an on-site attendee or VIP.</p>
+                <h3 class="text-[18px] font-medium tracking-[-0.015em]">{{ pick('Add Guest', 'Tambah Tamu') }}</h3>
+                <p class="text-[12px] mt-0.5 font-normal" :class="isDark ? 'text-neutral-400' : 'text-[#6e6e73]'">{{ pick('Add a walk-in guest or VIP right from the desk.', 'Tambahkan tamu walk-in atau VIP langsung dari meja registrasi.') }}</p>
               </div>
-              <button type="button" @click="isAddGuestOpen = false" class="size-7 rounded-full flex items-center justify-center cursor-pointer transition-colors" :class="isDark ? 'bg-white/10 hover:bg-white/20 text-white' : 'bg-neutral-100 hover:bg-neutral-200 text-black'">
-                <X class="w-3.5 h-3.5" />
+              <button type="button" @click="isAddGuestOpen = false" class="editor-drawer-close apple-press" :class="isDark ? 'is-dark' : ''">
+                <X class="w-3.5 h-3.5 stroke-[2]" />
               </button>
             </div>
 
             <form @submit.prevent="handleAddGuestSubmit" class="flex flex-col gap-3.5 mt-1">
               <div class="flex flex-col gap-1">
-                <label class="text-[11px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">Guest Name *</label>
+                <label class="text-[11px] uppercase tracking-[0.04em] font-medium" :class="isDark ? 'text-neutral-400' : 'text-[#6e6e73]'">{{ pick('Guest Name *', 'Nama Tamu *') }}</label>
                 <input
                   v-model="newGuest.name"
                   type="text"
                   required
-                  placeholder="Full name"
-                  class="h-[38px] px-3 rounded-[8px] border text-[13px] outline-none font-light transition-all"
-                  :class="isDark ? 'bg-white/[0.06] border-white/15 text-white placeholder:text-neutral-500 focus:border-white focus:bg-white/[0.1]' : 'bg-white border-black/15 text-black placeholder:text-neutral-400 focus:border-black'"
+                  :placeholder="pick('Full name', 'Nama lengkap')"
+                  class="h-[38px] px-3.5 rounded-[12px] border-[0.5px] text-[13px] outline-none font-normal transition-all"
+                  :class="isDark ? 'bg-white/[0.06] border-white/15 text-white placeholder:text-neutral-500 focus:border-white/55 focus:bg-white/[0.09]' : 'bg-white/90 border-black/[0.12] text-[#111111] placeholder:text-neutral-400 focus:border-black focus:bg-white'"
                 />
               </div>
 
               <div class="grid grid-cols-2 gap-2.5">
                 <div class="flex flex-col gap-1">
-                  <label class="text-[11px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">Email</label>
+                  <label class="text-[11px] uppercase tracking-[0.04em] font-medium" :class="isDark ? 'text-neutral-400' : 'text-[#6e6e73]'">Email</label>
                   <input
                     v-model="newGuest.email"
                     type="email"
-                    placeholder="guest@example.com"
-                    class="h-[38px] px-3 rounded-[8px] border text-[13px] outline-none font-light transition-all"
-                    :class="isDark ? 'bg-white/[0.06] border-white/15 text-white placeholder:text-neutral-500 focus:border-white focus:bg-white/[0.1]' : 'bg-white border-black/15 text-black placeholder:text-neutral-400 focus:border-black'"
+                    :placeholder="pick('guest@example.com', 'tamu@contoh.com')"
+                    class="h-[38px] px-3.5 rounded-[12px] border-[0.5px] text-[13px] outline-none font-normal transition-all"
+                    :class="isDark ? 'bg-white/[0.06] border-white/15 text-white placeholder:text-neutral-500 focus:border-white/55 focus:bg-white/[0.09]' : 'bg-white/90 border-black/[0.12] text-[#111111] placeholder:text-neutral-400 focus:border-black focus:bg-white'"
                   />
                 </div>
                 <div class="flex flex-col gap-1">
-                  <label class="text-[11px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">WhatsApp / Phone</label>
+                  <label class="text-[11px] uppercase tracking-[0.04em] font-medium" :class="isDark ? 'text-neutral-400' : 'text-[#6e6e73]'">{{ pick('WhatsApp / Phone', 'WhatsApp / No. HP') }}</label>
                   <input
                     v-model="newGuest.phone"
                     type="tel"
                     placeholder="+62 8..."
-                    class="h-[38px] px-3 rounded-[8px] border text-[13px] outline-none font-light transition-all"
-                    :class="isDark ? 'bg-white/[0.06] border-white/15 text-white placeholder:text-neutral-500 focus:border-white focus:bg-white/[0.1]' : 'bg-white border-black/15 text-black placeholder:text-neutral-400 focus:border-black'"
+                    class="h-[38px] px-3.5 rounded-[12px] border-[0.5px] text-[13px] outline-none font-normal transition-all"
+                    :class="isDark ? 'bg-white/[0.06] border-white/15 text-white placeholder:text-neutral-500 focus:border-white/55 focus:bg-white/[0.09]' : 'bg-white/90 border-black/[0.12] text-[#111111] placeholder:text-neutral-400 focus:border-black focus:bg-white'"
                   />
                 </div>
               </div>
 
-              <div class="flex items-center justify-between p-3 rounded-[10px] border" :class="isDark ? 'bg-white/[0.04] border-white/10 text-white' : 'bg-neutral-50 border-black/5 text-black'">
+              <div class="flex items-center justify-between p-3.5 rounded-[14px] border-[0.5px]" :class="isDark ? 'bg-white/[0.04] border-white/10 text-white' : 'bg-black/[0.03] border-black/[0.07] text-[#111111]'">
                 <div class="flex flex-col">
-                  <span class="text-[12.5px] font-medium">Check in immediately</span>
-                  <span class="text-[11px] text-neutral-400">Mark as present at venue right now</span>
+                  <span class="text-[12.5px] font-medium">{{ pick('Check in right away', 'Langsung check-in') }}</span>
+                  <span class="text-[11px]" :class="isDark ? 'text-neutral-400' : 'text-[#6e6e73]'">{{ pick('Mark this guest as already at the venue', 'Tandai tamu ini sudah hadir di lokasi') }}</span>
                 </div>
-                <input type="checkbox" v-model="newGuest.checkInNow" class="size-4 accent-black rounded cursor-pointer" />
+                <input type="checkbox" v-model="newGuest.checkInNow" class="size-4 accent-[#0D72CB] rounded cursor-pointer" />
               </div>
 
               <div class="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
                   @click="isAddGuestOpen = false"
-                  class="h-[36px] px-4 rounded-[8px] border text-[12.5px] font-medium cursor-pointer transition-colors"
-                  :class="isDark ? 'border-white/15 text-white hover:bg-white/10' : 'border-black/15 text-neutral-700 hover:bg-black/5'"
+                  class="editor-glass-btn h-[36px] px-4 rounded-full text-[12.5px] font-medium cursor-pointer apple-press"
+                  :class="isDark ? 'is-dark' : ''"
                 >
-                  Cancel
+                  {{ pick('Cancel', 'Batal') }}
                 </button>
                 <button
                   type="submit"
                   :disabled="isAddingGuest || !newGuest.name.trim()"
-                  class="h-[36px] px-5 rounded-[8px] text-[12.5px] font-medium disabled:opacity-40 cursor-pointer apple-press flex items-center gap-1.5 transition-colors"
-                  :class="isDark ? 'bg-white text-black hover:bg-neutral-200' : 'bg-black text-white hover:bg-neutral-800'"
+                  class="editor-primary-btn h-[36px] px-5 rounded-full text-[12.5px] font-medium disabled:opacity-40 cursor-pointer apple-press flex items-center gap-1.5"
+                  :class="isDark ? 'is-dark' : ''"
                 >
-                  <span>{{ isAddingGuest ? 'Adding…' : 'Register Guest' }}</span>
+                  <span>{{ isAddingGuest ? pick('Adding…', 'Menambahkan…') : pick('Add Guest', 'Tambah Tamu') }}</span>
                 </button>
               </div>
             </form>
@@ -994,7 +1175,7 @@
                 <div class="min-w-0">
                   <p class="text-[12.5px] font-medium truncate">{{ docPreview.title }}</p>
                   <p class="text-[11px] text-neutral-400 truncate">
-                    {{ docPreview.docs[docPreview.index]?.name || 'Document' }}
+                    {{ docPreview.docs[docPreview.index]?.name || pick('Document', 'Dokumen') }}
                     <span v-if="docPreview.docs.length > 1"> ({{ docPreview.index + 1 }} / {{ docPreview.docs.length }})</span>
                   </p>
                 </div>
@@ -1006,14 +1187,14 @@
                     @click="docPreview.index = (docPreview.index - 1 + docPreview.docs.length) % docPreview.docs.length"
                     class="h-[30px] px-2.5 rounded-[7px] border border-white/15 text-[11.5px] hover:bg-white/10 cursor-pointer"
                   >
-                    Prev
+                    {{ pick('Prev', 'Sebelumnya') }}
                   </button>
                   <button
                     type="button"
                     @click="docPreview.index = (docPreview.index + 1) % docPreview.docs.length"
                     class="h-[30px] px-2.5 rounded-[7px] border border-white/15 text-[11.5px] hover:bg-white/10 cursor-pointer"
                   >
-                    Next
+                    {{ pick('Next', 'Berikutnya') }}
                   </button>
                 </template>
                 <a
@@ -1023,7 +1204,7 @@
                   class="h-[30px] px-3 rounded-[7px] bg-white text-black text-[11.5px] font-medium inline-flex items-center gap-1.5 hover:bg-neutral-200"
                 >
                   <Download class="w-3.5 h-3.5" />
-                  <span>Download</span>
+                  <span>{{ pick('Download', 'Unduh') }}</span>
                 </a>
                 <a
                   v-if="docPreview.docs[docPreview.index]?.url"
@@ -1031,7 +1212,7 @@
                   target="_blank"
                   rel="noopener noreferrer"
                   class="size-[30px] rounded-[7px] border border-white/15 flex items-center justify-center hover:bg-white/10"
-                  title="Open in new tab"
+                  :title="pick('Open in new tab', 'Buka di tab baru')"
                 >
                   <ExternalLink class="w-3.5 h-3.5" />
                 </a>
@@ -1055,13 +1236,25 @@
                 v-else-if="docPreview.docs[docPreview.index]?.url"
                 :src="docPreview.docs[docPreview.index].url"
                 class="w-full h-[68vh] bg-white rounded-[6px] border-0"
-                title="Document preview"
+                :title="pick('Document preview', 'Pratinjau dokumen')"
               />
             </div>
           </div>
         </div>
       </Transition>
     </Teleport>
+
+    <!-- Shared Invited Guest Database Import Modal -->
+    <AllowlistImportModal
+      v-if="pageId"
+      :is-open="isImportAllowlistOpen"
+      :page-id="pageId"
+      :existing-count="allowlistEntries.length"
+      :dark="isDark"
+      @close="isImportAllowlistOpen = false"
+      @imported="(res) => { allowlistEntries = res.entries; }"
+      @toast="(msg) => emit('toast', msg)"
+    />
   </div>
 </template>
 
@@ -1069,18 +1262,21 @@
 import { glassConfirm } from '../../services/glassDialog.ts';
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue';
 import {
-  Search, X, Download, Columns3, ArrowUpDown, ArrowUp, ArrowDown, ChevronDown, ChevronUp, ChevronRight,
-  Check, Circle, CircleCheck, Users, Trash2, Copy, LogIn, LogOut, Mail, RotateCw, Calendar, UserPlus, SlidersHorizontal,
-  FileText, ExternalLink
+  Search, X, Download, ArrowUpDown, ArrowUp, ArrowDown, ChevronDown, ChevronUp,
+  Check, Users, Trash2, Copy, LogIn, LogOut, Mail, RotateCw, UserPlus, SlidersHorizontal,
+  FileText, ExternalLink, FileSpreadsheet, Upload
 } from 'lucide-vue-next';
+import { useI18n } from '../../i18n/index.ts';
 import { useTicketSender } from './useTicketSender.ts';
 import { useAuthStore } from '../../stores/authStore.ts';
 import { apiJson } from '../../services/apiClient.ts';
 import type { ActivationPage } from '../../types/editor.ts';
+import AllowlistImportModal from './AllowlistImportModal.vue';
 import {
-  type Submission, type GuestStatus, STATUS_OPTIONS, normalizeStatus, statusLabel, statusBadgeClass, statusDotClass,
+  type Submission, type GuestStatus, type AllowlistEntry, STATUS_OPTIONS, normalizeStatus, statusBadgeClass, statusDotClass,
   guestName, guestEmail, guestPhone, normalizeWhatsAppNumber, customFieldKeys, formatValue, initials, accessId, formatDateTime, formatTime,
-  buildCsv, downloadText, patchSubmission, bulkSetStatus, bulkDelete
+  buildCsv, downloadText, patchSubmission, bulkSetStatus, bulkDelete,
+  fetchAllowlistApi, deleteAllowlistEntriesApi
 } from './hubUtils.ts';
 import {
   type FormFieldDef, type SchemaFieldKind, type DocumentAttachment,
@@ -1097,18 +1293,52 @@ const props = withDefaults(defineProps<{
   hasLiveQueue?: boolean;
   pageId?: string;
   dark?: boolean;
+  readOnly?: boolean;
+  externalView?: 'all' | 'checked_in' | 'pending' | 'waitlist' | 'invited';
+  approvalDispatchMode?: 'confirm' | 'auto';
 }>(), {
   hasLiveQueue: false,
-  pages: () => []
+  readOnly: false,
+  pages: () => [],
+  approvalDispatchMode: 'confirm'
 });
 
+const { pick, isId } = useI18n();
 const authStore = useAuthStore();
 const isDark = computed(() => props.dark ?? authStore.isSuperAdmin);
+
+const localizedStatusOptions = computed<{ value: GuestStatus; label: string }[]>(() => [
+  { value: 'pending', label: pick('Pending Approval', 'Menunggu Persetujuan') },
+  { value: 'registered', label: pick('Registered', 'Terdaftar') },
+  { value: 'confirmed', label: pick('Confirmed', 'Terkonfirmasi') },
+  { value: 'waitlisted', label: pick('Waitlist', 'Daftar Tunggu') },
+  { value: 'winner', label: pick('Winner', 'Pemenang') },
+  { value: 'declined', label: pick('Declined', 'Ditolak') }
+]);
+
+function localizedStatusLabel(status?: string): string {
+  const s = normalizeStatus(status);
+  return localizedStatusOptions.value.find(o => o.value === s)?.label || pick('Registered', 'Terdaftar');
+}
+
+function fieldKindLabel(kind: SchemaFieldKind): string {
+  switch (kind) {
+    case 'text': return pick('Text', 'Teks');
+    case 'email': return 'Email';
+    case 'phone': return pick('Phone', 'No. HP');
+    case 'date': return pick('Date', 'Tanggal');
+    case 'select': return pick('Dropdown', 'Pilihan');
+    case 'choice': return pick('Choice', 'Pilihan');
+    case 'file': return 'File';
+    default: return kind;
+  }
+}
 
 const emit = defineEmits<{
   (e: 'updated', rows: Submission[]): void;
   (e: 'removed', ids: string[]): void;
   (e: 'toast', msg: string): void;
+  (e: 'view-change', view: 'all' | 'checked_in' | 'pending' | 'waitlist' | 'invited'): void;
 }>();
 
 /* ---------- Walk-In Guest Modal ---------- */
@@ -1160,14 +1390,19 @@ async function handleAddGuestSubmit() {
     });
     if (res?.data) {
       emit('updated', [res.data]);
-      emit('toast', `${newGuest.value.name.trim()} added${newGuest.value.checkInNow ? ' and checked in' : ''}.`);
+      emit(
+        'toast',
+        newGuest.value.checkInNow
+          ? pick('{name} added and checked in.', '{name} berhasil ditambahkan dan langsung check-in.', { name: newGuest.value.name.trim() })
+          : pick('{name} added to the guest list.', '{name} berhasil ditambahkan ke daftar tamu.', { name: newGuest.value.name.trim() })
+      );
       isAddGuestOpen.value = false;
     } else {
-      emit('toast', 'Guest registered.');
+      emit('toast', pick('Guest added.', 'Tamu berhasil ditambahkan.'));
       isAddGuestOpen.value = false;
     }
   } catch (err: any) {
-    emit('toast', `Failed to add guest: ${err?.message || 'Network error'}`);
+    emit('toast', pick('Could not add guest: {reason}', 'Gagal menambahkan tamu: {reason}', { reason: err?.message || pick('network error', 'gangguan jaringan') }));
   } finally {
     isAddingGuest.value = false;
   }
@@ -1236,31 +1471,86 @@ const availableDates = computed(() => {
   return Array.from(dates);
 });
 
-const statusFilters = computed(() => [
-  { value: 'all' as const, label: 'All', count: props.rows.length },
-  ...STATUS_OPTIONS.map(o => ({ value: o.value, label: o.label, count: props.rows.filter(r => normalizeStatus(r.status) === o.value).length }))
-]);
-
 const isLiveQueueProject = computed(() => props.hasLiveQueue || props.rows.some(r => Number(r.queue_number) > 0));
 
-const checkFilters = computed(() => {
-  if (isLiveQueueProject.value) {
-    return [
-      { value: 'any' as const, label: 'Any' },
-      { value: 'inside' as const, label: 'Inside' },
-      { value: 'checked_out' as const, label: 'Checked out' },
-      { value: 'out' as const, label: 'Not in' }
-    ];
+type PrimaryView = 'all' | 'checked_in' | 'pending' | 'waitlist' | 'invited';
+const primaryView = ref<PrimaryView>(props.externalView || 'all');
+
+const allowlistEntries = ref<AllowlistEntry[]>([]);
+const isImportAllowlistOpen = ref(false);
+
+async function loadAllowlist() {
+  if (!props.pageId) {
+    allowlistEntries.value = [];
+    return;
   }
-  return [
-    { value: 'any' as const, label: 'Any' },
-    { value: 'in' as const, label: 'Checked in' },
-    { value: 'out' as const, label: 'Not in' }
-  ];
+  try {
+    const res = await fetchAllowlistApi(props.pageId);
+    allowlistEntries.value = res.entries;
+  } catch {
+    allowlistEntries.value = [];
+  }
+}
+
+watch(() => props.pageId, () => {
+  void loadAllowlist();
+}, { immediate: true });
+
+const filteredAllowlist = computed(() => {
+  const q = search.value.trim().toLowerCase();
+  if (!q) return allowlistEntries.value;
+  return allowlistEntries.value.filter(e =>
+    (e.full_name || '').toLowerCase().includes(q) ||
+    (e.phone || '').toLowerCase().includes(q) ||
+    (e.phone_key || '').toLowerCase().includes(q) ||
+    (e.email || '').toLowerCase().includes(q) ||
+    (e.note || '').toLowerCase().includes(q)
+  );
 });
 
-type PrimaryView = 'all' | 'checked_in' | 'pending' | 'waitlist';
-const primaryView = ref<PrimaryView>('all');
+async function removeAllowlistRow(id: string) {
+  if (!props.pageId || props.readOnly) return;
+  try {
+    const res = await deleteAllowlistEntriesApi(props.pageId, [id]);
+    allowlistEntries.value = res.entries;
+    emit('toast', pick('Removed from Invited List.', 'Dihapus dari Daftar Undangan.'));
+  } catch (err: any) {
+    emit('toast', err?.message || pick('Could not remove guest from list.', 'Gagal menghapus dari daftar undangan.'));
+  }
+}
+
+function exportInvitedCsv() {
+  if (!filteredAllowlist.value.length) {
+    emit('toast', pick('No invited guests to export.', 'Belum ada tamu undangan untuk diunduh.'));
+    return;
+  }
+  const header = [
+    pick('Full Name', 'Nama Lengkap'),
+    'WhatsApp',
+    'Email',
+    pick('Note / Tier', 'Catatan / Kategori'),
+    'Status',
+    pick('Registered At', 'Waktu Daftar')
+  ];
+  const esc = (v: string) => `"${String(v || '').replace(/"/g, '""')}"`;
+  const lines = [
+    header.join(','),
+    ...filteredAllowlist.value.map(e => [
+      esc(e.full_name),
+      esc(e.phone),
+      esc(e.email),
+      esc(e.note || ''),
+      esc(e.claimed_at ? pick('Registered', 'Sudah Daftar') : pick('Not Registered', 'Belum Daftar')),
+      esc(e.claimed_at || '')
+    ].join(','))
+  ];
+  const stamp = new Date().toISOString().slice(0, 10);
+  downloadText(`707-invited-${props.exportName}-${stamp}.csv`, lines.join('\n'));
+  emit('toast', pick('Exported {count} invited {unit} to CSV.', '{count} tamu undangan berhasil diunduh ke CSV.', {
+    count: filteredAllowlist.value.length,
+    unit: filteredAllowlist.value.length === 1 ? 'guest' : 'guests'
+  }));
+}
 
 const checkedInCount = computed(() => props.rows.filter(r => r.checked_in_at).length);
 const pendingCount = computed(() => Math.max(0, props.rows.length - checkedInCount.value));
@@ -1268,17 +1558,20 @@ const waitlistCount = computed(() => props.rows.filter(r => normalizeStatus(r.st
 
 const primaryTabs = computed(() => {
   const list = [
-    { id: 'all' as PrimaryView, label: 'All', count: props.rows.length },
-    { id: 'checked_in' as PrimaryView, label: 'Checked In', count: checkedInCount.value },
-    { id: 'pending' as PrimaryView, label: 'Pending', count: pendingCount.value }
+    { id: 'all' as PrimaryView, label: pick('All', 'Semua'), count: props.rows.length },
+    { id: 'checked_in' as PrimaryView, label: pick('Checked In', 'Sudah Check-In'), count: checkedInCount.value },
+    { id: 'pending' as PrimaryView, label: pick('Not Checked In', 'Belum Check-In'), count: pendingCount.value }
   ];
   if (waitlistCount.value > 0) {
-    list.push({ id: 'waitlist' as PrimaryView, label: 'Waitlist', count: waitlistCount.value });
+    list.push({ id: 'waitlist' as PrimaryView, label: pick('Waitlist', 'Daftar Tunggu'), count: waitlistCount.value });
+  }
+  if (props.pageId) {
+    list.push({ id: 'invited' as PrimaryView, label: pick('Invited List', 'Daftar Undangan'), count: allowlistEntries.value.length });
   }
   return list;
 });
 
-function setPrimaryView(v: PrimaryView) {
+function setPrimaryView(v: PrimaryView, silent = false) {
   primaryView.value = v;
   if (v === 'all') {
     statusFilter.value = 'all';
@@ -1293,11 +1586,41 @@ function setPrimaryView(v: PrimaryView) {
     statusFilter.value = 'waitlisted';
     checkFilter.value = 'any';
   }
+  if (!silent) emit('view-change', v);
 }
+
+watch(
+  () => props.externalView,
+  (next) => {
+    if (next && next !== primaryView.value) {
+      setPrimaryView(next, true);
+    }
+  }
+);
 
 const hasFieldFilter = computed(() => Object.keys(fieldFilters.value).length > 0 || uploadFilter.value !== 'all');
 const hasSecondaryFilters = computed(() => dateFilter.value !== 'all' || duplicatesOnly.value);
 const hasActiveFilters = computed(() => !!search.value.trim() || primaryView.value !== 'all' || hasSecondaryFilters.value || hasFieldFilter.value);
+
+const guestLedgerSummary = computed(() => {
+  const total = props.rows.length;
+  if (!total) {
+    return pick(
+      'No guests yet — new sign-ups and walk-ins will appear here.',
+      'Belum ada tamu — pendaftar baru dan tamu walk-in akan muncul di sini.'
+    );
+  }
+  const checkedIn = props.rows.filter(r => Boolean(r.checked_in_at)).length;
+  const pendingReview = props.rows.filter(r => normalizeStatus(r.status) === 'pending').length;
+  const waitlisted = props.rows.filter(r => normalizeStatus(r.status) === 'waitlisted').length;
+  const parts = [
+    pick('{count} {unit} registered', '{count} tamu terdaftar', { count: total, unit: total === 1 ? 'guest' : 'guests' }),
+    pick('{count} checked in', '{count} sudah check-in', { count: checkedIn })
+  ];
+  if (pendingReview > 0) parts.push(pick('{count} pending approval', '{count} menunggu persetujuan', { count: pendingReview }));
+  if (waitlisted > 0) parts.push(pick('{count} on waitlist', '{count} di daftar tunggu', { count: waitlisted }));
+  return parts.join(' · ');
+});
 
 function clearFilters() {
   search.value = '';
@@ -1378,20 +1701,20 @@ const allColumns = computed<Col[]>(() => {
 
   // When live queue is active on project or submissions have queue numbers, show Queue No first
   if (isLiveQueueProject.value) {
-    cols.push({ key: 'queue_number', label: 'Queue No', sortable: true, group: 'system' });
+    cols.push({ key: 'queue_number', label: pick('Queue No', 'No. Antrean'), sortable: true, group: 'system' });
   }
 
   cols.push(
-    { key: 'guest', label: 'Guest', sortable: true, group: 'system' },
+    { key: 'guest', label: pick('Guest', 'Tamu'), sortable: true, group: 'system' },
     { key: 'email', label: 'Email', sortable: true, group: 'system' },
     { key: 'phone', label: 'WhatsApp', group: 'system' },
-    { key: 'access', label: 'Access ID', group: 'system' }
+    { key: 'access', label: pick('Pass ID', 'ID Tiket'), group: 'system' }
   );
 
-  if (props.showCampaignColumn) cols.push({ key: 'campaign', label: 'Campaign', sortable: true, group: 'system' });
+  if (props.showCampaignColumn) cols.push({ key: 'campaign', label: pick('Event', 'Acara'), sortable: true, group: 'system' });
 
   if (isLiveQueueProject.value && props.rows.some(r => (Number(r.party_size) || 1) > 1)) {
-    cols.push({ key: 'party_size', label: 'Party Size', sortable: true, group: 'system' });
+    cols.push({ key: 'party_size', label: pick('Party Size', 'Jumlah Tamu'), sortable: true, group: 'system' });
   }
 
   // Editor-driven Form Field columns (always shown in exact design order, even at 0 rows)
@@ -1421,16 +1744,16 @@ const allColumns = computed<Col[]>(() => {
   // Status and attendance timestamps
   cols.push(
     { key: 'status', label: 'Status', sortable: true, group: 'system' },
-    { key: 'checked_in_at', label: 'Check-in', sortable: true, group: 'system' },
-    { key: 'checked_out_at', label: 'Check-out', sortable: true, group: 'system' },
-    { key: 'created_at', label: 'Submitted', sortable: true, group: 'system' }
+    { key: 'checked_in_at', label: 'Check-In', sortable: true, group: 'system' },
+    { key: 'checked_out_at', label: 'Check-Out', sortable: true, group: 'system' },
+    { key: 'created_at', label: pick('Registered', 'Terdaftar'), sortable: true, group: 'system' }
   );
   return cols;
 });
 
 function formatColumnLabel(k: string): string {
-  if (/^multiplechoice_/i.test(k) || /^(spot|session|spot\s*\/\s*session)$/i.test(k.trim())) return 'Spot / Session';
-  if (/^fieldinput_/i.test(k)) return 'Custom Field';
+  if (/^multiplechoice_/i.test(k) || /^(spot|session|spot\s*\/\s*session)$/i.test(k.trim())) return pick('Spot / Session', 'Sesi / Pilihan');
+  if (/^fieldinput_/i.test(k)) return pick('Custom Field', 'Kolom Tambahan');
   return k.replace(/\*+$/g, '').trim() || k;
 }
 
@@ -1645,6 +1968,10 @@ const statusMenuRowStatus = computed(() => {
 });
 
 function openStatusMenu(id: string, e: MouseEvent) {
+  if (props.readOnly) {
+    emit('toast', pick('View-only access: ask the owner for Editor access to update guests.', 'Akses hanya lihat: minta akses Editor ke pemilik acara untuk mengubah data tamu.'));
+    return;
+  }
   const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
   const menuH = 200;
   const y = rect.bottom + menuH > window.innerHeight ? rect.top - menuH - 6 : rect.bottom + 6;
@@ -1654,6 +1981,10 @@ function openStatusMenu(id: string, e: MouseEvent) {
 /* ---------- Mutations ---------- */
 async function applyStatus(ids: string[], status: GuestStatus) {
   statusMenu.value = null;
+  if (props.readOnly) {
+    emit('toast', pick('View-only access: cannot change guest status.', 'Akses hanya lihat: status tamu tidak bisa diubah.'));
+    return;
+  }
   if (!ids.length) return;
   // Optimistic: reflect instantly, roll back on failure
   const previous = props.rows.filter(r => ids.includes(r.id));
@@ -1664,39 +1995,82 @@ async function applyStatus(ids: string[], status: GuestStatus) {
   );
   emit('updated', previous.map(r => ({ ...r, status })));
   try {
-    const updated = ids.length === 1
-      ? [await patchSubmission(ids[0], { status })].filter(Boolean) as Submission[]
-      : await bulkSetStatus(ids, status);
+    let updated: Submission[];
+    try {
+      updated = ids.length === 1
+        ? [await patchSubmission(ids[0], { status })].filter(Boolean) as Submission[]
+        : await bulkSetStatus(ids, status);
+    } catch (capErr: any) {
+      if (capErr?.code === 'capacity_exceeded' && capErr?.data?.canForce) {
+        emit('updated', previous);
+        const override = await glassConfirm({
+          title: pick('Capacity Limit Reached', 'Kuota Sudah Penuh'),
+          message: pick(
+            '{reason} Do you want to override the limit and approve anyway?',
+            '{reason} Tetap setujui tamu ini meski kuota sudah penuh?',
+            { reason: capErr.message }
+          ),
+          confirmLabel: pick('Approve Anyway', 'Tetap Setujui'),
+          cancelLabel: pick('Cancel', 'Batal')
+        });
+        if (!override) return;
+        emit('updated', previous.map(r => ({ ...r, status })));
+        updated = ids.length === 1
+          ? [await patchSubmission(ids[0], { status, force: true })].filter(Boolean) as Submission[]
+          : await bulkSetStatus(ids, status, true);
+      } else {
+        throw capErr;
+      }
+    }
     if (updated.length) emit('updated', updated);
-    emit('toast', ids.length === 1 ? `Marked as ${statusLabel(status)}.` : `${ids.length} guests marked as ${statusLabel(status)}.`);
+    emit(
+      'toast',
+      ids.length === 1
+        ? pick('Marked as {status}.', 'Status diubah ke {status}.', { status: localizedStatusLabel(status) })
+        : pick('{count} guests marked as {status}.', '{count} tamu diubah ke {status}.', { count: ids.length, status: localizedStatusLabel(status) })
+    );
     if (ids.length > 1) selected.value = new Set();
 
     // When approving pending applicants or selecting winners who haven't received their QR pass yet,
-    // offer one-click Ticket & Pass Email + QR E-Ticket PDF dispatch right away
+    // offer one-click Pass Email + QR PDF send right away
     if ((status === 'confirmed' || status === 'winner') && approvalEmailIds.size > 0) {
       const approvedRows = (updated.length ? updated : previous.map(r => ({ ...r, status })))
         .filter(r => approvalEmailIds.has(r.id) && ticketSender.eligibility(r, false).ok);
       if (approvedRows.length > 0) {
-        const who = `${approvedRows.length} ${status === 'winner' ? 'selected' : 'approved'} ${approvedRows.length === 1 ? 'guest' : 'guests'}`;
-        const sendNow = await glassConfirm({
-          title: `Send Ticket & Pass Email to ${who}?`,
-          message: `They are now ${statusLabel(status)}. Send their official Ticket & Pass Email with attached QR e-ticket PDF now?`,
-          confirmLabel: 'Send QR Tickets Now',
-          cancelLabel: 'Later'
-        });
+        const who = status === 'winner'
+          ? pick('{count} selected {unit}', '{count} tamu terpilih', { count: approvedRows.length, unit: approvedRows.length === 1 ? 'guest' : 'guests' })
+          : pick('{count} approved {unit}', '{count} tamu yang disetujui', { count: approvedRows.length, unit: approvedRows.length === 1 ? 'guest' : 'guests' });
+        const sendNow = props.approvalDispatchMode === 'auto'
+          ? true
+          : await glassConfirm({
+              title: pick('Send pass email to {who}?', 'Kirim email tiket ke {who}?', { who }),
+              message: pick(
+                'Their status is now {status}. Send their QR pass PDF via email now?',
+                'Status mereka sekarang {status}. Kirim email berisi tiket PDF & kode QR sekarang?',
+                { status: localizedStatusLabel(status) }
+              ),
+              confirmLabel: pick('Send Pass Now', 'Kirim Tiket Sekarang'),
+              cancelLabel: pick('Later', 'Nanti Saja')
+            });
         if (sendNow) {
+          if (props.approvalDispatchMode === 'auto') {
+            emit('toast', pick('Sending QR pass to {who}…', 'Mengirim tiket QR ke {who}…', { who }));
+          }
           const stamp = new Date().toISOString();
           const result = await ticketSender.run(approvedRows, id => {
             const row = props.rows.find(r => r.id === id);
             if (row) emit('updated', [{ ...row, status, ticket_emailed_at: stamp }]);
           }, { force: false });
-          emit('toast', `Tickets: ${result.sent} sent${result.failed ? `, ${result.failed} failed` : ''}${result.skipped ? `, ${result.skipped} skipped` : ''}.`);
+          const parts = [pick('{sent} sent', '{sent} terkirim', { sent: result.sent })];
+          if (result.failed) parts.push(pick('{failed} failed', '{failed} gagal', { failed: result.failed }));
+          if (result.skipped) parts.push(pick('{skipped} skipped', '{skipped} dilewati', { skipped: result.skipped }));
+          emit('toast', `${pick('Passes', 'Tiket')}: ${parts.join(', ')}.`);
         }
       }
     }
   } catch (err: any) {
     emit('updated', previous);
-    emit('toast', `Couldn't update status: ${err?.message || 'network error'}`);
+    emit('toast', pick('Could not update status: {reason}', 'Gagal mengubah status: {reason}', { reason: err?.message || pick('network error', 'gangguan jaringan') }));
   }
 }
 
@@ -1704,28 +2078,42 @@ async function applyStatus(ids: string[], status: GuestStatus) {
 const ticketSender = useTicketSender();
 
 async function sendTickets(rows: Submission[], resend = false) {
+  if (props.readOnly) {
+    emit('toast', pick('View-only access: cannot send passes.', 'Akses hanya lihat: tidak bisa mengirim tiket.'));
+    return;
+  }
   if (!rows.length) return;
   // Resend: the guest asked for it again (lost it, never saw it), so "already sent" no longer skips them.
   const checks = rows.map(r => ticketSender.eligibility(r, resend));
   const eligible = rows.filter((_, i) => checks[i].ok);
   const count = (why: string) => checks.filter(c => !c.ok && (c as any).why === why).length;
   if (!eligible.length) {
-    emit('toast', `Nobody to send to: ${count('sent')} already got their ticket, ${count('status')} have no place, ${count('email')} have no email.`);
+    emit('toast', pick(
+      'No guests eligible to send: {sent} already got their pass, {status} are not confirmed, {email} have no email.',
+      'Tidak ada tamu yang bisa dikirimi tiket: {sent} sudah menerima tiket, {status} belum terkonfirmasi, {email} belum punya email.',
+      { sent: count('sent'), status: count('status'), email: count('email') }
+    ));
     return;
   }
   const again = resend ? eligible.filter(r => r.ticket_emailed_at).length : 0;
   const notes = [
-    again ? `${again} of them already received it and will get it again.` : '',
-    count('sent') ? `${count('sent')} already received their ticket and are skipped.` : '',
-    count('status') ? `${count('status')} are waitlisted or declined and are skipped.` : '',
-    count('email') ? `${count('email')} have no email and are skipped.` : '',
-    count('design') ? `${count('design')} belong to a campaign without a Ticket page and are skipped.` : ''
+    again ? pick('{count} of them already received it and will get a fresh copy.', '{count} di antaranya sudah pernah menerima tiket dan akan dikirimi ulang.', { count: again }) : '',
+    count('sent') ? pick('{count} already received their pass and will be skipped.', '{count} sudah menerima tiket dan akan dilewati.', { count: count('sent') }) : '',
+    count('status') ? pick('{count} are on the waitlist or declined and will be skipped.', '{count} masuk daftar tunggu atau ditolak dan akan dilewati.', { count: count('status') }) : '',
+    count('email') ? pick('{count} have no email and will be skipped.', '{count} belum memiliki email dan akan dilewati.', { count: count('email') }) : '',
+    count('design') ? pick('{count} belong to an event without a Ticket page and will be skipped.', '{count} berasal dari acara tanpa halaman Tiket dan akan dilewati.', { count: count('design') }) : ''
   ].filter(Boolean).join(' ');
-  const who = `${eligible.length} ${eligible.length === 1 ? 'guest' : 'guests'}`;
+  const who = pick('{count} {unit}', '{count} tamu', { count: eligible.length, unit: eligible.length === 1 ? 'guest' : 'guests' });
   const ok = await glassConfirm({
-    title: resend ? `Resend the ticket to ${who}?` : `Email the ticket to ${who}?`,
-    message: `Each guest gets an email with their e-ticket PDF — the same ticket, details and QR as at registration. The PDFs are made one by one in this browser, so keep this tab open until it finishes (a few seconds per guest). ${notes}`.trim(),
-    confirmLabel: resend ? 'Resend tickets' : 'Send tickets'
+    title: resend
+      ? pick('Resend pass to {who}?', 'Kirim ulang tiket ke {who}?', { who })
+      : pick('Send pass to {who}?', 'Kirim tiket ke {who}?', { who }),
+    message: `${pick(
+      'Each guest will receive an email with their QR pass PDF. Files are generated one by one in this browser, so please keep this tab open until it finishes.',
+      'Setiap tamu akan menerima email berisi tiket PDF & kode QR mereka. File dibuat satu per satu di browser ini, jadi biarkan tab tetap terbuka sampai selesai.'
+    )} ${notes}`.trim(),
+    confirmLabel: resend ? pick('Resend Passes', 'Kirim Ulang Tiket') : pick('Send Passes', 'Kirim Tiket'),
+    cancelLabel: pick('Cancel', 'Batal')
   });
   if (!ok) return;
   selected.value = new Set();
@@ -1734,54 +2122,91 @@ async function sendTickets(rows: Submission[], resend = false) {
     const row = props.rows.find(r => r.id === id);
     if (row) emit('updated', [{ ...row, ticket_emailed_at: stamp }]);
   }, { force: resend });
-  emit('toast', `Tickets: ${result.sent} sent${result.failed ? `, ${result.failed} failed` : ''}${result.skipped ? `, ${result.skipped} skipped` : ''}.`);
+  const parts = [pick('{sent} sent', '{sent} terkirim', { sent: result.sent })];
+  if (result.failed) parts.push(pick('{failed} failed', '{failed} gagal', { failed: result.failed }));
+  if (result.skipped) parts.push(pick('{skipped} skipped', '{skipped} dilewati', { skipped: result.skipped }));
+  emit('toast', `${pick('Passes', 'Tiket')}: ${parts.join(', ')}.`);
 }
 
 async function toggleCheckIn(s: Submission) {
+  if (props.readOnly) {
+    emit('toast', pick('View-only access: cannot update check-in.', 'Akses hanya lihat: status check-in tidak bisa diubah.'));
+    return;
+  }
   const checkIn = !s.checked_in_at;
   emit('updated', [{ ...s, checked_in_at: checkIn ? new Date().toISOString() : null }]);
   try {
     const updated = await patchSubmission(s.id, { checked_in: checkIn, operator: 'Studio' });
     if (updated) emit('updated', [updated]);
-    emit('toast', checkIn ? `${guestName(s)} checked in.` : `Check-in undone for ${guestName(s)}.`);
+    emit('toast', checkIn
+      ? pick('{name} checked in.', '{name} sudah check-in.', { name: guestName(s) })
+      : pick('Check-in undone for {name}.', 'Check-in {name} dibatalkan.', { name: guestName(s) })
+    );
   } catch (err: any) {
     emit('updated', [s]);
-    emit('toast', `Couldn't update check-in: ${err?.message || 'network error'}`);
+    emit('toast', pick('Could not update check-in: {reason}', 'Gagal memperbarui check-in: {reason}', { reason: err?.message || pick('network error', 'gangguan jaringan') }));
   }
 }
 
 async function toggleCheckOut(s: Submission) {
+  if (props.readOnly) {
+    emit('toast', pick('View-only access: cannot update check-out.', 'Akses hanya lihat: status check-out tidak bisa diubah.'));
+    return;
+  }
   const isCheckedOut = !!(s.checked_out_at && (!s.checked_in_at || new Date(s.checked_out_at) >= new Date(s.checked_in_at)));
   const newOut = !isCheckedOut;
   emit('updated', [{ ...s, checked_out_at: newOut ? new Date().toISOString() : null }]);
   try {
     const updated = await patchSubmission(s.id, { checked_out: newOut, operator: 'Studio' });
     if (updated) emit('updated', [updated]);
-    emit('toast', newOut ? `${guestName(s)} checked out.` : `Checkout undone for ${guestName(s)}.`);
+    emit('toast', newOut
+      ? pick('{name} checked out.', '{name} sudah check-out.', { name: guestName(s) })
+      : pick('Check-out undone for {name}.', 'Check-out {name} dibatalkan.', { name: guestName(s) })
+    );
   } catch (err: any) {
     emit('updated', [s]);
-    emit('toast', `Couldn't update checkout: ${err?.message || 'network error'}`);
+    emit('toast', pick('Could not update check-out: {reason}', 'Gagal memperbarui check-out: {reason}', { reason: err?.message || pick('network error', 'gangguan jaringan') }));
   }
 }
 
 async function deleteRows(ids: string[]) {
+  if (props.readOnly) {
+    emit('toast', pick('View-only access: cannot delete guests.', 'Akses hanya lihat: tamu tidak bisa dihapus.'));
+    return;
+  }
   if (!ids.length) return;
-  const label = ids.length === 1 ? guestName(props.rows.find(r => r.id === ids[0])!) : `${ids.length} guests`;
-  if (!(await glassConfirm({ title: `Delete ${label}?`, message: "This permanently removes them from the guest database. It can't be undone.", confirmLabel: 'Delete', danger: true }))) return;
+  const label = ids.length === 1
+    ? guestName(props.rows.find(r => r.id === ids[0])!)
+    : pick('{count} guests', '{count} tamu', { count: ids.length });
+  if (!(await glassConfirm({
+    title: pick('Delete {label}?', 'Hapus {label}?', { label }),
+    message: pick(
+      'This permanently removes them from your guest list and cannot be undone.',
+      'Data tamu ini akan dihapus permanen dari daftar tamu dan tidak bisa dikembalikan.'
+    ),
+    confirmLabel: pick('Delete', 'Hapus'),
+    cancelLabel: pick('Cancel', 'Batal'),
+    danger: true
+  }))) return;
   try {
     const removed = await bulkDelete(ids);
     emit('removed', removed);
     if (drawerId.value && removed.includes(drawerId.value)) drawerId.value = null;
     selected.value = new Set([...selected.value].filter(id => !removed.includes(id)));
-    emit('toast', removed.length === ids.length ? `Deleted ${label}.` : `Deleted ${removed.length} of ${ids.length} — the rest could not be removed.`);
+    emit(
+      'toast',
+      removed.length === ids.length
+        ? pick('Deleted {label}.', '{label} berhasil dihapus.', { label })
+        : pick('Deleted {done} of {total} — the rest could not be removed.', 'Terhapus {done} dari {total} — sisanya gagal dihapus.', { done: removed.length, total: ids.length })
+    );
   } catch (err: any) {
-    emit('toast', `Couldn't delete: ${err?.message || 'network error'}`);
+    emit('toast', pick('Could not delete: {reason}', 'Gagal menghapus: {reason}', { reason: err?.message || pick('network error', 'gangguan jaringan') }));
   }
 }
 
 function exportCsv(rows: Submission[]) {
   if (!rows.length) {
-    emit('toast', 'Nothing to export.');
+    emit('toast', pick('Nothing to export.', 'Tidak ada data untuk diunduh.'));
     return;
   }
   const stamp = new Date().toISOString().slice(0, 10);
@@ -1793,12 +2218,15 @@ function exportCsv(rows: Submission[]) {
       getValue: (s: Submission) => formatColumnCellText(s, c)
     }));
   downloadText(`707-guests-${props.exportName}-${stamp}.csv`, buildCsv(rows, exportCols, props.campaignTitle));
-  emit('toast', `Exported ${rows.length} guest${rows.length === 1 ? '' : 's'} to CSV.`);
+  emit('toast', pick('Exported {count} {unit} to CSV.', '{count} tamu berhasil diunduh ke CSV.', {
+    count: rows.length,
+    unit: rows.length === 1 ? 'guest' : 'guests'
+  }));
 }
 
 /* ---------- Drawer & Document Preview Lightbox ---------- */
 const docPreview = ref<{ docs: DocumentAttachment[]; index: number; title: string } | null>(null);
-function openDocPreview(docs: DocumentAttachment[], index = 0, title = 'Document Preview') {
+function openDocPreview(docs: DocumentAttachment[], index = 0, title = pick('Document Preview', 'Pratinjau Dokumen')) {
   if (!docs.length) return;
   docPreview.value = { docs, index, title };
 }
@@ -1860,7 +2288,7 @@ function whatsappLink(phone: string): string {
 async function copy(text: string) {
   try {
     await navigator.clipboard.writeText(text);
-    emit('toast', 'Access ID copied.');
+    emit('toast', pick('Pass ID copied.', 'ID tiket disalin.'));
   } catch {
     emit('toast', text);
   }
@@ -2157,7 +2585,7 @@ onUnmounted(() => {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
   transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.2);
 }
-.hub-switch.is-on { background: #000; }
+.hub-switch.is-on { background: #0D72CB; }
 .hub-switch.is-on span { transform: translateX(12px); }
 
 .hub-table-scroll::-webkit-scrollbar { width: 8px; height: 8px; }

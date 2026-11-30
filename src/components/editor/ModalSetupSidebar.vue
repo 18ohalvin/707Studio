@@ -5,73 +5,66 @@
     ref="sidebarRef"
     @click.stop
     @wheel.stop
-    class="max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:translate-y-0 max-sm:w-full max-sm:max-w-none max-sm:min-h-0 max-sm:max-h-[82vh] max-sm:rounded-b-none max-sm:rounded-t-[20px] max-sm:border-x-0 max-sm:border-b-0 max-sm:shadow-[0_-16px_40px_rgba(0,0,0,0.18)] sm:absolute sm:right-[24px] sm:top-1/2 sm:-translate-y-1/2 sm:w-[464px] sm:min-h-[460px] h-auto max-h-[calc(100vh-140px)] backdrop-blur-2xl bg-[rgba(255,255,255,0.95)] border border-black/8 content-stretch flex flex-col items-start overflow-y-auto pb-[24px] sm:rounded-[12px] shadow-[0px_20px_50px_0px_rgba(0,0,0,0.12),0_1px_3px_rgba(0,0,0,0.05)] z-40 select-none transition-all sm:animate-apple-slide-right-center max-sm:animate-apple-slide-up no-scrollbar"
+    class="editor-sidedrawer editor-sidedrawer-right editor-inspector-rail max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:w-full max-sm:max-h-[82vh] max-sm:rounded-b-none max-sm:rounded-t-[24px] max-sm:shadow-[0_-16px_40px_rgba(0,0,0,0.22)] max-sm:z-[55] max-sm:animate-apple-slide-up flex flex-col overflow-hidden select-none"
     data-node-id="276:4722"
     data-name="Pop Up Modal Setup Sidebar"
   >
     <!-- Mobile Sheet Drag Handle Pill -->
-    <div class="sm:hidden w-10 h-1 bg-black/20 rounded-full mx-auto my-2.5 shrink-0 self-center" />
-    <!-- Header -->
-    <div class="content-stretch flex flex-col items-start p-[24px] pb-[16px] shrink-0 w-full border-b border-[#f0f0f0]">
-      <div class="content-stretch flex items-center justify-between shrink-0 w-full">
-        <div class="flex items-center gap-2">
-          <button 
-            type="button"
-            @click="handleBackToCaller"
-            class="apple-glass-icon-btn size-7 flex items-center justify-center rounded-full cursor-pointer hover:bg-neutral-200/60 transition-colors"
-            title="Back to Setup"
-          >
-            <ArrowLeft class="w-4 h-4 text-black" />
-          </button>
-          <p class="font-707 font-medium text-[16px] leading-[22px] text-black whitespace-nowrap">
-            Pop Up
-          </p>
-        </div>
-        <button 
-          @click="$emit('close')"
-          class="apple-glass-icon-btn size-7 flex items-center justify-center rounded-full cursor-pointer hover:bg-neutral-200/60 transition-colors"
-          title="Close"
-        >
-          <img :src="FIGMA_ASSETS.closeIcon" class="w-3.5 h-3.5" alt="Close" />
-        </button>
-      </div>
-    </div>
+    <div class="sm:hidden w-10 h-1 bg-black/20 rounded-full mx-auto mt-2.5 mb-1 shrink-0 self-center" />
 
-    <!-- Segmented 3-Tab Control Bar (Sticky) -->
-    <div class="px-[20px] pt-[12px] pb-[12px] w-full border-b border-[#f0f0f0] bg-white/70 backdrop-blur-md shrink-0 sticky top-0 z-20">
-      <div class="flex items-center p-1 bg-[#ececec]/60 rounded-[10px] w-full gap-1 border-[0.5px] border-black/10">
+    <!-- Compact Pixelmator Single-Row Header -->
+    <div class="flex items-center justify-between gap-2 px-[16px] pt-[14px] pb-[11px] shrink-0 w-full border-b-[0.5px] border-[#f0f0f0]">
+      <div class="flex items-center gap-2 min-w-0">
         <button
-          v-for="t in tabs"
-          :key="t.id"
           type="button"
-          @click="activeTab = t.id"
-          :class="activeTab === t.id 
-            ? 'bg-white text-black shadow-xs font-medium' 
-            : 'text-neutral-500 hover:text-black font-normal'"
-          class="flex-1 h-[30px] rounded-[7px] text-[12px] font-707 flex items-center justify-center gap-1.5 transition-all cursor-pointer select-none"
+          @click="handleBackToCaller"
+          class="editor-drawer-close apple-press"
+          :title="pick('Back', 'Kembali')"
+          :aria-label="pick('Back', 'Kembali')"
         >
-          <component :is="t.icon" class="size-3.5" />
-          <span>{{ t.label }}</span>
+          <ArrowLeft class="w-[13.5px] h-[13.5px] stroke-[2]" />
         </button>
+        <p class="font-sans font-medium text-[14px] leading-[18px] tracking-[-0.012em] text-black whitespace-nowrap">
+          {{ pick('Pop-up Sheet', 'Pop-up') }}
+        </p>
       </div>
+      <button
+        type="button"
+        @click="$emit('close')"
+        class="editor-drawer-close apple-press"
+        :title="pick('Close', 'Tutup')"
+        :aria-label="pick('Close', 'Tutup')"
+      >
+        <X class="w-[13.5px] h-[13.5px] stroke-[2]" />
+      </button>
     </div>
 
-    <!-- TAB 1: CONTENT -->
-    <div v-show="activeTab === 'content'" class="w-full flex flex-col">
+    <!-- Single Scrollable Apple Disclosure Body (Zero Tabs) -->
+    <div class="flex-1 overflow-y-auto w-full pb-[24px] no-scrollbar flex flex-col">
+      <!-- 1. Content (Open by default) -->
+      <InspectorSection :title="pick('Content', 'Konten')" :default-open="true">
       <!-- Header Copywriting (Title & Subtitle) -->
       <div class="content-stretch flex flex-col gap-[14px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
         <!-- Title Textarea -->
         <div class="flex flex-col gap-[6px] w-full">
           <p class="font-707 text-[12px] text-neutral-600 font-medium">
-            Title
+            {{ pick('Heading', 'Judul') }}
           </p>
-          <div class="border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex min-h-[38px] h-auto items-center px-[14px] py-[8px] rounded-[8px] w-full bg-white transition-all">
+          <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex min-h-[38px] h-auto items-start px-[14px] py-[8px] rounded-[8px] w-full bg-white transition-all">
             <textarea 
               v-model="modalTitle"
               rows="1"
               @input="handleTitleInput"
-              placeholder="e.g. Select Arrival Date"
-              class="w-full text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 tracking-tight resize-none bg-transparent leading-[20px] overflow-hidden p-0 m-0"
+              :placeholder="pick('e.g. Select Arrival Date', 'mis. Pilih Tanggal Kedatangan')"
+              class="w-full pr-[30px] text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 tracking-tight resize-none bg-transparent leading-[20px] overflow-hidden p-0 m-0"
+            />
+            <AiRefineButton
+              :text="modalTitle"
+              field-role="modal heading"
+              widget-type="ModalOverlay"
+              :sibling-context="modalSubtitle"
+              :multiline="true"
+              @apply="modalTitle = $event"
             />
           </div>
         </div>
@@ -79,15 +72,23 @@
         <!-- Subtitle Textarea -->
         <div class="flex flex-col gap-[6px] w-full">
           <p class="font-707 text-[12px] text-neutral-600 font-medium">
-            Description
+            {{ pick('Message', 'Isi Pesan') }}
           </p>
-          <div class="border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex min-h-[38px] h-auto items-center px-[14px] py-[8px] rounded-[8px] w-full bg-white transition-all">
+          <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex min-h-[38px] h-auto items-start px-[14px] py-[8px] rounded-[8px] w-full bg-white transition-all">
             <textarea 
               v-model="modalSubtitle"
               rows="2"
               @input="handleSubtitleInput"
-              placeholder="e.g. Please provide a valid email address."
-              class="w-full text-[12px] font-707 text-black focus:outline-none placeholder:text-neutral-400 resize-none bg-transparent leading-[18px] overflow-hidden p-0 m-0"
+              :placeholder="pick('e.g. Enter your email so we can resend your pass.', 'mis. Masukkan email agar kami kirim ulang tiket kamu.')"
+              class="w-full pr-[30px] text-[12px] font-707 text-black focus:outline-none placeholder:text-neutral-400 resize-none bg-transparent leading-[18px] overflow-hidden p-0 m-0"
+            />
+            <AiRefineButton
+              :text="modalSubtitle"
+              field-role="modal message"
+              widget-type="ModalOverlay"
+              :sibling-context="modalTitle"
+              :multiline="true"
+              @apply="modalSubtitle = $event"
             />
           </div>
         </div>
@@ -100,16 +101,16 @@
         class="content-stretch flex flex-col gap-[14px] items-start p-[24px] shrink-0 w-full"
       >
         <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-          Input
+          {{ pick('Input Field', 'Kolom Isian') }}
         </p>
 
         <!-- Field Input Type -->
         <div class="flex flex-col gap-[6px] w-full">
           <div class="flex items-center gap-1.5">
             <p class="font-707 text-[12px] text-neutral-600">
-              Type
+              {{ pick('Input Type', 'Jenis Isian') }}
             </p>
-            <InfoHint text="Choose how the pop-up validates the guest's answer (Email, WhatsApp, or plain Text)." />
+            <InfoHint :text="pick('Choose how the pop-up checks the guest answer (Email, WhatsApp, or plain Text).', 'Pilih format pengecekan jawaban tamu (Email, WhatsApp, atau Teks biasa).')" />
           </div>
           <div class="flex gap-2">
             <button 
@@ -120,7 +121,7 @@
               :class="(fieldType === fType || (fType === 'tel' && (fieldType === 'whatsapp' || fieldType === 'phone'))) ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
               class="flex-1 h-[34px] rounded-[8px] text-[12px] font-707 uppercase cursor-pointer"
             >
-              {{ fType === 'tel' ? 'WhatsApp' : fType }}
+              {{ fType === 'tel' ? 'WhatsApp' : (fType === 'text' ? pick('Text', 'Teks') : 'Email') }}
             </button>
           </div>
         </div>
@@ -128,12 +129,12 @@
         <!-- Input Placeholder -->
         <div class="flex flex-col gap-[6px] w-full">
           <p class="font-707 text-[12px] text-neutral-600">
-            Placeholder
+            {{ pick('Placeholder Text', 'Teks Contoh') }}
           </p>
           <div class="border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
             <input 
               v-model="fieldPlaceholder"
-              :placeholder="fieldType === 'tel' || fieldType === 'whatsapp' ? '81234567890' : (fieldType === 'text' ? 'Text*' : 'Email*')"
+              :placeholder="fieldType === 'tel' || fieldType === 'whatsapp' ? '81234567890' : (fieldType === 'text' ? pick('Your answer*', 'Jawaban kamu*') : 'Email*')"
               class="w-full text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400"
             />
           </div>
@@ -149,9 +150,9 @@
         <div class="flex items-center justify-between w-full">
           <div class="flex items-center gap-1.5">
             <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-              Selection
+              {{ pick('Allow Picking', 'Mode Pilihan') }}
             </p>
-            <InfoHint text="Allow guests to pick multiple options or restrict to a single selection." />
+            <InfoHint :text="pick('Let guests pick multiple options or just one.', 'Izinkan tamu memilih lebih dari satu opsi atau hanya satu.')" />
           </div>
           <div class="flex gap-[6px] items-center">
             <button 
@@ -160,7 +161,7 @@
               :class="allowMultiple ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
               class="px-3 h-[32px] rounded-[6px] flex items-center justify-center font-707 text-[12px] cursor-pointer"
             >
-              Multiple
+              {{ pick('Multiple', 'Banyak') }}
             </button>
             <button 
               type="button"
@@ -168,7 +169,7 @@
               :class="!allowMultiple ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
               class="px-3 h-[32px] rounded-[6px] flex items-center justify-center font-707 text-[12px] cursor-pointer"
             >
-              Single
+              {{ pick('Single', 'Satu') }}
             </button>
           </div>
         </div>
@@ -176,7 +177,7 @@
         <!-- Options Manager Section Header -->
         <div class="flex items-center justify-between w-full pt-1 border-t border-neutral-100">
           <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-            Options ({{ options.length }})
+            {{ pick('Options ({count})', 'Pilihan ({count})', { count: options.length }) }}
           </p>
           <button 
             type="button"
@@ -184,7 +185,7 @@
             class="apple-glass-btn px-2.5 h-[28px] rounded-[6px] text-[11px] font-medium flex items-center gap-1 cursor-pointer"
           >
             <Plus class="size-3.5" />
-            <span>Add Option</span>
+            <span>{{ pick('Add Option', 'Tambah Pilihan') }}</span>
           </button>
         </div>
 
@@ -204,7 +205,7 @@
                 <input 
                   v-model="opt.label" 
                   @input="handleOptionsUpdate"
-                  :placeholder="currentVariant === 'choice-detailed' ? `Pass Option ${idx + 1}` : `Option ${idx + 1}`"
+                  :placeholder="currentVariant === 'choice-detailed' ? pick('Pass Option {n}', 'Pilihan Tiket {n}', { n: idx + 1 }) : pick('Option {n}', 'Pilihan {n}', { n: idx + 1 })"
                   class="w-full font-707 text-[12px] font-medium text-black focus:outline-none placeholder:text-neutral-400"
                 />
               </div>
@@ -213,9 +214,9 @@
               <button 
                 type="button"
                 @click="toggleOptionSelected(idx)"
-                :class="opt.selected ? 'bg-black text-white' : 'bg-neutral-100 text-neutral-400 hover:text-black'"
-                class="size-[32px] rounded-[6px] flex items-center justify-center cursor-pointer transition-colors border-[0.5px] border-black/10 shrink-0"
-                title="Toggle Pre-selected state"
+                :class="opt.selected ? 'apple-glass-btn-dark' : 'apple-glass-btn opacity-75 hover:opacity-100'"
+                class="size-[32px] rounded-[8px] flex items-center justify-center cursor-pointer transition-all shrink-0"
+                :title="pick('Pre-selected by default', 'Pilih otomatis dari awal')"
               >
                 <Check class="w-3.5 h-3.5 stroke-[2.5]" />
               </button>
@@ -227,7 +228,7 @@
                 :disabled="options.length <= 1"
                 :class="options.length <= 1 ? 'opacity-30 cursor-not-allowed' : 'hover:text-red-600 hover:bg-red-50 text-neutral-400 cursor-pointer'"
                 class="size-[32px] rounded-[6px] flex items-center justify-center transition-colors shrink-0"
-                title="Remove option"
+                :title="pick('Remove option', 'Hapus pilihan')"
               >
                 <Trash2 class="w-3.5 h-3.5" />
               </button>
@@ -238,7 +239,7 @@
               <div class="flex items-center justify-between">
                 <span class="text-[11px] font-707 font-medium text-neutral-600 flex items-center gap-1">
                   <Calendar class="w-3 h-3 text-neutral-400" />
-                  <span>Date (DD MMM YYYY)</span>
+                  <span>{{ pick('Date (DD MMM YYYY)', 'Tanggal (DD MMM YYYY)') }}</span>
                 </span>
                 <span class="text-[10px] font-mono text-neutral-400 font-medium">
                   {{ parseDateComponents(opt.sublabel).day }} {{ parseDateComponents(opt.sublabel).month }} {{ parseDateComponents(opt.sublabel).year }}
@@ -287,7 +288,7 @@
                 v-model="opt.description"
                 rows="2"
                 @input="handleOptionsUpdate"
-                placeholder="Event Description Detail..."
+                :placeholder="pick('Event details...', 'Detail acara...')"
                 class="w-full font-707 text-[11px] text-neutral-700 focus:outline-none border-[0.5px] border-[#ccc] focus:border-black rounded-[6px] p-1.5 resize-none leading-relaxed bg-white"
               />
             </div>
@@ -295,13 +296,13 @@
             <!-- Simple Choice: Right Sublabel -->
             <div v-if="currentVariant === 'choice-simple'" class="pl-7">
               <div class="flex items-center justify-between mb-1">
-                <span class="text-[11px] font-707 text-neutral-500">Right Label</span>
+                <span class="text-[11px] font-707 text-neutral-500">{{ pick('Side Note', 'Catatan Samping') }}</span>
               </div>
               <div class="border-[0.5px] border-[#ccc] focus-within:border-black rounded-[6px] px-2.5 h-[30px] flex items-center bg-white">
                 <input 
                   v-model="opt.sublabel" 
                   @input="handleOptionsUpdate"
-                  placeholder="e.g. Indonesia / 2 Sept"
+                  :placeholder="pick('e.g. Jakarta / 2 Sept', 'mis. Jakarta / 2 Sept')"
                   class="w-full font-707 text-[11px] font-medium text-black focus:outline-none placeholder:text-neutral-400"
                 />
               </div>
@@ -316,7 +317,7 @@
           class="w-full h-[36px] rounded-[8px] border-[0.5px] border-dashed border-[#aaa] hover:border-black text-neutral-600 hover:text-black font-707 text-[12px] font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer bg-white/50 mt-1"
         >
           <Plus class="w-3.5 h-3.5" />
-          <span>Add Option</span>
+          <span>{{ pick('Add Option', 'Tambah Pilihan') }}</span>
         </button>
       </div>
 
@@ -327,9 +328,9 @@
       >
         <div class="flex items-center justify-between w-full">
           <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-            Image Grid
+            {{ pick('Photo Grid', 'Grid Foto') }}
           </p>
-          <span class="text-[11px] text-neutral-400 font-mono">4 Slots</span>
+          <span class="text-[11px] text-neutral-400 font-mono">{{ pick('4 Slots', '4 Slot') }}</span>
         </div>
 
         <div class="grid grid-cols-2 gap-3 w-full">
@@ -343,7 +344,7 @@
                 v-if="slot.url" 
                 :src="sizedUrl(slot.url, 320)" 
                 class="w-full h-full object-cover" 
-                alt="Slot" 
+                :alt="pick('Slot {n}', 'Slot {n}', { n: sIdx + 1 })" 
               />
               <div v-else class="size-6 text-neutral-400">
                 <svg viewBox="0 0 94 94" fill="none" class="size-full stroke-current">
@@ -358,12 +359,12 @@
                 @click="openGalleryForSlot(slot.id)"
                 class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white text-[11px] font-medium transition-opacity cursor-pointer"
               >
-                Change
+                {{ pick('Change', 'Ganti') }}
               </button>
             </div>
 
             <div class="flex items-center justify-between">
-              <span class="text-[10px] font-mono text-neutral-500">Slot {{ sIdx + 1 }}</span>
+              <span class="text-[10px] font-mono text-neutral-500">{{ pick('Slot {n}', 'Slot {n}', { n: sIdx + 1 }) }}</span>
               <label class="flex items-center gap-1 text-[10px] text-neutral-600 cursor-pointer">
                 <input 
                   type="checkbox" 
@@ -371,23 +372,23 @@
                   @change="toggleSlotSelected(sIdx)"
                   class="accent-black rounded scale-90"
                 />
-                Select
+                {{ pick('Selected', 'Dipilih') }}
               </label>
             </div>
           </div>
         </div>
       </div>
-    </div>
+      </InspectorSection>
 
-    <!-- TAB 2: VARIANT PRESETS -->
-    <div v-show="activeTab === 'variant'" class="w-full flex flex-col">
+      <!-- 2. Modal Variant Presets -->
+      <InspectorSection :title="pick('Pop-up Style', 'Tipe Pop-up')" :summary="currentVariantLabel">
       <div class="content-stretch flex flex-col gap-[14px] items-start p-[24px] shrink-0 w-full">
         <div class="flex items-center justify-between w-full">
           <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-            Modal Variant
+            {{ pick('Choose Style', 'Pilih Gaya') }}
           </p>
           <span class="font-707 text-[11px] text-neutral-400">
-            5 Presets
+            {{ pick('5 Styles', '5 Gaya') }}
           </span>
         </div>
 
@@ -401,17 +402,17 @@
             class="flex items-center justify-start gap-2.5 px-3 py-2.5 rounded-[8px] text-left transition-all cursor-pointer"
           >
             <component :is="v.icon" class="size-4 shrink-0" />
-            <div class="flex flex-col min-w-0">
-              <span class="font-707 text-[12px] leading-tight truncate">{{ v.label }}</span>
-              <span class="text-[10px] opacity-70 leading-tight truncate">{{ v.desc }}</span>
+            <div class="flex flex-col min-w-0 gap-0.5">
+              <span class="font-707 text-[12px] leading-[15px]">{{ v.label }}</span>
+              <span class="text-[10px] opacity-70 leading-[13px]">{{ v.desc }}</span>
             </div>
           </button>
         </div>
       </div>
-    </div>
+      </InspectorSection>
 
-    <!-- TAB 3: ACTION CTA & RULES -->
-    <div v-show="activeTab === 'action'" class="w-full flex flex-col">
+      <!-- 3. Action CTA & Rules -->
+      <InspectorSection :title="pick('Buttons & Behavior', 'Tombol & Perilaku')">
       <!-- Button Layout Mode (Single vs Dual — Message / Alert variant) -->
       <div
         v-if="currentVariant === 'message-alert'"
@@ -420,9 +421,9 @@
         <div class="flex items-center justify-between w-full">
           <div class="flex items-center gap-1.5">
             <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-              Button Layout
+              {{ pick('Buttons', 'Jumlah Tombol') }}
             </p>
-            <InfoHint text="Show one action button or two independent buttons (e.g. Confirm / Cancel, Yes / No)." />
+            <InfoHint :text="pick('Show one button or two separate buttons (like Confirm / Cancel).', 'Tampilkan satu tombol atau dua tombol terpisah (mis. Lanjut / Batal).')" />
           </div>
           <div class="flex gap-[6px] items-center">
             <button
@@ -431,7 +432,7 @@
               :class="buttonLayout === 'single' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
               class="px-3 h-[30px] rounded-[6px] flex items-center justify-center font-707 text-[12px] cursor-pointer transition-all"
             >
-              Single
+              {{ pick('One', 'Satu') }}
             </button>
             <button
               type="button"
@@ -439,7 +440,7 @@
               :class="buttonLayout === 'dual' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
               class="px-3 h-[30px] rounded-[6px] flex items-center justify-center font-707 text-[12px] cursor-pointer transition-all"
             >
-              Dual
+              {{ pick('Two', 'Dua') }}
             </button>
           </div>
         </div>
@@ -447,7 +448,7 @@
         <!-- Dual Button Orientation (Side by Side vs Stacked) -->
         <div v-if="isDualMessageAlert" class="flex items-center justify-between w-full pt-2 border-t border-black/5">
           <p class="font-707 font-medium text-[12px] text-neutral-800">
-            Direction
+            {{ pick('Layout', 'Susunan') }}
           </p>
           <div class="flex gap-[6px] items-center">
             <button
@@ -456,7 +457,7 @@
               :class="dualOrientation === 'horizontal' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
               class="px-2.5 h-[28px] rounded-[6px] flex items-center justify-center font-707 text-[11px] cursor-pointer transition-all"
             >
-              Side by Side
+              {{ pick('Side by Side', 'Berdampingan') }}
             </button>
             <button
               type="button"
@@ -464,7 +465,7 @@
               :class="dualOrientation === 'vertical' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
               class="px-2.5 h-[28px] rounded-[6px] flex items-center justify-center font-707 text-[11px] cursor-pointer transition-all"
             >
-              Stacked
+              {{ pick('Stacked', 'Bertumpuk') }}
             </button>
           </div>
         </div>
@@ -473,18 +474,18 @@
       <!-- Action Button 1 CTA Setup -->
       <div class="content-stretch flex flex-col gap-[14px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
         <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-          {{ isDualMessageAlert ? 'Button 1 (Primary)' : 'Button' }}
+          {{ isDualMessageAlert ? pick('Primary Button', 'Tombol Utama') : pick('Button', 'Tombol') }}
         </p>
 
         <!-- Button 1 Label -->
         <div class="flex flex-col gap-[6px] w-full">
           <p class="font-707 text-[12px] text-neutral-600 font-medium">
-            Label
+            {{ pick('Button Label', 'Label Tombol') }}
           </p>
           <div class="border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
             <input 
               v-model="buttonText"
-              :placeholder="isDualMessageAlert ? 'e.g. Confirm' : 'e.g. Done'"
+              :placeholder="isDualMessageAlert ? pick('e.g. Confirm', 'mis. Lanjut') : pick('e.g. Done', 'mis. Selesai')"
               class="w-full text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 tracking-tight"
             />
           </div>
@@ -493,16 +494,12 @@
         <!-- Button 1 Style (Dual Message/Alert Mode) -->
         <div v-if="isDualMessageAlert" class="flex flex-col gap-[6px] w-full">
           <p class="font-707 text-[12px] text-neutral-600 font-medium">
-            Style
+            {{ pick('Style', 'Warna') }}
           </p>
           <div class="grid grid-cols-3 gap-1.5 w-full">
             <button
               type="button"
-              v-for="st in ([
-                { label: 'Black', value: 'black' },
-                { label: 'White', value: 'white' },
-                { label: 'Outline', value: 'ghost' }
-              ] as const)"
+              v-for="st in primaryStyleOptions"
               :key="'p_' + st.value"
               @click="buttonVariant = st.value"
               :class="buttonVariant === st.value ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
@@ -517,18 +514,14 @@
         <div class="flex flex-col gap-[6px] w-full">
           <div class="flex items-center gap-1.5">
             <p class="font-707 text-[12px] text-neutral-600 font-medium">
-              On Click
+              {{ pick('When Tapped', 'Saat Ditekan') }}
             </p>
-            <InfoHint text="Action triggered when the guest clicks this pop-up button." />
+            <InfoHint :text="pick('What happens when a guest taps this button.', 'Aksi yang terjadi saat tamu menekan tombol ini.')" />
           </div>
           <div class="grid grid-cols-3 gap-1.5 w-full">
             <button 
               type="button"
-              v-for="act in ([
-                { label: currentVariant === 'message-alert' ? 'Close' : 'Submit', value: 'submit-close' },
-                { label: 'Go to Page', value: 'next_page' },
-                { label: 'Link URL', value: 'link' }
-              ] as const)"
+              v-for="act in primaryActionOptions"
               :key="act.value"
               @click="buttonAction = act.value"
               :class="buttonAction === act.value ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
@@ -543,9 +536,9 @@
         <div v-if="buttonAction === 'next_page'" class="flex flex-col gap-[6px] w-full animate-in fade-in duration-150">
           <div class="flex items-center gap-1.5">
             <p class="font-707 text-[12px] text-neutral-600 font-medium">
-              Target Page
+              {{ pick('Destination Page', 'Halaman Tujuan') }}
             </p>
-            <InfoHint text="Choose which page opens after this pop-up button is clicked." />
+            <InfoHint :text="pick('Choose which page opens after this button is tapped.', 'Pilih halaman yang dibuka setelah tombol ini ditekan.')" />
           </div>
           <div class="relative" ref="modalTargetPageBtnRef">
             <button
@@ -564,7 +557,7 @@
                 v-if="isModalTargetPageDropdownOpen" 
                 ref="modalTargetPageMenuRef"
                 :style="modalTargetPagePopoverStyle"
-                class="bg-white/95 backdrop-blur-xl border border-black/10 rounded-[8px] shadow-[0px_8px_30px_rgba(0,0,0,0.15)] py-1 z-50 flex flex-col overflow-y-auto animate-in fade-in duration-150 select-none"
+                class="editor-glass-popover rounded-[12px] py-1 z-50 flex flex-col overflow-y-auto animate-in fade-in duration-150 select-none"
               >
                 <button
                   type="button"
@@ -572,7 +565,7 @@
                   class="flex items-center justify-between px-[14px] py-[8px] text-left hover:bg-black/5 transition-colors cursor-pointer"
                   :class="!buttonTargetPageId ? 'font-medium text-black bg-black/5' : 'text-neutral-700'"
                 >
-                  <span class="font-707 text-[12.5px]">Next Page (Default)</span>
+                  <span class="font-707 text-[12.5px]">{{ pick('Next Page (Default)', 'Halaman Berikutnya (Otomatis)') }}</span>
                   <Check v-if="!buttonTargetPageId" class="size-[14px] text-black" />
                 </button>
                 <button
@@ -587,7 +580,7 @@
                     buttonTargetPageId === p.id ? 'font-medium text-black bg-black/5' : 'text-neutral-700'
                   ]"
                 >
-                  <span class="font-707 text-[12.5px] truncate pr-2">{{ p.label }}<span v-if="p.isCurrent"> (Current)</span></span>
+                  <span class="font-707 text-[12.5px] truncate pr-2">{{ p.label }}<span v-if="p.isCurrent">{{ pick(' (Current)', ' (Saat ini)') }}</span></span>
                   <Check v-if="buttonTargetPageId === p.id" class="size-[14px] text-black shrink-0" />
                 </button>
               </div>
@@ -598,7 +591,7 @@
         <!-- External URL input if Link is active -->
         <div v-if="buttonAction === 'link'" class="flex flex-col gap-[6px] w-full animate-in fade-in duration-150">
           <p class="font-707 text-[12px] text-neutral-600 font-medium">
-            URL
+            {{ pick('Link URL', 'Alamat Link') }}
           </p>
           <div class="border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
             <input 
@@ -613,7 +606,7 @@
               v-model="buttonOpenInNewTab" 
               class="rounded accent-black scale-95"
             />
-            <span>Open in New Tab</span>
+            <span>{{ pick('Open in new tab', 'Buka di tab baru') }}</span>
           </label>
         </div>
       </div>
@@ -624,18 +617,18 @@
         class="content-stretch flex flex-col gap-[14px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0] animate-in fade-in duration-150"
       >
         <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-          Button 2 (Secondary)
+          {{ pick('Secondary Button', 'Tombol Kedua') }}
         </p>
 
         <!-- Button 2 Label -->
         <div class="flex flex-col gap-[6px] w-full">
           <p class="font-707 text-[12px] text-neutral-600 font-medium">
-            Label
+            {{ pick('Button Label', 'Label Tombol') }}
           </p>
           <div class="border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
             <input 
               v-model="secondaryButtonText"
-              placeholder="e.g. Cancel"
+              :placeholder="pick('e.g. Cancel', 'mis. Batal')"
               class="w-full text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 tracking-tight"
             />
           </div>
@@ -644,16 +637,12 @@
         <!-- Button 2 Style -->
         <div class="flex flex-col gap-[6px] w-full">
           <p class="font-707 text-[12px] text-neutral-600 font-medium">
-            Style
+            {{ pick('Style', 'Warna') }}
           </p>
           <div class="grid grid-cols-3 gap-1.5 w-full">
             <button
               type="button"
-              v-for="st in ([
-                { label: 'Outline', value: 'ghost' },
-                { label: 'White', value: 'white' },
-                { label: 'Black', value: 'black' }
-              ] as const)"
+              v-for="st in secondaryStyleOptions"
               :key="'s_' + st.value"
               @click="secondaryButtonVariant = st.value"
               :class="secondaryButtonVariant === st.value ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
@@ -668,18 +657,14 @@
         <div class="flex flex-col gap-[6px] w-full">
           <div class="flex items-center gap-1.5">
             <p class="font-707 text-[12px] text-neutral-600 font-medium">
-              On Click
+              {{ pick('When Tapped', 'Saat Ditekan') }}
             </p>
-            <InfoHint text="Independent action triggered when the guest clicks the secondary button." />
+            <InfoHint :text="pick('Separate action when a guest taps the second button.', 'Aksi terpisah saat tamu menekan tombol kedua.')" />
           </div>
           <div class="grid grid-cols-3 gap-1.5 w-full">
             <button 
               type="button"
-              v-for="act in ([
-                { label: 'Close', value: 'submit-close' },
-                { label: 'Go to Page', value: 'next_page' },
-                { label: 'Link URL', value: 'link' }
-              ] as const)"
+              v-for="act in secondaryActionOptions"
               :key="'sec_' + act.value"
               @click="secondaryButtonAction = act.value"
               :class="secondaryButtonAction === act.value ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
@@ -694,9 +679,9 @@
         <div v-if="secondaryButtonAction === 'next_page'" class="flex flex-col gap-[6px] w-full animate-in fade-in duration-150">
           <div class="flex items-center gap-1.5">
             <p class="font-707 text-[12px] text-neutral-600 font-medium">
-              Target Page
+              {{ pick('Destination Page', 'Halaman Tujuan') }}
             </p>
-            <InfoHint text="Choose which page opens after Button 2 is clicked." />
+            <InfoHint :text="pick('Choose which page opens when the second button is tapped.', 'Pilih halaman yang dibuka saat tombol kedua ditekan.')" />
           </div>
           <div class="relative" ref="secondaryTargetPageBtnRef">
             <button
@@ -715,7 +700,7 @@
                 v-if="isSecondaryTargetPageDropdownOpen" 
                 ref="secondaryTargetPageMenuRef"
                 :style="secondaryTargetPagePopoverStyle"
-                class="bg-white/95 backdrop-blur-xl border border-black/10 rounded-[8px] shadow-[0px_8px_30px_rgba(0,0,0,0.15)] py-1 z-50 flex flex-col overflow-y-auto animate-in fade-in duration-150 select-none"
+                class="editor-glass-popover rounded-[12px] py-1 z-50 flex flex-col overflow-y-auto animate-in fade-in duration-150 select-none"
               >
                 <button
                   type="button"
@@ -723,7 +708,7 @@
                   class="flex items-center justify-between px-[14px] py-[8px] text-left hover:bg-black/5 transition-colors cursor-pointer"
                   :class="!secondaryButtonTargetPageId ? 'font-medium text-black bg-black/5' : 'text-neutral-700'"
                 >
-                  <span class="font-707 text-[12.5px]">Next Page (Default)</span>
+                  <span class="font-707 text-[12.5px]">{{ pick('Next Page (Default)', 'Halaman Berikutnya (Otomatis)') }}</span>
                   <Check v-if="!secondaryButtonTargetPageId" class="size-[14px] text-black" />
                 </button>
                 <button
@@ -738,7 +723,7 @@
                     secondaryButtonTargetPageId === p.id ? 'font-medium text-black bg-black/5' : 'text-neutral-700'
                   ]"
                 >
-                  <span class="font-707 text-[12.5px] truncate pr-2">{{ p.label }}<span v-if="p.isCurrent"> (Current)</span></span>
+                  <span class="font-707 text-[12.5px] truncate pr-2">{{ p.label }}<span v-if="p.isCurrent">{{ pick(' (Current)', ' (Saat ini)') }}</span></span>
                   <Check v-if="secondaryButtonTargetPageId === p.id" class="size-[14px] text-black shrink-0" />
                 </button>
               </div>
@@ -749,7 +734,7 @@
         <!-- External URL input if Button 2 Link is active -->
         <div v-if="secondaryButtonAction === 'link'" class="flex flex-col gap-[6px] w-full animate-in fade-in duration-150">
           <p class="font-707 text-[12px] text-neutral-600 font-medium">
-            URL
+            {{ pick('Link URL', 'Alamat Link') }}
           </p>
           <div class="border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
             <input 
@@ -764,7 +749,7 @@
               v-model="secondaryButtonOpenInNewTab" 
               class="rounded accent-black scale-95"
             />
-            <span>Open in New Tab</span>
+            <span>{{ pick('Open in new tab', 'Buka di tab baru') }}</span>
           </label>
         </div>
       </div>
@@ -773,25 +758,26 @@
       <div class="content-stretch flex items-center justify-between p-[24px] shrink-0 w-full">
         <div class="flex items-center gap-1.5">
           <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-            Dismiss on Backdrop Click
+            {{ pick('Close When Tapping Outside', 'Tutup Saat Tap di Luar') }}
           </p>
-          <InfoHint text="Close pop-up when tapping outside the bottom sheet." />
+          <InfoHint :text="pick('Close the pop-up when guests tap the dim area outside it.', 'Tutup pop-up saat tamu mengetuk area luar pop-up.')" />
         </div>
         <button 
           type="button"
           role="switch"
           :aria-checked="dismissible"
           @click="dismissible = !dismissible"
-          class="relative inline-flex h-[22px] w-[40px] shrink-0 cursor-pointer rounded-full p-[2px] transition-colors duration-200 ease-in-out focus:outline-none"
-          :class="dismissible ? 'bg-black' : 'bg-neutral-200'"
-          title="Toggle Dismiss on Backdrop Click"
+          class="apple-glass-switch h-[22px] w-[40px] focus:outline-none"
+          :class="{ 'is-on': dismissible }"
+          :title="pick('Toggle close on outside tap', 'Aktifkan/matikan tutup saat tap di luar')"
         >
           <span 
-            class="pointer-events-none inline-block h-[18px] w-[18px] transform rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.2)] ring-0 transition duration-200 ease-in-out"
+            class="apple-glass-switch-thumb h-[17px] w-[17px]"
             :class="dismissible ? 'translate-x-[18px]' : 'translate-x-0'"
           />
         </button>
       </div>
+      </InspectorSection>
     </div>
   </aside>
 </template>
@@ -800,12 +786,15 @@
 import { sizedUrl } from '../../services/responsiveImage.ts';
 import { ref, computed } from 'vue';
 import { useEditorStore } from '../../stores/editorStore.ts';
-import { FIGMA_ASSETS } from '../../constants/figmaAssets.ts';
+import { useI18n } from '../../i18n/index.ts';
 import type { ModalVariant, ModalOption, ModalImageSlot, ModalButtonAction, ModalButtonLayout, ModalButtonStyle } from '../../types/editor.ts';
 import { useModalPopover } from '../common/modalPopover.ts';
 import InfoHint from '../common/InfoHint.vue';
+import InspectorSection from './InspectorSection.vue';
+import AiRefineButton from './AiRefineButton.vue';
 import { getFunnelTargetPages, DEFAULT_CHOICE_ROUTE_MODAL_PROPS } from './ctaActions.ts';
 import { 
+  X,
   Bell, 
   TextCursorInput, 
   ListOrdered, 
@@ -816,9 +805,7 @@ import {
   ArrowLeft,
   Check,
   Calendar,
-  ChevronDown,
-  FileText,
-  Sliders
+  ChevronDown
 } from 'lucide-vue-next';
 
 defineProps<{
@@ -828,15 +815,6 @@ defineProps<{
 defineEmits<{
   (e: 'close'): void;
 }>();
-
-// 3-Tab Segment Navigation
-type TabType = 'content' | 'variant' | 'action';
-const activeTab = ref<TabType>('content');
-const tabs = [
-  { id: 'content' as const, label: 'Content', icon: FileText },
-  { id: 'variant' as const, label: 'Type', icon: LayoutGrid },
-  { id: 'action' as const, label: 'Action', icon: Sliders }
-];
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAYS = Array.from({ length: 31 }, (_, i) => String(i + 1).padStart(2, '0'));
@@ -867,6 +845,7 @@ function updateOptionDate(index: number, part: 'day' | 'month' | 'year', val: st
 }
 
 const editorStore = useEditorStore();
+const { pick } = useI18n();
 const sidebarRef = ref<HTMLElement | null>(null);
 
 const currentWidget = computed(() => {
@@ -942,13 +921,13 @@ function updateModalData(propsToUpdate: Record<string, any>) {
   }
 }
 
-const modalVariants = [
-  { id: 'message-alert' as ModalVariant, label: 'Message / Alert', desc: 'Status notice', icon: Bell },
-  { id: 'message-field' as ModalVariant, label: 'Message + Field', desc: 'Input prompt', icon: TextCursorInput },
-  { id: 'choice-detailed' as ModalVariant, label: 'Detailed Choice', desc: 'Date & description', icon: ListOrdered },
-  { id: 'choice-simple' as ModalVariant, label: 'Simple Choice', desc: 'Code & country', icon: ListFilter },
-  { id: 'image-matrix' as ModalVariant, label: 'Image Matrix', desc: '3:4 shoe/product grid', icon: LayoutGrid }
-];
+const modalVariants = computed(() => [
+  { id: 'message-alert' as ModalVariant, label: pick('Notice / Alert', 'Pesan / Info'), desc: pick('Simple message', 'Pesan singkat'), icon: Bell },
+  { id: 'message-field' as ModalVariant, label: pick('Message + Input', 'Pesan + Isian'), desc: pick('Ask for an answer', 'Minta jawaban tamu'), icon: TextCursorInput },
+  { id: 'choice-detailed' as ModalVariant, label: pick('Detailed List', 'Pilihan Lengkap'), desc: pick('With date & notes', 'Dengan tanggal & info'), icon: ListOrdered },
+  { id: 'choice-simple' as ModalVariant, label: pick('Simple List', 'Pilihan Ringkas'), desc: pick('Title & side note', 'Judul & catatan singkat'), icon: ListFilter },
+  { id: 'image-matrix' as ModalVariant, label: pick('Photo Grid', 'Grid Foto'), desc: pick('4-photo picker', 'Pilihan 4 foto'), icon: LayoutGrid }
+]);
 
 const currentVariant = computed<ModalVariant>({
   get: () => targetModalData.value.variant || 'message-alert',
@@ -956,6 +935,35 @@ const currentVariant = computed<ModalVariant>({
     updateModalData({ variant: val });
   }
 });
+
+const currentVariantLabel = computed(() => {
+  const match = modalVariants.value.find(v => v.id === currentVariant.value);
+  return match ? match.label : currentVariant.value;
+});
+
+const primaryStyleOptions = computed(() => [
+  { label: pick('Black', 'Hitam'), value: 'black' as const },
+  { label: pick('White', 'Putih'), value: 'white' as const },
+  { label: pick('Outline', 'Garis'), value: 'ghost' as const }
+]);
+
+const secondaryStyleOptions = computed(() => [
+  { label: pick('Outline', 'Garis'), value: 'ghost' as const },
+  { label: pick('White', 'Putih'), value: 'white' as const },
+  { label: pick('Black', 'Hitam'), value: 'black' as const }
+]);
+
+const primaryActionOptions = computed(() => [
+  { label: currentVariant.value === 'message-alert' ? pick('Close', 'Tutup') : pick('Submit', 'Kirim'), value: 'submit-close' as const },
+  { label: pick('Go to Page', 'Ke Halaman'), value: 'next_page' as const },
+  { label: pick('Open Link', 'Buka Link'), value: 'link' as const }
+]);
+
+const secondaryActionOptions = computed(() => [
+  { label: pick('Close', 'Tutup'), value: 'submit-close' as const },
+  { label: pick('Go to Page', 'Ke Halaman'), value: 'next_page' as const },
+  { label: pick('Open Link', 'Buka Link'), value: 'link' as const }
+]);
 
 const modalTitle = computed({
   get: () => targetModalData.value.title || '',
@@ -1095,9 +1103,9 @@ const buttonTargetPageId = computed({
 });
 
 const selectedModalTargetPageLabel = computed(() => {
-  if (!buttonTargetPageId.value) return 'Next Page (Default)';
+  if (!buttonTargetPageId.value) return pick('Next Page (Default)', 'Halaman Berikutnya (Otomatis)');
   const match = funnelTargetPages.value.find(p => p.id === buttonTargetPageId.value);
-  return match ? match.label : 'Next Page (Default)';
+  return match ? match.label : pick('Next Page (Default)', 'Halaman Berikutnya (Otomatis)');
 });
 
 function selectModalTargetPage(id: string) {
@@ -1153,9 +1161,9 @@ const secondaryButtonTargetPageId = computed({
 });
 
 const selectedSecondaryTargetPageLabel = computed(() => {
-  if (!secondaryButtonTargetPageId.value) return 'Next Page (Default)';
+  if (!secondaryButtonTargetPageId.value) return pick('Next Page (Default)', 'Halaman Berikutnya (Otomatis)');
   const match = funnelTargetPages.value.find(p => p.id === secondaryButtonTargetPageId.value);
-  return match ? match.label : 'Next Page (Default)';
+  return match ? match.label : pick('Next Page (Default)', 'Halaman Berikutnya (Otomatis)');
 });
 
 function selectSecondaryTargetPage(id: string) {

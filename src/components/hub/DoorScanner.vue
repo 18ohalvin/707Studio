@@ -26,11 +26,11 @@
           </div>
 
           <div class="flex items-center gap-1">
-            <button type="button" @click="soundOn = !soundOn" class="size-[36px] rounded-[8px] hover:bg-white/10 active:bg-white/15 flex items-center justify-center cursor-pointer text-white/70 hover:text-white transition-colors" :title="soundOn ? 'Mute scan sounds' : 'Enable scan sounds'">
+            <button type="button" @click="soundOn = !soundOn" class="size-[36px] rounded-[8px] hover:bg-white/10 active:bg-white/15 flex items-center justify-center cursor-pointer text-white/70 hover:text-white transition-colors" :title="soundOn ? pick('Mute scan sounds', 'Matikan suara scan') : pick('Enable scan sounds', 'Nyalakan suara scan')">
               <Volume2 v-if="soundOn" class="w-4 h-4" />
               <VolumeX v-else class="w-4 h-4" />
             </button>
-            <button type="button" @click="toggleFullscreen" class="size-[36px] rounded-[8px] hover:bg-white/10 active:bg-white/15 flex items-center justify-center cursor-pointer text-white/70 hover:text-white transition-colors" :title="isFullscreen ? 'Exit fullscreen' : 'Fullscreen mode'">
+            <button type="button" @click="toggleFullscreen" class="size-[36px] rounded-[8px] hover:bg-white/10 active:bg-white/15 flex items-center justify-center cursor-pointer text-white/70 hover:text-white transition-colors" :title="isFullscreen ? pick('Exit fullscreen', 'Keluar layar penuh') : pick('Fullscreen mode', 'Layar penuh')">
               <Minimize2 v-if="isFullscreen" class="w-4 h-4" />
               <Maximize2 v-else class="w-4 h-4" />
             </button>
@@ -55,8 +55,8 @@
             <div class="size-12 rounded-[14px] bg-white/[0.04] border border-white/10 flex items-center justify-center text-white/40 mb-3">
               <ScanLine class="w-6 h-6" />
             </div>
-            <p class="text-[15px] text-white/90 font-medium font-sans">Ready to Scan</p>
-            <p class="text-[12px] text-white/40 mt-1 max-w-[260px] font-sans">Point QR code to camera, use handheld scanner, or type Access ID.</p>
+            <p class="text-[15px] text-white/90 font-medium font-sans">{{ pick('Ready to Scan', 'Siap Scan') }}</p>
+            <p class="text-[12px] text-white/40 mt-1 max-w-[260px] font-sans">{{ pick('Point QR pass at camera, use a handheld scanner, or type the Access ID.', 'Arahkan tiket QR ke kamera, pakai scanner genggam, atau ketik Access ID.') }}</p>
           </div>
 
           <!-- Checking spinner -->
@@ -67,7 +67,7 @@
           <!-- Live camera badge (only when cameraOn is true) -->
           <div v-if="cameraOn" class="absolute top-3 left-3 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-xs border border-white/15 text-[11px] text-white/80 pointer-events-none animate-apple-pop">
             <span class="size-1.5 rounded-full bg-moss-400 animate-pulse" />
-            <span>Camera Live</span>
+            <span>{{ pick('Camera Live', 'Kamera Aktif') }}</span>
           </div>
         </div>
 
@@ -78,9 +78,9 @@
             class="h-[36px] px-3.5 rounded-[8px] border border-white/15 hover:bg-white/10 text-[12.5px] font-medium flex items-center gap-2 cursor-pointer active:bg-white/15 transition-colors"
           >
             <Camera class="w-4 h-4" />
-            <span>{{ cameraOn ? 'Stop Camera' : 'Scan with Camera' }}</span>
+            <span>{{ cameraOn ? pick('Stop Camera', 'Matikan Kamera') : pick('Scan QR Pass', 'Scan Tiket QR') }}</span>
           </button>
-          <span class="text-[11.5px] text-white/40 text-right">USB & Bluetooth scanners ready</span>
+          <span class="text-[11.5px] text-white/40 text-right">{{ pick('USB & Bluetooth scanners ready', 'Scanner USB & Bluetooth siap pakai') }}</span>
         </div>
       </section>
 
@@ -91,7 +91,7 @@
           <div class="flex items-center justify-between text-[11px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">
             <span class="flex items-center gap-1.5">
               <span class="size-2 rounded-full transition-colors duration-300" :style="{ backgroundColor: barColor }" />
-              Live Booth Capacity
+              {{ pick('Live Capacity', 'Kapasitas Ruangan') }}
             </span>
             <span class="tabular-nums font-mono text-[13px] font-medium" :class="isDark ? 'text-white' : 'text-black'">
               <span class="apple-counter-ticker">{{ insideCount }}</span> <span :class="isDark ? 'text-neutral-400' : 'text-neutral-400'" class="font-normal">/ {{ maxCapacity }}</span>
@@ -131,7 +131,7 @@
                 autocomplete="off"
                 autocapitalize="characters"
                 spellcheck="false"
-                placeholder="Access ID or WhatsApp (e.g. 9M4 or phone)"
+                :placeholder="pick('Access ID or WhatsApp (e.g. 9M4 or phone)', 'Access ID atau WhatsApp (mis. 9M4 atau no. HP)')"
                 class="w-full h-[52px] pl-11 pr-11 rounded-[12px] border text-[24px] font-medium font-mono tracking-normal uppercase placeholder:text-[14px] placeholder:tracking-normal placeholder:font-normal placeholder:normal-case outline-none transition-colors"
                 :class="isDark ? 'bg-white/[0.06] border-white/15 text-white placeholder:text-neutral-500 focus:border-white focus:bg-white/[0.1]' : 'bg-black/[0.04] border-black/15 text-black placeholder:text-neutral-400 focus:border-black focus:bg-white'"
               />
@@ -141,7 +141,7 @@
                 @pointerdown.prevent="clearInput"
                 class="absolute right-2 top-1/2 -translate-y-1/2 size-[36px] rounded-[9px] flex items-center justify-center cursor-pointer transition-colors"
                 :class="isDark ? 'active:bg-white/15 text-neutral-400 hover:text-white' : 'active:bg-black/10 text-neutral-500'"
-                title="Clear"
+                :title="pick('Clear', 'Hapus')"
               >
                 <X class="w-5 h-5" />
               </button>
@@ -151,10 +151,10 @@
               @click="view = 'log'"
               class="h-[52px] px-4 rounded-[12px] border text-[15px] font-medium flex items-center gap-2.5 cursor-pointer transition-colors shrink-0"
               :class="isDark ? 'border-white/15 bg-white/5 text-white hover:bg-white/10 active:bg-white/15' : 'border-black/15 bg-white text-black active:bg-black/10'"
-              title="Who is inside, and cancel a wrong admit"
+              :title="pick('View who is inside or undo a check-in', 'Lihat tamu di dalam atau batalkan check-in')"
             >
               <ListChecks class="w-5 h-5" />
-              Log
+              {{ pick('Log', 'Riwayat') }}
               <span class="tabular-nums text-[12px] px-1.5 py-0.5 rounded-full" :class="isDark ? 'bg-white/15 text-white' : 'bg-black/10 text-black'">{{ insideCount }}</span>
             </button>
           </form>
@@ -183,8 +183,8 @@
                 </div>
                 <span class="shrink-0 px-2 py-0.5 rounded-full text-[11px] font-medium border" :class="matchChipClass(m.guest)">{{ matchChipLabel(m.guest) }}</span>
               </button>
-              <p v-if="!candidates.length" class="text-[14px] text-neutral-500 px-1 pt-1">No guest ends with “{{ query }}”. Check the characters, or try the WhatsApp number.</p>
-              <p v-else-if="candidates.length > 1" class="text-[12.5px] text-neutral-500 px-1">{{ candidates.length }} guests share this ending. Tap the right one, or type more.</p>
+              <p v-if="!candidates.length" class="text-[14px] text-neutral-500 px-1 pt-1">{{ pick('No guest ends with “{query}”. Check the characters or try their WhatsApp number.', 'Tidak ada tamu berakhiran “{query}”. Cek lagi kodenya atau coba nomor WhatsApp.', { query }) }}</p>
+              <p v-else-if="candidates.length > 1" class="text-[12.5px] text-neutral-500 px-1">{{ pick('{count} guests share this ending. Tap the right one, or keep typing.', '{count} tamu punya akhiran sama. Pilih yang sesuai atau ketik lagi.', { count: candidates.length }) }}</p>
             </template>
             <div v-else-if="queueEnabled" class="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
               <!-- Multi-person Auto-Batch & Serving Dispatch Header -->
@@ -196,7 +196,7 @@
                   <!-- Left: Serving #XX with quick -1 / +1 step -->
                   <div class="flex items-center gap-2">
                     <Volume2 class="w-3.5 h-3.5 shrink-0" :class="isDark ? 'text-neutral-400' : 'text-neutral-600'" />
-                    <span class="text-[11px] font-mono uppercase tracking-normal" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">Serving</span>
+                    <span class="text-[11px] font-mono uppercase tracking-normal" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Serving', 'Dipanggil') }}</span>
                     <span class="px-2 py-0.5 rounded-[6px] font-mono text-[13px] font-medium" :class="isDark ? 'bg-white text-black' : 'bg-black text-white'">#{{ currentCalledNumber }}</span>
                     <div class="flex items-center gap-1 ml-0.5">
                       <button
@@ -205,7 +205,7 @@
                         :disabled="currentCalledNumber <= 1"
                         class="size-6 rounded-[5px] border text-[11px] font-mono font-medium disabled:opacity-30 cursor-pointer flex items-center justify-center transition-colors"
                         :class="isDark ? 'border-white/15 bg-white/10 text-white hover:bg-white/20' : 'border-black/15 bg-white text-black hover:bg-black/5'"
-                        title="Step back to previous number"
+                        :title="pick('Previous number', 'Nomor sebelumnya')"
                       >
                         -
                       </button>
@@ -214,7 +214,7 @@
                         @click="stepQueueCaller(1)"
                         class="size-6 rounded-[5px] border text-[11px] font-mono font-medium cursor-pointer flex items-center justify-center transition-colors"
                         :class="isDark ? 'border-white/15 bg-white/10 text-white hover:bg-white/20' : 'border-black/15 bg-white text-black hover:bg-black/5'"
-                        title="Step to next number"
+                        :title="pick('Next number', 'Nomor berikutnya')"
                       >
                         +
                       </button>
@@ -229,10 +229,10 @@
                       @click="autoCallQueue = !autoCallQueue"
                       class="h-[28px] px-2.5 rounded-[7px] text-[11px] font-medium border flex items-center gap-1.5 cursor-pointer transition-colors"
                       :class="autoCallQueue ? (isDark ? 'bg-moss-950/50 text-moss-300 border-moss-500/40' : 'bg-moss-50 text-moss-800 border-moss-300') : (isDark ? 'bg-white/5 text-neutral-300 border-white/15 hover:bg-white/10' : 'bg-white text-neutral-500 border-black/15 hover:bg-black/5')"
-                      title="When visitors exit, automatically batch-call waiting guests to fill open spots"
+                      :title="pick('Automatically call waiting guests when spots open up', 'Otomatis panggil tamu berikutnya saat ada slot kosong')"
                     >
                       <span class="size-1.5 rounded-full" :class="autoCallQueue ? 'bg-moss-500' : 'bg-neutral-400'" />
-                      <span>Auto-Call: <strong>{{ autoCallQueue ? 'ON' : 'OFF' }}</strong></span>
+                      <span>{{ pick('Auto-Call:', 'Auto-Panggil:') }} <strong>{{ autoCallQueue ? pick('ON', 'ON') : pick('OFF', 'OFF') }}</strong></span>
                     </button>
 
                     <!-- Batch Call Button -->
@@ -242,11 +242,11 @@
                       :disabled="isBatchCalling || !waitingQueueGuests.length"
                       class="h-[28px] px-3 rounded-[7px] text-[11.5px] font-medium cursor-pointer flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs transition-colors"
                       :class="isDark ? 'bg-white text-black hover:bg-neutral-200 active:bg-neutral-300' : 'bg-black text-white hover:bg-neutral-800 active:bg-neutral-700'"
-                      title="Dispatch WhatsApp notification to next guest(s) in line"
+                      :title="pick('Send WhatsApp alert to the next waiting guest(s)', 'Kirim notifikasi WhatsApp ke tamu berikutnya di antrian')"
                     >
                       <RefreshCw v-if="isBatchCalling" class="w-3.5 h-3.5 animate-spin" />
                       <BellRing v-else class="w-3.5 h-3.5" :class="isDark ? 'text-moss-600' : 'text-moss-500'" />
-                      <span>Call Next ({{ availableSpots > 0 ? `${availableSpots} Spots` : '1 Pax' }})</span>
+                      <span>{{ availableSpots > 0 ? pick('Call Next Number ({count})', 'Panggil Nomor Berikutnya ({count})', { count: availableSpots }) : pick('Call Next Number (1)', 'Panggil Nomor Berikutnya (1)') }}</span>
                     </button>
                   </div>
                 </div>
@@ -257,9 +257,9 @@
                 <div class="flex items-center justify-between px-1 text-[10.5px] uppercase tracking-normal font-medium" :class="isDark ? 'text-moss-300' : 'text-moss-800'">
                   <span class="flex items-center gap-1.5">
                     <span class="size-2 rounded-full bg-moss-600" />
-                    Currently Calling ({{ currentlyCalledGuests.length }})
+                    {{ pick('Currently Calling ({count})', 'Sedang Dipanggil ({count})', { count: currentlyCalledGuests.length }) }}
                   </span>
-                  <span class="text-[10px] text-neutral-400 font-normal">Ready for admission</span>
+                  <span class="text-[10px] text-neutral-400 font-normal">{{ pick('Ready to enter', 'Siap masuk') }}</span>
                 </div>
                 <div class="flex flex-col gap-1 max-h-[130px] overflow-y-auto pr-0.5">
                   <div
@@ -277,7 +277,7 @@
                           {{ guestName(guest) }}
                           <span v-if="isVip(guest)" class="px-1 py-0.2 rounded text-[9px] font-medium tracking-normal" :class="isDark ? 'bg-white text-black' : 'bg-black text-white'">VIP</span>
                           <span v-if="getPartySize(guest) > 1" class="px-1.5 py-0.2 rounded text-[10px] font-mono font-medium" :class="isDark ? 'bg-white/10 text-neutral-300' : 'bg-black/10 text-neutral-700'">
-                            {{ getPartySize(guest) }} pax
+                            {{ pick('{count} pax', '{count} org', { count: getPartySize(guest) }) }}
                           </span>
                         </p>
                         <p class="text-[11px] font-mono" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">
@@ -290,7 +290,7 @@
                       @click="openConfirm(guest)"
                       class="h-[28px] px-3 rounded-[6px] bg-moss-600 hover:bg-moss-700 text-white text-[11.5px] font-medium flex items-center gap-1 cursor-pointer shadow-2xs transition-colors shrink-0"
                     >
-                      <span>Admit</span>
+                      <span>{{ pick('Check In', 'Check-In') }}</span>
                     </button>
                   </div>
                 </div>
@@ -299,8 +299,8 @@
               <!-- Upcoming Queue Stream List -->
               <div class="flex-1 min-h-0 flex flex-col gap-1 overflow-hidden">
                 <div class="flex items-center justify-between px-1 text-[10.5px] uppercase tracking-[0.1em] text-neutral-400 font-medium shrink-0">
-                  <span>Line Queue</span>
-                  <span>{{ waitingQueueGuests.length }} in line</span>
+                  <span>{{ pick('Waiting Line', 'Daftar Antrian') }}</span>
+                  <span>{{ pick('{count} in line', '{count} antri', { count: waitingQueueGuests.length }) }}</span>
                 </div>
                 <div class="flex-1 min-h-0 overflow-y-auto flex flex-col gap-1 pr-0.5">
                   <button
@@ -327,7 +327,7 @@
                           {{ guestName(guest) }}
                           <span v-if="isVip(guest)" class="px-1 py-0.2 rounded text-[9px] font-medium tracking-wider" :class="isDark ? 'bg-white text-black' : 'bg-black text-white'">VIP</span>
                           <span v-if="getPartySize(guest) > 1" class="px-1.5 py-0.2 rounded text-[10px] font-mono font-medium" :class="isDark ? 'bg-white/10 text-neutral-300' : 'bg-black/10 text-neutral-700'">
-                            {{ getPartySize(guest) }} pax
+                            {{ pick('{count} pax', '{count} org', { count: getPartySize(guest) }) }}
                           </span>
                         </p>
                         <p class="text-[11px] font-mono" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">
@@ -342,37 +342,37 @@
                         class="text-[10.5px] font-medium px-2 py-0.5 rounded-full border"
                         :class="isDark ? 'bg-neutral-800 text-neutral-300 border-neutral-700' : 'bg-neutral-200 text-neutral-700 border-neutral-300'"
                       >
-                        Inside
+                        {{ pick('Inside', 'Di Dalam') }}
                       </span>
                       <span
                         v-else-if="getGuestQueueNumber(guest) === currentCalledNumber"
                         class="text-[10.5px] font-medium px-2 py-0.5 rounded-full border"
                         :class="isDark ? 'bg-moss-950/60 text-moss-300 border-moss-500/40' : 'bg-moss-100 text-moss-800 border-moss-300'"
                       >
-                        Now Serving
+                        {{ pick('Now Serving', 'Dipanggil') }}
                       </span>
                       <span
                         v-else
                         class="text-[10.5px] font-medium px-2 py-0.5 rounded-full border"
                         :class="isDark ? 'bg-white/10 text-neutral-300 border-white/10' : 'bg-black/5 text-neutral-600 border-black/5'"
                       >
-                        In Line
+                        {{ pick('In Line', 'Menunggu') }}
                       </span>
                       <span
                         class="text-[11px] font-medium px-2 py-1 rounded-[6px] border shadow-2xs"
                         :class="isDark ? 'text-white bg-white/10 border-white/15' : 'text-black bg-white border-black/15'"
                       >
-                        {{ isGuestInside(guest) ? 'View' : 'Admit' }}
+                        {{ isGuestInside(guest) ? pick('View', 'Lihat') : pick('Check In', 'Check-In') }}
                       </span>
                     </div>
                   </button>
                   <p v-if="!upcomingQueueGuests.length" class="text-[12.5px] text-neutral-400 p-2 text-center">
-                    No active guests in queue.
+                    {{ pick('No guests waiting in line.', 'Belum ada tamu di antrian.') }}
                   </p>
                 </div>
               </div>
             </div>
-            <p v-else class="text-[14px] text-neutral-400 px-1 pt-1 leading-snug">Type the last 4 characters of the Access ID, or the last 4 digits of the WhatsApp number. The guest opens on their own.</p>
+            <p v-else class="text-[14px] text-neutral-400 px-1 pt-1 leading-snug">{{ pick('Type the last 4 characters of the Access ID or the last 4 digits of their WhatsApp number. Matching guest opens automatically.', 'Ketik 4 karakter terakhir Access ID atau 4 digit terakhir nomor WhatsApp. Data tamu akan langsung terbuka otomatis.') }}</p>
           </div>
 
           <!-- Keypad: big flat tiles, tight gaps -->
@@ -395,7 +395,7 @@
                 @pointerdown.prevent="backspace"
                 class="col-span-3 h-[clamp(48px,9vh,72px)] rounded-[8px] flex items-center justify-center cursor-pointer transition-colors"
                 :class="isDark ? 'bg-white/[0.12] hover:bg-white/20 text-white active:bg-white active:text-black border border-white/5' : 'bg-black/[0.09] hover:bg-black/[0.13] text-black active:bg-black active:text-white'"
-                title="Delete"
+                :title="pick('Delete', 'Hapus')"
               ><Delete class="w-6 h-6" /></button>
             </template>
           </div>
@@ -405,7 +405,7 @@
             class="shrink-0 self-end text-[12px] underline underline-offset-2 cursor-pointer -mt-1"
             :class="isDark ? 'text-neutral-400 hover:text-white' : 'text-neutral-500 hover:text-black'"
           >
-            {{ systemKeyboard ? 'Use on-screen keypad' : 'Use tablet keyboard' }}
+            {{ systemKeyboard ? pick('Use on-screen keypad', 'Pakai keypad layar') : pick('Use device keyboard', 'Pakai keyboard perangkat') }}
           </button>
         </div>
       </section>
@@ -427,18 +427,18 @@
           class="h-[44px] px-4 rounded-[10px] text-[15px] font-medium flex items-center gap-2 cursor-pointer transition-colors shrink-0"
           :class="isDark ? 'bg-white text-black hover:bg-neutral-200' : 'bg-black text-white hover:bg-neutral-800'"
         >
-          <ArrowLeft class="w-5 h-5" /> Scan
+          <ArrowLeft class="w-5 h-5" /> {{ pick('Scan', 'Scan') }}
         </button>
         <div class="min-w-0">
-          <p class="text-[10.5px] uppercase tracking-normal leading-none" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">Check-in log</p>
-          <p class="text-[20px] font-medium leading-tight tabular-nums" :class="isDark ? 'text-white' : 'text-black'">{{ loggedIn.length }} <span class="text-[13px] font-normal" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">guests inside</span></p>
+          <p class="text-[10.5px] uppercase tracking-normal leading-none" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Check-in Log', 'Riwayat Check-In') }}</p>
+          <p class="text-[20px] font-medium leading-tight tabular-nums" :class="isDark ? 'text-white' : 'text-black'">{{ loggedIn.length }} <span class="text-[13px] font-normal" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('guests inside', 'tamu di dalam') }}</span></p>
         </div>
         <div
           class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-mono shrink-0"
           :class="isDark ? 'bg-moss-950/40 border-moss-500/30 text-moss-300' : 'bg-moss-50 border-moss-200 text-moss-800'"
         >
           <span class="size-1.5 rounded-full bg-moss-600" />
-          <span>Live Synced</span>
+          <span>{{ pick('Live Synced', 'Sinkron Live') }}</span>
         </div>
         <button
           type="button"
@@ -446,10 +446,10 @@
           :disabled="isSyncingLog"
           class="h-[40px] px-3 rounded-[10px] border text-[13px] font-medium flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
           :class="isDark ? 'border-white/15 bg-white/5 text-white hover:bg-white/10' : 'border-black/15 bg-white text-black hover:bg-black/5'"
-          title="Force refresh check-in data across all scanners"
+          :title="pick('Refresh check-in list across all scanners', 'Perbarui data check-in dari semua scanner')"
         >
           <RefreshCw class="w-3.5 h-3.5" :class="[{ 'animate-spin': isSyncingLog }, isDark ? 'text-neutral-300' : 'text-neutral-700']" />
-          <span class="hidden md:inline">Sync Now</span>
+          <span class="hidden md:inline">{{ pick('Sync Now', 'Sinkronkan') }}</span>
         </button>
         <div class="relative flex-1 max-w-[420px] ml-auto">
           <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
@@ -457,7 +457,7 @@
             v-model="logQuery"
             type="text"
             autocomplete="off"
-            placeholder="Search name, code or WhatsApp"
+            :placeholder="pick('Search name, Access ID, or WhatsApp', 'Cari nama, Access ID, atau WhatsApp')"
             class="w-full h-[42px] pl-9 pr-9 rounded-[10px] border text-[14px] outline-none transition-colors"
             :class="isDark ? 'bg-white/[0.06] border-white/15 text-white placeholder:text-neutral-500 focus:border-white focus:bg-white/[0.1]' : 'bg-black/[0.04] border-black/15 text-black placeholder:text-neutral-400 focus:border-black focus:bg-white'"
           />
@@ -482,18 +482,18 @@
             <p class="text-[13px] leading-tight truncate" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">
               ID ···<span class="font-mono">{{ codeTail(g) }}</span>
               <template v-if="phoneTail(g)"> · WA ···{{ phoneTail(g) }}</template>
-              · in at {{ formatTime(g.checked_in_at) }}<template v-if="g.checked_in_by"> · by <span class="font-medium" :class="isDark ? 'text-white' : 'text-neutral-800'">{{ g.checked_in_by }}</span></template>
+              · {{ pick('in at {time}', 'masuk {time}', { time: formatTime(g.checked_in_at) }) }}<template v-if="g.checked_in_by"> · {{ pick('by', 'oleh') }} <span class="font-medium" :class="isDark ? 'text-white' : 'text-neutral-800'">{{ g.checked_in_by }}</span></template>
             </p>
           </div>
           <template v-if="cancelArmed === g.id">
-            <button type="button" @click="cancelArmed = null" class="h-[44px] px-4 rounded-[10px] border text-[14px] font-medium cursor-pointer" :class="isDark ? 'border-white/15 hover:bg-white/10 text-neutral-300' : 'border-black/15 hover:bg-black/5 text-neutral-700'">Keep</button>
-            <button type="button" @click="cancelEntry(g)" class="h-[44px] px-4 rounded-[10px] bg-oxblood-700 text-white text-[14px] font-medium active:bg-oxblood-800 cursor-pointer">Yes, cancel entry</button>
+            <button type="button" @click="cancelArmed = null" class="h-[44px] px-4 rounded-[10px] border text-[14px] font-medium cursor-pointer" :class="isDark ? 'border-white/15 hover:bg-white/10 text-neutral-300' : 'border-black/15 hover:bg-black/5 text-neutral-700'">{{ pick('Keep', 'Batal') }}</button>
+            <button type="button" @click="cancelEntry(g)" class="h-[44px] px-4 rounded-[10px] bg-oxblood-700 text-white text-[14px] font-medium active:bg-oxblood-800 cursor-pointer">{{ pick('Yes, undo check-in', 'Ya, batalkan') }}</button>
           </template>
           <button v-else type="button" @click="armCancel(g.id)" class="h-[44px] px-4 rounded-[10px] border text-[14px] font-medium cursor-pointer flex items-center gap-2" :class="isDark ? 'border-white/15 hover:bg-white/10 text-neutral-300' : 'border-black/15 hover:bg-black/5 text-neutral-700'">
-            <Undo2 class="w-4 h-4" /> Cancel entry
+            <Undo2 class="w-4 h-4" /> {{ pick('Undo check-in', 'Batalkan') }}
           </button>
         </div>
-        <p v-if="!visibleLog.length" class="px-4 py-10 text-[14px] text-neutral-400 text-center">{{ logQuery ? 'Nobody in the log matches.' : 'Nobody has been checked in yet.' }}</p>
+        <p v-if="!visibleLog.length" class="px-4 py-10 text-[14px] text-neutral-400 text-center">{{ logQuery ? pick('No matching guest in the log.', 'Tidak ada tamu yang cocok di riwayat.') : pick('No guests checked in yet.', 'Belum ada tamu yang check-in.') }}</p>
       </div>
     </section>
 
@@ -506,13 +506,13 @@
       >
         <div class="flex-1 min-h-0 flex flex-col items-center justify-center text-center px-8 py-6 gap-2 overflow-y-auto">
           <div class="flex items-center gap-2">
-            <span class="text-[12px] uppercase tracking-normal" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ mode === 'in' ? 'Is this the guest?' : 'Check this guest out?' }}</span>
+            <span class="text-[12px] uppercase tracking-normal" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ mode === 'in' ? pick('Confirm this guest?', 'Konfirmasi tamu ini?') : pick('Check this guest out?', 'Check-out tamu ini?') }}</span>
             <span
               v-if="pending.queue_number"
               class="px-2 py-0.5 rounded-[6px] border font-mono text-[12px] font-medium tabular-nums"
               :class="isDark ? 'bg-white/10 border-white/15 text-white' : 'bg-black/5 border-black/10 text-black'"
             >
-              Antrian #{{ pending.queue_number }}
+              {{ pick('Queue #{num}', 'Antrian #{num}', { num: pending.queue_number }) }}
             </span>
           </div>
           <p class="text-[clamp(28px,6vh,54px)] font-medium leading-tight max-w-full truncate" :class="isDark ? 'text-white' : 'text-black'">{{ guestName(pending) }}</p>
@@ -520,7 +520,7 @@
 
           <dl class="mt-2 grid grid-cols-2 gap-x-10 gap-y-2.5 text-left max-w-[640px] w-full">
             <div>
-              <dt class="text-[10.5px] uppercase tracking-normal" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">Access ID</dt>
+              <dt class="text-[10.5px] uppercase tracking-normal" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Access ID', 'Access ID') }}</dt>
               <dd class="text-[19px] font-medium font-mono tracking-normal" :class="isDark ? 'text-white' : 'text-black'">···{{ codeTail(pending) }}</dd>
             </div>
             <div v-if="phoneTail(pending)">
@@ -532,11 +532,11 @@
               <dd class="text-[15px] truncate" :class="isDark ? 'text-neutral-200' : 'text-black'">{{ maskEmail(guestEmail(pending)) }}</dd>
             </div>
             <div v-if="guestType(pending)">
-              <dt class="text-[10.5px] uppercase tracking-normal" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">Pass</dt>
+              <dt class="text-[10.5px] uppercase tracking-normal" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Pass', 'Tiket') }}</dt>
               <dd class="text-[15px]" :class="isDark ? 'text-neutral-200' : 'text-black'">{{ guestType(pending) }}</dd>
             </div>
             <div v-if="pendingSessions" class="col-span-2">
-              <dt class="text-[10.5px] uppercase tracking-normal" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">Access valid for</dt>
+              <dt class="text-[10.5px] uppercase tracking-normal" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Valid for', 'Berlaku untuk') }}</dt>
               <dd class="text-[15px]" :class="isDark ? 'text-neutral-200' : 'text-black'">{{ pendingSessions }}</dd>
             </div>
           </dl>
@@ -548,8 +548,8 @@
             :class="isDark ? 'bg-white/[0.04] border-white/10' : 'bg-black/[0.03] border-black/10'"
           >
             <div class="text-left">
-              <p class="text-[11px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">Party Size (Headcount)</p>
-              <p class="text-[12.5px]" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">Primary guest and accompanying party</p>
+              <p class="text-[11px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Party Size', 'Jumlah Tamu') }}</p>
+              <p class="text-[12.5px]" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Primary guest plus companions', 'Tamu utama beserta pendamping') }}</p>
             </div>
             <div class="flex items-center gap-3">
               <button
@@ -580,7 +580,7 @@
             @click="cancelConfirm"
             class="flex-1 h-[64px] rounded-[14px] border text-[17px] font-medium cursor-pointer transition-colors"
             :class="isDark ? 'border-white/20 text-neutral-300 hover:bg-white/10' : 'border-black/20 text-neutral-700 hover:bg-black/5'"
-          >Not this guest</button>
+          >{{ pick('Not this guest', 'Bukan tamu ini') }}</button>
           <button
             type="button"
             :disabled="Boolean(pendingProblem) || isChecking"
@@ -589,7 +589,14 @@
             :class="isDark ? 'bg-white text-black hover:bg-neutral-200' : 'bg-black text-white hover:bg-neutral-800'"
           >
             <component :is="mode === 'in' ? LogIn : LogOut" class="w-6 h-6" />
-            {{ mode === 'in' ? (insideCount + pendingPartySize > maxCapacity ? 'Capacity Exceeded (Blocked)' : (pendingPartySize > 1 ? `Admit (${pendingPartySize} people)` : 'Admit')) : 'Check out' }}
+            {{ mode === 'in'
+              ? (insideCount + pendingPartySize > maxCapacity
+                ? pick('Room Full (Blocked)', 'Ruangan Penuh (Ditolak)')
+                : (pendingPartySize > 1
+                  ? pick('Check In ({count} Guests)', 'Check-In ({count} Orang)', { count: pendingPartySize })
+                  : pick('Check In', 'Check-In')))
+              : pick('Check Out', 'Check-Out')
+            }}
           </button>
         </div>
       </div>
@@ -633,6 +640,7 @@ import {
 } from 'lucide-vue-next';
 import type { EventConfig } from '../../types/editor.ts';
 import { useAuthStore } from '../../stores/authStore.ts';
+import { useI18n } from '../../i18n/index.ts';
 import {
   type Submission, type CheckInResult, checkInCode, patchSubmission, guestName, guestType, guestEmail, accessId, initials,
   formatTime, formatValue, normalizeStatus, findGuestsByShortCode, codeTail, phoneTail, maskEmail,
@@ -658,6 +666,7 @@ const emit = defineEmits<{
 }>();
 
 const authStore = useAuthStore();
+const { pick, isId } = useI18n();
 const isDark = computed(() => props.dark ?? authStore.isSuperAdmin);
 
 /** How long a result stays up: a clean admit clears fast so the queue keeps moving; problems stay long enough to read. */
@@ -691,9 +700,9 @@ const systemKeyboard = ref(false);
 const isSyncingLog = ref(false);
 
 const stationModeLabel = computed(() => {
-  if (props.assignedMode === 'out' || mode.value === 'out') return 'Exit Gate';
-  if (props.assignedMode === 'both') return 'Dual Station';
-  return 'Entrance Gate';
+  if (props.assignedMode === 'out' || mode.value === 'out') return pick('Exit Gate', 'Pintu Keluar');
+  if (props.assignedMode === 'both') return pick('Entry & Exit', 'Masuk & Keluar');
+  return pick('Entrance Gate', 'Pintu Masuk');
 });
 
 watch(() => props.assignedMode, (newVal) => {
@@ -709,12 +718,14 @@ function setMode(newMode: 'in' | 'out') {
   try {
     localStorage.setItem('707_scanner_station', newMode);
   } catch {}
-  emit('toast', `Switched to ${newMode === 'in' ? 'Entrance Gate (Admit)' : 'Exit Gate (Check-out)'}`);
+  emit('toast', newMode === 'in'
+    ? pick('Switched to Entrance Gate (Check-In)', 'Beralih ke Pintu Masuk (Check-In)')
+    : pick('Switched to Exit Gate (Check-Out)', 'Beralih ke Pintu Keluar (Check-Out)'));
   nextTick(() => inputRef.value?.focus());
 }
 
 const effectiveOperator = computed(() => {
-  return props.operator || 'Door staff';
+  return props.operator || pick('Door Staff', 'Staf Pintu');
 });
 
 async function syncLog() {
@@ -773,10 +784,10 @@ async function stepQueueCaller(delta: number) {
   try {
     const res = await callNextQueue(pageId, target);
     if (res) {
-      emit('toast', `Called Queue #${target}.`);
+      emit('toast', pick('Now calling Queue #{num}.', 'Memanggil Antrian #{num}.', { num: target }));
     }
   } catch (err: any) {
-    emit('toast', `Failed to advance queue: ${err?.message || 'error'}`);
+    emit('toast', pick('Failed to update queue: {err}', 'Gagal memperbarui antrian: {err}', { err: err?.message || pick('error', 'terjadi kendala') }));
   }
 }
 
@@ -785,7 +796,7 @@ async function triggerBatchCall(spotsToCall?: number) {
   if (!pageId || isBatchCalling.value) return;
   const spots = spotsToCall ?? availableSpots.value;
   if (spots <= 0) {
-    emit('toast', 'Venue is at capacity. Wait for guests to exit.');
+    emit('toast', pick('Room is full. Wait for guests to check out.', 'Ruangan penuh. Tunggu tamu check-out dulu.'));
     return;
   }
   isBatchCalling.value = true;
@@ -793,7 +804,7 @@ async function triggerBatchCall(spotsToCall?: number) {
     const res = await callBatchQueue(pageId, spots);
     if (res && res.calledCount > 0) {
       currentCalledNumber.value = res.newCalledNumber;
-      emit('toast', `Auto-called ${res.calledCount} guest(s) for ${spots} open spot(s).`);
+      emit('toast', pick('Called {count} guest(s) for {spots} open spot(s).', 'Memanggil {count} tamu untuk {spots} slot kosong.', { count: res.calledCount, spots }));
       if (res.calledGuests) {
         for (const cg of res.calledGuests) {
           const row = props.rows.find(r => r.id === cg.id);
@@ -801,10 +812,10 @@ async function triggerBatchCall(spotsToCall?: number) {
         }
       }
     } else {
-      emit('toast', 'No waiting guests in line to call.');
+      emit('toast', pick('No waiting guests in line to call.', 'Tidak ada tamu menunggu di antrian.'));
     }
   } catch (err: any) {
-    emit('toast', `Batch call failed: ${err?.message || 'network error'}`);
+    emit('toast', pick('Could not call next guests: {err}', 'Gagal memanggil antrian: {err}', { err: err?.message || pick('network error', 'gangguan jaringan') }));
   } finally {
     isBatchCalling.value = false;
   }
@@ -898,7 +909,7 @@ const pending = ref<Submission | null>(null);
 const expectedCount = computed(() => activeRows.value.filter(r => !['declined', 'waitlisted', 'pending'].includes(normalizeStatus(r.status))).length);
 const insideCount = computed(() => totalInsideGuests(activeRows.value));
 const capacityPercent = computed(() => Math.min(100, Math.round((insideCount.value / Math.max(1, maxCapacity.value)) * 100)));
-const barColor = computed(() => capacityPercent.value >= 100 ? '#7e2c32' : capacityPercent.value >= 80 ? '#8f7c50' : '#7b8b67');
+const barColor = computed(() => capacityPercent.value >= 100 ? '#7e2c32' : capacityPercent.value >= 80 ? '#8f7c50' : '#0d72cb');
 
 const recentArrivals = computed(() => {
   const cutoff = Date.now() - 15 * 60 * 1000;
@@ -907,16 +918,16 @@ const recentArrivals = computed(() => {
 const stats = computed(() => {
   if (queueEnabled.value) {
     return [
-      { label: 'Inside', value: `${insideCount.value}/${maxCapacity.value}`, muted: false },
-      { label: 'Available', value: Math.max(0, maxCapacity.value - insideCount.value), muted: false },
-      { label: 'Expected', value: expectedCount.value, muted: true },
-      { label: 'Last 15 min', value: `+${recentArrivals.value}`, muted: false }
+      { label: pick('Inside', 'Di Dalam'), value: `${insideCount.value}/${maxCapacity.value}`, muted: false },
+      { label: pick('Available', 'Tersedia'), value: Math.max(0, maxCapacity.value - insideCount.value), muted: false },
+      { label: pick('Expected', 'Terdaftar'), value: expectedCount.value, muted: true },
+      { label: pick('Last 15 min', '15 mnt terakhir'), value: `+${recentArrivals.value}`, muted: false }
     ];
   }
   return [
-    { label: 'Admitted', value: insideCount.value, muted: false },
-    { label: 'Expected', value: expectedCount.value, muted: true },
-    { label: 'Last 15 min', value: `+${recentArrivals.value}`, muted: false }
+    { label: pick('Checked In', 'Check-In'), value: insideCount.value, muted: false },
+    { label: pick('Expected', 'Terdaftar'), value: expectedCount.value, muted: true },
+    { label: pick('Last 15 min', '15 mnt terakhir'), value: `+${recentArrivals.value}`, muted: false }
   ];
 });
 
@@ -928,11 +939,11 @@ const candidates = computed(() => findGuestsByShortCode(activeRows.value, query.
 
 function matchChipLabel(g: Submission): string {
   const status = normalizeStatus(g.status);
-  if (status === 'pending') return 'Pending Review';
-  if (status === 'waitlisted') return 'Waitlisted';
-  if (status === 'declined') return 'Declined';
-  if (isGuestInside(g)) return `In ${formatTime(g.checked_in_at)}`;
-  return 'Not in';
+  if (status === 'pending') return pick('Pending Review', 'Menunggu Review');
+  if (status === 'waitlisted') return pick('Waitlisted', 'Daftar Tunggu');
+  if (status === 'declined') return pick('Declined', 'Ditolak');
+  if (isGuestInside(g)) return pick('In {time}', 'Masuk {time}', { time: formatTime(g.checked_in_at) });
+  return pick('Not In', 'Belum Masuk');
 }
 function matchChipClass(g: Submission): string {
   const status = normalizeStatus(g.status);
@@ -979,11 +990,11 @@ watch(candidates, (list) => {
 
 function openConfirm(guest: Submission) {
   if (isDailyOrMultiday.value && !isSubmissionForToday(guest)) {
-    const passDate = extractSubmissionDate(guest) || 'another date';
+    const passDate = extractSubmissionDate(guest) || pick('another date', 'tanggal lain');
     showResult({
       kind: 'wrong_date',
       name: guestName(guest),
-      detail: `Pass is valid for ${passDate}, not today (${todayDisplay.value}).`,
+      detail: pick('Pass is valid for {passDate}, not today ({today}).', 'Tiket berlaku untuk {passDate}, bukan hari ini ({today}).', { passDate, today: todayDisplay.value }),
       vip: isVip(guest),
       tail: codeTail(guest),
       hold: HOLD_PROBLEM_MS
@@ -1005,30 +1016,39 @@ const pendingProblem = computed<{ text: string; class: string } | null>(() => {
   const g = pending.value;
   if (!g) return null;
   if (isDailyOrMultiday.value && !isSubmissionForToday(g)) {
-    const passDate = extractSubmissionDate(g) || 'another date';
+    const passDate = extractSubmissionDate(g) || pick('another date', 'tanggal lain');
     return {
-      text: `Wrong Date: Pass is valid for ${passDate}, not today (${todayDisplay.value}). Admission blocked.`,
+      text: pick('Wrong day: Pass is valid for {passDate}, not today ({today}). Entry blocked.', 'Salah hari: Tiket berlaku untuk {passDate}, bukan hari ini ({today}). Tidak bisa masuk.', { passDate, today: todayDisplay.value }),
       class: 'bg-oxblood-50 text-oxblood-700 border border-oxblood-200'
     };
   }
   const status = normalizeStatus(g.status);
-  if (status === 'pending') return { text: 'Pending review: this application has not been approved yet.', class: 'bg-oxblood-50 text-oxblood-700' };
-  if (status === 'waitlisted') return { text: 'On the waitlist: no place yet. Send them to the event team.', class: 'bg-oxblood-50 text-oxblood-700' };
-  if (status === 'declined') return { text: 'This registration was declined.', class: 'bg-oxblood-50 text-oxblood-700' };
+  if (status === 'pending') return { text: pick('Pending review: this registration has not been approved yet.', 'Menunggu review: pendaftaran ini belum disetujui.'), class: 'bg-oxblood-50 text-oxblood-700' };
+  if (status === 'waitlisted') return { text: pick('On the waitlist: no spot yet. Please direct guest to the event team.', 'Masuk daftar tunggu: belum dapat slot. Arahkan tamu ke tim event.'), class: 'bg-oxblood-50 text-oxblood-700' };
+  if (status === 'declined') return { text: pick('This registration was declined.', 'Pendaftaran ini ditolak.'), class: 'bg-oxblood-50 text-oxblood-700' };
   const inside = isGuestInside(g);
   if (mode.value === 'in') {
     if (inside) {
-      return { text: `Already inside since ${formatTime(g.checked_in_at)}${g.checked_in_by ? ` (by ${g.checked_in_by})` : ''}.`, class: 'bg-bronze-50 text-bronze-800' };
+      return {
+        text: g.checked_in_by
+          ? pick('Already checked in at {time} (by {by}).', 'Sudah check-in pukul {time} (oleh {by}).', { time: formatTime(g.checked_in_at), by: g.checked_in_by })
+          : pick('Already checked in at {time}.', 'Sudah check-in pukul {time}.', { time: formatTime(g.checked_in_at) }),
+        class: 'bg-bronze-50 text-bronze-800'
+      };
     }
     if (insideCount.value + pendingPartySize.value > maxCapacity.value) {
       const over = insideCount.value + pendingPartySize.value - maxCapacity.value;
       return {
-        text: `Venue at maximum capacity (${insideCount.value}/${maxCapacity.value} inside). Admitting ${pendingPartySize.value} guest${pendingPartySize.value > 1 ? 's' : ''} exceeds limit by ${over}. Admittance is strictly locked until guests check out.`,
+        text: pick(
+          'Room full ({inside}/{max} inside). Checking in {party} exceeds capacity by {over}. Wait for guests to check out.',
+          'Ruangan penuh ({inside}/{max} di dalam). Menambah {party} orang melebihi kapasitas sebanyak {over}. Tunggu tamu check-out dulu.',
+          { inside: insideCount.value, max: maxCapacity.value, party: pendingPartySize.value, over }
+        ),
         class: 'bg-oxblood-50 text-oxblood-700 border border-oxblood-200'
       };
     }
   }
-  if (mode.value === 'out' && !inside) return { text: 'This guest is not inside.', class: 'bg-bronze-50 text-bronze-800' };
+  if (mode.value === 'out' && !inside) return { text: pick('This guest has not checked in yet.', 'Tamu ini belum check-in.'), class: 'bg-bronze-50 text-bronze-800' };
   return null;
 });
 
@@ -1063,7 +1083,7 @@ function onEnter() {
     const typed = raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
     const whole = list.find(m => accessId(m.guest).toUpperCase().replace(/[^A-Z0-9]/g, '') === typed);
     if (whole) return openConfirm(whole.guest);
-    emit('toast', `${list.length} guests match. Tap the right one.`);
+    emit('toast', pick('{count} guests match. Tap the right one.', '{count} tamu cocok. Pilih yang sesuai.', { count: list.length }));
     return;
   }
   void submitCode(raw);
@@ -1073,23 +1093,23 @@ function onEnter() {
 const resultTheme = computed(() => {
   switch (result.value?.kind) {
     case 'admitted':
-      return { bg: 'bg-moss-600 text-white', iconWrap: 'bg-white text-moss-600', icon: CircleCheck, kicker: 'Access granted', title: 'Welcome' };
+      return { bg: 'bg-moss-600 text-white', iconWrap: 'bg-white text-moss-600', icon: CircleCheck, kicker: pick('Access Granted', 'Akses Diterima'), title: pick('Welcome In', 'Silakan Masuk') };
     case 'checked_out':
-      return { bg: 'bg-neutral-800 text-white', iconWrap: 'bg-white text-black', icon: DoorOpen, kicker: 'Checked out', title: 'Goodbye' };
+      return { bg: 'bg-neutral-800 text-white', iconWrap: 'bg-white text-black', icon: DoorOpen, kicker: pick('Checked Out', 'Sudah Check-Out'), title: pick('See You Again', 'Sampai Jumpa') };
     case 'already':
-      return { bg: 'bg-bronze-700 text-white', iconWrap: 'bg-white text-bronze-700', icon: TriangleAlert, kicker: 'Already inside', title: 'Pass already used' };
+      return { bg: 'bg-bronze-700 text-white', iconWrap: 'bg-white text-bronze-700', icon: TriangleAlert, kicker: pick('Already Checked In', 'Sudah Check-In'), title: pick('Pass Already Used', 'Tiket Sudah Dipakai') };
     case 'capacity_exceeded':
-      return { bg: 'bg-oxblood-800 text-white', iconWrap: 'bg-white text-oxblood-800', icon: TriangleAlert, kicker: 'Capacity Full', title: 'Admit Blocked' };
+      return { bg: 'bg-oxblood-800 text-white', iconWrap: 'bg-white text-oxblood-800', icon: TriangleAlert, kicker: pick('Room Full', 'Ruangan Penuh'), title: pick('Entry Blocked', 'Masuk Ditolak') };
     case 'wrong_date':
-      return { bg: 'bg-oxblood-800 text-white', iconWrap: 'bg-white text-oxblood-800', icon: TriangleAlert, kicker: 'Wrong Date', title: 'Invalid for Today' };
+      return { bg: 'bg-oxblood-800 text-white', iconWrap: 'bg-white text-oxblood-800', icon: TriangleAlert, kicker: pick('Wrong Day', 'Salah Hari'), title: pick('Not Valid Today', 'Tidak Berlaku Hari Ini') };
     case 'pending':
-      return { bg: 'bg-oxblood-700 text-white', iconWrap: 'bg-white text-oxblood-700', icon: Hourglass, kicker: 'Not approved', title: 'Pending review' };
+      return { bg: 'bg-oxblood-700 text-white', iconWrap: 'bg-white text-oxblood-700', icon: Hourglass, kicker: pick('Not Approved', 'Belum Disetujui'), title: pick('Pending Review', 'Menunggu Review') };
     case 'waitlisted':
-      return { bg: 'bg-oxblood-700 text-white', iconWrap: 'bg-white text-oxblood-700', icon: Hourglass, kicker: 'Not admitted', title: 'On the waitlist' };
+      return { bg: 'bg-oxblood-700 text-white', iconWrap: 'bg-white text-oxblood-700', icon: Hourglass, kicker: pick('Not Admitted', 'Belum Bisa Masuk'), title: pick('On the Waitlist', 'Daftar Tunggu') };
     case 'declined':
-      return { bg: 'bg-oxblood-700 text-white', iconWrap: 'bg-white text-oxblood-700', icon: OctagonX, kicker: 'Not admitted', title: 'Declined' };
+      return { bg: 'bg-oxblood-700 text-white', iconWrap: 'bg-white text-oxblood-700', icon: OctagonX, kicker: pick('Not Admitted', 'Tidak Dapat Masuk'), title: pick('Declined', 'Ditolak') };
     default:
-      return { bg: 'bg-oxblood-700 text-white', iconWrap: 'bg-white text-oxblood-700', icon: OctagonX, kicker: 'Access denied', title: 'Invalid pass' };
+      return { bg: 'bg-oxblood-700 text-white', iconWrap: 'bg-white text-oxblood-700', icon: OctagonX, kicker: pick('Access Denied', 'Akses Ditolak'), title: pick('Invalid Pass', 'Tiket Tidak Valid') };
   }
 });
 
@@ -1127,11 +1147,11 @@ async function submitCode(raw: string, partySize: number = 1) {
     (r.id && r.id.toLowerCase() === code.toLowerCase())
   );
   if (matchedInAll && isDailyOrMultiday.value && !isSubmissionForToday(matchedInAll)) {
-    const passDate = extractSubmissionDate(matchedInAll) || 'another date';
+    const passDate = extractSubmissionDate(matchedInAll) || pick('another date', 'tanggal lain');
     showResult({
       kind: 'wrong_date',
       name: guestName(matchedInAll),
-      detail: `Pass is valid for ${passDate}, not today (${todayDisplay.value}).`,
+      detail: pick('Pass is valid for {passDate}, not today ({today}).', 'Tiket berlaku untuk {passDate}, bukan hari ini ({today}).', { passDate, today: todayDisplay.value }),
       vip: isVip(matchedInAll),
       tail: codeTail(matchedInAll),
       hold: HOLD_PROBLEM_MS
@@ -1149,8 +1169,10 @@ async function submitCode(raw: string, partySize: number = 1) {
     const kind = res.result as ScanKind;
     let detail = '';
     if (kind === 'admitted') {
-      const pCount = guest?.party_size && Number(guest.party_size) > 1 ? ` (${guest.party_size} guests)` : '';
-      detail = `Checked in at ${formatTime(guest?.checked_in_at)}${pCount}`;
+      const partyCount = guest?.party_size && Number(guest.party_size) > 1 ? Number(guest.party_size) : 0;
+      detail = partyCount
+        ? pick('Checked in at {time} ({count} guests)', 'Check-in pukul {time} ({count} orang)', { time: formatTime(guest?.checked_in_at), count: partyCount })
+        : pick('Checked in at {time}', 'Check-in pukul {time}', { time: formatTime(guest?.checked_in_at) });
 
       // Auto-sync serving number to latest admitted guest
       const serverCalled = Number(res.currentCalledNumber);
@@ -1160,19 +1182,23 @@ async function submitCode(raw: string, partySize: number = 1) {
         currentCalledNumber.value = nextCalled;
       }
     }
-    else if (kind === 'capacity_exceeded') detail = res.error || 'Venue is at maximum capacity. Admittance blocked.';
-    else if (kind === 'wrong_date') detail = res.error || `Pass is not valid for today (${todayDisplay.value}).`;
-    else if (kind === 'already') detail = `First entry at ${formatTime(guest?.checked_in_at)}${guest?.checked_in_by ? ` · by ${guest.checked_in_by}` : ''}`;
+    else if (kind === 'capacity_exceeded') detail = res.error || pick('Room is full. Entry is currently blocked.', 'Ruangan penuh. Akses masuk sementara ditahan.');
+    else if (kind === 'wrong_date') detail = res.error || pick('Pass is not valid for today ({today}).', 'Tiket tidak berlaku untuk hari ini ({today}).', { today: todayDisplay.value });
+    else if (kind === 'already') {
+      detail = guest?.checked_in_by
+        ? pick('First check-in at {time} · by {by}', 'Check-in pertama pukul {time} · oleh {by}', { time: formatTime(guest?.checked_in_at), by: guest.checked_in_by })
+        : pick('First check-in at {time}', 'Check-in pertama pukul {time}', { time: formatTime(guest?.checked_in_at) });
+    }
     else if (kind === 'checked_out') {
-      detail = 'Guest has left the venue';
+      detail = pick('Guest has checked out', 'Tamu sudah check-out');
       if (autoCallQueue.value && queueEnabled.value) {
         void triggerBatchCall();
       }
     }
-    else if (kind === 'pending') detail = 'Pending review: this application has not been approved yet.';
-    else if (kind === 'waitlisted') detail = 'No place yet. Send them to the event team.';
-    else if (kind === 'declined') detail = 'This registration was declined.';
-    else detail = res.error || 'No pass matches this Access ID';
+    else if (kind === 'pending') detail = pick('Pending review: this registration has not been approved yet.', 'Menunggu review: pendaftaran ini belum disetujui.');
+    else if (kind === 'waitlisted') detail = pick('No spot yet. Please direct guest to the event team.', 'Belum dapat slot. Arahkan tamu ke tim event.');
+    else if (kind === 'declined') detail = pick('This registration was declined.', 'Pendaftaran ini ditolak.');
+    else detail = res.error || pick('No pass matches this Access ID.', 'Tidak ada tiket dengan Access ID ini.');
     showResult({
       kind,
       name: guest ? guestName(guest) : '',
@@ -1182,7 +1208,7 @@ async function submitCode(raw: string, partySize: number = 1) {
       hold: kind === 'admitted' || kind === 'checked_out' ? HOLD_OK_MS : HOLD_PROBLEM_MS
     });
   } catch (err: any) {
-    showResult({ kind: 'error', name: '', detail: err?.message || 'Could not reach the server', vip: false, tail: '', hold: HOLD_PROBLEM_MS });
+    showResult({ kind: 'error', name: '', detail: err?.message || pick('Could not reach the server.', 'Tidak dapat terhubung ke server.'), vip: false, tail: '', hold: HOLD_PROBLEM_MS });
   } finally {
     isChecking.value = false;
     nextTick(() => inputRef.value?.focus());
@@ -1236,9 +1262,9 @@ async function cancelEntry(g: Submission) {
     const updated = await patchSubmission(g.id, { checked_in: false });
     if (updated) emit('updated', [updated]);
     emit('refresh');
-    emit('toast', `Entry cancelled for ${guestName(g)}. They can be admitted again.`);
+    emit('toast', pick('Check-in cancelled for {name}. They can check in again.', 'Check-in {name} dibatalkan. Tamu bisa check-in ulang.', { name: guestName(g) }));
   } catch (err: any) {
-    emit('toast', `Couldn't cancel: ${err?.message || 'network error'}`);
+    emit('toast', pick('Could not cancel check-in: {err}', 'Gagal membatalkan check-in: {err}', { err: err?.message || pick('network error', 'gangguan jaringan') }));
   }
 }
 
@@ -1279,7 +1305,7 @@ function feedback(kind: ScanKind) {
 /* ---------- Camera / QR ---------- */
 const cameraOn = ref(false);
 const hasBarcodeDetector = typeof window !== 'undefined' && 'BarcodeDetector' in window;
-const cameraNote = computed(() => (cameraOn.value ? 'Point the camera at the pass QR' : 'USB / Bluetooth scanners work as they are'));
+const cameraNote = computed(() => (cameraOn.value ? pick('Point the camera at the QR pass', 'Arahkan kamera ke tiket QR') : pick('USB & Bluetooth scanners ready', 'Scanner USB & Bluetooth siap pakai')));
 
 let stream: MediaStream | null = null;
 let scanRaf = 0;
@@ -1327,7 +1353,7 @@ async function startCamera() {
     decodeFrame = await createDecoder();
     scanLoop();
   } catch {
-    emit('toast', 'Camera permission denied or unavailable on this device.');
+    emit('toast', pick('Camera permission denied or unavailable on this device.', 'Izin kamera ditolak atau kamera tidak tersedia di perangkat ini.'));
     stopCamera();
   }
 }
@@ -1372,7 +1398,9 @@ async function toggleFullscreen() {
     else await document.exitFullscreen();
   } catch {
     // iPhone browsers have no fullscreen API; "Add to Home Screen" opens the page without browser bars.
-    emit('toast', props.standalone ? 'Fullscreen is not available here — on iPad/iPhone, use Share → Add to Home Screen.' : 'Fullscreen is not available in this browser.');
+    emit('toast', props.standalone
+      ? pick('Fullscreen is not available here — on iPad/iPhone, use Share → Add to Home Screen.', 'Layar penuh tidak tersedia di sini — di iPad/iPhone, pilih Bagikan → Tambah ke Layar Utama.')
+      : pick('Fullscreen is not available in this browser.', 'Layar penuh tidak tersedia di browser ini.'));
   }
 }
 function onFullscreenChange() {

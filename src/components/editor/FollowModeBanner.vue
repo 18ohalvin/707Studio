@@ -2,25 +2,25 @@
   <Transition name="fade">
     <div 
       v-if="presenceStore.followingUser"
-      class="absolute top-[56px] left-1/2 -translate-x-1/2 z-30 flex items-center gap-2.5 px-4 py-2 rounded-full bg-black text-white border border-white/20 shadow-[0_8px_24px_rgba(0,0,0,0.3)] select-none backdrop-blur-md animate-in fade-in slide-in-from-top-2 duration-200"
+      class="editor-liquid-dock is-dark absolute top-[58px] left-1/2 -translate-x-1/2 z-30 flex items-center gap-2.5 px-4 py-2 text-white select-none animate-in fade-in slide-in-from-top-2 duration-200 font-sans"
     >
       <!-- Pulsing Live Indicator -->
-      <span class="size-2 rounded-full bg-moss-400 animate-pulse shrink-0" />
+      <span class="size-2 rounded-full bg-moss-500 animate-pulse shrink-0" />
 
       <!-- Following Information -->
-      <div class="flex items-center gap-1.5 font-707 text-[12px] tracking-normal">
-        <span class="font-medium text-white uppercase">
-          FOLLOWING {{ presenceStore.followingUser.name }}
+      <div class="flex items-center gap-1.5 text-[12px] tracking-[-0.01em]">
+        <span class="font-medium text-white">
+          {{ pick('Following {name}', 'Mengikuti {name}', { name: presenceStore.followingUser.name }) }}
         </span>
         <span 
           v-if="presenceStore.followingUser.role === 'superadmin'" 
-          class="text-[10px] px-1.5 py-0.5 rounded-sm bg-white/20 text-white font-medium uppercase tracking-wider"
+          class="text-[9.5px] px-1.5 py-0.5 rounded-full bg-white/15 text-white font-medium uppercase tracking-wider"
         >
-          SUPERADMIN
+          Superadmin
         </span>
-        <span class="text-neutral-400 font-light">·</span>
-        <span class="text-neutral-300 font-normal">
-          {{ presenceStore.followingUser.activePageTitle || `Page ${presenceStore.followingUser.activePageIndex + 1}` }}
+        <span class="text-white/30">·</span>
+        <span class="text-white/75 font-normal">
+          {{ presenceStore.followingUser.activePageTitle || pick('Page {n}', 'Halaman {n}', { n: presenceStore.followingUser.activePageIndex + 1 }) }}
         </span>
       </div>
 
@@ -28,11 +28,11 @@
       <button 
         type="button"
         @click.stop="presenceStore.stopFollowing()"
-        class="ml-2 pl-2 border-l border-white/20 font-707 text-[11px] font-medium uppercase tracking-wider text-neutral-400 hover:text-white transition-colors cursor-pointer flex items-center gap-1"
-        title="Stop following (or press ESC)"
+        class="ml-1.5 pl-2.5 border-l border-white/15 text-[11px] font-medium text-white/70 hover:text-white transition-colors cursor-pointer flex items-center gap-1"
+        :title="pick('Stop following (or press ESC)', 'Berhenti mengikuti (atau tekan ESC)')"
       >
-        <span>STOP</span>
-        <span class="text-[9px] text-neutral-500 font-mono">[ESC]</span>
+        <span>{{ pick('Stop', 'Berhenti') }}</span>
+        <span class="text-[9.5px] text-white/45 font-mono">ESC</span>
       </button>
     </div>
   </Transition>
@@ -41,8 +41,10 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted } from 'vue';
 import { usePresenceStore } from '../../stores/presenceStore.ts';
+import { useI18n } from '../../i18n/index.ts';
 
 const presenceStore = usePresenceStore();
+const { pick } = useI18n();
 
 function handleKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape' && presenceStore.followingUserId) {

@@ -52,7 +52,8 @@ describe('brand logo height', () => {
     expect(clampLogoHeight(undefined)).toBe(LOGO_HEIGHT.default);
     expect(clampLogoHeight('abc')).toBe(LOGO_HEIGHT.default);
     expect(clampLogoHeight(0)).toBe(LOGO_HEIGHT.default);
-    expect(clampLogoHeight(5)).toBe(LOGO_HEIGHT.min);
+    expect(clampLogoHeight(2)).toBe(LOGO_HEIGHT.min);
+    expect(clampLogoHeight(5)).toBe(5);
     expect(clampLogoHeight(9999)).toBe(LOGO_HEIGHT.max);
     expect(clampLogoHeight('73')).toBe(73);
     expect(clampLogoHeight(300, TICKET_LOGO_HEIGHT)).toBe(TICKET_LOGO_HEIGHT.max);

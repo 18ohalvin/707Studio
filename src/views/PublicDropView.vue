@@ -9,7 +9,7 @@
         <span class="font-black text-xl tracking-tight">707</span>
       </div>
       <p class="font-mono text-xs text-neutral-400 tracking-wider uppercase animate-pulse">
-        Loading activation drop...
+        {{ pick('Loading event…', 'Memuat halaman acara…') }}
       </p>
     </div>
 
@@ -19,16 +19,16 @@
         <AlertCircle class="w-8 h-8" />
       </div>
       <h1 class="text-xl font-bold tracking-tight text-neutral-900 mb-2">
-        Activation Drop Unavailable
+        {{ pick('Page Unavailable', 'Halaman Tidak Tersedia') }}
       </h1>
       <p class="text-sm text-neutral-500 max-w-xs mb-8 leading-relaxed">
-        {{ errorMessage || 'This activation campaign drop could not be found or has not been published to the public yet.' }}
+        {{ errorMessage || pick('This event page couldn’t be found or isn’t live yet.', 'Halaman acara ini tidak ditemukan atau belum tayang.') }}
       </p>
       <router-link 
         to="/" 
         class="inline-flex items-center justify-center h-11 px-6 rounded-xl bg-black text-white text-xs font-mono uppercase tracking-wider hover:bg-neutral-800 transition-colors shadow-sm"
       >
-        Return to Home
+        {{ pick('Back to Home', 'Kembali ke Beranda') }}
       </router-link>
     </div>
 
@@ -49,7 +49,19 @@
           class="sticky top-0 z-40 w-full px-4 py-2 bg-amber-50 border-b border-amber-200 text-amber-900 font-707 text-[11.5px] leading-[16px] text-center"
           role="status"
         >
-          Preview — this campaign is not published yet. Only you and the superadmin can open this link.
+          {{ pick('Preview — this campaign isn’t published yet. Only you and admins can open this link.', 'Pratinjau — kampanye ini belum tayang. Hanya kamu dan admin yang bisa buka link ini.') }}
+        </div>
+        <div
+          v-if="campaignStatusBanner && !pageHasPass(currentPageData) && livePass.status !== 'ready'"
+          class="sticky top-0 z-40 w-full px-4 py-2.5 border-b font-707 text-[11.5px] leading-[16px] text-center"
+          :class="campaignStatusBanner.tone === 'closed'
+            ? 'bg-neutral-900 border-neutral-800 text-white'
+            : campaignStatusBanner.tone === 'waitlist'
+              ? 'bg-[#eef6ff] border-[#0D72CB]/20 text-[#0b4f8c]'
+              : 'bg-amber-50 border-amber-200 text-amber-900'"
+          role="status"
+        >
+          {{ campaignStatusBanner.text }}
         </div>
         <div
           v-if="livePass.status === 'error' && livePass.error && !pageHasPass(currentPageData)"
@@ -63,7 +75,7 @@
             class="shrink-0 px-2.5 py-1 rounded bg-red-900 text-white text-[11px] font-medium hover:bg-red-800"
             @click="retrySubmission()"
           >
-            Retry
+            {{ pick('Try Again', 'Coba Lagi') }}
           </button>
           <button
             v-else
@@ -71,7 +83,7 @@
             class="shrink-0 px-2.5 py-1 rounded bg-red-900/10 text-red-900 text-[11px] font-medium hover:bg-red-900/20"
             @click="livePass.status = 'idle'; livePass.error = ''; lastSubmissionErrorCode = ''"
           >
-            Dismiss
+            {{ pick('Dismiss', 'Tutup') }}
           </button>
         </div>
         <div
@@ -79,19 +91,94 @@
           class="sticky top-0 z-40 w-full px-4 py-2.5 bg-neutral-900 text-white font-707 text-[11.5px] leading-[16px] text-center"
           role="status"
         >
-          Sending your answers…
+          {{ pick('Submitting…', 'Mengirim jawaban kamu…') }}
         </div>
-        <MobileArtboard 
-          :key="currentPageData.id || activePageIndex"
-          :page="currentPageData"
-          :page-index="activePageIndex"
-          :is-selected="false"
-          :is-preview-modal="true"
-          :is-live-page="true"
-          class="w-full h-full min-h-0 flex flex-col flex-1"
-          @next-page="handleNextPage"
-          @prev-page="handlePrevPage"
-        />
+        <Transition name="flow-page-transition" mode="out-in">
+          <MobileArtboard 
+            :key="currentPageData.id || activePageIndex"
+            :page="currentPageData"
+            :page-index="activePageIndex"
+            :submission-page-id="submissionPageId"
+            :is-selected="false"
+            :is-preview-modal="true"
+            :is-live-page="true"
+            class="w-full h-full min-h-0 flex flex-col flex-1"
+            @next-page="handleNextPage"
+            @prev-page="handlePrevPage"
+            @access-verified="handleAccessVerified"
+          />
+        </Transition>
+
+        <!-- Pause / Registration Window: Official 707 Sticky Bottom Modal -->
+        <Transition name="apple-bottom-sheet">
+          <div
+            v-if="pausedAlertState?.active"
+            class="absolute inset-0 z-50 flex flex-col justify-end"
+            role="status"
+          >
+            <div class="absolute inset-0 bg-black/30 backdrop-blur-[2px]" />
+            <div class="apple-bottom-sheet-card relative z-10 w-full apple-frost-strong border-t border-white/60 text-black rounded-t-[20px] shadow-[0px_-10px_40px_rgba(0,0,0,0.16),0_-1px_3px_rgba(0,0,0,0.05)] px-[24px] pt-[24px] pb-[32px] text-left flex flex-col gap-3">
+              <div class="flex flex-col gap-1.5">
+                <h2 class="font-707 font-medium text-[18px] leading-[24px] text-black tracking-tight">
+                  {{ pausedAlertState.title }}
+                </h2>
+                <p class="font-707 text-[13px] leading-[19px] text-neutral-700">
+                  {{ pausedAlertState.message }}
+                </p>
+              </div>
+              <p class="font-707 text-[11px] leading-[16px] text-neutral-500 pt-2.5 border-t-[0.5px] border-black/10">
+                {{ pick('Existing passes remain active at the door.', 'Tiket yang sudah terbit tetap berlaku di pintu masuk.') }}
+              </p>
+            </div>
+          </div>
+        </Transition>
+
+        <!-- Private Access Passcode: Official 707 Sticky Bottom Unlock Modal -->
+        <Transition name="apple-bottom-sheet">
+          <div
+            v-if="needsPasscodeUnlock"
+            class="absolute inset-0 z-50 flex flex-col justify-end"
+            role="dialog"
+            aria-modal="true"
+          >
+            <div class="absolute inset-0 bg-black/35 backdrop-blur-[2px]" />
+            <form
+              @submit.prevent="submitPasscodeUnlock"
+              class="apple-bottom-sheet-card relative z-10 w-full apple-frost-strong border-t border-white/60 text-black rounded-t-[20px] shadow-[0px_-10px_40px_rgba(0,0,0,0.16),0_-1px_3px_rgba(0,0,0,0.05)] px-[24px] pt-[24px] pb-[28px] text-left flex flex-col gap-4"
+            >
+              <div class="flex flex-col gap-1">
+                <span class="font-mono text-[10px] uppercase tracking-[0.14em] text-[#0D72CB] font-medium">{{ pick('Private Access', 'Akses Privat') }}</span>
+                <h2 class="font-707 font-medium text-[18px] leading-[24px] text-black tracking-tight">
+                  {{ pick('Enter Passcode', 'Masukkan Kode Akses') }}
+                </h2>
+                <p class="font-707 text-[12.5px] leading-[18px] text-neutral-600">
+                  {{ pick('Enter your invitation passcode to open this page.', 'Masukkan kode undangan kamu untuk membuka halaman ini.') }}
+                </p>
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <div class="border-b-[0.5px] border-black py-[8px] flex items-center">
+                  <input
+                    v-model="passcodeInput"
+                    type="text"
+                    autocomplete="off"
+                    :placeholder="pick('Invitation passcode*', 'Kode undangan*')"
+                    class="w-full font-707 text-[14px] leading-[20px] text-black placeholder:text-neutral-400 bg-transparent border-none outline-none p-0 m-0"
+                  />
+                </div>
+                <p v-if="passcodeError" class="font-707 text-[11.5px] text-[#b91c1c] font-medium">
+                  {{ passcodeError }}
+                </p>
+              </div>
+              <button
+                type="submit"
+                :disabled="verifyingPasscode || !passcodeInput.trim()"
+                class="apple-cta-btn-dark bg-black text-white w-full h-[48px] px-[16px] rounded-none flex items-center justify-center font-707 font-medium text-[13px] tracking-wider uppercase cursor-pointer disabled:opacity-40"
+              >
+                <span>{{ verifyingPasscode ? pick('Checking…', 'Memeriksa…') : pick('Unlock', 'Buka Akses') }}</span>
+              </button>
+            </form>
+          </div>
+        </Transition>
       </main>
 
       <!-- Floating Toast Notification for Live Drop -->
@@ -124,12 +211,25 @@ import {
   pageHasPassWidget,
   shouldSubmitAfterNavigation,
 } from '../services/submitEntry.ts';
-import { PLACES_KEY, PLACES_POLL_MS, collectPicks, fetchPlaces, wantsWaitlist, type PlacesMap } from '../services/places.ts';
+import {
+  PLACES_KEY,
+  PAUSED_ALERT_KEY,
+  PLACES_POLL_MS,
+  collectPicks,
+  fetchAvailability,
+  isRunningLow,
+  wantsWaitlist,
+  type PlacesMap,
+  type CampaignAvailability,
+  type PausedAlertState
+} from '../services/places.ts';
 import type { ActivationPage, BackNavigationMode } from '../types/editor.ts';
 import { useEditorStore } from '../stores/editorStore.ts';
+import { useI18n } from '../i18n/index.ts';
 
 const route = useRoute();
 const editorStore = useEditorStore();
+const { pick, isId } = useI18n();
 
 const isLoading = ref(true);
 const errorMessage = ref('');
@@ -204,7 +304,7 @@ async function loadPage() {
   campaignBrandSlug.value = brandSlug;
 
   if (!brandSlug || !pageSlug) {
-    errorMessage.value = 'Invalid activation link format.';
+    errorMessage.value = pick('This event link doesn’t look right.', 'Format link acara ini kurang tepat.');
     isLoading.value = false;
     return;
   }
@@ -306,7 +406,7 @@ async function loadPage() {
     return;
   }
 
-  errorMessage.value = 'Activation page not found or not published.';
+  errorMessage.value = pick('This event page couldn’t be found or isn’t live yet.', 'Halaman acara ini tidak ditemukan atau belum tayang.');
   isLoading.value = false;
 }
 
@@ -421,7 +521,7 @@ provide(TICKET_SOURCE_KEY, ticketSource);
 function setCampaignPages(pages: ActivationPage[], title?: string) {
   // A guest's form always starts empty, whatever a project saved earlier holds.
   stripTextAnswers(pages);
-  projectPages.value = pages.filter(p => p.kind !== 'ticket');
+  projectPages.value = pages.filter(p => p.kind !== 'ticket' && p.kind !== 'email');
   const design = resolveTicketDesign(pages, title || '', campaignBrandSlug.value);
   ticketSource.page = design.page;
   ticketSource.context = design.context;
@@ -489,7 +589,7 @@ function restartFromBeginning() {
   if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
-  editorStore.showToast('Restarted from the beginning.', 2600);
+  editorStore.showToast(pick('Restarted from the beginning.', 'Dimulai ulang dari awal.'), 2600);
 }
 
 function handlePrevPage() {
@@ -532,17 +632,162 @@ function handlePopState() {
   }
 }
 
-// Live places per option, re-read while the guest is on the page.
+// Live places per option + campaign-level cap/window state, re-read while the guest is on the page.
 const places = ref<PlacesMap>({});
+const campaignAvailability = ref<CampaignAvailability | null>(null);
 provide(PLACES_KEY, places);
+
+const pausedAlertState = computed<PausedAlertState | null>(() => {
+  void isId.value;
+  const c = campaignAvailability.value;
+  if (!c) return null;
+  if (c.windowState !== 'paused' && c.windowState !== 'not_open_yet' && c.windowState !== 'closed') return null;
+  // Never block guests opening their already-issued pass page
+  if (pageHasPass(currentPageData.value) || livePass.status === 'ready') return null;
+  if (c.windowState === 'not_open_yet') {
+    return {
+      active: true,
+      display: 'bottom_sheet',
+      title: c.windowTitle?.trim() || pick('Opening Soon', 'Segera Dibuka'),
+      message: c.windowMessage || pick('Registration hasn’t opened yet. Check back soon.', 'Pendaftaran belum dibuka. Cek lagi sebentar lagi ya.')
+    };
+  }
+  if (c.windowState === 'closed') {
+    return {
+      active: true,
+      display: 'bottom_sheet',
+      title: c.windowTitle?.trim() || pick('Registration Closed', 'Pendaftaran Ditutup'),
+      message: c.windowMessage || pick('Registration for this event is now closed.', 'Pendaftaran untuk acara ini sudah ditutup.')
+    };
+  }
+  return {
+    active: true,
+    display: 'bottom_sheet',
+    title: c.pausedTitle?.trim() || pick('Registration Paused', 'Pendaftaran Dijeda'),
+    message: c.windowMessage || c.pausedMessage || pick('Registration is paused for now. Existing passes still work at the door.', 'Pendaftaran lagi dijeda sementara. Tiket yang sudah ada tetap berlaku di pintu.')
+  };
+});
+provide(PAUSED_ALERT_KEY, pausedAlertState);
+
+const campaignStatusBanner = computed<{ tone: 'closed' | 'waitlist' | 'low'; text: string } | null>(() => {
+  void isId.value;
+  const c = campaignAvailability.value;
+  if (!c) return null;
+  // Paused / Not Open / Closed states are rendered by the official 707 Sticky Bottom Modal
+  if (c.windowState === 'paused' || c.windowState === 'not_open_yet' || c.windowState === 'closed') return null;
+  if (c.enabled && c.full) {
+    if (c.waitlist) {
+      return {
+        tone: 'waitlist',
+        text: pick(
+          'All confirmed spots are taken · Submitting will add you to the waitlist.',
+          'Semua kuota utama sudah penuh · Pendaftaran kamu akan masuk ke daftar tunggu.'
+        )
+      };
+    }
+    return {
+      tone: 'closed',
+      text: pick(
+        'All spots are taken. Registration is currently closed.',
+        'Semua kuota sudah penuh. Pendaftaran saat ini ditutup.'
+      )
+    };
+  }
+  if (c.enabled && c.capacity !== null && c.remaining !== null && c.remaining > 0 && isRunningLow(c.remaining, c.capacity)) {
+    return {
+      tone: 'low',
+      text: c.remaining === 1
+        ? pick('Only 1 spot left for this event.', 'Tinggal 1 kuota lagi untuk acara ini.')
+        : pick('Only {n} spots left for this event.', 'Tinggal {n} kuota lagi untuk acara ini.', { n: c.remaining })
+    };
+  }
+  return null;
+});
 let placesTimer: ReturnType<typeof setInterval> | null = null;
 /** The guest was told an option is full and tapped "Try again": that is their yes to the waitlist. */
 let joinWaitlist = false;
+const verifiedAccessToken = ref('');
+const verifiedPasscode = ref('');
+const passcodeInput = ref('');
+const passcodeError = ref('');
+const verifyingPasscode = ref(false);
+
+const needsPasscodeUnlock = computed(() => {
+  const c = campaignAvailability.value;
+  if (!c?.accessGate?.enabled || c.accessGate.mode !== 'passcode') return false;
+  if (verifiedPasscode.value) return false;
+  if (pausedAlertState.value?.active) return false;
+  if (pageHasPass(currentPageData.value) || livePass.status === 'ready') return false;
+  return true;
+});
+
+async function submitPasscodeUnlock() {
+  const code = passcodeInput.value.trim();
+  if (!code || !submissionPageId.value || verifyingPasscode.value) return;
+  verifyingPasscode.value = true;
+  passcodeError.value = '';
+  try {
+    const res = await fetch('/api/submissions/verify-passcode', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ page_id: submissionPageId.value, passcode: code })
+    });
+    const json = await res.json().catch(() => ({}));
+    if (res.ok && json?.verified) {
+      verifiedPasscode.value = code;
+      passcodeInput.value = '';
+    } else {
+      passcodeError.value = json?.error || pick('Incorrect passcode. Please try again.', 'Kode akses salah. Coba lagi ya.');
+    }
+  } catch {
+    passcodeError.value = pick('Couldn’t verify the passcode right now. Please try again.', 'Gagal cek kode akses sekarang. Coba lagi ya.');
+  } finally {
+    verifyingPasscode.value = false;
+  }
+}
+
+function handleAccessVerified(payload: {
+  verificationToken: string;
+  matched?: { fullName: string; email: string; phone: string; note: string };
+  targetPageId?: string;
+  rawValue: string;
+}) {
+  verifiedAccessToken.value = payload.verificationToken;
+  const matched = payload.matched;
+  if (matched) {
+    if (matched.fullName) collectedFormData.value.fullName = matched.fullName;
+    if (matched.email) collectedFormData.value.email = matched.email;
+    if (matched.phone) collectedFormData.value.whatsapp = matched.phone;
+    if (matched.note) collectedFormData.value['Guest Tier'] = matched.note;
+
+    // Pre-fill matching RegistrationForm fields on upcoming funnel pages
+    for (const page of projectPages.value) {
+      for (const w of page.widget_tree || []) {
+        if (w.type !== 'RegistrationForm' || !Array.isArray(w.props?.fields)) continue;
+        for (const f of w.props.fields) {
+          if (!f || typeof f !== 'object') continue;
+          const label = String(f.name || f.placeholder || '').toLowerCase();
+          if (!f.value && matched.fullName && (label.includes('full name') || label === 'name' || label.includes('nama'))) {
+            f.value = matched.fullName;
+          } else if (!f.value && matched.email && (f.type === 'email' || label.includes('email'))) {
+            f.value = matched.email;
+          } else if (!f.value && matched.phone && (f.type === 'tel' || label.includes('whatsapp') || label.includes('phone') || label.includes('hp'))) {
+            f.value = matched.phone;
+          }
+        }
+      }
+    }
+  }
+  handleNextPage(undefined, payload.targetPageId);
+}
 
 async function refreshPlaces() {
   if (!submissionPageId.value || document.hidden) return;
-  const next = await fetchPlaces(submissionPageId.value);
-  if (next) places.value = next;
+  const next = await fetchAvailability(submissionPageId.value);
+  if (next) {
+    places.value = next.places;
+    if (next.campaign) campaignAvailability.value = next.campaign;
+  }
 }
 
 function startPlacesPolling() {
@@ -693,7 +938,9 @@ async function sendSubmission(): Promise<boolean> {
       submission_type: 'raffle',
       form_data: { ...answers, submittedAt: new Date().toISOString() },
       slot_picks: picks,
-      waitlist: joinWaitlist || wantsWaitlist(picks, places.value)
+      waitlist: joinWaitlist || wantsWaitlist(picks, places.value),
+      ...(verifiedAccessToken.value ? { verification_token: verifiedAccessToken.value } : {}),
+      ...(verifiedPasscode.value ? { passcode: verifiedPasscode.value } : {})
     },
     entryKeyring.keyFor(answers),
     { headers: staffAuthHeaders() }
@@ -718,14 +965,22 @@ async function sendSubmission(): Promise<boolean> {
     void sendTicketCopy(String(outcome.entry.id || ''), entryKeyring.keyFor(answers));
     return true;
   }
-  if (outcome.code === 'slots_full' || outcome.code === 'option_closed') {
+  if (outcome.code === 'slots_full' || outcome.code === 'option_closed' || outcome.code === 'waitlist_full') {
     if (outcome.availability) places.value = outcome.availability;
-    const names = (outcome.full || []).map(f => f.label).filter(Boolean).join(', ') || 'One of your choices';
+    void refreshPlaces();
+    const names = (outcome.full || []).map(f => f.label).filter(Boolean).join(', ');
     const canWait = outcome.code === 'slots_full' && (outcome.full || []).length > 0 && (outcome.full || []).every(f => f.waitlist);
     joinWaitlist = canWait;
-    livePass.error = canWait
-      ? `${names} is now fully reserved. Tap “Try again” to join the waitlist, or go back and choose another.`
-      : `${names} is no longer available. Go back and choose another.`;
+    lastSubmissionErrorCode.value = outcome.code;
+    if (outcome.code === 'waitlist_full') {
+      livePass.error = outcome.message || pick('Both registration and the waitlist are full for this event.', 'Kuota pendaftaran dan daftar tunggu untuk acara ini sudah penuh.');
+    } else if (names) {
+      livePass.error = canWait
+        ? pick('{names} is now full. Tap “Try Again” to join the waitlist, or go back and pick another option.', '{names} sudah penuh. Ketuk “Coba Lagi” buat masuk daftar tunggu, atau kembali untuk pilih opsi lain.', { names })
+        : pick('{names} is no longer available. Go back and pick another option.', '{names} sudah tidak tersedia. Kembali untuk pilih opsi lain.', { names });
+    } else {
+      livePass.error = outcome.message || pick('This event has reached full capacity.', 'Acara ini sudah mencapai kapasitas maksimal.');
+    }
     livePass.status = 'error';
     return false;
   }
@@ -785,7 +1040,7 @@ async function handleRequeue() {
     return;
   }
 
-  livePass.error = outcome.message || 'Unable to regenerate queue number. Please try again.';
+  livePass.error = outcome.message || pick('Couldn’t get a new queue number right now. Please try again.', 'Gagal ambil nomor antrean baru sekarang. Coba lagi ya.');
   livePass.status = 'ready';
 }
 
@@ -853,5 +1108,22 @@ watch(
 }
 @media (min-width: 600px) {
   .public-drop-frame::-webkit-scrollbar { display: none; }
+}
+
+.flow-page-transition-enter-active {
+  transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1), transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+.flow-page-transition-leave-active {
+  transition: opacity 0.2s cubic-bezier(0.32, 0, 0.67, 0), transform 0.2s cubic-bezier(0.32, 0, 0.67, 0);
+  will-change: opacity, transform;
+}
+.flow-page-transition-enter-from {
+  opacity: 0;
+  transform: translateY(14px);
+}
+.flow-page-transition-leave-to {
+  opacity: 0;
+  transform: scale(0.992);
 }
 </style>

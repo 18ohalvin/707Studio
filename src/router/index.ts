@@ -69,6 +69,12 @@ const routes = [
     meta: { public: true }
   },
   {
+    path: '/release-notes',
+    name: 'ReleaseNotes',
+    component: () => import('../views/ReleaseNotesView.vue'),
+    meta: { public: true }
+  },
+  {
     path: '/contact',
     redirect: '/about'
   },

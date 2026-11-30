@@ -5,59 +5,41 @@
     ref="sidebarRef"
     @click.stop
     @wheel.stop
-    class="max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:translate-y-0 max-sm:w-full max-sm:max-w-none max-sm:min-h-0 max-sm:max-h-[82vh] max-sm:rounded-b-none max-sm:rounded-t-[20px] max-sm:border-x-0 max-sm:border-b-0 max-sm:shadow-[0_-16px_40px_rgba(0,0,0,0.18)] sm:absolute sm:right-[24px] sm:top-1/2 sm:-translate-y-1/2 sm:w-[464px] sm:min-h-[460px] h-auto max-h-[calc(100vh-140px)] backdrop-blur-2xl bg-[rgba(255,255,255,0.95)] border border-black/8 content-stretch flex flex-col items-start overflow-y-auto pb-[24px] sm:rounded-[12px] shadow-[0px_20px_50px_0px_rgba(0,0,0,0.12),0_1px_3px_rgba(0,0,0,0.05)] z-40 select-none transition-all sm:animate-apple-slide-right-center max-sm:animate-apple-slide-up no-scrollbar"
+    class="editor-sidedrawer editor-sidedrawer-right editor-inspector-rail max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:w-full max-sm:max-h-[82vh] max-sm:rounded-b-none max-sm:rounded-t-[24px] max-sm:shadow-[0_-16px_40px_rgba(0,0,0,0.22)] max-sm:z-[55] max-sm:animate-apple-slide-up flex flex-col overflow-hidden select-none"
     data-node-id="276:4224"
     data-name="Choice Setup Sidebar"
   >
     <!-- Mobile Sheet Drag Handle Pill -->
-    <div class="sm:hidden w-10 h-1 bg-black/20 rounded-full mx-auto my-2.5 shrink-0 self-center" />
-    <!-- Header -->
-    <div class="content-stretch flex flex-col items-start p-[24px] pb-[16px] shrink-0 w-full border-b border-[#f0f0f0]">
-      <div class="content-stretch flex items-center justify-between shrink-0 w-full">
-        <div class="flex items-center gap-2">
-          <p class="font-707 font-medium text-[16px] leading-[22px] text-black whitespace-nowrap">
-            Choices
-          </p>
-        </div>
-        <button 
-          @click="$emit('close')"
-          class="apple-glass-icon-btn size-7 flex items-center justify-center rounded-full cursor-pointer hover:bg-neutral-200/60 transition-colors"
-          title="Close"
-        >
-          <img :src="FIGMA_ASSETS.closeIcon" class="w-3.5 h-3.5" alt="Close" />
-        </button>
-      </div>
+    <div class="sm:hidden w-10 h-1 bg-black/20 rounded-full mx-auto mt-2.5 mb-1 shrink-0 self-center" />
+
+    <!-- Compact Pixelmator Single-Row Header -->
+    <div class="flex items-center justify-between gap-2 px-[16px] pt-[14px] pb-[11px] shrink-0 w-full border-b-[0.5px] border-[#f0f0f0]">
+      <p class="font-sans font-medium text-[14px] leading-[18px] tracking-[-0.012em] text-black whitespace-nowrap">
+        {{ pick('Choices', 'Pengaturan Pilihan') }}
+      </p>
+      <button
+        type="button"
+        @click="$emit('close')"
+        class="editor-drawer-close apple-press"
+        :title="pick('Close', 'Tutup')"
+        :aria-label="pick('Close', 'Tutup')"
+      >
+        <X class="w-[13.5px] h-[13.5px] stroke-[2]" />
+      </button>
     </div>
 
-    <!-- Segmented 3-Tab Control Bar (Sticky) -->
-    <div class="px-[20px] pt-[12px] pb-[12px] w-full border-b border-[#f0f0f0] bg-white/70 backdrop-blur-md shrink-0 sticky top-0 z-20">
-      <div class="flex items-center p-1 bg-[#ececec]/60 rounded-[10px] w-full gap-1 border-[0.5px] border-black/10">
-        <button
-          v-for="t in tabs"
-          :key="t.id"
-          type="button"
-          @click="activeTab = t.id"
-          :class="activeTab === t.id 
-            ? 'bg-white text-black shadow-xs font-medium' 
-            : 'text-neutral-500 hover:text-black font-normal'"
-          class="flex-1 h-[30px] rounded-[7px] text-[12px] font-707 flex items-center justify-center gap-1.5 transition-all cursor-pointer select-none"
-        >
-          <component :is="t.icon" class="size-3.5" />
-          <span>{{ t.label }}</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- TAB 1: CONTENT (Layout & Options) -->
-    <div v-show="activeTab === 'content'" class="w-full flex flex-col">
+    <!-- Single Scrollable Apple Disclosure Body (Zero Tabs) -->
+    <div class="flex-1 overflow-y-auto w-full pb-[24px] no-scrollbar flex flex-col">
+      <!-- 1. Layout & Options (Open by default) -->
+      <InspectorSection :title="pick('Layout & Options', 'Tampilan & Opsi')" :default-open="true">
       <!-- 1. Choice Style Variant (4 Variants with Minimal Icons) -->
       <div class="content-stretch flex flex-col gap-[12px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
         <div class="flex items-center justify-between w-full">
           <div class="flex items-center gap-1.5">
             <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-              Style
+              {{ pick('Choice Style', 'Tipe Pilihan') }}
             </p>
-            <InfoHint text="Visual layout used to present choices on the page." />
+            <InfoHint :text="pick('Pick how choices look on the page.', 'Pilih tampilan opsi pilihan di halaman.')" />
           </div>
           <span class="text-[10px] uppercase font-mono text-neutral-400">
             {{ variantLabel }}
@@ -69,18 +51,18 @@
             :key="v.id"
             type="button"
             @click="setVariant(v.id)"
-            class="flex flex-col gap-[6px] items-center p-2 rounded-[8px] border transition-all cursor-pointer group"
-            :class="variant === v.id ? 'bg-black text-white border-black shadow-sm' : 'bg-white hover:bg-neutral-50 text-black border-[#d9d9d9]'"
+            class="flex flex-col gap-[6px] items-center p-2 rounded-[11px] transition-all cursor-pointer group"
+            :class="variant === v.id ? 'apple-glass-btn-dark' : 'apple-glass-btn'"
           >
             <div 
-              class="size-[36px] rounded-full flex items-center justify-center transition-all duration-150 shadow-sm shrink-0"
-              :class="variant === v.id ? 'bg-white text-black' : 'bg-[#f5f5f5] group-hover:bg-black group-hover:text-white text-black border border-[#d9d9d9]'"
+              class="size-[34px] rounded-full flex items-center justify-center transition-all duration-150 shrink-0 border border-current/15"
+              :class="variant === v.id ? 'bg-current/15' : 'bg-current/[0.05]'"
             >
               <component :is="v.icon" class="size-4 stroke-[1.75]" />
             </div>
             <span 
               class="font-707 text-[10px] leading-tight text-center truncate w-full"
-              :class="variant === v.id ? 'font-medium text-white' : 'font-normal text-black group-hover:font-medium'"
+              :class="variant === v.id ? 'font-medium' : 'font-normal'"
             >
               {{ v.label }}
             </span>
@@ -90,9 +72,9 @@
         <!-- Grid Columns Option for Image Matrix (Directly under layout) -->
         <div v-if="variant === 'image-grid'" class="flex flex-col gap-[10px] w-full pt-3 border-t border-[#f0f0f0]">
           <div class="flex items-center justify-between w-full">
-            <span class="font-707 text-[12px] font-medium text-neutral-700">Columns</span>
-            <span class="font-707 text-[11px] font-medium text-black px-2 py-0.5 bg-neutral-100 rounded-[6px]">
-              {{ gridColumns }} {{ gridColumns === 1 ? 'Col' : 'Cols' }}
+            <span class="font-707 text-[12px] font-medium text-neutral-700">{{ pick('Columns', 'Jumlah Kolom') }}</span>
+            <span class="font-707 text-[11px] font-medium text-black px-2 py-0.5 bg-neutral-100 rounded-full">
+              {{ gridColumns === 1 ? pick('1 Col', '1 Kolom') : pick('{n} Cols', '{n} Kolom', { n: gridColumns }) }}
             </span>
           </div>
 
@@ -103,18 +85,18 @@
               :key="col"
               type="button"
               @click="setGridColumns(col)"
-              :class="gridColumns === col ? 'bg-black text-white border-black shadow-sm' : 'bg-white text-neutral-700 hover:bg-neutral-50 hover:border-black/40 border-[#d9d9d9]'"
-              class="h-[40px] rounded-[8px] border flex flex-col items-center justify-center gap-1 cursor-pointer transition-all font-707"
+              :class="gridColumns === col ? 'apple-glass-btn-dark' : 'apple-glass-btn'"
+              class="h-[40px] rounded-[10px] flex flex-col items-center justify-center gap-1 cursor-pointer transition-all font-707"
             >
               <div class="flex gap-[2px] items-center h-[10px]">
                 <div 
                   v-for="b in col" 
                   :key="b" 
-                  class="w-[4px] h-[9px] rounded-[1px]" 
-                  :class="gridColumns === col ? 'bg-white' : 'bg-neutral-400'"
+                  class="w-[4px] h-[9px] rounded-[1px] bg-current" 
+                  :class="gridColumns === col ? 'opacity-90' : 'opacity-45'"
                 />
               </div>
-              <span class="text-[10px] font-medium">{{ col }} Col</span>
+              <span class="text-[10px] font-medium">{{ pick('{n} Col', '{n} Kol', { n: col }) }}</span>
             </button>
           </div>
         </div>
@@ -124,26 +106,40 @@
       <div class="content-stretch flex flex-col gap-[14px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
         <div class="flex flex-col gap-[6px] w-full">
           <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-            Heading
+            {{ pick('Heading', 'Judul') }}
           </p>
-          <div class="border border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
+          <div class="relative border border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
             <input 
               v-model="title"
-              placeholder="e.g. SELECT ARRIVALS"
-              class="w-full text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 uppercase tracking-tight"
+              :placeholder="pick('e.g. SELECT ARRIVALS', 'cth. PILIH HARI KEHADIRAN')"
+              class="w-full pr-[30px] text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 uppercase tracking-tight"
+            />
+            <AiRefineButton
+              :text="title"
+              field-role="heading"
+              widget-type="MultipleChoice"
+              :sibling-context="subtitle"
+              @apply="title = $event"
             />
           </div>
         </div>
 
         <div class="flex flex-col gap-[6px] w-full">
           <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-            Subtitle
+            {{ pick('Subtitle', 'Subjudul') }}
           </p>
-          <div class="border border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
+          <div class="relative border border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
             <input 
               v-model="subtitle"
-              placeholder="e.g. Choose your preferred attendance day below."
-              class="w-full text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400"
+              :placeholder="pick('e.g. Choose your preferred attendance day below.', 'cth. Pilih jadwal yang kamu inginkan di bawah.')"
+              class="w-full pr-[30px] text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400"
+            />
+            <AiRefineButton
+              :text="subtitle"
+              field-role="subtitle"
+              widget-type="MultipleChoice"
+              :sibling-context="title"
+              @apply="subtitle = $event"
             />
           </div>
         </div>
@@ -153,7 +149,7 @@
       <div class="content-stretch flex flex-col gap-[14px] items-start p-[24px] pt-[20px] shrink-0 w-full">
         <div class="flex items-center justify-between w-full">
           <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-            Options ({{ options.length }})
+            {{ pick('Options ({count})', 'Daftar Pilihan ({count})', { count: options.length }) }}
           </p>
           <button 
             type="button"
@@ -161,7 +157,7 @@
             class="apple-glass-btn px-2.5 h-[28px] rounded-[6px] text-[11px] font-medium flex items-center gap-1 cursor-pointer"
           >
             <Plus class="w-3 h-3" />
-            <span>Add Option</span>
+            <span>{{ pick('Add Option', 'Tambah Pilihan') }}</span>
           </button>
         </div>
 
@@ -192,9 +188,9 @@
               <button 
                 type="button"
                 @click="toggleOptionSelected(opt.id)"
-                :class="isOptionSelected(opt.id) ? 'bg-black text-white' : 'bg-neutral-100 text-neutral-400 hover:text-black'"
-                class="size-[32px] rounded-[6px] flex items-center justify-center cursor-pointer transition-colors border border-black/10 shrink-0"
-                title="Toggle Pre-selected state"
+                :class="isOptionSelected(opt.id) ? 'apple-glass-btn-dark' : 'apple-glass-btn opacity-75 hover:opacity-100'"
+                class="size-[32px] rounded-[8px] flex items-center justify-center cursor-pointer transition-all shrink-0"
+                :title="pick('Pre-select by default', 'Tandai terpilih otomatis')"
               >
                 <Check class="w-3.5 h-3.5 stroke-[2.5]" />
               </button>
@@ -206,7 +202,7 @@
                 :disabled="options.length <= 1"
                 :class="options.length <= 1 ? 'opacity-30 cursor-not-allowed' : 'hover:text-red-600 hover:bg-red-50 text-neutral-400 cursor-pointer'"
                 class="size-[32px] rounded-[6px] flex items-center justify-center transition-colors shrink-0"
-                title="Remove Option"
+                :title="pick('Remove option', 'Hapus pilihan')"
               >
                 <Trash2 class="w-3.5 h-3.5" />
               </button>
@@ -215,7 +211,7 @@
             <!-- Places for this option (when limitPlaces active) -->
             <div v-if="limitPlaces" class="flex items-center gap-2 pl-7">
               <template v-if="capacityMode !== 'overall'">
-                <span class="font-707 text-[11px] font-medium text-neutral-600 shrink-0">Places</span>
+                <span class="font-707 text-[11px] font-medium text-neutral-600 shrink-0">{{ pick('Quota', 'Kuota') }}</span>
                 <div
                   v-if="!opt.unlimited"
                   class="border border-[#ccc] focus-within:border-black rounded-[6px] px-2.5 h-[28px] flex items-center flex-1 bg-white transition-colors"
@@ -224,48 +220,48 @@
                     :value="opt.slotsCapacity ?? ''"
                     @input="updateOptionField(idx, { slotsCapacity: ($event.target as HTMLInputElement).value.replace(/[^\d]/g, ''), unlimited: false })"
                     inputmode="numeric"
-                    :placeholder="globalSlotsCapacity ? `${globalSlotsCapacity} (default)` : 'Unlimited'"
+                    :placeholder="globalSlotsCapacity ? pick('{n} (default)', '{n} (bawaan)', { n: globalSlotsCapacity }) : pick('Unlimited', 'Tanpa batas')"
                     class="w-full font-707 text-[11px] font-medium text-black focus:outline-none placeholder:text-neutral-400"
                   />
                 </div>
-                <span v-else class="font-707 text-[11px] text-neutral-400 flex-1">Unlimited</span>
+                <span v-else class="font-707 text-[11px] text-neutral-400 flex-1">{{ pick('Unlimited', 'Tanpa batas') }}</span>
                 <button
                   type="button"
                   @click="toggleOptionCapacityEnabled(idx)"
-                  :class="isOptionCapacityActive(opt) ? 'bg-black text-white' : 'bg-neutral-100 text-neutral-500 hover:text-black'"
-                  class="h-[28px] px-2 rounded-[6px] font-707 text-[10.5px] font-medium cursor-pointer transition-colors shrink-0"
-                  :title="isOptionCapacityActive(opt) ? 'Make this option unlimited' : 'Enable capacity limit for this option'"
+                  :class="isOptionCapacityActive(opt) ? 'apple-glass-btn-dark' : 'apple-glass-btn'"
+                  class="h-[28px] px-2.5 rounded-full font-707 text-[10.5px] font-medium cursor-pointer transition-all shrink-0"
+                  :title="isOptionCapacityActive(opt) ? pick('Remove limit for this option', 'Jadikan pilihan ini tanpa batas') : pick('Set a limit for this option', 'Atur batas kuota pilihan ini')"
                 >
-                  {{ isOptionCapacityActive(opt) ? 'Limited' : 'Unlimited' }}
+                  {{ isOptionCapacityActive(opt) ? pick('Limited', 'Terbatas') : pick('Unlimited', 'Tanpa batas') }}
                 </button>
               </template>
               <span v-else class="font-707 text-[11px] text-neutral-500 flex-1 truncate">
-                Shares overall pool{{ globalSlotsCapacity ? ` (${globalSlotsCapacity})` : '' }}
+                {{ globalSlotsCapacity ? pick('Uses shared quota ({n})', 'Ikut kuota bersama ({n})', { n: globalSlotsCapacity }) : pick('Uses shared quota', 'Ikut kuota bersama') }}
               </span>
               <button 
                 type="button"
                 @click="updateOptionField(idx, { disabled: !opt.disabled })"
-                :class="opt.disabled ? 'bg-black text-white' : 'bg-neutral-100 text-neutral-500 hover:text-black'"
-                class="h-[28px] px-2.5 rounded-[6px] font-707 text-[11px] font-medium cursor-pointer transition-colors shrink-0"
-                title="Close this option to new registrations"
+                :class="opt.disabled ? 'apple-glass-btn-dark' : 'apple-glass-btn'"
+                class="h-[28px] px-2.5 rounded-full font-707 text-[11px] font-medium cursor-pointer transition-all shrink-0"
+                :title="pick('Close this option to new guests', 'Tutup pilihan ini untuk pendaftar baru')"
               >
-                {{ opt.disabled ? 'Closed' : 'Close' }}
+                {{ opt.disabled ? pick('Closed', 'Ditutup') : pick('Close', 'Tutup') }}
               </button>
             </div>
 
             <!-- Optional Conditional Branching (One routing question per page) -->
             <div v-if="!otherRoutingQuestion" class="flex flex-col gap-1.5 pl-7 w-full">
               <div class="flex items-center gap-2">
-                <span class="font-707 text-[10.5px] font-medium text-neutral-500 shrink-0">On Next</span>
+                <span class="font-707 text-[10.5px] font-medium text-neutral-500 shrink-0">{{ pick('When Picked', 'Saat Dipilih') }}</span>
                 <select
                   :value="opt.routeAction || 'default'"
                   @change="handleRouteActionChange(idx, ($event.target as HTMLSelectElement).value as any)"
                   class="flex-1 h-[28px] px-2 bg-white border border-[#ccc] focus:border-black rounded-[6px] font-707 text-[11px] text-black focus:outline-none cursor-pointer"
                 >
-                  <option value="default">Default CTA Flow</option>
-                  <option value="page">Jump to Page</option>
-                  <option value="link">Redirect to External URL</option>
-                  <option value="modal">Show Pop-up Modal</option>
+                  <option value="default">{{ pick('Normal Flow', 'Alur Biasa') }}</option>
+                  <option value="page">{{ pick('Go to Page', 'Pindah Halaman') }}</option>
+                  <option value="link">{{ pick('Open Link', 'Buka Tautan') }}</option>
+                  <option value="modal">{{ pick('Show Pop-up', 'Tampilkan Pop-up') }}</option>
                 </select>
               </div>
               <select
@@ -274,16 +270,16 @@
                 @change="updateOptionField(idx, { routeTargetPageId: ($event.target as HTMLSelectElement).value })"
                 class="w-full h-[28px] px-2 bg-white border border-[#ccc] focus:border-black rounded-[6px] font-707 text-[11px] text-black focus:outline-none cursor-pointer"
               >
-                <option value="">Select destination page...</option>
+                <option value="">{{ pick('Choose destination page...', 'Pilih halaman tujuan...') }}</option>
                 <option v-for="pg in funnelTargetPages" :key="pg.id" :value="pg.id" :disabled="pg.isCurrent">
-                  {{ pg.label }}{{ pg.isCurrent ? ' (Current)' : '' }}
+                  {{ formatFunnelPageLabel(pg.label) }}{{ pg.isCurrent ? pick(' (Current)', ' (Saat ini)') : '' }}
                 </option>
               </select>
               <input
                 v-if="opt.routeAction === 'link'"
                 :value="opt.routeUrl || ''"
                 @input="updateOptionField(idx, { routeUrl: ($event.target as HTMLInputElement).value })"
-                placeholder="e.g. https://orpcatalog.com"
+                :placeholder="pick('e.g. https://yoursite.com', 'cth. https://websitekamu.com')"
                 class="w-full h-[28px] px-2.5 bg-white border border-[#ccc] focus:border-black rounded-[6px] font-707 text-[11px] text-black focus:outline-none placeholder:text-neutral-400"
               />
               <button
@@ -292,21 +288,21 @@
                 @click="openOptionModalSetup(idx)"
                 class="apple-glass-btn w-full h-[30px] px-2.5 rounded-[6px] font-707 text-[11px] font-medium text-black flex items-center justify-between gap-2 cursor-pointer transition-all"
               >
-                <span class="truncate">Customize Pop-up: {{ opt.routeModalProps?.title || 'Before You Continue' }}</span>
+                <span class="truncate">{{ pick('Edit Pop-up: {title}', 'Atur Pop-up: {title}', { title: opt.routeModalProps?.title || pick('Before You Continue', 'Sebelum Lanjut') }) }}</span>
                 <Sliders class="size-3 shrink-0 text-neutral-600" />
               </button>
             </div>
             <div v-else-if="idx === 0" class="pl-7 w-full">
               <div class="px-2.5 py-2 rounded-[6px] bg-neutral-50 border border-black/8 flex items-center justify-between gap-2">
                 <p class="font-707 text-[10.5px] leading-[15px] text-neutral-500">
-                  Next routing is controlled by <span class="text-black font-medium">{{ otherRoutingQuestionTitle }}</span> (1 question per page).
+                  {{ pick('Page routing is set by', 'Aturan pindah halaman diatur di') }} <span class="text-black font-medium">{{ otherRoutingQuestionTitle }}</span> {{ pick('(1 question per page).', '(maks. 1 pertanyaan per halaman).') }}
                 </p>
                 <button
                   type="button"
                   @click="selectOtherRoutingQuestion"
                   class="shrink-0 font-707 text-[10.5px] font-medium text-black underline underline-offset-2 cursor-pointer"
                 >
-                  Edit
+                  {{ pick('Edit', 'Ubah') }}
                 </button>
               </div>
             </div>
@@ -316,10 +312,10 @@
               <div class="flex items-center justify-between">
                 <span class="text-[11px] font-707 font-medium text-neutral-600 flex items-center gap-1">
                   <Calendar class="w-3 h-3 text-neutral-400" />
-                  <span>Date (DD MMM YYYY)</span>
+                  <span>{{ pick('Date', 'Tanggal') }}</span>
                 </span>
                 <span class="text-[10px] font-mono text-neutral-400 font-medium">
-                  {{ parseDateComponents(opt.sublabel).day }} {{ parseDateComponents(opt.sublabel).month }} {{ parseDateComponents(opt.sublabel).year }}
+                  {{ parseDateComponents(opt.sublabel).day }} {{ getMonthLabel(parseDateComponents(opt.sublabel).month) }} {{ parseDateComponents(opt.sublabel).year }}
                 </span>
               </div>
               
@@ -343,7 +339,7 @@
                     @change="updateOptionDate(idx, 'month', ($event.target as HTMLSelectElement).value)"
                     class="w-full h-[30px] px-2 appearance-none bg-white border border-[#ccc] focus:border-black rounded-[6px] font-707 text-[11px] font-medium text-black focus:outline-none cursor-pointer pr-5"
                   >
-                    <option v-for="m in MONTHS" :key="m" :value="m">{{ m }}</option>
+                    <option v-for="m in MONTHS" :key="m" :value="m">{{ getMonthLabel(m) }}</option>
                   </select>
                   <ChevronDown class="w-3 h-3 text-neutral-400 absolute right-1.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
@@ -367,7 +363,7 @@
               <textarea 
                 v-model="opt.description"
                 rows="2"
-                placeholder="Event Description Detail..."
+                :placeholder="pick('Short details for this option...', 'Deskripsi singkat pilihan ini...')"
                 class="w-full font-707 text-[11px] text-neutral-700 focus:outline-none border border-[#ccc] focus:border-black rounded-[6px] p-1.5 resize-none leading-relaxed bg-white"
               />
             </div>
@@ -383,8 +379,8 @@
                     <img :src="sizedUrl(opt.imageUrl, 320)" :alt="opt.label" class="size-full object-cover" />
                   </div>
                   <div class="flex flex-col min-w-0">
-                    <span class="text-[11px] font-707 font-medium text-black truncate">{{ opt.label || 'Model Image' }}</span>
-                    <span class="text-[9px] font-707 text-neutral-400">3:4 aspect ratio</span>
+                    <span class="text-[11px] font-707 font-medium text-black truncate">{{ opt.label || pick('Option Image', 'Gambar Pilihan') }}</span>
+                    <span class="text-[9px] font-707 text-neutral-400">{{ pick('3:4 ratio', 'Rasio 3:4') }}</span>
                   </div>
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
@@ -392,23 +388,23 @@
                     type="button"
                     @click="openMediaGalleryForOption(opt.id)"
                     class="apple-glass-btn text-[10px] font-707 px-2 py-1 rounded-[6px] cursor-pointer"
-                    title="Select from Media Gallery"
+                    :title="pick('Pick from Media Gallery', 'Pilih dari Galeri Media')"
                   >
-                    Gallery
+                    {{ pick('Gallery', 'Galeri') }}
                   </button>
                   <button 
                     type="button"
                     @click="triggerOptionFileUpload(idx)"
                     class="apple-glass-btn text-[10px] font-707 px-2 py-1 rounded-[6px] cursor-pointer"
-                    title="Upload from computer"
+                    :title="pick('Upload from device', 'Unggah dari perangkat')"
                   >
-                    Upload
+                    {{ pick('Upload', 'Unggah') }}
                   </button>
                   <button 
                     type="button"
                     @click="removeOptionImage(idx)"
                     class="apple-glass-icon-btn size-6 rounded-[6px] flex items-center justify-center text-neutral-500 hover:text-red-600 cursor-pointer"
-                    title="Remove Image"
+                    :title="pick('Remove image', 'Hapus gambar')"
                   >
                     <Trash2 class="w-3 h-3" />
                   </button>
@@ -432,11 +428,11 @@
                     @click.stop="openMediaGalleryForOption(opt.id)"
                     class="font-medium text-black underline hover:text-neutral-700 cursor-pointer"
                   >
-                    Select From Media Gallery
+                    {{ pick('Choose from Gallery', 'Pilih dari Galeri') }}
                   </button>
-                  <span> or Drag</span>
+                  <span>{{ pick(' or drop photo here', ' atau tarik foto ke sini') }}</span>
                 </p>
-                <span class="text-[9px] font-707 text-neutral-400">Fixed 3:4 ratio</span>
+                <span class="text-[9px] font-707 text-neutral-400">{{ pick('3:4 vertical frame', 'Bingkai vertikal 3:4') }}</span>
               </div>
 
               <!-- Hidden File Input for this option -->
@@ -458,18 +454,18 @@
           class="w-full h-[36px] rounded-[8px] border border-dashed border-[#aaa] hover:border-black text-neutral-600 hover:text-black font-707 text-[12px] font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer bg-white/50"
         >
           <Plus class="w-3.5 h-3.5" />
-          <span>Add Option</span>
+          <span>{{ pick('Add Option', 'Tambah Pilihan') }}</span>
         </button>
       </div>
-    </div>
+      </InspectorSection>
 
-    <!-- TAB 2: TYPOGRAPHY -->
-    <div v-show="activeTab === 'typography'" class="w-full flex flex-col">
+      <!-- 2. Typography -->
+      <InspectorSection :title="pick('Text Style', 'Gaya Teks')" :summary="currentTitleTypographyLabel">
       <!-- Title Typography Preset Dropdown -->
       <div class="content-stretch flex flex-col gap-[14px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
         <div class="flex flex-col gap-[6px] w-full">
           <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-            Title Font Style
+            {{ pick('Heading Style', 'Gaya Judul') }}
           </p>
           <div class="relative w-full" ref="titleDropdownRef">
             <button 
@@ -492,7 +488,7 @@
                 v-if="isTitleDropdownOpen"
                 ref="titleMenuRef"
                 :style="titlePopoverStyle"
-                class="bg-white/95 backdrop-blur-xl border border-black/10 rounded-[8px] shadow-[0px_8px_30px_rgba(0,0,0,0.15)] overflow-y-auto py-1 animate-in fade-in duration-150 select-none"
+                class="editor-glass-popover rounded-[12px] overflow-y-auto py-1 animate-in fade-in duration-150 select-none"
               >
                 <button 
                   v-for="opt in typographyOptions"
@@ -516,7 +512,7 @@
         <!-- Option Tile Font Style Dropdown -->
         <div class="flex flex-col gap-[6px] w-full pt-1">
           <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-            Option Tile Font Style
+            {{ pick('Option Label Style', 'Gaya Teks Pilihan') }}
           </p>
           <div class="relative w-full" ref="optionDropdownRef">
             <button 
@@ -539,7 +535,7 @@
                 v-if="isOptionDropdownOpen"
                 ref="optionMenuRef"
                 :style="optionPopoverStyle"
-                class="bg-white/95 backdrop-blur-xl border border-black/10 rounded-[8px] shadow-[0px_8px_30px_rgba(0,0,0,0.15)] overflow-y-auto py-1 animate-in fade-in duration-150 select-none"
+                class="editor-glass-popover rounded-[12px] overflow-y-auto py-1 animate-in fade-in duration-150 select-none"
               >
                 <button 
                   v-for="opt in typographyOptions"
@@ -560,35 +556,35 @@
           </div>
         </div>
       </div>
-    </div>
+      </InspectorSection>
 
-    <!-- TAB 3: RULES & LIMITS -->
-    <div v-show="activeTab === 'rules'" class="w-full flex flex-col">
+      <!-- 3. Rules & Capacity -->
+      <InspectorSection :title="pick('Rules & Quota', 'Aturan & Kuota')" :summary="allowMultiple ? pick('Pick Multiple', 'Pilih Banyak') : pick('Pick One', 'Pilih Satu')">
       <!-- Selection Mode & Required Rules -->
       <div class="content-stretch flex flex-col gap-[16px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
-        <div class="flex items-center justify-between w-full">
-          <div class="flex items-center gap-1.5">
-            <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-              Selection
+        <div class="flex items-center justify-between w-full gap-2">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <p class="font-707 font-medium text-[13px] leading-[18px] text-black truncate">
+              {{ pick('Selection Type', 'Tipe Pilihan') }}
             </p>
-            <InfoHint text="Allow guests to pick multiple options or restrict to a single selection." />
+            <InfoHint :text="pick('Let guests pick just one option or multiple options.', 'Atur apakah tamu hanya bisa pilih satu atau boleh pilih banyak.')" />
           </div>
-          <div class="flex gap-[6px] items-center">
+          <div class="flex gap-[6px] items-center shrink-0">
             <button 
               type="button"
               @click="setAllowMultiple(true)"
               :class="allowMultiple ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
-              class="w-[76px] h-[32px] rounded-[6px] flex items-center justify-center font-707 text-[12px] cursor-pointer"
+              class="px-2.5 h-[32px] rounded-[6px] flex items-center justify-center font-707 text-[11.5px] whitespace-nowrap cursor-pointer"
             >
-              Multiple
+              {{ pick('Pick Multiple', 'Pilih Banyak') }}
             </button>
             <button 
               type="button"
               @click="setAllowMultiple(false)"
               :class="!allowMultiple ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
-              class="w-[76px] h-[32px] rounded-[6px] flex items-center justify-center font-707 text-[12px] cursor-pointer"
+              class="px-2.5 h-[32px] rounded-[6px] flex items-center justify-center font-707 text-[11.5px] whitespace-nowrap cursor-pointer"
             >
-              Single
+              {{ pick('Pick One', 'Pilih Satu') }}
             </button>
           </div>
         </div>
@@ -597,9 +593,9 @@
           <div class="flex items-center justify-between w-full">
             <div class="flex items-center gap-1.5">
               <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-                Required
+                {{ pick('Required', 'Wajib diisi') }}
               </p>
-              <InfoHint text="Require at least one choice before submitting or continuing." />
+              <InfoHint :text="pick('Guests must pick at least one option before continuing.', 'Tamu harus memilih minimal satu opsi sebelum lanjut.')" />
             </div>
             <div class="flex gap-[6px] items-center">
               <button 
@@ -609,7 +605,7 @@
                 :class="[!required ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn', limitPlaces ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer']"
                 class="w-[76px] h-[32px] rounded-[6px] flex items-center justify-center font-707 text-[12px]"
               >
-                Optional
+                {{ pick('Optional', 'Opsional') }}
               </button>
               <button 
                 type="button"
@@ -617,12 +613,12 @@
                 :class="required ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
                 class="w-[76px] h-[32px] rounded-[6px] flex items-center justify-center font-707 text-[12px] cursor-pointer"
               >
-                Required
+                {{ pick('Required', 'Wajib') }}
               </button>
             </div>
           </div>
           <p v-if="limitPlaces" class="font-707 text-[10.5px] text-amber-700 bg-amber-50/80 px-2 py-1 rounded-[5px] border border-amber-200/60 leading-normal mt-1">
-            Always on when capacity limit is active.
+            {{ pick('Always required while quota limit is on.', 'Otomatis wajib diisi saat batas kuota aktif.') }}
           </p>
         </div>
       </div>
@@ -632,78 +628,80 @@
         <div class="flex items-center justify-between w-full">
           <div class="flex items-center gap-1.5">
             <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-              Capacity Limit
+              {{ pick('Quota Limit', 'Batas Kuota') }}
             </p>
-            <InfoHint text="Cap how many guests can choose each option. Automatically marks full choices unavailable." />
+            <InfoHint :text="pick('Limit how many guests can pick each option. Full options close automatically.', 'Batasi jumlah tamu untuk tiap pilihan. Pilihan yang penuh otomatis ditutup.')" />
           </div>
-          <!-- 707 Switch Toggle -->
+          <!-- Apple Liquid Glass Switch Toggle -->
           <button 
             type="button"
+            role="switch"
+            :aria-checked="limitPlaces"
             @click="limitPlaces = !limitPlaces"
-            :class="limitPlaces ? 'bg-black' : 'bg-neutral-200'"
-            class="relative inline-flex h-[22px] w-[40px] shrink-0 cursor-pointer rounded-full p-[2px] transition-colors duration-200 ease-in-out focus:outline-none"
+            :class="{ 'is-on': limitPlaces }"
+            class="apple-glass-switch h-[22px] w-[40px] focus:outline-none"
           >
             <span 
               :class="limitPlaces ? 'translate-x-[18px]' : 'translate-x-0'"
-              class="pointer-events-none inline-block h-[18px] w-[18px] transform rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.2)] ring-0 transition duration-200 ease-in-out"
+              class="apple-glass-switch-thumb h-[17px] w-[17px]"
             />
           </button>
         </div>
 
         <div v-if="limitPlaces" class="flex flex-col gap-[14px] w-full pt-1 animate-in fade-in slide-in-from-top-1 duration-150">
           <!-- Limit Mode: Per Option vs Overall Shared Pool -->
-          <div class="flex items-center justify-between w-full">
-            <div class="flex items-center gap-1.5">
-              <span class="font-707 text-[12px] font-medium text-neutral-700">Limit Mode</span>
-              <InfoHint text="Per Option sets independent caps (leave any option blank for Unlimited). Overall Pool shares one total cap across all options combined." />
+          <div class="flex items-center justify-between w-full gap-2">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="font-707 text-[12px] font-medium text-neutral-700 truncate">{{ pick('Quota Mode', 'Mode Kuota') }}</span>
+              <InfoHint :text="pick('Per Option gives each choice its own quota. Shared Pool splits one total quota across all choices.', 'Per Pilihan memberi kuota masing-masing. Kuota Bersama membagi satu total kuota untuk semua pilihan.')" />
             </div>
-            <div class="flex gap-[6px] items-center">
+            <div class="flex gap-[6px] items-center shrink-0">
               <button
                 type="button"
                 @click="capacityMode = 'per-option'"
                 :class="capacityMode === 'per-option' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
-                class="px-2.5 h-[30px] rounded-[6px] flex items-center justify-center font-707 text-[11.5px] cursor-pointer transition-all"
+                class="px-2.5 h-[30px] rounded-[6px] flex items-center justify-center font-707 text-[11.5px] whitespace-nowrap cursor-pointer transition-all"
               >
-                Per Option
+                {{ pick('Per Option', 'Per Pilihan') }}
               </button>
               <button
                 type="button"
                 @click="capacityMode = 'overall'"
                 :class="capacityMode === 'overall' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
-                class="px-2.5 h-[30px] rounded-[6px] flex items-center justify-center font-707 text-[11.5px] cursor-pointer transition-all"
+                class="px-2.5 h-[30px] rounded-[6px] flex items-center justify-center font-707 text-[11.5px] whitespace-nowrap cursor-pointer transition-all"
               >
-                Overall Pool
+                {{ pick('Shared Pool', 'Kuota Bersama') }}
               </button>
             </div>
           </div>
 
           <!-- Overall Shared Pool Input -->
           <div v-if="capacityMode === 'overall'" class="flex flex-col gap-[6px]">
-            <span class="font-707 text-[12px] font-medium text-neutral-700">Total Shared Places</span>
+            <span class="font-707 text-[12px] font-medium text-neutral-700">{{ pick('Total Shared Quota', 'Total Kuota Bersama') }}</span>
             <div class="border border-[#aaa] focus-within:border-black rounded-[8px] px-3.5 h-[38px] flex items-center w-full bg-white transition-colors">
               <input 
                 v-model="globalSlotsCapacity"
                 inputmode="numeric"
-                placeholder="e.g. 50"
+                :placeholder="pick('e.g. 50', 'cth. 50')"
                 class="w-full font-707 text-[13px] font-medium text-black focus:outline-none placeholder:text-neutral-400"
               />
             </div>
             <p class="font-707 text-[10.5px] text-neutral-500 leading-normal">
-              One combined total shared across all options in this question. Once total picks hit this number, all options become full.
+              {{ pick('One total quota shared by all choices here. Once reached, all options close.', 'Satu total kuota untuk semua pilihan di sini. Jika penuh, semua pilihan otomatis ditutup.') }}
             </p>
           </div>
 
           <!-- Per-Option Limits Inline Manager -->
           <div v-else class="flex flex-col gap-[10px]">
             <div class="flex flex-col gap-[6px]">
-              <span class="font-707 text-[12px] font-medium text-neutral-700">Places per Option</span>
+              <span class="font-707 text-[12px] font-medium text-neutral-700">{{ pick('Quota per Option', 'Kuota per Pilihan') }}</span>
               <div class="flex flex-col gap-1.5 w-full">
                 <div
                   v-for="(opt, oIdx) in options"
                   :key="'cap_' + opt.id"
                   class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[7px] bg-neutral-50/80 border border-black/8"
                 >
-                  <span class="font-707 text-[11.5px] text-black truncate flex-1">{{ opt.label || `Option ${oIdx + 1}` }}</span>
+                  <span class="font-707 text-[11.5px] text-black truncate flex-1">{{ opt.label || pick('Option {n}', 'Pilihan {n}', { n: oIdx + 1 }) }}</span>
                   <div
                     v-if="isOptionCapacityActive(opt)"
                     class="border border-[#ccc] focus-within:border-black rounded-[6px] px-2 h-[28px] w-[88px] flex items-center bg-white transition-colors shrink-0"
@@ -716,67 +714,75 @@
                       class="w-full font-707 text-[11.5px] font-medium text-black text-right focus:outline-none placeholder:text-neutral-400"
                     />
                   </div>
-                  <span v-else class="font-707 text-[11px] text-neutral-400 pr-1 shrink-0">Unlimited</span>
+                  <span v-else class="font-707 text-[11px] text-neutral-400 pr-1 shrink-0">{{ pick('Unlimited', 'Tanpa batas') }}</span>
                   <button
                     type="button"
                     role="switch"
                     :aria-checked="isOptionCapacityActive(opt)"
                     @click="toggleOptionCapacityEnabled(oIdx)"
-                    :class="isOptionCapacityActive(opt) ? 'bg-black' : 'bg-neutral-200'"
-                    class="relative inline-flex h-[20px] w-[34px] shrink-0 cursor-pointer rounded-full p-[2px] transition-colors duration-200 ease-in-out focus:outline-none"
-                    :title="isOptionCapacityActive(opt) ? 'Turn off to make Unlimited' : 'Turn on to limit this option'"
+                    :class="{ 'is-on': isOptionCapacityActive(opt) }"
+                    class="apple-glass-switch h-[20px] w-[34px] focus:outline-none"
+                    :title="isOptionCapacityActive(opt) ? pick('Turn off for unlimited', 'Matikan agar tanpa batas') : pick('Turn on to set a limit', 'Aktifkan untuk atur batas kuota')"
                   >
                     <span
                       :class="isOptionCapacityActive(opt) ? 'translate-x-[14px]' : 'translate-x-0'"
-                      class="pointer-events-none inline-block h-[16px] w-[16px] transform rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,0.2)] ring-0 transition duration-200 ease-in-out"
+                      class="apple-glass-switch-thumb h-[15px] w-[15px]"
                     />
                   </button>
                 </div>
               </div>
               <p class="font-707 text-[10.5px] text-neutral-500 leading-normal">
-                Toggle individual options ON to set a limit, or OFF to make them Unlimited.
+                {{ pick('Switch an option on to cap its spots, or leave it off for unlimited.', 'Aktifkan switch untuk membatasi kuota, atau biarkan mati agar tanpa batas.') }}
               </p>
             </div>
 
             <div class="flex flex-col gap-[6px] pt-1 border-t border-black/5">
               <div class="flex items-center justify-between">
-                <span class="font-707 text-[11.5px] font-medium text-neutral-600">Default for Blank Options (Optional)</span>
+                <span class="font-707 text-[11.5px] font-medium text-neutral-600">{{ pick('Default Quota (Optional)', 'Kuota Bawaan (Opsional)') }}</span>
                 <button
                   v-if="globalSlotsCapacity"
                   type="button"
                   @click="globalSlotsCapacity = ''"
                   class="font-707 text-[10.5px] text-neutral-500 hover:text-black underline underline-offset-2 cursor-pointer"
                 >
-                  Clear
+                  {{ pick('Clear', 'Hapus') }}
                 </button>
               </div>
               <div class="border border-[#aaa] focus-within:border-black rounded-[8px] px-3 h-[34px] flex items-center w-full bg-white transition-colors">
                 <input 
                   v-model="globalSlotsCapacity"
                   inputmode="numeric"
-                  placeholder="Leave blank for Unlimited"
+                  :placeholder="pick('Leave blank for unlimited', 'Kosongkan untuk tanpa batas')"
                   class="w-full font-707 text-[12px] font-medium text-black focus:outline-none placeholder:text-neutral-400"
                 />
               </div>
             </div>
           </div>
 
-          <div class="flex items-center justify-between w-full pt-1 border-t border-black/5">
-            <span class="font-707 text-[12px] font-medium text-neutral-700">Waitlist when full</span>
-            <button 
-              type="button"
-              @click="waitlistEnabled = !waitlistEnabled"
-              :class="waitlistEnabled ? 'bg-black' : 'bg-neutral-200'"
-              class="relative inline-flex h-[22px] w-[40px] shrink-0 cursor-pointer rounded-full p-[2px] transition-colors duration-200 ease-in-out focus:outline-none"
-            >
-              <span 
-                :class="waitlistEnabled ? 'translate-x-[18px]' : 'translate-x-0'"
-                class="pointer-events-none inline-block h-[18px] w-[18px] transform rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.2)] ring-0 transition duration-200 ease-in-out"
-              />
-            </button>
+          <div class="flex flex-col gap-1.5 w-full pt-1 border-t border-black/5">
+            <div class="flex items-center justify-between w-full">
+              <span class="font-707 text-[12px] font-medium text-neutral-700">{{ pick('Waitlist when full', 'Daftar tunggu jika penuh') }}</span>
+              <button 
+                type="button"
+                role="switch"
+                :aria-checked="waitlistEnabled"
+                @click="waitlistEnabled = !waitlistEnabled"
+                :class="{ 'is-on': waitlistEnabled }"
+                class="apple-glass-switch h-[22px] w-[40px] focus:outline-none"
+              >
+                <span 
+                  :class="waitlistEnabled ? 'translate-x-[18px]' : 'translate-x-0'"
+                  class="apple-glass-switch-thumb h-[17px] w-[17px]"
+                />
+              </button>
+            </div>
+            <p class="font-707 text-[10.5px] text-neutral-500 leading-normal">
+              {{ pick('Default for this block. If Event Rules → Registration Cap is on, that setting takes priority.', 'Pengaturan bawaan blok ini. Jika Aturan Event → Batas Pendaftaran aktif, aturan tersebut yang berlaku.') }}
+            </p>
           </div>
         </div>
       </div>
+      </InspectorSection>
     </div>
   </aside>
 </template>
@@ -785,13 +791,16 @@
 import { sizedUrl } from '../../services/responsiveImage.ts';
 import { computed, ref } from 'vue';
 import { useEditorStore } from '../../stores/editorStore.ts';
-import { FIGMA_ASSETS } from '../../constants/figmaAssets.ts';
+import { useI18n } from '../../i18n/index.ts';
 import { uploadMediaDirectly } from '../../services/mediaService.ts';
 import type { ChoiceVariant, ChoiceOption } from '../../types/editor.ts';
 import { getFunnelTargetPages, findRoutingChoiceWidget, DEFAULT_CHOICE_ROUTE_MODAL_PROPS } from './ctaActions.ts';
 import { useModalPopover } from '../common/modalPopover.ts';
 import InfoHint from '../common/InfoHint.vue';
+import InspectorSection from './InspectorSection.vue';
+import AiRefineButton from './AiRefineButton.vue';
 import { 
+  X,
   Plus, 
   Trash2, 
   Check, 
@@ -801,8 +810,6 @@ import {
   ListChecks, 
   LayoutGrid, 
   Image as ImageIcon,
-  FileText,
-  Type,
   Sliders
 } from 'lucide-vue-next';
 
@@ -814,18 +821,24 @@ defineEmits<{
   (e: 'close'): void;
 }>();
 
-// 3-Tab Segment Navigation
-type TabType = 'content' | 'typography' | 'rules';
-const activeTab = ref<TabType>('content');
-const tabs = [
-  { id: 'content' as const, label: 'Content', icon: FileText },
-  { id: 'typography' as const, label: 'Font', icon: Type },
-  { id: 'rules' as const, label: 'Rules', icon: Sliders }
-];
-
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAYS = Array.from({ length: 31 }, (_, i) => String(i + 1).padStart(2, '0'));
 const YEARS = ['2026', '2027', '2028', '2029', '2030'];
+
+const MONTH_LABELS_ID: Record<string, string> = {
+  Jan: 'Jan',
+  Feb: 'Feb',
+  Mar: 'Mar',
+  Apr: 'Apr',
+  May: 'Mei',
+  Jun: 'Jun',
+  Jul: 'Jul',
+  Aug: 'Agu',
+  Sep: 'Sep',
+  Oct: 'Okt',
+  Nov: 'Nov',
+  Dec: 'Des'
+};
 
 function getAutomaticOptionLabel(v: ChoiceVariant, index: number): string {
   if (v === 'detailed-card') return `Pass Option ${index + 1}`;
@@ -875,6 +888,7 @@ function updateOptionDate(index: number, part: 'day' | 'month' | 'year', val: st
 }
 
 const editorStore = useEditorStore();
+const { pick } = useI18n();
 const sidebarRef = ref<HTMLElement | null>(null);
 const titleDropdownRef = ref<HTMLElement | null>(null);
 const optionDropdownRef = ref<HTMLElement | null>(null);
@@ -884,23 +898,31 @@ const isOptionDropdownOpen = ref(false);
 const { style: titlePopoverStyle, menuRef: titleMenuRef } = useModalPopover(titleDropdownRef, isTitleDropdownOpen, { matchWidth: true });
 const { style: optionPopoverStyle, menuRef: optionMenuRef } = useModalPopover(optionDropdownRef, isOptionDropdownOpen, { matchWidth: true });
 
-const typographyOptions = [
-  { id: 'headline-1', label: 'Headline 1', size: '32px', desc: 'Display title / primary punchy headline', previewClass: 'font-medium text-[15px]' },
-  { id: 'heading-2', label: 'Heading 2', size: '22px', desc: 'Section header / secondary headline', previewClass: 'font-medium text-[14px]' },
-  { id: 'heading-3', label: 'Heading 3', size: '18px', desc: 'Sub-section heading', previewClass: 'font-medium text-[13px]' },
-  { id: 'subtext-lead', label: 'Subtext Lead', size: '16px', desc: 'Introductory lead text / bold subheader', previewClass: 'font-medium text-[13px]' },
-  { id: 'body-text', label: 'Body Text', size: '12px', desc: 'Standard readable paragraph body text', previewClass: 'font-normal text-[12px]' },
-  { id: 'body-text-medium', label: 'Body Text (Medium)', size: '12px', desc: 'Emphasized body copy / tile labels', previewClass: 'font-medium text-[12px]' },
-  { id: 'caption', label: 'Caption', size: '11px', desc: 'Secondary annotations and instructions', previewClass: 'font-normal text-[11px]' },
-  { id: 'legal-micro', label: 'Legal / Micro', size: '11px', desc: 'Footnotes, terms, and micro meta', previewClass: 'font-normal text-[11px] text-neutral-500' }
-];
+function getMonthLabel(monthEn: string): string {
+  return pick(monthEn, MONTH_LABELS_ID[monthEn] || monthEn);
+}
 
-const variants: { id: ChoiceVariant; label: string; icon: any }[] = [
-  { id: 'detailed-card', label: 'Detailed Cards', icon: Ticket },
-  { id: 'simple-row', label: 'Simple Rows', icon: ListChecks },
-  { id: 'horizontal-block', label: 'Horizontal Blocks', icon: LayoutGrid },
-  { id: 'image-grid', label: 'Image Matrix', icon: ImageIcon }
-];
+function formatFunnelPageLabel(label: string): string {
+  return label.replace(/^Page (\d+):/, (_, n) => pick('Page {n}:', 'Halaman {n}:', { n }));
+}
+
+const typographyOptions = computed(() => [
+  { id: 'headline-1', label: pick('Headline 1', 'Judul Besar 1'), size: '32px', desc: pick('Big main title', 'Judul utama paling besar'), previewClass: 'font-medium text-[15px]' },
+  { id: 'heading-2', label: pick('Heading 2', 'Judul 2'), size: '22px', desc: pick('Section heading', 'Judul bagian'), previewClass: 'font-medium text-[14px]' },
+  { id: 'heading-3', label: pick('Heading 3', 'Judul 3'), size: '18px', desc: pick('Sub-section heading', 'Subjudul bagian'), previewClass: 'font-medium text-[13px]' },
+  { id: 'subtext-lead', label: pick('Lead Text', 'Teks Pengantar'), size: '16px', desc: pick('Intro text or bold subheading', 'Teks pengantar atau subjudul tegas'), previewClass: 'font-medium text-[13px]' },
+  { id: 'body-text', label: pick('Body Text', 'Teks Isi'), size: '12px', desc: pick('Regular readable paragraph', 'Paragraf biasa yang mudah dibaca'), previewClass: 'font-normal text-[12px]' },
+  { id: 'body-text-medium', label: pick('Body Medium', 'Teks Isi Tebal'), size: '12px', desc: pick('Slightly bold option labels', 'Teks pilihan dengan sedikit penekanan'), previewClass: 'font-medium text-[12px]' },
+  { id: 'caption', label: pick('Caption', 'Keterangan'), size: '11px', desc: pick('Short notes and instructions', 'Catatan singkat dan instruksi'), previewClass: 'font-normal text-[11px]' },
+  { id: 'legal-micro', label: pick('Fine Print', 'Catatan Kecil'), size: '11px', desc: pick('Footnotes, terms, and small details', 'Catatan kaki, syarat, dan detail kecil'), previewClass: 'font-normal text-[11px] text-neutral-500' }
+]);
+
+const variants = computed<{ id: ChoiceVariant; label: string; icon: any }[]>(() => [
+  { id: 'detailed-card', label: pick('Cards', 'Kartu Detail'), icon: Ticket },
+  { id: 'simple-row', label: pick('List', 'Daftar Simpel'), icon: ListChecks },
+  { id: 'horizontal-block', label: pick('Tiles', 'Blok Sejajar'), icon: LayoutGrid },
+  { id: 'image-grid', label: pick('Photo Grid', 'Grid Gambar'), icon: ImageIcon }
+]);
 
 const currentWidget = computed(() => {
   if (editorStore.selectedWidget && editorStore.selectedWidget.type === 'MultipleChoice') {
@@ -927,7 +949,7 @@ const otherRoutingQuestion = computed(() => {
 const otherRoutingQuestionTitle = computed(() => {
   const w = otherRoutingQuestion.value;
   if (!w) return '';
-  return String(w.props?.title || w.props?.heading || w.props?.question || 'another question').trim();
+  return String(w.props?.title || w.props?.heading || w.props?.question || pick('another question', 'pertanyaan lain')).trim();
 });
 
 function selectOtherRoutingQuestion() {
@@ -972,8 +994,8 @@ function openOptionModalSetup(index: number) {
 }
 
 const variantLabel = computed(() => {
-  const match = variants.find(v => v.id === variant.value);
-  return match ? match.label : 'Choice Block';
+  const match = variants.value.find(v => v.id === variant.value);
+  return match ? match.label : pick('Choice Block', 'Blok Pilihan');
 });
 
 const title = computed({
@@ -990,8 +1012,8 @@ const currentTitleTypographyId = computed(() => {
 });
 
 const currentTitleTypographyLabel = computed(() => {
-  const opt = typographyOptions.find(o => o.id === currentTitleTypographyId.value);
-  return opt ? opt.label : 'Heading 3 (18px)';
+  const opt = typographyOptions.value.find(o => o.id === currentTitleTypographyId.value);
+  return opt ? opt.label : `${pick('Heading 3', 'Judul 3')} (18px)`;
 });
 
 function selectTitleTypography(id: string) {
@@ -1009,8 +1031,8 @@ const currentOptionTypographyId = computed(() => {
 });
 
 const currentOptionTypographyLabel = computed(() => {
-  const opt = typographyOptions.find(o => o.id === currentOptionTypographyId.value);
-  return opt ? opt.label : 'Body Text (Medium) (12px)';
+  const opt = typographyOptions.value.find(o => o.id === currentOptionTypographyId.value);
+  return opt ? opt.label : `${pick('Body Medium', 'Teks Isi Tebal')} (12px)`;
 });
 
 function selectOptionTypography(id: string) {
@@ -1209,7 +1231,7 @@ function setAllowMultiple(val: boolean) {
 
 function setRequired(val: boolean) {
   if (!val && limitPlaces.value) {
-    editorStore.showToast('Required is mandatory while Limit Places is active to ensure capacity accuracy.');
+    editorStore.showToast(pick('Required stays on while quota limit is active.', 'Wajib diisi tetap aktif selama batas kuota dinyalakan.'));
     return;
   }
   required.value = val;

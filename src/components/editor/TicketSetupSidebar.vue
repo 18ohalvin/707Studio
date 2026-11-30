@@ -1,316 +1,480 @@
 <template>
-  <!-- Ticket data block setup (Ticket page) -->
+  <!-- Structured Ticket (PDF) Setup Sidebar — Exact Match to EmailSetupSidebar Apple Inspector Rail -->
   <aside
-    v-if="isOpen && currentWidget"
+    v-if="isOpen && ticketPage"
     @click.stop
     @wheel.stop
-    class="max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:translate-y-0 max-sm:w-full max-sm:max-w-none max-sm:min-h-0 max-sm:max-h-[82vh] max-sm:rounded-b-none max-sm:rounded-t-[20px] max-sm:border-x-0 max-sm:border-b-0 max-sm:shadow-[0_-16px_40px_rgba(0,0,0,0.18)] sm:absolute sm:right-[24px] sm:top-1/2 sm:-translate-y-1/2 sm:w-[464px] sm:min-h-[460px] h-auto max-h-[calc(100vh-140px)] backdrop-blur-2xl bg-[rgba(255,255,255,0.95)] border border-black/8 content-stretch flex flex-col items-start overflow-y-auto pb-[24px] sm:rounded-[12px] shadow-[0px_20px_50px_0px_rgba(0,0,0,0.12),0_1px_3px_rgba(0,0,0,0.05)] z-40 select-none transition-all sm:animate-apple-slide-right-center max-sm:animate-apple-slide-up no-scrollbar"
-    data-name="Ticket Data Setup Sidebar"
+    class="editor-sidedrawer editor-sidedrawer-right editor-inspector-rail max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:w-full max-sm:max-h-[82vh] max-sm:rounded-b-none max-sm:rounded-t-[24px] max-sm:shadow-[0_-16px_40px_rgba(0,0,0,0.22)] max-sm:z-[55] max-sm:animate-apple-slide-up flex flex-col overflow-hidden select-none"
+    data-name="Ticket Setup Sidebar"
   >
     <!-- Mobile Sheet Drag Handle Pill -->
-    <div class="sm:hidden w-10 h-1 bg-black/20 rounded-full mx-auto my-2.5 shrink-0 self-center" />
-    <!-- Header -->
-    <div class="content-stretch flex flex-col items-start p-[24px] pb-[16px] shrink-0 w-full border-b border-[#f0f0f0]">
-      <div class="content-stretch flex items-center justify-between shrink-0 w-full">
-        <div class="flex items-center gap-2">
-          <Ticket class="size-4 text-black" />
-          <p class="font-707 font-medium text-[16px] leading-[22px] text-black whitespace-nowrap">Ticket Info</p>
-        </div>
-        <button
-          @click="$emit('close')"
-          class="apple-glass-icon-btn size-7 flex items-center justify-center rounded-full cursor-pointer hover:bg-neutral-200/60 transition-colors"
-          title="Close"
-        >
-          <img :src="FIGMA_ASSETS.closeIcon" class="w-3.5 h-3.5" alt="Close" />
-        </button>
-      </div>
-    </div>
+    <div class="sm:hidden w-10 h-1 bg-black/20 rounded-full mx-auto mt-2.5 mb-1 shrink-0 self-center" />
 
-    <!-- Data in this block: pick any combination -->
-    <div class="flex flex-col gap-[12px] items-start p-[24px] w-full border-b border-[#f0f0f0]">
-      <div class="flex items-center gap-1.5">
-        <p class="font-707 font-medium text-[13px] leading-[18px] text-black">Fields</p>
-        <InfoHint text="Pick the guest details and QR blocks printed on the downloadable PDF ticket." />
+    <!-- Compact Pixelmator Single-Row Header -->
+    <div class="flex items-center justify-between gap-2 px-[16px] pt-[14px] pb-[11px] shrink-0 w-full border-b-[0.5px] border-[#f0f0f0]">
+      <div class="flex items-center gap-2 min-w-0">
+        <Ticket class="size-[14.5px] text-black shrink-0 opacity-75" />
+        <p class="font-sans font-medium text-[14px] leading-[18px] tracking-[-0.012em] text-black whitespace-nowrap">
+          {{ pick('PDF Ticket', 'Tiket PDF') }}
+        </p>
       </div>
-      <div class="grid grid-cols-3 gap-1.5 w-full">
-        <button
-          v-for="f in TICKET_FIELDS"
-          :key="f.key"
-          type="button"
-          @click="toggleField(f.key)"
-          :class="fields.includes(f.key) ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
-          class="h-[34px] rounded-[8px] text-[11px] font-707 flex items-center justify-center gap-1 text-center px-1 cursor-pointer transition-all"
-          :aria-pressed="fields.includes(f.key)"
-        >
-          <Check v-if="fields.includes(f.key)" class="w-3 h-3 shrink-0" />
-          {{ f.label }}
-        </button>
-      </div>
-    </div>
-
-    <!-- Captions -->
-    <div v-if="captionFields.length" class="flex flex-col gap-[12px] items-start p-[24px] w-full border-b border-[#f0f0f0]">
-      <p class="font-707 font-medium text-[13px] leading-[18px] text-black">Caption</p>
-      <div v-for="key in captionFields" :key="key" class="flex flex-col gap-[6px] w-full">
-        <p class="font-707 text-[11px] text-neutral-500">{{ ticketFieldMeta(key).label }}</p>
-        <div class="border-[0.5px] border-[#aaa] focus-within:border-black flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
-          <input
-            :value="captionOf(key)"
-            @input="setCaption(key, ($event.target as HTMLInputElement).value)"
-            :placeholder="ticketFieldMeta(key).caption"
-            class="w-full text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 uppercase tracking-tight"
-          />
-        </div>
-      </div>
-    </div>
-
-    <!-- Logo height & appearance mode (only for a block that shows the brand logo or when brand logo exists) -->
-    <div v-if="fields.includes('brandLogo') || projectBrandLogoUrl" class="flex flex-col gap-[16px] items-start p-[24px] w-full border-b border-[#f0f0f0]">
-      <!-- Logo Preview Card if logo exists -->
-      <div v-if="projectBrandLogoUrl" class="border-[0.5px] border-neutral-200 p-3 rounded-[8px] bg-neutral-50 flex items-center justify-between w-full">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <img 
-            :src="sizedUrl(projectBrandLogoUrl, 320)" 
-            alt="Brand Logo" 
-            class="max-h-[32px] h-[24px] w-auto object-contain transition-all"
-            :class="{ 'brightness-0': logoColorMode === 'black' }"
-            :style="{ filter: logoColorMode === 'black' ? 'brightness(0)' : 'none' }"
-          />
-          <span class="font-707 text-[11px] font-medium text-neutral-600 truncate">
-            {{ logoColorMode === 'black' ? 'Black Mode' : 'Normal Mode' }}
-          </span>
-        </div>
-        <span class="font-707 text-[11px] text-moss-600 font-medium shrink-0">● On Ticket PDF</span>
-      </div>
-
-      <!-- Appearance Mode: Normal vs Black Mode -->
-      <div class="flex flex-col gap-[6px] w-full">
-        <div class="flex items-center gap-1.5">
-          <span class="font-707 text-[12px] font-medium text-neutral-700">Logo Color</span>
-          <InfoHint text="Original keeps brand colors; Black converts to pure monochrome for crisp PDF printing." />
-        </div>
-        <div class="grid grid-cols-2 gap-1.5 w-full p-1 rounded-[8px] bg-black/[0.04] border border-black/5">
-          <button
-            type="button"
-            @click="logoColorMode = 'normal'"
-            :class="logoColorMode === 'normal' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
-            class="h-[34px] rounded-[6px] text-[11.5px] font-707 flex items-center justify-center gap-1.5 cursor-pointer transition-all"
-          >
-            <span>Original</span>
-          </button>
-          <button
-            type="button"
-            @click="logoColorMode = 'black'"
-            :class="logoColorMode === 'black' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
-            class="h-[34px] rounded-[6px] text-[11.5px] font-707 flex items-center justify-center gap-1.5 cursor-pointer transition-all"
-          >
-            <span>Black</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Logo Height Slider (only if current block contains the brand logo) -->
-      <div v-if="fields.includes('brandLogo')" class="flex flex-col gap-[10px] w-full">
-        <div class="flex items-center justify-between w-full">
-          <p class="font-707 font-medium text-[13px] leading-[18px] text-black">Logo Height</p>
-          <div class="flex items-center gap-1.5">
-            <span class="font-707 text-[12px] text-black tabular-nums">{{ logoHeight }}px</span>
-            <button
-              v-if="logoHeight !== TICKET_LOGO_HEIGHT.default"
-              type="button"
-              @click="update({ logoHeight: TICKET_LOGO_HEIGHT.default })"
-              class="h-[26px] px-2 rounded-[6px] text-[11px] font-707 text-neutral-600 hover:text-black hover:bg-black/5 cursor-pointer"
-            >Reset</button>
-          </div>
-        </div>
-        <input
-          type="range"
-          :min="TICKET_LOGO_HEIGHT.min"
-          :max="TICKET_LOGO_HEIGHT.max"
-          step="1"
-          :value="logoHeight"
-          @input="update({ logoHeight: clampLogoHeight(($event.target as HTMLInputElement).value, TICKET_LOGO_HEIGHT) })"
-          class="w-full cursor-pointer"
-          aria-label="Ticket logo height"
-        />
-      </div>
-    </div>
-
-    <!-- Alignment -->
-    <div class="flex flex-col gap-[12px] items-start p-[24px] w-full border-b border-[#f0f0f0]">
-      <p class="font-707 font-medium text-[13px] leading-[18px] text-black">Alignment</p>
-      <div class="grid grid-cols-3 gap-1.5 w-full">
-        <button
-          v-for="a in (['left', 'center', 'right'] as const)"
-          :key="a"
-          type="button"
-          @click="update({ align: a })"
-          :class="(currentWidget.props?.align || 'left') === a ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
-          class="h-[34px] rounded-[8px] text-[11px] font-707 capitalize flex items-center justify-center cursor-pointer transition-all"
-        >
-          {{ a }}
-        </button>
-      </div>
-    </div>
-
-    <!-- Remove this block -->
-    <div class="flex items-center justify-end px-[24px] pt-[20px] w-full">
       <button
         type="button"
-        @click="removeBlock"
-        class="h-[34px] w-full px-3 rounded-[8px] border border-red-200 text-red-700 hover:bg-red-50 text-[12px] font-707 font-medium flex items-center justify-center gap-1.5 cursor-pointer"
+        @click="$emit('close')"
+        class="editor-drawer-close apple-press"
+        :title="pick('Close', 'Tutup')"
+        :aria-label="pick('Close', 'Tutup')"
       >
-        <Trash2 class="w-3.5 h-3.5" /> Delete Block
+        <X class="w-[13.5px] h-[13.5px] stroke-[2]" />
       </button>
     </div>
 
-    <!-- Add more -->
-    <div class="flex flex-col gap-[12px] items-start p-[24px] w-full">
-      <p class="font-707 font-medium text-[13px] leading-[18px] text-black">Add Block</p>
-      <div class="flex flex-wrap gap-1.5 w-full">
-        <button
-          type="button"
-          @click="addBanner"
-          class="apple-glass-btn-dark h-[30px] px-2.5 rounded-[8px] text-[11px] font-707 font-medium flex items-center gap-1 cursor-pointer"
-        >
-          <ImageIcon class="w-3 h-3" /> Banner
-        </button>
-        <button
-          v-for="f in TICKET_FIELDS"
-          :key="f.key"
-          type="button"
-          @click="addBlock(f.key)"
-          class="apple-glass-btn h-[30px] px-2.5 rounded-[8px] text-[11px] font-707 flex items-center gap-1 cursor-pointer"
-        >
-          <Plus class="w-3 h-3" /> {{ f.label }}
-        </button>
-      </div>
+    <!-- Single Scrollable Apple Disclosure Body (Exact 1:1 Spacing with EmailSetupSidebar) -->
+    <div class="flex-1 overflow-y-auto w-full pb-[24px] no-scrollbar flex flex-col">
+
+      <!-- 1. APPEARANCE & BRANDING -->
+      <InspectorSection :title="pick('Appearance', 'Tampilan')" :summary="design.theme === 'dark' ? pick('Dark', 'Gelap') : pick('Light', 'Terang')" :default-open="true">
+        <div class="content-stretch flex flex-col gap-[16px] items-start p-[24px] shrink-0 w-full">
+          <!-- Theme Mode: Strictly Light & Dark -->
+          <div class="flex flex-col gap-[6px] w-full">
+            <div class="flex items-center gap-1.5">
+              <p class="font-707 font-medium text-[12px] leading-[16px] text-neutral-700">{{ pick('Preview Theme', 'Tema Preview') }}</p>
+              <InfoHint :text="pick('Preview Light or Dark here. Guest PDFs automatically match each guest’s device theme.', 'Preview tema Terang atau Gelap di sini. PDF tamu otomatis menyesuaikan tema perangkat mereka.')" />
+            </div>
+            <div class="grid grid-cols-2 gap-1.5 w-full">
+              <button
+                type="button"
+                @click="patch({ theme: 'light' })"
+                :class="design.theme === 'light' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
+                class="h-[34px] rounded-[8px] text-[11.5px] font-707 flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+              >
+                <Sun class="w-3.5 h-3.5" />
+                <span>{{ pick('Light', 'Terang') }}</span>
+              </button>
+              <button
+                type="button"
+                @click="patch({ theme: 'dark' })"
+                :class="design.theme === 'dark' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
+                class="h-[34px] rounded-[8px] text-[11.5px] font-707 flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+              >
+                <Moon class="w-3.5 h-3.5" />
+                <span>{{ pick('Dark', 'Gelap') }}</span>
+              </button>
+            </div>
+            <p class="font-707 text-[10.5px] leading-[14px] text-neutral-500">
+              {{ pick('Live guest tickets automatically match each guest’s device theme.', 'Tiket tamu otomatis menyesuaikan tema perangkat masing-masing.') }}
+            </p>
+          </div>
+
+          <!-- Pass Title -->
+          <div class="flex flex-col gap-[6px] w-full">
+            <p class="font-707 font-medium text-[12px] leading-[16px] text-neutral-700">{{ pick('Ticket Title', 'Judul Tiket') }}</p>
+            <div class="border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
+              <input
+                type="text"
+                :value="design.title"
+                @input="patch({ title: ($event.target as HTMLInputElement).value })"
+                :placeholder="pick('ACCESS PASS', 'TIKET MASUK')"
+                class="w-full text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 uppercase"
+              />
+            </div>
+          </div>
+
+          <!-- Header Badge -->
+          <div class="flex flex-col gap-[6px] w-full">
+            <div class="flex items-center gap-1.5">
+              <p class="font-707 font-medium text-[12px] leading-[16px] text-neutral-700">{{ pick('Top Tag', 'Label Atas') }}</p>
+              <InfoHint :text="pick('Small label in the top-right corner of the ticket. Leave empty to hide.', 'Label kecil di pojok kanan atas tiket. Kosongkan jika tidak perlu.')" />
+            </div>
+            <div class="border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
+              <input
+                type="text"
+                :value="design.badgeLabel"
+                @input="patch({ badgeLabel: ($event.target as HTMLInputElement).value })"
+                :placeholder="pick('OFFICIAL PASS', 'TIKET RESMI')"
+                class="w-full text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 uppercase"
+              />
+            </div>
+          </div>
+
+          <!-- Header Banner Toggle + Media Controls -->
+          <div class="flex flex-col gap-[10px] w-full pt-2 border-t border-[#f0f0f0]">
+            <div class="flex items-center justify-between w-full gap-3">
+              <div class="flex flex-col min-w-0">
+                <p class="font-707 font-medium text-[12.5px] leading-[16px] text-black">{{ pick('Banner Image', 'Banner Gambar') }}</p>
+                <p class="font-707 text-[10.5px] leading-[14px] text-neutral-500 mt-[2px]">{{ pick('Wide banner image at the top of the PDF', 'Gambar banner lebar di bagian atas PDF') }}</p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                :aria-checked="design.showHeaderBanner"
+                @click="patch({ showHeaderBanner: !design.showHeaderBanner })"
+                class="apple-glass-switch h-[22px] w-[40px] shrink-0 focus:outline-none"
+                :class="{ 'is-on': design.showHeaderBanner }"
+              >
+                <span
+                  aria-hidden="true"
+                  class="apple-glass-switch-thumb h-[17px] w-[17px]"
+                  :class="design.showHeaderBanner ? 'translate-x-[18px]' : 'translate-x-0'"
+                />
+              </button>
+            </div>
+
+            <div v-if="design.showHeaderBanner" class="flex flex-col gap-[8px] w-full">
+              <div
+                v-if="effectiveBannerUrl"
+                class="relative w-full h-[86px] rounded-[8px] overflow-hidden border border-black/10 bg-neutral-100"
+              >
+                <img
+                  :src="sizedUrl(effectiveBannerUrl, 640)"
+                  :alt="pick('Ticket banner preview', 'Preview banner tiket')"
+                  class="w-full h-full object-cover"
+                />
+                <button
+                  v-if="design.bannerUrl"
+                  type="button"
+                  @click="patch({ bannerUrl: '' })"
+                  class="absolute top-1.5 right-1.5 size-[22px] rounded-full bg-black/70 text-white flex items-center justify-center hover:bg-black cursor-pointer"
+                  :title="pick('Use cover image instead', 'Kembalikan ke gambar cover')"
+                >
+                  <X class="w-3 h-3" />
+                </button>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5 w-full">
+                <button
+                  type="button"
+                  @click="triggerBannerUpload"
+                  :disabled="isUploadingBanner"
+                  class="apple-glass-btn h-[32px] rounded-[8px] text-[11px] font-707 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <Upload class="w-3 h-3" />
+                  <span>{{ isUploadingBanner ? pick('Uploading…', 'Mengupload…') : pick('Upload', 'Upload') }}</span>
+                </button>
+                <button
+                  type="button"
+                  @click="useCampaignCover"
+                  :disabled="!campaignCoverUrl"
+                  class="apple-glass-btn h-[32px] rounded-[8px] text-[11px] font-707 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40"
+                >
+                  <ImageIcon class="w-3 h-3" />
+                  <span>{{ pick('Use Cover', 'Pakai Cover') }}</span>
+                </button>
+              </div>
+              <input
+                ref="bannerFileInput"
+                type="file"
+                accept="image/*"
+                class="hidden"
+                @change="handleBannerFileChange"
+              />
+            </div>
+          </div>
+
+          <!-- Brand Logo Controls -->
+          <div class="flex flex-col gap-[10px] w-full pt-2 border-t border-[#f0f0f0]">
+            <div class="flex items-center justify-between w-full gap-3">
+              <div class="flex flex-col min-w-0">
+                <p class="font-707 font-medium text-[12.5px] leading-[16px] text-black">{{ pick('Brand Logo', 'Logo Brand') }}</p>
+                <p class="font-707 text-[10.5px] leading-[14px] text-neutral-500 mt-[2px]">
+                  {{ projectBrandLogoUrl ? pick('Synced from your cover banner', 'Otomatis ikut banner utama') : pick('Uses campaign name if no logo is set', 'Pakai nama campaign jika belum ada logo') }}
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                :aria-checked="design.showBrandLogo"
+                @click="patch({ showBrandLogo: !design.showBrandLogo })"
+                class="apple-glass-switch h-[22px] w-[40px] shrink-0 focus:outline-none"
+                :class="{ 'is-on': design.showBrandLogo }"
+              >
+                <span
+                  aria-hidden="true"
+                  class="apple-glass-switch-thumb h-[17px] w-[17px]"
+                  :class="design.showBrandLogo ? 'translate-x-[18px]' : 'translate-x-0'"
+                />
+              </button>
+            </div>
+
+            <template v-if="design.showBrandLogo && projectBrandLogoUrl">
+              <!-- Logo Color Mode -->
+              <div class="grid grid-cols-2 gap-1.5 w-full">
+                <button
+                  type="button"
+                  @click="patch({ logoColorMode: 'normal' })"
+                  :class="design.logoColorMode === 'normal' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
+                  class="h-[32px] rounded-[8px] text-[11px] font-707 flex items-center justify-center cursor-pointer transition-all"
+                >
+                  {{ pick('Original', 'Asli') }}
+                </button>
+                <button
+                  type="button"
+                  @click="patch({ logoColorMode: 'black' })"
+                  :class="design.logoColorMode === 'black' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
+                  class="h-[32px] rounded-[8px] text-[11px] font-707 flex items-center justify-center cursor-pointer transition-all"
+                >
+                  {{ design.theme === 'dark' ? pick('Pure White', 'Putih Pekat') : pick('Pure Black', 'Hitam Pekat') }}
+                </button>
+              </div>
+
+              <!-- Logo Height & Alignment Sync Info (Follows Hero Banner Global Setting) -->
+              <div
+                v-if="hasHeroLogoSetting"
+                class="flex items-center justify-between w-full px-3 py-2 rounded-[8px] bg-black/[0.035] border border-black/[0.06]"
+              >
+                <span class="font-707 text-[11px] text-neutral-600">{{ pick('Synced with cover banner', 'Ikut banner utama') }}</span>
+                <span class="font-707 text-[11px] font-medium text-black tabular-nums">
+                  {{ syncedHeroLogoHeight }}px · {{ syncedHeroLogoAlignLabel }}
+                </span>
+              </div>
+              <div v-else class="flex flex-col gap-[6px] w-full pt-1">
+                <div class="flex items-center justify-between w-full">
+                  <span class="font-707 text-[11.5px] font-medium text-neutral-700">{{ pick('Logo Size', 'Ukuran Logo') }}</span>
+                  <span class="font-707 text-[11.5px] text-black tabular-nums">{{ design.logoHeight }}px</span>
+                </div>
+                <StudioRangeSlider
+                  :model-value="design.logoHeight"
+                  :min="5"
+                  :max="64"
+                  :step="1"
+                  :aria-label="pick('Ticket logo size', 'Ukuran logo tiket')"
+                  @update:model-value="(val) => patch({ logoHeight: val })"
+                />
+              </div>
+            </template>
+          </div>
+        </div>
+      </InspectorSection>
+
+      <!-- 2. TICKET FIELDS -->
+      <InspectorSection :title="pick('Shown on Ticket', 'Info di Tiket')" :summary="pick('{count} shown', '{count} tampil', { count: enabledFieldCount })" :default-open="true">
+        <div class="content-stretch flex flex-col gap-[14px] items-start p-[24px] shrink-0 w-full">
+          <div
+            v-for="field in visibleFieldToggles"
+            :key="field.key"
+            class="flex items-center justify-between w-full gap-3"
+          >
+            <div class="flex flex-col min-w-0">
+              <p class="font-707 font-medium text-[12.5px] leading-[16px] text-black">{{ field.label }}</p>
+              <p class="font-707 text-[10.5px] leading-[14px] text-neutral-500 mt-[2px]">{{ field.hint }}</p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              :aria-checked="Boolean(design[field.key])"
+              @click="patch({ [field.key]: !design[field.key] })"
+              class="apple-glass-switch h-[22px] w-[40px] shrink-0 focus:outline-none"
+              :class="{ 'is-on': Boolean(design[field.key]) }"
+            >
+              <span
+                aria-hidden="true"
+                class="apple-glass-switch-thumb h-[17px] w-[17px]"
+                :class="design[field.key] ? 'translate-x-[18px]' : 'translate-x-0'"
+              />
+            </button>
+          </div>
+        </div>
+      </InspectorSection>
+
+      <!-- 3. FOOTER & EXPORT -->
+      <InspectorSection :title="pick('Footer & Sample PDF', 'Catatan & Contoh PDF')" :default-open="false">
+        <div class="content-stretch flex flex-col gap-[14px] items-start p-[24px] shrink-0 w-full">
+          <div class="flex flex-col gap-[6px] w-full">
+            <p class="font-707 font-medium text-[12px] leading-[16px] text-neutral-700">{{ pick('Footer Note', 'Catatan Bawah') }}</p>
+            <textarea
+              rows="2"
+              :value="design.footerNote || ''"
+              @input="patch({ footerNote: ($event.target as HTMLTextAreaElement).value })"
+              :placeholder="pick('Show this ticket at the entrance for check-in.', 'Tunjukkan tiket ini di pintu masuk untuk check-in.')"
+              class="w-full p-[12px] rounded-[8px] border-[0.5px] border-[#aaa] focus:border-black bg-white text-[12.5px] font-707 text-black focus:outline-none placeholder:text-neutral-400 resize-none leading-[1.45]"
+            />
+          </div>
+
+          <button
+            type="button"
+            @click="downloadSample"
+            :disabled="isDownloadingSample"
+            class="apple-glass-btn-dark h-[36px] w-full rounded-[8px] text-[12px] font-707 font-medium flex items-center justify-center gap-2 cursor-pointer transition-all disabled:opacity-50"
+          >
+            <Download class="w-3.5 h-3.5" />
+            <span>{{ isDownloadingSample ? pick('Building Sample PDF…', 'Membuat Contoh PDF…') : pick('Download Sample PDF', 'Unduh Contoh PDF') }}</span>
+          </button>
+
+          <button
+            type="button"
+            @click="editorStore.removeTicketPage()"
+            class="h-[32px] w-full rounded-[8px] text-[11.5px] font-707 text-red-600 hover:bg-red-500/10 flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+          >
+            <Trash2 class="w-3.5 h-3.5" />
+            <span>{{ pick('Remove PDF Ticket', 'Hapus Tiket PDF') }}</span>
+          </button>
+        </div>
+      </InspectorSection>
     </div>
   </aside>
 </template>
 
 <script setup lang="ts">
-import { clampLogoHeight, TICKET_LOGO_HEIGHT } from './logoSize.ts';
-import { computed } from 'vue';
-import { Ticket, Plus, Check, Trash2, Image as ImageIcon } from 'lucide-vue-next';
+import { ref, computed } from 'vue';
+import { Ticket, X, Sun, Moon, Upload, Image as ImageIcon, Download, Trash2 } from 'lucide-vue-next';
 import { useEditorStore } from '../../stores/editorStore.ts';
-import { FIGMA_ASSETS } from '../../constants/figmaAssets.ts';
+import type { TicketDesignConfig } from '../../types/editor.ts';
+import InspectorSection from './InspectorSection.vue';
 import InfoHint from '../common/InfoHint.vue';
+import StudioRangeSlider from '../common/StudioRangeSlider.vue';
+import { resolveTicketDesign, resolveTicketDesignConfig } from './ticket/ticketDesign.ts';
+import { renderTicketPdf } from './ticket/ticketPdf.ts';
 import { sizedUrl } from '../../services/responsiveImage.ts';
-import { TICKET_FIELDS, ticketFieldMeta, type TicketFieldKey } from './ticket/ticketFields.ts';
+import { uploadMediaDirectly } from '../../services/mediaService.ts';
+import { useI18n } from '../../i18n/index.ts';
 
 defineProps<{ isOpen: boolean }>();
 defineEmits<{ (e: 'close'): void }>();
 
 const editorStore = useEditorStore();
+const { pick } = useI18n();
+const bannerFileInput = ref<HTMLInputElement | null>(null);
+const isUploadingBanner = ref(false);
+const isDownloadingSample = ref(false);
 
-const currentWidget = computed(() => {
-  const w = editorStore.selectedWidget;
-  return w && w.type === 'TicketField' ? w : null;
+const ticketPage = computed(() =>
+  editorStore.pages.find(p => p.kind === 'ticket') || null
+);
+
+const design = computed(() => resolveTicketDesignConfig(ticketPage.value));
+
+const allWidgets = computed(() => editorStore.pages.flatMap(p => p.widget_tree || []));
+const hasLiveQueue = computed(() => allWidgets.value.some(w => w.type === 'LiveQueuePass'));
+
+const heroLogoWidget = computed(() =>
+  allWidgets.value.find(w => w.type === 'HeroDrop' && w.props?.brandLogoUrl) || null
+);
+
+const hasHeroLogoSetting = computed(() => Boolean(heroLogoWidget.value));
+
+const syncedHeroLogoAlign = computed(() => {
+  const raw = heroLogoWidget.value?.props?.brandLogoAlign;
+  return raw === 'center' || raw === 'right' ? raw : 'left';
 });
 
-const fields = computed<TicketFieldKey[]>(() => {
-  const raw = currentWidget.value?.props?.fields;
-  return (Array.isArray(raw) && raw.length ? raw : ['guestName']) as TicketFieldKey[];
-});
-const logoHeight = computed(() => clampLogoHeight(currentWidget.value?.props?.logoHeight, TICKET_LOGO_HEIGHT));
-
-const projectBrandLogoUrl = computed<string>(() => {
-  for (const page of editorStore.pages) {
-    for (const w of page.widget_tree) {
-      if (w.type === 'HeroDrop' && w.props?.brandLogoUrl) {
-        return w.props.brandLogoUrl;
-      }
-      if (w.props?.brandLogoUrl) {
-        return w.props.brandLogoUrl;
-      }
-    }
-  }
-  return '';
+const syncedHeroLogoAlignLabel = computed(() => {
+  if (syncedHeroLogoAlign.value === 'center') return pick('Center', 'Tengah');
+  if (syncedHeroLogoAlign.value === 'right') return pick('Right', 'Kanan');
+  return pick('Left', 'Kiri');
 });
 
-const logoColorMode = computed<'normal' | 'black'>({
-  get: () => {
-    if (currentWidget.value?.props?.logoColorMode) {
-      return currentWidget.value.props.logoColorMode;
-    }
-    // Fall back to pass widget's color mode if present, else 'black'
-    for (const page of editorStore.pages) {
-      const pass = page.widget_tree.find(w => w.type === 'GuestEPass' || w.type === 'LiveQueuePass');
-      if (pass?.props?.logoColorMode) return pass.props.logoColorMode;
-    }
-    return 'black';
-  },
-  set: (val) => {
-    update({ logoColorMode: val });
-    // Also propagate to all pass widgets and other ticket logo widgets so on-screen pass and passPdf stay in sync!
-    for (const page of editorStore.pages) {
-      for (const w of page.widget_tree || []) {
-        if (w.type === 'GuestEPass' || w.type === 'LiveQueuePass') {
-          editorStore.updateWidgetProps(w.id, { logoColorMode: val });
-        }
-        if (w.type === 'TicketField' && (Array.isArray(w.props?.fields) ? w.props.fields.includes('brandLogo') : w.props?.field === 'brandLogo')) {
-          editorStore.updateWidgetProps(w.id, { logoColorMode: val });
-        }
-      }
-    }
-  }
+const syncedHeroLogoHeight = computed(() => {
+  const h = Number(heroLogoWidget.value?.props?.brandLogoHeight);
+  return Number.isFinite(h) && h > 0 ? Math.min(200, Math.max(5, Math.round(h))) : 48;
 });
 
-const captionFields = computed(() => fields.value.filter(k => ticketFieldMeta(k).caption));
+const projectBrandLogoUrl = computed(() => {
+  if (heroLogoWidget.value?.props?.brandLogoUrl) return String(heroLogoWidget.value.props.brandLogoUrl);
+  const pass = allWidgets.value.find(w => (w.type === 'GuestEPass' || w.type === 'LiveQueuePass') && w.props?.brandLogoUrl);
+  if (pass?.props?.brandLogoUrl) return String(pass.props.brandLogoUrl);
+  const anyLogo = allWidgets.value.find(w => w.props?.brandLogoUrl);
+  return String(anyLogo?.props?.brandLogoUrl || '');
+});
 
-function update(props: Record<string, any>) {
-  if (currentWidget.value) editorStore.updateWidgetProps(currentWidget.value.id, props);
-}
+const campaignCoverUrl = computed(() => {
+  const hero = allWidgets.value.find(w => w.type === 'HeroDrop' && w.props?.imageUrl && !w.props?.isSolidSpace);
+  return String(hero?.props?.imageUrl || '');
+});
 
-/**
- * Text fields combine freely; QR, sessions and logo need the block to
- * themselves. Turning off the last field removes nothing — use Remove block.
- */
-function toggleField(key: TicketFieldKey) {
-  const solo = Boolean(ticketFieldMeta(key).solo);
-  const current = fields.value;
-  if (current.includes(key)) {
-    if (current.length === 1) {
-      editorStore.showToast('A block shows at least one item — use Remove block to take it off the ticket.');
-      return;
-    }
-    update({ fields: current.filter(k => k !== key) });
-    return;
+const effectiveBannerUrl = computed(() => design.value.bannerUrl || campaignCoverUrl.value);
+
+type BooleanFieldKey =
+  | 'showQr'
+  | 'showGuestName'
+  | 'showGuestType'
+  | 'showAccessId'
+  | 'showVenue'
+  | 'showEmail'
+  | 'showSessions'
+  | 'showQueueNumber';
+
+const visibleFieldToggles = computed<Array<{ key: BooleanFieldKey; label: string; hint: string }>>(() => {
+  const list: Array<{ key: BooleanFieldKey; label: string; hint: string }> = [
+    { key: 'showQr', label: pick('QR Code', 'Kode QR'), hint: pick('Scannable check-in QR code', 'Kode QR untuk scan di pintu masuk') },
+    { key: 'showGuestName', label: pick('Guest Name', 'Nama Tamu'), hint: pick('Full name from registration', 'Nama lengkap dari formulir daftar') },
+    { key: 'showGuestType', label: pick('Guest Type', 'Tipe Tamu'), hint: pick('Tier label (e.g. VIP, Public)', 'Label tier (mis. VIP, Umum)') },
+    { key: 'showAccessId', label: 'Access ID', hint: pick('Unique check-in code (e.g. 707-K92F)', 'Kode unik check-in (mis. 707-K92F)') },
+    { key: 'showVenue', label: pick('Venue', 'Lokasi Acara'), hint: pick('Synced from your QR Pass venue', 'Otomatis ikut lokasi di Tiket QR') },
+    { key: 'showEmail', label: 'Email', hint: pick('Guest email address', 'Alamat email tamu') },
+    { key: 'showSessions', label: pick('Valid For', 'Berlaku Untuk'), hint: pick('Selected dates or pass options', 'Tanggal atau sesi yang dipilih tamu') }
+  ];
+  if (hasLiveQueue.value) {
+    list.splice(1, 0, { key: 'showQueueNumber', label: pick('Queue Number', 'Nomor Antrean'), hint: pick('Live queue badge (e.g. #042)', 'Label nomor antrean (mis. #042)') });
   }
-  if (solo) {
-    update({ fields: [key] });
-    return;
+  return list;
+});
+
+const enabledFieldCount = computed(() =>
+  visibleFieldToggles.value.filter(f => Boolean(design.value[f.key])).length
+);
+
+function patch(updates: Partial<TicketDesignConfig>) {
+  editorStore.updateTicketDesign(updates);
+}
+
+function useCampaignCover() {
+  if (!campaignCoverUrl.value) return;
+  patch({ showHeaderBanner: true, bannerUrl: campaignCoverUrl.value });
+}
+
+function triggerBannerUpload() {
+  bannerFileInput.value?.click();
+}
+
+async function handleBannerFileChange(e: Event) {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+  isUploadingBanner.value = true;
+  try {
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+    const uploaded = await uploadMediaDirectly({
+      dataUrl,
+      title: file.name,
+      filename: file.name,
+      category: 'Photos'
+    });
+    const url = uploaded?.url || dataUrl;
+    patch({ showHeaderBanner: true, bannerUrl: url });
+    editorStore.showToast(pick('Ticket banner updated.', 'Banner tiket diperbarui.'));
+  } catch (err) {
+    console.error('[TicketSetupSidebar] Banner upload failed:', err);
+    editorStore.showToast(pick('Could not upload ticket banner.', 'Gagal mengupload banner tiket.'));
+  } finally {
+    isUploadingBanner.value = false;
+    input.value = '';
   }
-  const textOnly = current.filter(k => !ticketFieldMeta(k).solo);
-  update({ fields: [...textOnly, key] });
 }
 
-function removeBlock() {
-  if (!currentWidget.value) return;
-  editorStore.removeWidget(currentWidget.value.id);
-  editorStore.isTicketSidebarOpen = false;
-}
-
-function captionOf(key: string): string {
-  return currentWidget.value?.props?.captions?.[key] ?? '';
-}
-
-function setCaption(key: string, value: string) {
-  update({ captions: { ...(currentWidget.value?.props?.captions || {}), [key]: value.toUpperCase() } });
-}
-
-function addBanner() {
-  const index = currentWidget.value
-    ? editorStore.currentPage.widget_tree.findIndex(w => w.id === currentWidget.value!.id) + 1
-    : undefined;
-  editorStore.addMediaBannerWidget('16:9', index);
-}
-
-function addBlock(key: TicketFieldKey) {
-  const index = currentWidget.value
-    ? editorStore.currentPage.widget_tree.findIndex(w => w.id === currentWidget.value!.id) + 1
-    : undefined;
-  editorStore.addWidget('TicketField', index, { fields: [key], align: currentWidget.value?.props?.align || 'left' });
+async function downloadSample() {
+  if (isDownloadingSample.value) return;
+  isDownloadingSample.value = true;
+  try {
+    const { page, context } = resolveTicketDesign(
+      editorStore.pages,
+      editorStore.projectTitle || '707 Activation',
+      editorStore.currentPage?.brand_slug || ''
+    );
+    await renderTicketPdf({
+      page,
+      context,
+      fileName: `${(editorStore.projectTitle || '707-ticket').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-sample`,
+      isSample: true
+    });
+  } catch (err) {
+    console.error('[TicketSetupSidebar] Sample PDF failed:', err);
+    editorStore.showToast(pick('Could not create sample PDF right now.', 'Belum bisa membuat contoh PDF saat ini.'));
+  } finally {
+    isDownloadingSample.value = false;
+  }
 }
 </script>

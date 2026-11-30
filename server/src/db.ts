@@ -186,6 +186,9 @@ export async function initDbSchema(): Promise<void> {
       ALTER TABLE pages ADD COLUMN IF NOT EXISTS owner_email VARCHAR(150);
       ALTER TABLE pages ADD COLUMN IF NOT EXISTS created_by VARCHAR(150);
       ALTER TABLE pages ADD COLUMN IF NOT EXISTS published_at TIMESTAMP WITH TIME ZONE;
+      ALTER TABLE pages ADD COLUMN IF NOT EXISTS collaborators JSONB NOT NULL DEFAULT '[]'::jsonb;
+      ALTER TABLE pages ADD COLUMN IF NOT EXISTS access_mode VARCHAR(30) DEFAULT 'invite_only';
+      ALTER TABLE pages ADD COLUMN IF NOT EXISTS comments JSONB NOT NULL DEFAULT '[]'::jsonb;
 
       -- Records which projects were deleted. Without it, any device still
       -- holding a copy in localStorage re-uploads the project on its next poll

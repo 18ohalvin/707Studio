@@ -64,7 +64,7 @@ describe('Back-Navigation Guard (Project Settings & PublicDropView)', () => {
       props: { isOpen: true }
     });
 
-    const restartBtn = wrapper.findAll('button').find(b => b.text().includes('Restart Flow'));
+    const restartBtn = wrapper.findAll('button').find(b => b.text().includes('Start Over'));
     expect(restartBtn).toBeTruthy();
     await restartBtn!.trigger('click');
 

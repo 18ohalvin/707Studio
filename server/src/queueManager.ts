@@ -6,7 +6,13 @@ import {
   type WhatsAppConnection,
   type WhatsAppLogEntry,
   type QueueSettings,
+  type CampaignRulesConfig,
   DEFAULT_QUEUE_SETTINGS,
+  DEFAULT_CAMPAIGN_RULES,
+  mergeCampaignRules,
+  evaluateRegistrationWindow,
+  evaluateAccessGate,
+  evaluateDoorHours,
   getWaLogs,
   generateWaLinkPayload,
   renderTemplate,
@@ -16,9 +22,14 @@ import {
   formatWhatsAppDisplay
 } from './queueHelpers.js';
 
-export type { WhatsAppDeviceInfo, WhatsAppConnection, WhatsAppLogEntry, QueueSettings };
+export type { WhatsAppDeviceInfo, WhatsAppConnection, WhatsAppLogEntry, QueueSettings, CampaignRulesConfig };
 export {
   DEFAULT_QUEUE_SETTINGS,
+  DEFAULT_CAMPAIGN_RULES,
+  mergeCampaignRules,
+  evaluateRegistrationWindow,
+  evaluateAccessGate,
+  evaluateDoorHours,
   getWaLogs,
   generateWaLinkPayload,
   renderTemplate,
@@ -29,10 +40,21 @@ export {
 };
 
 function mergeQueueSettings(stored: Partial<QueueSettings> = {}, existing: QueueSettings = DEFAULT_QUEUE_SETTINGS): QueueSettings {
+  const mergedRules = mergeCampaignRules(stored.rules, existing.rules || DEFAULT_CAMPAIGN_RULES, {
+    requireApproval: stored.requireApproval,
+    maxCapacity: stored.maxCapacity,
+    notifyThreshold: stored.notifyThreshold,
+    skippedTolerance: stored.skippedTolerance
+  });
+
   return {
     ...existing,
     ...stored,
-    requireApproval: stored.requireApproval !== undefined ? Boolean(stored.requireApproval) : Boolean(existing.requireApproval),
+    requireApproval: mergedRules.approval.enabled,
+    maxCapacity: mergedRules.door.maxInside,
+    notifyThreshold: mergedRules.queue.notifyThreshold,
+    skippedTolerance: mergedRules.queue.skippedTolerance,
+    rules: mergedRules,
     waConnection: {
       ...DEFAULT_QUEUE_SETTINGS.waConnection,
       ...(existing.waConnection || {}),
@@ -59,6 +81,16 @@ function mergeQueueSettings(stored: Partial<QueueSettings> = {}, existing: Queue
         ...DEFAULT_QUEUE_SETTINGS.emailTemplates!.ready!,
         ...(existing.emailTemplates?.ready || {}),
         ...(stored.emailTemplates?.ready || {})
+      },
+      declined: {
+        ...DEFAULT_QUEUE_SETTINGS.emailTemplates!.declined!,
+        ...(existing.emailTemplates?.declined || {}),
+        ...(stored.emailTemplates?.declined || {})
+      },
+      reminder: {
+        ...DEFAULT_QUEUE_SETTINGS.emailTemplates!.reminder!,
+        ...(existing.emailTemplates?.reminder || {}),
+        ...(stored.emailTemplates?.reminder || {})
       }
     }
   };
@@ -117,6 +149,34 @@ export async function saveQueueSettings(pageId: string, updates: Partial<QueueSe
   }
 
   return merged;
+}
+
+/** Lists all campaigns that have an active, unsent scheduled Pre-Event Reminder configured. */
+export async function listScheduledReminderCampaigns(): Promise<Array<{ pageId: string; settings: QueueSettings }>> {
+  const results: Array<{ pageId: string; settings: QueueSettings }> = [];
+  try {
+    if (getDbStatus().isConnected) {
+      const res = await pool.query('SELECT page_id, settings FROM queue_state');
+      for (const row of res.rows) {
+        const merged = mergeQueueSettings(row.settings || {});
+        if (merged.rules?.notifications?.reminder?.enabled && merged.rules.notifications.reminder.eventStartAt && !merged.rules.notifications.reminder.lastSentAt) {
+          results.push({ pageId: String(row.page_id), settings: merged });
+        }
+      }
+    } else {
+      const pages = readDataFile<any[]>('pages.json', []);
+      for (const p of pages) {
+        if (!p?.id || !p?.page_settings?.queue_settings) continue;
+        const merged = mergeQueueSettings(p.page_settings.queue_settings);
+        if (merged.rules?.notifications?.reminder?.enabled && merged.rules.notifications.reminder.eventStartAt && !merged.rules.notifications.reminder.lastSentAt) {
+          results.push({ pageId: String(p.id), settings: merged });
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('[QueueManager] Failed to scan scheduled reminders:', err);
+  }
+  return results;
 }
 
 /** Calculates the next queue number sequentially for a campaign (optionally scoped per event date) */

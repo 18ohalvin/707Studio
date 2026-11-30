@@ -1,90 +1,82 @@
 <template>
   <Teleport to="body">
     <div
-      class="fixed inset-0 z-[80] bg-black/60 backdrop-blur-[2px] flex items-center justify-center p-4 font-sans font-light tracking-normal select-none"
+      class="fixed inset-0 z-[80] studio-glass-scrim flex items-center justify-center p-4 font-sans tracking-normal select-none"
       @click.self="$emit('close')"
     >
       <div
-        class="w-full max-w-[640px] max-h-[88vh] rounded-[16px] border flex flex-col overflow-hidden"
-        :class="isDark ? 'bg-[#141414] border-white/15 text-white shadow-[0px_20px_60px_rgba(0,0,0,0.85)]' : 'bg-white border-black/10 text-black shadow-[0px_20px_60px_rgba(0,0,0,0.2)]'"
+        class="studio-glass-modal w-full max-w-[640px] max-h-[88vh] flex flex-col overflow-hidden animate-apple-pop"
+        :class="isDark ? 'is-dark text-white' : 'text-black'"
       >
         <!-- Header -->
         <div
-          class="flex items-start justify-between gap-4 px-6 pt-5 pb-3 border-b"
-          :class="isDark ? 'border-white/10' : 'border-black/5'"
+          class="flex items-start justify-between gap-4 px-6 pt-5 pb-3.5 border-b-[0.5px]"
+          :class="isDark ? 'border-white/[0.09]' : 'border-black/[0.07]'"
         >
           <div class="min-w-0">
-            <div class="flex items-center gap-1.5 text-[11px] font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-400'">
-              <ShieldCheck class="w-3.5 h-3.5" :class="isDark ? 'text-moss-400' : 'text-moss-700'" />
-              <span>Gate Management</span>
+            <div class="flex items-center gap-1.5 text-[11px] font-medium" :class="isDark ? 'text-neutral-400' : 'text-[#6e6e73]'">
+              <ShieldCheck class="w-3.5 h-3.5" :class="isDark ? 'text-[#4FA3EB]' : 'text-[#0D72CB]'" />
+              <span>{{ pick('Door Staff', 'Tim Pintu') }}</span>
             </div>
-            <p class="text-[18px] font-medium leading-tight truncate mt-0.5" :class="isDark ? 'text-white' : 'text-black'">{{ projectTitle }}</p>
+            <p class="text-[18px] font-medium tracking-[-0.015em] leading-tight truncate mt-0.5" :class="isDark ? 'text-white' : 'text-[#111111]'">{{ projectTitle }}</p>
           </div>
           <button
             type="button"
             @click="$emit('close')"
-            class="size-[28px] rounded-[7px] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
-            :class="isDark ? 'hover:bg-white/10 text-neutral-400 hover:text-white' : 'hover:bg-neutral-100 text-neutral-400 hover:text-black'"
-            title="Close"
+            class="editor-drawer-close apple-press"
+            :class="isDark ? 'is-dark' : ''"
+            :title="pick('Close', 'Tutup')"
           >
-            <X class="w-4 h-4" />
+            <X class="w-3.5 h-3.5 stroke-[2]" />
           </button>
         </div>
 
-        <!-- Tabs: Assigned Devices vs Add Device (Hidden if no devices added yet) -->
+        <!-- Apple Liquid Glass Pill Tabs: Assigned Devices vs Add Device (Hidden if no devices added yet) -->
         <div
           v-if="accounts.length > 0"
-          class="flex items-center gap-6 px-6 border-b"
-          :class="isDark ? 'border-white/10 bg-[#141414]' : 'border-black/10 bg-white'"
+          class="px-6 py-2.5 border-b-[0.5px]"
+          :class="isDark ? 'border-white/[0.09]' : 'border-black/[0.07]'"
         >
-          <button
-            type="button"
-            @click="activeTab = 'stations'"
-            style="outline: none; box-shadow: none; -webkit-tap-highlight-color: transparent;"
-            class="py-2.5 text-[12.5px] transition-colors relative cursor-pointer flex items-center gap-1.5 outline-none focus:outline-none focus-visible:outline-none ring-0 focus:ring-0 border-0 bg-transparent select-none"
-            :class="activeTab === 'stations' ? (isDark ? 'text-white font-medium' : 'text-black font-medium') : (isDark ? 'text-neutral-400 hover:text-white font-light' : 'text-neutral-500 hover:text-black font-light')"
-          >
-            <span>Assigned Devices</span>
-            <span
-              class="px-1.5 py-0.2 rounded-full text-[10.5px] tabular-nums"
-              :class="activeTab === 'stations' ? (isDark ? 'bg-white text-black' : 'bg-black text-white') : (isDark ? 'bg-white/10 text-neutral-300' : 'bg-neutral-100 text-neutral-600')"
+          <div class="studio-segmented-track" :class="isDark ? 'is-dark' : ''">
+            <button
+              type="button"
+              @click="activeTab = 'stations'"
+              class="studio-segmented-tab h-[30px] px-3.5 text-[12px] cursor-pointer flex items-center gap-1.5 select-none"
+              :class="[isDark ? 'is-dark' : '', activeTab === 'stations' ? 'is-active' : '']"
             >
-              {{ accounts.length }}
-            </span>
-            <span
-              v-if="activeTab === 'stations'"
-              class="absolute bottom-0 left-0 right-0 h-[2px] rounded-full pointer-events-none"
-              :class="isDark ? 'bg-white' : 'bg-black'"
-            />
-          </button>
+              <span>{{ pick('Scanner Devices', 'Perangkat Scanner') }}</span>
+              <span
+                class="px-1.5 py-[1px] rounded-full text-[10.5px] tabular-nums"
+                :class="activeTab === 'stations'
+                  ? (isDark ? 'bg-white/[0.14] text-white' : 'bg-[#0D72CB]/10 text-[#0D72CB]')
+                  : (isDark ? 'bg-white/10 text-neutral-300' : 'bg-black/[0.06] text-neutral-600')"
+              >
+                {{ accounts.length }}
+              </span>
+            </button>
 
-          <button
-            type="button"
-            @click="activeTab = 'create'"
-            style="outline: none; box-shadow: none; -webkit-tap-highlight-color: transparent;"
-            class="py-2.5 text-[12.5px] transition-colors relative cursor-pointer flex items-center gap-1 outline-none focus:outline-none focus-visible:outline-none ring-0 focus:ring-0 border-0 bg-transparent select-none"
-            :class="activeTab === 'create' ? (isDark ? 'text-white font-medium' : 'text-black font-medium') : (isDark ? 'text-neutral-400 hover:text-white font-light' : 'text-neutral-500 hover:text-black font-light')"
-          >
-            <Plus class="w-3.5 h-3.5" />
-            <span>Add Device & Assign PIC</span>
-            <span
-              v-if="activeTab === 'create'"
-              class="absolute bottom-0 left-0 right-0 h-[2px] rounded-full pointer-events-none"
-              :class="isDark ? 'bg-white' : 'bg-black'"
-            />
-          </button>
+            <button
+              type="button"
+              @click="activeTab = 'create'"
+              class="studio-segmented-tab h-[30px] px-3.5 text-[12px] cursor-pointer flex items-center gap-1.5 select-none"
+              :class="[isDark ? 'is-dark' : '', activeTab === 'create' ? 'is-active' : '']"
+            >
+              <Plus class="w-3.5 h-3.5" />
+              <span>{{ pick('Add Staff', 'Tambah Staff') }}</span>
+            </button>
+          </div>
         </div>
 
         <!-- Body -->
         <div class="px-6 py-4 overflow-y-auto flex flex-col gap-4">
-          <!-- Credentials Banner: Shown once upon account create or password reset -->
+          <!-- Access Code Banner: Shown once upon account create or code reset -->
           <div v-if="credentials" class="rounded-[12px] bg-black text-white p-4 flex flex-col gap-3 shadow-md animate-apple-pop">
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-1.5 text-moss-400 text-[11.5px] font-medium">
                 <Check class="w-3.5 h-3.5" />
-                <span>{{ credentials.reset ? 'New Passcode Ready' : 'Device Registered & Passcode Ready' }}</span>
+                <span>{{ credentials.reset ? pick('New access code ready', 'Kode akses baru siap') : pick('Scanner login ready', 'Akses scanner siap dipakai') }}</span>
               </div>
-              <span class="text-[10px] text-white/50">Shown once only</span>
+              <span class="text-[10px] text-white/50">{{ pick('Shown once only', 'Hanya tampil sekali') }}</span>
             </div>
 
             <div class="flex items-center justify-between p-3 rounded-[8px] bg-white/[0.08]">
@@ -94,21 +86,21 @@
                   <span class="text-[13.5px] font-medium text-white truncate">{{ credentials.deviceLabel || credentials.username }}</span>
                 </div>
                 <p class="text-[12px] text-neutral-300 mt-0.5">
-                  PIC: <strong class="text-white font-medium">{{ credentials.username }}</strong>
+                  {{ pick('Staff:', 'Staff:') }} <strong class="text-white font-medium">{{ credentials.username }}</strong>
                   <span class="mx-1 text-white/40">·</span>
                   <span class="text-moss-300">
-                    {{ credentials.stationMode === 'in' ? 'Entrance Only' : credentials.stationMode === 'out' ? 'Exit Only' : 'Dual (In & Out)' }}
+                    {{ credentials.stationMode === 'in' ? pick('Entrance Only', 'Pintu Masuk Saja') : credentials.stationMode === 'out' ? pick('Exit Only', 'Pintu Keluar Saja') : pick('Entrance & Exit', 'Masuk & Keluar') }}
                   </span>
                 </p>
               </div>
               <div class="text-right shrink-0">
-                <span class="text-[10px] uppercase text-white/50 block">Passcode</span>
+                <span class="text-[10px] uppercase text-white/50 block">{{ pick('Access Code', 'Kode Akses') }}</span>
                 <span class="text-[18px] font-mono font-medium tracking-wider text-white select-all">{{ credentials.password }}</span>
               </div>
             </div>
 
             <div class="flex items-center justify-between gap-3 text-[11.5px] text-white/70">
-              <span class="truncate">Sign in on tablet at <strong class="text-white">{{ loginUrl }}</strong></span>
+              <span class="truncate">{{ pick('Open on tablet at', 'Buka di tablet lewat') }} <strong class="text-white">{{ loginUrl }}</strong></span>
               <div class="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
@@ -116,14 +108,14 @@
                   class="h-[28px] px-3 rounded-[6px] bg-white text-black font-medium hover:bg-neutral-200 flex items-center gap-1.5 cursor-pointer text-[11.5px] transition-colors"
                 >
                   <Copy class="w-3 h-3" />
-                  <span>Copy Details</span>
+                  <span>{{ pick('Copy Access', 'Salin Akses') }}</span>
                 </button>
                 <button
                   type="button"
                   @click="credentials = null"
                   class="h-[28px] px-2.5 rounded-[6px] border border-white/20 text-white/80 hover:bg-white/10 cursor-pointer text-[11.5px] transition-colors"
                 >
-                  Done
+                  {{ pick('Done', 'Selesai') }}
                 </button>
               </div>
             </div>
@@ -133,7 +125,7 @@
           <div v-if="activeTab === 'stations'" class="flex flex-col gap-3">
             <!-- Header bar with Quick Add shortcut -->
             <div class="flex items-center justify-between text-[11.5px] px-0.5" :class="isDark ? 'text-neutral-400' : 'text-neutral-400'">
-              <span>Active Scanner Devices ({{ accounts.length }})</span>
+              <span>{{ pick('Active scanners ({count})', 'Scanner aktif ({count})', { count: accounts.length }) }}</span>
               <div class="flex items-center gap-3">
                 <button
                   type="button"
@@ -143,7 +135,7 @@
                   :class="isDark ? 'hover:text-white' : 'hover:text-black'"
                 >
                   <RefreshCw class="w-3 h-3" :class="loading ? 'animate-spin' : ''" />
-                  <span>Refresh</span>
+                  <span>{{ pick('Refresh', 'Muat Ulang') }}</span>
                 </button>
                 <button
                   type="button"
@@ -152,12 +144,12 @@
                   :class="isDark ? 'text-white' : 'text-black'"
                 >
                   <Plus class="w-3 h-3" />
-                  <span>Add Device</span>
+                  <span>{{ pick('Add Staff', 'Tambah Staff') }}</span>
                 </button>
               </div>
             </div>
 
-            <p v-if="loading" class="text-[12.5px] text-neutral-400 py-10 text-center">Loading scanner devices…</p>
+            <p v-if="loading" class="text-[12.5px] text-neutral-400 py-10 text-center">{{ pick('Loading scanner devices…', 'Memuat perangkat scanner…') }}</p>
 
             <!-- Empty state -->
             <div
@@ -171,16 +163,16 @@
               >
                 <Tablet class="w-5 h-5" />
               </div>
-              <p class="text-[13.5px] font-medium" :class="isDark ? 'text-white' : 'text-neutral-800'">No scanner devices assigned yet</p>
-              <p class="text-[12px] text-neutral-400 max-w-[280px]">Add physical tablets and assign the staff members (PIC) in charge of scanning at each gate.</p>
+              <p class="text-[13.5px] font-medium" :class="isDark ? 'text-white' : 'text-neutral-800'">{{ pick('No door staff added yet', 'Belum ada tim pintu') }}</p>
+              <p class="text-[12px] text-neutral-400 max-w-[280px]">{{ pick('Add tablets and assign staff to scan guests at each gate.', 'Tambahkan tablet dan atur staff yang jaga scan di tiap pintu.') }}</p>
               <button
                 type="button"
                 @click="activeTab = 'create'"
-                class="mt-1 h-[32px] px-4 rounded-[7px] text-[12px] font-medium transition-colors cursor-pointer flex items-center gap-1.5"
-                :class="isDark ? 'bg-white text-black hover:bg-neutral-200' : 'bg-black text-white hover:bg-neutral-800'"
+                class="editor-primary-btn mt-1 h-[34px] px-4 rounded-full text-[12px] font-medium cursor-pointer flex items-center gap-1.5 apple-press"
+                :class="isDark ? 'is-dark' : ''"
               >
                 <Plus class="w-3.5 h-3.5" />
-                <span>Add First Device</span>
+                <span>{{ pick('Add First Staff', 'Tambah Staff Pertama') }}</span>
               </button>
             </div>
 
@@ -206,12 +198,12 @@
                       </span>
                     </div>
 
-                    <!-- PIC Name (or Inline Edit PIC) -->
+                    <!-- Staff Name (or Inline Edit) -->
                     <div v-if="editingPicId === a.id" class="flex items-center gap-1 mt-1.5" @click.stop>
                       <input
                         v-model="editPicName"
                         type="text"
-                        placeholder="PIC Name"
+                        :placeholder="pick('Staff name', 'Nama staff')"
                         class="h-[26px] px-2 rounded-[5px] border text-[11.5px] outline-none w-full"
                         :class="isDark ? 'border-white/20 bg-white/[0.08] text-white focus:border-white' : 'border-black/25 bg-white text-black focus:border-black'"
                         @keydown.enter="savePic(a)"
@@ -221,16 +213,17 @@
                         @click="savePic(a)"
                         class="h-[26px] px-2 rounded-[5px] text-[11px] font-medium cursor-pointer"
                         :class="isDark ? 'bg-white text-black' : 'bg-black text-white'"
-                      >Save</button>
+                      >{{ pick('Save', 'Simpan') }}</button>
                       <button
                         type="button"
                         @click="editingPicId = null"
+                        :title="pick('Cancel', 'Batal')"
                         class="h-[26px] px-2 rounded-[5px] border text-[11px] cursor-pointer"
                         :class="isDark ? 'border-white/20 text-neutral-300 hover:bg-white/10' : 'border-black/15 text-neutral-700 hover:bg-black/5'"
                       >✕</button>
                     </div>
                     <p v-else class="text-[12px] text-neutral-400 mt-1 flex items-center gap-1.5 truncate">
-                      <span>PIC:</span>
+                      <span>{{ pick('Staff:', 'Staff:') }}</span>
                       <strong class="font-medium truncate" :class="isDark ? 'text-white' : 'text-neutral-900'">{{ a.username }}</strong>
                     </p>
                   </div>
@@ -249,7 +242,7 @@
                         @click.stop="openMenuId = openMenuId === a.id ? null : a.id"
                         class="size-[24px] rounded-[5px] flex items-center justify-center cursor-pointer transition-colors"
                         :class="isDark ? 'hover:bg-white/10 text-neutral-400 hover:text-white' : 'hover:bg-neutral-100 text-neutral-400 hover:text-black'"
-                        title="More options"
+                        :title="pick('More options', 'Opsi lainnya')"
                       >
                         <MoreHorizontal class="w-3.5 h-3.5" />
                       </button>
@@ -257,7 +250,7 @@
                       <!-- Dropdown Popover -->
                       <div
                         v-if="openMenuId === a.id"
-                        class="absolute right-0 top-[calc(100%+4px)] z-30 w-[175px] rounded-[10px] p-1 flex flex-col gap-0.5 text-[11.5px] animate-apple-pop"
+                        class="absolute right-0 top-[calc(100%+4px)] z-30 w-[185px] rounded-[10px] p-1 flex flex-col gap-0.5 text-[11.5px] animate-apple-pop"
                         :class="isDark ? 'bg-[#1e1e1e] border border-white/15 shadow-[0_12px_30px_rgba(0,0,0,0.6)] text-white' : 'bg-white border border-black/10 shadow-[0_12px_30px_rgba(0,0,0,0.12)] text-black'"
                         @click.stop
                       >
@@ -268,18 +261,18 @@
                           :class="isDark ? 'hover:bg-white/10 text-neutral-200' : 'hover:bg-neutral-100 text-neutral-700 hover:text-black'"
                         >
                           <Edit3 class="w-3.5 h-3.5 text-neutral-400" />
-                          <span>Edit PIC Handler</span>
+                          <span>{{ pick('Edit Staff Name', 'Ubah Nama Staff') }}</span>
                         </button>
 
                         <div class="h-px my-0.5" :class="isDark ? 'bg-white/10' : 'bg-black/5'" />
-                        <p class="px-2.5 pt-1 text-[9.5px] uppercase tracking-normal text-neutral-400 font-medium">Switch Role</p>
+                        <p class="px-2.5 pt-1 text-[9.5px] uppercase tracking-normal text-neutral-400 font-medium">{{ pick('Gate Mode', 'Mode Pintu') }}</p>
                         <button
                           type="button"
                           @click="updateStationMode(a, 'in'); openMenuId = null"
                           class="w-full px-2.5 py-1 rounded-[5px] text-left flex items-center justify-between text-[11px] cursor-pointer"
                           :class="a.stationMode === 'in' ? (isDark ? 'font-medium text-white bg-white/10' : 'font-medium text-black bg-neutral-100') : (isDark ? 'text-neutral-300 hover:bg-white/5' : 'text-neutral-600 hover:bg-neutral-100')"
                         >
-                          <span>Entrance (In)</span>
+                          <span>{{ pick('Entrance (In)', 'Masuk (In)') }}</span>
                           <Check v-if="a.stationMode === 'in'" class="w-3 h-3" :class="isDark ? 'text-white' : 'text-black'" />
                         </button>
                         <button
@@ -288,7 +281,7 @@
                           class="w-full px-2.5 py-1 rounded-[5px] text-left flex items-center justify-between text-[11px] cursor-pointer"
                           :class="a.stationMode === 'out' ? (isDark ? 'font-medium text-white bg-white/10' : 'font-medium text-black bg-neutral-100') : (isDark ? 'text-neutral-300 hover:bg-white/5' : 'text-neutral-600 hover:bg-neutral-100')"
                         >
-                          <span>Exit (Out)</span>
+                          <span>{{ pick('Exit (Out)', 'Keluar (Out)') }}</span>
                           <Check v-if="a.stationMode === 'out'" class="w-3 h-3" :class="isDark ? 'text-white' : 'text-black'" />
                         </button>
                         <button
@@ -297,7 +290,7 @@
                           class="w-full px-2.5 py-1 rounded-[5px] text-left flex items-center justify-between text-[11px] cursor-pointer"
                           :class="a.stationMode === 'both' ? (isDark ? 'font-medium text-white bg-white/10' : 'font-medium text-black bg-neutral-100') : (isDark ? 'text-neutral-300 hover:bg-white/5' : 'text-neutral-600 hover:bg-neutral-100')"
                         >
-                          <span>Dual (In & Out)</span>
+                          <span>{{ pick('Entrance & Exit', 'Masuk & Keluar') }}</span>
                           <Check v-if="a.stationMode === 'both'" class="w-3 h-3" :class="isDark ? 'text-white' : 'text-black'" />
                         </button>
 
@@ -310,7 +303,7 @@
                           :class="isDark ? 'hover:bg-white/10 text-neutral-200' : 'hover:bg-neutral-100 text-neutral-700 hover:text-black'"
                         >
                           <Clock class="w-3.5 h-3.5 text-neutral-400" />
-                          <span>Extend +8 Hours</span>
+                          <span>{{ pick('Extend +8 Hours', 'Perpanjang +8 Jam') }}</span>
                         </button>
 
                         <button
@@ -320,7 +313,7 @@
                           :class="isDark ? 'hover:bg-white/10 text-neutral-200' : 'hover:bg-neutral-100 text-neutral-700 hover:text-black'"
                         >
                           <KeyRound class="w-3.5 h-3.5 text-neutral-400" />
-                          <span>Reset Passcode</span>
+                          <span>{{ pick('New Access Code', 'Buat Kode Baru') }}</span>
                         </button>
 
                         <button
@@ -330,7 +323,7 @@
                           :class="isDark ? 'hover:bg-white/10 text-neutral-200' : 'hover:bg-neutral-100 text-neutral-700 hover:text-black'"
                         >
                           <Shield class="w-3.5 h-3.5 text-neutral-400" />
-                          <span>{{ a.status === 'suspended' ? 'Activate Device' : 'Suspend Tablet' }}</span>
+                          <span>{{ a.status === 'suspended' ? pick('Reactivate Access', 'Aktifkan Lagi') : pick('Pause Access', 'Nonaktifkan Sementara') }}</span>
                         </button>
 
                         <div class="h-px my-0.5" :class="isDark ? 'bg-white/10' : 'bg-black/5'" />
@@ -342,14 +335,14 @@
                           :class="isDark ? 'hover:bg-red-950/40 text-red-400' : 'hover:bg-oxblood-50 text-oxblood-700'"
                         >
                           <Trash2 class="w-3.5 h-3.5" :class="isDark ? 'text-red-400' : 'text-oxblood-600'" />
-                          <span>Remove Device</span>
+                          <span>{{ pick('Remove Access', 'Hapus Akses') }}</span>
                         </button>
                       </div>
                     </div>
                   </div>
                 </div>
 
-                <!-- Bottom Row: Role Badge + Shift Validity + Passcode Action -->
+                <!-- Bottom Row: Role Badge + Shift Validity + Access Code Action -->
                 <div
                   class="flex items-center justify-between pt-2 border-t text-[11px]"
                   :class="isDark ? 'border-white/10' : 'border-black/5'"
@@ -359,7 +352,7 @@
                       {{ roleLabel(a.stationMode) }}
                     </span>
                     <span class="text-neutral-400 truncate text-[11px]" :title="a.expiresAt ? formatWhen(a.expiresAt) : ''">
-                      {{ isExpired(a) ? `Expired` : `Until ${formatWhen(a.expiresAt)}` }}
+                      {{ isExpired(a) ? pick('Expired', 'Kedaluwarsa') : pick('Until {time}', 'Sampai {time}', { time: formatWhen(a.expiresAt) }) }}
                     </span>
                   </div>
 
@@ -368,28 +361,28 @@
                     @click="resetPassword(a)"
                     class="h-[25px] px-2 rounded-[5px] border text-[10.5px] font-medium flex items-center gap-1 cursor-pointer transition-colors shadow-2xs shrink-0"
                     :class="isDark ? 'border-white/15 bg-white/5 hover:bg-white/10 text-neutral-200' : 'border-black/15 bg-white hover:bg-neutral-50 text-neutral-700'"
-                    title="Generate new passcode for this device"
+                    :title="pick('Generate a new access code for this device', 'Buat kode akses baru untuk perangkat ini')"
                   >
                     <KeyRound class="w-3 h-3 text-neutral-400" />
-                    <span>Passcode</span>
+                    <span>{{ pick('Access Code', 'Kode Akses') }}</span>
                   </button>
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- TAB 2: ADD DEVICE & ASSIGN PIC (Compact Sleek Form) -->
+          <!-- TAB 2: ADD STAFF & SCANNER LOGIN (Compact Sleek Form) -->
           <form v-else-if="activeTab === 'create'" class="flex flex-col gap-3.5 py-1" @submit.prevent="create">
             <div>
-              <p class="text-[13.5px] font-medium" :class="isDark ? 'text-white' : 'text-black'">Assign New Door PIC</p>
-              <p class="text-[11.5px] mt-0.5" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">Register a scanner tablet and assign field staff access with station role.</p>
+              <p class="text-[13.5px] font-medium" :class="isDark ? 'text-white' : 'text-black'">{{ pick('Add Door Staff', 'Tambah Tim Pintu') }}</p>
+              <p class="text-[11.5px] mt-0.5" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Set up a scanner login for a tablet and pick which gate it covers.', 'Buat akses scanner untuk tablet dan pilih mode pintu yang dijaga.') }}</p>
             </div>
 
-            <!-- Row 1: Device Selection (Tab / iPad) + Staff PIC Name in a single line -->
+            <!-- Row 1: Device Selection (Tab / iPad) + Staff Name in a single line -->
             <div class="flex items-end gap-3">
               <!-- Device Selection Pill -->
               <div class="shrink-0 flex flex-col gap-1.5">
-                <label class="text-[11px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-400'">Device</label>
+                <label class="text-[11px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-400'">{{ pick('Device', 'Perangkat') }}</label>
                 <div
                   class="inline-flex p-0.5 rounded-[8px] border h-[38px] items-center"
                   :class="isDark ? 'bg-white/[0.04] border-white/10' : 'bg-neutral-100 border-black/5'"
@@ -415,39 +408,39 @@
                 </div>
               </div>
 
-              <!-- Staff PIC Name Input Box -->
+              <!-- Staff Name Input Box -->
               <div class="flex-1 min-w-0 flex flex-col gap-1.5">
-                <label class="text-[11px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-400'">Staff PIC Name *</label>
+                <label class="text-[11px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-400'">{{ pick('Staff Name *', 'Nama Staff *') }}</label>
                 <input
                   v-model="username"
                   type="text"
                   required
                   autocomplete="off"
-                  placeholder="Staff PIC Name (e.g. Budi Santoso)"
+                  :placeholder="pick('e.g. Budi Santoso', 'cth. Budi Santoso')"
                   class="h-[38px] px-3.5 rounded-[8px] border text-[13px] outline-none transition-all w-full"
                   :class="isDark ? 'bg-white/[0.06] border-white/15 text-white placeholder:text-neutral-500 focus:border-white focus:bg-white/[0.1]' : 'bg-neutral-50 hover:bg-white focus:bg-white border-black/15 focus:border-black text-black placeholder:text-neutral-400'"
                 />
               </div>
             </div>
 
-            <!-- Row 2: Store Branch Guide + Station Role Selection Bar with Dropdown Popup in a single line -->
+            <!-- Row 2: Location / Gate + Gate Mode Selection Bar with Dropdown Popup in a single line -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <!-- Store Branch / Gate Location -->
+              <!-- Location / Gate -->
               <div class="flex flex-col gap-1.5">
-                <label class="text-[11px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-400'">Store Branch / Gate</label>
+                <label class="text-[11px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-400'">{{ pick('Location / Gate', 'Lokasi / Pintu') }}</label>
                 <input
                   v-model="storeBranch"
                   type="text"
                   autocomplete="off"
-                  placeholder="Store Branch (e.g. Grand Indonesia)"
+                  :placeholder="pick('e.g. Main Gate, Grand Indonesia', 'cth. Pintu Utama, Grand Indonesia')"
                   class="h-[38px] px-3.5 rounded-[8px] border text-[13px] outline-none transition-all w-full"
                   :class="isDark ? 'bg-white/[0.06] border-white/15 text-white placeholder:text-neutral-500 focus:border-white focus:bg-white/[0.1]' : 'bg-neutral-50 hover:bg-white focus:bg-white border-black/15 focus:border-black text-black placeholder:text-neutral-400'"
                 />
               </div>
 
-              <!-- Station Role Selection Bar with Dropdown Popup -->
+              <!-- Gate Mode Selection Bar with Dropdown Popup -->
               <div class="flex flex-col gap-1.5 relative role-dropdown-container">
-                <label class="text-[11px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-400'">Station Role</label>
+                <label class="text-[11px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-400'">{{ pick('Gate Mode', 'Mode Pintu') }}</label>
                 <button
                   type="button"
                   @click="roleDropdownOpen = !roleDropdownOpen; shiftDropdownOpen = false"
@@ -484,8 +477,8 @@
                       <div class="flex items-center gap-2">
                         <LogIn class="w-3.5 h-3.5 text-moss-500 shrink-0" />
                         <div>
-                          <p class="leading-none text-[12.5px]">Entrance Gate</p>
-                          <p class="text-[10.5px] text-neutral-400 mt-0.5 leading-none">Admit incoming guests</p>
+                          <p class="leading-none text-[12.5px]">{{ pick('Entrance', 'Pintu Masuk') }}</p>
+                          <p class="text-[10.5px] text-neutral-400 mt-0.5 leading-none">{{ pick('Scan guests coming in', 'Scan tamu yang masuk') }}</p>
                         </div>
                       </div>
                       <Check v-if="stationMode === 'in'" class="w-3.5 h-3.5 shrink-0" :class="isDark ? 'text-white' : 'text-black'" />
@@ -500,8 +493,8 @@
                       <div class="flex items-center gap-2">
                         <LogOut class="w-3.5 h-3.5 text-amber-500 shrink-0" />
                         <div>
-                          <p class="leading-none text-[12.5px]">Exit Gate</p>
-                          <p class="text-[10.5px] text-neutral-400 mt-0.5 leading-none">Check-out departing guests</p>
+                          <p class="leading-none text-[12.5px]">{{ pick('Exit', 'Pintu Keluar') }}</p>
+                          <p class="text-[10.5px] text-neutral-400 mt-0.5 leading-none">{{ pick('Scan guests heading out', 'Scan tamu yang keluar') }}</p>
                         </div>
                       </div>
                       <Check v-if="stationMode === 'out'" class="w-3.5 h-3.5 shrink-0" :class="isDark ? 'text-white' : 'text-black'" />
@@ -516,8 +509,8 @@
                       <div class="flex items-center gap-2">
                         <ArrowLeftRight class="w-3.5 h-3.5 shrink-0" :class="isDark ? 'text-neutral-300' : 'text-neutral-700'" />
                         <div>
-                          <p class="leading-none text-[12.5px]">Dual Station</p>
-                          <p class="text-[10.5px] text-neutral-400 mt-0.5 leading-none">Both Entrance & Exit</p>
+                          <p class="leading-none text-[12.5px]">{{ pick('Entrance & Exit', 'Masuk & Keluar') }}</p>
+                          <p class="text-[10.5px] text-neutral-400 mt-0.5 leading-none">{{ pick('Scan both ways on one tablet', 'Scan masuk & keluar di satu tablet') }}</p>
                         </div>
                       </div>
                       <Check v-if="stationMode === 'both'" class="w-3.5 h-3.5 shrink-0" :class="isDark ? 'text-white' : 'text-black'" />
@@ -530,7 +523,7 @@
             <!-- Row 3: Shift Validity Selection Bar with Dropdown Popup -->
             <div class="flex flex-col gap-1.5 relative shift-dropdown-container">
               <div class="flex items-center justify-between">
-                <label class="text-[11px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-400'">Shift Validity</label>
+                <label class="text-[11px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-400'">{{ pick('Access Valid Until', 'Masa Berlaku Akses') }}</label>
                 <span class="text-[11px] text-neutral-400">{{ shiftDurationSummary }}</span>
               </div>
 
@@ -545,7 +538,7 @@
               >
                 <div class="flex items-center gap-2 min-w-0">
                   <Clock class="w-3.5 h-3.5 text-neutral-400 shrink-0" />
-                  <span class="truncate">{{ shiftPresets.find(p => p.id === selectedPreset)?.label || 'Today (23:59)' }}</span>
+                  <span class="truncate">{{ shiftPresets.find(p => p.id === selectedPreset)?.label || pick('Today (23:59)', 'Hari ini (23:59)') }}</span>
                 </div>
                 <ChevronDown class="w-3.5 h-3.5 text-neutral-400 shrink-0 transition-transform duration-200" :class="shiftDropdownOpen ? 'rotate-180' : ''" />
               </button>
@@ -592,14 +585,14 @@
               class="flex items-center justify-between gap-3 pt-2 border-t"
               :class="isDark ? 'border-white/10' : 'border-black/5'"
             >
-              <p class="text-[11.5px] text-neutral-400">Passcode will be generated automatically.</p>
+              <p class="text-[11.5px] text-neutral-400">{{ pick('An access code will be created automatically.', 'Kode akses akan dibuat otomatis.') }}</p>
               <button
                 type="submit"
                 :disabled="busy || !username.trim()"
                 class="h-[36px] px-4 rounded-[8px] text-[12.5px] font-medium cursor-pointer disabled:opacity-40 disabled:cursor-default transition-all shadow-2xs"
                 :class="isDark ? 'bg-white text-black hover:bg-neutral-200' : 'bg-black text-white hover:bg-neutral-800'"
               >
-                Register Device & Passcode
+                {{ pick('Create Scanner Login', 'Buat Akses Scanner') }}
               </button>
             </div>
           </form>
@@ -627,12 +620,14 @@ import {
   MoreHorizontal,
   KeyRound,
   Tablet,
-  User,
   Edit3,
   ChevronDown
 } from 'lucide-vue-next';
 import { apiFetch } from '../../services/apiClient.ts';
 import { useAuthStore } from '../../stores/authStore.ts';
+import { useI18n } from '../../i18n/index.ts';
+
+const { pick, isId } = useI18n();
 
 const props = defineProps<{
   projectId: string;
@@ -686,12 +681,12 @@ const editingPicId = ref<string | null>(null);
 const editPicName = ref('');
 
 type ShiftPreset = 'eod' | '8h' | '12h' | 'custom';
-const shiftPresets: { id: ShiftPreset; label: string }[] = [
-  { id: 'eod', label: 'Today (23:59)' },
-  { id: '8h', label: '8 Hours' },
-  { id: '12h', label: '12 Hours' },
-  { id: 'custom', label: 'Custom' }
-];
+const shiftPresets = computed<{ id: ShiftPreset; label: string }[]>(() => [
+  { id: 'eod', label: pick('Today (until 23:59)', 'Hari ini (sampai 23:59)') },
+  { id: '8h', label: pick('8 Hours', '8 Jam') },
+  { id: '12h', label: pick('12 Hours', '12 Jam') },
+  { id: 'custom', label: pick('Custom Time', 'Atur Sendiri') }
+]);
 
 const selectedPreset = ref<ShiftPreset>('eod');
 const customExpires = ref(getPresetExpiry('eod'));
@@ -745,7 +740,7 @@ const fullDeviceLabel = computed(() => {
 });
 
 function parseDeviceName(a: GateAccount): string {
-  const raw = a.deviceLabel || a.username || 'Device';
+  const raw = a.deviceLabel || a.username || pick('Device', 'Perangkat');
   if (raw.includes(' · ')) return raw.split(' · ')[0];
   if (raw.includes(' - ')) return raw.split(' - ')[0];
   return raw;
@@ -759,9 +754,9 @@ function parseBranch(a: GateAccount): string {
 }
 
 function roleLabel(mode: string): string {
-  if (mode === 'in') return 'Entrance';
-  if (mode === 'out') return 'Exit';
-  return 'Dual (In & Out)';
+  if (mode === 'in') return pick('Entrance', 'Masuk');
+  if (mode === 'out') return pick('Exit', 'Keluar');
+  return pick('In & Out', 'Masuk & Keluar');
 }
 
 function roleBadgeClass(mode: string): string {
@@ -796,35 +791,47 @@ function applyPreset(preset: ShiftPreset) {
 
 const shiftDurationSummary = computed(() => {
   if (selectedPreset.value === 'eod') {
-    return 'Today (until 23:59)';
+    return pick('Today until 23:59', 'Hari ini sampai 23:59');
   }
   const d = new Date(customExpires.value);
-  if (Number.isNaN(d.getTime())) return 'Today (until 23:59)';
+  if (Number.isNaN(d.getTime())) return pick('Today until 23:59', 'Hari ini sampai 23:59');
   const diff = d.getTime() - Date.now();
-  if (diff <= 0) return 'Expired';
+  if (diff <= 0) return pick('Expired', 'Kedaluwarsa');
   const hrs = Math.floor(diff / (1000 * 60 * 60));
   const mins = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-  return hrs > 0 ? `~${hrs}h ${mins}m (ends ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})` : `~${mins}m`;
+  const endTime = d.toLocaleTimeString(isId.value ? 'id-ID' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
+  return hrs > 0
+    ? pick('~{hrs}h {mins}m (ends {time})', '~{hrs}j {mins}m (sampai {time})', { hrs, mins, time: endTime })
+    : pick('~{mins}m', '~{mins}m', { mins });
 });
 
 function formatWhen(value: string | null): string {
   if (!value) return '—';
   const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString([], { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+  return Number.isNaN(d.getTime())
+    ? '—'
+    : d.toLocaleString(isId.value ? 'id-ID' : 'en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
 
 function formatAgo(value: string | null): string {
   if (!value) return '—';
   const target = new Date(value).getTime();
   const diff = Date.now() - target;
-  if (diff <= 0) return 'just now';
+  if (diff <= 0) return pick('just now', 'baru saja');
   const hrs = Math.floor(diff / (1000 * 60 * 60));
   const mins = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-  return hrs > 0 ? `${hrs}h ago` : `${mins}m ago`;
+  return hrs > 0
+    ? pick('{hrs}h ago', '{hrs} jam lalu', { hrs })
+    : pick('{mins}m ago', '{mins} mnt lalu', { mins });
 }
 
 const isExpired = (a: GateAccount) => Boolean(a.expiresAt) && new Date(a.expiresAt as string).getTime() <= Date.now();
-const statusLabel = (a: GateAccount) => (isExpired(a) ? 'Expired' : a.status === 'suspended' ? 'Suspended' : 'Active');
+const statusLabel = (a: GateAccount) =>
+  isExpired(a)
+    ? pick('Expired', 'Kedaluwarsa')
+    : a.status === 'suspended'
+    ? pick('Paused', 'Nonaktif')
+    : pick('Active', 'Aktif');
 const statusClass = (a: GateAccount) =>
   isExpired(a) ? 'text-bronze-700' : a.status === 'suspended' ? 'text-oxblood-700' : 'text-moss-700';
 const statusDotClass = (a: GateAccount) =>
@@ -836,7 +843,9 @@ async function call(path: string, init: RequestInit = {}) {
     headers: { 'Content-Type': 'application/json', ...(init.headers || {}) }
   });
   const json = await res.json().catch(() => null);
-  if (!res.ok || !json?.success) throw new Error(json?.error || `Request failed (${res.status})`);
+  if (!res.ok || !json?.success) {
+    throw new Error(json?.error || pick('Request failed ({status})', 'Permintaan gagal ({status})', { status: res.status }));
+  }
   return json;
 }
 
@@ -854,7 +863,7 @@ async function load() {
       activeTab.value = 'create';
     }
   } catch (err: any) {
-    error.value = err?.message || 'Could not load scanner devices.';
+    error.value = err?.message || pick('Could not load scanner devices.', 'Gagal memuat daftar perangkat scanner.');
   } finally {
     loading.value = false;
   }
@@ -872,7 +881,7 @@ async function create() {
   error.value = '';
   try {
     const at = new Date(customExpires.value);
-    if (Number.isNaN(at.getTime())) throw new Error('Set an expiry date and time.');
+    if (Number.isNaN(at.getTime())) throw new Error(pick('Please choose an expiry date and time.', 'Pilih tanggal dan jam kedaluwarsa dulu.'));
     const picName = username.value.trim();
     const devName = fullDeviceLabel.value;
     
@@ -899,7 +908,7 @@ async function create() {
     await load();
     activeTab.value = 'stations';
   } catch (err: any) {
-    error.value = err?.message || 'Could not register the device.';
+    error.value = err?.message || pick('Could not create scanner login.', 'Gagal membuat akses scanner.');
   } finally {
     busy.value = false;
   }
@@ -914,7 +923,8 @@ async function savePic(a: GateAccount) {
   if (!editPicName.value.trim()) return;
   busy.value = true;
   try {
-    await patch(a, { username: editPicName.value.trim() }, `PIC updated to ${editPicName.value.trim()}.`);
+    const trimmed = editPicName.value.trim();
+    await patch(a, { username: trimmed }, pick('Staff updated to {name}.', 'Nama staff diubah jadi {name}.', { name: trimmed }));
     editingPicId.value = null;
   } finally {
     busy.value = false;
@@ -934,7 +944,7 @@ async function resetPassword(a: GateAccount) {
     };
     activeTab.value = 'stations';
   } catch (err: any) {
-    emit('toast', err?.message || 'Could not reset the passcode.');
+    emit('toast', err?.message || pick('Could not generate a new access code.', 'Gagal membuat kode akses baru.'));
   } finally {
     busy.value = false;
   }
@@ -947,7 +957,7 @@ async function patch(a: GateAccount, body: Record<string, unknown>, done: string
     await load();
     emit('toast', done);
   } catch (err: any) {
-    emit('toast', err?.message || 'Could not update the device.');
+    emit('toast', err?.message || pick('Could not update this device.', 'Gagal memperbarui perangkat.'));
   } finally {
     busy.value = false;
   }
@@ -957,19 +967,29 @@ const toggleSuspend = (a: GateAccount) =>
   patch(
     a,
     { status: a.status === 'suspended' ? 'active' : 'suspended' },
-    a.status === 'suspended' ? `${a.deviceLabel || a.username} activated.` : `${a.deviceLabel || a.username} suspended.`
+    a.status === 'suspended'
+      ? pick('{name} is active again.', '{name} aktif kembali.', { name: a.deviceLabel || a.username })
+      : pick('{name} paused.', '{name} dinonaktifkan sementara.', { name: a.deviceLabel || a.username })
   );
 
 function extendHours(a: GateAccount, hours: number) {
   const base = Math.max(Date.now(), a.expiresAt ? new Date(a.expiresAt).getTime() : 0);
   const target = new Date(base + hours * 3600 * 1000).toISOString();
-  return patch(a, { expiresAt: target }, `${a.deviceLabel || a.username} shift extended by +${hours}h.`);
+  return patch(
+    a,
+    { expiresAt: target },
+    pick('{name} extended by +{hours}h.', 'Akses {name} diperpanjang +{hours} jam.', { name: a.deviceLabel || a.username, hours })
+  );
 }
 
 async function updateStationMode(a: GateAccount, newMode: 'in' | 'out' | 'both') {
   if (a.stationMode === newMode) return;
-  const label = newMode === 'in' ? 'Entrance' : newMode === 'out' ? 'Exit' : 'Dual';
-  await patch(a, { stationMode: newMode }, `${a.deviceLabel || a.username} set to ${label}.`);
+  const label = roleLabel(newMode);
+  await patch(
+    a,
+    { stationMode: newMode },
+    pick('{name} switched to {role}.', '{name} diubah ke mode {role}.', { name: a.deviceLabel || a.username, role: label })
+  );
 }
 
 async function remove(a: GateAccount) {
@@ -977,9 +997,9 @@ async function remove(a: GateAccount) {
   try {
     await call(`/api/gate-accounts/${encodeURIComponent(a.id)}`, { method: 'DELETE' });
     await load();
-    emit('toast', `${a.deviceLabel || a.username} removed.`);
+    emit('toast', pick('{name} removed.', 'Akses {name} dihapus.', { name: a.deviceLabel || a.username }));
   } catch (err: any) {
-    emit('toast', err?.message || 'Could not remove device.');
+    emit('toast', err?.message || pick('Could not remove access.', 'Gagal menghapus akses.'));
   } finally {
     busy.value = false;
   }
@@ -987,26 +1007,26 @@ async function remove(a: GateAccount) {
 
 async function copyCredentials() {
   if (!credentials.value) return;
-  const roleLabel =
+  const roleText =
     credentials.value.stationMode === 'in'
-      ? 'Entrance Gate (In Only)'
+      ? pick('Entrance Only', 'Pintu Masuk Saja')
       : credentials.value.stationMode === 'out'
-      ? 'Exit Gate (Out Only)'
-      : 'Dual Station (In & Out)';
+      ? pick('Exit Only', 'Pintu Keluar Saja')
+      : pick('Entrance & Exit', 'Masuk & Keluar');
   const lines = [
-    `707 Door Scanner — ${props.projectTitle}`,
-    `Device: ${credentials.value.deviceLabel || credentials.value.username}`,
-    `Assigned PIC: ${credentials.value.username}`,
-    `Station Role: ${roleLabel}`,
-    `Passcode: ${credentials.value.password}`,
-    `Sign In: ${loginUrl.value}`
+    pick('707 Door Scanner — {title}', '707 Door Scanner — {title}', { title: props.projectTitle }),
+    pick('Device: {device}', 'Perangkat: {device}', { device: credentials.value.deviceLabel || credentials.value.username }),
+    pick('Staff: {staff}', 'Staff: {staff}', { staff: credentials.value.username }),
+    pick('Gate Mode: {role}', 'Mode Pintu: {role}', { role: roleText }),
+    pick('Access Code: {code}', 'Kode Akses: {code}', { code: credentials.value.password }),
+    pick('Login Link: {url}', 'Link Login: {url}', { url: loginUrl.value })
   ];
 
   try {
     await navigator.clipboard.writeText(lines.join('\n'));
-    emit('toast', 'Device login details copied to clipboard.');
+    emit('toast', pick('Scanner login copied to clipboard.', 'Info akses scanner sudah disalin.'));
   } catch {
-    emit('toast', 'Could not copy — please copy manually.');
+    emit('toast', pick('Could not copy — please copy it manually.', 'Gagal menyalin — silakan salin manual.'));
   }
 }
 

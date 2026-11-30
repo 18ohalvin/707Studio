@@ -1,308 +1,162 @@
 <template>
-  <div class="h-screen w-screen overflow-hidden flex flex-col justify-between bg-[#f5f5f5] text-black font-sans relative select-none">
-    <!-- 1. Main Header strictly adapted from Figma Node 198:6791 -->
-    <header 
+  <div
+    ref="landingRootRef"
+    class="landing-root h-screen w-screen overflow-hidden flex flex-col justify-between font-sans relative select-none transition-colors duration-300"
+    :class="isDark ? 'is-dark text-[#f3f4f6]' : 'is-light text-[#111111]'"
+    @mousemove="handleAmbientPointerMove"
+  >
+    <!-- 0A. Studio 2.0 Launch Cinematic Intro ("Let's get you inside." -> Direct to Landing + 2.0 Modal) -->
+    <StudioIntroSplash
+      v-if="showLaunchIntro"
+      :lang="lang"
+      @done="handleLaunchIntroDone"
+    />
+
+    <!-- 0. 707 AI APP Living Ambient Mist + Obsidian Scrim + Anti-Banding Film Grain -->
+    <div ref="ambientRef" class="landing-glass-ambient" aria-hidden="true">
+      <div class="ambient-blob-veil" />
+      <div class="ambient-track ambient-track-cross">
+        <div class="ambient-blob ambient-blob-c" />
+      </div>
+      <div class="ambient-track ambient-track-secondary">
+        <div class="ambient-blob ambient-blob-b" />
+      </div>
+      <div class="ambient-track ambient-track-primary">
+        <div class="ambient-blob ambient-blob-a" />
+      </div>
+    </div>
+    <div class="landing-ambient-scrim" aria-hidden="true" />
+    <div class="landing-grain" aria-hidden="true" />
+
+    <!-- 1. Main Header strictly adapted from 707 Studio v2.5 -->
+    <header
       class="absolute top-0 left-0 right-0 w-full h-[48px] px-[24px] py-[8px] flex items-center justify-between z-40 bg-transparent shrink-0"
       data-node-id="198:6791"
       data-name="Header"
     >
       <!-- Left: 707 Logo & Sub-Brand Studio Identifier -->
       <div class="flex items-center gap-[10px] h-[20px]" data-node-id="198:6792" data-name="Logo">
-        <router-link to="/" class="h-[18px] relative shrink-0 flex items-center cursor-pointer hover:opacity-85 transition-opacity" title="707 Design Studio" data-node-id="198:6793" data-name="Logo 707">
-          <img 
-            :src="FIGMA_ASSETS.logoDesignStudio" 
-            alt="707 Design Studio" 
-            class="h-[18px] w-auto object-contain pointer-events-none"
+        <router-link
+          to="/"
+          class="h-[18px] relative shrink-0 flex items-center cursor-pointer hover:opacity-85 transition-opacity"
+          title="707 Design Studio"
+          data-node-id="198:6793"
+          data-name="Logo 707"
+        >
+          <img
+            :src="FIGMA_ASSETS.logoDesignStudio"
+            alt="707 Design Studio"
+            class="h-[18px] w-auto object-contain pointer-events-none transition-[filter] duration-200"
+            :class="isDark ? 'brightness-0 invert' : ''"
             @error="handleLogoError"
           />
-          <span v-if="logoFailed" class="font-black text-black text-xs tracking-tighter leading-none">707 DESIGN STUDIO</span>
+          <span
+            v-if="logoFailed"
+            class="font-medium text-xs tracking-tight leading-none"
+            :class="isDark ? 'text-white' : 'text-black'"
+          >707 DESIGN STUDIO</span>
         </router-link>
-        <span 
+        <span
           v-if="authStore.isSuperAdmin"
-          class="inline-flex items-center px-1.5 py-[2px] rounded-[5px] bg-black/[0.04] border border-black/10 text-[10px] font-mono font-medium text-neutral-600 leading-none whitespace-nowrap select-none"
+          class="inline-flex items-center px-[6px] py-[2px] rounded-[5px] text-[10px] font-mono font-medium leading-none whitespace-nowrap select-none"
+          :class="isDark ? 'bg-[#242428] text-[#b3b3b3]' : 'bg-[#ebebeb] text-[#666666]'"
         >
           Dev
         </span>
-        <button 
+        <button
           v-else
           type="button"
           @click="showWhatsNewModal = true"
-          class="inline-flex items-center px-1.5 py-[2px] rounded-[5px] bg-white hover:bg-neutral-50 border-[0.5px] border-black/10 hover:border-black/30 shadow-[0_1px_2px_rgba(0,0,0,0.04)] text-[10.5px] font-707 font-medium text-black leading-none whitespace-nowrap cursor-pointer transition-all apple-press"
-          title="What's New in Design Studio 1.5"
+          class="inline-flex items-center px-[6px] py-[2px] rounded-[5px] border-0 text-[10px] font-sans font-medium leading-none whitespace-nowrap cursor-pointer transition-colors apple-press"
+          :class="isDark ? 'bg-[#242424] hover:bg-[#303030] text-[#b3b3b3]' : 'bg-[#ebebeb] hover:bg-[#e0e0e0] text-[#666666]'"
+          :title="pick('What\'s new in Design Studio 2.0', 'Yang baru di Design Studio 2.0')"
         >
-          1.5
+          2.0
         </button>
       </div>
 
-      <!-- Right: Contact Link CTA, Bell Notification, Profile Icon Container -->
+      <!-- Right: Bell Notification & Profile Icon Container (707 Studio Minimal Header) -->
       <div class="flex items-center gap-[24px]" data-node-id="198:6798" data-name="Icons Container">
-        <!-- 1. Contact Team Hyperlink CTA -->
-        <router-link 
-          v-if="!authStore.isSuperAdmin"
-          to="/about"
-          class="font-707 text-[13px] text-neutral-600 hover:text-black transition-colors cursor-pointer bg-transparent border-0 p-0 whitespace-nowrap hover:underline underline-offset-4"
-          title="About 707 Design Studio & Contact Team"
-        >
-          Contact Team
-        </router-link>
+        <!-- 1. Bell Notification Icon -->
+        <NotificationsMenu v-if="authStore.isAuthenticated" :dark="isDark" />
 
-        <!-- 2. Bell Notification Icon -->
-        <NotificationsMenu v-if="authStore.isAuthenticated" />
-
-        <!-- 3. Minimal Profile / User Icon (18px, matching logo height) -->
+        <!-- 2. Minimal Profile / User Icon (18px, matching logo height — opens Guest or Member Popover) -->
         <div class="relative flex items-center">
-          <button 
-            @click="authStore.isAuthenticated ? (showUserProfileModal = !showUserProfileModal) : router.push('/login')"
-            class="relative size-[24px] flex items-center justify-center apple-press cursor-pointer hover:opacity-80 transition-opacity border-0 border-none outline-none bg-transparent shadow-none p-0 shrink-0 text-black group"
-            :title="authStore.isAuthenticated ? 'User Profile' : 'Sign In'"
+          <button
+            type="button"
+            @click="showUserProfileModal = !showUserProfileModal"
+            class="relative size-[24px] flex items-center justify-center apple-press cursor-pointer hover:opacity-80 transition-opacity border-0 border-none outline-none bg-transparent shadow-none p-0 shrink-0 group"
+            :class="isDark ? 'text-white' : 'text-black'"
+            :title="authStore.isAuthenticated ? pick('Your Profile', 'Profil Kamu') : pick('Account & Settings', 'Akun & Pengaturan')"
+            :aria-expanded="showUserProfileModal"
           >
             <!-- Monogram badge when authenticated, 18px User icon when guest -->
-            <div 
-              v-if="authStore.isAuthenticated" 
-              class="relative size-[22px] rounded-full bg-black text-white flex items-center justify-center font-707 text-[10px] font-semibold tracking-tight shadow-xs select-none transition-transform duration-200 group-hover:scale-105"
+            <div
+              v-if="authStore.isAuthenticated"
+              class="relative size-[22px] rounded-full flex items-center justify-center font-sans text-[10px] font-medium tracking-[-0.02em] shadow-[0_1px_2px_rgba(0,0,0,0.08)] select-none transition-transform duration-200 group-hover:scale-105"
+              :class="isDark ? 'bg-white text-black' : 'bg-black text-white'"
             >
               {{ userInitials }}
-              <span class="absolute -bottom-0.5 -right-0.5 size-[6px] rounded-full bg-moss-500 border border-white" />
+              <span
+                class="absolute -bottom-[2px] -right-[2px] size-[6px] rounded-full bg-moss-500 border"
+                :class="isDark ? 'border-[#000000]' : 'border-white'"
+              />
             </div>
-            <User 
-              v-else 
-              class="w-[18px] h-[18px] text-black stroke-[1.35] transition-transform duration-200 group-hover:scale-105" 
+            <User
+              v-else
+              class="w-[18px] h-[18px] stroke-[1.35] transition-transform duration-200 group-hover:scale-105"
+              :class="isDark ? 'text-white' : 'text-black'"
             />
           </button>
 
-          <!-- User Profile Pop Up Modal anchored directly to profile button -->
+          <!-- User Profile Pop Up Modal anchored directly to profile button (supports Guest & Auth modes) -->
           <UserProfileModal
-            v-if="authStore.isAuthenticated"
             :is-open="showUserProfileModal"
+            :dark="isDark"
             @close="showUserProfileModal = false"
             @open-analytics="handleAnalytics"
             @open-settings="handleOpenSettings"
             @open-projects="handleViewAllProjects"
             @open-whats-new="handleOpenWhatsNew"
+            @open-contact="showContactModal = true"
             @sign-out="handleSignOut"
           />
         </div>
       </div>
     </header>
 
-    <!-- 2. Centered Main Content Hub (Figma Node 212:7066) -->
-    <main 
-      class="relative flex-1 w-full h-full overflow-hidden flex flex-col items-center select-none"
+    <!-- 2. Centered Gallery Main Stage: Dynamic Greeting + 4-Card 3D Perspective Studio Carousel -->
+    <main
+      class="relative z-10 flex-1 w-full h-full overflow-hidden flex flex-col items-center justify-center select-none"
       data-node-id="212:7066"
       data-name="Main Content Container"
     >
-      <!-- Grouped Headline + Categories Shortcut Section: Centered at 50vh (Vertical Center) -->
-      <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center w-full max-w-[664px] px-4 pointer-events-auto">
-        <!-- Intro Greeting & 5 Action Cards (Figma Node 212:7033) -->
-        <section class="flex flex-col items-center gap-[28px] md:gap-[32px] w-full shrink-0" data-node-id="212:7033" data-name="Intro Container">
-          <h1 class="font-707 text-[28px] md:text-[30px] font-normal text-black text-center tracking-[-0.56px] leading-[36px] max-w-[760px] [text-wrap:balance] transition-all duration-300" data-node-id="198:6839">
+      <div class="flex flex-col items-center justify-center w-full gap-[20px] md:gap-[26px] mt-[18px]">
+        <!-- Dynamic Adaptive Editorial Greeting -->
+        <section class="flex flex-col items-center gap-[6px] w-full shrink-0 px-6" data-node-id="212:7033" data-name="Intro Container">
+          <h1
+            class="font-sans text-[28px] md:text-[34px] font-normal text-center tracking-[-0.028em] leading-[1.18] max-w-[760px] [text-wrap:balance] transition-colors duration-300"
+            :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'"
+            data-node-id="198:6839"
+          >
             {{ adaptiveGreeting }}
           </h1>
-
-          <!-- Superadmin Shortcut Buttons (Strictly 3 items when Superadmin) -->
-          <div v-if="authStore.isSuperAdmin" class="flex gap-[32px] md:gap-[48px] items-start justify-center px-[16px] py-[8px] w-full" data-name="Superadmin Buttons Container">
-            <!-- 1. Create a new template -->
-            <div class="flex flex-col gap-[10px] items-center justify-center w-[100px]">
-              <button 
-                @click="handleCreateNewTemplate"
-                class="category-menu-btn apple-glass-btn backdrop-blur-[4px] bg-[rgba(236,236,236,0.85)] hover:bg-[#ececec] active:bg-[#e0e0e0] flex items-center justify-center p-[8px] rounded-[8px] size-[88px] apple-press cursor-pointer transition-all duration-200 group"
-                title="Create a new template preset"
-              >
-                <div class="size-[32px] relative shrink-0 flex items-center justify-center">
-                  <img :src="FIGMA_ASSETS.landingCreateProject" alt="Create a new template" class="size-full object-contain pointer-events-none" />
-                </div>
-              </button>
-              <p class="font-707 text-[13px] md:text-[14px] text-black text-center leading-[18px] font-normal">
-                New Template
-              </p>
-            </div>
-
-            <!-- 2. Browse templates -->
-            <div class="flex flex-col gap-[10px] items-center justify-center w-[100px]">
-              <button 
-                @click="handleBrowseTemplates"
-                class="category-menu-btn apple-glass-btn backdrop-blur-[4px] bg-[rgba(236,236,236,0.85)] hover:bg-[#ececec] active:bg-[#e0e0e0] flex items-center justify-center p-[8px] rounded-[8px] size-[88px] apple-press cursor-pointer transition-all duration-200 group"
-                title="Browse all template presets"
-              >
-                <div class="size-[32px] relative shrink-0 flex items-center justify-center">
-                  <img :src="FIGMA_ASSETS.landingBrowseTemplates" alt="Browse templates" class="size-full object-contain pointer-events-none" />
-                </div>
-              </button>
-              <p class="font-707 text-[13px] md:text-[14px] text-black text-center leading-[18px] font-normal">
-                Templates
-              </p>
-            </div>
-
-            <!-- 3. View all projects -->
-            <div class="flex flex-col gap-[10px] items-center justify-center w-[100px]">
-              <button 
-                @click="handleViewAllProjects"
-                class="category-menu-btn apple-glass-btn backdrop-blur-[4px] bg-[rgba(236,236,236,0.85)] hover:bg-[#ececec] active:bg-[#e0e0e0] flex items-center justify-center p-[8px] rounded-[8px] size-[88px] apple-press cursor-pointer transition-all duration-200 group"
-                title="View all projects"
-              >
-                <div class="size-[32px] relative shrink-0 flex items-center justify-center">
-                  <img :src="FIGMA_ASSETS.landingAllProjects" alt="View all projects" class="size-full object-contain pointer-events-none" />
-                </div>
-              </button>
-              <p class="font-707 text-[13px] md:text-[14px] text-black text-center leading-[18px] font-normal">
-                All Projects
-              </p>
-            </div>
-          </div>
-
-          <!-- Standard 5 Action Hub Quick Buttons (When not Superadmin) -->
-          <div v-else class="flex gap-[32px] md:gap-[40px] items-start justify-center px-[16px] py-[8px] w-full" data-node-id="198:6840" data-name="Buttons Container">
-            <!-- 1. Create a new project (ACTIVE) -->
-            <div class="flex flex-col gap-[10px] items-center justify-center w-[96px]" data-node-id="198:6926" data-name="Button Container">
-              <button 
-                @click="handleCreateNewProject"
-                class="category-menu-btn apple-glass-btn backdrop-blur-[4px] bg-[rgba(236,236,236,0.85)] hover:bg-[#ececec] active:bg-[#e0e0e0] flex items-center justify-center p-[8px] rounded-[8px] size-[88px] apple-press cursor-pointer transition-all duration-200 group"
-                data-node-id="198:6927"
-                title="Create a fresh blank project"
-              >
-                <div class="size-[32px] relative shrink-0 flex items-center justify-center">
-                  <img :src="FIGMA_ASSETS.landingCreateProject" alt="New project" class="size-full object-contain pointer-events-none" />
-                </div>
-              </button>
-              <p class="font-707 text-[13px] md:text-[14px] text-black text-center leading-[18px] font-normal" data-node-id="198:6931">
-                New Project
-              </p>
-            </div>
-
-            <!-- 2. Browse Templates (COMING SOON) -->
-            <div class="flex flex-col gap-[10px] items-center justify-center w-[96px]" data-node-id="198:6869" data-name="Button Container">
-              <div class="relative size-[88px]">
-                <button 
-                  @click="triggerToast('Templates feature is coming soon in the next update.')"
-                  class="category-menu-btn category-menu-btn-disabled apple-glass-btn backdrop-blur-[4px] bg-[rgba(236,236,236,0.45)] flex items-center justify-center p-[8px] rounded-[8px] size-full cursor-not-allowed opacity-60 hover:opacity-75 transition-all group"
-                  data-node-id="198:6863"
-                  title="Templates (Coming Soon)"
-                >
-                  <div class="size-[32px] relative shrink-0 flex items-center justify-center grayscale opacity-50">
-                    <img :src="FIGMA_ASSETS.landingBrowseTemplates" alt="Templates" class="size-full object-contain pointer-events-none" />
-                  </div>
-                </button>
-                <span class="absolute -top-1.5 -right-1.5 bg-black/80 text-white font-707 text-[8.5px] tracking-wider uppercase px-1.5 py-0.5 rounded-[4px] pointer-events-none shadow-xs font-medium">
-                  Soon
-                </span>
-              </div>
-              <p class="font-707 text-[13px] md:text-[14px] text-neutral-400 text-center leading-[18px] font-normal" data-node-id="198:6868">
-                Templates
-              </p>
-            </div>
-
-            <!-- 3. Create Event Registration (COMING SOON) -->
-            <div class="flex flex-col gap-[10px] items-center justify-center w-[96px]" data-node-id="198:6933" data-name="Button Container">
-              <div class="relative size-[88px]">
-                <button 
-                  @click="triggerToast('Event RSVP presets are coming soon in the next update.')"
-                  class="category-menu-btn category-menu-btn-disabled apple-glass-btn backdrop-blur-[4px] bg-[rgba(236,236,236,0.45)] flex items-center justify-center p-[8px] rounded-[8px] size-full cursor-not-allowed opacity-60 hover:opacity-75 transition-all group"
-                  data-node-id="198:6934"
-                  title="Event RSVP (Coming Soon)"
-                >
-                  <div class="h-[32px] w-[28.5px] relative shrink-0 flex items-center justify-center grayscale opacity-50">
-                    <img :src="FIGMA_ASSETS.landingEventRegistration" alt="Event RSVP" class="size-full object-contain pointer-events-none" />
-                  </div>
-                </button>
-                <span class="absolute -top-1.5 -right-1.5 bg-black/80 text-white font-707 text-[8.5px] tracking-wider uppercase px-1.5 py-0.5 rounded-[4px] pointer-events-none shadow-xs font-medium">
-                  Soon
-                </span>
-              </div>
-              <p class="font-707 text-[13px] md:text-[14px] text-neutral-400 text-center leading-[18px] font-normal" data-node-id="198:6938">
-                Event RSVP
-              </p>
-            </div>
-
-            <!-- 4. e-Pass QR Ticketing (COMING SOON) -->
-            <div class="flex flex-col gap-[10px] items-center justify-center w-[96px]" data-node-id="212:7004" data-name="Button Container">
-              <div class="relative size-[88px]">
-                <button 
-                  @click="triggerToast('e-Pass Ticketing module is coming soon in the next update.')"
-                  class="category-menu-btn category-menu-btn-disabled apple-glass-btn backdrop-blur-[4px] bg-[rgba(236,236,236,0.45)] flex items-center justify-center p-[8px] rounded-[8px] size-full cursor-not-allowed opacity-60 hover:opacity-75 transition-all group"
-                  data-node-id="212:7005"
-                  title="e-Pass Ticketing (Coming Soon)"
-                >
-                  <div class="size-[32px] relative shrink-0 flex items-center justify-center grayscale opacity-50">
-                    <img :src="FIGMA_ASSETS.landingTicket" alt="e-Pass Ticketing" class="size-full object-contain pointer-events-none" />
-                  </div>
-                </button>
-                <span class="absolute -top-1.5 -right-1.5 bg-black/80 text-white font-707 text-[8.5px] tracking-wider uppercase px-1.5 py-0.5 rounded-[4px] pointer-events-none shadow-xs font-medium">
-                  Soon
-                </span>
-              </div>
-              <p class="font-707 text-[13px] md:text-[14px] text-neutral-400 text-center leading-[18px] font-normal" data-node-id="212:7009">
-                e-Pass Ticketing
-              </p>
-            </div>
-
-            <!-- 5. View all projects (ACTIVE) -->
-            <div class="flex flex-col gap-[10px] items-center justify-center w-[96px]" data-node-id="212:7037" data-name="Button Container">
-              <button 
-                @click="handleViewAllProjects"
-                class="category-menu-btn apple-glass-btn backdrop-blur-[4px] bg-[rgba(236,236,236,0.85)] hover:bg-[#ececec] active:bg-[#e0e0e0] flex items-center justify-center p-[8px] rounded-[8px] size-[88px] apple-press cursor-pointer transition-all duration-200 group"
-                data-node-id="212:7038"
-                title="View all projects"
-              >
-                <div class="size-[32px] relative shrink-0 flex items-center justify-center">
-                  <img :src="FIGMA_ASSETS.landingAllProjects" alt="All projects" class="size-full object-contain pointer-events-none" />
-                </div>
-              </button>
-              <p class="font-707 text-[13px] md:text-[14px] text-black text-center leading-[18px] font-normal" data-node-id="212:7042">
-                All Projects
-              </p>
-            </div>
-          </div>
+          <p
+            class="font-sans text-[13.5px] md:text-[14.5px] font-normal text-center tracking-[-0.01em] leading-[20px] max-w-[540px] transition-colors duration-300"
+            :class="isDark ? 'text-[#a3a3a3]' : 'text-[#525252]'"
+          >
+            {{ adaptiveSubline }}
+          </p>
         </section>
-      </div>
 
-      <!-- Recent Projects List Section (Figma Node 212:7057) - Placed at bottom with 48px bottom padding -->
-      <div class="absolute left-1/2 bottom-[48px] -translate-x-1/2 w-full max-w-[631px] px-4 pointer-events-auto">
-        <section 
-          ref="projectsSectionRef"
-          class="flex flex-col items-start w-full shrink-0"
-          data-node-id="212:7057"
-          data-name="Project Info Container"
-        >
-          <!-- Fixed Scrollable Container for 2 Projects limit with Luxury Mask -->
-          <div class="w-full h-[96px] overflow-y-auto pr-1 flex flex-col gap-[8px] luxury-scroll-mask overscroll-contain">
-            <div 
-              v-for="(project, idx) in editorStore.userProjects"
-              :key="project.id"
-              class="flex items-center justify-between w-full py-1.5 hover:bg-black/[0.03] px-3 rounded-[10px] transition-all group cursor-pointer border border-transparent hover:border-black/5 animate-apple-slide-up"
-              :style="{ animationDelay: `${idx * 45}ms` }"
-              data-name="Project Details Container"
-              @click="openProject(project.id)"
-            >
-              <p class="font-707 text-[14px] text-black font-normal leading-[20px] whitespace-nowrap truncate max-w-[380px]">
-                {{ project.title }}
-              </p>
-              <div class="flex gap-[12px] items-center justify-end shrink-0" data-name="Project Time Container">
-                <p class="font-707 text-[11px] text-neutral-500 font-normal leading-[14px] whitespace-nowrap">
-                  {{ editorStore.formatRelativeTime(project.updated_at) }}
-                </p>
-                <button 
-                  class="border-black/10 hover:border-black/30 border-[0.5px] border-solid flex h-[32px] items-center justify-center px-[14px] rounded-[8px] shrink-0 bg-white/90 hover:bg-black hover:text-white transition-all apple-cta-btn cursor-pointer shadow-sm"
-                  data-name="Save Info Container"
-                  @click.stop="openProject(project.id)"
-                >
-                  <span class="font-707 text-[12px] font-light whitespace-nowrap">
-                    Continue
-                  </span>
-                </button>
-              </div>
-            </div>
-
-            <!-- Empty state fallback if no projects or signed out -->
-            <div v-if="!editorStore.userProjects.length" class="h-full flex items-center justify-center text-neutral-400 font-707 text-[13px]">
-              {{ authStore.isAuthenticated ? 'No brand projects found yet. Start with a new project above.' : 'Sign in to access your brand activations and projects.' }}
-            </div>
-          </div>
-        </section>
+        <!-- 4-Card 3D Perspective Apple Liquid Glass Studio Carousel -->
+        <StudioCardCarousel
+          :dark="isDark"
+          :project-count="editorStore.userProjects.length"
+          @select="handleCardSelect"
+        />
       </div>
     </main>
-
-    <!-- Footer Space -->
-    <footer class="h-[24px] shrink-0 pointer-events-none" />
 
     <!-- Contact Team Modal -->
     <ContactTeamModal
@@ -311,25 +165,35 @@
       @dispatched="handleContactDispatched"
     />
 
-    <!-- Notification Toast -->
+    <!-- Notification Toast (Apple Liquid Glass, Light & Dark parity) -->
     <Transition name="apple-dock-fade">
-      <div 
-        v-if="showNotificationToast" 
-        class="fixed top-[64px] right-[24px] z-50 apple-frost border border-white/60 rounded-2xl p-4 shadow-[0px_12px_40px_rgba(0,0,0,0.12),0_1px_3px_rgba(0,0,0,0.06)] flex items-center gap-3 animate-apple-slide-up select-none"
+      <div
+        v-if="showNotificationToast"
+        class="fixed top-[64px] right-[24px] z-50 rounded-2xl px-4 py-3 flex items-center gap-3 animate-apple-slide-up select-none backdrop-blur-[22px] border-[0.5px]"
+        :class="isDark
+          ? 'bg-[#1a1a1e]/85 border-white/15 text-[#f5f5f5] shadow-[0_16px_40px_rgba(0,0,0,0.65)]'
+          : 'bg-white/85 border-black/10 text-[#111111] shadow-[0_12px_36px_rgba(0,0,0,0.12)]'"
       >
         <div class="size-2 rounded-full bg-moss-500 animate-ping" />
-        <p class="font-707 text-[12px] text-black font-medium">{{ toastMessage }}</p>
-        <button @click="showNotificationToast = false" class="text-neutral-400 hover:text-black ml-2 font-bold cursor-pointer">×</button>
+        <p class="font-sans text-[12px] font-medium">{{ toastMessage }}</p>
+        <button
+          type="button"
+          @click="showNotificationToast = false"
+          class="ml-1 opacity-60 hover:opacity-100 cursor-pointer border-0 bg-transparent p-0 leading-none text-sm"
+          :aria-label="pick('Dismiss notification', 'Tutup notifikasi')"
+        >
+          ×
+        </button>
       </div>
     </Transition>
 
     <!-- Setup Project Modal (Figma Node 212:7275) -->
-    <SetupProjectModal 
+    <SetupProjectModal
       :is-open="showSetupModal"
       @close="showSetupModal = false"
     />
 
-    <!-- All Projects Hub Modal (Option A) -->
+    <!-- All Projects Hub Modal -->
     <AllProjectsModal
       :is-open="showAllProjectsModal"
       @close="showAllProjectsModal = false"
@@ -341,45 +205,127 @@
       :is-open="showWhatsNewModal"
       @close="showWhatsNewModal = false"
     />
+
+    <!-- 3-Step First-Time Personalize Setup Wizard (707 AI APP v2.5 Parity) -->
+    <FirstTimeSetupModal
+      :is-open="showFirstTimeSetup"
+      :initial-step="setupInitialStep"
+      @complete="handleFirstTimeSetupComplete"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue';
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { useEditorStore } from '../stores/editorStore.ts';
 import { useBrandStore } from '../stores/brandStore.ts';
 import { useAuthStore } from '../stores/authStore.ts';
+import { useThemeStore } from '../stores/themeStore.ts';
+import { useI18n } from '../i18n/index.ts';
 import { FIGMA_ASSETS } from '../constants/figmaAssets.ts';
-import { User, X } from 'lucide-vue-next';
+import { User } from 'lucide-vue-next';
 import NotificationsMenu from '../components/common/NotificationsMenu.vue';
+import StudioCardCarousel, { type StudioCardId } from '../components/landing/StudioCardCarousel.vue';
 import SetupProjectModal from '../components/modals/SetupProjectModal.vue';
 import UserProfileModal from '../components/modals/UserProfileModal.vue';
 import AllProjectsModal from '../components/modals/AllProjectsModal.vue';
 import WhatsNewModal from '../components/modals/WhatsNewModal.vue';
+import StudioIntroSplash from '../components/common/StudioIntroSplash.vue';
 import ContactTeamModal from '../components/modals/ContactTeamModal.vue';
+import FirstTimeSetupModal, { STUDIO_SETUP_SEEN_KEY } from '../components/modals/FirstTimeSetupModal.vue';
+
+const STUDIO_2_0_LAUNCH_SEEN_KEY = '707_studio_2_0_launch_seen';
 
 const router = useRouter();
 const route = useRoute();
 const editorStore = useEditorStore();
 const brandStore = useBrandStore();
 const authStore = useAuthStore();
+const themeStore = useThemeStore();
+const { lang, pick, isId } = useI18n();
+const isDark = computed(() => themeStore.isDark);
 
-// App Version constant (easily bumped for future releases)
-const APP_VERSION = '1.5';
-
+const landingRootRef = ref<HTMLElement | null>(null);
+const ambientRef = ref<HTMLElement | null>(null);
 const logoFailed = ref(false);
+const showLaunchIntro = ref(false);
 const showSetupModal = ref(false);
 const showUserProfileModal = ref(false);
 const showWhatsNewModal = ref(false);
 const showContactModal = ref(false);
-const showSettingsModal = ref(false);
 const showAllProjectsModal = ref(false);
+const showFirstTimeSetup = ref(false);
+const setupInitialStep = ref(1);
 const showNotificationToast = ref(false);
-const toastMessage = ref('All design systems and cloud sync are up to date.');
-let toastTimer: any = null;
-const projectsSectionRef = ref<HTMLElement | null>(null);
+const toastMessage = ref('');
+let toastTimer: ReturnType<typeof setTimeout> | null = null;
 
+// -------------------------------------------------------------------------
+// 707 AI APP Ambient Mist Cursor-Follow + Gentle Idle Glide Physics Engine
+// -------------------------------------------------------------------------
+let ambRafId = 0;
+let ambLastTs = 0;
+let lastPointerAt = 0;
+const curPos = { ax: 0, ay: 0, bx: -10, by: 8, cx: 12, cy: -8 };
+const ptrTarget = { x: 0, y: 0 };
+const idleVel = { vx: 0.045, vy: 0.028 };
+let idlePhase = 0;
+
+function handleAmbientPointerMove(e: MouseEvent) {
+  const root = landingRootRef.value;
+  if (!root) return;
+  const rect = root.getBoundingClientRect();
+  const nx = ((e.clientX - rect.left) / Math.max(1, rect.width) - 0.5) * 42;
+  const ny = ((e.clientY - rect.top) / Math.max(1, rect.height) - 0.5) * 34;
+  ptrTarget.x = Math.max(-24, Math.min(24, nx));
+  ptrTarget.y = Math.max(-18, Math.min(18, ny));
+  lastPointerAt = performance.now();
+}
+
+function tickAmbient(ts: number) {
+  const el = ambientRef.value;
+  if (!el) return;
+  const dt = ambLastTs ? Math.min(0.05, (ts - ambLastTs) / 1000) : 0.016;
+  ambLastTs = ts;
+  idlePhase += dt;
+
+  const isIdle = ts - lastPointerAt > 480;
+  if (isIdle) {
+    // Gentle autonomous glide bounded inside viewport margin
+    ptrTarget.x += idleVel.vx * 62 * dt;
+    ptrTarget.y += idleVel.vy * 48 * dt;
+    if (ptrTarget.x > 20) { ptrTarget.x = 20; idleVel.vx = -Math.abs(idleVel.vx); }
+    if (ptrTarget.x < -20) { ptrTarget.x = -20; idleVel.vx = Math.abs(idleVel.vx); }
+    if (ptrTarget.y > 14) { ptrTarget.y = 14; idleVel.vy = -Math.abs(idleVel.vy); }
+    if (ptrTarget.y < -14) { ptrTarget.y = -14; idleVel.vy = Math.abs(idleVel.vy); }
+  }
+
+  const blendA = 1 - Math.exp(-(isIdle ? 2.4 : 7.5) * dt);
+  curPos.ax += (ptrTarget.x - curPos.ax) * blendA;
+  curPos.ay += (ptrTarget.y - curPos.ay) * blendA;
+
+  const targetBx = -curPos.ax * 0.65 + Math.sin(idlePhase * 0.42) * 11;
+  const targetBy = -curPos.ay * 0.55 + Math.cos(idlePhase * 0.36) * 8;
+  const blendB = 1 - Math.exp(-3.2 * dt);
+  curPos.bx += (targetBx - curPos.bx) * blendB;
+  curPos.by += (targetBy - curPos.by) * blendB;
+
+  const targetCx = curPos.ax * 0.42 + Math.cos(idlePhase * 0.31) * 13;
+  const targetCy = -curPos.ay * 0.48 + Math.sin(idlePhase * 0.38) * 9;
+  const blendC = 1 - Math.exp(-2.4 * dt);
+  curPos.cx += (targetCx - curPos.cx) * blendC;
+  curPos.cy += (targetCy - curPos.cy) * blendC;
+
+  el.style.setProperty('--blob-ax', `${curPos.ax.toFixed(2)}%`);
+  el.style.setProperty('--blob-ay', `${curPos.ay.toFixed(2)}%`);
+  el.style.setProperty('--blob-bx', `${curPos.bx.toFixed(2)}%`);
+  el.style.setProperty('--blob-by', `${curPos.by.toFixed(2)}%`);
+  el.style.setProperty('--blob-cx', `${curPos.cx.toFixed(2)}%`);
+  el.style.setProperty('--blob-cy', `${curPos.cy.toFixed(2)}%`);
+
+  ambRafId = requestAnimationFrame(tickAmbient);
+}
 
 const userInitials = computed(() => {
   if (authStore.isSuperAdmin) return 'SA';
@@ -420,56 +366,58 @@ const adaptiveGreeting = computed(() => {
   // 1. Superadmin Suite Oversight
   if (isSuperAdmin) {
     const adminPhrases = firstName ? [
-      `Welcome to command, ${firstName}.`,
-      `All brand houses accounted for, ${firstName}.`,
-      `From blueprint to live showcase, ${firstName}.`,
-      `Studio oversight active, ${firstName}.`
+      pick('Welcome back, {name}.', 'Selamat datang kembali, {name}.', { name: firstName }),
+      pick('All brands are in good hands, {name}.', 'Semua brand aman terkendali, {name}.', { name: firstName }),
+      pick('Ready to oversee today’s events, {name}.', 'Siap mantau event hari ini, {name}.', { name: firstName }),
+      pick('Studio overview is ready, {name}.', 'Ringkasan Studio siap dicek, {name}.', { name: firstName })
     ] : [
-      'All brand houses accounted for.',
-      'From blueprint to live showcase.',
-      'Studio oversight active.',
-      'Command center ready.'
+      pick('All brands are in good hands.', 'Semua brand aman terkendali.'),
+      pick('Ready to oversee today’s events.', 'Siap mantau event hari ini.'),
+      pick('Studio overview is ready.', 'Ringkasan Studio siap dicek.'),
+      pick('Everything’s set for today.', 'Semuanya sudah siap buat hari ini.')
     ];
     return adminPhrases[seed % adminPhrases.length];
   }
 
   // 2. Active Draft awaiting continuation
   if (draftProject && seed === 3) {
-    return `Pick up the thread on "${draftProject.title}".`;
+    return pick('Pick up where you left off on “{title}”.', 'Lanjutin draf “{title}” yuk.', { title: draftProject.title });
   }
 
   // 3. Live Campaigns in the wild
   if (liveCount > 0 && seed === 2) {
     if (activeBrand) {
-      return `${activeBrand} is live in the wild.`;
+      return pick('{brand} is live right now.', '{brand} lagi tayang sekarang.', { brand: activeBrand });
     }
-    return `${liveCount} ${liveCount === 1 ? 'drop' : 'drops'} live in the wild.`;
+    return liveCount === 1
+      ? pick('1 event is live right now.', '1 event lagi tayang sekarang.')
+      : pick('{count} events are live right now.', '{count} event lagi tayang sekarang.', { count: liveCount });
   }
 
   // 4. Day-of-Week Drop Window Rhythms
   if (isFriday && (hour >= 11 && hour <= 21)) {
     const fridayPhrases = [
-      'Friday drop window is open.',
-      'It’s release day.',
-      'The weekend crowd is waiting.'
+      pick('Friday launch window is open.', 'Waktunya siap-siap rilis Jumat ini.'),
+      pick('It’s launch day.', 'Hari rilis sudah tiba.'),
+      pick('The weekend crowd is waiting.', 'Pengunjung akhir pekan sudah nungguin.')
     ];
     return fridayPhrases[seed % fridayPhrases.length];
   }
 
   if (isWeekend) {
     const weekendPhrases = [
-      'Weekend showcase in motion.',
-      'Doors are open.',
-      'High footfall hours in the studio.'
+      pick('Weekend events are underway.', 'Event akhir pekan lagi jalan.'),
+      pick('Doors are open.', 'Pintu acara sudah dibuka.'),
+      pick('Busy weekend ahead in the Studio.', 'Akhir pekan yang rame di Studio.')
     ];
     return weekendPhrases[seed % weekendPhrases.length];
   }
 
   if (isMonday && hour < 14) {
     const mondayPhrases = [
-      'New week, blank canvas.',
-      'Monday briefing on the runway.',
-      'Fresh roadmap ahead.'
+      pick('New week, fresh start.', 'Minggu baru, semangat baru.'),
+      pick('Ready for the week ahead.', 'Siap jalanin rencana minggu ini.'),
+      pick('Let’s set up this week’s events.', 'Yuk siapin event buat minggu ini.')
     ];
     return mondayPhrases[seed % mondayPhrases.length];
   }
@@ -478,15 +426,15 @@ const adaptiveGreeting = computed(() => {
   // Morning: 05:00 - 11:59
   if (hour >= 5 && hour < 12) {
     const morningPhrases = firstName ? [
-      `Good morning, ${firstName}.`,
-      'First light in the studio.',
-      'Quiet morning, sharp ideas.',
-      'The runway is clear.'
+      pick('Good morning, {name}.', 'Selamat pagi, {name}.', { name: firstName }),
+      pick('Fresh morning in the Studio.', 'Pagi yang segar di Studio.'),
+      pick('Quiet morning, great time to plan.', 'Pagi yang tenang, pas buat nyusun rencana.'),
+      pick('Everything’s clear to start the day.', 'Semuanya siap buat mulai hari ini.')
     ] : [
-      'First light in the studio.',
-      'The runway is clear.',
-      'Quiet morning, sharp ideas.',
-      'Coffee poured, studio open.'
+      pick('Good morning.', 'Selamat pagi.'),
+      pick('Fresh morning in the Studio.', 'Pagi yang segar di Studio.'),
+      pick('Quiet morning, great time to plan.', 'Pagi yang tenang, pas buat nyusun rencana.'),
+      pick('Coffee’s ready, Studio’s open.', 'Kopi siap, Studio sudah buka.')
     ];
     return morningPhrases[seed % morningPhrases.length];
   }
@@ -494,15 +442,15 @@ const adaptiveGreeting = computed(() => {
   // Afternoon: 12:00 - 17:59
   if (hour >= 12 && hour < 18) {
     const afternoonPhrases = firstName ? [
-      `Good afternoon, ${firstName}.`,
-      'Crafting culture in real time.',
-      'Peak studio hours.',
-      'From raw concept to the showroom floor.'
+      pick('Good afternoon, {name}.', 'Selamat siang, {name}.', { name: firstName }),
+      pick('Building something great today?', 'Lagi bikin acara seru apa hari ini?'),
+      pick('Midday momentum in the Studio.', 'Lagi produktif banget di Studio nih.'),
+      pick('From idea to live event.', 'Dari ide sampai acaranya tayang.')
     ] : [
-      'Build your next brand activation.',
-      'Peak studio hours.',
-      'Crafting culture in real time.',
-      'From raw concept to the showroom floor.'
+      pick('Build your next brand event.', 'Yuk bikin event brand kamu berikutnya.'),
+      pick('Midday momentum in the Studio.', 'Lagi produktif banget di Studio nih.'),
+      pick('Building something great today?', 'Lagi bikin acara seru apa hari ini?'),
+      pick('From idea to live event.', 'Dari ide sampai acaranya tayang.')
     ];
     return afternoonPhrases[seed % afternoonPhrases.length];
   }
@@ -510,32 +458,71 @@ const adaptiveGreeting = computed(() => {
   // Evening: 18:00 - 22:59
   if (hour >= 18 && hour < 23) {
     const eveningPhrases = firstName ? [
-      `Good evening, ${firstName}.`,
-      'Golden hour in the studio.',
-      'Doors open soon.',
-      'Nightfall on the runway.'
+      pick('Good evening, {name}.', 'Selamat malam, {name}.', { name: firstName }),
+      pick('Evening hours in the Studio.', 'Suasana malam di Studio.'),
+      pick('Doors open soon.', 'Sebentar lagi acara mulai.'),
+      pick('Wrapping up or prepping for tomorrow?', 'Lagi beresin kerjaan atau nyiapin buat besok?')
     ] : [
-      'Golden hour in the studio.',
-      'Nightfall on the runway.',
-      'Doors open soon.',
-      'The evening edit is in session.'
+      pick('Evening hours in the Studio.', 'Suasana malam di Studio.'),
+      pick('Doors open soon.', 'Sebentar lagi acara mulai.'),
+      pick('Good evening.', 'Selamat malam.'),
+      pick('Wrapping up the day in the Studio.', 'Ngerapihin kerjaan hari ini di Studio.')
     ];
     return eveningPhrases[seed % eveningPhrases.length];
   }
 
   // Late Night: 23:00 - 04:59
   const nightPhrases = firstName ? [
-    `Midnight in the studio, ${firstName}.`,
-    'The studio is alive.',
-    'After-hours curation.',
-    'Burning the midnight oil.'
+    pick('Late night in the Studio, {name}.', 'Masih lembur di Studio nih, {name}.', { name: firstName }),
+    pick('The Studio’s still open.', 'Studio masih nemenin kamu.'),
+    pick('Quiet late-night session.', 'Sesi tenang tengah malam.'),
+    pick('Putting the final touches together.', 'Lagi sentuhan akhir buat rilis berikutnya.')
   ] : [
-    'Midnight in the studio.',
-    'The studio is alive.',
-    'After-hours curation.',
-    'Burning the midnight oil on the next release.'
+    pick('Late night in the Studio.', 'Tengah malam di Studio.'),
+    pick('The Studio’s still open.', 'Studio masih nemenin kamu.'),
+    pick('Quiet late-night session.', 'Sesi tenang tengah malam.'),
+    pick('Putting the final touches together.', 'Lagi sentuhan akhir buat rilis berikutnya.')
   ];
   return nightPhrases[seed % nightPhrases.length];
+});
+
+// Calm contextual subline paired beneath the dynamic greeting (707 AI APP 2-line rhythm)
+const adaptiveSubline = computed(() => {
+  void isId.value;
+  if (!authStore.isAuthenticated) {
+    return pick(
+      'Sign in to create brand events, registration forms, and QR passes.',
+      'Masuk buat bikin event brand, form pendaftaran, dan tiket QR.'
+    );
+  }
+  const activeBrand = brandStore.activeBrand?.name
+    || (authStore.currentUser?.assignedBrands?.[0] && authStore.currentUser.assignedBrands[0] !== 'all'
+      ? authStore.currentUser.assignedBrands[0]
+      : '');
+  const list = editorStore.userProjects;
+  const liveCount = list.filter(p => p.status === 'published' || p.status === 'approved' || Number(p.live_version || 0) > 0).length;
+  const draftCount = list.filter(p => !p.status || p.status === 'draft').length;
+
+  if (list.length > 0) {
+    const parts: string[] = [];
+    if (liveCount > 0) parts.push(pick('{n} live', '{n} tayang', { n: liveCount }));
+    if (draftCount > 0) {
+      parts.push(draftCount === 1
+        ? pick('1 draft', '1 draf')
+        : pick('{n} drafts', '{n} draf', { n: draftCount }));
+    }
+    const summary = parts.length
+      ? parts.join(' · ')
+      : (list.length === 1
+        ? pick('1 project', '1 proyek')
+        : pick('{n} projects', '{n} proyek', { n: list.length }));
+    return activeBrand
+      ? `${activeBrand} · ${summary}`
+      : pick('Your Studio workspace · {summary}', 'Workspace Studio kamu · {summary}', { summary });
+  }
+  return activeBrand
+    ? pick('{brand} workspace · Pick where you’d like to start below.', 'Workspace {brand} · Pilih menu di bawah buat mulai.', { brand: activeBrand })
+    : pick('Pick where you’d like to start below.', 'Pilih menu Studio di bawah buat mulai.');
 });
 
 function handleOpenWhatsNew() {
@@ -543,16 +530,13 @@ function handleOpenWhatsNew() {
   showWhatsNewModal.value = true;
 }
 
-function handleContactDispatched(payload: { category: string; message: string }) {
-  triggerToast(`Inquiry dispatched to 707 Design Desk.`);
+function handleContactDispatched(_payload: { category: string; message: string }) {
+  triggerToast(pick('Message sent to the 707 team.', 'Pesan kamu sudah terkirim ke tim 707.'));
 }
 
 function handleOpenSettings() {
-  if (authStore.isSuperAdmin) {
-    router.push('/dev');
-  } else {
-    router.push('/dev');
-  }
+  showUserProfileModal.value = false;
+  router.push('/dev');
 }
 
 function triggerToast(msg: string) {
@@ -564,28 +548,122 @@ function triggerToast(msg: string) {
   }, 3500);
 }
 
+function parsePersonalizeStep(val: unknown): number | null {
+  if (val === undefined || val === null || val === '') return null;
+  const s = String(val);
+  if (s === '2') return 2;
+  if (s === '3') return 3;
+  return 1;
+}
+
+function evaluateFirstTimeSetup() {
+  const forcedStep = parsePersonalizeStep(route.query.personalize);
+  if (forcedStep !== null) {
+    setupInitialStep.value = forcedStep;
+    showWhatsNewModal.value = false;
+    showFirstTimeSetup.value = true;
+    return;
+  }
+
+  if (
+    showLaunchIntro.value ||
+    showWhatsNewModal.value ||
+    route.query.whatsnew === '1' ||
+    route.query.projects === '1' ||
+    route.query.signin === '1' ||
+    route.query.intro === '1'
+  ) {
+    return;
+  }
+
+  if (!authStore.isAuthenticated) return;
+
+  try {
+    const hasSeenSetup = localStorage.getItem(STUDIO_SETUP_SEEN_KEY) === '1';
+    if (!hasSeenSetup) {
+      setupInitialStep.value = 1;
+      showWhatsNewModal.value = false;
+      showFirstTimeSetup.value = true;
+    }
+  } catch {
+    // ignore storage failures
+  }
+}
+
+function handleFirstTimeSetupComplete() {
+  showFirstTimeSetup.value = false;
+  if (route.query.personalize !== undefined) {
+    router.replace({ query: { ...route.query, personalize: undefined } });
+  }
+  triggerToast(pick('You’re all set — workspace is ready.', 'Sudah beres — workspace kamu siap dipakai.'));
+}
+
+function handleLaunchIntroDone() {
+  showLaunchIntro.value = false;
+  try {
+    localStorage.setItem(STUDIO_2_0_LAUNCH_SEEN_KEY, '1');
+    localStorage.setItem(STUDIO_SETUP_SEEN_KEY, '1');
+  } catch {
+    // ignore storage failures
+  }
+  if (route.query.intro === '1') {
+    router.replace({ query: { ...route.query, intro: undefined } });
+  }
+  // Cut straight from "Let's get you inside." onto the Landing Page with the 2.0 modal open
+  showWhatsNewModal.value = true;
+}
+
 onMounted(() => {
   editorStore.loadProjects();
   if (route.query.signin === '1') {
     router.replace({ path: '/login', query: route.query.redirect ? { redirect: route.query.redirect } : {} });
+    return;
   }
 
-  // First-time visit: automatically show Design Studio 1.5 What's New modal
+  let hasSeenLaunch20 = false;
   try {
-    const hasSeenWhatsNew = localStorage.getItem('707_seen_whats_new_1_5');
-    if (!hasSeenWhatsNew || route.query.whatsnew === '1') {
-      showWhatsNewModal.value = true;
-      if (route.query.whatsnew === '1') {
-        router.replace({ query: { ...route.query, whatsnew: undefined } });
-      }
-    }
+    hasSeenLaunch20 = localStorage.getItem(STUDIO_2_0_LAUNCH_SEEN_KEY) === '1';
   } catch {
-    showWhatsNewModal.value = true;
+    hasSeenLaunch20 = true;
+  }
+
+  const forceReplayIntro = route.query.intro === '1';
+  const hasExplicitActionQuery =
+    route.query.whatsnew === '1' ||
+    route.query.projects === '1' ||
+    route.query.personalize !== undefined;
+
+  if (forceReplayIntro || (!hasSeenLaunch20 && !hasExplicitActionQuery)) {
+    showLaunchIntro.value = true;
+  } else {
+    if (route.query.whatsnew === '1') {
+      showWhatsNewModal.value = true;
+      router.replace({ query: { ...route.query, whatsnew: undefined } });
+    }
+    evaluateFirstTimeSetup();
+  }
+
+  // Start living ambient mist engine unless reduced motion is preferred
+  const prefersReduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if (!prefersReduced) {
+    ambRafId = requestAnimationFrame(tickAmbient);
   }
 });
 
-// A session can expire while this page is already open; the query then
-// changes without a remount.
+onUnmounted(() => {
+  cancelAnimationFrame(ambRafId);
+  if (toastTimer) clearTimeout(toastTimer);
+});
+
+watch(() => route.query.personalize, () => {
+  evaluateFirstTimeSetup();
+});
+
+watch(() => authStore.isAuthenticated, (authed) => {
+  if (authed) evaluateFirstTimeSetup();
+});
+
+// A session can expire while this page is already open; the query then changes without a remount.
 watch(() => route.query.signin, (v) => {
   if (v === '1') {
     router.replace({ path: '/login', query: route.query.redirect ? { redirect: route.query.redirect } : {} });
@@ -608,18 +686,6 @@ watch(() => route.query.projects, (v) => {
   }
 });
 
-async function handleSignedIn(brandName: string) {
-  triggerToast(`Welcome! Signed in as ${brandName}.`);
-  await editorStore.loadProjects();
-  // Back to where the expired session left off (e.g. the open project).
-  const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '';
-  if (redirect.startsWith('/') && !redirect.startsWith('//')) {
-    router.push(redirect);
-  } else if (route.query.signin) {
-    router.replace({ query: {} });
-  }
-}
-
 function handleAnalytics() {
   showUserProfileModal.value = false;
   router.push('/hub');
@@ -629,7 +695,7 @@ function handleSignOut() {
   showUserProfileModal.value = false;
   authStore.signOut();
   brandStore.setActiveBrand(null);
-  triggerToast('Signed out of 707 Design Studio.');
+  triggerToast(pick('Signed out of 707 Design Studio.', 'Kamu sudah keluar dari 707 Design Studio.'));
 }
 
 function requireAuth(action: () => void) {
@@ -644,182 +710,295 @@ function handleLogoError() {
   logoFailed.value = true;
 }
 
-function handleCreateNewProject() {
-  requireAuth(() => {
-    showSetupModal.value = true;
-  });
-}
-
-function handleCreateNewTemplate() {
-  requireAuth(() => {
-    router.push('/superadmin?tab=templates&action=new-template');
-  });
-}
-
-function handleBrowseTemplates() {
-  requireAuth(() => {
-    if (authStore.isSuperAdmin) {
-      router.push('/superadmin?tab=templates');
-      return;
-    }
-    // Navigate to editor with standard multi-block template
-    editorStore.createNewProject('Featured Brand Activation', 'featured-brand-activation', [
-      {
-        id: 'hero_template_1',
-        type: 'HeroDrop',
-        props: {
-          ratio: '4:5',
-          title: '707 EXCLUSIVE DROP',
-          headline: 'SUMMER RUN 2026',
-          subtitle: 'LIMITED ALLOCATION'
-        }
-      },
-      {
-        id: 'text_template_1',
-        type: 'TextBanner',
-        props: {
-          text: 'SECURE YOUR EXCLUSIVE PAIR',
-          placeholder: 'WRITE YOUR TEXT HERE',
-          typographyStyle: 'headline-1'
-        }
-      },
-      {
-        id: 'raffle_template_1',
-        type: 'RaffleForm',
-        props: {
-          heading: 'ENTER RAFFLE DETAILS'
-        }
-      }
-    ]);
-    editorStore.triggerProjectLoading(3000);
-    router.push('/editor');
-  });
-}
-
-function handleCreateEventRegistration() {
-  requireAuth(() => {
-    // Start with Event RSVP form template
-    editorStore.createNewProject('VIP Event RSVP Registration', 'vip-event-rsvp', [
-      {
-        id: 'hero_event_1',
-        type: 'HeroDrop',
-        props: {
-          ratio: '16:9',
-          title: '707 VIP GALA',
-          headline: 'ACTIVATION LAUNCH',
-          subtitle: 'INVITATION ONLY'
-        }
-      },
-      {
-        id: 'text_event_1',
-        type: 'TextBanner',
-        props: {
-          text: 'RESERVE YOUR SEAT',
-          placeholder: 'WRITE YOUR TEXT HERE',
-          typographyStyle: 'headline-1'
-        }
-      },
-      {
-        id: 'raffle_event_1',
-        type: 'RaffleForm',
-        props: {
-          heading: 'GUEST REGISTRATION'
-        }
-      },
-      {
-        id: 'loc_event_1',
-        type: 'LocationCard',
-        props: {
-          venueName: '707 Space Jakarta',
-          address: 'Jl. Kemang Raya No. 707, Jakarta Selatan'
-        }
-      }
-    ]);
-    editorStore.triggerProjectLoading(3000);
-    router.push('/editor');
-  });
-}
-
-function handleCreateTicketing() {
-  requireAuth(() => {
-    // Start with e-Pass QR Ticketing template
-    editorStore.createNewProject('e-Pass QR Access Pass', 'epass-qr-ticketing', [
-      {
-        id: 'hero_ticket_1',
-        type: 'HeroDrop',
-        props: {
-          ratio: '3:4',
-          title: 'ACCESS PASS',
-          headline: 'GATE 01 ENTRY',
-          subtitle: 'SCAN AT VENUE'
-        }
-      },
-      {
-        id: 'ticket_action_1',
-        type: 'PassCTA',
-        props: {
-          ctaLabel: 'CLAIM DIGITAL PASS',
-          quotaRemaining: 150
-        }
-      },
-      {
-        id: 'rules_ticket_1',
-        type: 'RulesAccordion',
-        props: {
-          title: 'ENTRY CONDITIONS',
-          items: [
-            { title: 'VALID ID REQUIRED', content: 'Present matching government-issued identification at gate.' },
-            { title: 'NON-TRANSFERABLE', content: 'Pass is strictly tied to verified RSVP account.' }
-          ]
-        }
-      }
-    ]);
-    editorStore.triggerProjectLoading(3000);
-    router.push('/editor');
-  });
-}
-
 function handleViewAllProjects() {
+  showUserProfileModal.value = false;
   requireAuth(() => {
     showAllProjectsModal.value = true;
   });
 }
 
-function openProject(projectId: string) {
+function handleCardSelect(cardId: StudioCardId) {
   requireAuth(() => {
-    editorStore.openProjectById(projectId);
-    editorStore.triggerProjectLoading(3000);
-    router.push('/editor');
+    switch (cardId) {
+      case 'new-project':
+        showSetupModal.value = true;
+        break;
+      case 'all-projects':
+        showAllProjectsModal.value = true;
+        break;
+      case 'campaign-hub':
+        router.push('/hub');
+        break;
+      case 'door-scanner':
+        router.push('/hub/scanner');
+        break;
+    }
   });
 }
 </script>
 
 <style scoped>
-/* Hidden container in default state for icon category menu (ultra-clean, minimal aesthetic) */
-.category-menu-btn {
-  background-color: transparent !important;
-  border: 0.5px solid transparent !important;
-  box-shadow: none !important;
+/* =========================================================================
+   707 AI APP LIVING AMBIENT MIST + OBSIDIAN SCRIM + ANTI-BANDING FILM GRAIN
+   Strictly class-scoped (.is-light / .is-dark) — zero :global() selectors
+   ========================================================================= */
+.landing-root.is-light {
+  background-color: #f2f2f2;
 }
 
-.category-menu-btn:hover:not(.category-menu-btn-disabled) {
-  background-color: rgba(236, 236, 236, 0.85) !important;
-  border-color: rgba(0, 0, 0, 0.1) !important;
-  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.04) !important;
+.landing-root.is-dark {
+  background-color: #000000;
+  background-image: linear-gradient(180deg, #171717 0%, #000000 100%);
+  background-image: linear-gradient(180deg in oklab, #171717 0%, #000000 100%);
 }
 
-.category-menu-btn:active:not(.category-menu-btn-disabled) {
-  background-color: #e0e0e0 !important;
+.landing-glass-ambient {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  filter: blur(96px);
+  -webkit-filter: blur(96px);
+  transition: opacity 0.35s ease;
 }
 
-.category-menu-btn-disabled {
-  background-color: transparent !important;
-  border: 0.5px solid transparent !important;
-  box-shadow: none !important;
+@media (max-width: 768px) {
+  .landing-glass-ambient {
+    filter: blur(72px);
+    -webkit-filter: blur(72px);
+  }
 }
 
-.category-menu-btn-disabled:hover {
-  background-color: rgba(236, 236, 236, 0.5) !important;
-  border-color: rgba(0, 0, 0, 0.06) !important;
+.landing-root.is-dark .landing-glass-ambient {
+  filter: blur(88px);
+  -webkit-filter: blur(88px);
+}
+
+/* Semi-transparent dark veil above blurred blobs to compress into deep obsidian */
+.landing-ambient-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.landing-root.is-dark .landing-ambient-scrim {
+  opacity: 1;
+  background: radial-gradient(
+    ellipse 78% 66% at 50% 52%,
+    rgba(0, 0, 0, 0.06) 0%,
+    rgba(2, 4, 10, 0.48) 52%,
+    rgba(0, 0, 0, 0.92) 84%,
+    #000000 100%
+  );
+}
+
+/* Anti-banding film grain / LSB dither — sits OUTSIDE .landing-glass-ambient */
+.landing-grain {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  background-size: 200px 200px;
+  mix-blend-mode: soft-light;
+  opacity: 0.55;
+  transition: opacity 0.35s ease;
+}
+
+.landing-root.is-dark .landing-grain {
+  mix-blend-mode: normal;
+  opacity: 0.055;
+}
+
+/* Full-bleed cursor-tracking & idle-gliding frames */
+.ambient-track {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.ambient-track-primary {
+  transform: translate3d(var(--blob-ax, 0%), var(--blob-ay, 0%), 0);
+}
+
+.ambient-track-secondary {
+  transform: translate3d(var(--blob-bx, 0%), var(--blob-by, 0%), 0);
+}
+
+.ambient-track-cross {
+  transform: translate3d(var(--blob-cx, 0%), var(--blob-cy, 0%), 0);
+}
+
+.ambient-blob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  pointer-events: none;
+  will-change: transform, border-radius;
+}
+
+@keyframes ambientMorphA {
+  0%, 100% {
+    border-radius: 38% 62% 71% 29% / 52% 34% 66% 48%;
+    transform: translate3d(-50%, -50%, 0) rotate(-14deg) scale(1, 0.92);
+  }
+  33% {
+    border-radius: 64% 36% 44% 56% / 38% 68% 32% 62%;
+    transform: translate3d(-50%, -50%, 0) rotate(9deg) scale(1.06, 0.88);
+  }
+  66% {
+    border-radius: 47% 53% 33% 67% / 64% 41% 59% 36%;
+    transform: translate3d(-50%, -50%, 0) rotate(24deg) scale(0.95, 1.04);
+  }
+}
+
+@keyframes ambientMorphB {
+  0%, 100% {
+    border-radius: 66% 34% 41% 59% / 44% 58% 42% 56%;
+    transform: translate3d(-50%, -50%, 0) rotate(18deg) scale(1.04, 0.9);
+  }
+  50% {
+    border-radius: 33% 67% 58% 42% / 61% 39% 61% 39%;
+    transform: translate3d(-50%, -50%, 0) rotate(-11deg) scale(0.92, 1.06);
+  }
+}
+
+@keyframes ambientMorphC {
+  0%, 100% {
+    border-radius: 54% 46% 68% 32% / 37% 63% 37% 63%;
+    transform: translate3d(-50%, -50%, 0) rotate(-26deg) scale(1.02, 0.94);
+  }
+  50% {
+    border-radius: 41% 59% 35% 65% / 58% 42% 64% 36%;
+    transform: translate3d(-50%, -50%, 0) rotate(12deg) scale(0.94, 1.05);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient-blob {
+    animation: none !important;
+  }
+}
+
+/* Monochrome Center-Stage Silver-Grey Mist (Light Mode) */
+.ambient-blob-a {
+  width: 72%;
+  height: 54%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(115, 115, 121, 0.37) 0%,
+    rgba(158, 158, 164, 0.24) 44%,
+    transparent 78%
+  );
+  background: radial-gradient(
+    ellipse at center in oklab,
+    oklch(54.0% 0.004 264 / 0.37) 0%,
+    oklch(69.5% 0.004 264 / 0.24) 44%,
+    transparent 78%
+  );
+  animation: ambientMorphA 8s ease-in-out infinite;
+}
+
+.ambient-blob-b {
+  width: 78%;
+  height: 56%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(128, 128, 134, 0.32) 0%,
+    rgba(171, 171, 177, 0.20) 48%,
+    transparent 82%
+  );
+  background: radial-gradient(
+    ellipse at center in oklab,
+    oklch(59.0% 0.004 264 / 0.32) 0%,
+    oklch(74.0% 0.004 264 / 0.20) 48%,
+    transparent 82%
+  );
+  animation: ambientMorphB 9.33s ease-in-out infinite;
+}
+
+.ambient-blob-c {
+  width: 68%;
+  height: 52%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(212, 212, 216, 0.37) 0%,
+    rgba(220, 220, 224, 0.19) 52%,
+    transparent 82%
+  );
+  background: radial-gradient(
+    ellipse at center in oklab,
+    oklch(86.8% 0.003 264 / 0.37) 0%,
+    oklch(89.2% 0.003 264 / 0.19) 52%,
+    transparent 82%
+  );
+  animation: ambientMorphC 10.67s ease-in-out infinite;
+}
+
+.ambient-blob-veil {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 64% 48% at 50% 55%,
+    rgba(122, 122, 128, 0.33) 0%,
+    rgba(166, 166, 172, 0.23) 46%,
+    transparent 78%
+  );
+  background: radial-gradient(
+    ellipse 64% 48% at 50% 55% in oklab,
+    oklch(56.8% 0.004 264 / 0.33) 0%,
+    oklch(72.2% 0.004 264 / 0.23) 46%,
+    transparent 78%
+  );
+}
+
+/* Dark Mode Single Center-Anchored Architectural Blue Ambience */
+.landing-root.is-dark .ambient-blob-a {
+  width: 72%;
+  height: 54%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(37, 99, 235, 0.56) 0%,
+    rgba(29, 78, 216, 0.32) 34%,
+    rgba(10, 38, 92, 0.12) 60%,
+    transparent 84%
+  );
+}
+
+.landing-root.is-dark .ambient-blob-b {
+  width: 58%;
+  height: 44%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(96, 165, 250, 0.42) 0%,
+    rgba(59, 130, 246, 0.24) 38%,
+    rgba(15, 42, 102, 0.08) 64%,
+    transparent 84%
+  );
+}
+
+.landing-root.is-dark .ambient-blob-c {
+  width: 50%;
+  height: 38%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(59, 130, 246, 0.34) 0%,
+    rgba(29, 78, 216, 0.18) 42%,
+    transparent 78%
+  );
+}
+
+.landing-root.is-dark .ambient-blob-veil {
+  background: radial-gradient(
+    ellipse 64% 48% at 50% 52%,
+    rgba(16, 48, 118, 0.38) 0%,
+    rgba(6, 24, 62, 0.16) 46%,
+    transparent 80%
+  );
 }
 </style>

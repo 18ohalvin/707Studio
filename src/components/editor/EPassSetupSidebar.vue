@@ -5,64 +5,48 @@
     ref="sidebarRef"
     @click.stop
     @wheel.stop
-    class="max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:translate-y-0 max-sm:w-full max-sm:max-w-none max-sm:min-h-0 max-sm:max-h-[82vh] max-sm:rounded-b-none max-sm:rounded-t-[20px] max-sm:border-x-0 max-sm:border-b-0 max-sm:shadow-[0_-16px_40px_rgba(0,0,0,0.18)] sm:absolute sm:right-[24px] sm:top-1/2 sm:-translate-y-1/2 sm:w-[464px] sm:min-h-[460px] h-auto max-h-[calc(100vh-140px)] backdrop-blur-2xl bg-[rgba(255,255,255,0.95)] border border-black/8 content-stretch flex flex-col items-start overflow-y-auto pb-[24px] sm:rounded-[12px] shadow-[0px_20px_50px_0px_rgba(0,0,0,0.12),0_1px_3px_rgba(0,0,0,0.05)] z-40 select-none transition-all sm:animate-apple-slide-right-center max-sm:animate-apple-slide-up no-scrollbar"
+    class="editor-sidedrawer editor-sidedrawer-right editor-inspector-rail max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:w-full max-sm:max-h-[82vh] max-sm:rounded-b-none max-sm:rounded-t-[24px] max-sm:shadow-[0_-16px_40px_rgba(0,0,0,0.22)] max-sm:z-[55] max-sm:animate-apple-slide-up flex flex-col overflow-hidden select-none"
     data-node-id="222:4188"
     data-name="Guest E-Pass Setup Sidebar"
   >
     <!-- Mobile Sheet Drag Handle Pill -->
-    <div class="sm:hidden w-10 h-1 bg-black/20 rounded-full mx-auto my-2.5 shrink-0 self-center" />
-    <!-- Header -->
-    <div class="content-stretch flex flex-col items-start p-[24px] pb-[16px] shrink-0 w-full border-b border-[#f0f0f0]">
-      <div class="content-stretch flex items-center justify-between shrink-0 w-full">
-        <div class="flex items-center gap-2">
-          <component :is="isLiveQueueMode ? Users : Ticket" class="size-4 text-black" />
-          <p class="font-707 font-medium text-[16px] leading-[22px] text-black whitespace-nowrap">
-            {{ isLiveQueueMode ? 'Queue Pass' : 'E-Pass' }}
-          </p>
-        </div>
-        <button 
-          @click="$emit('close')"
-          class="apple-glass-icon-btn size-7 flex items-center justify-center rounded-full cursor-pointer hover:bg-neutral-200/60 transition-colors"
-          title="Close"
-        >
-          <img :src="FIGMA_ASSETS.closeIcon" class="w-3.5 h-3.5" alt="Close" />
-        </button>
+    <div class="sm:hidden w-10 h-1 bg-black/20 rounded-full mx-auto mt-2.5 mb-1 shrink-0 self-center" />
+
+    <!-- Compact Pixelmator Single-Row Header -->
+    <div class="flex items-center justify-between gap-2 px-[16px] pt-[14px] pb-[11px] shrink-0 w-full border-b-[0.5px] border-[#f0f0f0]">
+      <div class="flex items-center gap-2 min-w-0">
+        <component :is="isLiveQueueMode ? Users : Ticket" class="size-[14.5px] text-black shrink-0 opacity-75" />
+        <p class="font-sans font-medium text-[14px] leading-[18px] tracking-[-0.012em] text-black whitespace-nowrap">
+          {{ isLiveQueueMode ? pick('Queue Pass', 'Nomor Antrean') : pick('QR Pass', 'Tiket QR') }}
+        </p>
       </div>
+      <button
+        type="button"
+        @click="$emit('close')"
+        class="editor-drawer-close apple-press"
+        :title="pick('Close', 'Tutup')"
+        :aria-label="pick('Close', 'Tutup')"
+      >
+        <X class="w-[13.5px] h-[13.5px] stroke-[2]" />
+      </button>
     </div>
 
-    <!-- Segmented 3-Tab Control Bar (Sticky) -->
-    <div class="px-[20px] pt-[12px] pb-[12px] w-full border-b border-[#f0f0f0] bg-white/70 backdrop-blur-md shrink-0 sticky top-0 z-20">
-      <div class="flex items-center p-1 bg-[#ececec]/60 rounded-[10px] w-full gap-1 border-[0.5px] border-black/10">
-        <button
-          v-for="t in tabs"
-          :key="t.id"
-          type="button"
-          @click="activeTab = t.id"
-          :class="activeTab === t.id 
-            ? 'bg-white text-black shadow-xs font-medium' 
-            : 'text-neutral-500 hover:text-black font-normal'"
-          class="flex-1 h-[30px] rounded-[7px] text-[12px] font-707 flex items-center justify-center gap-1.5 transition-all cursor-pointer select-none"
-        >
-          <component :is="t.icon" class="size-3.5" />
-          <span>{{ t.label }}</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- TAB 1: PASS DETAILS -->
-    <div v-show="activeTab === 'details'" class="w-full flex flex-col">
+    <!-- Single Scrollable Apple Disclosure Body (Zero Tabs) -->
+    <div class="flex-1 overflow-y-auto w-full pb-[24px] no-scrollbar flex flex-col">
+      <!-- 1. Pass Details (Open by default) -->
+      <InspectorSection :title="pick('Pass Details', 'Detail Tiket')" :default-open="true">
       <!-- PDF ticket design (Ticket page) -->
       <div class="content-stretch flex flex-col gap-[12px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
         <div class="flex items-center gap-1.5">
-          <p class="font-707 font-medium text-[13px] leading-[18px] text-black">PDF Ticket</p>
-          <InfoHint text="Customize the downloadable E-Pass PDF template linked to this page." />
+          <p class="font-707 font-medium text-[13px] leading-[18px] text-black">{{ pick('PDF Ticket', 'Tiket PDF') }}</p>
+          <InfoHint :text="pick('Customize the downloadable PDF ticket linked to this pass.', 'Atur tampilan tiket PDF yang bisa diunduh tamu dari halaman ini.')" />
         </div>
         <button
           type="button"
           @click="openTicketDesign"
           class="apple-glass-btn-dark w-full h-[38px] rounded-[8px] flex items-center justify-between px-3.5 font-707 font-medium text-[12px] cursor-pointer transition-all shadow-sm"
         >
-          <span>{{ editorStore.ticketPageIndex >= 0 ? 'Edit Ticket Page' : 'Create Ticket Page' }}</span>
+          <span>{{ editorStore.ticketPageIndex >= 0 ? pick('Edit PDF Ticket', 'Edit Tiket PDF') : pick('Create PDF Ticket', 'Buat Tiket PDF') }}</span>
           <ChevronRight class="w-3.5 h-3.5" />
         </button>
       </div>
@@ -72,14 +56,21 @@
         <!-- Headline (Responsive Multiline) -->
         <div class="flex flex-col gap-[6px] w-full">
           <p class="font-707 font-medium text-[12px] leading-[16px] text-neutral-700">
-            Headline
+            {{ pick('Heading', 'Judul') }}
           </p>
-          <div class="border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex min-h-[68px] p-[10px] rounded-[8px] w-full bg-white transition-colors">
+          <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex min-h-[68px] p-[10px] rounded-[8px] w-full bg-white transition-colors">
             <textarea 
               v-model="heading"
               rows="3"
-              :placeholder="passMode === 'queue' ? 'SUCCESS.\nYOU ARE IN QUEUE.' : 'SUCCESS.\nYOUR PASS HAS\nBEEN SENT.'"
-              class="w-full text-[12px] font-707 text-black focus:outline-none placeholder:text-neutral-400 uppercase tracking-tight resize-y leading-[18px]"
+              :placeholder="passMode === 'queue' ? pick('SUCCESS.\nYOU ARE IN QUEUE.', 'BERHASIL.\nKAMU MASUK ANTREAN.') : pick('SUCCESS.\nYOUR PASS HAS\nBEEN SENT.', 'BERHASIL.\nTIKET KAMU\nSUDAH DIKIRIM.')"
+              class="w-full pr-[30px] text-[12px] font-707 text-black focus:outline-none placeholder:text-neutral-400 uppercase tracking-tight resize-y leading-[18px]"
+            />
+            <AiRefineButton
+              :text="heading"
+              field-role="pass heading"
+              :widget-type="passMode === 'queue' ? 'LiveQueuePass' : 'GuestEPass'"
+              :multiline="true"
+              @apply="heading = $event"
             />
           </div>
         </div>
@@ -87,12 +78,12 @@
         <!-- Event Venue -->
         <div class="flex flex-col gap-[6px] w-full">
           <p class="font-707 font-medium text-[12px] leading-[16px] text-neutral-700">
-            Venue
+            {{ pick('Venue', 'Lokasi Acara') }}
           </p>
           <div class="border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
             <input 
               v-model="venue"
-              placeholder="e.g. PLAZA SENAYAN 4th FLOOR"
+              :placeholder="pick('e.g. PLAZA SENAYAN 4th FLOOR', 'mis. PLAZA SENAYAN LANTAI 4')"
               class="w-full text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 uppercase tracking-tight"
             />
           </div>
@@ -101,12 +92,12 @@
         <!-- Event Date / Access Valid For -->
         <div class="flex flex-col gap-[6px] w-full">
           <p class="font-707 font-medium text-[12px] leading-[16px] text-neutral-700">
-            Event Date
+            {{ pick('Event Date', 'Tanggal Acara') }}
           </p>
           <div class="border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
             <input 
               v-model="eventDate"
-              placeholder="e.g. 24 October 2026"
+              :placeholder="pick('e.g. 24 October 2026', 'mis. 24 Oktober 2026')"
               class="w-full text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 uppercase tracking-tight"
             />
           </div>
@@ -116,13 +107,13 @@
         <div class="flex flex-col gap-[6px] w-full pt-1 border-t border-[#f0f0f0]">
           <div class="flex items-center gap-1.5">
             <p class="font-707 font-medium text-[12px] leading-[16px] text-neutral-700">
-              Guest Type
+              {{ pick('Guest Type', 'Tipe Tamu') }}
             </p>
-            <InfoHint text="Label shown under the E-Pass tier badge (e.g. VIP, Regular)." />
+            <InfoHint :text="pick('Badge shown on the pass (like VIP or Public).', 'Label tier yang tampil di tiket (mis. VIP atau Umum).')" />
           </div>
           <div class="grid grid-cols-2 gap-1.5 w-full">
             <button
-              v-for="preset in GUEST_TYPE_PRESETS"
+              v-for="preset in guestTypePresets"
               :key="preset.value"
               type="button"
               @click="guestType = preset.value"
@@ -138,34 +129,34 @@
         <div class="bg-neutral-50 border border-neutral-200 p-3 rounded-[8px] w-full flex items-start gap-2">
           <div class="size-1.5 rounded-full bg-neutral-400 mt-1.5 shrink-0" />
           <p class="font-707 text-[11px] leading-[16px] text-neutral-600">
-            Guest name, email, and Access ID are auto-populated upon registration.
+            {{ pick('Guest name, email, and Access ID are filled in automatically when they register.', 'Nama tamu, email, dan Access ID otomatis terisi saat mereka mendaftar.') }}
           </p>
         </div>
       </div>
-    </div>
+      </InspectorSection>
 
-    <!-- TAB 2: DISPLAY & QR / QUEUE -->
-    <div v-show="activeTab === 'display'" class="w-full flex flex-col">
+      <!-- 2. Display & Brand / Queue -->
+      <InspectorSection :title="isLiveQueueMode ? pick('Queue & Logo', 'Antrean & Logo') : pick('Logo & QR', 'Logo & QR')" :summary="showBrandLogo ? pick('Logo on', 'Logo aktif') : ''">
       <!-- Section 0: Brand Logo (Switchable Active Toggle & Special Appearance Mode: Normal vs Black) -->
       <div class="content-stretch flex flex-col gap-[14px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
         <div class="flex items-center justify-between w-full">
           <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-            Brand Logo
+            {{ pick('Brand Logo', 'Logo Brand') }}
           </p>
 
-          <!-- Modern Elegant Apple Style Toggle Switch -->
+          <!-- Apple Liquid Glass Toggle Switch -->
           <button
             type="button"
             role="switch"
             :aria-checked="showBrandLogo"
             @click="toggleBrandLogo"
-            class="relative inline-flex h-[22px] w-[40px] shrink-0 cursor-pointer rounded-full p-[2px] transition-colors duration-200 ease-in-out focus:outline-none"
-            :class="showBrandLogo ? 'bg-black' : 'bg-[#e5e5ea]'"
-            title="Toggle Brand Logo"
+            class="apple-glass-switch h-[22px] w-[40px] focus:outline-none"
+            :class="{ 'is-on': showBrandLogo }"
+            :title="pick('Toggle brand logo', 'Aktifkan/matikan logo brand')"
           >
             <span
               aria-hidden="true"
-              class="pointer-events-none inline-block h-[18px] w-[18px] transform rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.2)] ring-0 transition duration-200 ease-in-out"
+              class="apple-glass-switch-thumb h-[17px] w-[17px]"
               :class="showBrandLogo ? 'translate-x-[18px]' : 'translate-x-0'"
             />
           </button>
@@ -186,26 +177,26 @@
               <div class="flex items-center gap-2.5 min-w-0">
                 <img 
                   :src="sizedUrl(projectBrandLogoUrl, 320)" 
-                  alt="Brand Logo" 
+                  :alt="pick('Brand Logo', 'Logo Brand')" 
                   class="max-h-[32px] h-[24px] w-auto object-contain transition-all"
                   :class="{ 'brightness-0': logoColorMode === 'black' }"
                   :style="{ filter: logoColorMode === 'black' ? 'brightness(0)' : 'none' }"
                 />
                 <span class="font-707 text-[11px] font-medium text-neutral-600 truncate">
-                  {{ logoColorMode === 'black' ? 'Black Mode' : 'Normal Mode' }}
+                  {{ logoColorMode === 'black' ? pick('All Black', 'Hitam Pekat') : pick('Original Colors', 'Warna Asli') }}
                 </span>
               </div>
-              <span class="font-707 text-[11px] text-moss-600 font-medium shrink-0">● Visible</span>
+              <span class="font-707 text-[11px] text-moss-600 font-medium shrink-0">{{ pick('● Shown', '● Tampil') }}</span>
             </div>
             <p v-else class="font-707 text-[11px] text-neutral-400 leading-normal">
-              Upload a brand logo in your Hero Banner setup to automatically display it at the top of this pass.
+              {{ pick('Upload a brand logo on your cover banner and it will appear automatically at the top of this pass.', 'Upload logo brand di banner utama supaya otomatis muncul di bagian atas tiket ini.') }}
             </p>
 
             <!-- Appearance Mode Control: Normal vs Black Mode -->
             <div class="flex flex-col gap-[6px] w-full">
               <div class="flex items-center justify-between">
-                <span class="font-707 text-[11px] font-medium text-neutral-700">Logo Appearance Mode</span>
-                <span class="font-707 text-[10px] text-neutral-400 uppercase font-mono">{{ logoColorMode }}</span>
+                <span class="font-707 text-[11px] font-medium text-neutral-700">{{ pick('Logo Color', 'Warna Logo') }}</span>
+                <span class="font-707 text-[10px] text-neutral-400 uppercase font-mono">{{ logoColorMode === 'black' ? pick('Black', 'Hitam') : pick('Original', 'Asli') }}</span>
               </div>
               <div class="grid grid-cols-2 gap-1.5 w-full p-1 rounded-[8px] bg-black/[0.04] border border-black/5">
                 <button
@@ -214,7 +205,7 @@
                   :class="logoColorMode === 'normal' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
                   class="h-[34px] rounded-[6px] text-[11.5px] font-707 flex items-center justify-center gap-1.5 cursor-pointer transition-all"
                 >
-                  <span>Normal (Original)</span>
+                  <span>{{ pick('Original', 'Asli') }}</span>
                 </button>
                 <button
                   type="button"
@@ -222,7 +213,7 @@
                   :class="logoColorMode === 'black' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
                   class="h-[34px] rounded-[6px] text-[11.5px] font-707 flex items-center justify-center gap-1.5 cursor-pointer transition-all"
                 >
-                  <span>Black Mode</span>
+                  <span>{{ pick('All Black', 'Hitam Pekat') }}</span>
                 </button>
               </div>
             </div>
@@ -234,147 +225,64 @@
       <div v-if="!isLiveQueueMode" class="content-stretch flex flex-col gap-[14px] items-start p-[24px] shrink-0 w-full">
         <div class="flex items-center justify-between w-full">
           <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-            QR Code Function
+            {{ pick('Show QR Code', 'Tampilkan Kode QR') }}
           </p>
 
-          <!-- Modern Elegant Apple Style Toggle Switch -->
+          <!-- Apple Liquid Glass Toggle Switch -->
           <button
             type="button"
             role="switch"
             :aria-checked="showQrCode"
             @click="toggleQrCode"
-            class="relative inline-flex h-[22px] w-[40px] shrink-0 cursor-pointer rounded-full p-[2px] transition-colors duration-200 ease-in-out focus:outline-none"
-            :class="showQrCode ? 'bg-black' : 'bg-[#e5e5ea]'"
-            title="Toggle QR Code"
+            class="apple-glass-switch h-[22px] w-[40px] focus:outline-none"
+            :class="{ 'is-on': showQrCode }"
+            :title="pick('Toggle QR code', 'Aktifkan/matikan kode QR')"
           >
             <span
               aria-hidden="true"
-              class="pointer-events-none inline-block h-[18px] w-[18px] transform rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.2)] ring-0 transition duration-200 ease-in-out"
+              class="apple-glass-switch-thumb h-[17px] w-[17px]"
               :class="showQrCode ? 'translate-x-[18px]' : 'translate-x-0'"
             />
           </button>
         </div>
       </div>
 
-      <!-- Section: Real-Time State Simulator (Live Queue Pass only) -->
-      <div v-if="isLiveQueueMode" class="content-stretch flex flex-col gap-[14px] items-start p-[24px] shrink-0 w-full">
-        <div class="flex items-center justify-between w-full">
-          <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-            Real-Time State Simulator
-          </p>
-          <span class="text-[10px] font-mono text-neutral-400 uppercase">
-            5 Color States
-          </span>
-        </div>
-        <div class="grid grid-cols-5 gap-1 w-full p-1 rounded-[8px] bg-black/[0.03] border border-black/5">
-          <button
-            type="button"
-            @click="queuePreviewState = 'green'"
-            class="h-[30px] rounded-[6px] text-[10.5px] font-707 font-medium flex items-center justify-center cursor-pointer transition-colors"
-            :class="queuePreviewState === 'green' ? 'bg-[#6f8c75] text-white font-semibold shadow-2xs' : 'text-neutral-600 hover:text-black'"
-            title="Green: Relax & Explore (> 10 ahead)"
-          >
-            Line
-          </button>
-          <button
-            type="button"
-            @click="queuePreviewState = 'yellow'"
-            class="h-[30px] rounded-[6px] text-[10.5px] font-707 font-medium flex items-center justify-center cursor-pointer transition-colors"
-            :class="queuePreviewState === 'yellow' ? 'bg-[#8f7c50] text-white font-semibold shadow-2xs' : 'text-neutral-600 hover:text-black'"
-            title="Yellow: Stay Close (≤ 10 ahead)"
-          >
-            Close
-          </button>
-          <button
-            type="button"
-            @click="queuePreviewState = 'calling'"
-            class="h-[30px] rounded-[6px] text-[10.5px] font-707 font-medium flex items-center justify-center cursor-pointer transition-colors"
-            :class="queuePreviewState === 'calling' ? 'bg-[#7b8b67] text-white font-semibold shadow-2xs' : 'text-neutral-600 hover:text-black'"
-            title="Moss: Your Turn (0 ahead)"
-          >
-            Turn
-          </button>
-          <button
-            type="button"
-            @click="queuePreviewState = 'red'"
-            class="h-[30px] rounded-[6px] text-[10.5px] font-707 font-medium flex items-center justify-center cursor-pointer transition-colors"
-            :class="queuePreviewState === 'red' ? 'bg-[#7e2c32] text-white font-semibold shadow-2xs' : 'text-neutral-600 hover:text-black'"
-            title="Red: Missed (1 to 5 turns grace)"
-          >
-            Missed
-          </button>
-          <button
-            type="button"
-            @click="queuePreviewState = 'black'"
-            class="h-[30px] rounded-[6px] text-[10.5px] font-707 font-medium flex items-center justify-center cursor-pointer transition-colors"
-            :class="queuePreviewState === 'black' ? 'bg-black text-white font-semibold shadow-2xs' : 'text-neutral-600 hover:text-black'"
-            title="Black: Expired (> 5 skipped)"
-          >
-            Expired
-          </button>
-        </div>
-
-        <!-- Sample Numbers Simulation for Editor Canvas -->
-        <div class="grid grid-cols-3 gap-2 w-full pt-1">
-          <div class="flex flex-col gap-1">
-            <span class="text-[10px] font-707 text-neutral-500 uppercase tracking-tight">Your Queue #</span>
-            <input 
-              v-model.number="sampleQueueNumber"
-              type="number"
-              min="1"
-              class="h-[32px] px-2 rounded-[6px] border border-neutral-300 text-[12px] font-mono text-black focus:outline-none focus:border-black bg-white"
-            />
-          </div>
-          <div class="flex flex-col gap-1">
-            <span class="text-[10px] font-707 text-neutral-500 uppercase tracking-tight">Now Calling #</span>
-            <input 
-              v-model.number="sampleCalledNumber"
-              type="number"
-              min="1"
-              class="h-[32px] px-2 rounded-[6px] border border-neutral-300 text-[12px] font-mono text-black focus:outline-none focus:border-black bg-white"
-            />
-          </div>
-          <div class="flex flex-col gap-1">
-            <span class="text-[10px] font-707 text-neutral-500 uppercase tracking-tight">Party Size</span>
-            <input 
-              v-model.number="samplePartySize"
-              type="number"
-              min="1"
-              class="h-[32px] px-2 rounded-[6px] border border-neutral-300 text-[12px] font-mono text-black focus:outline-none focus:border-black bg-white"
-            />
-          </div>
-        </div>
+      <!-- Live Queue Automatic Status Note -->
+      <div v-if="isLiveQueueMode" class="px-[24px] py-[16px] shrink-0 w-full">
+        <p class="font-sans text-[11.5px] leading-[16px] text-neutral-500">
+          {{ pick('Queue numbers, wait position, and status colors update live from Hub as guests check in.', 'Nomor antrean, urutan giliran, dan warna status otomatis update real-time dari Hub saat tamu check-in.') }}
+        </p>
       </div>
-    </div>
+      </InspectorSection>
 
-    <!-- TAB 3: ACTION & NOTICE -->
-    <div v-show="activeTab === 'action'" class="w-full flex flex-col">
+      <!-- 3. Actions & Notices -->
+      <InspectorSection :title="pick('Button & Help Note', 'Tombol & Catatan Bantuan')" :summary="isCtaEnabled ? pick('Button on', 'Tombol aktif') : ''">
       <!-- Section 3: Action Button Function (Sticky Bottom Only) -->
       <div class="content-stretch flex flex-col gap-[14px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
         <!-- Title row with Apple Style Toggle Switch -->
         <div class="flex items-center justify-between w-full">
           <div class="flex flex-col">
             <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-              Add Action Button
+              {{ pick('Show Action Button', 'Tampilkan Tombol Aksi') }}
             </p>
             <p class="font-707 text-[11px] text-neutral-500">
-              Sticky bottom viewport button
+              {{ pick('Pinned to the bottom of the screen', 'Menempel di bagian bawah layar') }}
             </p>
           </div>
 
-          <!-- Modern Elegant Apple Style Toggle Switch -->
+          <!-- Apple Liquid Glass Toggle Switch -->
           <button
             type="button"
             role="switch"
             :aria-checked="isCtaEnabled"
             @click="toggleCta"
-            class="relative inline-flex h-[22px] w-[40px] shrink-0 cursor-pointer rounded-full p-[2px] transition-colors duration-200 ease-in-out focus:outline-none"
+            class="apple-glass-switch h-[22px] w-[40px] focus:outline-none"
             :class="showCtaButtonClass"
-            title="Toggle Action Button"
+            :title="pick('Toggle action button', 'Aktifkan/matikan tombol aksi')"
           >
             <span
               aria-hidden="true"
-              class="pointer-events-none inline-block h-[18px] w-[18px] transform rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.2)] ring-0 transition duration-200 ease-in-out"
+              class="apple-glass-switch-thumb h-[17px] w-[17px]"
               :class="isCtaEnabled ? 'translate-x-[18px]' : 'translate-x-0'"
             />
           </button>
@@ -394,7 +302,7 @@
             <div class="border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
               <input 
                 v-model="buttonText"
-                placeholder="Button Text (e.g. DOWNLOAD E-PASS)"
+                :placeholder="pick('Button label (e.g. DOWNLOAD PASS)', 'Label tombol (mis. UNDUH TIKET)')"
                 class="w-full text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 uppercase"
               />
             </div>
@@ -402,7 +310,7 @@
             <!-- Button Style Preset (Primary Black vs Primary White) -->
             <div class="content-stretch flex flex-col gap-[10px] items-start w-full">
               <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-                Button Style Preset
+                {{ pick('Button Style', 'Warna Tombol') }}
               </p>
               <div class="flex gap-[8px] items-center w-full">
                 <button 
@@ -411,7 +319,7 @@
                   :class="buttonVariant === 'black' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
                   class="flex-1 whitespace-nowrap content-stretch flex h-[36px] items-center justify-center px-[16px] py-[6px] rounded-[8px] text-[12px] font-707 cursor-pointer"
                 >
-                  Primary Black
+                  {{ pick('Black', 'Hitam') }}
                 </button>
                 <button 
                   type="button"
@@ -419,7 +327,7 @@
                   :class="buttonVariant === 'white' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
                   class="flex-1 whitespace-nowrap content-stretch flex h-[36px] items-center justify-center px-[16px] py-[6px] rounded-[8px] text-[12px] font-707 cursor-pointer"
                 >
-                  Primary White
+                  {{ pick('White', 'Putih') }}
                 </button>
               </div>
             </div>
@@ -427,23 +335,23 @@
             <!-- Position Indicator: Sticky Bottom Only -->
             <div class="flex items-center justify-between w-full">
               <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-                Position
+                {{ pick('Position', 'Posisi') }}
               </p>
               <span class="font-707 text-[11px] text-neutral-600 bg-neutral-100 border border-neutral-200 px-3 py-1 rounded-[6px]">
-                Sticky Bottom Only
+                {{ pick('Pinned at Bottom', 'Menempel di Bawah') }}
               </span>
             </div>
 
             <!-- Link to Dropdown -->
-            <div class="content-stretch flex items-center justify-between w-full relative">
+            <div class="content-stretch flex flex-col gap-[7px] items-start w-full relative">
               <p class="font-707 font-medium text-[13px] leading-[18px] text-black whitespace-nowrap">
-                Link to
+                {{ pick('When Tapped', 'Saat Ditekan') }}
               </p>
-              <div class="relative" ref="linkToBtnRef">
+              <div class="relative w-full" ref="linkToBtnRef">
                 <button
                   type="button"
                   @click="isLinkToDropdownOpen = !isLinkToDropdownOpen"
-                  class="apple-glass-btn flex h-[38px] items-center justify-between px-[14px] py-[6px] rounded-[8px] w-[240px] cursor-pointer text-left"
+                  class="apple-glass-btn flex h-[38px] items-center justify-between px-[14px] py-[6px] rounded-[8px] w-full cursor-pointer text-left"
                 >
                   <span class="font-707 text-[13px] text-black truncate">{{ selectedActionLabel }}</span>
                   <ChevronDown 
@@ -458,17 +366,17 @@
                     v-if="isLinkToDropdownOpen" 
                     ref="linkToMenuRef"
                     :style="linkToPopoverStyle"
-                    class="bg-white/95 backdrop-blur-xl border border-black/10 rounded-[8px] shadow-[0px_8px_30px_rgba(0,0,0,0.15)] py-1 z-50 flex flex-col overflow-y-auto animate-in fade-in duration-150 select-none"
+                    class="editor-glass-popover rounded-[12px] py-1 z-50 flex flex-col overflow-y-auto animate-in fade-in duration-150 select-none"
                   >
                     <button
                       v-for="opt in linkToOptions"
                       :key="opt.value"
                       type="button"
                       @click="selectLinkTo(opt.value)"
-                      class="flex items-center justify-between px-[14px] py-[8px] text-left hover:bg-black/5 transition-colors cursor-pointer"
-                      :class="ctaActionType === opt.value ? 'font-medium text-black bg-black/5' : 'text-neutral-700'"
+                      class="flex items-center justify-between px-[14px] py-[8px] text-left hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                      :class="ctaActionType === opt.value ? 'font-medium bg-black/5 dark:bg-white/10' : 'opacity-80'"
                     >
-                      <span class="font-707 text-[13px]">{{ opt.label }}</span>
+                      <span class="font-sans text-[12.5px]">{{ opt.label }}</span>
                       <Check v-if="ctaActionType === opt.value" class="size-[15px] text-black" />
                     </button>
                   </div>
@@ -490,8 +398,8 @@
             <!-- Conditional Brand Logo Mode for Download E-Pass -->
             <div v-if="ctaActionType === 'download-pass' && projectBrandLogoUrl" class="w-full flex flex-col gap-[8px] p-3 rounded-[8px] bg-black/[0.03] border border-black/5 animate-in fade-in duration-150">
               <div class="flex items-center justify-between">
-                <span class="font-707 text-[11px] font-medium text-neutral-700">PDF Brand Logo Mode</span>
-                <span class="font-707 text-[10px] text-neutral-400 uppercase font-mono">{{ logoColorMode }}</span>
+                <span class="font-707 text-[11px] font-medium text-neutral-700">{{ pick('PDF Logo Color', 'Warna Logo di PDF') }}</span>
+                <span class="font-707 text-[10px] text-neutral-400 uppercase font-mono">{{ logoColorMode === 'black' ? pick('Black', 'Hitam') : pick('Original', 'Asli') }}</span>
               </div>
               <div class="grid grid-cols-2 gap-1.5 w-full">
                 <button
@@ -500,7 +408,7 @@
                   :class="logoColorMode === 'normal' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
                   class="h-[32px] rounded-[6px] text-[11.5px] font-707 flex items-center justify-center gap-1.5 cursor-pointer transition-all"
                 >
-                  <span>Normal (Original)</span>
+                  <span>{{ pick('Original', 'Asli') }}</span>
                 </button>
                 <button
                   type="button"
@@ -508,7 +416,7 @@
                   :class="logoColorMode === 'black' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
                   class="h-[32px] rounded-[6px] text-[11.5px] font-707 flex items-center justify-center gap-1.5 cursor-pointer transition-all"
                 >
-                  <span>Black Mode</span>
+                  <span>{{ pick('All Black', 'Hitam Pekat') }}</span>
                 </button>
               </div>
             </div>
@@ -522,7 +430,7 @@
               >
                 <span class="flex items-center gap-2">
                   <SlidersHorizontal class="size-3.5" />
-                  <span>Configure Pop Up Modal</span>
+                  <span>{{ pick('Edit Pop-up', 'Atur Pop-up') }}</span>
                 </span>
                 <ArrowRight class="size-3.5 opacity-80" />
               </button>
@@ -532,20 +440,20 @@
             <div class="content-stretch flex flex-col gap-[10px] items-start w-full pt-2 border-t border-[#f0f0f0]">
               <div class="flex items-center justify-between w-full">
                 <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-                  Add Icon
+                  {{ pick('Show Icon', 'Tampilkan Ikon') }}
                 </p>
                 <button
                   type="button"
                   role="switch"
                   :aria-checked="showIcon"
                   @click="toggleIcon"
-                  class="relative inline-flex h-[20px] w-[36px] shrink-0 cursor-pointer rounded-full p-[2px] transition-colors duration-200 ease-in-out focus:outline-none"
-                  :class="showIcon ? 'bg-black' : 'bg-[#e5e5ea]'"
-                  title="Toggle Button Icon"
+                  class="apple-glass-switch h-[20px] w-[36px] focus:outline-none"
+                  :class="{ 'is-on': showIcon }"
+                  :title="pick('Toggle button icon', 'Aktifkan/matikan ikon tombol')"
                 >
                   <span
                     aria-hidden="true"
-                    class="pointer-events-none inline-block h-[16px] w-[16px] transform rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.2)] ring-0 transition duration-200 ease-in-out"
+                    class="apple-glass-switch-thumb h-[15px] w-[15px]"
                     :class="showIcon ? 'translate-x-[16px]' : 'translate-x-0'"
                   />
                 </button>
@@ -566,7 +474,7 @@
                     :class="iconName === 'ticket' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
                     class="shrink-0 whitespace-nowrap content-stretch flex h-[32px] items-center justify-center gap-1.5 px-[12px] py-[6px] rounded-[8px] text-[11px] font-707 cursor-pointer"
                   >
-                    <Ticket class="size-3.5" /> Pass
+                    <Ticket class="size-3.5" /> {{ pick('Pass', 'Tiket') }}
                   </button>
                   <button 
                     type="button"
@@ -574,7 +482,7 @@
                     :class="iconName === 'arrow-right' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
                     class="shrink-0 whitespace-nowrap content-stretch flex h-[32px] items-center justify-center gap-1.5 px-[12px] py-[6px] rounded-[8px] text-[11px] font-707 cursor-pointer"
                   >
-                    <ArrowRight class="size-3.5" /> Arrow
+                    <ArrowRight class="size-3.5" /> {{ pick('Arrow', 'Panah') }}
                   </button>
                   <button 
                     type="button"
@@ -612,24 +520,24 @@
         <div class="flex items-center justify-between w-full">
           <div class="flex items-center gap-1.5">
             <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-              Help Notice
+              {{ pick('Help Note', 'Catatan Bantuan') }}
             </p>
-            <InfoHint text="Optional footer callout for guests who need help finding their pass email." />
+            <InfoHint :text="pick('Optional note at the bottom for guests who need help finding their email.', 'Catatan opsional di bawah untuk bantu tamu yang belum menerima email tiket.')" />
           </div>
 
-          <!-- Modern Elegant Apple Style Toggle Switch -->
+          <!-- Apple Liquid Glass Toggle Switch -->
           <button
             type="button"
             role="switch"
             :aria-checked="showFooterNotice"
             @click="toggleFooterNotice"
-            class="relative inline-flex h-[22px] w-[40px] shrink-0 cursor-pointer rounded-full p-[2px] transition-colors duration-200 ease-in-out focus:outline-none"
-            :class="showFooterNotice ? 'bg-black' : 'bg-[#e5e5ea]'"
-            title="Toggle Help Notice"
+            class="apple-glass-switch h-[22px] w-[40px] focus:outline-none"
+            :class="{ 'is-on': showFooterNotice }"
+            :title="pick('Toggle help note', 'Aktifkan/matikan catatan bantuan')"
           >
             <span
               aria-hidden="true"
-              class="pointer-events-none inline-block h-[18px] w-[18px] transform rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.2)] ring-0 transition duration-200 ease-in-out"
+              class="apple-glass-switch-thumb h-[17px] w-[17px]"
               :class="showFooterNotice ? 'translate-x-[18px]' : 'translate-x-0'"
             />
           </button>
@@ -646,22 +554,36 @@
         >
           <div v-if="showFooterNotice" class="flex flex-col gap-[12px] w-full pt-1">
             <div class="flex flex-col gap-1 w-full">
-              <span class="font-707 text-[11px] font-medium text-neutral-600">Heading</span>
-              <div class="border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[34px] items-center px-[12px] rounded-[6px] w-full bg-white transition-colors">
+              <span class="font-707 text-[11px] font-medium text-neutral-600">{{ pick('Heading', 'Judul') }}</span>
+              <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[34px] items-center px-[12px] rounded-[6px] w-full bg-white transition-colors">
                 <input 
                   v-model="footerNoticeTitle"
-                  placeholder="DIDN'T RECEIVE THE EMAIL?"
-                  class="w-full text-[12px] font-707 text-black focus:outline-none placeholder:text-neutral-400 uppercase"
+                  :placeholder="pick('DIDN\'T RECEIVE THE EMAIL?', 'BELUM TERIMA EMAIL?')"
+                  class="w-full pr-[28px] text-[12px] font-707 text-black focus:outline-none placeholder:text-neutral-400 uppercase"
+                />
+                <AiRefineButton
+                  :text="footerNoticeTitle"
+                  field-role="notice heading"
+                  :widget-type="passMode === 'queue' ? 'LiveQueuePass' : 'GuestEPass'"
+                  :sibling-context="footerNoticeText"
+                  @apply="footerNoticeTitle = $event"
                 />
               </div>
             </div>
             <div class="flex flex-col gap-1 w-full">
-              <span class="font-707 text-[11px] font-medium text-neutral-600">Message</span>
-              <div class="border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[34px] items-center px-[12px] rounded-[6px] w-full bg-white transition-colors">
+              <span class="font-707 text-[11px] font-medium text-neutral-600">{{ pick('Message', 'Isi Pesan') }}</span>
+              <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[34px] items-center px-[12px] rounded-[6px] w-full bg-white transition-colors">
                 <input 
                   v-model="footerNoticeText"
-                  placeholder="Check your spam folder or contact support"
-                  class="w-full text-[12px] font-707 text-black focus:outline-none placeholder:text-neutral-400"
+                  :placeholder="pick('Check your spam folder or contact support', 'Cek folder spam atau hubungi tim kami')"
+                  class="w-full pr-[28px] text-[12px] font-707 text-black focus:outline-none placeholder:text-neutral-400"
+                />
+                <AiRefineButton
+                  :text="footerNoticeText"
+                  field-role="notice body"
+                  :widget-type="passMode === 'queue' ? 'LiveQueuePass' : 'GuestEPass'"
+                  :sibling-context="footerNoticeTitle"
+                  @apply="footerNoticeText = $event"
                 />
               </div>
             </div>
@@ -669,7 +591,7 @@
             <!-- Hyperlink on Selected Word -->
             <div class="flex flex-col gap-[10px] w-full pt-1 border-t border-[#f0f0f0]">
               <div class="flex items-center justify-between">
-                <span class="font-707 text-[11px] font-medium text-neutral-600">Link Action</span>
+                <span class="font-707 text-[11px] font-medium text-neutral-600">{{ pick('Link Action', 'Aksi Tautan') }}</span>
               </div>
 
               <!-- Action Type Segmented Control -->
@@ -680,7 +602,7 @@
                   :class="footerNoticeActionType === 'link' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
                   class="flex-1 whitespace-nowrap content-stretch flex h-[32px] items-center justify-center px-[12px] py-[4px] rounded-[6px] text-[11px] font-707 cursor-pointer"
                 >
-                  Open URL
+                  {{ pick('Open Link', 'Buka Link') }}
                 </button>
                 <button 
                   type="button"
@@ -688,17 +610,17 @@
                   :class="footerNoticeActionType === 'modal' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
                   class="flex-1 whitespace-nowrap content-stretch flex h-[32px] items-center justify-center px-[12px] py-[4px] rounded-[6px] text-[11px] font-707 cursor-pointer"
                 >
-                  Open Pop Up
+                  {{ pick('Open Pop-up', 'Buka Pop-up') }}
                 </button>
               </div>
 
               <!-- Word(s) to Hyperlink -->
               <div class="flex flex-col gap-1 w-full">
-                <span class="font-707 text-[10px] text-neutral-500">Link Text</span>
+                <span class="font-707 text-[10px] text-neutral-500">{{ pick('Clickable Words', 'Kata yang Bisa Diklik') }}</span>
                 <div class="border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[32px] items-center px-[10px] rounded-[6px] w-full bg-white transition-colors">
                   <input 
                     v-model="footerNoticeLinkWords"
-                    placeholder="contact support"
+                    :placeholder="pick('contact support', 'hubungi tim kami')"
                     class="w-full text-[11px] font-707 text-black focus:outline-none placeholder:text-neutral-400"
                   />
                 </div>
@@ -706,11 +628,11 @@
 
               <!-- Conditional URL input if 'link' -->
               <div v-if="footerNoticeActionType === 'link'" class="flex flex-col gap-1 w-full animate-in fade-in duration-150">
-                <span class="font-707 text-[10px] text-neutral-500">URL</span>
+                <span class="font-707 text-[10px] text-neutral-500">{{ pick('Link URL', 'Alamat Link') }}</span>
                 <div class="border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[32px] items-center px-[10px] rounded-[6px] w-full bg-white transition-colors">
                   <input 
                     v-model="footerNoticeLinkUrl"
-                    placeholder="https://... or mailto:..."
+                    :placeholder="pick('https://... or mailto:...', 'https://... atau mailto:...')"
                     class="w-full text-[11px] font-707 text-black focus:outline-none placeholder:text-neutral-400 font-mono"
                   />
                 </div>
@@ -725,7 +647,7 @@
                 >
                   <span class="flex items-center gap-1.5">
                     <SlidersHorizontal class="size-3" />
-                    <span>Edit Pop Up</span>
+                    <span>{{ pick('Edit Pop-up', 'Atur Pop-up') }}</span>
                   </span>
                   <ArrowRight class="size-3 opacity-80" />
                 </button>
@@ -733,6 +655,29 @@
             </div>
           </div>
         </Transition>
+      </div>
+      </InspectorSection>
+
+      <!-- Companion Email Design Shortcut -->
+      <div class="w-full px-[16px] pt-[12px] pb-[6px]">
+        <button
+          type="button"
+          @click="editorStore.addEmailPage()"
+          class="w-full px-3 py-2.5 rounded-[12px] border border-black/[0.09] dark:border-white/[0.12] bg-black/[0.025] hover:bg-black/[0.05] dark:bg-white/[0.04] dark:hover:bg-white/[0.08] flex items-center justify-between gap-2 transition-colors cursor-pointer text-left"
+        >
+          <div class="flex items-center gap-2 min-w-0">
+            <Mail class="size-[14px] shrink-0 text-[#0D72CB]" />
+            <div class="flex flex-col min-w-0 gap-0.5">
+              <span class="font-sans text-[12px] leading-[15px] font-medium text-black dark:text-white">
+                {{ editorStore.emailPageIndex >= 0 ? pick('Edit Email Templates', 'Edit Template Email') : pick('Set Up Email Templates', 'Atur Template Email') }}
+              </span>
+              <span class="font-sans text-[10.5px] leading-[14px] text-neutral-500 dark:text-white/55">
+                {{ pick('Customize confirmation & reminder emails', 'Atur email konfirmasi & pengingat tamu') }}
+              </span>
+            </div>
+          </div>
+          <ArrowRight class="size-[13.5px] shrink-0 text-neutral-400" />
+        </button>
       </div>
     </div>
   </aside>
@@ -743,11 +688,15 @@ import { sizedUrl } from '../../services/responsiveImage.ts';
 import { CTA_ACTION_OPTIONS, normalizeCtaAction } from './ctaActions.ts';
 import { ref, computed } from 'vue';
 import { useEditorStore } from '../../stores/editorStore.ts';
-import { FIGMA_ASSETS } from '../../constants/figmaAssets.ts';
+import { useI18n } from '../../i18n/index.ts';
 import { useModalPopover } from '../common/modalPopover.ts';
 import InfoHint from '../common/InfoHint.vue';
+import InspectorSection from './InspectorSection.vue';
+import AiRefineButton from './AiRefineButton.vue';
 import { 
+  X,
   Ticket, 
+  Mail,
   Users,
   ChevronDown, 
   Check, 
@@ -756,9 +705,7 @@ import {
   LayoutGrid, 
   Phone, 
   Instagram,
-  ChevronRight,
-  FileText,
-  QrCode
+  ChevronRight
 } from 'lucide-vue-next';
 
 defineProps<{
@@ -770,10 +717,8 @@ defineEmits<{
 }>();
 
 const editorStore = useEditorStore();
+const { pick } = useI18n();
 const sidebarRef = ref<HTMLElement | null>(null);
-
-type EPassTabId = 'details' | 'display' | 'action';
-const activeTab = ref<EPassTabId>('details');
 
 const currentWidget = computed(() => {
   const selected = editorStore.currentPage.widget_tree.find(w => w.id === editorStore.selectedWidgetId);
@@ -785,41 +730,8 @@ const isLiveQueueMode = computed(() => {
   return currentWidget.value?.type === 'LiveQueuePass' || currentWidget.value?.props?.passMode === 'queue';
 });
 
-const tabs = computed(() => [
-  { id: 'details' as const, label: 'Details', icon: FileText },
-  { id: 'display' as const, label: isLiveQueueMode.value ? 'Queue' : 'Display', icon: isLiveQueueMode.value ? Users : QrCode },
-  { id: 'action' as const, label: 'Actions', icon: SlidersHorizontal }
-]);
-
 const showCtaButtonClass = computed(() => {
-  return isCtaEnabled.value ? 'bg-black' : 'bg-[#e5e5ea]';
-});
-
-const sampleQueueNumber = computed({
-  get: () => currentWidget.value?.props?.sampleQueueNumber ?? 42,
-  set: (val: number | string) => {
-    if (currentWidget.value) {
-      editorStore.updateWidgetProps(currentWidget.value.id, { sampleQueueNumber: Number(val) || 42 });
-    }
-  }
-});
-
-const sampleCalledNumber = computed({
-  get: () => currentWidget.value?.props?.sampleCalledNumber ?? 23,
-  set: (val: number | string) => {
-    if (currentWidget.value) {
-      editorStore.updateWidgetProps(currentWidget.value.id, { sampleCalledNumber: Number(val) || 23 });
-    }
-  }
-});
-
-const samplePartySize = computed({
-  get: () => currentWidget.value?.props?.samplePartySize ?? 2,
-  set: (val: number | string) => {
-    if (currentWidget.value) {
-      editorStore.updateWidgetProps(currentWidget.value.id, { samplePartySize: Math.max(1, Number(val) || 1) });
-    }
-  }
+  return isCtaEnabled.value ? 'is-on' : '';
 });
 
 // Pass Presentation Mode
@@ -828,16 +740,6 @@ const passMode = computed<'ticket' | 'queue'>({
   set: (val: 'ticket' | 'queue') => {
     if (currentWidget.value) {
       editorStore.updateWidgetProps(currentWidget.value.id, { passMode: val });
-    }
-  }
-});
-
-// Queue State Simulator for Live Preview in Studio
-const queuePreviewState = computed<'green' | 'yellow' | 'calling' | 'red' | 'black'>({
-  get: () => currentWidget.value?.props?.previewState ?? 'green',
-  set: (val: 'green' | 'yellow' | 'calling' | 'red' | 'black') => {
-    if (currentWidget.value) {
-      editorStore.updateWidgetProps(currentWidget.value.id, { previewState: val });
     }
   }
 });
@@ -895,10 +797,10 @@ function openTicketDesign() {
 
 // Guest type preset (VIP / Public). Passes saved earlier already carry
 // guestType 'VIP' explicitly; an unset value means Public, as on the live pass.
-const GUEST_TYPE_PRESETS = [
-  { label: 'VIP', value: 'VIP' },
-  { label: 'Public', value: 'Public' }
-] as const;
+const guestTypePresets = computed(() => [
+  { label: 'VIP', value: 'VIP' as const },
+  { label: pick('Public', 'Umum'), value: 'Public' as const }
+]);
 
 const guestType = computed({
   get: () => (String(currentWidget.value?.props?.guestType || '').toLowerCase() === 'vip' ? 'VIP' : 'Public'),
@@ -1013,11 +915,20 @@ const isLinkToDropdownOpen = ref(false);
 const linkToBtnRef = ref<HTMLElement | null>(null);
 const { style: linkToPopoverStyle, menuRef: linkToMenuRef } = useModalPopover(linkToBtnRef, isLinkToDropdownOpen, { align: 'right', width: 240 });
 
-const allLinkToOptions = CTA_ACTION_OPTIONS;
+function formatCtaActionLabel(val: string): string {
+  if (val === 'submit') return pick('Submit & Go to Page', 'Kirim & Lanjut Halaman');
+  if (val === 'download-pass') return pick('Download PDF Ticket', 'Unduh Tiket PDF');
+  if (val === 'link') return pick('Open External Link', 'Buka Link Luar');
+  if (val === 'modal') return pick('Open Pop-up', 'Buka Pop-up');
+  return val;
+}
 
-const linkToOptions = computed(() => {
-  return allLinkToOptions;
-});
+const linkToOptions = computed(() =>
+  CTA_ACTION_OPTIONS.map(o => ({
+    value: o.value,
+    label: formatCtaActionLabel(o.value)
+  }))
+);
 
 const ctaActionType = computed({
   get: () => {
@@ -1036,8 +947,8 @@ const ctaActionType = computed({
 });
 
 const selectedActionLabel = computed(() => {
-  const opt = allLinkToOptions.find(o => o.value === ctaActionType.value);
-  return opt ? opt.label : 'Download E-Pass';
+  const opt = linkToOptions.value.find(o => o.value === ctaActionType.value);
+  return opt ? opt.label : formatCtaActionLabel('download-pass');
 });
 
 function selectLinkTo(val: string) {

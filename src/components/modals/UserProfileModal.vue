@@ -2,192 +2,486 @@
   <Transition name="apple-popover-fade">
     <div v-if="isOpen" class="contents">
       <!-- Click-outside dismiss transparent overlay -->
-      <div 
+      <div
         class="fixed inset-0 z-40 bg-transparent"
         @click="emit('close')"
       />
 
-      <!-- Pop Up Modal Box - Anchored cleanly below the profile button -->
-      <div 
-        class="absolute top-[calc(100%+8px)] right-0 z-50 flex flex-col items-start pb-[10px] rounded-[18px] w-[300px] select-none apple-popover-box overflow-hidden transition-all duration-200"
-        :class="isDark 
-          ? 'bg-[#141414] border border-white/15 text-white shadow-[0px_24px_70px_rgba(0,0,0,0.85)]' 
-          : 'bg-white border border-black/10 text-black shadow-[0px_20px_50px_rgba(0,0,0,0.18)]'"
+      <!-- Apple Liquid Glass Profile Popover (100% synced with 707 AI APP v2.5.0) -->
+      <div
+        class="profile-popover absolute top-[calc(100%+8px)] right-0 z-50 flex flex-col p-[8px] rounded-[18px] select-none font-sans overflow-hidden"
+        :class="[
+          isDark ? 'profile-popover-dark text-[#e5e5e5]' : 'profile-popover-light text-[#171717]',
+          activePanel !== 'root' ? 'is-expanded-view' : ''
+        ]"
+        role="menu"
+        aria-label="Account and workspace menu"
         data-node-id="212:8894"
         data-name="User Profile Pop Up Modal"
       >
-        <!-- Modal Header strictly matching NotificationsMenu padding tokens -->
-        <div 
-          class="flex items-center justify-between px-[20px] py-[16px] w-full border-b-[0.5px]" 
-          :class="isDark ? 'border-white/10' : 'border-black/10'"
-          data-node-id="212:8896"
-        >
-          <div class="flex items-center gap-[12px] min-w-0 flex-1 mr-2">
-            <!-- User Avatar with live indicator -->
-            <div 
-              class="relative size-[38px] rounded-full overflow-hidden shrink-0 border-[0.5px] flex items-center justify-center shadow-xs"
-              :class="isDark ? 'border-white/20 bg-white' : 'border-black/10 bg-neutral-100'"
+        <!-- ================================================================
+             PANEL 1: ROOT MENU (Compact Layer 1 — Supports Auth & Guest Mode)
+             ================================================================ -->
+        <div v-if="activePanel === 'root'" class="flex flex-col w-full">
+          <!-- Authenticated Borderless Account Identity Header (v2.5.0) -->
+          <template v-if="authStore.isAuthenticated">
+            <div
+              class="flex items-center gap-[9px] px-[8px] py-[8px] rounded-[11px] w-full"
+              data-node-id="212:8896"
             >
-              <div v-if="authStore.isSuperAdmin" class="size-full flex items-center justify-center" :class="isDark ? 'bg-white text-black' : 'bg-black text-white'">
-                <ShieldCheck class="w-4 h-4" :class="isDark ? 'text-black' : 'text-white'" />
+              <div
+                class="relative size-[32px] rounded-full shrink-0 flex items-center justify-center text-[11.5px] font-medium tracking-[-0.015em]"
+                :class="isDark ? 'bg-[#f5f5f5] text-[#111111]' : 'bg-[#111111] text-white'"
+              >
+                <ShieldCheck v-if="authStore.isSuperAdmin" class="w-4 h-4" />
+                <span v-else>{{ userInitials }}</span>
+                <span
+                  class="absolute -bottom-[1px] -right-[1px] size-[7px] rounded-full bg-moss-500 border"
+                  :class="isDark ? 'border-[#191919]' : 'border-white'"
+                />
               </div>
-              <div v-else class="size-full bg-black text-white flex items-center justify-center font-sans font-light tracking-normal text-[12px] font-medium tracking-tight">
-                {{ userInitials }}
-              </div>
-              <!-- Moss live status dot -->
-              <span 
-                class="absolute bottom-0 right-0 size-[8px] rounded-full bg-moss-500 border"
-                :class="isDark ? 'border-[#141414]' : 'border-white'"
-              />
-            </div>
 
-            <!-- Identity Info -->
-            <div class="flex flex-col min-w-0 flex-1">
-              <div class="flex items-center gap-1.5 min-w-0">
-                <h2 
-                  class="font-sans font-light tracking-normal text-[14px] font-medium leading-[18px] truncate"
-                  :class="isDark ? 'text-white' : 'text-black'"
-                >
-                  {{ displayName }}
-                </h2>
-              </div>
-              <div class="flex items-center gap-1 mt-0.5 min-w-0">
-                <span 
-                  v-if="authStore.isSuperAdmin" 
-                  class="inline-flex items-center px-1.5 py-[1px] rounded-[4px] text-[9.5px] font-sans font-light tracking-normal font-semibold uppercase tracking-wider"
-                  :class="isDark ? 'bg-white text-black' : 'bg-black text-white'"
-                >
-                  Superadmin
-                </span>
-                <span 
-                  v-else 
-                  class="inline-flex items-center gap-1 px-1.5 py-[1px] rounded-[4px] text-[10px] font-sans font-light tracking-normal font-medium shrink-0"
-                  :class="isDark ? 'bg-white/10 border-[0.5px] border-white/15 text-neutral-300' : 'bg-neutral-100 border-[0.5px] border-black/10 text-neutral-700'"
-                >
-                  <CheckCircle2 class="w-2.5 h-2.5 text-moss-500" />
-                  Verified
-                </span>
-                <span 
-                  class="text-[11px] font-sans font-light tracking-normal truncate"
-                  :class="isDark ? 'text-neutral-400' : 'text-neutral-500'"
+              <div class="flex flex-col min-w-0 flex-1 gap-[2px]">
+                <div class="flex items-center gap-[6px] min-w-0">
+                  <span
+                    class="text-[12.5px] font-medium leading-[16px] tracking-[-0.012em] truncate"
+                    :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'"
+                  >
+                    {{ displayName }}
+                  </span>
+                  <span
+                    class="inline-flex items-center px-[6px] py-[1px] rounded-full text-[10px] font-medium leading-[13px] whitespace-nowrap shrink-0"
+                    :class="isDark ? 'bg-white/[0.12] text-[#e5e5e5]' : 'bg-[#1b1b1b]/[0.075] text-[#404040]'"
+                  >
+                    {{ roleLabel }}
+                  </span>
+                </div>
+                <span
+                  class="text-[11px] font-normal leading-[14px] truncate"
+                  :class="isDark ? 'text-[#a3a3a3]' : 'text-[#525252]'"
                 >
                   {{ userSubtitle }}
                 </span>
               </div>
             </div>
+
+            <div class="profile-divider" :class="dividerClass" />
+
+            <!-- Workspace Core Navigation (Authenticated Only) -->
+            <div class="flex flex-col gap-[1px] w-full">
+              <button
+                type="button"
+                @click="handleOpenProjects"
+                class="profile-row"
+                :class="rowThemeClass"
+                role="menuitem"
+              >
+                <span class="profile-row-left">
+                  <FolderKanban class="profile-row-ico" :class="icoThemeClass" />
+                  <span>{{ t('myActivations') }}</span>
+                </span>
+              </button>
+
+              <button
+                v-if="!isEditorRoute"
+                type="button"
+                @click="handleAnalytics"
+                class="profile-row"
+                :class="rowThemeClass"
+                role="menuitem"
+              >
+                <span class="profile-row-left">
+                  <BarChart2 class="profile-row-ico" :class="icoThemeClass" />
+                  <span>{{ t('campaignHub') }}</span>
+                </span>
+              </button>
+            </div>
+
+            <div class="profile-divider" :class="dividerClass" />
+          </template>
+
+          <!-- Guest Mode Top Sign-In Section (Airy Apple Liquid Glass Layout) -->
+          <template v-else>
+            <div class="guest-signin-block">
+              <div class="guest-identity-row">
+                <div
+                  class="guest-avatar-badge"
+                  :class="isDark ? 'is-dark' : 'is-light'"
+                  aria-hidden="true"
+                >
+                  <User class="w-[15px] h-[15px] stroke-[1.55]" />
+                </div>
+                <div class="flex flex-col min-w-0 flex-1 gap-[3px]">
+                  <span
+                    class="text-[13px] font-medium leading-[17px] tracking-[-0.015em] truncate"
+                    :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'"
+                  >
+                    707 Design Studio
+                  </span>
+                  <span
+                    class="text-[11.5px] font-normal leading-[15px]"
+                    :class="isDark ? 'text-[#a3a3a3]' : 'text-[#525252]'"
+                  >
+                    {{ pick('Sign in to build and manage events', 'Masuk untuk bikin dan kelola event') }}
+                  </span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                @click="handleSignIn"
+                class="guest-signin-btn apple-press"
+                :class="isDark ? 'is-dark' : 'is-light'"
+                role="menuitem"
+              >
+                <LogIn class="w-[13.5px] h-[13.5px] stroke-[1.75]" />
+                <span>{{ t('signIn') }}</span>
+              </button>
+            </div>
+
+            <div class="profile-divider is-guest-divider" :class="dividerClass" />
+          </template>
+
+          <!-- Studio Settings, What's New, Help, About Us (Available for Both Auth & Guest) -->
+          <div class="flex flex-col gap-[2px] w-full">
+            <button
+              type="button"
+              @click="activePanel = 'settings'"
+              class="profile-row"
+              :class="rowThemeClass"
+              role="menuitem"
+            >
+              <span class="profile-row-left">
+                <Settings class="profile-row-ico" :class="icoThemeClass" />
+                <span>{{ t('settings') }}</span>
+              </span>
+              <span class="inline-flex items-center gap-[4px] shrink-0">
+                <span
+                  class="text-[10.5px] font-normal tracking-[0.01em]"
+                  :class="isDark ? 'text-[#a3a3a3]' : 'text-[#737373]'"
+                >
+                  ⌘,
+                </span>
+                <ChevronRight class="w-[13px] h-[13px]" :class="chevThemeClass" />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              @click="handleWhatsNew"
+              class="profile-row"
+              :class="rowThemeClass"
+              role="menuitem"
+            >
+              <span class="profile-row-left">
+                <Sparkles class="profile-row-ico" :class="icoThemeClass" />
+                <span>{{ t('whatsNew') }}</span>
+              </span>
+              <span
+                class="text-[10px] font-medium px-[5px] py-[1px] rounded-[4px] leading-[13px]"
+                :class="isDark ? 'bg-white/[0.12] text-[#e5e5e5]' : 'bg-black/[0.06] text-[#525252]'"
+              >
+                {{ STUDIO_VERSION }}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              @click="activePanel = 'help'"
+              class="profile-row"
+              :class="rowThemeClass"
+              role="menuitem"
+            >
+              <span class="profile-row-left">
+                <HelpCircle class="profile-row-ico" :class="icoThemeClass" />
+                <span>{{ t('help') }}</span>
+              </span>
+              <ChevronRight class="w-[13px] h-[13px] shrink-0" :class="chevThemeClass" />
+            </button>
           </div>
 
-          <!-- Close Button -->
-          <button 
-            type="button"
-            @click="emit('close')"
-            class="size-[24px] rounded-full flex items-center justify-center apple-press cursor-pointer transition-colors shrink-0 border-0 outline-none"
-            :class="isDark ? 'bg-white/10 hover:bg-white/20 active:bg-white/30 text-white' : 'bg-[#ededed] hover:bg-[#d9d9d9] active:bg-[#ccc] text-black'"
-            title="Close"
-          >
-            <X class="w-3.5 h-3.5 stroke-[1.75]" />
-          </button>
+          <!-- Sign Out (Authenticated Only — Neutral at rest, deep rose on hover like 707 AI APP) -->
+          <template v-if="authStore.isAuthenticated">
+            <div class="profile-divider" :class="dividerClass" />
+
+            <button
+              type="button"
+              @click="handleSignOut"
+              class="profile-row profile-signout-row"
+              :class="isDark ? 'is-dark' : 'is-light'"
+              role="menuitem"
+            >
+              <span class="profile-row-left">
+                <LogOut class="profile-row-ico" />
+                <span>{{ t('signOut') }}</span>
+              </span>
+            </button>
+          </template>
         </div>
 
-        <!-- Menu Action Items Container -->
-        <div class="flex flex-col w-full px-[8px] py-[6px] gap-[2px]">
-          <!-- 1. My Activations & Projects -->
-          <button 
-            type="button"
-            @click="handleOpenProjects"
-            class="w-full text-left px-[12px] py-[8.5px] rounded-[8px] transition-colors cursor-pointer border-0 outline-none bg-transparent flex items-center justify-between apple-press group"
-            :class="isDark ? 'text-white hover:bg-white/[0.08] active:bg-white/[0.14]' : 'text-black hover:bg-black/5 active:bg-black/10'"
-          >
-            <div class="flex items-center gap-2.5 min-w-0">
-              <FolderKanban 
-                class="w-4 h-4 transition-colors" 
-                :class="isDark ? 'text-neutral-400 group-hover:text-white' : 'text-neutral-500 group-hover:text-black'" 
-              />
-              <span class="font-sans font-light tracking-normal text-[13px] font-normal">
-                My Activations
+        <!-- ================================================================
+             PANEL 2: SETTINGS (Sectioned Preferences + Account)
+             ================================================================ -->
+        <div v-else-if="activePanel === 'settings'" class="flex flex-col w-full">
+          <!-- Back Sub-Header with 707 AI APP hairline divider -->
+          <div class="profile-sub-header" :class="subHeaderBorderClass">
+            <button
+              type="button"
+              @click="activePanel = 'root'"
+              class="inline-flex items-center gap-[5px] px-[5px] py-[4px] rounded-[8px] border-0 bg-transparent text-[12.5px] font-medium cursor-pointer transition-colors"
+              :class="isDark ? 'text-[#f5f5f5] hover:bg-white/[0.09]' : 'text-[#111111] hover:bg-[#1b1b1b]/[0.05]'"
+            >
+              <ChevronLeft class="w-[14px] h-[14px] stroke-[1.8]" />
+              <span>{{ t('settings') }}</span>
+            </button>
+          </div>
+
+          <!-- Account Section (Authenticated Only) -->
+          <template v-if="authStore.isAuthenticated">
+            <div
+              class="px-[9px] pt-[4px] pb-[3px] text-[10.5px] font-medium tracking-[0.01em]"
+              :class="isDark ? 'text-[#a3a3a3]' : 'text-[#737373]'"
+            >
+              {{ t('account') }}
+            </div>
+
+            <div class="profile-static-row">
+              <span class="profile-row-left">
+                <Shield class="profile-row-ico" :class="icoThemeClass" />
+                <span :class="isDark ? 'text-[#e5e5e5]' : 'text-[#171717]'">{{ t('workspace') }}</span>
+              </span>
+              <span
+                class="text-[11px] font-normal truncate max-w-[110px]"
+                :class="isDark ? 'text-[#a3a3a3]' : 'text-[#737373]'"
+              >
+                {{ brandScopeLabel }}
               </span>
             </div>
-            <span 
-              class="text-[11px] font-sans font-light tracking-normal transition-colors"
-              :class="isDark ? 'text-neutral-400 group-hover:text-neutral-200' : 'text-neutral-400 group-hover:text-neutral-600'"
-            >
-              All Drops
-            </span>
-          </button>
 
-          <!-- 2. Campaign Hub (Guests, Door Scanner, Raffles) -->
-          <button 
-            type="button"
-            @click="handleAnalytics"
-            class="w-full text-left px-[12px] py-[8.5px] rounded-[8px] transition-colors cursor-pointer border-0 outline-none bg-transparent flex items-center justify-between apple-press group"
-            :class="isDark ? 'text-white hover:bg-white/[0.08] active:bg-white/[0.14]' : 'text-black hover:bg-black/5 active:bg-black/10'"
-          >
-            <div class="flex items-center gap-2.5 min-w-0">
-              <BarChart2 
-                class="w-4 h-4 transition-colors" 
-                :class="isDark ? 'text-neutral-400 group-hover:text-white' : 'text-neutral-500 group-hover:text-black'" 
-              />
-              <span class="font-sans font-light tracking-normal text-[13px] font-normal">
-                Campaign Hub
+            <button
+              v-if="authStore.isSuperAdmin"
+              type="button"
+              @click="handleOpenDevPortal"
+              class="profile-row"
+              :class="rowThemeClass"
+              role="menuitem"
+            >
+              <span class="profile-row-left">
+                <SlidersHorizontal class="profile-row-ico" :class="icoThemeClass" />
+                <span>{{ t('devPortal') }}</span>
               </span>
-            </div>
-            <span 
-              class="text-[11px] font-sans font-light tracking-normal transition-colors"
-              :class="isDark ? 'text-neutral-400 group-hover:text-neutral-200' : 'text-neutral-400 group-hover:text-neutral-600'"
-            >
-              Scanner & Guests
+              <ChevronRight class="w-[13px] h-[13px] shrink-0" :class="chevThemeClass" />
+            </button>
+          </template>
+
+          <!-- Preferences Section -->
+          <div
+            class="px-[9px] pb-[3px] text-[10.5px] font-medium tracking-[0.01em]"
+            :class="[
+              authStore.isAuthenticated ? 'pt-[8px]' : 'pt-[4px]',
+              isDark ? 'text-[#a3a3a3]' : 'text-[#737373]'
+            ]"
+          >
+            {{ t('preferences') }}
+          </div>
+
+          <!-- Theme Inline Segmented Control (Light | Dark) -->
+          <div class="profile-static-row">
+            <span class="profile-row-left">
+              <Sun v-if="!isDark" class="profile-row-ico" :class="icoThemeClass" />
+              <Moon v-else class="profile-row-ico" :class="icoThemeClass" />
+              <span :class="isDark ? 'text-[#e5e5e5]' : 'text-[#171717]'">{{ t('theme') }}</span>
             </span>
+            <span
+              class="inline-flex items-center p-[2px] rounded-full shrink-0"
+              :class="isDark ? 'bg-white/[0.10]' : 'bg-[#111111]/[0.06]'"
+              role="group"
+              :aria-label="t('theme')"
+            >
+              <button
+                type="button"
+                @click="setStudioTheme('light')"
+                class="min-h-[22px] px-[8px] rounded-full border-0 text-[11px] font-medium cursor-pointer transition-all"
+                :class="!themeStore.isDark
+                  ? (isDark ? 'bg-white text-[#111111]' : 'bg-white text-[#111111] shadow-[0_1px_3px_rgba(0,0,0,0.10)]')
+                  : (isDark ? 'bg-transparent text-[#a3a3a3] hover:text-white' : 'bg-transparent text-[#666666] hover:text-[#111111]')"
+              >
+                {{ t('light') }}
+              </button>
+              <button
+                type="button"
+                @click="setStudioTheme('dark')"
+                class="min-h-[22px] px-[8px] rounded-full border-0 text-[11px] font-medium cursor-pointer transition-all"
+                :class="themeStore.isDark
+                  ? (isDark ? 'bg-white text-[#111111]' : 'bg-white text-[#111111] shadow-[0_1px_3px_rgba(0,0,0,0.10)]')
+                  : (isDark ? 'bg-transparent text-[#a3a3a3] hover:text-white' : 'bg-transparent text-[#666666] hover:text-[#111111]')"
+              >
+                {{ t('dark') }}
+              </button>
+            </span>
+          </div>
+
+          <!-- Language Inline Segmented Control (EN | ID — matches 707 AI App) -->
+          <div class="profile-static-row">
+            <span class="profile-row-left">
+              <Globe class="profile-row-ico" :class="icoThemeClass" />
+              <span :class="isDark ? 'text-[#e5e5e5]' : 'text-[#171717]'">{{ t('language') }}</span>
+            </span>
+            <span
+              class="inline-flex items-center p-[2px] rounded-full shrink-0"
+              :class="isDark ? 'bg-white/[0.10]' : 'bg-[#111111]/[0.06]'"
+              role="group"
+              :aria-label="t('language')"
+            >
+              <button
+                type="button"
+                @click="setLang('en')"
+                class="min-h-[22px] px-[9px] rounded-full border-0 text-[11px] font-medium cursor-pointer transition-all"
+                :class="lang === 'en'
+                  ? (isDark ? 'bg-white text-[#111111]' : 'bg-white text-[#111111] shadow-[0_1px_3px_rgba(0,0,0,0.10)]')
+                  : (isDark ? 'bg-transparent text-[#a3a3a3] hover:text-white' : 'bg-transparent text-[#666666] hover:text-[#111111]')"
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                @click="setLang('id')"
+                class="min-h-[22px] px-[9px] rounded-full border-0 text-[11px] font-medium cursor-pointer transition-all"
+                :class="lang === 'id'
+                  ? (isDark ? 'bg-white text-[#111111]' : 'bg-white text-[#111111] shadow-[0_1px_3px_rgba(0,0,0,0.10)]')
+                  : (isDark ? 'bg-transparent text-[#a3a3a3] hover:text-white' : 'bg-transparent text-[#666666] hover:text-[#111111]')"
+              >
+                ID
+              </button>
+            </span>
+          </div>
+        </div>
+
+        <!-- ================================================================
+             PANEL 3: HELP (Release Notes + Support)
+             ================================================================ -->
+        <div v-else-if="activePanel === 'help'" class="flex flex-col w-full">
+          <div class="profile-sub-header" :class="subHeaderBorderClass">
+            <button
+              type="button"
+              @click="activePanel = 'root'"
+              class="inline-flex items-center gap-[5px] px-[5px] py-[4px] rounded-[8px] border-0 bg-transparent text-[12.5px] font-medium cursor-pointer transition-colors"
+              :class="isDark ? 'text-[#f5f5f5] hover:bg-white/[0.09]' : 'text-[#111111] hover:bg-[#1b1b1b]/[0.05]'"
+            >
+              <ChevronLeft class="w-[14px] h-[14px] stroke-[1.8]" />
+              <span>{{ t('helpTitle') }}</span>
+            </button>
+          </div>
+
+          <div class="flex flex-col gap-[1px] w-full">
+            <button
+              type="button"
+              @click="activePanel = 'release-notes'"
+              class="profile-row"
+              :class="rowThemeClass"
+              role="menuitem"
+            >
+              <span class="profile-row-left">
+                <FileText class="profile-row-ico" :class="icoThemeClass" />
+                <span>{{ pick('Release Notes', 'Catatan Rilis') }}</span>
+              </span>
+              <span class="inline-flex items-center gap-[4px] shrink-0">
+                <span
+                  class="text-[10.5px] font-normal"
+                  :class="isDark ? 'text-[#a3a3a3]' : 'text-[#737373]'"
+                >
+                  v{{ STUDIO_VERSION }}
+                </span>
+                <ChevronRight class="w-[13px] h-[13px]" :class="chevThemeClass" />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              @click="handleAboutUs"
+              class="profile-row"
+              :class="rowThemeClass"
+              role="menuitem"
+            >
+              <span class="profile-row-left">
+                <Info class="profile-row-ico" :class="icoThemeClass" />
+                <span>{{ t('aboutUs') }}</span>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <!-- ================================================================
+             PANEL 4: RELEASE NOTES (Compact Changelog inside Help)
+             ================================================================ -->
+        <div v-else-if="activePanel === 'release-notes'" class="flex flex-col w-full">
+          <div class="profile-sub-header" :class="subHeaderBorderClass">
+            <button
+              type="button"
+              @click="activePanel = 'help'"
+              class="inline-flex items-center gap-[5px] px-[5px] py-[4px] rounded-[8px] border-0 bg-transparent text-[12.5px] font-medium cursor-pointer transition-colors"
+              :class="isDark ? 'text-[#f5f5f5] hover:bg-white/[0.09]' : 'text-[#111111] hover:bg-[#1b1b1b]/[0.05]'"
+            >
+              <ChevronLeft class="w-[14px] h-[14px] stroke-[1.8]" />
+              <span>{{ pick('Release Notes', 'Catatan Rilis') }}</span>
+            </button>
+          </div>
+
+          <div class="flex flex-col gap-[6px] max-h-[240px] overflow-y-auto px-[2px] py-[2px]">
+            <div
+              v-for="entry in releaseNoteEntries"
+              :key="entry.version"
+              class="px-[9px] py-[7px] rounded-[10px] border-[0.5px]"
+              :class="isDark ? 'bg-white/[0.05] border-white/[0.09]' : 'bg-[#1b1b1b]/[0.03] border-[#1b1b1b]/[0.07]'"
+            >
+              <div class="flex items-center justify-between gap-2 mb-[2px]">
+                <span
+                  class="text-[11.5px] font-medium"
+                  :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'"
+                >
+                  {{ entry.title }}
+                </span>
+                <span
+                  class="text-[10px] font-medium px-[5px] py-[1px] rounded-full shrink-0"
+                  :class="isDark ? 'bg-[#60a5fa]/15 text-[#60a5fa]' : 'bg-[#0D72CB]/10 text-[#0D72CB]'"
+                >
+                  {{ entry.version }}
+                </span>
+              </div>
+              <p
+                class="text-[11px] leading-[15px]"
+                :class="isDark ? 'text-[#a3a3a3]' : 'text-[#525252]'"
+              >
+                {{ entry.summary }}
+              </p>
+            </div>
+          </div>
+
+          <div class="profile-divider" :class="dividerClass" />
+
+          <button
+            type="button"
+            @click="handleOpenReleaseNotesPage"
+            class="profile-row"
+            :class="isDark ? 'text-[#60a5fa] hover:bg-[#60a5fa]/10' : 'text-[#0D72CB] hover:bg-[#0D72CB]/[0.08]'"
+          >
+            <span class="profile-row-left">
+              <FileText class="w-[14px] h-[14px] stroke-[1.65] shrink-0" />
+              <span class="font-medium">{{ pick('Read Full Release Notes', 'Baca Catatan Rilis Lengkap') }}</span>
+            </span>
+            <ChevronRight class="w-[13px] h-[13px] shrink-0 opacity-70" />
           </button>
 
-          <!-- 3. What's New 1.5 Interactive Tour -->
-          <button 
+          <button
             type="button"
             @click="handleWhatsNew"
-            class="w-full text-left px-[12px] py-[8.5px] rounded-[8px] transition-colors cursor-pointer border-0 outline-none bg-transparent flex items-center justify-between apple-press group"
-            :class="isDark ? 'text-white hover:bg-white/[0.08] active:bg-white/[0.14]' : 'text-black hover:bg-black/5 active:bg-black/10'"
+            class="profile-row"
+            :class="rowThemeClass"
           >
-            <div class="flex items-center gap-2.5 min-w-0">
-              <Sparkles 
-                class="w-4 h-4 transition-colors" 
-                :class="isDark ? 'text-neutral-400 group-hover:text-amber-400' : 'text-neutral-500 group-hover:text-amber-500'" 
-              />
-              <span class="font-sans font-light tracking-normal text-[13px] font-normal">
-                What's New in 1.5
-              </span>
-            </div>
-            <span 
-              class="text-[10px] font-sans font-light tracking-normal font-medium px-1.5 py-[1px] rounded-[4px]"
-              :class="isDark ? 'bg-white/10 border-[0.5px] border-white/15 text-neutral-300' : 'bg-neutral-100 border-[0.5px] border-black/10 text-neutral-600'"
-            >
-              Tour
+            <span class="profile-row-left">
+              <Sparkles class="profile-row-ico" :class="icoThemeClass" />
+              <span>{{ pick("Open What's New Tour", 'Lihat Fitur Terbaru') }}</span>
             </span>
-          </button>
-
-          <!-- Divider -->
-          <div 
-            class="h-[0.5px] my-1 mx-2" 
-            :class="isDark ? 'bg-white/10' : 'bg-black/10'"
-          />
-
-          <!-- 5. Sign Out -->
-          <button 
-            type="button"
-            @click="handleSignOut"
-            class="w-full text-left px-[12px] py-[8.5px] rounded-[8px] transition-colors cursor-pointer border-0 outline-none bg-transparent flex items-center justify-between group apple-press"
-            :class="isDark ? 'hover:bg-red-950/40 active:bg-red-900/50 text-red-400' : 'hover:bg-red-50/80 active:bg-red-100/80 text-red-600'"
-          >
-            <div class="flex items-center gap-2.5 min-w-0">
-              <LogOut 
-                class="w-4 h-4 group-hover:translate-x-0.5 transition-transform" 
-                :class="isDark ? 'text-red-400' : 'text-red-500'" 
-              />
-              <span 
-                class="font-sans font-light tracking-normal text-[13px] font-medium"
-                :class="isDark ? 'text-red-400' : 'text-red-600'"
-              >
-                Sign Out
-              </span>
-            </div>
           </button>
         </div>
       </div>
@@ -196,19 +490,37 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
-import { useRoute } from 'vue-router';
-import { 
-  X, 
-  ShieldCheck, 
-  BarChart2, 
-  LogOut, 
-  FolderKanban, 
-  Sparkles, 
-  CheckCircle2 
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import {
+  ShieldCheck,
+  Shield,
+  BarChart2,
+  LogOut,
+  LogIn,
+  User,
+  FolderKanban,
+  Sparkles,
+  Settings,
+  HelpCircle,
+  Info,
+  ChevronRight,
+  ChevronLeft,
+  Sun,
+  Moon,
+  Globe,
+  FileText,
+  MessageSquare,
+  SlidersHorizontal
 } from 'lucide-vue-next';
 import { useBrandStore } from '../../stores/brandStore.ts';
 import { useAuthStore } from '../../stores/authStore.ts';
+import { useThemeStore, type StudioTheme } from '../../stores/themeStore.ts';
+import { useI18n } from '../../i18n/index.ts';
+import { PROFILE_DICT } from '../../i18n/profile.ts';
+import { RELEASE_GROUPS, STUDIO_VERSION } from '../../data/releaseNotes.ts';
+
+type ProfilePanel = 'root' | 'settings' | 'help' | 'release-notes';
 
 const props = withDefaults(defineProps<{
   isOpen: boolean;
@@ -223,32 +535,87 @@ const emit = defineEmits<{
   (e: 'open-settings'): void;
   (e: 'open-projects'): void;
   (e: 'open-whats-new'): void;
+  (e: 'open-contact'): void;
   (e: 'sign-out'): void;
 }>();
 
 const route = useRoute();
+const router = useRouter();
 const brandStore = useBrandStore();
 const authStore = useAuthStore();
+const themeStore = useThemeStore();
+const { lang, setLang, t, pick } = useI18n(PROFILE_DICT);
+
+const releaseNoteEntries = computed(() =>
+  RELEASE_GROUPS.map(g => ({
+    version: g.version,
+    title: lang.value === 'id' ? g.headline.id : g.headline.en,
+    summary: lang.value === 'id' ? g.summary.id : g.summary.en
+  }))
+);
+
+const activePanel = ref<ProfilePanel>('root');
+
+watch(() => props.isOpen, (open) => {
+  if (open) {
+    activePanel.value = 'root';
+  }
+});
+
+const isEditorRoute = computed(() => route.path.startsWith('/editor'));
 
 const isDark = computed(() => {
   if (typeof props.dark === 'boolean') return props.dark;
-  return route.path.startsWith('/dev') || route.path.startsWith('/settings');
+  return themeStore.isDark || route.path.startsWith('/dev') || route.path.startsWith('/settings');
 });
 
+const rowThemeClass = computed(() =>
+  isDark.value
+    ? 'text-[#e5e5e5] hover:bg-white/[0.09] hover:text-white active:bg-white/[0.14]'
+    : 'text-[#171717] hover:bg-[#1b1b1b]/[0.055] hover:text-black active:bg-[#1b1b1b]/[0.09]'
+);
+
+const icoThemeClass = computed(() =>
+  isDark.value ? 'text-[#a3a3a3]' : 'text-[#525252]'
+);
+
+const chevThemeClass = computed(() =>
+  isDark.value ? 'text-[#a3a3a3]' : 'text-[#737373]'
+);
+
+const dividerClass = computed(() =>
+  isDark.value ? 'bg-white/[0.09]' : 'bg-[#1b1b1b]/[0.065]'
+);
+
+const subHeaderBorderClass = computed(() =>
+  isDark.value ? 'border-white/[0.09]' : 'border-[#1b1b1b]/[0.065]'
+);
+
 const displayName = computed(() => {
-  return authStore.currentUser?.name || (authStore.isSuperAdmin ? 'Superadmin Lead' : (brandStore.activeBrand?.name || 'Brand Team'));
+  return authStore.currentUser?.name || (authStore.isSuperAdmin ? 'Superadmin' : (brandStore.activeBrand?.name || 'Brand Team'));
+});
+
+const roleLabel = computed(() => {
+  if (authStore.isSuperAdmin) return 'Superadmin';
+  const role = String(authStore.currentUser?.role || 'Editor');
+  return role.charAt(0).toUpperCase() + role.slice(1);
+});
+
+const brandScopeLabel = computed(() => {
+  if (authStore.isSuperAdmin) return 'All Brands';
+  const brands = authStore.currentUser?.assignedBrands || [];
+  if (brands.includes('all')) return 'All Brands';
+  if (brands.length > 0) return brands.map(b => b.toUpperCase()).join(', ');
+  return brandStore.activeBrand?.name || 'Studio';
 });
 
 const userSubtitle = computed(() => {
   if (authStore.currentUser?.email) return authStore.currentUser.email;
-  if (authStore.isSuperAdmin) return 'admin@707';
-  if (brandStore.activeBrand?.slug) return `@${brandStore.activeBrand.slug}`;
-  return 'Brand Editor';
+  return `${brandScopeLabel.value} · 707 Studio`;
 });
 
 const userInitials = computed(() => {
-  const name = authStore.currentUser?.name || displayName.value;
-  if (!name) return authStore.isSuperAdmin ? 'SA' : '707';
+  const name = displayName.value || '707';
   const parts = name.trim().split(/\s+/);
   if (parts.length >= 2) {
     return (parts[0][0] + parts[1][0]).toUpperCase();
@@ -256,28 +623,294 @@ const userInitials = computed(() => {
   return name.slice(0, 2).toUpperCase();
 });
 
-function handleOpenProjects() {
+function setStudioTheme(next: StudioTheme) {
+  themeStore.setTheme(next);
+}
+
+function handleSignIn() {
   emit('close');
+  router.push('/login');
+}
+
+function handleOpenProjects() {
   emit('open-projects');
+  emit('close');
 }
 
 function handleAnalytics() {
-  emit('close');
   emit('open-analytics');
+  emit('close');
 }
 
 function handleWhatsNew() {
-  emit('close');
   emit('open-whats-new');
+  emit('close');
 }
 
-function handleAccountSettings() {
+function handleOpenReleaseNotesPage() {
   emit('close');
+  router.push('/release-notes');
+}
+
+function handleAboutUs() {
+  emit('close');
+  router.push('/about');
+}
+
+function handleOpenDevPortal() {
   emit('open-settings');
+  emit('close');
+  if (!route.path.startsWith('/dev')) {
+    router.push('/dev');
+  }
+}
+
+function handleContactSupport() {
+  emit('open-contact');
+  emit('close');
+  if (route.path !== '/') {
+    router.push('/about');
+  }
 }
 
 function handleSignOut() {
-  emit('close');
   emit('sign-out');
+  emit('close');
 }
+
+function handleKeydown(e: KeyboardEvent) {
+  if (!props.isOpen) return;
+  if (e.key === 'Escape') {
+    if (activePanel.value === 'release-notes') {
+      activePanel.value = 'help';
+    } else if (activePanel.value !== 'root') {
+      activePanel.value = 'root';
+    } else {
+      emit('close');
+    }
+  } else if ((e.metaKey || e.ctrlKey) && e.key === ',') {
+    e.preventDefault();
+    activePanel.value = 'settings';
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', handleKeydown);
+});
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleKeydown);
+});
 </script>
+
+<style scoped>
+/* 100% synced with 707 AI APP .user-profile-popover (v2.5.0) */
+.profile-popover {
+  width: min(264px, calc(100vw - 24px));
+  -webkit-backdrop-filter: blur(28px) saturate(1.85);
+  backdrop-filter: blur(28px) saturate(1.85);
+  transform-origin: top right;
+  transition: width 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.profile-popover.is-expanded-view {
+  width: min(280px, calc(100vw - 24px));
+  max-height: min(560px, calc(100vh - 76px));
+  overflow-y: auto;
+}
+
+.guest-signin-block {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 8px 8px 10px;
+}
+
+.guest-identity-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.guest-avatar-badge {
+  width: 34px;
+  height: 34px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.guest-avatar-badge.is-light {
+  background: rgba(17, 17, 17, 0.055);
+  border: 0.5px solid rgba(17, 17, 17, 0.09);
+  color: #171717;
+}
+
+.guest-avatar-badge.is-dark {
+  background: rgba(255, 255, 255, 0.08);
+  border: 0.5px solid rgba(255, 255, 255, 0.14);
+  color: #e5e5e5;
+}
+
+.guest-signin-btn {
+  width: 100%;
+  height: 35px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.16s ease, opacity 0.16s ease, transform 0.12s ease;
+}
+
+.guest-signin-btn.is-light {
+  background: #111111;
+  color: #ffffff;
+  border: 0.5px solid rgba(255, 255, 255, 0.15);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 4px 14px rgba(17, 17, 17, 0.16);
+}
+
+.guest-signin-btn.is-light:hover {
+  background: #262626;
+}
+
+.guest-signin-btn.is-dark {
+  background: #f5f5f5;
+  color: #111111;
+  border: 0.5px solid rgba(255, 255, 255, 0.30);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 6px 16px rgba(0, 0, 0, 0.40);
+}
+
+.guest-signin-btn.is-dark:hover {
+  background: #ffffff;
+}
+
+.profile-popover-light {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.98) 0%,
+    rgba(252, 252, 252, 0.94) 55%,
+    rgba(249, 249, 249, 0.97) 100%
+  );
+  border: 0.5px solid rgba(27, 27, 27, 0.10);
+  box-shadow:
+    0 0 0 0.5px rgba(27, 27, 27, 0.075),
+    inset 0 2px 5px -1px rgba(27, 27, 27, 0.025),
+    inset 0 -3px 8px 0 rgba(255, 255, 255, 0.85),
+    0 24px 52px -10px rgba(27, 27, 27, 0.16),
+    0 8px 20px -4px rgba(27, 27, 27, 0.07),
+    0 2px 5px 0 rgba(27, 27, 27, 0.04);
+}
+
+.profile-popover-dark {
+  background: rgba(25, 25, 25, 0.94);
+  border: 0.5px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 24px 54px rgba(0, 0, 0, 0.54),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+}
+
+.profile-divider {
+  height: 1px;
+  margin: 6px 6px;
+}
+
+.profile-divider.is-guest-divider {
+  margin: 4px 6px 8px;
+}
+
+.profile-sub-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px 7px;
+  margin-bottom: 3px;
+  border-bottom-width: 1px;
+  border-bottom-style: solid;
+}
+
+.profile-row {
+  width: 100%;
+  min-height: 35px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 400;
+  text-align: left;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.profile-static-row {
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 9px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  font-size: 12.5px;
+  font-weight: 400;
+}
+
+.profile-row-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.profile-row-ico {
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.65;
+  flex-shrink: 0;
+  transition: color 0.14s ease;
+}
+
+.profile-signout-row.is-light {
+  color: #404040;
+}
+.profile-signout-row.is-light:hover {
+  background: rgba(159, 18, 57, 0.08);
+  color: #9f1239;
+}
+.profile-signout-row.is-light:hover .profile-row-ico {
+  color: #9f1239;
+}
+
+.profile-signout-row.is-dark {
+  color: #d4d4d4;
+}
+.profile-signout-row.is-dark:hover {
+  background: rgba(251, 113, 133, 0.14);
+  color: #fda4af;
+}
+.profile-signout-row.is-dark:hover .profile-row-ico {
+  color: #fda4af;
+}
+
+.apple-popover-fade-enter-active,
+.apple-popover-fade-leave-active {
+  transition: opacity 0.16s ease, transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.apple-popover-fade-enter-from,
+.apple-popover-fade-leave-to {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.96);
+}
+</style>

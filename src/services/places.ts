@@ -129,14 +129,59 @@ export function wantsWaitlist(picks: PickInput[], map: PlacesMap): boolean {
 /** Re-read the numbers every few seconds while a guest is on the page. */
 export const PLACES_POLL_MS = 5000;
 
-export async function fetchPlaces(pageId: string, fetchImpl: typeof fetch = fetch): Promise<PlacesMap | null> {
+export type PausedDisplayStyle = 'bottom_sheet' | 'centered_modal' | 'inline_alert';
+
+export interface PausedAlertState {
+  active: boolean;
+  display: PausedDisplayStyle;
+  title: string;
+  message: string;
+}
+
+export const PAUSED_ALERT_KEY: InjectionKey<Ref<PausedAlertState | null>> = Symbol('paused_alert');
+
+export interface CampaignAvailability {
+  enabled: boolean;
+  limitMode: 'overall' | 'per_day' | 'per_option';
+  countUnit: 'entries' | 'pax';
+  capacity: number | null;
+  taken: number;
+  remaining: number | null;
+  waitlistTaken: number;
+  waitlistCap: number;
+  waitlist: boolean;
+  full: boolean;
+  paused: boolean;
+  pausedTitle?: string;
+  pausedMessage: string;
+  pausedDisplay?: PausedDisplayStyle;
+  windowState: 'open' | 'paused' | 'not_open_yet' | 'closed';
+  windowTitle?: string;
+  windowMessage: string;
+  accessGate?: {
+    enabled: boolean;
+    mode: 'passcode' | 'email_domain' | 'allowlist';
+  };
+}
+
+export async function fetchAvailability(
+  pageId: string,
+  fetchImpl: typeof fetch = fetch
+): Promise<{ places: PlacesMap; campaign: CampaignAvailability | null } | null> {
   try {
     const res = await fetchImpl(`/api/submissions/availability/${encodeURIComponent(pageId)}`, { cache: 'no-store' });
     if (!res.ok) return null;
     const json = await res.json();
     const data = json?.data ?? json?.availability ?? null;
-    return data && typeof data === 'object' ? data : null;
+    const places = data && typeof data === 'object' ? (data as PlacesMap) : {};
+    const campaign = json?.campaign && typeof json.campaign === 'object' ? (json.campaign as CampaignAvailability) : null;
+    return { places, campaign };
   } catch {
     return null;
   }
+}
+
+export async function fetchPlaces(pageId: string, fetchImpl: typeof fetch = fetch): Promise<PlacesMap | null> {
+  const res = await fetchAvailability(pageId, fetchImpl);
+  return res ? res.places : null;
 }

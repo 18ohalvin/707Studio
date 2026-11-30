@@ -31,7 +31,7 @@
           class="inline-flex items-center px-1.5 py-[2px] rounded-[5px] text-[10px] font-sans font-medium leading-none whitespace-nowrap select-none border"
           :class="isDark ? 'bg-white/10 border-white/15 text-white/90' : 'bg-black/[0.04] border-black/10 text-neutral-600'"
         >
-          1.5
+          2.0
         </span>
       </div>
 
@@ -43,7 +43,7 @@
           :class="isDark ? 'text-neutral-400 hover:text-white' : 'text-neutral-600 hover:text-black'"
         >
           <ArrowLeft class="w-3.5 h-3.5" />
-          <span>Exit to Studio</span>
+          <span>{{ pick('Back to Studio', 'Kembali ke Studio') }}</span>
         </router-link>
       </div>
     </header>
@@ -63,7 +63,7 @@
             class="text-[13px] sm:text-[14px] font-sans font-normal tracking-tight"
             :class="isDark ? 'text-neutral-400' : 'text-neutral-500'"
           >
-            1.5.0 Release · Architecture Engine
+            {{ pick('Version 2.0.0 · Event & Pass Studio', 'Versi 2.0.0 · Studio Event & Tiket') }}
           </p>
         </div>
 
@@ -79,7 +79,10 @@
           :class="isDark ? 'text-neutral-300' : 'text-neutral-700'"
         >
           <p>
-            707 Design Studio is the internal activation, campaign, and raffle drop engine engineered for premier brand houses. Built to bridge high-touch physical brand experiences with real-time digital architecture, it powers responsive event RSVP drops, dynamic encrypted QR entrance passes, instant runway sign-off gates, and low-latency venue door verification.
+            {{ pick(
+              '707 Design Studio is our internal event, campaign, and raffle builder made for partner brand houses. It brings physical brand events and online registration together — powering mobile RSVP pages, secure QR entrance passes, quick team review, and smooth check-in at the door.',
+              '707 Design Studio adalah platform internal buat bikin halaman event, kampanye, dan raffle untuk brand partner kami. Dirancang supaya pengalaman event di lokasi dan pendaftaran online jalan mulus — mulai dari halaman RSVP di HP, tiket QR buat masuk, review tim yang cepat, sampai check-in di pintu acara.'
+            ) }}
           </p>
 
           <div 
@@ -87,22 +90,26 @@
             :class="isDark ? 'text-neutral-400' : 'text-neutral-500'"
           >
             <p>
-              <strong class="font-medium" :class="isDark ? 'text-neutral-200' : 'text-neutral-800'">Design Architecture & Systems:</strong> Alvin Decorous, Lioviani Gavrilla, and 707 IT Team.
+              <strong class="font-medium" :class="isDark ? 'text-neutral-200' : 'text-neutral-800'">{{ pick('Design & Systems:', 'Desain & Sistem:') }}</strong>
+              {{ pick('Alvin Decorous, Lioviani Gavrilla, and the 707 IT Team.', 'Alvin Decorous, Lioviani Gavrilla, dan Tim IT 707.') }}
             </p>
             <p>
-              <strong class="font-medium" :class="isDark ? 'text-neutral-200' : 'text-neutral-800'">Runway Engineering:</strong> Distributed Edge Gateway, Real-Time Synchronizer, Local-First Drop Engine.
+              <strong class="font-medium" :class="isDark ? 'text-neutral-200' : 'text-neutral-800'">{{ pick('Platform & Sync:', 'Platform & Sinkronisasi:') }}</strong>
+              {{ pick('Fast page publishing, live cloud sync, and instant event updates.', 'Publikasi halaman cepat, sinkronisasi cloud langsung, dan update event instan.') }}
             </p>
             <p>
-              <strong class="font-medium" :class="isDark ? 'text-neutral-200' : 'text-neutral-800'">Hardware Protocols:</strong> Dynamic AES-256 Check-In Scanner, Zero-Delay Offline Gatekeeper.
+              <strong class="font-medium" :class="isDark ? 'text-neutral-200' : 'text-neutral-800'">{{ pick('Door Check-In:', 'Check-In Pintu:') }}</strong>
+              {{ pick('Secure QR ticket scanner that keeps working even when venue signal drops.', 'Scanner tiket QR aman yang tetap jalan meski sinyal di lokasi lagi lemah.') }}
             </p>
             <p>
-              <strong class="font-medium" :class="isDark ? 'text-neutral-200' : 'text-neutral-800'">Brand Collaborators:</strong> atmos Indonesia, ASICS, Stanley, ZAXY, and global partner houses.
+              <strong class="font-medium" :class="isDark ? 'text-neutral-200' : 'text-neutral-800'">{{ pick('Brand Partners:', 'Brand Partner:') }}</strong>
+              {{ pick('atmos Indonesia, ASICS, Stanley, ZAXY, and partner brand houses.', 'atmos Indonesia, ASICS, Stanley, ZAXY, dan brand partner lainnya.') }}
             </p>
           </div>
         </div>
 
-        <!-- Contact Support: Clean Professional Button -->
-        <div class="pt-2 flex items-center">
+        <!-- Contact Support & Release Notes Actions -->
+        <div class="pt-2 flex flex-wrap items-center gap-2.5">
           <a 
             :href="whatsappUrl" 
             target="_blank" 
@@ -111,11 +118,20 @@
             :class="isDark 
               ? 'bg-white text-black hover:bg-neutral-200' 
               : 'bg-black text-white hover:bg-neutral-800'"
-            title="Contact Support on WhatsApp"
+            :title="pick('Contact Support on WhatsApp', 'Hubungi Support via WhatsApp')"
           >
-            <span>Contact Support</span>
+            <span>{{ pick('Contact Support', 'Hubungi Support') }}</span>
             <ArrowUpRight class="w-3.5 h-3.5 stroke-[2]" />
           </a>
+          <router-link
+            to="/release-notes"
+            class="inline-flex items-center justify-center gap-1.5 px-5 h-[42px] rounded-full text-[13px] font-sans font-medium transition-all apple-press border-[0.5px]"
+            :class="isDark
+              ? 'bg-white/[0.06] border-white/[0.14] text-white hover:bg-white/[0.12]'
+              : 'bg-black/[0.03] border-black/[0.10] text-black hover:bg-black/[0.07]'"
+          >
+            <span>{{ pick('Release Notes', 'Catatan Rilis') }}</span>
+          </router-link>
         </div>
       </div>
     </main>
@@ -125,7 +141,7 @@
       class="w-full h-[52px] px-6 flex items-center justify-between text-[12px] font-sans font-light shrink-0 select-none border-t"
       :class="isDark ? 'text-neutral-500 border-white/[0.08]' : 'text-neutral-400 border-black/[0.06]'"
     >
-      <span>2026. THE 707 COMPANY. All rights reserved.</span>
+      <span>{{ pick('2026. THE 707 COMPANY. All rights reserved.', '2026. THE 707 COMPANY. Hak cipta dilindungi.') }}</span>
       <span class="text-[11px] opacity-75 font-sans">EVENTS.707.CO.ID</span>
     </footer>
   </div>
@@ -137,18 +153,30 @@ import { useRoute } from 'vue-router';
 import { FIGMA_ASSETS } from '../constants/figmaAssets.ts';
 import { ArrowLeft, ArrowUpRight } from 'lucide-vue-next';
 import { useAuthStore } from '../stores/authStore.ts';
+import { useThemeStore } from '../stores/themeStore.ts';
+import { useI18n } from '../i18n/index.ts';
 
 const route = useRoute();
 const authStore = useAuthStore();
+const themeStore = useThemeStore();
+const { pick, isId } = useI18n();
 
 const logoFailed = ref(false);
 
 const isDark = computed(() => {
-  return route.query.dark === '1' || (authStore.isSuperAdmin && route.path !== '/');
+  return route.query.dark === '1' || themeStore.isDark || (authStore.isSuperAdmin && route.path !== '/');
 });
 
 // Pre-filled WhatsApp message for zero-delay contact
 const whatsappNumber = '6281277208270';
-const whatsappDefaultText = encodeURIComponent('Hi 707 Design Studio Team, I need assistance with a campaign drop.');
-const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${whatsappDefaultText}`;
+const whatsappUrl = computed(() => {
+  void isId.value;
+  const text = encodeURIComponent(
+    pick(
+      'Hi 707 Design Studio Team, I need help with a campaign.',
+      'Halo Tim 707 Design Studio, saya butuh bantuan untuk kampanye event.'
+    )
+  );
+  return `https://wa.me/${whatsappNumber}?text=${text}`;
+});
 </script>

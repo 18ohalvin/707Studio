@@ -1,14 +1,35 @@
 import { uploadMediaDirectly } from '../services/mediaService.ts';
 import { apiFetch, apiJson } from '../services/apiClient.ts';
-import { defineStore } from 'pinia';
-import { ref, computed, watch } from 'vue';
-import type { WidgetItem, WidgetType, ActivationPage, ViewportMode, PageStatus, ProjectItem, ProjectHistoryEntry, GlobalTemplate, EventConfig } from '../types/editor.ts';
+import { defineStore, acceptHMRUpdate } from 'pinia';
+import { ref, computed, watch, nextTick } from 'vue';
+import type { WidgetItem, WidgetType, ActivationPage, ViewportMode, PageStatus, ProjectItem, ProjectHistoryEntry, GlobalTemplate, EventConfig, CampaignGoal, HeaderLogoMode, EmailTemplateDesign, EmailTemplateVariantKey, TicketDesignConfig, ProjectCollaborator, ProjectAccessMode, CanvasCommentThread } from '../types/editor.ts';
+import type { CanvasSyncPayload } from '../types/presence.ts';
 import { useAuthStore } from './authStore.ts';
 import { defaultTicketWidgets } from '../components/editor/ticket/ticketFields.ts';
+import { DEFAULT_TICKET_DESIGN, resolveTicketDesignConfig } from '../components/editor/ticket/ticketDesign.ts';
 import { stripTextAnswers } from '../components/editor/guestAnswers.ts';
 import { useBrandStore } from './brandStore.ts';
+import { auditCampaign, type AuditIssue, type CampaignAuditReport } from '../utils/campaignAudit.ts';
+import { buildGoalStarterPages } from '../utils/campaignGoals.ts';
+import { buildPageFlowLayout } from '../utils/pageFlowGraph.ts';
+import { normalizeCtaAction } from '../components/editor/ctaActions.ts';
+import {
+  EMAIL_ARTBOARD_WIDTH,
+  defaultEmailPage,
+  isCompanionPage,
+  resolveEmailDesign
+} from '../utils/emailDesign.ts';
 
 export type MediaGalleryTarget = 'bannerImage' | 'brandLogo' | 'replaceBannerImage' | 'addNewMedia' | 'choiceOptionImage';
+
+export interface DraftCommentAnchor {
+  pageId: string;
+  pageIndex: number;
+  widgetId: string | null;
+  widgetLabel: string | null;
+  xPct: number;
+  yPct: number;
+}
 
 const STORAGE_PROJECTS_KEY = '707_cloud_projects';
 
@@ -18,7 +39,7 @@ function getStoredProjects(): ProjectItem[] {
       const raw = localStorage.getItem(STORAGE_PROJECTS_KEY);
       if (raw) return JSON.parse(raw);
     }
-  } catch {}
+  } catch { }
   return [];
 }
 
@@ -28,14 +49,16 @@ function getStoredProjects(): ProjectItem[] {
  */
 export function inferPageName(page: ActivationPage, pageIndex: number): string {
   if (page.kind === 'ticket') return 'Ticket (PDF)';
-  
+  if (page.kind === 'email') return 'Guest Email';
+
   const tree = page.widget_tree || [];
-  
+
   // 1. Pass & E-Ticket
   if (tree.some(w => w.type === 'LiveQueuePass')) return 'Live Queue Pass';
   if (tree.some(w => w.type === 'GuestEPass' || w.type === 'PassCTA')) return 'Pass & Confirmation';
-  
-  // 2. Forms & Registration
+
+  // 2. Forms, Verification & Registration
+  if (tree.some(w => w.type === 'AccessVerification')) return 'Invite Check';
   if (tree.some(w => w.type === 'RaffleForm')) return 'Raffle Registration';
   if (tree.some(w => w.type === 'RsvpForm')) return 'RSVP Form';
   const regForm = tree.find(w => w.type === 'RegistrationForm');
@@ -46,7 +69,7 @@ export function inferPageName(page: ActivationPage, pageIndex: number): string {
     }
     return 'Guest Registration';
   }
-  
+
   // 3. Selection & Option Picker
   const choice = tree.find(w => w.type === 'MultipleChoice');
   if (choice) {
@@ -56,22 +79,22 @@ export function inferPageName(page: ActivationPage, pageIndex: number): string {
     }
     return 'Selection & Options';
   }
-  
+
   // 4. Rules & Terms
   if (tree.some(w => w.type === 'RulesAccordion') && tree.length <= 3) {
     return 'Rules & Terms';
   }
-  
+
   // 5. Lookbook & Product Showcase
   if (tree.some(w => w.type === 'LookbookCarousel' || w.type === 'ProductGrid')) {
     return 'Product Showcase';
   }
-  
+
   // 6. Location & Venue
   if (tree.some(w => w.type === 'LocationCard')) {
     return 'Venue & Location';
   }
-  
+
   // 7. Video Experience
   if (tree.some(w => w.type === 'VideoPlayer') && tree.length <= 2) {
     return 'Media Experience';
@@ -86,12 +109,12 @@ export function inferPageName(page: ActivationPage, pageIndex: number): string {
   if (tree.some(w => w.type === 'CountdownTimer') && tree.length <= 2) {
     return 'Drop Countdown';
   }
-  
+
   // 10. Default Funnel Milestone by Page Index (Zero-confusion fallback)
   if (pageIndex === 0) return 'Landing Page';
   if (pageIndex === 1) return 'Guest Registration';
   if (pageIndex === 2) return 'Pass & Confirmation';
-  
+
   return `Page ${pageIndex + 1}`;
 }
 
@@ -103,6 +126,11 @@ export function syncPageName(page: ActivationPage, pageIndex: number) {
   if (page.kind === 'ticket') {
     page.page_name = 'Ticket (PDF)';
     page.title = 'Ticket (PDF)';
+    return;
+  }
+  if (page.kind === 'email') {
+    page.page_name = 'Guest Email';
+    page.title = 'Guest Email';
     return;
   }
   const isGeneric = !page.page_name || page.page_name === 'Untitled Page' || page.page_name === 'Untitled';
@@ -119,21 +147,24 @@ export const useEditorStore = defineStore('editor', () => {
   // Realtime Projects List (Synced with Cloud API & Local Mirror)
   const projects = ref<ProjectItem[]>(getStoredProjects());
 
-  // Filtered Projects: Strictly visible ONLY to the signed-in account owner or Superadmin
-  /** Mirrors canAccessProject on the server, which is the check that actually enforces this. */
-  function isVisibleToCurrentUser(p: ProjectItem): boolean {
+  /** Mirrors getProjectRole on the server, which is the check that actually enforces this. */
+  function getEffectiveProjectRole(p: ProjectItem | undefined | null): 'owner' | 'editor' | 'viewer' | 'gate' | null {
+    if (!p) return null;
     const authStore = useAuthStore();
 
     // 1. When not authenticated (signed out), nobody can see any projects
-    if (!authStore.isAuthenticated) return false;
+    if (!authStore.isAuthenticated) return null;
 
     // 2. Superadmin has oversight across all projects
-    if (authStore.isSuperAdmin) return true;
+    if (authStore.isSuperAdmin) return 'owner';
 
     // 3. Authenticated account / Brand editor
-    if (!authStore.currentUser) return false;
+    if (!authStore.currentUser) return null;
     // Door security sees the one campaign it was assigned.
-    if (authStore.currentUser.role === 'gate') return Boolean(authStore.currentUser.assignedProject) && p.id === authStore.currentUser.assignedProject;
+    if (authStore.currentUser.role === 'gate') {
+      return (Boolean(authStore.currentUser.assignedProject) && p.id === authStore.currentUser.assignedProject) ? 'gate' : null;
+    }
+
     const currentUserId = authStore.currentUser.id;
     const currentUserEmail = (authStore.currentUser.email || '').toLowerCase().trim();
     const userBrands = (authStore.currentUser.assignedBrands || []).map(b => b.toLowerCase().replace(/_/g, '-').trim());
@@ -141,19 +172,61 @@ export const useEditorStore = defineStore('editor', () => {
     // Direct owner match: account ID or email matches
     const matchesOwnerId = Boolean(p.owner_id && p.owner_id === currentUserId);
     const matchesOwnerEmail = Boolean(p.owner_email && p.owner_email.toLowerCase().trim() === currentUserEmail);
-    if (matchesOwnerId || matchesOwnerEmail) return true;
+    if (matchesOwnerId || matchesOwnerEmail) return 'owner';
 
-    // Everyone assigned to a brand shares its projects (owner = who made it).
-    if (userBrands.includes('all')) return true;
+    // Hard brand boundary: must have eligible access to this campaign's brand_slug (or 'all')
     const slug = (p.brand_slug || '').toLowerCase().replace(/_/g, '-').trim();
-    if (!slug) return false;
-    return userBrands.includes(slug);
+    const hasBrandEligibility = userBrands.includes('all') || (Boolean(slug) && userBrands.includes(slug));
+    if (!hasBrandEligibility) return null;
+
+    // Explicit owner-assigned collaborator entry
+    const collaborators = Array.isArray(p.collaborators) ? p.collaborators : [];
+    const match = collaborators.find(c => {
+      const cId = String(c?.userId || '');
+      const cEmail = String(c?.email || '').toLowerCase().trim();
+      return (cId && cId === currentUserId) || (cEmail && currentUserEmail && cEmail === currentUserEmail);
+    });
+    if (match) {
+      return match.role === 'viewer' ? 'viewer' : 'editor';
+    }
+
+    // Studio 2.0 invite-only projects restrict uninvited teammates
+    if (p.access_mode === 'invite_only') return null;
+
+    // Legacy projects without access_mode keep same-brand sharing
+    return 'editor';
+  }
+
+  function isVisibleToCurrentUser(p: ProjectItem): boolean {
+    return getEffectiveProjectRole(p) !== null;
   }
 
   const userProjects = computed<ProjectItem[]>(() => projects.value.filter(isVisibleToCurrentUser));
 
   const currentProjectId = ref<string>('');
   const currentProject = computed<ProjectItem | undefined>(() => projects.value.find(p => p.id === currentProjectId.value));
+  const currentProjectRole = computed<'owner' | 'editor' | 'viewer' | 'gate' | null>(() => {
+    if (isTemplateMode.value) return 'owner';
+    return getEffectiveProjectRole(currentProject.value);
+  });
+  const isProjectOwner = computed<boolean>(() => currentProjectRole.value === 'owner');
+  const isReadOnlyViewer = computed<boolean>(() => !isTemplateMode.value && currentProjectRole.value === 'viewer');
+  const isShareModalOpen = ref<boolean>(false);
+  const isApplyingRemoteSync = ref<boolean>(false);
+
+  // Figma-Style Live Canvas & Widget Commenting State
+  const isCommentMode = ref<boolean>(false);
+  const showCommentPins = ref<boolean>(true);
+  const isCommentsPanelOpen = ref<boolean>(false);
+  const activeCommentThreadId = ref<string | null>(null);
+  const draftCommentAnchor = ref<DraftCommentAnchor | null>(null);
+  const currentProjectComments = computed<CanvasCommentThread[]>(() => {
+    const list = currentProject.value?.comments;
+    return Array.isArray(list) ? list : [];
+  });
+  const openCommentCount = computed<number>(() =>
+    currentProjectComments.value.filter(c => c.status !== 'resolved').length
+  );
 
   // Template Studio Mode (Superadmin only: editing master system templates)
   const isTemplateMode = ref<boolean>(false);
@@ -179,7 +252,7 @@ export const useEditorStore = defineStore('editor', () => {
           if (parsed.slug) return parsed.slug.toLowerCase().replace(/[^a-z0-9_-]/g, '');
         }
       }
-    } catch {}
+    } catch { }
     return 'atmos';
   }
 
@@ -222,7 +295,7 @@ export const useEditorStore = defineStore('editor', () => {
   const zoomLevel = ref<number>(85);
   const fitZoomLevel = ref<number>(85);
   const isFitMode = ref<boolean>(true);
-  const panX = ref<number>(171.7);
+  const panX = ref<number>(62.05);
   const panY = ref<number>(0);
 
   function updateFitZoom(containerWidth: number, containerHeight: number) {
@@ -233,7 +306,7 @@ export const useEditorStore = defineStore('editor', () => {
     // Desktop: 48px header + 24px top margin + 54px floating dock + 20px bottom margin + 34px clearance = 180px
     const availableH = isMobile ? Math.max(260, containerHeight - 140) : Math.max(300, containerHeight - 180);
     const availableW = isMobile ? Math.max(260, containerWidth - 24) : Math.max(300, containerWidth - 96);
-    
+
     // iPhone 16/17 Pro dimensions: 393 x 852
     const scaleH = availableH / 852;
     const scaleW = availableW / 393;
@@ -243,8 +316,7 @@ export const useEditorStore = defineStore('editor', () => {
 
     if (isFitMode.value) {
       zoomLevel.value = calculated;
-      panX.value = getPageCenterOffsetX(activePageIndex.value, calculated);
-      panY.value = 0;
+      centerCanvasOnPage(activePageIndex.value, calculated);
     }
   }
 
@@ -256,8 +328,7 @@ export const useEditorStore = defineStore('editor', () => {
       isFitMode.value = false;
       zoomLevel.value = 100;
     }
-    panX.value = getPageCenterOffsetX(activePageIndex.value, zoomLevel.value);
-    panY.value = 0;
+    centerCanvasOnPage(activePageIndex.value, zoomLevel.value);
   }
   const isPreviewMode = ref<boolean>(false);
   const isSaving = ref<boolean>(false);
@@ -286,14 +357,70 @@ export const useEditorStore = defineStore('editor', () => {
   const isChoiceSidebarOpen = ref<boolean>(false);
   const isFormSidebarOpen = ref<boolean>(false);
   const isDocumentSidebarOpen = ref<boolean>(false);
+  const isVerificationSidebarOpen = ref<boolean>(false);
   const isModalSidebarOpen = ref<boolean>(false);
   const activeModalKey = ref<'modalProps' | 'secondaryModalProps'>('modalProps');
   const activeChoiceModalOptionId = ref<string | null>(null);
   const isEPassSidebarOpen = ref<boolean>(false);
   const isTicketSidebarOpen = ref<boolean>(false);
+  const isEmailSidebarOpen = ref<boolean>(false);
   const isLayersOpen = ref<boolean>(false);
   const isPagesOpen = ref<boolean>(false);
+  const isCanvasSpotlightActive = ref<boolean>(false);
+  const pagesOverviewMode = ref<'flow' | 'grid'>('flow');
+  const isReviewGateMode = ref<boolean>(false);
+  const returnToReviewPending = ref<boolean>(false);
+  const returnToOverviewAfterPreview = ref<boolean>(false);
+  const isPreFlightOpen = ref<boolean>(false);
+  const focusedAuditIssueId = ref<string | null>(null);
+  const pinnedAuditPageId = ref<string | null>(null);
+  const focusedCopyTarget = ref<{ pageId: string; widgetId: string; propPath?: string } | null>(null);
   const selectedMediaRatio = ref<string>('Full screen landing page');
+
+  const campaignGoal = computed<CampaignGoal>(
+    () => pages.value[0]?.page_settings?.campaignGoal || 'auto'
+  );
+
+  const headerLogoMode = computed<HeaderLogoMode>(() => {
+    const raw = pages.value[0]?.page_settings?.headerLogoMode as string | undefined;
+    return raw === 'cover_confirmation' || raw === 'off' ? 'cover_confirmation' : 'all';
+  });
+
+  function setHeaderLogoMode(mode: HeaderLogoMode) {
+    if (isReadOnlyViewer.value) return;
+    const normalized: HeaderLogoMode = mode === 'cover_confirmation' ? 'cover_confirmation' : 'all';
+    const now = new Date().toISOString();
+    pages.value.forEach(p => {
+      if (!p.page_settings) {
+        p.page_settings = { seoTitle: p.page_name || 'Page', seoDescription: '', theme: 'the-707-standard' };
+      }
+      p.page_settings = {
+        ...p.page_settings,
+        headerLogoMode: normalized
+      };
+      p.updated_at = now;
+    });
+    pushHistory();
+    showToast(
+      normalized === 'all'
+        ? '707 header mark shown on all pages.'
+        : '707 header mark shown on Cover & Pass screens only.'
+    );
+  }
+
+  const ignoredAuditIssueIds = computed<string[]>(
+    () => pages.value[0]?.page_settings?.ignoredAuditIssueIds || []
+  );
+
+  const campaignAuditReport = computed<CampaignAuditReport>(() =>
+    auditCampaign(pages.value, currentProjectComments.value, {
+      goal: campaignGoal.value,
+      projectTitle: currentProjectId.value ? projectTitle.value : undefined,
+      publicSlug: currentProjectId.value ? currentProject.value?.slug : undefined,
+      eventConfig: currentProjectId.value ? pages.value[0]?.page_settings?.eventConfig : undefined,
+      ignoredIssueIds: ignoredAuditIssueIds.value
+    })
+  );
 
   // Project Loading Curtain State (Figma Node 224:9099)
   const isProjectLoading = ref<boolean>(false);
@@ -345,16 +472,45 @@ export const useEditorStore = defineStore('editor', () => {
     return hero?.props?.ratio === 'Dynamic Fit';
   });
 
-  function canAddWidget(type: WidgetType): { allowed: boolean; reason?: string } {
+  const isCurrentPageVerificationOnly = computed(() => {
+    const tree = currentPage.value?.widget_tree || [];
+    return tree.some(w => w.type === 'AccessVerification');
+  });
+
+  function canAddWidget(type: WidgetType, targetPageOverride?: ActivationPage): { allowed: boolean; reason?: string } {
+    const page = targetPageOverride || currentPage.value;
+    // Email pages use a structured email template inspector rather than freeform widgets.
+    if (page?.kind === 'email') {
+      return { allowed: false, reason: 'Guest Email uses the structured Email Design inspector on the right.' };
+    }
     // The Ticket page holds only what can be printed on a pass.
-    if (currentPage.value?.kind === 'ticket') {
+    if (page?.kind === 'ticket') {
       if (['TicketField', 'TextBanner', 'HeroDrop'].includes(type)) return { allowed: true };
       return { allowed: false, reason: 'The Ticket page takes text, images and ticket data blocks only.' };
     }
     if (type === 'TicketField') {
       return { allowed: false, reason: 'Ticket data blocks go on the Ticket page.' };
     }
-    const tree = currentPage.value?.widget_tree || [];
+    const tree = page?.widget_tree || [];
+
+    // Invite Check (AccessVerification) pages are dedicated: standalone centered block with its own built-in sticky button.
+    const hasVerification = tree.some(w => w.type === 'AccessVerification');
+    if (hasVerification) {
+      return {
+        allowed: false,
+        reason: 'Invite Check uses its own dedicated page with a built-in bottom button. Add a new page for other blocks.'
+      };
+    }
+    if (type === 'AccessVerification') {
+      if (tree.length > 0) {
+        return {
+          allowed: false,
+          reason: 'Invite Check needs its own empty page (it already includes a built-in bottom button). Add a new page or remove existing blocks first.'
+        };
+      }
+      return { allowed: true };
+    }
+
     const hero = tree.find(w => w.type === 'HeroDrop');
     if (hero?.props?.ratio === 'Dynamic Fit') {
       if (type === 'HeroDrop') {
@@ -374,16 +530,16 @@ export const useEditorStore = defineStore('editor', () => {
         }
         return { allowed: true };
       }
-      return { 
-        allowed: false, 
-        reason: 'Dynamic Fit preset is optimized for 1 Banner + 1 Text + 1 Action Button. Switch preset to add more widget types.' 
+      return {
+        allowed: false,
+        reason: 'Dynamic Fit preset is optimized for 1 Banner + 1 Text + 1 Action Button. Switch preset to add more widget types.'
       };
     }
 
     if (type === 'GuestEPass' || type === 'LiveQueuePass') {
       const allWidgets = pages.value.flatMap(p => p.widget_tree);
-      const hasFormInput = allWidgets.some(w => 
-        w.type === 'FieldInput' || 
+      const hasFormInput = allWidgets.some(w =>
+        w.type === 'FieldInput' ||
         w.type === 'RegistrationForm' ||
         w.type === 'DocumentUpload' ||
         (w.props?.modalProps && (w.props.modalProps.variant === 'message-field' || w.props.modalProps.fieldType)) ||
@@ -445,43 +601,133 @@ export const useEditorStore = defineStore('editor', () => {
       activePageIndex.value = index;
       selectedWidgetId.value = null;
       if (!isPagesOpen.value) {
-        panX.value = getPageCenterOffsetX(index);
-        panY.value = 0;
+        centerCanvasOnPage(index);
       }
     }
   }
 
   function getPageCenterOffsetX(index: number, zoom = zoomLevel.value): number {
-    const totalPages = pages.value.length;
-    // Total items in flex row = totalPages + 1 (including the Add Page canvas card)
-    // Geometric center of the flex row is at item index totalPages / 2
-    const centerIndex = totalPages / 2;
-    const offset = -(index - centerIndex) * 457 * (zoom / 100);
+    const GAP = 64;
+    const ADD_PAGE_WIDTH = 64; // Matches the weightless circular "+ Add Page" control at the end of Guest Flow
+    const ZONE_DIVIDER_WIDTH = 128; // Horizontal gap + vertical hairline separating Guest Flow & Delivery Assets
+    if (!pages.value.length) return 0;
+
+    const clampedIdx = Math.max(0, Math.min(index, pages.value.length - 1));
+    const funnelEntries = pages.value
+      .map((p, idx) => ({ idx, w: 393, companion: isCompanionPage(p) }))
+      .filter(e => !e.companion);
+    const companionEntries = pages.value
+      .map((p, idx) => ({ idx, w: p.kind === 'ticket' ? 340 : EMAIL_ARTBOARD_WIDTH, companion: isCompanionPage(p) }))
+      .filter(e => e.companion);
+
+    const hasCompanions = companionEntries.length > 0;
+    const addBlockWidth = isReadOnlyViewer.value ? 0 : (funnelEntries.length > 0 ? GAP + ADD_PAGE_WIDTH : ADD_PAGE_WIDTH);
+    const zone1Width =
+      funnelEntries.reduce((sum, e) => sum + e.w, 0) +
+      Math.max(0, funnelEntries.length - 1) * GAP +
+      addBlockWidth;
+    const zone2Width = hasCompanions
+      ? companionEntries.reduce((sum, e) => sum + e.w, 0) + Math.max(0, companionEntries.length - 1) * GAP
+      : 0;
+
+    const totalWidth = hasCompanions
+      ? zone1Width + ZONE_DIVIDER_WIDTH + zone2Width
+      : zone1Width;
+
+    let pageCenterX = 0;
+    const funnelPos = funnelEntries.findIndex(e => e.idx === clampedIdx);
+    if (funnelPos >= 0) {
+      let leftX = 0;
+      for (let i = 0; i < funnelPos; i++) {
+        leftX += funnelEntries[i].w + GAP;
+      }
+      pageCenterX = leftX + funnelEntries[funnelPos].w / 2;
+    } else {
+      const compPos = companionEntries.findIndex(e => e.idx === clampedIdx);
+      if (compPos < 0) return 0;
+      let leftX = zone1Width + ZONE_DIVIDER_WIDTH;
+      for (let i = 0; i < compPos; i++) {
+        leftX += companionEntries[i].w + GAP;
+      }
+      pageCenterX = leftX + companionEntries[compPos].w / 2;
+    }
+
+    const rowCenterX = totalWidth / 2;
+    const offset = (rowCenterX - pageCenterX) * (zoom / 100);
     return Math.abs(offset) < 0.001 ? 0 : Math.round(offset * 100) / 100;
+  }
+
+  function getPageCenterOffsetY(_index: number, _zoom = zoomLevel.value): number {
+    // Layout 1A: Single horizontal baseline across Guest Flow & Delivery Assets (zero vertical jumping)
+    return 0;
+  }
+
+  function centerCanvasOnPage(index: number, zoom = zoomLevel.value) {
+    panX.value = getPageCenterOffsetX(index, zoom);
+    panY.value = getPageCenterOffsetY(index, zoom);
+  }
+
+  function activateCanvasSpotlight(index: number) {
+    focusPage(index);
+    isCanvasSpotlightActive.value = true;
+  }
+
+  function exitCanvasSpotlight() {
+    isCanvasSpotlightActive.value = false;
   }
 
   function focusPage(index: number) {
     if (index < 0 || index >= pages.value.length) return;
+    let resolvedIndex = index;
+    if (isPagesOpen.value && !isReadOnlyViewer.value) {
+      const targetId = pages.value[index]?.id;
+      if (syncCanvasPageOrderToFlow()) {
+        pushHistory();
+      }
+      if (targetId) {
+        const nextIdx = pages.value.findIndex(p => p.id === targetId);
+        if (nextIdx >= 0) resolvedIndex = nextIdx;
+      }
+    }
+    isFitMode.value = true;
     zoomLevel.value = fitZoomLevel.value;
-    selectPage(index);
+    if (activePageIndex.value !== resolvedIndex) {
+      isHeroFreeDragActive.value = false;
+      activePageIndex.value = resolvedIndex;
+      selectedWidgetId.value = null;
+    }
     isPagesOpen.value = false;
-    panX.value = getPageCenterOffsetX(index);
-    panY.value = 0;
+    isReviewGateMode.value = false;
+    isPreFlightOpen.value = false;
+    pinnedAuditPageId.value = null;
+    focusedAuditIssueId.value = null;
+    focusedCopyTarget.value = null;
+    centerCanvasOnPage(resolvedIndex, fitZoomLevel.value);
   }
 
-  /** Index of the Ticket page (always last), or -1. */
+  /** Index of the Ticket page, or -1. */
   const ticketPageIndex = computed(() => pages.value.findIndex(p => p.kind === 'ticket'));
+
+  /** Index of the Guest Email design page, or -1. */
+  const emailPageIndex = computed(() => pages.value.findIndex(p => p.kind === 'email'));
+
+  /** First companion page index (Ticket PDF or Guest Email) — funnel pages always live before this index. */
+  const firstCompanionPageIndex = computed(() => {
+    const idx = pages.value.findIndex(p => isCompanionPage(p));
+    return idx >= 0 ? idx : pages.value.length;
+  });
 
   /**
    * Adds the Ticket page when the campaign gets a Ticket Summary. It sits after
-   * every funnel page and is never shown to guests as a step.
+   * every funnel page (and before Email if present) and is never shown to guests as a step.
    * Returns true when a page was created.
    */
   function ensureTicketPage(): boolean {
     if (ticketPageIndex.value >= 0) return false;
     const now = new Date().toISOString();
     const base = pages.value[0];
-    pages.value.push({
+    const insertAt = emailPageIndex.value >= 0 ? emailPageIndex.value : pages.value.length;
+    pages.value.splice(insertAt, 0, {
       id: `page_ticket_${Date.now()}`,
       kind: 'ticket',
       brand_id: base?.brand_id || '1',
@@ -493,57 +739,273 @@ export const useEditorStore = defineStore('editor', () => {
       status: 'draft',
       current_version: 1,
       widget_tree: defaultTicketWidgets().map((w, i) => ({ id: `${w.type.toLowerCase()}_${Date.now()}_${i}`, type: w.type, props: w.props })),
-      page_settings: { seoTitle: 'Ticket', seoDescription: '', theme: 'the-707-standard' },
+      page_settings: {
+        seoTitle: 'Ticket',
+        seoDescription: '',
+        theme: 'the-707-standard',
+        ticketDesign: { ...DEFAULT_TICKET_DESIGN }
+      },
       created_at: now,
       updated_at: now
     });
+    if (!isPagesOpen.value) {
+      centerCanvasOnPage(activePageIndex.value);
+    }
     return true;
   }
 
-  function addPage() {
-    const pageNumber = (ticketPageIndex.value >= 0 ? ticketPageIndex.value : pages.value.length) + 1;
-    const insertAt = ticketPageIndex.value >= 0 ? ticketPageIndex.value : pages.value.length;
+  function addTicketPage() {
+    if (isReadOnlyViewer.value) return;
+    const created = ensureTicketPage();
+    const idx = ticketPageIndex.value;
+    if (idx >= 0) {
+      focusPage(idx);
+      openTicketSidebar();
+      if (created) {
+        pushHistory();
+        showToast('Ticket (PDF) page added — customize your downloadable boarding pass.');
+      }
+    }
+  }
+
+  function removeTicketPage() {
+    if (isReadOnlyViewer.value) return;
+    const idx = ticketPageIndex.value;
+    if (idx < 0) return;
+    pages.value.splice(idx, 1);
+    isTicketSidebarOpen.value = false;
+    if (activePageIndex.value >= pages.value.length) {
+      activePageIndex.value = Math.max(0, pages.value.length - 1);
+    }
+    if (!isPagesOpen.value) {
+      centerCanvasOnPage(activePageIndex.value);
+    }
+    pushHistory();
+    showToast('Removed Ticket (PDF) page.');
+  }
+
+  function updateTicketDesign(patch: Partial<TicketDesignConfig>) {
+    if (isReadOnlyViewer.value) return;
+    const idx = ticketPageIndex.value;
+    if (idx < 0) return;
+    const page = pages.value[idx];
+    const curr = resolveTicketDesignConfig(page);
+    if (!page.page_settings) {
+      page.page_settings = { seoTitle: 'Ticket', seoDescription: '', theme: 'the-707-standard' };
+    }
+    page.page_settings = {
+      ...page.page_settings,
+      ticketDesign: {
+        ...curr,
+        ...patch
+      }
+    };
+    page.updated_at = new Date().toISOString();
+    pushHistory();
+  }
+
+  /**
+   * Ensures the campaign has a structured Guest Email design page at the end of the strip.
+   * Returns true when a new email page was created.
+   */
+  function ensureEmailPage(): boolean {
+    if (emailPageIndex.value >= 0) return false;
+    const base = pages.value[0];
+    const created = defaultEmailPage({
+      brand_id: base?.brand_id || '1',
+      brand_slug: base?.brand_slug || 'atmos',
+      slug: 'email'
+    });
+    pages.value.push(created);
+    if (!isPagesOpen.value) {
+      centerCanvasOnPage(activePageIndex.value);
+    }
+    return true;
+  }
+
+  function addEmailPage() {
+    if (isReadOnlyViewer.value) return;
+    const created = ensureEmailPage();
+    const idx = emailPageIndex.value;
+    if (idx >= 0) {
+      focusPage(idx);
+      openEmailSidebar();
+      if (created) {
+        pushHistory();
+        showToast('Guest Email page added — customize your confirmation email.');
+      }
+    }
+  }
+
+  function removeEmailPage() {
+    if (isReadOnlyViewer.value) return;
+    const idx = emailPageIndex.value;
+    if (idx < 0) return;
+    pages.value.splice(idx, 1);
+    isEmailSidebarOpen.value = false;
+    if (activePageIndex.value >= pages.value.length) {
+      activePageIndex.value = Math.max(0, pages.value.length - 1);
+    }
+    if (!isPagesOpen.value) {
+      centerCanvasOnPage(activePageIndex.value);
+    }
+    pushHistory();
+    showToast('Removed Guest Email page.');
+  }
+
+  function setActiveEmailVariant(variant: EmailTemplateVariantKey) {
+    const idx = emailPageIndex.value;
+    if (idx < 0) return;
+    const page = pages.value[idx];
+    const curr = resolveEmailDesign(page);
+    if (curr.activeVariant === variant) return;
+    if (!page.page_settings) {
+      page.page_settings = { seoTitle: 'Guest Email', seoDescription: '', theme: 'the-707-standard' };
+    }
+    page.page_settings = {
+      ...page.page_settings,
+      emailDesign: {
+        ...curr,
+        activeVariant: variant
+      }
+    };
+  }
+
+  function updateEmailTemplate(variant: EmailTemplateVariantKey, patch: Partial<EmailTemplateDesign>) {
+    if (isReadOnlyViewer.value) return;
+    const idx = emailPageIndex.value;
+    if (idx < 0) return;
+    const page = pages.value[idx];
+    const curr = resolveEmailDesign(page);
+    if (!page.page_settings) {
+      page.page_settings = { seoTitle: 'Guest Email', seoDescription: '', theme: 'the-707-standard' };
+    }
+    page.page_settings = {
+      ...page.page_settings,
+      emailDesign: {
+        ...curr,
+        activeVariant: variant,
+        [variant]: {
+          ...curr[variant],
+          ...patch
+        }
+      }
+    };
+    page.updated_at = new Date().toISOString();
+    pushHistory();
+  }
+
+  /**
+   * Preserves root campaign metadata (public slug, campaignGoal, eventConfig,
+   * backNavigationMode, ignoredAuditIssueIds) on pages[0] whenever Page 1 changes
+   * via page reordering, inserting before Page 1, or deleting Page 1.
+   */
+  function transferRootCampaignMetadata(oldRoot: ActivationPage | undefined, newRoot: ActivationPage | undefined) {
+    if (!oldRoot || !newRoot || oldRoot === newRoot) return;
+    const rootSlug = oldRoot.slug;
+    const oldSettings = oldRoot.page_settings || ({} as any);
+    newRoot.page_settings = {
+      ...(newRoot.page_settings || { seoTitle: newRoot.page_name || 'Page 1', seoDescription: '', theme: 'the-707-standard' }),
+      ...(oldSettings.campaignGoal !== undefined ? { campaignGoal: oldSettings.campaignGoal } : {}),
+      ...(oldSettings.eventConfig !== undefined ? { eventConfig: JSON.parse(JSON.stringify(oldSettings.eventConfig)) } : {}),
+      ...(oldSettings.backNavigationMode !== undefined ? { backNavigationMode: oldSettings.backNavigationMode } : {}),
+      ...(oldSettings.headerLogoMode !== undefined ? { headerLogoMode: oldSettings.headerLogoMode } : {}),
+      ...(oldSettings.ignoredAuditIssueIds !== undefined ? { ignoredAuditIssueIds: [...oldSettings.ignoredAuditIssueIds] } : {})
+    };
+    if (rootSlug) {
+      newRoot.slug = rootSlug;
+      const oldIdx = pages.value.indexOf(oldRoot);
+      if (oldIdx > 0 && oldRoot.slug === rootSlug) {
+        oldRoot.slug = `page-${oldIdx + 1}`;
+      }
+    }
+    newRoot.updated_at = new Date().toISOString();
+  }
+
+  function insertPageAt(targetIndex: number): ActivationPage {
+    const maxInsert = ticketPageIndex.value >= 0 ? ticketPageIndex.value : pages.value.length;
+    const insertAt = Math.max(0, Math.min(targetIndex, maxInsert));
+    const pageNumber = maxInsert + 1;
+    const oldRoot = pages.value[0];
     const newPage: ActivationPage = {
-      id: `page_${Date.now()}`,
+      id: `page_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
       brand_id: currentPage.value?.brand_id || '1',
       brand_slug: currentPage.value?.brand_slug || 'atmos',
       title: '',
       page_name: '',
       is_custom_name: false,
       slug: `page-${pageNumber}`,
-      description: `Page ${pageNumber} of campaign activation`,
+      description: `Page ${insertAt + 1} of campaign activation`,
       status: 'draft',
       current_version: 1,
       widget_tree: [],
       page_settings: {
-        seoTitle: `Page ${pageNumber}`,
+        seoTitle: `Page ${insertAt + 1}`,
         seoDescription: '',
-        theme: 'the-707-standard'
+        theme: 'the-707-standard',
+        ...(oldRoot?.page_settings?.headerLogoMode ? { headerLogoMode: oldRoot.page_settings.headerLogoMode } : {})
       },
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString()
     };
     syncPageName(newPage, insertAt);
-    // New funnel pages go before the Ticket page, which stays last.
     pages.value.splice(insertAt, 0, newPage);
+    if (insertAt === 0 && oldRoot) {
+      transferRootCampaignMetadata(oldRoot, pages.value[0]);
+    }
     activePageIndex.value = insertAt;
+    selectedWidgetId.value = null;
     if (!isPagesOpen.value) {
-      panX.value = getPageCenterOffsetX(activePageIndex.value);
-      panY.value = 0;
+      centerCanvasOnPage(activePageIndex.value);
     }
     pushHistory();
     return newPage;
   }
 
+  function addPage() {
+    const insertAt = firstCompanionPageIndex.value;
+    return insertPageAt(insertAt);
+  }
+
+  function movePage(fromIndex: number, toIndex: number) {
+    if (isReadOnlyViewer.value) return;
+    const maxFunnelIdx = firstCompanionPageIndex.value - 1;
+    if (fromIndex < 0 || fromIndex > maxFunnelIdx) return;
+    const clampedTo = Math.max(0, Math.min(toIndex, maxFunnelIdx));
+    if (fromIndex === clampedTo) return;
+    if (isCompanionPage(pages.value[fromIndex])) return;
+
+    const oldRoot = pages.value[0];
+
+    const [moved] = pages.value.splice(fromIndex, 1);
+    pages.value.splice(clampedTo, 0, moved);
+
+    if (pages.value[0] !== oldRoot) {
+      transferRootCampaignMetadata(oldRoot, pages.value[0]);
+    }
+
+    activePageIndex.value = clampedTo;
+    if (!isPagesOpen.value) {
+      centerCanvasOnPage(activePageIndex.value);
+    }
+    pushHistory();
+    const label = moved.page_name || inferPageName(moved, clampedTo);
+    showToast(`Moved “${label}” to Page ${clampedTo + 1}.`);
+  }
+
   function removePage(index: number) {
+    if (isReadOnlyViewer.value) return;
     if (pages.value.length <= 1) return;
+    const oldRoot = pages.value[0];
     pages.value.splice(index, 1);
+    if (index === 0 && pages.value[0]) {
+      transferRootCampaignMetadata(oldRoot, pages.value[0]);
+    }
     if (activePageIndex.value >= pages.value.length) {
       activePageIndex.value = pages.value.length - 1;
     }
     if (!isPagesOpen.value) {
-      panX.value = getPageCenterOffsetX(activePageIndex.value);
-      panY.value = 0;
+      centerCanvasOnPage(activePageIndex.value);
     }
     pushHistory();
   }
@@ -553,6 +1015,10 @@ export const useEditorStore = defineStore('editor', () => {
     if (!source) return;
     if (source.kind === 'ticket') {
       showToast('A campaign has one Ticket page.');
+      return;
+    }
+    if (source.kind === 'email') {
+      showToast('A campaign has one Email page.');
       return;
     }
     const newPageNumber = pages.value.length + 1;
@@ -575,22 +1041,7 @@ export const useEditorStore = defineStore('editor', () => {
     pages.value.splice(index + 1, 0, clonedPage);
     activePageIndex.value = index + 1;
     if (!isPagesOpen.value) {
-      panX.value = getPageCenterOffsetX(activePageIndex.value);
-      panY.value = 0;
-    }
-    pushHistory();
-  }
-
-  function movePage(fromIndex: number, toIndex: number) {
-    if (toIndex < 0 || toIndex >= pages.value.length) return;
-    // The Ticket page is not a funnel step: it stays last.
-    if (pages.value[fromIndex]?.kind === 'ticket' || pages.value[toIndex]?.kind === 'ticket') return;
-    const item = pages.value.splice(fromIndex, 1)[0];
-    pages.value.splice(toIndex, 0, item);
-    activePageIndex.value = toIndex;
-    if (!isPagesOpen.value) {
-      panX.value = getPageCenterOffsetX(activePageIndex.value);
-      panY.value = 0;
+      centerCanvasOnPage(activePageIndex.value);
     }
     pushHistory();
   }
@@ -664,17 +1115,28 @@ export const useEditorStore = defineStore('editor', () => {
           expiredText: 'RAFFLE CLOSED'
         };
         break;
-      case 'RaffleForm':
+      case 'RaffleForm': {
+        const ts = Date.now();
         defaultProps = {
+          title: 'ENTER RAFFLE',
+          subtitle: 'One entry per verified guest.',
           heading: 'ENTER RAFFLE',
-          subheading: 'One entry per verified ID/KTP',
+          subheading: 'One entry per verified guest.',
+          titleTypographyStyle: 'heading-3',
+          typographyStyle: 'heading-3',
+          showSizePicker: true,
+          sizeLabel: 'Select Size',
           sizeSystem: 'US Mens',
+          sizeRequired: true,
           sizes: ['7', '7.5', '8', '8.5', '9', '9.5', '10', '10.5', '11', '12'],
-          requireInstagram: true,
-          requirePhone: true,
-          ctaLabel: 'SUBMIT ENTRY'
+          fields: [
+            { id: `fld_name_${ts}`, name: 'Full Name', placeholder: 'Full Name*', type: 'text', required: true, value: '' },
+            { id: `fld_email_${ts + 1}`, name: 'Email Address', placeholder: 'Email Address*', type: 'email', required: true, value: '' },
+            { id: `fld_wa_${ts + 2}`, name: 'WhatsApp Number', placeholder: 'WhatsApp Number*', type: 'tel', countryCode: '+62', required: true, value: '' }
+          ]
         };
         break;
+      }
       case 'RsvpForm':
         defaultProps = {
           heading: 'CONFIRM ATTENDANCE',
@@ -801,6 +1263,25 @@ export const useEditorStore = defineStore('editor', () => {
           uploadedFiles: []
         };
         break;
+      case 'AccessVerification':
+        defaultProps = {
+          title: 'VIP ACCESS VERIFICATION',
+          subtitle: 'Enter your registered WhatsApp number to verify your invitation and continue.',
+          titleTypographyStyle: 'heading-3',
+          typographyStyle: 'heading-3',
+          verifyField: 'phone',
+          countryCode: '+62',
+          placeholder: '812 1234 5678',
+          showWhyWeNeedThis: true,
+          whyWeNeedThisLabel: '',
+          whyWeNeedThisBody: '',
+          buttonLabel: 'VERIFY & CONTINUE',
+          buttonVariant: 'black',
+          variant: 'black',
+          positionMode: 'sticky-bottom',
+          targetPageId: ''
+        };
+        break;
       case 'TicketField':
         defaultProps = { fields: ['guestName'], align: 'left', logoColorMode: 'black' };
         break;
@@ -905,10 +1386,12 @@ export const useEditorStore = defineStore('editor', () => {
       openButtonSidebar();
     } else if (type === 'MultipleChoice') {
       openChoiceSidebar();
-    } else if (type === 'RegistrationForm') {
+    } else if (type === 'RegistrationForm' || type === 'RaffleForm') {
       openFormSidebar();
     } else if (type === 'DocumentUpload') {
       openDocumentSidebar();
+    } else if (type === 'AccessVerification') {
+      openVerificationSidebar();
     } else if (type === 'ModalOverlay') {
       openModalSidebar();
     } else if (type === 'GuestEPass' || type === 'LiveQueuePass') {
@@ -976,6 +1459,72 @@ export const useEditorStore = defineStore('editor', () => {
     pushHistory();
   }
 
+  function moveWidgetOnPage(pageIndex: number, fromIndex: number, toIndex: number) {
+    if (isReadOnlyViewer.value) return;
+    const page = pages.value[pageIndex];
+    if (!page) return;
+    if (fromIndex < 0 || fromIndex >= page.widget_tree.length) return;
+    const clampedTo = Math.max(0, Math.min(toIndex, page.widget_tree.length - 1));
+    if (fromIndex === clampedTo) return;
+    const [item] = page.widget_tree.splice(fromIndex, 1);
+    page.widget_tree.splice(clampedTo, 0, item);
+    page.updated_at = new Date().toISOString();
+    pushHistory();
+  }
+
+  function toggleWidgetVisibility(pageIndex: number, widgetId: string) {
+    if (isReadOnlyViewer.value) return;
+    const page = pages.value[pageIndex];
+    if (!page) return;
+    const widget = page.widget_tree.find(w => w.id === widgetId);
+    if (!widget) return;
+    widget.isHidden = !widget.isHidden;
+    if (widget.isHidden && selectedWidgetId.value === widgetId) {
+      selectedWidgetId.value = null;
+    }
+    page.updated_at = new Date().toISOString();
+    pushHistory();
+  }
+
+  function duplicateWidgetOnPage(pageIndex: number, widgetId: string) {
+    if (isReadOnlyViewer.value) return;
+    const page = pages.value[pageIndex];
+    if (!page) return;
+    const idx = page.widget_tree.findIndex(w => w.id === widgetId);
+    if (idx < 0) return;
+    const source = page.widget_tree[idx];
+    const check = canAddWidget(source.type, page);
+    if (!check.allowed) {
+      if (check.reason) showToast(check.reason);
+      return;
+    }
+    const newId = `${source.type.toLowerCase()}_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
+    const cloned: WidgetItem = {
+      ...JSON.parse(JSON.stringify(source)),
+      id: newId
+    };
+    page.widget_tree.splice(idx + 1, 0, cloned);
+    activePageIndex.value = pageIndex;
+    selectedWidgetId.value = newId;
+    page.updated_at = new Date().toISOString();
+    pushHistory();
+  }
+
+  function removeWidgetOnPage(pageIndex: number, widgetId: string) {
+    if (isReadOnlyViewer.value) return;
+    const page = pages.value[pageIndex];
+    if (!page) return;
+    const idx = page.widget_tree.findIndex(w => w.id === widgetId);
+    if (idx < 0) return;
+    page.widget_tree.splice(idx, 1);
+    if (selectedWidgetId.value === widgetId) {
+      selectedWidgetId.value = null;
+    }
+    page.updated_at = new Date().toISOString();
+    syncPageName(page, pageIndex);
+    pushHistory();
+  }
+
   const widgetClipboard = ref<WidgetItem | null>(null);
 
   function copyWidget(id?: string) {
@@ -1020,7 +1569,7 @@ export const useEditorStore = defineStore('editor', () => {
     if (!targetPage) return;
 
     const source = widgetClipboard.value;
-    const check = canAddWidget(source.type);
+    const check = canAddWidget(source.type, targetPage);
     if (!check.allowed) {
       if (check.reason) showToast(check.reason);
       return;
@@ -1039,40 +1588,389 @@ export const useEditorStore = defineStore('editor', () => {
     showToast(`Pasted onto Page ${pIdx + 1}`);
   }
 
-  function moveWidgetToPage(widgetId: string, targetPageIndex: number) {
+  function moveWidgetToPage(widgetId: string, targetPageIndex: number, targetWidgetIndex?: number) {
+    if (isReadOnlyViewer.value) return;
     if (targetPageIndex < 0 || targetPageIndex >= pages.value.length) return;
     let foundWidget: WidgetItem | null = null;
     let sourcePageIdx = -1;
+    let sourceWidgetIdx = -1;
 
     for (let i = 0; i < pages.value.length; i++) {
       const wIdx = pages.value[i].widget_tree.findIndex(w => w.id === widgetId);
       if (wIdx !== -1) {
         foundWidget = pages.value[i].widget_tree.splice(wIdx, 1)[0];
         sourcePageIdx = i;
+        sourceWidgetIdx = wIdx;
         break;
       }
     }
 
     if (!foundWidget) return;
+    const targetPage = pages.value[targetPageIndex];
     if (sourcePageIdx === targetPageIndex) {
-      pages.value[sourcePageIdx].widget_tree.push(foundWidget);
+      const insertAt =
+        typeof targetWidgetIndex === 'number'
+          ? Math.max(0, Math.min(targetWidgetIndex, targetPage.widget_tree.length))
+          : targetPage.widget_tree.length;
+      targetPage.widget_tree.splice(insertAt, 0, foundWidget);
+      if (insertAt !== sourceWidgetIdx) {
+        targetPage.updated_at = new Date().toISOString();
+        pushHistory();
+      }
       return;
     }
 
-    const targetPage = pages.value[targetPageIndex];
-    targetPage.widget_tree.push(foundWidget);
+    // Prevent dragging funnel widgets into Guest Email or non-ticket widgets into Ticket PDF page
+    if (targetPage.kind === 'email') {
+      pages.value[sourcePageIdx].widget_tree.splice(sourceWidgetIdx, 0, foundWidget);
+      showToast('Guest Email uses the structured Email Design inspector.');
+      return;
+    }
+    if (targetPage.kind === 'ticket' && foundWidget.type !== 'TicketField' && foundWidget.type !== 'HeroDrop' && foundWidget.type !== 'TextBanner') {
+      pages.value[sourcePageIdx].widget_tree.splice(sourceWidgetIdx, 0, foundWidget);
+      showToast('That block cannot be placed on the PDF Ticket layout.');
+      return;
+    }
+    const moveCheck = canAddWidget(foundWidget.type, targetPage);
+    if (!moveCheck.allowed) {
+      pages.value[sourcePageIdx].widget_tree.splice(sourceWidgetIdx, 0, foundWidget);
+      if (moveCheck.reason) showToast(moveCheck.reason);
+      return;
+    }
+
+    const insertAt =
+      typeof targetWidgetIndex === 'number'
+        ? Math.max(0, Math.min(targetWidgetIndex, targetPage.widget_tree.length))
+        : targetPage.widget_tree.length;
+    targetPage.widget_tree.splice(insertAt, 0, foundWidget);
+    targetPage.updated_at = new Date().toISOString();
+    pages.value[sourcePageIdx].updated_at = new Date().toISOString();
     activePageIndex.value = targetPageIndex;
     selectedWidgetId.value = widgetId;
     pushHistory();
-    showToast(`Moved to Page ${targetPageIndex + 1}`);
+    showToast(`Moved to Page ${targetPageIndex + 1}.`);
   }
 
   function updateWidgetProps(id: string, newProps: Record<string, any>) {
     const widget = currentPage.value.widget_tree.find(w => w.id === id);
     if (widget) {
-      widget.props = { ...widget.props, ...newProps };
+      const prevProps = widget.props || {};
+      const routePropsChanged =
+        ('targetPageId' in newProps && newProps.targetPageId !== prevProps.targetPageId) ||
+        ('ctaTargetPageId' in newProps && newProps.ctaTargetPageId !== prevProps.ctaTargetPageId) ||
+        ('secondaryTargetPageId' in newProps && newProps.secondaryTargetPageId !== prevProps.secondaryTargetPageId) ||
+        (widget.type === 'MultipleChoice' && Array.isArray(newProps.options) &&
+          JSON.stringify((newProps.options || []).map((o: any) => [o?.id, o?.routeAction, o?.routeTargetPageId])) !==
+          JSON.stringify((prevProps.options || []).map((o: any) => [o?.id, o?.routeAction, o?.routeTargetPageId])));
+
+      widget.props = { ...prevProps, ...newProps };
+      if (routePropsChanged) {
+        syncCanvasPageOrderToFlow();
+      }
       pushHistory();
     }
+  }
+
+  function updateWidgetPropsOnPage(
+    pageIndex: number,
+    widgetId: string,
+    newProps: Record<string, any>,
+    opts: { syncFlowOrder?: boolean } = {}
+  ) {
+    if (isReadOnlyViewer.value) return;
+    const page = pages.value[pageIndex];
+    if (!page) return;
+    const widget = page.widget_tree.find(w => w.id === widgetId);
+    if (!widget) return;
+    widget.props = { ...widget.props, ...newProps };
+    page.updated_at = new Date().toISOString();
+    if (opts.syncFlowOrder) {
+      syncCanvasPageOrderToFlow();
+    }
+    pushHistory();
+  }
+
+  function renamePage(pageIndex: number, rawName: string) {
+    if (isReadOnlyViewer.value) return;
+    const page = pages.value[pageIndex];
+    if (!page) return;
+    const cleaned = String(rawName || '').trim();
+    const nextName = cleaned || inferPageName(page, pageIndex);
+    if (page.page_name === nextName && page.title === nextName) return;
+    page.page_name = nextName;
+    page.title = nextName;
+    page.updated_at = new Date().toISOString();
+    pushHistory();
+  }
+
+  /**
+   * Reorders `pages.value` (the Design Canvas left-to-right artboard order)
+   * to match the visual flow-graph order from Review & Submit / Pages Overview
+   * (reachable pages in BFS column/row order, then any unlinked funnel pages,
+   * with companion Ticket/Email pages always kept at the end).
+   */
+  function syncCanvasPageOrderToFlow(opts: { pushUndo?: boolean } = {}): boolean {
+    if (pages.value.length <= 1) return false;
+    const layout = buildPageFlowLayout(pages.value);
+    const funnelNodes = layout.nodes.filter(n => !n.isTicket && !n.isEmail);
+    if (funnelNodes.length <= 1) return false;
+
+    const reachable = funnelNodes
+      .filter(n => !n.isOrphan)
+      .sort((a, b) => (a.col - b.col) || (a.row - b.row) || (a.pageIndex - b.pageIndex));
+    const orphans = funnelNodes
+      .filter(n => n.isOrphan)
+      .sort((a, b) => a.pageIndex - b.pageIndex);
+
+    const desiredFunnelIds = [...reachable, ...orphans].map(n => n.pageId);
+    const currentFunnel = pages.value.filter(p => !isCompanionPage(p));
+    const currentFunnelIds = currentFunnel.map(p => p.id);
+
+    if (
+      desiredFunnelIds.length !== currentFunnelIds.length ||
+      desiredFunnelIds.every((id, i) => id === currentFunnelIds[i])
+    ) {
+      return false;
+    }
+
+    // Snapshot implicit "Next Page (auto)" neighbors before reordering so sequential links stay intact
+    const implicitNextTargetByPageId = new Map<string, string>();
+    for (let i = 0; i < pages.value.length; i++) {
+      const p = pages.value[i];
+      if (isCompanionPage(p)) continue;
+      const next = pages.value[i + 1];
+      if (next && !isCompanionPage(next)) {
+        implicitNextTargetByPageId.set(p.id, next.id);
+      }
+    }
+
+    const oldRoot = pages.value[0];
+    const currentActivePageId = pages.value[activePageIndex.value]?.id;
+    const byId = new Map(pages.value.map(p => [p.id, p]));
+    const companions = pages.value.filter(p => isCompanionPage(p));
+    const reorderedFunnel = desiredFunnelIds
+      .map(id => byId.get(id))
+      .filter((p): p is ActivationPage => Boolean(p));
+
+    pages.value = [...reorderedFunnel, ...companions];
+
+    if (pages.value[0] !== oldRoot) {
+      transferRootCampaignMetadata(oldRoot, pages.value[0]);
+    }
+
+    // Preserve any implicit-next CTA whose sequential neighbor changed after reorder
+    for (let i = 0; i < reorderedFunnel.length; i++) {
+      const p = reorderedFunnel[i];
+      const oldImplicitNext = implicitNextTargetByPageId.get(p.id);
+      const newNeighbor = reorderedFunnel[i + 1]?.id;
+      if (!oldImplicitNext || oldImplicitNext === newNeighbor) continue;
+      for (const w of p.widget_tree || []) {
+        if (w.isHidden) continue;
+        const isCta =
+          w.type === 'ActionButton' ||
+          w.type === 'AccessVerification' ||
+          (w.type === 'HeroDrop' && (w.props?.isCtaEnabled || w.props?.showButton));
+        if (!isCta) continue;
+        const action = w.type === 'AccessVerification'
+          ? 'submit'
+          : (normalizeCtaAction(w.props?.actionType ?? w.props?.ctaActionType) || 'submit');
+        const explicitTarget = String(w.props?.targetPageId || w.props?.ctaTargetPageId || '').trim();
+        if (action === 'submit' && (!explicitTarget || explicitTarget === 'next')) {
+          if (oldImplicitNext !== p.id && byId.has(oldImplicitNext)) {
+            w.props = {
+              ...w.props,
+              targetPageId: oldImplicitNext,
+              ...(w.type === 'HeroDrop' ? { ctaTargetPageId: oldImplicitNext } : {})
+            };
+          }
+        }
+        if (w.type === 'ActionButton' && w.props?.layoutMode === 'dual') {
+          const secAction = normalizeCtaAction(w.props?.secondaryActionType) || 'modal';
+          const explicitSecTarget = String(w.props?.secondaryTargetPageId || '').trim();
+          if (secAction === 'submit' && (!explicitSecTarget || explicitSecTarget === 'next')) {
+            if (oldImplicitNext !== p.id && byId.has(oldImplicitNext)) {
+              w.props = {
+                ...w.props,
+                secondaryTargetPageId: oldImplicitNext
+              };
+            }
+          }
+        }
+      }
+    }
+
+    if (currentActivePageId) {
+      const nextActiveIdx = pages.value.findIndex(p => p.id === currentActivePageId);
+      if (nextActiveIdx >= 0) {
+        activePageIndex.value = nextActiveIdx;
+      }
+    }
+
+    // Keep auto-generated "Page N" names fresh after reordering so Page 2 never says "Page 4"
+    for (let i = 0; i < reorderedFunnel.length; i++) {
+      const p = reorderedFunnel[i];
+      const currentName = String(p.page_name || '').trim();
+      if (!p.is_custom_name || /^Page \d+$/i.test(currentName)) {
+        const nextName = inferPageName(p, i);
+        if (nextName && nextName !== currentName) {
+          p.page_name = nextName;
+          p.title = nextName;
+        }
+      }
+    }
+
+    if (opts.pushUndo) {
+      pushHistory();
+    }
+    return true;
+  }
+
+  function wireFlowPortToPage(
+    port: {
+      sourcePageId: string;
+      sourceKind: 'primary' | 'secondary' | 'choice' | 'auto-cta' | 'ticket' | 'email';
+      widgetId?: string;
+      optionId?: string;
+      label?: string;
+    },
+    targetPageId: string
+  ): boolean {
+    if (isReadOnlyViewer.value) return false;
+    if (!targetPageId || port.sourcePageId === targetPageId || port.sourceKind === 'ticket') {
+      return false;
+    }
+    const sourcePage = pages.value.find(p => p.id === port.sourcePageId);
+    const targetIdx = pages.value.findIndex(p => p.id === targetPageId && p.kind !== 'ticket');
+    if (!sourcePage || targetIdx < 0) return false;
+    const targetPage = pages.value[targetIdx];
+    const targetLabel = targetPage.page_name || targetPage.title || `Page ${targetIdx + 1}`;
+
+    if (port.sourceKind === 'auto-cta') {
+      const existingVerification = sourcePage.widget_tree.find(w => w.type === 'AccessVerification' && !w.isHidden);
+      if (existingVerification) {
+        existingVerification.props = {
+          ...existingVerification.props,
+          targetPageId
+        };
+      } else {
+        const existingCta = sourcePage.widget_tree.find(w => w.type === 'ActionButton' && !w.isHidden);
+        if (existingCta) {
+          existingCta.props = {
+            ...existingCta.props,
+            actionType: 'submit',
+            targetPageId
+          };
+        } else {
+          sourcePage.widget_tree.push({
+            id: `widget-cta-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            type: 'ActionButton',
+            props: {
+              label: 'CONTINUE',
+              variant: 'black',
+              positionMode: 'sticky-bottom',
+              stickyScope: 'current',
+              actionType: 'submit',
+              targetPageId
+            }
+          });
+        }
+      }
+      sourcePage.updated_at = new Date().toISOString();
+      syncCanvasPageOrderToFlow();
+      pushHistory();
+      const updatedTargetIdx = pages.value.findIndex(p => p.id === targetPageId);
+      showToast(`Linked to Page ${(updatedTargetIdx >= 0 ? updatedTargetIdx : targetIdx) + 1}: ${targetLabel}`);
+      return true;
+    }
+
+    const widget = port.widgetId
+      ? sourcePage.widget_tree.find(w => w.id === port.widgetId)
+      : undefined;
+    if (!widget) return false;
+
+    if (port.sourceKind === 'primary') {
+      const isHero = widget.type === 'HeroDrop';
+      widget.props = {
+        ...widget.props,
+        actionType: 'submit',
+        targetPageId,
+        ...(isHero ? { ctaActionType: 'submit', ctaTargetPageId: targetPageId } : {})
+      };
+    } else if (port.sourceKind === 'secondary') {
+      widget.props = {
+        ...widget.props,
+        secondaryActionType: 'submit',
+        secondaryTargetPageId: targetPageId
+      };
+    } else if (port.sourceKind === 'choice' && port.optionId) {
+      const options = Array.isArray(widget.props?.options) ? widget.props.options : [];
+      widget.props = {
+        ...widget.props,
+        options: options.map((opt: any) =>
+          opt && opt.id === port.optionId
+            ? { ...opt, routeAction: 'page', routeTargetPageId: targetPageId }
+            : opt
+        )
+      };
+    } else {
+      return false;
+    }
+
+    sourcePage.updated_at = new Date().toISOString();
+    syncCanvasPageOrderToFlow();
+    pushHistory();
+    const portTitle = port.label ? `"${port.label}"` : 'Route';
+    const updatedTargetIdx = pages.value.findIndex(p => p.id === targetPageId);
+    showToast(`Linked ${portTitle} → Page ${(updatedTargetIdx >= 0 ? updatedTargetIdx : targetIdx) + 1}: ${targetLabel}`);
+    return true;
+  }
+
+  function resetFlowPortToDefault(port: {
+    sourcePageId: string;
+    sourceKind: 'primary' | 'secondary' | 'choice' | 'auto-cta' | 'ticket' | 'email';
+    widgetId?: string;
+    optionId?: string;
+    label?: string;
+  }): boolean {
+    if (isReadOnlyViewer.value) return false;
+    const sourcePage = pages.value.find(p => p.id === port.sourcePageId);
+    if (!sourcePage || !port.widgetId) return false;
+    const widget = sourcePage.widget_tree.find(w => w.id === port.widgetId);
+    if (!widget) return false;
+
+    if (port.sourceKind === 'primary') {
+      const isHero = widget.type === 'HeroDrop';
+      widget.props = {
+        ...widget.props,
+        actionType: 'submit',
+        targetPageId: '',
+        ...(isHero ? { ctaActionType: 'submit', ctaTargetPageId: '' } : {})
+      };
+    } else if (port.sourceKind === 'secondary') {
+      widget.props = {
+        ...widget.props,
+        secondaryActionType: 'submit',
+        secondaryTargetPageId: ''
+      };
+    } else if (port.sourceKind === 'choice' && port.optionId) {
+      const options = Array.isArray(widget.props?.options) ? widget.props.options : [];
+      widget.props = {
+        ...widget.props,
+        options: options.map((opt: any) =>
+          opt && opt.id === port.optionId
+            ? { ...opt, routeAction: 'default', routeTargetPageId: '' }
+            : opt
+        )
+      };
+    } else {
+      return false;
+    }
+
+    sourcePage.updated_at = new Date().toISOString();
+    syncCanvasPageOrderToFlow();
+    pushHistory();
+    showToast(`Reset ${port.label ? `"${port.label}"` : 'route'} to default flow.`);
+    return true;
   }
 
   function loadTemplate(template: { widget_tree: WidgetItem[]; title?: string }) {
@@ -1181,22 +2079,47 @@ export const useEditorStore = defineStore('editor', () => {
     }
   }
 
+  function closeRightInspectorSidebars() {
+    isMediaSidebarOpen.value = false;
+    isTextSidebarOpen.value = false;
+    isButtonSidebarOpen.value = false;
+    isChoiceSidebarOpen.value = false;
+    isFormSidebarOpen.value = false;
+    isDocumentSidebarOpen.value = false;
+    isVerificationSidebarOpen.value = false;
+    isModalSidebarOpen.value = false;
+    isEPassSidebarOpen.value = false;
+    isTicketSidebarOpen.value = false;
+    isEmailSidebarOpen.value = false;
+    isTicketSidebarOpen.value = false;
+    isCommentsPanelOpen.value = false;
+  }
+
+  function closeLeftDrawersOnMobileOnly() {
+    if (typeof window !== 'undefined' && window.innerWidth < 640) {
+      isLayersOpen.value = false;
+    }
+  }
+
   function openMediaSidebar(ratio?: string) {
     if (ratio) {
       selectedMediaRatio.value = ratio;
     }
-    const existingHero = currentPage.value?.widget_tree.find(w => w.type === 'HeroDrop');
-    if (existingHero && selectedWidgetId.value !== existingHero.id) {
-      selectWidget(existingHero.id);
+    const selectedIsHero = currentPage.value?.widget_tree.some(
+      w => w.id === selectedWidgetId.value && w.type === 'HeroDrop'
+    );
+    if (!selectedIsHero) {
+      const existingHero = currentPage.value?.widget_tree.find(w => w.type === 'HeroDrop' && !w.isHidden)
+        || currentPage.value?.widget_tree.find(w => w.type === 'HeroDrop');
+      if (existingHero) {
+        selectWidget(existingHero.id);
+      }
     }
     isAddMenuOpen.value = false;
     isWidgetSidebarOpen.value = false;
     isMediaGalleryOpen.value = false;
-    isTextSidebarOpen.value = false;
-    isButtonSidebarOpen.value = false;
-    isChoiceSidebarOpen.value = false;
-    isModalSidebarOpen.value = false;
-    isLayersOpen.value = false;
+    closeRightInspectorSidebars();
+    closeLeftDrawersOnMobileOnly();
     isPagesOpen.value = false;
     isMediaSidebarOpen.value = true;
   }
@@ -1208,9 +2131,19 @@ export const useEditorStore = defineStore('editor', () => {
     isTextSidebarOpen.value = false;
     isButtonSidebarOpen.value = false;
     isChoiceSidebarOpen.value = false;
+    isFormSidebarOpen.value = false;
+    isDocumentSidebarOpen.value = false;
+    isVerificationSidebarOpen.value = false;
     isModalSidebarOpen.value = false;
+    isEPassSidebarOpen.value = false;
+    isTicketSidebarOpen.value = false;
+    isEmailSidebarOpen.value = false;
     isLayersOpen.value = false;
     isPagesOpen.value = false;
+    isReviewGateMode.value = false;
+    isCommentMode.value = false;
+    isCommentsPanelOpen.value = false;
+    draftCommentAnchor.value = null;
     isWidgetSidebarOpen.value = true;
   }
 
@@ -1237,6 +2170,9 @@ export const useEditorStore = defineStore('editor', () => {
     isModalSidebarOpen.value = false;
     isLayersOpen.value = false;
     isPagesOpen.value = false;
+    isCommentMode.value = false;
+    isCommentsPanelOpen.value = false;
+    draftCommentAnchor.value = null;
     isMediaGalleryOpen.value = true;
   }
 
@@ -1252,12 +2188,9 @@ export const useEditorStore = defineStore('editor', () => {
   function openTextSidebar() {
     isAddMenuOpen.value = false;
     isWidgetSidebarOpen.value = false;
-    isMediaSidebarOpen.value = false;
     isMediaGalleryOpen.value = false;
-    isButtonSidebarOpen.value = false;
-    isChoiceSidebarOpen.value = false;
-    isModalSidebarOpen.value = false;
-    isLayersOpen.value = false;
+    closeRightInspectorSidebars();
+    closeLeftDrawersOnMobileOnly();
     isPagesOpen.value = false;
     isTextSidebarOpen.value = true;
   }
@@ -1270,13 +2203,11 @@ export const useEditorStore = defineStore('editor', () => {
   function openButtonSidebar() {
     isAddMenuOpen.value = false;
     isWidgetSidebarOpen.value = false;
-    isMediaSidebarOpen.value = false;
     isMediaGalleryOpen.value = false;
-    isTextSidebarOpen.value = false;
-    isChoiceSidebarOpen.value = false;
-    isModalSidebarOpen.value = false;
-    isLayersOpen.value = false;
+    closeRightInspectorSidebars();
+    closeLeftDrawersOnMobileOnly();
     isPagesOpen.value = false;
+    isReviewGateMode.value = false;
     isButtonSidebarOpen.value = true;
   }
 
@@ -1295,12 +2226,9 @@ export const useEditorStore = defineStore('editor', () => {
   function openChoiceSidebar() {
     isAddMenuOpen.value = false;
     isWidgetSidebarOpen.value = false;
-    isMediaSidebarOpen.value = false;
     isMediaGalleryOpen.value = false;
-    isTextSidebarOpen.value = false;
-    isButtonSidebarOpen.value = false;
-    isModalSidebarOpen.value = false;
-    isLayersOpen.value = false;
+    closeRightInspectorSidebars();
+    closeLeftDrawersOnMobileOnly();
     isPagesOpen.value = false;
     isChoiceSidebarOpen.value = true;
   }
@@ -1320,15 +2248,11 @@ export const useEditorStore = defineStore('editor', () => {
   function openFormSidebar() {
     isAddMenuOpen.value = false;
     isWidgetSidebarOpen.value = false;
-    isMediaSidebarOpen.value = false;
     isMediaGalleryOpen.value = false;
-    isTextSidebarOpen.value = false;
-    isButtonSidebarOpen.value = false;
-    isChoiceSidebarOpen.value = false;
-    isModalSidebarOpen.value = false;
-    isEPassSidebarOpen.value = false;
-    isLayersOpen.value = false;
+    closeRightInspectorSidebars();
+    closeLeftDrawersOnMobileOnly();
     isPagesOpen.value = false;
+    isReviewGateMode.value = false;
     isFormSidebarOpen.value = true;
   }
 
@@ -1347,16 +2271,9 @@ export const useEditorStore = defineStore('editor', () => {
   function openDocumentSidebar() {
     isAddMenuOpen.value = false;
     isWidgetSidebarOpen.value = false;
-    isMediaSidebarOpen.value = false;
     isMediaGalleryOpen.value = false;
-    isTextSidebarOpen.value = false;
-    isButtonSidebarOpen.value = false;
-    isChoiceSidebarOpen.value = false;
-    isFormSidebarOpen.value = false;
-    isDocumentSidebarOpen.value = false;
-    isModalSidebarOpen.value = false;
-    isEPassSidebarOpen.value = false;
-    isLayersOpen.value = false;
+    closeRightInspectorSidebars();
+    closeLeftDrawersOnMobileOnly();
     isPagesOpen.value = false;
     isDocumentSidebarOpen.value = true;
   }
@@ -1373,17 +2290,26 @@ export const useEditorStore = defineStore('editor', () => {
     }
   }
 
+  function openVerificationSidebar() {
+    isAddMenuOpen.value = false;
+    isWidgetSidebarOpen.value = false;
+    isMediaGalleryOpen.value = false;
+    closeRightInspectorSidebars();
+    closeLeftDrawersOnMobileOnly();
+    isPagesOpen.value = false;
+    isVerificationSidebarOpen.value = true;
+  }
+
+  function closeVerificationSidebar() {
+    isVerificationSidebarOpen.value = false;
+  }
+
   function openModalSidebar() {
     isAddMenuOpen.value = false;
     isWidgetSidebarOpen.value = false;
-    isMediaSidebarOpen.value = false;
     isMediaGalleryOpen.value = false;
-    isTextSidebarOpen.value = false;
-    isButtonSidebarOpen.value = false;
-    isChoiceSidebarOpen.value = false;
-    isFormSidebarOpen.value = false;
-    isEPassSidebarOpen.value = false;
-    isLayersOpen.value = false;
+    closeRightInspectorSidebars();
+    closeLeftDrawersOnMobileOnly();
     isPagesOpen.value = false;
     activeChoiceModalOptionId.value = null;
     isModalSidebarOpen.value = true;
@@ -1407,33 +2333,41 @@ export const useEditorStore = defineStore('editor', () => {
     }
   }
 
-  // Other sidebars open by setting their own flag; whichever opens, the
-  // Ticket setup sidebar gives way so the two never overlap.
+  // Other right-side inspectors give way so two right inspectors never overlap (Left Layers tree stays open!)
   watch(
     () => [isWidgetSidebarOpen.value, isMediaSidebarOpen.value, isTextSidebarOpen.value, isButtonSidebarOpen.value,
-      isChoiceSidebarOpen.value, isFormSidebarOpen.value, isDocumentSidebarOpen.value, isModalSidebarOpen.value, isEPassSidebarOpen.value, isLayersOpen.value],
+    isChoiceSidebarOpen.value, isFormSidebarOpen.value, isDocumentSidebarOpen.value, isVerificationSidebarOpen.value, isModalSidebarOpen.value, isEPassSidebarOpen.value, isEmailSidebarOpen.value],
     (open) => {
       if (open.some(Boolean)) isTicketSidebarOpen.value = false;
     }
   );
 
   function openTicketSidebar() {
-    closeAllSidebars();
+    isAddMenuOpen.value = false;
+    isWidgetSidebarOpen.value = false;
+    isMediaGalleryOpen.value = false;
+    closeRightInspectorSidebars();
+    closeLeftDrawersOnMobileOnly();
+    isPagesOpen.value = false;
     isTicketSidebarOpen.value = true;
+  }
+
+  function openEmailSidebar() {
+    isAddMenuOpen.value = false;
+    isWidgetSidebarOpen.value = false;
+    isMediaGalleryOpen.value = false;
+    closeRightInspectorSidebars();
+    closeLeftDrawersOnMobileOnly();
+    isPagesOpen.value = false;
+    isEmailSidebarOpen.value = true;
   }
 
   function openEPassSidebar() {
     isAddMenuOpen.value = false;
     isWidgetSidebarOpen.value = false;
-    isMediaSidebarOpen.value = false;
     isMediaGalleryOpen.value = false;
-    isTextSidebarOpen.value = false;
-    isButtonSidebarOpen.value = false;
-    isChoiceSidebarOpen.value = false;
-    isFormSidebarOpen.value = false;
-    isDocumentSidebarOpen.value = false;
-    isModalSidebarOpen.value = false;
-    isLayersOpen.value = false;
+    closeRightInspectorSidebars();
+    closeLeftDrawersOnMobileOnly();
     isPagesOpen.value = false;
     isEPassSidebarOpen.value = true;
   }
@@ -1453,15 +2387,13 @@ export const useEditorStore = defineStore('editor', () => {
   function openLayers() {
     isAddMenuOpen.value = false;
     isWidgetSidebarOpen.value = false;
-    isMediaSidebarOpen.value = false;
     isMediaGalleryOpen.value = false;
-    isTextSidebarOpen.value = false;
-    isButtonSidebarOpen.value = false;
-    isChoiceSidebarOpen.value = false;
-    isFormSidebarOpen.value = false;
-    isDocumentSidebarOpen.value = false;
-    isModalSidebarOpen.value = false;
     isPagesOpen.value = false;
+    isCommentMode.value = false;
+    draftCommentAnchor.value = null;
+    if (typeof window !== 'undefined' && window.innerWidth < 640) {
+      closeRightInspectorSidebars();
+    }
     isLayersOpen.value = true;
   }
 
@@ -1477,7 +2409,10 @@ export const useEditorStore = defineStore('editor', () => {
     }
   }
 
-  function openPages() {
+  function openPages(_opts: { reviewGate?: boolean } = {}) {
+    if (!isReadOnlyViewer.value && syncCanvasPageOrderToFlow()) {
+      pushHistory();
+    }
     isAddMenuOpen.value = false;
     isWidgetSidebarOpen.value = false;
     isMediaSidebarOpen.value = false;
@@ -1487,21 +2422,1206 @@ export const useEditorStore = defineStore('editor', () => {
     isChoiceSidebarOpen.value = false;
     isFormSidebarOpen.value = false;
     isDocumentSidebarOpen.value = false;
+    isVerificationSidebarOpen.value = false;
     isModalSidebarOpen.value = false;
     isLayersOpen.value = false;
+    isCommentMode.value = false;
+    isCommentsPanelOpen.value = false;
+    draftCommentAnchor.value = null;
+    // Unified Flow & Pre-Flight Overview: one single smart screen for route mapping & review
+    isReviewGateMode.value = true;
+    returnToReviewPending.value = false;
+    isCanvasSpotlightActive.value = false;
     isPagesOpen.value = true;
-    // Reset canvas pan and zoom so thumbnail overview is always centered in the viewport
+    // Reset canvas pan and zoom so overview is always centered in the viewport
     panX.value = 0;
     panY.value = 0;
     zoomLevel.value = 85;
   }
 
   function closePages() {
+    if (!isReadOnlyViewer.value && syncCanvasPageOrderToFlow()) {
+      pushHistory();
+    }
     isPagesOpen.value = false;
+    isReviewGateMode.value = false;
+    isPreFlightOpen.value = false;
+    focusedAuditIssueId.value = null;
+    pinnedAuditPageId.value = null;
+    focusedCopyTarget.value = null;
     // Center the selected page in the viewport when exiting pages overview
     zoomLevel.value = fitZoomLevel.value;
-    panX.value = getPageCenterOffsetX(activePageIndex.value);
-    panY.value = 0;
+    centerCanvasOnPage(activePageIndex.value);
+  }
+
+  function openReviewGate() {
+    isReviewModalOpen.value = false;
+    returnToReviewPending.value = false;
+    pagesOverviewMode.value = 'flow';
+    openPages({ reviewGate: true });
+    isPreFlightOpen.value = false;
+    pinnedAuditPageId.value = null;
+  }
+
+  function focusNextAuditPage() {
+    const issuePageIds = Array.from(new Set(campaignAuditReport.value.issues.map(i => i.pageId)));
+    if (issuePageIds.length === 0) {
+      pinnedAuditPageId.value = null;
+      return;
+    }
+    const currIdx = pinnedAuditPageId.value ? issuePageIds.indexOf(pinnedAuditPageId.value) : -1;
+    const nextPageId = issuePageIds[(currIdx + 1) % issuePageIds.length];
+    pinnedAuditPageId.value = nextPageId;
+    const pIdx = pages.value.findIndex(p => p.id === nextPageId);
+    if (pIdx >= 0) selectPage(pIdx);
+  }
+
+  function openOverviewPreFlight() {
+    openReviewGate();
+  }
+
+  function quickAddContinueButtonToPage(
+    pageIndex: number,
+    opts: { openSetup?: boolean } = {}
+  ): boolean {
+    if (isReadOnlyViewer.value) return false;
+    const page = pages.value[pageIndex];
+    if (!page || page.kind === 'ticket') return false;
+    const hasForm = (page.widget_tree || []).some(
+      w => w.type === 'RegistrationForm' || w.type === 'RaffleForm' || w.type === 'RsvpForm'
+    );
+    const newId = `widget-cta-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    page.widget_tree.push({
+      id: newId,
+      type: 'ActionButton',
+      props: {
+        label: hasForm ? 'SUBMIT' : 'CONTINUE',
+        variant: 'black',
+        positionMode: 'sticky-bottom',
+        stickyScope: 'current',
+        actionType: 'submit',
+        targetPageId: ''
+      }
+    });
+    page.updated_at = new Date().toISOString();
+    pushHistory();
+
+    if (opts.openSetup) {
+      focusPage(pageIndex);
+      selectWidget(newId);
+      openButtonSidebar();
+      nextTick(() => {
+        selectWidget(newId);
+        openButtonSidebar();
+      });
+      showToast(`Added button on Page ${pageIndex + 1} — personalize it in the sidebar.`);
+    } else {
+      showToast(`Added ${hasForm ? 'SUBMIT' : 'CONTINUE'} button to Page ${pageIndex + 1}.`);
+    }
+    return true;
+  }
+
+  function createButtonForInlineSetup(pageIndex: number): string | null {
+    if (isReadOnlyViewer.value) return null;
+    const page = pages.value[pageIndex];
+    if (!page || page.kind === 'ticket') return null;
+    const hasForm = (page.widget_tree || []).some(
+      w => w.type === 'RegistrationForm' || w.type === 'RaffleForm' || w.type === 'RsvpForm'
+    );
+    const hasNextFunnelPage = pages.value.some((p, idx) => idx > pageIndex && p.kind !== 'ticket');
+    const newId = `widget-cta-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    page.widget_tree.push({
+      id: newId,
+      type: 'ActionButton',
+      props: {
+        label: hasForm ? 'SUBMIT' : 'CONTINUE',
+        variant: 'black',
+        positionMode: 'sticky-bottom',
+        stickyScope: 'current',
+        actionType: hasNextFunnelPage || hasForm ? 'submit' : 'link',
+        targetPageId: '',
+        url: ''
+      }
+    });
+    page.updated_at = new Date().toISOString();
+    pushHistory();
+    return newId;
+  }
+
+  function addRegistrationFormWithFields(
+    epassPageIndex: number,
+    selectedKeys: string[]
+  ): { pageIndex: number; widgetId: string } | null {
+    if (isReadOnlyViewer.value) return null;
+    let targetIdx = -1;
+    for (let i = epassPageIndex - 1; i >= 0; i--) {
+      if (pages.value[i] && pages.value[i].kind !== 'ticket') {
+        targetIdx = i;
+        break;
+      }
+    }
+    if (targetIdx < 0) {
+      targetIdx = pages.value.findIndex(p => p.kind !== 'ticket');
+    }
+    if (targetIdx < 0) return null;
+    const targetPage = pages.value[targetIdx];
+    const now = Date.now();
+    const fieldCatalog: Record<string, any> = {
+      name: { id: `fld-name-${now}`, name: 'Full Name', placeholder: 'Full Name*', type: 'text', required: true, value: '' },
+      email: { id: `fld-email-${now + 1}`, name: 'Email Address', placeholder: 'Email Address*', type: 'email', required: true, value: '' },
+      phone: { id: `fld-phone-${now + 2}`, name: 'WhatsApp Number', placeholder: 'WhatsApp Number*', type: 'tel', countryCode: '+62', required: true, value: '' },
+      instagram: { id: `fld-ig-${now + 3}`, name: 'Instagram Handle', placeholder: 'Instagram Handle', type: 'text', required: false, value: '' }
+    };
+    const keys = selectedKeys.length > 0 ? selectedKeys : ['name', 'email'];
+    const fields = keys.map(k => fieldCatalog[k]).filter(Boolean);
+    const newFormId = `widget-form-${now}-${Math.random().toString(36).slice(2, 6)}`;
+    targetPage.widget_tree.push({
+      id: newFormId,
+      type: 'RegistrationForm',
+      props: {
+        title: 'GUEST REGISTRATION',
+        subtitle: 'Fill in your details below to register.',
+        titleTypographyStyle: 'heading-3',
+        typographyStyle: 'heading-3',
+        fields
+      }
+    });
+    targetPage.updated_at = new Date().toISOString();
+    pushHistory();
+    showToast(`Added Registration Form to Page ${targetIdx + 1}.`);
+    return { pageIndex: targetIdx, widgetId: newFormId };
+  }
+
+  function setCampaignGoal(goal: CampaignGoal, opts: { autoAdapt?: boolean } = {}) {
+    if (isReadOnlyViewer.value) return;
+    if (!pages.value[0]) return;
+    pages.value[0].page_settings = {
+      ...pages.value[0].page_settings,
+      campaignGoal: goal
+    };
+    pages.value[0].updated_at = new Date().toISOString();
+
+    if (opts.autoAdapt) {
+      adaptCampaignFlowToGoal(goal);
+      return;
+    }
+    pushHistory();
+  }
+
+  function isPassFunnelPage(p: ActivationPage | undefined | null): boolean {
+    if (!p || p.kind === 'ticket') return false;
+    return (p.widget_tree || []).some(
+      w => !w.isHidden && (w.type === 'GuestEPass' || w.type === 'LiveQueuePass')
+    );
+  }
+
+  function isFormFunnelPage(p: ActivationPage | undefined | null): boolean {
+    if (!p || p.kind === 'ticket') return false;
+    return (p.widget_tree || []).some(
+      w =>
+        !w.isHidden &&
+        (w.type === 'RegistrationForm' ||
+          w.type === 'RaffleForm' ||
+          w.type === 'RsvpForm' ||
+          w.type === 'DocumentUpload' ||
+          w.type === 'MultipleChoice')
+    );
+  }
+
+  function isTerminalConfirmationFunnelPage(p: ActivationPage | undefined | null, idx: number): boolean {
+    if (!p || p.kind === 'ticket' || idx <= 0) return false;
+    if (isPassFunnelPage(p) || isFormFunnelPage(p)) return false;
+    const ws = (p.widget_tree || []).filter(w => !w.isHidden);
+    const hasHero = ws.some(w => w.type === 'HeroDrop');
+    if (hasHero) return false;
+    const hasForwardSubmitCta = ws.some(
+      w => w.type === 'ActionButton' && (w.props?.actionType || 'submit') === 'submit'
+    );
+    const nameHint = `${p.page_name || ''} ${p.title || ''} ${p.slug || ''}`.toLowerCase();
+    const looksLikeConfirmation = /thank|confirm|success|done|complete|received|entry/.test(nameHint);
+    return looksLikeConfirmation || !hasForwardSubmitCta;
+  }
+
+  function findFirstEndingFunnelPageIdx(): number {
+    const passIdx = pages.value.findIndex(p => isPassFunnelPage(p));
+    if (passIdx >= 0) return passIdx;
+    for (let i = 1; i < pages.value.length; i++) {
+      if (isTerminalConfirmationFunnelPage(pages.value[i], i)) return i;
+    }
+    return -1;
+  }
+
+  function stripStrayForwardCtasFromPassPages(now: string): boolean {
+    let cleaned = false;
+    for (const p of pages.value) {
+      if (!isPassFunnelPage(p)) continue;
+      const before = p.widget_tree.length;
+      p.widget_tree = p.widget_tree.filter(w => {
+        if (w.type !== 'ActionButton') return true;
+        const act = String(w.props?.actionType || 'submit').toLowerCase();
+        // Keep intentional external link / info modal buttons; strip stray next-page/submit buttons (e.g. CONTINUE)
+        return act === 'link' || act === 'modal' || act === 'url' || act === 'external' || act === 'popup';
+      });
+      if (p.widget_tree.length !== before) {
+        p.updated_at = now;
+        cleaned = true;
+      }
+    }
+    return cleaned;
+  }
+
+  function wirePageForwardCta(
+    pageIndex: number,
+    targetPageId: string,
+    opts: { allowCreate?: boolean; ts?: number; now?: string } = {}
+  ): boolean {
+    const page = pages.value[pageIndex];
+    // Hard guardrail: NEVER add or rewrite forward navigation buttons onto Ticket PDF or terminal Pass pages!
+    if (!page || page.kind === 'ticket' || isPassFunnelPage(page) || !targetPageId) return false;
+    const now = opts.now || new Date().toISOString();
+    const ts = opts.ts || Date.now();
+    const visible = (page.widget_tree || []).filter(w => !w.isHidden);
+    const existingVerification = visible.find(w => w.type === 'AccessVerification');
+    if (existingVerification) {
+      existingVerification.props = { ...existingVerification.props, targetPageId };
+      page.updated_at = now;
+      return true;
+    }
+    const existingSubmitBtn = visible.find(
+      w => w.type === 'ActionButton' && String(w.props?.actionType || 'submit').toLowerCase() === 'submit'
+    );
+    const existingCta =
+      existingSubmitBtn ||
+      visible.find(w => w.type === 'ActionButton') ||
+      visible.find(w => w.type === 'HeroDrop' && (w.props?.isCtaEnabled || w.props?.showButton));
+
+    if (existingCta) {
+      if (existingCta.type === 'ActionButton') {
+        existingCta.props = { ...existingCta.props, actionType: 'submit', targetPageId };
+      } else {
+        existingCta.props = { ...existingCta.props, ctaActionType: 'submit', ctaTargetPageId: targetPageId };
+      }
+      page.updated_at = now;
+      return true;
+    }
+
+    if (opts.allowCreate) {
+      const hasForm = isFormFunnelPage(page);
+      page.widget_tree.push({
+        id: `widget-cta-${ts}-${pageIndex}`,
+        type: 'ActionButton',
+        props: {
+          label: hasForm ? 'SUBMIT' : 'CONTINUE',
+          variant: 'black',
+          positionMode: 'sticky-bottom',
+          stickyScope: 'current',
+          actionType: 'submit',
+          targetPageId
+        }
+      });
+      page.updated_at = now;
+      return true;
+    }
+
+    return false;
+  }
+
+  /**
+   * Automatically and non-destructively adapts the campaign's structural steps
+   * when the user switches Campaign Goal (preserving cover artwork, custom copy,
+   * and existing form fields, wrapped in a single Undo step).
+   */
+  function adaptCampaignFlowToGoal(goal: CampaignGoal) {
+    if (isReadOnlyViewer.value || pages.value.length === 0) return;
+    if (goal === 'auto' || goal === 'announcement') {
+      pushHistory();
+      showToast(
+        goal === 'auto'
+          ? 'Switched to Blank Canvas (Auto-Detect) — pages kept intact.'
+          : 'Switched to Announcement — pages kept intact.'
+      );
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const ts = Date.now();
+    const actions: string[] = [];
+
+    const findFormPageIdx = () => pages.value.findIndex(p => isFormFunnelPage(p));
+    const findPassPageIdx = (type?: 'GuestEPass' | 'LiveQueuePass') =>
+      pages.value.findIndex(
+        p =>
+          p.kind !== 'ticket' &&
+          (p.widget_tree || []).some(
+            w =>
+              !w.isHidden &&
+              (type ? w.type === type : w.type === 'GuestEPass' || w.type === 'LiveQueuePass')
+          )
+      );
+
+    // 0. Always clean any stray forward/CONTINUE button from Pass pages first
+    if (stripStrayForwardCtasFromPassPages(now)) {
+      actions.push('cleaned pass CTA');
+    }
+
+    // 1. Ensure a form step exists in canonical funnel position (ALWAYS BEFORE any Pass / Confirmation ending!)
+    let formIdx = findFormPageIdx();
+    if (formIdx < 0) {
+      const firstEndingIdx = findFirstEndingFunnelPageIdx();
+      if (firstEndingIdx >= 0) {
+        // Insert missing Registration/Raffle step right BEFORE the existing Pass or Confirmation page
+        formIdx = autoAddGoalFormStep(firstEndingIdx - 1, {
+          insertBeforeIdx: firstEndingIdx,
+          silent: true
+        });
+      } else {
+        const funnelIndices = pages.value
+          .map((p, i) => ({ p, i }))
+          .filter(({ p }) => p.kind !== 'ticket');
+        const attachAfter = funnelIndices.length > 0 ? funnelIndices[funnelIndices.length - 1].i : 0;
+        formIdx = autoAddGoalFormStep(attachAfter, { silent: true });
+      }
+      actions.push(goal === 'raffle' ? 'added Raffle Form' : 'added Registration Form');
+    } else {
+      // Out-of-order recovery: if a Pass page sits BEFORE the Form page (e.g. [Cover, E-Pass, Registration]),
+      // restore canonical step order [Cover -> Registration -> E-Pass] cleanly!
+      const existingPassIdx = findPassPageIdx();
+      if (existingPassIdx >= 0 && existingPassIdx < formIdx) {
+        const oldRoot = pages.value[0];
+        const [passPage] = pages.value.splice(existingPassIdx, 1);
+        const shiftedFormIdx = findFormPageIdx();
+        const targetPassPos = shiftedFormIdx >= 0 ? shiftedFormIdx + 1 : pages.value.length;
+        pages.value.splice(targetPassPos, 0, passPage);
+        if (pages.value[0] !== oldRoot) {
+          transferRootCampaignMetadata(oldRoot, pages.value[0]);
+        }
+        formIdx = findFormPageIdx();
+        actions.push('restored step order');
+      }
+    }
+
+    // 2. For Ticketing & Live Queue, ensure the form collects Email / WhatsApp contact info
+    if ((goal === 'ticketing' || goal === 'queue') && formIdx >= 0) {
+      const formPage = pages.value[formIdx];
+      const formWidget = formPage?.widget_tree.find(
+        w => !w.isHidden && (w.type === 'RegistrationForm' || w.type === 'RaffleForm' || w.type === 'RsvpForm')
+      );
+      if (formWidget) {
+        const fields = Array.isArray(formWidget.props?.fields) ? formWidget.props.fields : [];
+        const hasContact = fields.some((f: any) => {
+          const t = String(f?.type || '').toLowerCase();
+          const n = String(f?.name || '').toLowerCase();
+          return t === 'email' || t === 'tel' || /email|phone|whatsapp|wa\b|hp\b/.test(n);
+        });
+        if (!hasContact) {
+          autoAddMissingContactFields(formIdx, formWidget.id, { silent: true });
+          actions.push('added contact fields');
+        }
+      }
+    }
+
+    // Locate any existing terminal confirmation page (after the form, non-form, non-pass)
+    const findTerminalEndingIdx = (afterIdx: number) => {
+      for (let i = pages.value.length - 1; i > afterIdx; i--) {
+        const p = pages.value[i];
+        if (!p || p.kind === 'ticket') continue;
+        if (!isPassFunnelPage(p) && !isFormFunnelPage(p)) return i;
+      }
+      return -1;
+    };
+
+    // 3. Adapt the ending screen cleanly in-place (or append if missing)
+    if (goal === 'ticketing') {
+      const epassIdx = findPassPageIdx('GuestEPass');
+      if (epassIdx < 0) {
+        const queueIdx = findPassPageIdx('LiveQueuePass');
+        const termIdx = findTerminalEndingIdx(formIdx);
+        if (queueIdx >= 0) {
+          swapPassPageToGoal(queueIdx, 'epass', { silent: true });
+          actions.push('converted Queue Pass → E-Pass');
+        } else if (termIdx >= 0) {
+          swapPassPageToGoal(termIdx, 'epass', { silent: true });
+          actions.push('converted ending → E-Pass');
+        } else {
+          autoAddGoalEndingPage(Math.max(0, formIdx), 'epass', { silent: true });
+          actions.push('added E-Pass');
+        }
+      }
+      if (ensureTicketPage()) {
+        actions.push('added PDF Ticket');
+      }
+    } else if (goal === 'queue') {
+      const queueIdx = findPassPageIdx('LiveQueuePass');
+      if (queueIdx < 0) {
+        const epassIdx = findPassPageIdx('GuestEPass');
+        const termIdx = findTerminalEndingIdx(formIdx);
+        if (epassIdx >= 0) {
+          swapPassPageToGoal(epassIdx, 'queue', { silent: true });
+          actions.push('converted E-Pass → Queue Pass');
+        } else if (termIdx >= 0) {
+          swapPassPageToGoal(termIdx, 'queue', { silent: true });
+          actions.push('converted ending → Queue Pass');
+        } else {
+          autoAddGoalEndingPage(Math.max(0, formIdx), 'queue', { silent: true });
+          actions.push('added Queue Pass');
+        }
+      }
+      // Remove leftover PDF Ticket page if no GuestEPass remains so Live Queue stays a crisp 3-step line
+      if (findPassPageIdx('GuestEPass') < 0 && ticketPageIndex.value >= 0) {
+        pages.value.splice(ticketPageIndex.value, 1);
+        if (activePageIndex.value >= pages.value.length) {
+          activePageIndex.value = Math.max(0, pages.value.length - 1);
+        }
+      }
+    } else if (goal === 'raffle' || goal === 'form') {
+      const anyPassIdx = findPassPageIdx();
+      const termIdx = findTerminalEndingIdx(formIdx);
+      if (anyPassIdx >= 0) {
+        const passPage = pages.value[anyPassIdx];
+        const confirmHeading: WidgetItem = {
+          id: `textbanner_${ts}_confirm_h`,
+          type: 'TextBanner',
+          props: {
+            text: goal === 'raffle' ? 'ENTRY CONFIRMED' : 'THANK YOU',
+            content: goal === 'raffle' ? 'ENTRY CONFIRMED' : 'THANK YOU',
+            typographyStyle: 'heading-1',
+            fontSize: '24px',
+            fontWeight: 'medium',
+            textAlign: 'center',
+            color: '#000000'
+          }
+        };
+        const confirmSub: WidgetItem = {
+          id: `textbanner_${ts}_confirm_sub`,
+          type: 'TextBanner',
+          props: {
+            text:
+              goal === 'raffle'
+                ? 'Thank you for entering. Selected winners will be contacted directly via Email & WhatsApp.'
+                : 'Your submission has been recorded.',
+            content:
+              goal === 'raffle'
+                ? 'Thank you for entering. Selected winners will be contacted directly via Email & WhatsApp.'
+                : 'Your submission has been recorded.',
+            typographyStyle: 'body-text',
+            fontSize: '13px',
+            fontWeight: 'normal',
+            textAlign: 'center',
+            color: '#525252'
+          }
+        };
+        const pIdx = passPage.widget_tree.findIndex(
+          w => w.type === 'GuestEPass' || w.type === 'LiveQueuePass'
+        );
+        if (pIdx >= 0) {
+          passPage.widget_tree.splice(pIdx, 1, confirmHeading, confirmSub);
+        }
+        const defaultPassNames = new Set(['Your E-Pass', 'Live Queue Pass', 'Untitled Page', '']);
+        if (defaultPassNames.has(String(passPage.page_name || '').trim())) {
+          const nextName = goal === 'raffle' ? 'Entry Confirmed' : 'Thank You';
+          passPage.page_name = nextName;
+          passPage.title = nextName;
+          passPage.slug = goal === 'raffle' ? 'confirmed' : 'thank-you';
+        }
+        passPage.updated_at = now;
+        actions.push(goal === 'raffle' ? 'converted pass → Entry Confirmed' : 'converted pass → Thank You');
+        if (findPassPageIdx('GuestEPass') < 0 && ticketPageIndex.value >= 0) {
+          pages.value.splice(ticketPageIndex.value, 1);
+          if (activePageIndex.value >= pages.value.length) {
+            activePageIndex.value = Math.max(0, pages.value.length - 1);
+          }
+        }
+      } else if (termIdx < 0 && formIdx >= 0) {
+        autoAddGoalEndingPage(formIdx, 'thankyou', { silent: true });
+        actions.push(goal === 'raffle' ? 'added Entry Confirmed' : 'added Thank You');
+      }
+    }
+
+    // 4. Canonical rewiring pass: enforce crisp Cover -> Form -> Pass/Ending links & zero stray pass buttons
+    stripStrayForwardCtasFromPassPages(now);
+    const finalFormIdx = findFormPageIdx();
+    const finalPassIdx = findPassPageIdx();
+    const finalEndingIdx =
+      finalPassIdx >= 0 ? finalPassIdx : (finalFormIdx >= 0 ? findTerminalEndingIdx(finalFormIdx) : -1);
+
+    if (finalFormIdx > 0 && pages.value[finalFormIdx]) {
+      wirePageForwardCta(finalFormIdx - 1, pages.value[finalFormIdx].id, {
+        allowCreate: true,
+        ts,
+        now
+      });
+    }
+    if (finalFormIdx >= 0 && finalEndingIdx > finalFormIdx && pages.value[finalEndingIdx]) {
+      wirePageForwardCta(finalFormIdx, pages.value[finalEndingIdx].id, {
+        allowCreate: true,
+        ts: ts + 1,
+        now
+      });
+    }
+
+    syncCanvasPageOrderToFlow();
+
+    if (activePageIndex.value >= pages.value.length) {
+      activePageIndex.value = Math.max(0, pages.value.length - 1);
+    }
+
+    pushHistory();
+    const goalNames: Record<CampaignGoal, string> = {
+      auto: 'Blank Canvas',
+      ticketing: 'Ticketing',
+      invite_only: 'VIP / Invite-Only',
+      queue: 'Live Queue',
+      raffle: 'Raffle',
+      form: 'Form',
+      announcement: 'Announcement'
+    };
+    showToast(
+      actions.length > 0
+        ? `Adapted flow for ${goalNames[goal]} (${actions.join(', ')}). Press ⌘Z to undo.`
+        : `Campaign goal updated to ${goalNames[goal]}.`
+    );
+  }
+
+  function ignoreAuditIssue(issueId: string) {
+    if (isReadOnlyViewer.value || !pages.value[0]) return;
+    const current = pages.value[0].page_settings?.ignoredAuditIssueIds || [];
+    if (current.includes(issueId)) return;
+    pages.value[0].page_settings = {
+      ...pages.value[0].page_settings,
+      ignoredAuditIssueIds: [...current, issueId]
+    };
+    pages.value[0].updated_at = new Date().toISOString();
+    pushHistory();
+    showToast('Note marked as intentional.');
+  }
+
+  function restoreIgnoredAuditIssues() {
+    if (isReadOnlyViewer.value || !pages.value[0]) return;
+    pages.value[0].page_settings = {
+      ...pages.value[0].page_settings,
+      ignoredAuditIssueIds: []
+    };
+    pages.value[0].updated_at = new Date().toISOString();
+    pushHistory();
+  }
+
+  function updateLaunchBasics(patch: {
+    title?: string;
+    slug?: string;
+    eventDate?: string;
+    startDate?: string;
+    endDate?: string;
+  }) {
+    if (isReadOnlyViewer.value) return;
+    if (typeof patch.title === 'string') {
+      projectTitle.value = patch.title;
+      if (pages.value[0]?.page_settings) {
+        pages.value[0].page_settings.seoTitle = patch.title.trim() || pages.value[0].page_settings.seoTitle;
+      }
+    }
+    if (typeof patch.slug === 'string') {
+      const cleaned = patch.slug
+        .toLowerCase()
+        .trim()
+        .replace(/[^a-z0-9-]+/g, '-')
+        .replace(/^-+|-+$/g, '');
+      if (cleaned) {
+        if (pages.value[0]) pages.value[0].slug = cleaned;
+        const proj = projects.value.find(p => p.id === currentProjectId.value);
+        if (proj) proj.slug = cleaned;
+      }
+    }
+    if (
+      pages.value[0] &&
+      (patch.eventDate !== undefined || patch.startDate !== undefined || patch.endDate !== undefined)
+    ) {
+      const prevEc = pages.value[0].page_settings?.eventConfig || { eventType: 'single' };
+      const nextEc: EventConfig = {
+        ...prevEc,
+        ...(patch.eventDate !== undefined ? { eventDate: patch.eventDate } : {}),
+        ...(patch.startDate !== undefined ? { startDate: patch.startDate } : {}),
+        ...(patch.endDate !== undefined ? { endDate: patch.endDate } : {})
+      };
+      pages.value[0].page_settings = {
+        ...pages.value[0].page_settings,
+        eventConfig: nextEc
+      };
+    }
+    if (pages.value[0]) pages.value[0].updated_at = new Date().toISOString();
+    pushHistory();
+  }
+
+  function swapPassPageToGoal(
+    pageIndex: number,
+    target: 'epass' | 'queue',
+    opts: { silent?: boolean } = {}
+  ): boolean {
+    if (isReadOnlyViewer.value) return false;
+    const page = pages.value[pageIndex];
+    if (!page || page.kind === 'ticket') return false;
+    const now = new Date().toISOString();
+    const ts = Date.now();
+
+    const newPassWidget: WidgetItem =
+      target === 'epass'
+        ? {
+            id: `guestepass_${ts}`,
+            type: 'GuestEPass',
+            props: {
+              passMode: 'ticket',
+              showBrandLogo: true,
+              logoColorMode: 'black',
+              showQrCode: true,
+              heading: 'SUCCESS.\nYOUR PASS HAS\nBEEN SENT.',
+              venue: '707 EVENT SPACE',
+              guestType: 'Public',
+              eventTitle: projectTitle.value || '707 Activation',
+              showFooterNotice: true,
+              footerNoticeTitle: "DIDN'T RECEIVE THE EMAIL?",
+              footerNoticeText: 'Check your spam folder or contact support',
+              footerNoticeLinkWords: 'contact support',
+              footerNoticeLinkUrl: '',
+              isCtaEnabled: false,
+              showButton: false,
+              showStickyButton: false
+            }
+          }
+        : {
+            id: `livequeuepass_${ts}`,
+            type: 'LiveQueuePass',
+            props: {
+              passMode: 'queue',
+              showBrandLogo: true,
+              logoColorMode: 'black',
+              heading: 'SUCCESS.\nYOU ARE IN QUEUE.',
+              sampleQueueNumber: 42,
+              sampleCalledNumber: 23,
+              samplePartySize: 2,
+              previewState: 'green',
+              venue: '707 EVENT SPACE',
+              guestType: 'Public',
+              showFooterNotice: true,
+              footerNoticeTitle: "DIDN'T RECEIVE THE EMAIL?",
+              footerNoticeText: 'Check your spam folder or contact support',
+              footerNoticeLinkWords: 'contact support',
+              footerNoticeLinkUrl: '',
+              isCtaEnabled: false,
+              showButton: false,
+              showStickyButton: false
+            }
+          };
+
+    // Replace existing pass widget (or terminal confirmation text) in-place, and strip any stray forward/CONTINUE CTA
+    const existingPassIdx = page.widget_tree.findIndex(
+      w => w.type === 'GuestEPass' || w.type === 'LiveQueuePass'
+    );
+    if (existingPassIdx >= 0) {
+      page.widget_tree.splice(existingPassIdx, 1, newPassWidget);
+      // Remove any other pass widgets or stray next-page/submit buttons on this terminal pass screen
+      page.widget_tree = page.widget_tree.filter(
+        (w, i) =>
+          i === existingPassIdx ||
+          (w.type !== 'GuestEPass' &&
+            w.type !== 'LiveQueuePass' &&
+            !(w.type === 'ActionButton' && String(w.props?.actionType || 'submit').toLowerCase() === 'submit'))
+      );
+    } else {
+      // Converting a terminal Thank You page -> replace confirmation TextBanner blocks with the pass widget
+      const firstTextIdx = page.widget_tree.findIndex(w => w.type === 'TextBanner');
+      if (firstTextIdx >= 0) {
+        page.widget_tree = page.widget_tree.filter(w => w.type !== 'TextBanner');
+        page.widget_tree.splice(firstTextIdx, 0, newPassWidget);
+      } else {
+        page.widget_tree.push(newPassWidget);
+      }
+      page.widget_tree = page.widget_tree.filter(
+        w => !(w.type === 'ActionButton' && String(w.props?.actionType || 'submit').toLowerCase() === 'submit')
+      );
+    }
+
+    const defaultSwapNames = new Set(['Your E-Pass', 'Live Queue Pass', 'Thank You', 'Entry Confirmed', 'Untitled Page', '']);
+    if (defaultSwapNames.has(String(page.page_name || '').trim())) {
+      const nextName = target === 'epass' ? 'Your E-Pass' : 'Live Queue Pass';
+      page.page_name = nextName;
+      page.title = nextName;
+      page.slug = target === 'epass' ? 'pass' : 'queue-pass';
+    }
+    page.updated_at = now;
+
+    if (target === 'epass') {
+      ensureTicketPage();
+    } else if (target === 'queue') {
+      const hasAnyEpass = pages.value.some(
+        p => p.kind !== 'ticket' && (p.widget_tree || []).some(w => !w.isHidden && w.type === 'GuestEPass')
+      );
+      if (!hasAnyEpass && ticketPageIndex.value >= 0) {
+        pages.value.splice(ticketPageIndex.value, 1);
+      }
+    }
+
+    if (!opts.silent) {
+      activePageIndex.value = Math.min(pageIndex, Math.max(0, pages.value.length - 1));
+      pushHistory();
+      showToast(
+        target === 'epass'
+          ? `Swapped Page ${pageIndex + 1} to Guest E-Pass & PDF Ticket.`
+          : `Swapped Page ${pageIndex + 1} to Live Queue Pass.`
+      );
+    }
+    return true;
+  }
+
+  function completeGoalFlowFromPage(fromPageIndex: number, goal: CampaignGoal): number {
+    if (isReadOnlyViewer.value) return -1;
+    // Use the exact same canonical flow adapter as Project Settings so Overview quick-fixes
+    // and Project Settings campaign type switches ALWAYS produce identical 1 -> 2 -> 3 steps!
+    if (goal === 'ticketing' || goal === 'queue' || goal === 'raffle' || goal === 'form') {
+      adaptCampaignFlowToGoal(goal);
+      const formIdx = pages.value.findIndex(p => isFormFunnelPage(p));
+      if (formIdx >= 0) activePageIndex.value = formIdx;
+      return formIdx >= 0 ? formIdx : fromPageIndex;
+    }
+    const formPageIdx = autoAddGoalFormStep(fromPageIndex, { silent: true });
+    if (formPageIdx < 0) return -1;
+    const formPageId = pages.value[formPageIdx]?.id;
+    const endIdx = autoAddGoalEndingPage(formPageIdx, 'thankyou', { silent: true });
+    const endPageId = endIdx >= 0 ? pages.value[endIdx]?.id : undefined;
+    syncCanvasPageOrderToFlow();
+    const syncedFormIdx = formPageId ? pages.value.findIndex(p => p.id === formPageId) : formPageIdx;
+    const syncedEndIdx = endPageId ? pages.value.findIndex(p => p.id === endPageId) : endIdx;
+    activePageIndex.value = syncedFormIdx >= 0 ? syncedFormIdx : formPageIdx;
+    pushHistory();
+    showToast('Completed flow (Form + Confirmation page).');
+    return syncedEndIdx >= 0 ? syncedEndIdx : (syncedFormIdx >= 0 ? syncedFormIdx : formPageIdx);
+  }
+
+  function autoAddGoalEndingPage(
+    fromPageIndex: number,
+    kind: 'thankyou' | 'epass' | 'queue',
+    opts: { silent?: boolean } = {}
+  ): number {
+    if (isReadOnlyViewer.value) return -1;
+    // Safety guardrail: NEVER push a CONTINUE CTA onto an existing E-Pass or Queue Pass page!
+    // If the source page is already a pass page, convert it cleanly in-place instead.
+    const existingSrc = pages.value[fromPageIndex];
+    if (
+      existingSrc &&
+      (kind === 'epass' || kind === 'queue') &&
+      (existingSrc.widget_tree || []).some(w => !w.isHidden && (w.type === 'GuestEPass' || w.type === 'LiveQueuePass'))
+    ) {
+      swapPassPageToGoal(fromPageIndex, kind, opts);
+      return fromPageIndex;
+    }
+    const now = new Date().toISOString();
+    const ts = Date.now();
+    const base = pages.value[0];
+    const insertAt = ticketPageIndex.value >= 0 ? ticketPageIndex.value : pages.value.length;
+    const newPageId = `page_${ts}_end`;
+
+    const widgets: WidgetItem[] =
+      kind === 'epass'
+        ? [
+          {
+            id: `guestepass_${ts}`,
+            type: 'GuestEPass',
+            props: {
+              passMode: 'ticket',
+              showBrandLogo: true,
+              logoColorMode: 'black',
+              showQrCode: true,
+              heading: 'SUCCESS.\nYOUR PASS HAS\nBEEN SENT.',
+              venue: '707 EVENT SPACE',
+              guestType: 'Public',
+              eventTitle: projectTitle.value || '707 Activation',
+              showFooterNotice: true,
+              footerNoticeTitle: "DIDN'T RECEIVE THE EMAIL?",
+              footerNoticeText: 'Check your spam folder or contact support',
+              footerNoticeLinkWords: 'contact support',
+              footerNoticeLinkUrl: '',
+              isCtaEnabled: false,
+              showButton: false,
+              showStickyButton: false
+            }
+          }
+        ]
+        : kind === 'queue'
+          ? [
+            {
+              id: `livequeuepass_${ts}`,
+              type: 'LiveQueuePass',
+              props: {
+                passMode: 'queue',
+                showBrandLogo: true,
+                logoColorMode: 'black',
+                heading: 'SUCCESS.\nYOU ARE IN QUEUE.',
+                sampleQueueNumber: 42,
+                sampleCalledNumber: 23,
+                samplePartySize: 2,
+                previewState: 'green',
+                venue: '707 EVENT SPACE',
+                guestType: 'Public',
+                showFooterNotice: true,
+                footerNoticeTitle: "DIDN'T RECEIVE THE EMAIL?",
+                footerNoticeText: 'Check your spam folder or contact support',
+                footerNoticeLinkWords: 'contact support',
+                footerNoticeLinkUrl: '',
+                isCtaEnabled: false,
+                showButton: false,
+                showStickyButton: false
+              }
+            }
+          ]
+          : [
+            {
+              id: `textbanner_${ts}_h`,
+              type: 'TextBanner',
+              props: {
+                text: 'THANK YOU',
+                content: 'THANK YOU',
+                typographyStyle: 'heading-1',
+                fontSize: '24px',
+                fontWeight: 'medium',
+                textAlign: 'center',
+                color: '#000000'
+              }
+            },
+            {
+              id: `textbanner_${ts}_sub`,
+              type: 'TextBanner',
+              props: {
+                text: 'Your submission has been received.',
+                content: 'Your submission has been received.',
+                typographyStyle: 'body-text',
+                fontSize: '13px',
+                fontWeight: 'normal',
+                textAlign: 'center',
+                color: '#525252'
+              }
+            }
+          ];
+
+    const pageName =
+      kind === 'epass' ? 'Your E-Pass' : kind === 'queue' ? 'Live Queue Pass' : 'Thank You';
+    const newPage: ActivationPage = {
+      id: newPageId,
+      brand_id: base?.brand_id || '1',
+      brand_slug: base?.brand_slug || 'atmos',
+      title: pageName,
+      page_name: pageName,
+      is_custom_name: true,
+      slug: kind === 'epass' ? 'pass' : kind === 'queue' ? 'queue-pass' : 'thank-you',
+      description: `${pageName} page`,
+      status: 'draft',
+      current_version: 1,
+      widget_tree: widgets,
+      page_settings: {
+        seoTitle: pageName,
+        seoDescription: '',
+        theme: 'the-707-standard'
+      },
+      created_at: now,
+      updated_at: now
+    };
+
+    pages.value.splice(insertAt, 0, newPage);
+
+    // Wire the source page's CTA (or add a SUBMIT/CONTINUE button if missing) directly to the new ending page
+    wirePageForwardCta(fromPageIndex, newPageId, { allowCreate: true, ts, now });
+
+    if (kind === 'epass') {
+      ensureTicketPage();
+    }
+
+    if (!opts.silent) {
+      syncCanvasPageOrderToFlow();
+      const syncedIdx = pages.value.findIndex(p => p.id === newPageId);
+      const finalIdx = syncedIdx >= 0 ? syncedIdx : insertAt;
+      activePageIndex.value = finalIdx;
+      pushHistory();
+      showToast(
+        kind === 'epass'
+          ? 'Added E-Pass & PDF Ticket and wired it automatically.'
+          : kind === 'queue'
+            ? 'Added Live Queue Pass and wired it automatically.'
+            : 'Added Thank You page and wired it automatically.'
+      );
+      return finalIdx;
+    }
+    return insertAt;
+  }
+
+  function autoAddMissingContactFields(
+    pageIndex: number,
+    widgetId: string,
+    opts: { silent?: boolean } = {}
+  ): boolean {
+    if (isReadOnlyViewer.value) return false;
+    const page = pages.value[pageIndex];
+    if (!page) return false;
+    const form = page.widget_tree.find(w => w.id === widgetId);
+    if (!form) return false;
+    const fields = Array.isArray(form.props?.fields) ? [...form.props.fields] : [];
+    const now = Date.now();
+    const hasEmail = fields.some((f: any) => String(f?.type || '').toLowerCase() === 'email' || /email/i.test(String(f?.name || '')));
+    const hasPhone = fields.some((f: any) => String(f?.type || '').toLowerCase() === 'tel' || /phone|whatsapp/i.test(String(f?.name || '')));
+    if (!hasEmail) {
+      fields.push({ id: `fld_email_${now}`, name: 'Email', placeholder: 'Email Address*', type: 'email', required: true, value: '' });
+    }
+    if (!hasPhone) {
+      fields.push({ id: `fld_wa_${now + 1}`, name: 'WhatsApp', placeholder: 'WhatsApp Number*', type: 'tel', countryCode: '+62', required: true, value: '' });
+    }
+    form.props = { ...form.props, fields };
+    page.updated_at = new Date().toISOString();
+    if (!opts.silent) {
+      pushHistory();
+      showToast(`Added Email & WhatsApp contact fields to Page ${pageIndex + 1}.`);
+    }
+    return true;
+  }
+
+  function autoAddGoalFormStep(
+    afterPageIndex: number,
+    opts: { insertBeforeIdx?: number; silent?: boolean } = {}
+  ): number {
+    if (isReadOnlyViewer.value) return -1;
+    const now = new Date().toISOString();
+    const ts = Date.now();
+    const base = pages.value[0];
+    const maxInsertIdx = ticketPageIndex.value >= 0 ? ticketPageIndex.value : pages.value.length;
+
+    // Canonical funnel guardrail: a Form step ALWAYS sits BEFORE any Pass / Confirmation ending page,
+    // never appended after E-Pass / Live Queue Pass!
+    const firstPassIdx = pages.value.findIndex(p => isPassFunnelPage(p));
+    let insertAt: number;
+    if (typeof opts.insertBeforeIdx === 'number' && opts.insertBeforeIdx >= 0) {
+      insertAt = Math.min(opts.insertBeforeIdx, maxInsertIdx);
+    } else if (firstPassIdx >= 0 && afterPageIndex >= firstPassIdx) {
+      insertAt = Math.min(firstPassIdx, maxInsertIdx);
+    } else {
+      insertAt = Math.min(Math.max(afterPageIndex + 1, 0), maxInsertIdx);
+    }
+
+    const isRaffle = campaignGoal.value === 'raffle';
+    const newPageId = `page_${ts}_form`;
+    const nextFunnelAfter = pages.value[insertAt] && pages.value[insertAt].kind !== 'ticket'
+      ? pages.value[insertAt].id
+      : '';
+
+    const formWidget: WidgetItem = isRaffle
+      ? {
+        id: `raffleform_${ts}`,
+        type: 'RaffleForm',
+        props: {
+          title: 'ENTER RAFFLE',
+          subtitle: 'One entry per verified guest.',
+          heading: 'ENTER RAFFLE',
+          subheading: 'One entry per verified guest.',
+          titleTypographyStyle: 'heading-3',
+          typographyStyle: 'heading-3',
+          showSizePicker: true,
+          sizeLabel: 'Select Size',
+          sizeSystem: 'US Mens',
+          sizeRequired: true,
+          sizes: ['7', '7.5', '8', '8.5', '9', '9.5', '10', '10.5', '11', '12'],
+          fields: [
+            { id: `fld_name_${ts}`, name: 'Full Name', placeholder: 'Full Name*', type: 'text', required: true, value: '' },
+            { id: `fld_email_${ts + 1}`, name: 'Email Address', placeholder: 'Email Address*', type: 'email', required: true, value: '' },
+            { id: `fld_wa_${ts + 2}`, name: 'WhatsApp Number', placeholder: 'WhatsApp Number*', type: 'tel', countryCode: '+62', required: true, value: '' }
+          ]
+        }
+      }
+      : {
+        id: `registrationform_${ts}`,
+        type: 'RegistrationForm',
+        props: {
+          title: 'GUEST REGISTRATION',
+          subtitle: 'Fill in your details below to register.',
+          titleTypographyStyle: 'heading-3',
+          typographyStyle: 'heading-3',
+          fields: [
+            { id: `fld_name_${ts}`, name: 'Full Name', placeholder: 'Full Name*', type: 'text', required: true, value: '' },
+            { id: `fld_email_${ts + 1}`, name: 'Email Address', placeholder: 'Email Address*', type: 'email', required: true, value: '' },
+            { id: `fld_wa_${ts + 2}`, name: 'WhatsApp Number', placeholder: 'WhatsApp Number*', type: 'tel', countryCode: '+62', required: true, value: '' }
+          ]
+        }
+      };
+
+    const newPage: ActivationPage = {
+      id: newPageId,
+      brand_id: base?.brand_id || '1',
+      brand_slug: base?.brand_slug || 'atmos',
+      title: isRaffle ? 'Raffle Entry' : 'Guest Registration',
+      page_name: isRaffle ? 'Raffle Entry' : 'Guest Registration',
+      is_custom_name: true,
+      slug: isRaffle ? 'entry' : 'register',
+      description: 'Guest registration step',
+      status: 'draft',
+      current_version: 1,
+      widget_tree: [
+        formWidget,
+        {
+          id: `widget-cta-${ts}`,
+          type: 'ActionButton',
+          props: {
+            label: 'SUBMIT',
+            variant: 'black',
+            positionMode: 'sticky-bottom',
+            stickyScope: 'current',
+            actionType: 'submit',
+            targetPageId: nextFunnelAfter
+          }
+        }
+      ],
+      page_settings: {
+        seoTitle: isRaffle ? 'Raffle Entry' : 'Guest Registration',
+        seoDescription: '',
+        theme: 'the-707-standard'
+      },
+      created_at: now,
+      updated_at: now
+    };
+
+    pages.value.splice(insertAt, 0, newPage);
+
+    // Wire the true preceding page (insertAt - 1) to this new form page — never a Pass or Ticket page!
+    const prevPageIdx = insertAt - 1;
+    if (prevPageIdx >= 0) {
+      wirePageForwardCta(prevPageIdx, newPageId, { allowCreate: true, ts, now });
+    }
+
+    if (!opts.silent) {
+      syncCanvasPageOrderToFlow();
+      const syncedIdx = pages.value.findIndex(p => p.id === newPageId);
+      const finalIdx = syncedIdx >= 0 ? syncedIdx : insertAt;
+      activePageIndex.value = finalIdx;
+      pushHistory();
+      showToast(`Added ${isRaffle ? 'Raffle Entry' : 'Registration Form'} page and wired it automatically.`);
+      return finalIdx;
+    }
+    return insertAt;
+  }
+
+  function openAddContentOnPage(pageIndex: number): boolean {
+    if (isReadOnlyViewer.value) return false;
+    if (pageIndex < 0 || pageIndex >= pages.value.length) return false;
+    if (isReviewGateMode.value) {
+      returnToReviewPending.value = true;
+    }
+    focusPage(pageIndex);
+    openWidgetSidebar();
+    nextTick(() => {
+      openWidgetSidebar();
+    });
+    return true;
+  }
+
+  function quickAddRegistrationFormForEPass(epassPageIndex: number): boolean {
+    if (isReadOnlyViewer.value) return false;
+    // Target the page right before the E-Pass if one exists; otherwise target the first funnel page
+    let targetIdx = -1;
+    for (let i = epassPageIndex - 1; i >= 0; i--) {
+      if (pages.value[i] && pages.value[i].kind !== 'ticket') {
+        targetIdx = i;
+        break;
+      }
+    }
+    if (targetIdx < 0) {
+      targetIdx = pages.value.findIndex(p => p.kind !== 'ticket');
+    }
+    if (targetIdx < 0) return false;
+    const targetPage = pages.value[targetIdx];
+    const newFormId = `widget-form-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    targetPage.widget_tree.push({
+      id: newFormId,
+      type: 'RegistrationForm',
+      props: {
+        title: 'GUEST REGISTRATION',
+        subtitle: 'Fill in your details below to register.',
+        titleTypographyStyle: 'heading-3',
+        typographyStyle: 'heading-3',
+        fields: [
+          { id: `fld-name-${Date.now()}`, name: 'Full Name', placeholder: 'Full Name*', type: 'text', required: true, value: '' },
+          { id: `fld-email-${Date.now() + 1}`, name: 'Email Address', placeholder: 'Email Address*', type: 'email', required: true, value: '' },
+          { id: `fld-phone-${Date.now() + 2}`, name: 'WhatsApp Number', placeholder: 'WhatsApp Number*', type: 'tel', countryCode: '+62', required: true, value: '' }
+        ]
+      }
+    });
+    targetPage.updated_at = new Date().toISOString();
+    pushHistory();
+
+    focusPage(targetIdx);
+    selectWidget(newFormId);
+    openFormSidebar();
+    nextTick(() => {
+      selectWidget(newFormId);
+      openFormSidebar();
+    });
+    showToast(`Added Registration Form on Page ${targetIdx + 1} — customize fields in the sidebar.`);
+    return true;
+  }
+
+  function openIssueForFix(issue: AuditIssue) {
+    if (isReviewGateMode.value) {
+      returnToReviewPending.value = true;
+    }
+    isPreFlightOpen.value = false;
+    focusedAuditIssueId.value = null;
+    pinnedAuditPageId.value = null;
+
+    if (issue.code === 'unreachable_page' && issue.linkFromPageIndex !== undefined && issue.linkFromWidgetId) {
+      focusPage(issue.linkFromPageIndex);
+      selectWidget(issue.linkFromWidgetId);
+      if (issue.linkFromWidgetType === 'HeroDrop') {
+        openMediaSidebar();
+      } else if (issue.linkFromWidgetType === 'AccessVerification') {
+        openVerificationSidebar();
+      } else {
+        openButtonSidebar();
+      }
+      return;
+    }
+
+    focusPage(issue.pageIndex);
+
+    if (issue.code === 'open_comments') {
+      toggleCommentsPanel(true);
+      return;
+    }
+
+    if (issue.widgetId) {
+      selectWidget(issue.widgetId);
+      switch (issue.widgetType) {
+        case 'ActionButton':
+          openButtonSidebar();
+          break;
+        case 'HeroDrop':
+          openMediaSidebar();
+          break;
+        case 'RegistrationForm':
+        case 'RaffleForm':
+        case 'RsvpForm':
+          openFormSidebar();
+          break;
+        case 'MultipleChoice':
+          openChoiceSidebar();
+          break;
+        case 'TextBanner':
+          openTextSidebar();
+          break;
+        case 'DocumentUpload':
+          openDocumentSidebar();
+          break;
+        case 'AccessVerification':
+          openVerificationSidebar();
+          break;
+        case 'GuestEPass':
+        case 'LiveQueuePass':
+          openEPassSidebar();
+          break;
+        default:
+          break;
+      }
+    }
   }
 
   function togglePages() {
@@ -1522,7 +3642,11 @@ export const useEditorStore = defineStore('editor', () => {
   let previewSnapshot: string | null = null;
 
   function enterPreview() {
+    const wasInOverview = isPagesOpen.value;
     closeAllSidebars();
+    isPagesOpen.value = false;
+    isReviewGateMode.value = false;
+    returnToOverviewAfterPreview.value = wasInOverview;
     if (previewSnapshot === null) previewSnapshot = JSON.stringify(pages.value);
     isPreviewMode.value = true;
     isTestFormModalOpen.value = true;
@@ -1535,6 +3659,10 @@ export const useEditorStore = defineStore('editor', () => {
       const snapshot = previewSnapshot;
       previewSnapshot = null;
       pages.value = JSON.parse(snapshot);
+    }
+    if (returnToOverviewAfterPreview.value) {
+      returnToOverviewAfterPreview.value = false;
+      openPages();
     }
   }
 
@@ -1563,9 +3691,11 @@ export const useEditorStore = defineStore('editor', () => {
     isChoiceSidebarOpen.value = false;
     isFormSidebarOpen.value = false;
     isDocumentSidebarOpen.value = false;
+    isVerificationSidebarOpen.value = false;
     isModalSidebarOpen.value = false;
     isEPassSidebarOpen.value = false;
     isTicketSidebarOpen.value = false;
+    isEmailSidebarOpen.value = false;
     isLayersOpen.value = false;
   }
 
@@ -1596,8 +3726,7 @@ export const useEditorStore = defineStore('editor', () => {
   }
 
   function resetPan() {
-    panX.value = getPageCenterOffsetX(activePageIndex.value);
-    panY.value = 0;
+    centerCanvasOnPage(activePageIndex.value);
   }
 
   function formatRelativeTime(dateString: string): string {
@@ -1605,7 +3734,7 @@ export const useEditorStore = defineStore('editor', () => {
     const now = Date.now();
     const date = new Date(dateString).getTime();
     const diff = Math.max(0, now - date);
-    
+
     const minutes = Math.floor(diff / (1000 * 60));
     const hours = Math.floor(diff / (1000 * 60 * 60));
     const days = Math.floor(diff / (1000 * 60 * 60 * 24));
@@ -1635,7 +3764,7 @@ export const useEditorStore = defineStore('editor', () => {
   function broadcastProjectUpdate() {
     try {
       syncChannel?.postMessage({ type: 'PROJECTS_UPDATED', timestamp: Date.now() });
-    } catch {}
+    } catch { }
   }
 
   async function loadProjects() {
@@ -1652,7 +3781,7 @@ export const useEditorStore = defineStore('editor', () => {
           const localList = getStoredProjects().filter(p => !deletedIds.has(p.id));
 
           const mergedMap = new Map<string, ProjectItem>();
-          
+
           // 1. Cloud server data is authoritative across devices
           serverList.forEach(p => mergedMap.set(p.id, p));
 
@@ -1676,7 +3805,7 @@ export const useEditorStore = defineStore('editor', () => {
               }
             }
           });
-          
+
           const combined = Array.from(mergedMap.values()).sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime());
           projects.value = combined;
           persistProjectsLocally();
@@ -1760,22 +3889,22 @@ export const useEditorStore = defineStore('editor', () => {
     const sourcePages = (sourceProj.pages && sourceProj.pages.length > 0)
       ? sourceProj.pages
       : [
-          {
-            id: `page_${Date.now()}`,
-            brand_id: sourceProj.brand_id || '1',
-            brand_slug: sourceProj.brand_slug || 'atmos',
-            title: 'Landing Page',
-            page_name: 'Landing Page',
-            slug: newSlug,
-            description: sourceProj.description || '',
-            status: 'draft' as const,
-            current_version: 1,
-            widget_tree: sourceProj.widget_tree || [],
-            page_settings: sourceProj.page_settings,
-            created_at: now,
-            updated_at: now
-          }
-        ];
+        {
+          id: `page_${Date.now()}`,
+          brand_id: sourceProj.brand_id || '1',
+          brand_slug: sourceProj.brand_slug || 'atmos',
+          title: 'Landing Page',
+          page_name: 'Landing Page',
+          slug: newSlug,
+          description: sourceProj.description || '',
+          status: 'draft' as const,
+          current_version: 1,
+          widget_tree: sourceProj.widget_tree || [],
+          page_settings: sourceProj.page_settings,
+          created_at: now,
+          updated_at: now
+        }
+      ];
 
     const clonedPages: ActivationPage[] = sourcePages.map((p, idx) => ({
       ...JSON.parse(JSON.stringify(p)),
@@ -1894,6 +4023,7 @@ export const useEditorStore = defineStore('editor', () => {
     // "Untitled Activation Drop", autosave saw no id and created a new
     // project from it — the ghost that appeared after every delete.
     if (!currentProjectId.value) return null;
+    if (isReadOnlyViewer.value) return null;
 
     if (isTemplateMode.value && activeTemplateId.value) {
       isSaving.value = true;
@@ -1923,7 +4053,7 @@ export const useEditorStore = defineStore('editor', () => {
     const now = new Date().toISOString();
     const existingIndex = projects.value.findIndex(p => p.id === currentProjectId.value);
     const existingProj = existingIndex >= 0 ? projects.value[existingIndex] : null;
-    
+
     const brandStore = useBrandStore();
     const authStore = useAuthStore();
     const assignedBrands = (authStore.currentUser?.assignedBrands || [])
@@ -1971,7 +4101,7 @@ export const useEditorStore = defineStore('editor', () => {
     const designPages: ActivationPage[] = stripTextAnswers(JSON.parse(previewSnapshot ?? JSON.stringify(pages.value)));
     const masterWidgets = designPages[0]?.widget_tree || [];
     const masterStatus = existingProj?.status || pages.value[0]?.status || currentPage.value?.status || 'draft';
-    
+
     const projectData: ProjectItem = {
       id: currentProjectId.value || `proj-${Date.now()}`,
       title: cleanProjectTitle,
@@ -1985,6 +4115,8 @@ export const useEditorStore = defineStore('editor', () => {
       owner_id: existingProj?.owner_id || authStore.currentUser?.id || (authStore.isSuperAdmin ? 'superadmin_master' : ''),
       owner_email: existingProj?.owner_email || authStore.currentUser?.email || (authStore.isSuperAdmin ? 'admin@707designstudio.internal' : ''),
       created_by: existingProj?.created_by || authStore.currentUser?.name || authStore.currentUser?.email || (authStore.isSuperAdmin ? 'Superadmin' : ''),
+      collaborators: existingProj?.collaborators || [],
+      access_mode: existingProj?.access_mode,
       created_at: existingProj ? existingProj.created_at : now,
       updated_at: now,
       // Owned by the server; carried along so the header keeps its state between saves.
@@ -2034,6 +4166,31 @@ export const useEditorStore = defineStore('editor', () => {
             target.has_unpublished_changes = saved.data.has_unpublished_changes;
           }
         }
+
+        // Sync Editor Email Design into Queue Settings so Campaign Hub & live SMTP mailer stay 1:1
+        const emailPg = pages.value.find(p => p.kind === 'email');
+        if (emailPg && projectData.id) {
+          const emailDesign = resolveEmailDesign(emailPg);
+          apiFetch('/api/submissions/queue-settings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              page_id: projectData.id,
+              settings: {
+                emailTemplates: {
+                  pass: emailDesign.pass,
+                  applicationReceived: emailDesign.applicationReceived,
+                  declined: emailDesign.declined,
+                  waitlist: emailDesign.waitlist,
+                  promoted: emailDesign.promoted,
+                  ready: emailDesign.ready,
+                  reminder: emailDesign.reminder
+                }
+              }
+            }),
+            keepalive: true
+          }).catch(() => {});
+        }
       }
       return projectData;
     } catch (err) {
@@ -2056,13 +4213,15 @@ export const useEditorStore = defineStore('editor', () => {
   }
 
   function createNewProject(
-    title: string, 
-    slug?: string, 
-    widgets?: WidgetItem[], 
+    title: string,
+    slug?: string,
+    widgets?: WidgetItem[],
     brandSlug?: string,
-    eventConfig?: EventConfig
+    eventConfig?: EventConfig,
+    goalOptions?: { goal?: CampaignGoal; useRecommendedFlow?: boolean }
   ): ProjectItem {
     exitTemplateMode();
+    returnToReviewPending.value = false;
     const id = `proj-${Date.now()}`;
     const now = new Date().toISOString();
     const cleanTitle = title.trim() || 'Untitled Activation Drop';
@@ -2071,34 +4230,48 @@ export const useEditorStore = defineStore('editor', () => {
     const brandStore = useBrandStore();
     const authStore = useAuthStore();
     const userBrand = authStore.currentUser?.assignedBrands?.[0];
-    const targetBrandSlug = (brandSlug || (!authStore.isSuperAdmin && userBrand && userBrand !== 'all' 
-      ? userBrand 
+    const targetBrandSlug = (brandSlug || (!authStore.isSuperAdmin && userBrand && userBrand !== 'all'
+      ? userBrand
       : (brandStore.activeBrand?.slug || userBrand || 'atmos'))).toLowerCase().replace(/[^a-z0-9_-]/g, '');
 
     const initialWidgets = widgets ? JSON.parse(JSON.stringify(widgets)) : [];
+    const chosenGoal: CampaignGoal = goalOptions?.goal || 'auto';
 
-    const initialPages: ActivationPage[] = [
-      {
-        id: `page_${Date.now()}`,
-        brand_id: '1',
-        brand_slug: targetBrandSlug,
-        title: 'Landing Page',
-        page_name: 'Landing Page',
-        slug: cleanSlug,
-        description: `RSVP activation for ${cleanTitle}`,
-        status: 'draft',
-        current_version: 1,
-        widget_tree: initialWidgets,
-        page_settings: {
-          seoTitle: cleanTitle,
-          seoDescription: `Enter the official 707 activation for ${cleanTitle}.`,
-          theme: 'the-707-standard',
-          eventConfig: eventConfig || { eventType: 'single', eventDate: '' }
-        },
-        created_at: now,
-        updated_at: now
-      }
-    ];
+    const initialPages: ActivationPage[] =
+      !widgets?.length && goalOptions?.useRecommendedFlow && chosenGoal !== 'auto'
+        ? buildGoalStarterPages(chosenGoal, {
+          title: cleanTitle,
+          slug: cleanSlug,
+          brandSlug: targetBrandSlug,
+          eventConfig,
+          useRecommendedFlow: true
+        })
+        : [
+          {
+            id: `page_${Date.now()}`,
+            brand_id: '1',
+            brand_slug: targetBrandSlug,
+            title: 'Landing Page',
+            page_name: 'Landing Page',
+            slug: cleanSlug,
+            description: `RSVP activation for ${cleanTitle}`,
+            status: 'draft',
+            current_version: 1,
+            widget_tree: initialWidgets,
+            page_settings: {
+              seoTitle: cleanTitle,
+              seoDescription: `Enter the official 707 activation for ${cleanTitle}.`,
+              theme: 'the-707-standard',
+              eventConfig: eventConfig || { eventType: 'single', eventDate: '' },
+              campaignGoal: chosenGoal,
+              ignoredAuditIssueIds: []
+            },
+            created_at: now,
+            updated_at: now
+          }
+        ];
+
+    const rootWidgets = initialPages[0]?.widget_tree || [];
 
     const newProject: ProjectItem = {
       id,
@@ -2107,11 +4280,13 @@ export const useEditorStore = defineStore('editor', () => {
       slug: cleanSlug,
       status: 'draft',
       current_version: 1,
-      widget_tree: initialWidgets,
+      widget_tree: JSON.parse(JSON.stringify(rootWidgets)),
       pages: initialPages,
       owner_id: authStore.currentUser?.id || (authStore.isSuperAdmin ? 'superadmin_master' : ''),
       owner_email: authStore.currentUser?.email || (authStore.isSuperAdmin ? 'admin@707designstudio.internal' : ''),
       created_by: authStore.currentUser?.name || authStore.currentUser?.email || (authStore.isSuperAdmin ? 'Superadmin' : ''),
+      collaborators: [],
+      access_mode: 'invite_only',
       created_at: now,
       updated_at: now,
       event_config: eventConfig || { eventType: 'single', eventDate: '' }
@@ -2125,9 +4300,8 @@ export const useEditorStore = defineStore('editor', () => {
     broadcastProjectUpdate();
 
     activePageIndex.value = 0;
-    panX.value = getPageCenterOffsetX(0);
-    panY.value = 0;
-    selectedWidgetId.value = initialWidgets.length > 0 ? initialWidgets[0].id : null;
+    centerCanvasOnPage(0);
+    selectedWidgetId.value = rootWidgets.length > 0 ? rootWidgets[0].id : null;
     closeAllSidebars();
 
     // Async sync to server with keepalive
@@ -2183,8 +4357,7 @@ export const useEditorStore = defineStore('editor', () => {
       ];
     }
     activePageIndex.value = 0;
-    panX.value = getPageCenterOffsetX(0);
-    panY.value = 0;
+    centerCanvasOnPage(0);
     selectedWidgetId.value = pages.value[0]?.widget_tree?.length ? pages.value[0].widget_tree[0].id : null;
     closeAllSidebars();
   }
@@ -2220,8 +4393,7 @@ export const useEditorStore = defineStore('editor', () => {
 
     pages.value = [templatePage];
     activePageIndex.value = 0;
-    panX.value = getPageCenterOffsetX(0);
-    panY.value = 0;
+    centerCanvasOnPage(0);
     selectedWidgetId.value = initialWidgets.length > 0 ? initialWidgets[0].id : null;
     closeAllSidebars();
   }
@@ -2234,11 +4406,303 @@ export const useEditorStore = defineStore('editor', () => {
 
   // Auto-sync project updates when editing
   let saveDebounceTimer: any = null;
+  // --- Live Collaboration Sync & Owner-Controlled Sharing (Studio 2.0) ---
+  function applyRemoteCanvasSync(payload: CanvasSyncPayload) {
+    if (!payload || payload.projectId !== currentProjectId.value) return;
+    if (!Array.isArray(payload.pages) || payload.pages.length === 0) return;
+
+    isApplyingRemoteSync.value = true;
+    try {
+      const incomingPages: ActivationPage[] = JSON.parse(JSON.stringify(payload.pages));
+      incomingPages.forEach((p, idx) => syncPageName(p, idx));
+      pages.value = incomingPages;
+
+      if (typeof payload.title === 'string' && payload.title.trim()) {
+        projectTitle.value = payload.title;
+      }
+
+      if (activePageIndex.value >= incomingPages.length) {
+        activePageIndex.value = Math.max(0, incomingPages.length - 1);
+      }
+
+      // Keep local projects list mirrored without pushing another write back to the server
+      const idx = projects.value.findIndex(p => p.id === payload.projectId);
+      if (idx >= 0) {
+        projects.value[idx] = {
+          ...projects.value[idx],
+          title: projectTitle.value,
+          pages: JSON.parse(JSON.stringify(incomingPages)),
+          widget_tree: JSON.parse(JSON.stringify(incomingPages[0]?.widget_tree || [])),
+          updated_at: new Date(payload.updatedAt || Date.now()).toISOString()
+        };
+        persistProjectsLocally();
+      }
+    } finally {
+      nextTick(() => {
+        isApplyingRemoteSync.value = false;
+      });
+    }
+  }
+
+  function applyRemoteCollaboratorsUpdate(
+    projectId: string,
+    collaborators: ProjectCollaborator[],
+    accessMode: ProjectAccessMode
+  ) {
+    const idx = projects.value.findIndex(p => p.id === projectId);
+    if (idx >= 0) {
+      projects.value[idx] = {
+        ...projects.value[idx],
+        collaborators: JSON.parse(JSON.stringify(collaborators || [])),
+        access_mode: accessMode
+      };
+      persistProjectsLocally();
+    }
+
+    if (currentProjectId.value === projectId) {
+      const newRole = getEffectiveProjectRole(projects.value[idx]);
+      if (newRole === 'viewer') {
+        closeAllSidebars();
+        selectedWidgetId.value = null;
+        showToast('Your access was changed to View Only.');
+      } else if (newRole === null) {
+        closeAllSidebars();
+        selectedWidgetId.value = null;
+        showToast('Your access to this campaign was removed by the owner.');
+      }
+    }
+  }
+
+  async function fetchEligibleCollaborators(projectId: string): Promise<Array<{
+    userId: string;
+    name: string;
+    email: string;
+    initials: string;
+    avatarUrl?: string;
+    role: string;
+    assignedBrands: string[];
+  }>> {
+    try {
+      const json = await apiJson<{ success: boolean; data: any[] }>(
+        `/api/pages/${encodeURIComponent(projectId)}/eligible-collaborators`
+      );
+      return Array.isArray(json?.data) ? json.data : [];
+    } catch (err) {
+      console.warn('[EditorStore] Could not load eligible collaborators:', err);
+      return [];
+    }
+  }
+
+  async function updateProjectCollaborators(
+    projectId: string,
+    collaborators: ProjectCollaborator[],
+    accessMode: ProjectAccessMode = 'invite_only'
+  ): Promise<{ ok: boolean; error?: string; data?: ProjectItem }> {
+    try {
+      const json = await apiJson<{ success: boolean; data: ProjectItem }>(
+        `/api/pages/${encodeURIComponent(projectId)}/collaborators`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ collaborators, access_mode: accessMode })
+        }
+      );
+      if (json?.data) {
+        applyServerProject(json.data);
+      }
+      return { ok: true, data: json?.data };
+    } catch (err: any) {
+      return { ok: false, error: err?.message || 'Could not update collaborators.' };
+    }
+  }
+
+  // --- Figma-Style Live Canvas & Widget Comments Actions ---
+  function toggleCommentMode(force?: boolean) {
+    const next = typeof force === 'boolean' ? force : !isCommentMode.value;
+    if (next) {
+      closeAllSidebars();
+      selectedWidgetId.value = null;
+      isCommentMode.value = true;
+      isCommentsPanelOpen.value = true;
+      showCommentPins.value = true;
+    } else {
+      isCommentMode.value = false;
+      isCommentsPanelOpen.value = false;
+      draftCommentAnchor.value = null;
+    }
+  }
+
+  function toggleCommentsPanel(force?: boolean) {
+    const next = typeof force === 'boolean' ? force : !isCommentsPanelOpen.value;
+    isCommentsPanelOpen.value = next;
+    if (next) {
+      showCommentPins.value = true;
+      selectedWidgetId.value = null;
+      isWidgetSidebarOpen.value = false;
+      isLayersOpen.value = false;
+      isMediaGalleryOpen.value = false;
+    }
+  }
+
+  function startDraftComment(anchor: DraftCommentAnchor) {
+    activeCommentThreadId.value = null;
+    draftCommentAnchor.value = anchor;
+    showCommentPins.value = true;
+  }
+
+  function cancelDraftComment() {
+    draftCommentAnchor.value = null;
+  }
+
+  function openCommentThread(threadId: string | null) {
+    draftCommentAnchor.value = null;
+    activeCommentThreadId.value = threadId;
+    if (!threadId) return;
+    showCommentPins.value = true;
+    const thread = currentProjectComments.value.find(c => c.id === threadId);
+    if (!thread) return;
+    const targetIdx = pages.value.findIndex(p => p.id === thread.pageId);
+    const resolvedIdx = targetIdx >= 0 ? targetIdx : Math.min(thread.pageIndex, Math.max(0, pages.value.length - 1));
+    if (resolvedIdx >= 0 && resolvedIdx !== activePageIndex.value) {
+      focusPage(resolvedIdx);
+    }
+  }
+
+  function applyRemoteCommentsUpdate(projectId: string, comments: CanvasCommentThread[]) {
+    const idx = projects.value.findIndex(p => p.id === projectId);
+    if (idx >= 0) {
+      projects.value[idx] = {
+        ...projects.value[idx],
+        comments: Array.isArray(comments) ? comments : []
+      };
+      persistProjectsLocally();
+    }
+    if (activeCommentThreadId.value && !comments.some(c => c.id === activeCommentThreadId.value)) {
+      activeCommentThreadId.value = null;
+    }
+  }
+
+  async function createCanvasComment(payload: {
+    pageId: string;
+    pageIndex: number;
+    widgetId?: string | null;
+    widgetLabel?: string | null;
+    xPct: number;
+    yPct: number;
+    body: string;
+    mentions?: string[];
+  }): Promise<{ ok: boolean; thread?: CanvasCommentThread; error?: string }> {
+    const projId = currentProjectId.value;
+    const trimmed = payload.body.trim();
+    if (!projId || !trimmed) return { ok: false, error: 'Comment text is required.' };
+    try {
+      const json = await apiJson<{ success: boolean; data: CanvasCommentThread; comments: CanvasCommentThread[] }>(
+        `/api/pages/${encodeURIComponent(projId)}/comments/threads`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            pageId: payload.pageId,
+            pageIndex: payload.pageIndex,
+            widgetId: payload.widgetId || null,
+            widgetLabel: payload.widgetLabel || null,
+            xPct: payload.xPct,
+            yPct: payload.yPct,
+            body: trimmed,
+            mentions: payload.mentions || []
+          })
+        }
+      );
+      if (Array.isArray(json?.comments)) {
+        applyRemoteCommentsUpdate(projId, json.comments);
+      }
+      draftCommentAnchor.value = null;
+      if (json?.data?.id) {
+        activeCommentThreadId.value = json.data.id;
+      }
+      return { ok: true, thread: json?.data };
+    } catch (err: any) {
+      return { ok: false, error: err?.message || 'Could not post comment.' };
+    }
+  }
+
+  async function replyToCanvasComment(threadId: string, body: string, mentions: string[] = []): Promise<{ ok: boolean; error?: string }> {
+    const projId = currentProjectId.value;
+    const trimmed = body.trim();
+    if (!projId || !trimmed) return { ok: false, error: 'Reply text is required.' };
+    try {
+      const json = await apiJson<{ success: boolean; comments: CanvasCommentThread[] }>(
+        `/api/pages/${encodeURIComponent(projId)}/comments/${encodeURIComponent(threadId)}/replies`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ body: trimmed, mentions })
+        }
+      );
+      if (Array.isArray(json?.comments)) {
+        applyRemoteCommentsUpdate(projId, json.comments);
+      }
+      return { ok: true };
+    } catch (err: any) {
+      return { ok: false, error: err?.message || 'Could not post reply.' };
+    }
+  }
+
+  async function toggleResolveCanvasComment(threadId: string): Promise<{ ok: boolean; error?: string }> {
+    const projId = currentProjectId.value;
+    const target = currentProjectComments.value.find(c => c.id === threadId);
+    if (!projId || !target) return { ok: false, error: 'Comment not found.' };
+    const nextStatus = target.status === 'resolved' ? 'open' : 'resolved';
+    try {
+      const json = await apiJson<{ success: boolean; comments: CanvasCommentThread[] }>(
+        `/api/pages/${encodeURIComponent(projId)}/comments/${encodeURIComponent(threadId)}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: nextStatus })
+        }
+      );
+      if (Array.isArray(json?.comments)) {
+        applyRemoteCommentsUpdate(projId, json.comments);
+      }
+      if (nextStatus === 'resolved' && activeCommentThreadId.value === threadId) {
+        activeCommentThreadId.value = null;
+      }
+      showToast(nextStatus === 'resolved' ? 'Comment resolved.' : 'Comment reopened.');
+      return { ok: true };
+    } catch (err: any) {
+      showToast(err?.message || 'Could not update comment.');
+      return { ok: false, error: err?.message || 'Could not update comment.' };
+    }
+  }
+
+  async function deleteCanvasComment(threadId: string): Promise<{ ok: boolean; error?: string }> {
+    const projId = currentProjectId.value;
+    if (!projId) return { ok: false, error: 'No active project.' };
+    try {
+      const json = await apiJson<{ success: boolean; comments: CanvasCommentThread[] }>(
+        `/api/pages/${encodeURIComponent(projId)}/comments/${encodeURIComponent(threadId)}`,
+        { method: 'DELETE' }
+      );
+      if (Array.isArray(json?.comments)) {
+        applyRemoteCommentsUpdate(projId, json.comments);
+      }
+      if (activeCommentThreadId.value === threadId) {
+        activeCommentThreadId.value = null;
+      }
+      showToast('Comment deleted.');
+      return { ok: true };
+    } catch (err: any) {
+      showToast(err?.message || 'Could not delete comment.');
+      return { ok: false, error: err?.message || 'Could not delete comment.' };
+    }
+  }
+
   watch(
     [projectTitle, pages],
     () => {
-      // A preview test run is not an edit; exitPreview restores the design.
-      if (isPreviewMode.value) return;
+      // A preview test run, read-only viewer, or incoming remote sync is not a local edit.
+      if (isPreviewMode.value || isReadOnlyViewer.value || isApplyingRemoteSync.value) return;
       clearTimeout(saveDebounceTimer);
       saveDebounceTimer = setTimeout(() => {
         saveCurrentProject();
@@ -2296,10 +4760,39 @@ export const useEditorStore = defineStore('editor', () => {
     userProjects,
     currentProjectId,
     currentProject,
+    currentProjectRole,
+    isProjectOwner,
+    isReadOnlyViewer,
+    isShareModalOpen,
+    isApplyingRemoteSync,
+    isCommentMode,
+    showCommentPins,
+    isCommentsPanelOpen,
+    activeCommentThreadId,
+    draftCommentAnchor,
+    currentProjectComments,
+    openCommentCount,
+    toggleCommentMode,
+    toggleCommentsPanel,
+    startDraftComment,
+    cancelDraftComment,
+    openCommentThread,
+    applyRemoteCommentsUpdate,
+    createCanvasComment,
+    replyToCanvasComment,
+    toggleResolveCanvasComment,
+    deleteCanvasComment,
+    getEffectiveProjectRole,
+    applyRemoteCanvasSync,
+    applyRemoteCollaboratorsUpdate,
+    fetchEligibleCollaborators,
+    updateProjectCollaborators,
     projectTitle,
     pages,
     activePageIndex,
     currentPage,
+    headerLogoMode,
+    setHeaderLogoMode,
     loadProjects,
     saveCurrentProject,
     flushPendingSave,
@@ -2310,10 +4803,15 @@ export const useEditorStore = defineStore('editor', () => {
     formatRelativeTime,
     selectPage,
     focusPage,
+    isCanvasSpotlightActive,
+    activateCanvasSpotlight,
+    exitCanvasSpotlight,
     getPageCenterOffsetX,
+    getPageCenterOffsetY,
     inferPageName,
     syncPageName,
     addPage,
+    insertPageAt,
     removePage,
     duplicatePage,
     movePage,
@@ -2350,6 +4848,7 @@ export const useEditorStore = defineStore('editor', () => {
     isChoiceSidebarOpen,
     isFormSidebarOpen,
     isDocumentSidebarOpen,
+    isVerificationSidebarOpen,
     isModalSidebarOpen,
     activeModalKey,
     activeChoiceModalOptionId,
@@ -2357,6 +4856,17 @@ export const useEditorStore = defineStore('editor', () => {
     isEPassSidebarOpen,
     isLayersOpen,
     isPagesOpen,
+    pagesOverviewMode,
+    isReviewGateMode,
+    returnToReviewPending,
+    returnToOverviewAfterPreview,
+    isPreFlightOpen,
+    focusedAuditIssueId,
+    pinnedAuditPageId,
+    focusedCopyTarget,
+    campaignGoal,
+    ignoredAuditIssueIds,
+    campaignAuditReport,
     selectedMediaRatio,
     isReviewModalOpen,
     isTestFormModalOpen,
@@ -2394,6 +4904,8 @@ export const useEditorStore = defineStore('editor', () => {
     openDocumentSidebar,
     closeDocumentSidebar,
     toggleDocumentSidebar,
+    openVerificationSidebar,
+    closeVerificationSidebar,
     openModalSidebar,
     closeModalSidebar,
     toggleModalSidebar,
@@ -2406,6 +4918,25 @@ export const useEditorStore = defineStore('editor', () => {
     openPages,
     closePages,
     togglePages,
+    openReviewGate,
+    openOverviewPreFlight,
+    focusNextAuditPage,
+    quickAddContinueButtonToPage,
+    createButtonForInlineSetup,
+    quickAddRegistrationFormForEPass,
+    addRegistrationFormWithFields,
+    setCampaignGoal,
+    adaptCampaignFlowToGoal,
+    ignoreAuditIssue,
+    restoreIgnoredAuditIssues,
+    updateLaunchBasics,
+    autoAddGoalEndingPage,
+    swapPassPageToGoal,
+    completeGoalFlowFromPage,
+    autoAddMissingContactFields,
+    autoAddGoalFormStep,
+    openAddContentOnPage,
+    openIssueForFix,
     togglePreviewMode,
     openPreviewMode,
     closePreviewMode,
@@ -2413,13 +4944,23 @@ export const useEditorStore = defineStore('editor', () => {
     removeWidget,
     duplicateWidget,
     moveWidget,
+    moveWidgetOnPage,
+    toggleWidgetVisibility,
+    duplicateWidgetOnPage,
+    removeWidgetOnPage,
     widgetClipboard,
     copyWidget,
     cutWidget,
     pasteWidget,
     moveWidgetToPage,
     updateWidgetProps,
+    updateWidgetPropsOnPage,
+    renamePage,
+    wireFlowPortToPage,
+    resetFlowPortToDefault,
+    syncCanvasPageOrderToFlow,
     isCurrentPageDynamicFit,
+    isCurrentPageVerificationOnly,
     canAddWidget,
     activeToastMessage,
     showToast,
@@ -2428,9 +4969,20 @@ export const useEditorStore = defineStore('editor', () => {
     updateProjectStatus,
     transitionProject,
     ensureTicketPage,
+    addTicketPage,
+    removeTicketPage,
+    updateTicketDesign,
     ticketPageIndex,
     isTicketSidebarOpen,
     openTicketSidebar,
+    ensureEmailPage,
+    addEmailPage,
+    removeEmailPage,
+    emailPageIndex,
+    isEmailSidebarOpen,
+    openEmailSidebar,
+    setActiveEmailVariant,
+    updateEmailTemplate,
     fetchProjectHistory,
     restoreProjectBuild,
     applyServerProject,
@@ -2443,3 +4995,7 @@ export const useEditorStore = defineStore('editor', () => {
     toggleHeroFreeDrag
   };
 });
+
+if (import.meta.hot) {
+  import.meta.hot.accept(acceptHMRUpdate(useEditorStore, import.meta.hot));
+}

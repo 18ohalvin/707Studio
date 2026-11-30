@@ -1,297 +1,523 @@
 <template>
-  <Transition name="apple-dock-fade">
-    <div 
-      v-if="isOpen" 
-      class="fixed inset-0 z-50 apple-frost-backdrop flex items-center justify-center p-4 transition-all animate-apple-fade select-none"
-      @click.self="emit('close')"
+  <Transition name="apple-modal-fade" :duration="{ enter: 350, leave: 200 }">
+    <div
+      v-if="isOpen"
+      class="setup-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 select-none"
+      :class="isDark ? 'is-dark' : 'is-light'"
+      @click.self="handleBackdropClick"
     >
-      <div class="apple-frost rounded-[16px] border border-white/60 p-6 w-full max-w-[480px] shadow-[0px_20px_50px_rgba(0,0,0,0.15),0_1px_3px_rgba(0,0,0,0.06)] flex flex-col gap-4 animate-apple-pop">
+      <!-- Centered Wide Landscape Apple Liquid Glass Modal (Synced with SetupProjectModal v2.5) -->
+      <section
+        class="setup-modal relative flex flex-col w-full max-w-[780px] max-h-[calc(100vh-32px)] overflow-y-auto p-[24px] rounded-[24px] font-sans"
+        :class="isDark ? 'setup-modal-dark text-[#f5f5f5]' : 'setup-modal-light text-[#111111]'"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="project-settings-title"
+      >
         <!-- Header -->
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-2.5">
-            <div class="size-8 rounded-full bg-black text-white flex items-center justify-center shadow-sm">
-              <Sliders class="w-4 h-4" />
-            </div>
-            <div>
-              <h3 class="font-707 font-medium text-[15px] text-black">Project Settings</h3>
-              <p class="font-707 text-[11px] text-neutral-500">Artwork & Publishing Details</p>
-            </div>
-          </div>
-          <button 
-            type="button"
-            @click="emit('close')" 
-            class="text-neutral-400 hover:text-black text-xl font-bold cursor-pointer"
-          >
-            ×
-          </button>
-        </div>
-
-        <form @submit.prevent="handleSave" class="flex flex-col gap-4">
-          <!-- 1. Project Title -->
-          <div class="flex flex-col gap-1.5">
-            <label class="font-707 text-[11px] font-semibold text-neutral-700 tracking-wider uppercase">
-              Project Title
-            </label>
-            <input 
-              v-model="title"
-              type="text"
-              required
-              placeholder="e.g. atmos Exclusive RSVP Activation"
-              class="w-full h-[40px] px-3.5 rounded-[8px] bg-black/[0.03] border border-black/15 text-[13px] font-707 text-black focus:border-black focus:bg-white outline-none transition-all placeholder:text-neutral-400"
-            />
-          </div>
-
-          <!-- 2. Event Activation Mode Presets -->
-          <div class="flex flex-col gap-1.5 w-full">
-            <label class="font-707 text-[11px] font-semibold text-neutral-700 tracking-wider uppercase">
-              Event Activation Mode
-            </label>
-            
-            <div class="grid grid-cols-3 gap-1.5 w-full">
-              <button
-                type="button"
-                @click="eventType = 'daily_rolling'"
-                class="h-[44px] rounded-[8px] border text-[12px] font-707 flex flex-col items-center justify-center cursor-pointer transition-all px-1"
-                :class="eventType === 'daily_rolling' 
-                  ? 'bg-black text-white border-black font-medium shadow-2xs' 
-                  : 'bg-white/70 hover:bg-white text-neutral-700 border-neutral-300 hover:border-black/50'"
-              >
-                <span class="flex items-center gap-1.5 leading-none">
-                  <Repeat class="w-3.5 h-3.5 shrink-0" :class="eventType === 'daily_rolling' ? 'text-white' : 'text-neutral-500'" />
-                  <span>Daily Rolling</span>
-                </span>
-                <span class="text-[9.5px] mt-0.5 opacity-75 font-normal">Stanley Style</span>
-              </button>
-              <button
-                type="button"
-                @click="eventType = 'single'"
-                class="h-[44px] rounded-[8px] border text-[12px] font-707 flex flex-col items-center justify-center cursor-pointer transition-all px-1"
-                :class="eventType === 'single' 
-                  ? 'bg-black text-white border-black font-medium shadow-2xs' 
-                  : 'bg-white/70 hover:bg-white text-neutral-700 border-neutral-300 hover:border-black/50'"
-              >
-                <span class="flex items-center gap-1.5 leading-none">
-                  <Calendar class="w-3.5 h-3.5 shrink-0" :class="eventType === 'single' ? 'text-white' : 'text-neutral-500'" />
-                  <span>Single Day</span>
-                </span>
-                <span class="text-[9.5px] mt-0.5 opacity-75 font-normal">1 Specific Date</span>
-              </button>
-              <button
-                type="button"
-                @click="eventType = 'multiday'"
-                class="h-[44px] rounded-[8px] border text-[12px] font-707 flex flex-col items-center justify-center cursor-pointer transition-all px-1"
-                :class="eventType === 'multiday' 
-                  ? 'bg-black text-white border-black font-medium shadow-2xs' 
-                  : 'bg-white/70 hover:bg-white text-neutral-700 border-neutral-300 hover:border-black/50'"
-              >
-                <span class="flex items-center gap-1.5 leading-none">
-                  <CalendarRange class="w-3.5 h-3.5 shrink-0" :class="eventType === 'multiday' ? 'text-white' : 'text-neutral-500'" />
-                  <span>Multi-Day</span>
-                </span>
-                <span class="text-[9.5px] mt-0.5 opacity-75 font-normal">Form Picker</span>
-              </button>
-            </div>
-
-            <!-- Daily Rolling Date Range Inputs -->
-            <div v-if="eventType === 'daily_rolling'" class="flex flex-col gap-1.5 w-full pt-1 animate-apple-pop">
-              <div class="grid grid-cols-2 gap-2 w-full">
-                <div class="border border-black/15 focus-within:border-black rounded-[8px] h-[40px] px-[12px] py-[6px] flex items-center gap-[6px] bg-black/[0.03] focus-within:bg-white transition-all">
-                  <Calendar class="w-3.5 h-3.5 text-neutral-400 shrink-0" />
-                  <input 
-                    v-model="startDate"
-                    type="text"
-                    placeholder="Start (16 Oct 2026)"
-                    class="flex-1 min-w-0 bg-transparent font-707 text-[12px] text-black focus:outline-none placeholder:text-neutral-400 p-0 m-0 border-none"
-                  />
-                </div>
-                <div class="border border-black/15 focus-within:border-black rounded-[8px] h-[40px] px-[12px] py-[6px] flex items-center gap-[6px] bg-black/[0.03] focus-within:bg-white transition-all">
-                  <Calendar class="w-3.5 h-3.5 text-neutral-400 shrink-0" />
-                  <input 
-                    v-model="endDate"
-                    type="text"
-                    placeholder="End (1 Nov 2026)"
-                    class="flex-1 min-w-0 bg-transparent font-707 text-[12px] text-black focus:outline-none placeholder:text-neutral-400 p-0 m-0 border-none"
-                  />
-                </div>
-              </div>
-              <p class="font-707 text-[11px] text-neutral-500 leading-tight px-1">
-                Campaign runs across the period. Passes automatically stamp <strong>today's date</strong> in real time with <strong>daily queue resets</strong> and a date-organized database.
-              </p>
-            </div>
-
-            <!-- Single-Day Date Input -->
-            <div v-else-if="eventType === 'single'" class="flex flex-col gap-1 w-full pt-1 animate-apple-pop">
-              <div class="border border-black/15 focus-within:border-black rounded-[8px] h-[40px] px-[14px] py-[6px] flex items-center gap-[10px] bg-black/[0.03] focus-within:bg-white transition-all w-full">
-                <Calendar class="w-4 h-4 text-neutral-400 shrink-0" />
-                <input 
-                  v-model="eventDate"
-                  type="text"
-                  placeholder="Event Date (e.g. 16 October 2026)"
-                  class="flex-1 min-w-0 bg-transparent font-707 text-[13px] text-black focus:outline-none placeholder:text-neutral-400 p-0 m-0 border-none"
-                />
-              </div>
-              <p class="font-707 text-[11px] text-neutral-500 leading-tight px-1">
-                Auto-populates "ACCESS VALID FOR" on guest passes & PDF tickets without requiring arrival date form selection.
-              </p>
-            </div>
-
-            <div v-else class="w-full pt-0.5 animate-apple-pop">
-              <p class="font-707 text-[11px] text-neutral-500 leading-tight px-1">
-                Guests will choose from session/arrival dates you configure in form widgets or modals.
-              </p>
-            </div>
-          </div>
-
-          <!-- 2b. Back Navigation Guard -->
-          <div class="flex flex-col gap-1.5 w-full">
-            <label class="font-707 text-[11px] font-semibold text-neutral-700 tracking-wider uppercase">
-              Back Navigation Guard
-            </label>
-            <div class="grid grid-cols-3 gap-1.5 w-full">
-              <button
-                type="button"
-                @click="backNavigationMode = 'allow'"
-                class="h-[42px] rounded-[8px] border text-[12px] font-707 flex flex-col items-center justify-center cursor-pointer transition-all px-1"
-                :class="backNavigationMode === 'allow'
-                  ? 'bg-black text-white border-black font-medium shadow-2xs'
-                  : 'bg-white/70 hover:bg-white text-neutral-700 border-neutral-300 hover:border-black/50'"
-              >
-                <span class="leading-none">Allow Back</span>
-                <span class="text-[9.5px] mt-0.5 opacity-75 font-normal">Standard flow</span>
-              </button>
-              <button
-                type="button"
-                @click="backNavigationMode = 'block'"
-                class="h-[42px] rounded-[8px] border text-[12px] font-707 flex flex-col items-center justify-center cursor-pointer transition-all px-1"
-                :class="backNavigationMode === 'block'
-                  ? 'bg-black text-white border-black font-medium shadow-2xs'
-                  : 'bg-white/70 hover:bg-white text-neutral-700 border-neutral-300 hover:border-black/50'"
-              >
-                <span class="leading-none">Block Back</span>
-                <span class="text-[9.5px] mt-0.5 opacity-75 font-normal">Forward-only</span>
-              </button>
-              <button
-                type="button"
-                @click="backNavigationMode = 'restart'"
-                class="h-[42px] rounded-[8px] border text-[12px] font-707 flex flex-col items-center justify-center cursor-pointer transition-all px-1"
-                :class="backNavigationMode === 'restart'
-                  ? 'bg-black text-white border-black font-medium shadow-2xs'
-                  : 'bg-white/70 hover:bg-white text-neutral-700 border-neutral-300 hover:border-black/50'"
-              >
-                <span class="leading-none">Restart Flow</span>
-                <span class="text-[9.5px] mt-0.5 opacity-75 font-normal">Reset to Page 1</span>
-              </button>
-            </div>
-            <p class="font-707 text-[11px] text-neutral-500 leading-tight px-1">
-              <template v-if="backNavigationMode === 'block'">
-                Prevents guests from swiping or tapping Back to previous steps. Back is always locked after submission.
-              </template>
-              <template v-else-if="backNavigationMode === 'restart'">
-                Pressing Back clears entered answers and restarts the guest from Page 1. Back is always locked after submission.
-              </template>
-              <template v-else>
-                Guests can step back before submitting. Back is automatically locked once registration is submitted.
-              </template>
+        <div
+          class="flex items-start justify-between gap-4 w-full pb-[16px] mb-[18px] border-b-[0.5px]"
+          :class="isDark ? 'border-white/[0.10]' : 'border-[#1b1b1b]/[0.08]'"
+        >
+          <div class="flex flex-col gap-[3px] min-w-0">
+            <h2
+              id="project-settings-title"
+              class="text-[19px] font-medium leading-[24px] tracking-[-0.015em]"
+              :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'"
+            >
+              {{ pick('Campaign Settings', 'Pengaturan Campaign') }}
+            </h2>
+            <p
+              class="text-[12.5px] font-normal leading-[17px]"
+              :class="isDark ? 'text-[#9ca3af]' : 'text-[#6e6e73]'"
+            >
+              {{ pick('Update the campaign name, event schedule, back-button behavior, and link.', 'Atur nama campaign, jadwal acara, perilaku tombol kembali, dan tautan.') }}
             </p>
           </div>
 
-          <!-- 3. Brand & Project Slug -->
-          <div class="flex flex-col gap-2">
-            <!-- Brand Slug Transfer (shown when account has access to multiple brands) -->
-            <div v-if="canChangeBrand" class="flex flex-col gap-1.5">
-              <label class="font-707 text-[11px] font-semibold text-neutral-700 tracking-wider uppercase">
-                Brand Workspace
-              </label>
-              <select
-                v-model="selectedBrandSlug"
-                class="w-full h-[40px] px-3 rounded-[8px] bg-black/[0.03] border border-black/15 text-[13px] font-707 text-black focus:border-black focus:bg-white outline-none transition-all cursor-pointer"
-              >
-                <option
-                  v-for="b in availableBrandOptions"
-                  :key="b.slug"
-                  :value="b.slug"
-                >
-                  {{ b.name }} (/{{ b.slug }})
-                </option>
-              </select>
-              <p
-                v-if="projectIsLive && selectedBrandSlug !== initialBrandSlug"
-                class="font-707 text-[11px] text-amber-800 bg-amber-50 border border-amber-200/80 rounded-[6px] px-2.5 py-1.5 leading-snug"
-              >
-                Moving a live campaign changes its public URL from <strong>/{{ initialBrandSlug }}/{{ slug }}</strong> to <strong>/{{ selectedBrandSlug }}/{{ slug }}</strong>. Existing guest submissions will move with it, but previously shared links will need to be updated.
-              </p>
-            </div>
+          <button
+            type="button"
+            @click="emit('close')"
+            class="setup-close-btn apple-press"
+            :class="isDark ? 'is-dark' : 'is-light'"
+            :title="pick('Close (Esc)', 'Tutup (Esc)')"
+            :aria-label="pick('Close', 'Tutup')"
+          >
+            <X class="w-[14px] h-[14px] stroke-[2]" />
+          </button>
+        </div>
 
-            <div class="flex flex-col gap-1.5">
-              <label class="font-707 text-[11px] font-semibold text-neutral-700 tracking-wider uppercase">
-                Custom URL Slug
-              </label>
-              <div class="flex items-center w-full h-[40px] rounded-[8px] bg-black/[0.03] border border-black/15 px-3 focus-within:border-black focus-within:bg-white transition-all">
-                <span class="text-neutral-400 font-mono text-[12px] shrink-0">/{{ brandSlug }}/</span>
-                <input 
-                  v-model="slug"
+        <!-- Form Body: Balanced 2-Column Landscape Grid -->
+        <form @submit.prevent="handleSave" class="flex flex-col w-full">
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-[20px] md:gap-[24px] w-full items-start">
+            <!-- LEFT COLUMN: Identity, Workspace & Campaign URL -->
+            <div class="md:col-span-5 flex flex-col gap-[15px] w-full min-w-0">
+              <!-- 1. Project Name -->
+              <div class="flex flex-col gap-[6px] w-full">
+                <label
+                  for="settings-project-name"
+                  class="text-[12px] font-medium leading-[16px]"
+                  :class="isDark ? 'text-[#d4d4d8]' : 'text-[#404040]'"
+                >
+                  {{ pick('Campaign name', 'Nama campaign') }}
+                </label>
+                <input
+                  id="settings-project-name"
+                  v-model="title"
                   type="text"
                   required
-                  placeholder="project-slug"
-                  class="w-full h-full bg-transparent border-none outline-none text-[13px] font-707 text-black font-mono px-1 placeholder:text-neutral-400"
-                  @input="handleSlugInput"
+                  :placeholder="pick('e.g. atmos Exclusive RSVP Event', 'Contoh: atmos Exclusive RSVP Event')"
+                  class="setup-input w-full h-[40px] px-[13px] rounded-[12px] text-[13px] font-normal outline-none transition-all"
+                  :class="isDark ? 'is-dark' : 'is-light'"
                 />
               </div>
-            </div>
-            <!-- The real public link, copyable once the campaign is live -->
-            <div class="flex items-center gap-2 w-full rounded-[8px] bg-black/[0.04] border border-black/5 px-3 py-2">
-              <div class="flex flex-col min-w-0 flex-1">
-                <span class="font-707 text-[10.5px] uppercase tracking-wider" :class="projectIsLive ? 'text-moss-700' : 'text-neutral-500'">
-                  {{ projectIsLive ? 'Live link' : 'Link — works once published' }}
-                </span>
-                <span class="font-707 text-[12px] text-black truncate font-mono" :title="publicLink">{{ publicLink }}</span>
+
+              <!-- 2. Brand Workspace Selector (Multi-brand / Superadmin) -->
+              <div v-if="canChangeBrand" class="flex flex-col gap-[6px] w-full">
+                <label
+                  for="settings-brand-select"
+                  class="text-[12px] font-medium leading-[16px]"
+                  :class="isDark ? 'text-[#d4d4d8]' : 'text-[#404040]'"
+                >
+                  {{ pick('Brand workspace', 'Workspace brand') }}
+                </label>
+                <div class="relative w-full">
+                  <select
+                    id="settings-brand-select"
+                    v-model="selectedBrandSlug"
+                    class="setup-input w-full h-[40px] pl-[13px] pr-[34px] rounded-[12px] text-[13px] font-normal outline-none appearance-none cursor-pointer transition-all"
+                    :class="isDark ? 'is-dark' : 'is-light'"
+                  >
+                    <option
+                      v-for="b in availableBrandOptions"
+                      :key="b.slug"
+                      :value="b.slug"
+                      :class="isDark ? 'bg-[#1a1a1c] text-white' : 'bg-white text-black'"
+                    >
+                      {{ b.name }} (/{{ b.slug }})
+                    </option>
+                  </select>
+                  <ChevronDown
+                    class="w-[14px] h-[14px] pointer-events-none absolute right-[12px] top-1/2 -translate-y-1/2"
+                    :class="isDark ? 'text-[#9ca3af]' : 'text-[#737373]'"
+                  />
+                </div>
+                <p
+                  v-if="projectIsLive && selectedBrandSlug !== initialBrandSlug"
+                  class="text-[11px] rounded-[10px] px-3 py-2 leading-snug border-[0.5px]"
+                  :class="isDark
+                    ? 'text-amber-200 bg-amber-500/15 border-amber-400/30'
+                    : 'text-amber-900 bg-amber-50/90 border-amber-300/70'"
+                >
+                  {{ pick('Moving a live campaign changes its public URL from', 'Memindahkan campaign yang sudah live akan mengubah URL publiknya dari') }}
+                  <strong>/{{ initialBrandSlug }}/{{ slug }}</strong>
+                  {{ pick('to', 'ke') }}
+                  <strong>/{{ selectedBrandSlug }}/{{ slug }}</strong>.
+                  {{ pick('Existing guest responses will move with it, but links you already shared will need to be updated.', 'Data tamu yang sudah masuk akan ikut berpindah, tapi tautan yang sudah terlanjur dibagikan perlu diperbarui.') }}
+                </p>
               </div>
-              <button
-                type="button"
-                :disabled="!projectIsLive"
-                @click="copy('settings', publicLink)"
-                class="shrink-0 h-[30px] px-3 rounded-[7px] text-[12px] font-707 font-medium flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed transition-colors"
-                :class="projectIsLive ? 'bg-black text-white hover:bg-neutral-800' : 'bg-black/5 text-neutral-400'"
-                :title="projectIsLive ? 'Copy the public link' : 'Only published campaigns have a public link'"
-              >
-                <Check v-if="copiedKey === 'settings'" class="w-3.5 h-3.5" />
-                <LinkIcon v-else class="w-3.5 h-3.5" />
-                {{ copiedKey === 'settings' ? 'Copied' : 'Copy' }}
-              </button>
+
+              <!-- 3. Campaign URL (Separated Prefix + Slug Input + Copyable Live Link) -->
+              <div class="flex flex-col gap-[7px] w-full">
+                <label
+                  for="settings-project-slug"
+                  class="text-[12px] font-medium leading-[16px]"
+                  :class="isDark ? 'text-[#d4d4d8]' : 'text-[#404040]'"
+                >
+                  {{ pick('Campaign URL', 'URL Campaign') }}
+                </label>
+
+                <div
+                  class="setup-input-wrap h-[40px] rounded-[12px] flex items-center overflow-hidden transition-all w-full"
+                  :class="isDark ? 'is-dark' : 'is-light'"
+                >
+                  <span
+                    class="h-full inline-flex items-center px-[11px] text-[11.5px] font-mono shrink-0 select-none border-r-[0.5px]"
+                    :class="isDark
+                      ? 'bg-white/[0.04] border-white/[0.09] text-[#9ca3af]'
+                      : 'bg-[#111111]/[0.035] border-[#1b1b1b]/[0.08] text-[#737373]'"
+                  >
+                    /{{ brandSlug }}/
+                  </span>
+                  <input
+                    id="settings-project-slug"
+                    v-model="slug"
+                    type="text"
+                    required
+                    :placeholder="pick('campaign-link', 'tautan-campaign')"
+                    class="flex-1 min-w-0 h-full px-[10px] bg-transparent text-[12.5px] font-mono font-normal focus:outline-none border-none"
+                    :class="isDark ? 'text-[#f5f5f5] placeholder:text-[#71717a]' : 'text-[#111111] placeholder:text-[#a3a3a3]'"
+                    @input="handleSlugInput"
+                  />
+                </div>
+
+                <!-- Live Public Link Copy Bar -->
+                <div
+                  class="flex items-center gap-2 w-full rounded-[12px] px-3 py-2 border-[0.5px]"
+                  :class="isDark
+                    ? 'bg-white/[0.04] border-white/[0.10]'
+                    : 'bg-[#111111]/[0.03] border-[#1b1b1b]/[0.08]'"
+                >
+                  <div class="flex flex-col min-w-0 flex-1 gap-[1px]">
+                    <span
+                      class="text-[9.5px] font-medium uppercase tracking-[0.06em]"
+                      :class="projectIsLive ? 'text-moss-500' : (isDark ? 'text-[#71717a]' : 'text-[#737373]')"
+                    >
+                      {{ projectIsLive ? pick('Live link', 'Tautan aktif') : pick('Ready once published', 'Aktif setelah dipublikasikan') }}
+                    </span>
+                    <span
+                      class="text-[11.5px] truncate font-mono"
+                      :class="isDark ? 'text-[#e5e5e5]' : 'text-[#111111]'"
+                      :title="publicLink"
+                    >
+                      {{ publicLink }}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    :disabled="!projectIsLive"
+                    @click="copy('settings', publicLink)"
+                    class="shrink-0 h-[28px] px-2.5 rounded-full text-[11px] font-medium flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed transition-all apple-press"
+                    :class="projectIsLive
+                      ? (isDark ? 'bg-white text-black hover:bg-neutral-200' : 'bg-[#111111] text-white hover:bg-[#262626]')
+                      : (isDark ? 'bg-white/[0.06] text-white/35' : 'bg-black/[0.05] text-black/35')"
+                    :title="projectIsLive ? pick('Copy public link', 'Salin tautan publik') : pick('Available once this campaign is published', 'Tersedia setelah campaign dipublikasikan')"
+                  >
+                    <Check v-if="copiedKey === 'settings'" class="w-3 h-3" />
+                    <LinkIcon v-else class="w-3 h-3" />
+                    {{ copiedKey === 'settings' ? pick('Copied', 'Tersalin') : pick('Copy', 'Salin') }}
+                  </button>
+                </div>
+              </div>
+
+              <!-- 4. Campaign Goal (Non-destructive Smart Review ruleset selector) -->
+              <div class="flex flex-col gap-[6px] w-full">
+                <label
+                  for="settings-campaign-goal"
+                  class="text-[12px] font-medium leading-[16px]"
+                  :class="isDark ? 'text-[#d4d4d8]' : 'text-[#404040]'"
+                >
+                  {{ pick('Campaign goal', 'Tujuan campaign') }}
+                </label>
+                <div class="relative w-full">
+                  <select
+                    id="settings-campaign-goal"
+                    v-model="campaignGoal"
+                    @change="userTouchedGoal = true"
+                    class="setup-input w-full h-[40px] pl-[13px] pr-[34px] rounded-[12px] text-[13px] font-normal outline-none appearance-none cursor-pointer transition-all"
+                    :class="isDark ? 'is-dark' : 'is-light'"
+                  >
+                    <option
+                      v-for="preset in CAMPAIGN_GOAL_PRESETS"
+                      :key="preset.id"
+                      :value="preset.id"
+                      :class="isDark ? 'bg-[#1a1a1c] text-white' : 'bg-white text-black'"
+                    >
+                      {{ goalOptionLabel(preset.id, preset.label) }}
+                    </option>
+                  </select>
+                  <ChevronDown
+                    class="w-[14px] h-[14px] pointer-events-none absolute right-[12px] top-1/2 -translate-y-1/2"
+                    :class="isDark ? 'text-[#9ca3af]' : 'text-[#737373]'"
+                  />
+                </div>
+                <p
+                  class="text-[11px] leading-[15px]"
+                  :class="isDark ? 'text-[#9ca3af]' : 'text-[#6e6e73]'"
+                >
+                  {{ goalPreviewHint }}
+                </p>
+              </div>
+            </div>
+
+            <!-- RIGHT COLUMN: Event Format & Back Navigation Guard -->
+            <div
+              class="md:col-span-7 flex flex-col gap-[16px] w-full min-w-0 md:pl-[24px] md:border-l-[0.5px]"
+              :class="isDark ? 'md:border-white/[0.10]' : 'md:border-[#1b1b1b]/[0.08]'"
+            >
+              <!-- 4. Event Format (Sliding Apple 3-Item Segmented Glass Track + AppleGlassDatePicker) -->
+              <div class="flex flex-col gap-[7px] w-full">
+                <div class="flex items-center justify-between">
+                  <span
+                    class="text-[12px] font-medium leading-[16px]"
+                    :class="isDark ? 'text-[#d4d4d8]' : 'text-[#404040]'"
+                  >
+                    {{ pick('Event schedule', 'Jadwal acara') }}
+                  </span>
+                  <span
+                    class="text-[11px] font-normal"
+                    :class="isDark ? 'text-[#71717a]' : 'text-[#8c8c8c]'"
+                  >
+                    {{ pick('Controls pass dates', 'Mengatur tanggal berlaku pass') }}
+                  </span>
+                </div>
+
+                <div
+                  class="setup-seg-track relative grid grid-cols-3 p-[4px] rounded-[14px] w-full"
+                  :class="isDark ? 'is-dark' : 'is-light'"
+                  role="radiogroup"
+                  :aria-label="pick('Event schedule', 'Jadwal acara')"
+                >
+                  <div
+                    class="setup-seg-slider"
+                    :class="isDark ? 'is-dark' : 'is-light'"
+                    :style="{ transform: `translateX(${activeFormatIndex * 100}%)` }"
+                    aria-hidden="true"
+                  />
+
+                  <button
+                    type="button"
+                    role="radio"
+                    :aria-checked="eventType === 'daily_rolling'"
+                    @click="eventType = 'daily_rolling'"
+                    class="setup-seg-option apple-press"
+                    :class="[isDark ? 'is-dark' : 'is-light', eventType === 'daily_rolling' ? 'is-active' : '']"
+                  >
+                    <span class="inline-flex items-center gap-[5px] text-[11.5px] leading-none">
+                      <Repeat class="w-[12.5px] h-[12.5px] shrink-0" />
+                      <span>{{ pick('Daily Rolling', 'Harian Berulang') }}</span>
+                    </span>
+                    <span class="text-[10px] mt-[3px] opacity-70 leading-none">{{ pick('Resets daily', 'Reset tiap hari') }}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="radio"
+                    :aria-checked="eventType === 'single'"
+                    @click="eventType = 'single'"
+                    class="setup-seg-option apple-press"
+                    :class="[isDark ? 'is-dark' : 'is-light', eventType === 'single' ? 'is-active' : '']"
+                  >
+                    <span class="inline-flex items-center gap-[5px] text-[11.5px] leading-none">
+                      <Calendar class="w-[12.5px] h-[12.5px] shrink-0" />
+                      <span>{{ pick('Single Day', 'Satu Hari') }}</span>
+                    </span>
+                    <span class="text-[10px] mt-[3px] opacity-70 leading-none">{{ pick('1 fixed date', '1 tanggal pasti') }}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="radio"
+                    :aria-checked="eventType === 'multiday'"
+                    @click="eventType = 'multiday'"
+                    class="setup-seg-option apple-press"
+                    :class="[isDark ? 'is-dark' : 'is-light', eventType === 'multiday' ? 'is-active' : '']"
+                  >
+                    <span class="inline-flex items-center gap-[5px] text-[11.5px] leading-none">
+                      <CalendarRange class="w-[12.5px] h-[12.5px] shrink-0" />
+                      <span>{{ pick('Multi-Day', 'Beberapa Hari') }}</span>
+                    </span>
+                    <span class="text-[10px] mt-[3px] opacity-70 leading-none">{{ pick('Guest picks date', 'Tamu pilih tanggal') }}</span>
+                  </button>
+                </div>
+
+                <!-- Smooth Height-Interpolated Format Body with AppleGlassDatePicker -->
+                <div ref="formatShellRef" class="format-panel-shell relative w-full">
+                  <Transition
+                    name="format-swap"
+                    @before-leave="onFormatBeforeLeave"
+                    @enter="onFormatEnter"
+                    @after-enter="onFormatAfterEnter"
+                  >
+                    <!-- Daily Rolling Date Range -->
+                    <div
+                      v-if="eventType === 'daily_rolling'"
+                      key="daily_rolling"
+                      class="flex flex-col gap-[6px] w-full pt-[2px]"
+                    >
+                      <div class="grid grid-cols-2 gap-[8px] w-full">
+                        <AppleGlassDatePicker
+                          v-model="startDate"
+                          :dark="isDark"
+                          :placeholder="pick('Start date', 'Tanggal mulai')"
+                          :label="pick('Campaign start date', 'Tanggal mulai campaign')"
+                          :range-start="startDate"
+                          :range-end="endDate"
+                          @open-change="handlePickerOpenChange"
+                        />
+                        <AppleGlassDatePicker
+                          v-model="endDate"
+                          :dark="isDark"
+                          :placeholder="pick('End date', 'Tanggal selesai')"
+                          :label="pick('Campaign end date', 'Tanggal selesai campaign')"
+                          :range-start="startDate"
+                          :range-end="endDate"
+                          @open-change="handlePickerOpenChange"
+                        />
+                      </div>
+                      <p
+                        class="text-[11px] leading-[15px] px-[2px]"
+                        :class="isDark ? 'text-[#9ca3af]' : 'text-[#737373]'"
+                      >
+                        {{ pick("Campaign stays open during these dates. Passes automatically show today's date and the queue resets each day.", 'Campaign berjalan selama periode ini. Pass otomatis menampilkan tanggal hari ini dan antrean di-reset setiap hari.') }}
+                      </p>
+                    </div>
+
+                    <!-- Single-Day Date -->
+                    <div
+                      v-else-if="eventType === 'single'"
+                      key="single"
+                      class="flex flex-col gap-[6px] w-full pt-[2px]"
+                    >
+                      <AppleGlassDatePicker
+                        v-model="eventDate"
+                        :dark="isDark"
+                        :placeholder="pick('Select event date', 'Pilih tanggal acara')"
+                        :label="pick('Event date', 'Tanggal acara')"
+                        @open-change="handlePickerOpenChange"
+                      />
+                      <p
+                        class="text-[11px] leading-[15px] px-[2px]"
+                        :class="isDark ? 'text-[#9ca3af]' : 'text-[#737373]'"
+                      >
+                        {{ pick('Automatically fills in the event date on guest passes and PDF tickets, so guests do not have to pick one.', 'Otomatis mengisi tanggal acara di pass tamu dan tiket PDF, jadi tamu tidak perlu pilih tanggal lagi.') }}
+                      </p>
+                    </div>
+
+                    <!-- Multi-Day Helper -->
+                    <div
+                      v-else
+                      key="multiday"
+                      class="w-full pt-[2px]"
+                    >
+                      <p
+                        class="text-[11px] leading-[15px] px-[2px]"
+                        :class="isDark ? 'text-[#9ca3af]' : 'text-[#737373]'"
+                      >
+                        {{ pick('Guests choose their own session or arrival date using the date options you add to the form.', 'Tamu memilih sendiri sesi atau tanggal kedatangan lewat pilihan tanggal yang kamu pasang di formulir.') }}
+                      </p>
+                    </div>
+                  </Transition>
+                </div>
+              </div>
+
+              <!-- 5. Back Navigation Guard (Matching Sliding Apple 3-Item Segmented Track) -->
+              <div class="flex flex-col gap-[7px] w-full">
+                <div class="flex items-center justify-between">
+                  <span
+                    class="text-[12px] font-medium leading-[16px]"
+                    :class="isDark ? 'text-[#d4d4d8]' : 'text-[#404040]'"
+                  >
+                    {{ pick('Back button behavior', 'Perilaku tombol kembali') }}
+                  </span>
+                  <span
+                    class="text-[11px] font-normal"
+                    :class="isDark ? 'text-[#71717a]' : 'text-[#8c8c8c]'"
+                  >
+                    {{ pick('Going to previous pages', 'Saat tamu tekan kembali') }}
+                  </span>
+                </div>
+
+                <div
+                  class="setup-seg-track relative grid grid-cols-3 p-[4px] rounded-[14px] w-full"
+                  :class="isDark ? 'is-dark' : 'is-light'"
+                  role="radiogroup"
+                  :aria-label="pick('Back button behavior', 'Perilaku tombol kembali')"
+                >
+                  <div
+                    class="setup-seg-slider"
+                    :class="isDark ? 'is-dark' : 'is-light'"
+                    :style="{ transform: `translateX(${activeBackIndex * 100}%)` }"
+                    aria-hidden="true"
+                  />
+
+                  <button
+                    type="button"
+                    role="radio"
+                    :aria-checked="backNavigationMode === 'allow'"
+                    @click="backNavigationMode = 'allow'"
+                    class="setup-seg-option is-compact apple-press"
+                    :class="[isDark ? 'is-dark' : 'is-light', backNavigationMode === 'allow' ? 'is-active' : '']"
+                  >
+                    <span class="text-[11.5px] leading-none">{{ pick('Allow Back', 'Boleh Kembali') }}</span>
+                    <span class="text-[10px] mt-[3px] opacity-70 leading-none">{{ pick('Normal flow', 'Alur normal') }}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="radio"
+                    :aria-checked="backNavigationMode === 'block'"
+                    @click="backNavigationMode = 'block'"
+                    class="setup-seg-option is-compact apple-press"
+                    :class="[isDark ? 'is-dark' : 'is-light', backNavigationMode === 'block' ? 'is-active' : '']"
+                  >
+                    <span class="text-[11.5px] leading-none">{{ pick('Block Back', 'Kunci Kembali') }}</span>
+                    <span class="text-[10px] mt-[3px] opacity-70 leading-none">{{ pick('Forward only', 'Hanya maju') }}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="radio"
+                    :aria-checked="backNavigationMode === 'restart'"
+                    @click="backNavigationMode = 'restart'"
+                    class="setup-seg-option is-compact apple-press"
+                    :class="[isDark ? 'is-dark' : 'is-light', backNavigationMode === 'restart' ? 'is-active' : '']"
+                  >
+                    <span class="text-[11.5px] leading-none">{{ pick('Start Over', 'Ulang dari Awal') }}</span>
+                    <span class="text-[10px] mt-[3px] opacity-70 leading-none">{{ pick('Back to Page 1', 'Ke Halaman 1') }}</span>
+                  </button>
+                </div>
+
+                <p
+                  class="text-[11px] leading-[15px] px-[2px]"
+                  :class="isDark ? 'text-[#9ca3af]' : 'text-[#737373]'"
+                >
+                  <template v-if="backNavigationMode === 'block'">
+                    {{ pick('Stops guests from swiping or tapping Back to earlier steps. Going back is always locked after submitting.', 'Mencegah tamu kembali ke halaman sebelumnya. Setelah kirim formulir, tombol kembali selalu terkunci.') }}
+                  </template>
+                  <template v-else-if="backNavigationMode === 'restart'">
+                    {{ pick('Tapping Back clears entered answers and returns the guest to Page 1. Going back is always locked after submitting.', 'Menekan kembali akan menghapus isian dan mengarahkan tamu ke Halaman 1. Setelah kirim formulir, tombol kembali selalu terkunci.') }}
+                  </template>
+                  <template v-else>
+                    {{ pick('Guests can go back to edit answers before submitting. Going back locks automatically once submitted.', 'Tamu bisa kembali untuk ubah isian sebelum mengirim. Setelah terkirim, tombol kembali otomatis terkunci.') }}
+                  </template>
+                </p>
+              </div>
             </div>
           </div>
 
-          <!-- Actions -->
-          <div class="flex items-center justify-end gap-2.5 mt-2">
-            <button 
+          <!-- Footer Actions -->
+          <div
+            class="flex items-center justify-end gap-[10px] mt-[20px] pt-[16px] border-t-[0.5px] w-full"
+            :class="isDark ? 'border-white/[0.10]' : 'border-[#1b1b1b]/[0.08]'"
+          >
+            <button
               type="button"
               @click="emit('close')"
-              class="px-4 h-[36px] rounded-[8px] border border-black/15 text-neutral-600 hover:text-black font-707 text-[13px] font-medium cursor-pointer transition-colors"
+              class="setup-secondary-pill apple-press"
+              :class="isDark ? 'is-dark' : 'is-light'"
             >
-              Cancel
+              {{ pick('Cancel', 'Batal') }}
             </button>
-            <button 
+            <button
               type="submit"
-              class="apple-glass-btn-dark bg-black text-white px-5 h-[36px] rounded-[8px] font-707 text-[13px] font-medium apple-press cursor-pointer hover:bg-neutral-800 transition-all shadow-sm"
+              :disabled="!title.trim()"
+              class="setup-primary-pill apple-press flex-1 sm:flex-none"
+              :class="isDark ? 'is-dark' : 'is-light'"
             >
-              Save Changes
+              <span>{{ pick('Save Changes', 'Simpan Perubahan') }}</span>
             </button>
           </div>
         </form>
-      </div>
+      </section>
     </div>
   </Transition>
 </template>
 
 <script setup lang="ts">
-import { ref, watch, computed } from 'vue';
+import { ref, watch, computed, onMounted, onUnmounted } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
-import { Sliders, Check, Link as LinkIcon, Repeat, Calendar, CalendarRange } from 'lucide-vue-next';
+import { X, Check, Link as LinkIcon, Repeat, Calendar, CalendarRange, ChevronDown } from 'lucide-vue-next';
+import AppleGlassDatePicker from '../../common/AppleGlassDatePicker.vue';
 import { isProjectLive, liveLinkFor, absoluteLink, campaignPath, useCopiedFlag } from '../../../services/campaignLink.ts';
 import { useEditorStore } from '../../../stores/editorStore.ts';
 import { useBrandStore } from '../../../stores/brandStore.ts';
 import { useAuthStore } from '../../../stores/authStore.ts';
-import type { BackNavigationMode, EventConfig, EventType } from '../../../types/editor.ts';
+import { useThemeStore } from '../../../stores/themeStore.ts';
+import { useI18n } from '../../../i18n/index.ts';
+import type { BackNavigationMode, CampaignGoal, EventConfig, EventType } from '../../../types/editor.ts';
+import { CAMPAIGN_GOAL_PRESETS } from '../../../utils/campaignGoals.ts';
+import { auditCampaign } from '../../../utils/campaignAudit.ts';
 
 const props = defineProps<{
   isOpen: boolean;
@@ -304,6 +530,10 @@ const emit = defineEmits<{
 const editorStore = useEditorStore();
 const brandStore = useBrandStore();
 const authStore = useAuthStore();
+const themeStore = useThemeStore();
+const { pick } = useI18n();
+const isDark = computed(() => themeStore.isDark);
+
 let router: ReturnType<typeof useRouter> | null = null;
 let route: ReturnType<typeof useRoute> | null = null;
 try {
@@ -322,6 +552,152 @@ const eventDate = ref('16 October 2026');
 const startDate = ref('16 October 2026');
 const endDate = ref('1 November 2026');
 const backNavigationMode = ref<BackNavigationMode>('allow');
+const campaignGoal = ref<CampaignGoal>('auto');
+const userTouchedGoal = ref(false);
+
+function goalOptionLabel(id: CampaignGoal, fallbackLabel: string): string {
+  switch (id) {
+    case 'ticketing':
+      return pick('Event Ticketing / RSVP', 'Tiket Acara / RSVP');
+    case 'invite_only':
+      return pick('VIP / Invite-Only', 'VIP / Khusus Undangan');
+    case 'queue':
+      return pick('Live Queue / Store Drop', 'Antrean Live / Store Drop');
+    case 'raffle':
+      return pick('Raffle / Product Drop', 'Raffle / Rilis Produk');
+    case 'form':
+      return pick('Form / Survey / Lead', 'Formulir / Survei / Registrasi');
+    case 'announcement':
+      return pick('Announcement / Link', 'Pengumuman / Tautan');
+    case 'auto':
+      return pick('Blank Canvas (Auto-Detect)', 'Kanvas Kosong (Deteksi Otomatis)');
+    default:
+      return fallbackLabel;
+  }
+}
+
+const goalPreviewHint = computed(() => {
+  const preview = auditCampaign(editorStore.pages, [], { goal: campaignGoal.value });
+  const goalBlockers = preview.blockers.filter(b =>
+    [
+      'goal_missing_epass',
+      'goal_missing_queue_pass',
+      'goal_missing_form',
+      'goal_pass_mismatch',
+      'goal_step_order',
+      'goal_missing_contact',
+      'missing_confirmation_ending'
+    ].includes(b.code)
+  );
+  if (campaignGoal.value === editorStore.campaignGoal) {
+    if (goalBlockers.length > 0) {
+      const labels = goalBlockers.map(b => b.fixLabel).slice(0, 2).join(' & ');
+      return pick(
+        'Your current flow needs a quick update ({labels}). Re-select or switch the goal to adjust it automatically (⌘Z to undo).',
+        'Alur saat ini perlu sedikit penyesuaian ({labels}). Pilih ulang atau ganti tujuan biar disesuaikan otomatis (⌘Z untuk batal).',
+        { labels }
+      );
+    }
+    return pick(
+      'Switching goals updates your pass and confirmation steps automatically while keeping your artwork (⌘Z to undo).',
+      'Mengganti tujuan akan menyesuaikan langkah pass dan konfirmasi secara otomatis tanpa mengubah desainmu (⌘Z untuk batal).'
+    );
+  }
+  if (goalBlockers.length === 0) {
+    return pick(
+      'Your current pages already fit this goal — saving updates the goal without changing your pages.',
+      'Halamanmu sudah cocok dengan tujuan ini — simpan untuk memperbarui tujuan tanpa mengubah halaman.'
+    );
+  }
+  const labels = goalBlockers.map(b => b.fixLabel).slice(0, 2).join(' & ');
+  return pick(
+    'Saving will adjust your flow ({labels}) automatically while keeping your artwork intact.',
+    'Menyimpan akan menyesuaikan alurmu ({labels}) secara otomatis tanpa mengubah desain.',
+    { labels }
+  );
+});
+
+const formatShellRef = ref<HTMLElement | null>(null);
+let formatHeightTimer: number | null = null;
+let lastPickerClosedAt = 0;
+
+const activeFormatIndex = computed(() => {
+  if (eventType.value === 'single') return 1;
+  if (eventType.value === 'multiday') return 2;
+  return 0;
+});
+
+const activeBackIndex = computed(() => {
+  if (backNavigationMode.value === 'block') return 1;
+  if (backNavigationMode.value === 'restart') return 2;
+  return 0;
+});
+
+function parseDateStamp(raw: string): number | null {
+  const d = new Date(raw.trim());
+  if (Number.isNaN(d.getTime())) return null;
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+}
+
+watch(startDate, (nextStart) => {
+  const s = parseDateStamp(nextStart);
+  const e = parseDateStamp(endDate.value);
+  if (s !== null && e !== null && e < s) {
+    endDate.value = nextStart;
+  }
+});
+
+watch(endDate, (nextEnd) => {
+  const s = parseDateStamp(startDate.value);
+  const e = parseDateStamp(nextEnd);
+  if (s !== null && e !== null && s > e) {
+    startDate.value = nextEnd;
+  }
+});
+
+function handlePickerOpenChange(open: boolean) {
+  if (!open) {
+    lastPickerClosedAt = Date.now();
+  }
+}
+
+function handleBackdropClick() {
+  if (Date.now() - lastPickerClosedAt < 240) return;
+  emit('close');
+}
+
+function onFormatBeforeLeave() {
+  const shell = formatShellRef.value;
+  if (!shell) return;
+  if (formatHeightTimer) {
+    window.clearTimeout(formatHeightTimer);
+    formatHeightTimer = null;
+  }
+  const currentHeight = shell.getBoundingClientRect().height;
+  shell.style.height = `${currentHeight}px`;
+}
+
+function onFormatEnter(el: Element) {
+  const shell = formatShellRef.value;
+  if (!shell) return;
+  const targetHeight = (el as HTMLElement).offsetHeight;
+  void shell.offsetHeight;
+  shell.style.height = `${targetHeight}px`;
+  formatHeightTimer = window.setTimeout(() => {
+    shell.style.height = '';
+    formatHeightTimer = null;
+  }, 380);
+}
+
+function onFormatAfterEnter() {
+  const shell = formatShellRef.value;
+  if (!shell) return;
+  if (formatHeightTimer) {
+    window.clearTimeout(formatHeightTimer);
+    formatHeightTimer = null;
+  }
+  shell.style.height = '';
+}
 
 const currentProject = computed(() => editorStore.projects.find(p => p.id === editorStore.currentProjectId) || null);
 const projectIsLive = computed(() => isProjectLive(currentProject.value));
@@ -376,7 +752,6 @@ const brandSlug = computed(() => {
   return cleanSlugStr(raw) || 'events';
 });
 
-// Live: the address visitors use today (reflects pending brand/slug edits).
 const publicLink = computed(() => {
   const activeBrandSlug = brandSlug.value;
   const activePageSlug = slug.value || currentProject.value?.slug || 'your-slug';
@@ -416,6 +791,8 @@ watch(
         editorStore.currentPage?.page_settings?.backNavigationMode ||
         proj?.page_settings?.backNavigationMode ||
         'allow';
+      campaignGoal.value = editorStore.campaignGoal || 'auto';
+      userTouchedGoal.value = false;
     }
   },
   { immediate: true }
@@ -443,7 +820,7 @@ function handleSave() {
     dailyQueueReset: eventType.value === 'daily_rolling'
   };
 
-  // Always keep master landing page slug aligned with project slug and sync brand + eventConfig + backNavigationMode
+  const shouldAdaptGoal = campaignGoal.value !== editorStore.campaignGoal || userTouchedGoal.value;
   if (editorStore.pages[0]) {
     editorStore.pages[0].slug = cleanSlug;
     editorStore.pages[0].brand_slug = cleanBrand;
@@ -455,7 +832,6 @@ function handleSave() {
     }
   }
 
-  // Sync brand_slug, eventConfig & backNavigationMode across all pages in the project
   editorStore.pages.forEach(p => {
     p.brand_slug = cleanBrand;
     if (matchedBrand?.id) p.brand_id = matchedBrand.id;
@@ -465,7 +841,12 @@ function handleSave() {
     }
   });
 
-  // Update projects list entry
+  if (shouldAdaptGoal) {
+    editorStore.setCampaignGoal(campaignGoal.value, { autoAdapt: true });
+  } else if (editorStore.pages[0]?.page_settings) {
+    editorStore.pages[0].page_settings.campaignGoal = campaignGoal.value;
+  }
+
   const proj = editorStore.projects.find(p => p.id === editorStore.currentProjectId);
   if (proj) {
     proj.title = title.value.trim();
@@ -483,11 +864,366 @@ function handleSave() {
   if (brandChanged && router && route?.name === 'EditorProject' && editorStore.currentProjectId) {
     router.replace(`/editor/${encodeURIComponent(cleanBrand)}/${encodeURIComponent(editorStore.currentProjectId)}`);
   }
-  editorStore.showToast(
-    brandChanged
-      ? `Campaign moved to /${cleanBrand}/${cleanSlug} and saved.`
-      : 'Project settings & event activation mode saved.'
-  );
+  if (brandChanged) {
+    editorStore.showToast(
+      pick('Campaign moved to /{brand}/{slug} and saved.', 'Campaign dipindahkan ke /{brand}/{slug} dan disimpan.', {
+        brand: cleanBrand,
+        slug: cleanSlug
+      })
+    );
+  } else if (!shouldAdaptGoal) {
+    editorStore.showToast(pick('Campaign settings saved.', 'Pengaturan campaign disimpan.'));
+  }
   emit('close');
 }
+
+function handleKeydown(e: KeyboardEvent) {
+  if (props.isOpen && e.key === 'Escape') {
+    emit('close');
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', handleKeydown);
+});
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleKeydown);
+  if (formatHeightTimer) {
+    window.clearTimeout(formatHeightTimer);
+  }
+});
 </script>
+
+<style scoped>
+/* =========================================================================
+   PROJECT SETTINGS MODAL — 100% SYNCED WITH SetupProjectModal v2.5 SPEC
+   Strictly class-scoped (.is-dark / .is-light) — NO backdrop gaussian blur
+   ========================================================================= */
+.setup-backdrop.is-light {
+  background: rgba(0, 0, 0, 0.08);
+}
+
+.setup-backdrop.is-dark {
+  background: rgba(0, 0, 0, 0.34);
+}
+
+.setup-modal {
+  -webkit-backdrop-filter: blur(48px) saturate(195%);
+  backdrop-filter: blur(48px) saturate(195%);
+}
+
+.setup-modal-light {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.94) 0%,
+    rgba(248, 248, 250, 0.90) 55%,
+    rgba(244, 244, 247, 0.93) 100%
+  );
+  border: 0.5px solid rgba(255, 255, 255, 0.88);
+  box-shadow:
+    0 0 0 0.5px rgba(27, 27, 27, 0.10),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
+    inset 0 -1px 0 rgba(27, 27, 27, 0.04),
+    0 32px 84px -18px rgba(0, 0, 0, 0.22),
+    0 8px 24px -6px rgba(0, 0, 0, 0.08);
+}
+
+.setup-modal-dark {
+  background: linear-gradient(
+    180deg,
+    rgba(36, 36, 36, 0.94) 0%,
+    rgba(25, 25, 25, 0.92) 55%,
+    rgba(29, 29, 29, 0.94) 100%
+  );
+  border: 0.5px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.04),
+    0 34px 90px -16px rgba(0, 0, 0, 0.74),
+    0 8px 24px -6px rgba(0, 0, 0, 0.45);
+}
+
+.setup-close-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+
+.setup-close-btn.is-light {
+  border: 0.5px solid rgba(27, 27, 27, 0.10);
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: inset 0 1px 0 #ffffff, 0 1px 3px rgba(27, 27, 27, 0.05);
+  color: #404040;
+}
+.setup-close-btn.is-light:hover {
+  background: #ffffff;
+  color: #000000;
+}
+
+.setup-close-btn.is-dark {
+  border: 0.5px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  color: #d4d4d8;
+}
+.setup-close-btn.is-dark:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.setup-input.is-light,
+.setup-input-wrap.is-light {
+  background: rgba(17, 17, 17, 0.035);
+  border: 0.5px solid rgba(15, 23, 42, 0.14);
+  color: #111111;
+}
+.setup-input.is-light::placeholder {
+  color: #a3a3a3;
+}
+.setup-input.is-light:focus,
+.setup-input-wrap.is-light:focus-within {
+  background: #ffffff;
+  border: 0.75px solid #000000;
+}
+
+.setup-input.is-dark,
+.setup-input-wrap.is-dark {
+  background: rgba(255, 255, 255, 0.06);
+  border: 0.5px solid rgba(255, 255, 255, 0.14);
+  color: #f5f5f5;
+}
+.setup-input.is-dark::placeholder {
+  color: #71717a;
+}
+.setup-input.is-dark:focus,
+.setup-input-wrap.is-dark:focus-within {
+  background: rgba(255, 255, 255, 0.09);
+  border: 0.75px solid rgba(255, 255, 255, 0.58);
+}
+
+/* Sliding 3-Item Segmented Glass Track */
+.setup-seg-track.is-light {
+  background: rgba(17, 17, 17, 0.05);
+  border: 0.5px solid rgba(17, 17, 17, 0.08);
+}
+
+.setup-seg-track.is-dark {
+  background: rgba(255, 255, 255, 0.06);
+  border: 0.5px solid rgba(255, 255, 255, 0.10);
+}
+
+.setup-seg-slider {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / 3);
+  border-radius: 10px;
+  pointer-events: none;
+  z-index: 0;
+  will-change: transform;
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.setup-seg-slider.is-light {
+  background: rgba(255, 255, 255, 0.96);
+  border: 0.5px solid rgba(27, 27, 27, 0.09);
+  box-shadow: inset 0 1px 0 #ffffff, 0 2px 10px rgba(0, 0, 0, 0.08);
+}
+
+.setup-seg-slider.is-dark {
+  background: rgba(54, 54, 54, 0.90);
+  border: 0.5px solid rgba(255, 255, 255, 0.15);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.13), 0 4px 14px rgba(0, 0, 0, 0.42);
+}
+
+.setup-seg-option {
+  position: relative;
+  z-index: 1;
+  height: 46px;
+  padding: 0 6px;
+  border-radius: 10px;
+  border: 0.5px solid transparent;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-weight: 400;
+  transition: color 0.22s ease, opacity 0.22s ease;
+}
+
+.setup-seg-option.is-compact {
+  height: 42px;
+}
+
+.setup-seg-option.is-light {
+  color: #525252;
+}
+.setup-seg-option.is-light:hover:not(.is-active) {
+  color: #111111;
+}
+.setup-seg-option.is-light.is-active {
+  color: #000000;
+  font-weight: 500;
+}
+
+.setup-seg-option.is-dark {
+  color: #a3a3a3;
+}
+.setup-seg-option.is-dark:hover:not(.is-active) {
+  color: #ffffff;
+}
+.setup-seg-option.is-dark.is-active {
+  color: #ffffff;
+  font-weight: 500;
+}
+
+/* Smooth Height Interpolation for Event Format Body */
+.format-panel-shell {
+  overflow: hidden;
+  transition: height 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: height;
+}
+
+.format-swap-enter-active {
+  transition:
+    opacity 0.26s cubic-bezier(0.22, 1, 0.36, 1) 0.05s,
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1) 0.03s;
+}
+.format-swap-leave-active {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.16s cubic-bezier(0.4, 0, 1, 1),
+    transform 0.2s cubic-bezier(0.4, 0, 1, 1);
+}
+.format-swap-enter-from {
+  opacity: 0;
+  transform: translateY(6px);
+}
+.format-swap-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+/* Pill Buttons */
+.setup-secondary-pill {
+  height: 42px;
+  padding: 0 18px;
+  border-radius: 9999px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.setup-secondary-pill.is-light {
+  background: transparent;
+  color: #525252;
+  border: 0.5px solid rgba(15, 23, 42, 0.16);
+}
+.setup-secondary-pill.is-light:hover {
+  background: rgba(17, 17, 17, 0.05);
+  color: #111111;
+}
+
+.setup-secondary-pill.is-dark {
+  background: transparent;
+  color: #d4d4d8;
+  border: 0.5px solid rgba(255, 255, 255, 0.16);
+}
+.setup-secondary-pill.is-dark:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+.setup-primary-pill {
+  height: 42px;
+  padding: 0 22px;
+  border-radius: 9999px;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition:
+    background-color 0.16s ease,
+    box-shadow 0.16s ease,
+    opacity 0.15s ease,
+    transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.setup-primary-pill.is-light {
+  background: #111111;
+  color: #ffffff;
+  border: 0.5px solid rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 6px 18px rgba(17, 17, 17, 0.14);
+}
+.setup-primary-pill.is-light:hover:not(:disabled) {
+  background: #262626;
+}
+
+.setup-primary-pill.is-dark {
+  background: #ffffff;
+  color: #000000;
+  border: 0.5px solid rgba(255, 255, 255, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 8px 22px rgba(0, 0, 0, 0.45);
+}
+.setup-primary-pill.is-dark:hover:not(:disabled) {
+  background: #e5e5e5;
+}
+
+.setup-primary-pill:active:not(:disabled) {
+  transform: scale(0.975);
+}
+
+.setup-primary-pill:disabled {
+  opacity: 0.36;
+  cursor: not-allowed;
+}
+
+/* Spring Open/Close Motion */
+.apple-modal-fade-enter-active {
+  transition: opacity 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.apple-modal-fade-leave-active {
+  transition: opacity 0.18s cubic-bezier(0.4, 0, 1, 1);
+}
+.apple-modal-fade-enter-from,
+.apple-modal-fade-leave-to {
+  opacity: 0;
+}
+
+.apple-modal-fade-enter-active .setup-modal {
+  transition:
+    transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.apple-modal-fade-leave-active .setup-modal {
+  transition:
+    transform 0.18s cubic-bezier(0.4, 0, 1, 1),
+    opacity 0.16s ease;
+}
+.apple-modal-fade-enter-from .setup-modal {
+  opacity: 0;
+  transform: translateY(12px) scale(0.965);
+}
+.apple-modal-fade-leave-to .setup-modal {
+  opacity: 0;
+  transform: translateY(6px) scale(0.975);
+}
+</style>

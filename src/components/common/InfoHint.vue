@@ -11,7 +11,10 @@
       @focus="isOpen = true"
       @blur="isOpen = false"
       :aria-label="label || 'More info'"
-      class="inline-flex items-center justify-center size-[16px] rounded-full text-neutral-400 hover:text-black hover:bg-black/5 transition-colors cursor-pointer focus:outline-none"
+      class="inline-flex items-center justify-center size-[16px] rounded-full transition-colors cursor-pointer focus:outline-none"
+      :class="isDark
+        ? 'text-white/45 hover:text-white hover:bg-white/10'
+        : 'text-neutral-400 hover:text-black hover:bg-black/5'"
     >
       <Info class="size-[12.5px] stroke-[2]" />
     </button>
@@ -24,7 +27,8 @@
         @mouseenter="cancelClose"
         @mouseleave="closeOnLeave"
         @click.stop
-        class="w-[232px] max-w-[calc(100vw-24px)] px-3 py-2 rounded-[9px] bg-neutral-900/95 backdrop-blur-md text-white shadow-[0_10px_28px_rgba(0,0,0,0.22)] border border-white/10 font-707 text-[11px] leading-[1.45] font-normal pointer-events-auto select-none animate-in fade-in duration-100"
+        class="editor-glass-popover w-[232px] max-w-[calc(100vw-24px)] px-3 py-2 rounded-[11px] font-sans text-[11px] leading-[1.45] font-normal pointer-events-auto select-none animate-in fade-in duration-100"
+        :class="isDark ? 'is-dark' : ''"
       >
         {{ text }}
       </div>
@@ -33,9 +37,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, computed } from 'vue';
 import { Info } from 'lucide-vue-next';
 import { useModalPopover } from './modalPopover.ts';
+import { useThemeStore } from '../../stores/themeStore.ts';
+
+const themeStore = useThemeStore();
+const isDark = computed(() => themeStore.isDark);
 
 defineProps<{
   text: string;

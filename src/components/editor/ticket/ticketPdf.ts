@@ -3,7 +3,8 @@ import { getActivePinia } from 'pinia';
 import type { ActivationPage } from '../../../types/editor.ts';
 import { LIVE_PASS_KEY, type LivePassState } from '../livePass.ts';
 import { TICKET_CONTEXT_KEY, TICKET_CANVAS, TICKET_PAPER, type TicketContext } from './ticketFields.ts';
-import { blackenLogo } from './blackLogo.ts';
+import { resolveTicketDesignConfig } from './ticketDesign.ts';
+import { blackenLogo, whitenLogo } from './blackLogo.ts';
 import { deliverPdf } from './pdfDelivery.ts';
 import { sizedUrl } from '../../../services/responsiveImage.ts';
 
@@ -61,30 +62,46 @@ async function waitForImages(root: HTMLElement, timeoutMs: number): Promise<void
 }
 
 async function drawTicketPdf(opts: TicketPdfOptions) {
-  const [{ default: MobileArtboard }, { default: html2canvas }, { jsPDF }] = await Promise.all([
-    import('../MobileArtboard.vue'),
+  const [{ default: TicketArtboard }, { default: html2canvas }, { jsPDF }] = await Promise.all([
+    import('../TicketArtboard.vue'),
     import('html2canvas'),
     import('jspdf')
   ]);
 
-  // The logo prints according to the ticket field or pass widget setup (normal or black mode; hidden if toggled off).
+  const baseDesign = resolveTicketDesignConfig(opts.page);
+  // Live guest downloads automatically follow the guest's device Light/Dark appearance;
+  // Studio sample exports preserve the selected preview mode so editors can test both.
+  const prefersDarkDevice =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const resolvedTheme: 'light' | 'dark' = opts.livePass
+    ? (prefersDarkDevice ? 'dark' : 'light')
+    : baseDesign.theme;
+  const design = { ...baseDesign, theme: resolvedTheme };
+  const isDarkTicket = design.theme === 'dark';
+  const effectivePage: ActivationPage = opts.livePass
+    ? {
+        ...opts.page,
+        page_settings: {
+          ...(opts.page.page_settings || { seoTitle: 'Ticket', seoDescription: '', theme: 'the-707-standard' }),
+          ticketDesign: design
+        }
+      }
+    : opts.page;
+
   let context = opts.context;
   const pass = context.passWidget;
-  // The Ticket page decides: a Brand Logo block the designer placed is printed. (The Ticket Summary's
-  // "show logo" switch is about the on-screen pass — honouring it here dropped the logo from a design
-  // that clearly shows one.)
-  const hideLogo = false;
-  const ticketLogoWidget = opts.page?.widget_tree?.find((w: any) => 
-    w.type === 'TicketField' && (Array.isArray(w.props?.fields) ? w.props.fields.includes('brandLogo') : w.props?.field === 'brandLogo')
-  );
-  const colorMode = ticketLogoWidget?.props?.logoColorMode || context.logoColorMode || pass?.props?.logoColorMode || 'black';
-  const wantBlack = colorMode !== 'normal';
+  const colorMode = design.logoColorMode || context.logoColorMode || pass?.props?.logoColorMode || 'black';
+  const wantMonochrome = colorMode !== 'normal';
 
-  if (hideLogo) {
+  if (!design.showBrandLogo) {
     context = { ...context, logoUrl: '', logoColorMode: colorMode };
-  } else if (context.logoUrl && !context.logoIsBlack && wantBlack) {
-    const black = await blackenLogo(sizedUrl(context.logoUrl, 1080));
-    if (black) context = { ...context, logoUrl: black, logoIsBlack: true, logoColorMode: colorMode };
+  } else if (context.logoUrl && !context.logoIsBlack && wantMonochrome) {
+    const converted = isDarkTicket
+      ? await whitenLogo(sizedUrl(context.logoUrl, 1080))
+      : await blackenLogo(sizedUrl(context.logoUrl, 1080));
+    if (converted) context = { ...context, logoUrl: converted, logoIsBlack: true, logoColorMode: colorMode };
     else context = { ...context, logoColorMode: colorMode };
   } else {
     context = { ...context, logoColorMode: colorMode };
@@ -96,12 +113,11 @@ async function drawTicketPdf(opts: TicketPdfOptions) {
   document.body.appendChild(host);
 
   const app = createApp({
-    render: () => h(MobileArtboard, {
-      page: opts.page,
+    render: () => h(TicketArtboard, {
+      page: effectivePage,
       pageIndex: 0,
       isSelected: false,
-      isPreviewModal: true,
-      isLivePage: Boolean(opts.livePass)
+      isPdfCapture: true
     })
   });
   const pinia = getActivePinia();
@@ -115,12 +131,11 @@ async function drawTicketPdf(opts: TicketPdfOptions) {
     await waitForImages(host, 5000);
 
     const frame = (host.querySelector('[data-artboard-frame]') as HTMLElement) || host;
-    // The design decides the height; the sheet keeps its proportions.
     const heightPx = Math.max(1, Math.ceil(frame.scrollHeight));
     const canvas = await withProbeFix(() => html2canvas(frame, {
       scale: 3,
       useCORS: true,
-      backgroundColor: '#f5f5f5',
+      backgroundColor: isDarkTicket ? '#141416' : '#FFFFFF',
       logging: false,
       width: TICKET_CANVAS.width,
       height: heightPx,
@@ -130,9 +145,9 @@ async function drawTicketPdf(opts: TicketPdfOptions) {
     const paperW = TICKET_PAPER.width;
     const paperH = Math.round((paperW * heightPx / TICKET_CANVAS.width) * 10) / 10;
     const doc = new jsPDF({ unit: 'mm', format: [paperW, paperH], orientation: paperH >= paperW ? 'portrait' : 'landscape', compress: true });
-    doc.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, paperW, paperH);
+    doc.addImage(canvas.toDataURL('image/jpeg', 0.94), 'JPEG', 0, 0, paperW, paperH);
     if (opts.isSample) {
-      doc.setFont('helvetica', 'bold').setFontSize(40).setTextColor(205);
+      doc.setFont('helvetica', 'bold').setFontSize(36).setTextColor(isDarkTicket ? 68 : 210);
       doc.text('SAMPLE', paperW / 2, paperH / 2, { align: 'center', angle: 35 });
     }
     return doc;

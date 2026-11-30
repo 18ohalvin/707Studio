@@ -5,62 +5,50 @@
     ref="sidebarRef"
     @click.stop
     @wheel.stop
-    class="max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:translate-y-0 max-sm:w-full max-sm:max-w-none max-sm:min-h-0 max-sm:max-h-[82vh] max-sm:rounded-b-none max-sm:rounded-t-[20px] max-sm:border-x-0 max-sm:border-b-0 max-sm:shadow-[0_-16px_40px_rgba(0,0,0,0.18)] sm:absolute sm:right-[24px] sm:top-1/2 sm:-translate-y-1/2 sm:w-[464px] sm:min-h-[460px] h-auto max-h-[calc(100vh-140px)] backdrop-blur-2xl bg-[rgba(255,255,255,0.95)] border border-black/8 content-stretch flex flex-col items-start overflow-y-auto pb-[24px] sm:rounded-[12px] shadow-[0px_20px_50px_0px_rgba(0,0,0,0.12),0_1px_3px_rgba(0,0,0,0.05)] z-40 select-none transition-all sm:animate-apple-slide-right-center max-sm:animate-apple-slide-up no-scrollbar"
+    class="editor-sidedrawer editor-sidedrawer-right editor-inspector-rail max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:w-full max-sm:max-h-[82vh] max-sm:rounded-b-none max-sm:rounded-t-[24px] max-sm:shadow-[0_-16px_40px_rgba(0,0,0,0.22)] max-sm:z-[55] max-sm:animate-apple-slide-up flex flex-col overflow-hidden select-none"
     data-name="Document Setup Sidebar"
   >
     <!-- Mobile Sheet Drag Handle Pill -->
     <div class="sm:hidden w-10 h-1 bg-black/20 rounded-full mx-auto my-2.5 shrink-0 self-center" />
 
-    <!-- Header -->
-    <div class="content-stretch flex flex-col items-start p-[24px] pb-[16px] shrink-0 w-full border-b border-[#f0f0f0]">
-      <div class="content-stretch flex items-center justify-between shrink-0 w-full">
-        <div class="flex items-center gap-2">
-          <p class="font-707 font-medium text-[16px] leading-[22px] text-black whitespace-nowrap">
-            File Upload
-          </p>
-        </div>
-        <button 
-          @click="$emit('close')"
-          class="apple-glass-icon-btn size-7 flex items-center justify-center rounded-full cursor-pointer hover:bg-neutral-200/60 transition-colors"
-          title="Close"
-        >
-          <img :src="FIGMA_ASSETS.closeIcon" class="w-3.5 h-3.5" alt="Close" />
-        </button>
-      </div>
+    <!-- Compact Pixelmator Single-Row Header -->
+    <div class="flex items-center justify-between gap-2 px-[16px] pt-[14px] pb-[11px] shrink-0 w-full border-b-[0.5px] border-[#f0f0f0]">
+      <p class="font-sans font-medium text-[14px] leading-[18px] tracking-[-0.012em] text-black whitespace-nowrap">
+        {{ pick('Document Upload', 'Unggah Dokumen') }}
+      </p>
+      <button
+        type="button"
+        @click="$emit('close')"
+        class="editor-drawer-close apple-press"
+        :title="pick('Close', 'Tutup')"
+        :aria-label="pick('Close', 'Tutup')"
+      >
+        <X class="w-[13.5px] h-[13.5px] stroke-[2]" />
+      </button>
     </div>
 
-    <!-- Segmented 3-Tab Control Bar (Sticky) -->
-    <div class="px-[20px] pt-[12px] pb-[12px] w-full border-b border-[#f0f0f0] bg-white/70 backdrop-blur-md shrink-0 sticky top-0 z-20">
-      <div class="flex items-center p-1 bg-[#ececec]/60 rounded-[10px] w-full gap-1 border-[0.5px] border-black/10">
-        <button
-          v-for="t in tabs"
-          :key="t.id"
-          type="button"
-          @click="activeTab = t.id"
-          :class="activeTab === t.id 
-            ? 'bg-white text-black shadow-xs font-medium' 
-            : 'text-neutral-500 hover:text-black font-normal'"
-          class="flex-1 h-[30px] rounded-[7px] text-[12px] font-707 flex items-center justify-center gap-1.5 transition-all cursor-pointer select-none"
-        >
-          <component :is="t.icon" class="size-3.5" />
-          <span>{{ t.label }}</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- TAB 1: CONTENT & LABELS -->
-    <div v-show="activeTab === 'content'" class="w-full flex flex-col">
+    <!-- Single Scrollable Apple Disclosure Body (Zero Tabs) -->
+    <div class="flex-1 overflow-y-auto w-full pb-[20px] no-scrollbar flex flex-col">
+      <!-- 1. General & Label (Open by default) -->
+      <InspectorSection :title="pick('Label & Details', 'Label & Detail')" :default-open="true">
       <!-- Title Input -->
       <div class="content-stretch flex flex-col gap-[14px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
         <div class="flex flex-col gap-[6px] w-full">
           <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-            Label
+            {{ pick('Title', 'Judul') }}
           </p>
-          <div class="border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
+          <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
             <input 
               v-model="title"
-              placeholder="e.g. UPLOAD ID"
-              class="w-full text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 uppercase tracking-tight"
+              :placeholder="pick('e.g. UPLOAD ID', 'cth. UNGGAH KTP')"
+              class="w-full pr-[30px] text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 uppercase tracking-tight"
+            />
+            <AiRefineButton
+              :text="title"
+              field-role="heading"
+              widget-type="DocumentUpload"
+              :sibling-context="subtitle"
+              @apply="title = $event"
             />
           </div>
         </div>
@@ -68,14 +56,22 @@
         <!-- Subtitle / Instruction -->
         <div class="flex flex-col gap-[6px] w-full pt-1">
           <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-            Helper Text
+            {{ pick('Helper Text', 'Teks Bantuan') }}
           </p>
-          <div class="border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex min-h-[38px] items-center px-[14px] py-2 rounded-[8px] w-full bg-white transition-colors">
+          <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex min-h-[38px] items-start px-[14px] py-2 rounded-[8px] w-full bg-white transition-colors">
             <textarea 
               v-model="subtitle"
               rows="2"
-              placeholder="e.g. Upload a PDF or photo (max 10MB)"
-              class="w-full text-[12px] font-707 text-black focus:outline-none placeholder:text-neutral-400 resize-none font-normal"
+              :placeholder="pick('e.g. Upload a PDF or photo (max 10MB)', 'cth. Unggah PDF atau foto (maks. 10MB)')"
+              class="w-full pr-[30px] text-[12px] font-707 text-black focus:outline-none placeholder:text-neutral-400 resize-none font-normal"
+            />
+            <AiRefineButton
+              :text="subtitle"
+              field-role="subtitle"
+              widget-type="DocumentUpload"
+              :sibling-context="title"
+              :multiline="true"
+              @apply="subtitle = $event"
             />
           </div>
         </div>
@@ -84,14 +80,14 @@
         <div class="flex flex-col gap-[6px] w-full pt-1">
           <div class="flex items-center gap-1.5">
             <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-              Field Key
+              {{ pick('Export Column Name', 'Nama Kolom Ekspor') }}
             </p>
-            <InfoHint text="Column name used for this upload in Guest List and CSV exports." />
+            <InfoHint :text="pick('Column name used for this upload in your Guest List and CSV exports.', 'Nama kolom untuk file ini di Daftar Tamu dan file ekspor CSV.')" />
           </div>
           <div class="border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
             <input 
               v-model="fieldName"
-              placeholder="e.g. id_card"
+              :placeholder="pick('e.g. id_card', 'cth. foto_ktp')"
               class="w-full text-[13px] font-707 font-mono text-black focus:outline-none placeholder:text-neutral-400"
             />
           </div>
@@ -101,7 +97,7 @@
       <!-- Quick Preset Suggestions -->
       <div class="content-stretch flex flex-col gap-[12px] items-start p-[24px] shrink-0 w-full">
         <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-          Presets
+          {{ pick('Quick Presets', 'Template Cepat') }}
         </p>
         <div class="flex flex-wrap gap-2 w-full">
           <button 
@@ -116,17 +112,17 @@
           </button>
         </div>
       </div>
-    </div>
+      </InspectorSection>
 
-    <!-- TAB 2: FILE TYPES & LIMITS -->
-    <div v-show="activeTab === 'types'" class="w-full flex flex-col">
+      <!-- 2. Allowed File Types & Limits -->
+      <InspectorSection :title="pick('Accepted File Types & Limit', 'Jenis File & Batas Ukuran')" :summary="pick('{size} MB max', 'Maks. {size} MB', { size: maxSizeMb })">
       <!-- Allowed Categories Section -->
       <div class="content-stretch flex flex-col gap-[14px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
         <div class="flex items-center gap-1.5">
           <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-            Allowed File Types
+            {{ pick('Accepted File Types', 'Jenis File yang Diterima') }}
           </p>
-          <InfoHint text="Restrict which file formats guests can upload." />
+          <InfoHint :text="pick('Choose which file types guests are allowed to upload.', 'Pilih jenis file yang boleh diunggah oleh tamu.')" />
         </div>
         <div class="grid grid-cols-1 gap-2.5 w-full">
           <button
@@ -162,9 +158,9 @@
       <div class="content-stretch flex flex-col gap-[14px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
         <div class="flex items-center gap-1.5">
           <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-            Max Size
+            {{ pick('Max File Size', 'Ukuran Maksimal') }}
           </p>
-          <InfoHint text="Maximum file size allowed per upload (in MB)." />
+          <InfoHint :text="pick('Largest size allowed per uploaded file (in MB).', 'Ukuran maksimal per file yang diunggah (dalam MB).')" />
         </div>
         <div class="grid grid-cols-4 gap-2 w-full">
           <button
@@ -186,9 +182,9 @@
       <div class="content-stretch flex flex-col gap-[14px] items-start p-[24px] shrink-0 w-full">
         <div class="flex items-center gap-1.5">
           <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-            File Limit
+            {{ pick('File Limit', 'Jumlah File') }}
           </p>
-          <InfoHint text="Allow a single file or multiple files in this upload box." />
+          <InfoHint :text="pick('Allow one file or up to 3 files in this upload box.', 'Izinkan unggah 1 file atau maksimal 3 file di kotak ini.')" />
         </div>
         <div class="grid grid-cols-2 gap-2 w-full">
           <button
@@ -199,7 +195,7 @@
               ? 'apple-glass-btn-dark font-medium shadow-xs' 
               : 'apple-glass-btn text-neutral-600'"
           >
-            Single File
+            {{ pick('1 File', '1 File') }}
           </button>
           <button
             type="button"
@@ -209,31 +205,33 @@
               ? 'apple-glass-btn-dark font-medium shadow-xs' 
               : 'apple-glass-btn text-neutral-600'"
           >
-            Up to 3 Files
+            {{ pick('Up to 3 Files', 'Maks. 3 File') }}
           </button>
         </div>
       </div>
-    </div>
+      </InspectorSection>
 
-    <!-- TAB 3: RULES & VALIDATION -->
-    <div v-show="activeTab === 'rules'" class="w-full flex flex-col">
+      <!-- 3. Rules & Validation -->
+      <InspectorSection :title="pick('Rules', 'Aturan')" :summary="isRequired ? pick('Required', 'Wajib diisi') : pick('Optional', 'Opsional')">
       <!-- Required Toggle -->
       <div class="content-stretch flex items-center justify-between p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
         <div class="flex items-center gap-1.5">
           <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-            Required
+            {{ pick('Required', 'Wajib diisi') }}
           </p>
-          <InfoHint text="Prevent moving forward until at least one file is uploaded." />
+          <InfoHint :text="pick('Guests must upload at least one file before moving on.', 'Tamu wajib mengunggah minimal satu file sebelum lanjut.')" />
         </div>
         <button
           type="button"
+          role="switch"
+          :aria-checked="isRequired"
           @click="isRequired = !isRequired"
-          class="relative w-11 h-6 rounded-full transition-colors cursor-pointer"
-          :class="isRequired ? 'bg-black' : 'bg-neutral-200'"
+          class="apple-glass-switch h-[22px] w-[40px] focus:outline-none"
+          :class="{ 'is-on': isRequired }"
         >
           <span 
-            class="absolute top-1 left-1 size-4 rounded-full bg-white transition-transform"
-            :class="isRequired ? 'translate-x-5' : 'translate-x-0'"
+            class="apple-glass-switch-thumb h-[17px] w-[17px]"
+            :class="isRequired ? 'translate-x-[18px]' : 'translate-x-0'"
           />
         </button>
       </div>
@@ -243,12 +241,13 @@
         <button
           type="button"
           @click="removeWidget"
-          class="w-full h-[40px] rounded-[8px] border border-red-200 bg-red-50/50 hover:bg-red-50 text-red-600 font-707 text-[12px] font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer"
+          class="apple-glass-btn-danger w-full h-[38px] rounded-full font-sans text-[12px] font-medium flex items-center justify-center gap-2 cursor-pointer"
         >
           <Trash2 class="size-3.5" />
-          <span>Delete Upload</span>
+          <span>{{ pick('Remove Upload Block', 'Hapus Blok Unggah') }}</span>
         </button>
       </div>
+      </InspectorSection>
     </div>
   </aside>
 </template>
@@ -256,8 +255,10 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
 import { useEditorStore } from '../../stores/editorStore.ts';
-import { FIGMA_ASSETS } from '../../constants/figmaAssets.ts';
+import { useI18n } from '../../i18n/index.ts';
 import InfoHint from '../common/InfoHint.vue';
+import InspectorSection from './InspectorSection.vue';
+import AiRefineButton from './AiRefineButton.vue';
 import {
   UPLOAD_FORMAT_CATEGORIES,
   getExtensionsForCategories,
@@ -265,9 +266,8 @@ import {
   type UploadFormatCategoryId
 } from './uploadFieldConfig.ts';
 import { 
+  X,
   FileText, 
-  FileUp, 
-  SlidersHorizontal, 
   Image, 
   Table, 
   Check, 
@@ -284,13 +284,7 @@ const emit = defineEmits<{
 }>();
 
 const editorStore = useEditorStore();
-const activeTab = ref<'content' | 'types' | 'rules'>('content');
-
-const tabs = [
-  { id: 'content' as const, label: 'General', icon: FileText },
-  { id: 'types' as const, label: 'File Types', icon: FileUp },
-  { id: 'rules' as const, label: 'Rules', icon: SlidersHorizontal }
-];
+const { pick } = useI18n();
 
 const targetWidget = computed(() => {
   if (editorStore.selectedWidget?.type === 'DocumentUpload') {
@@ -305,14 +299,24 @@ const categoryIconMap: Record<UploadFormatCategoryId, any> = {
   spreadsheets: Table
 };
 
-const formatCategories = UPLOAD_FORMAT_CATEGORIES.map((c) => ({
-  ...c,
-  icon: categoryIconMap[c.id]
-}));
+function getCategoryLabel(id: UploadFormatCategoryId): string {
+  if (id === 'documents') return pick('Documents', 'Dokumen');
+  if (id === 'images') return pick('Images', 'Gambar');
+  if (id === 'spreadsheets') return pick('Spreadsheets', 'Spreadsheet');
+  return id;
+}
 
-const presets = [
+const formatCategories = computed(() =>
+  UPLOAD_FORMAT_CATEGORIES.map((c) => ({
+    ...c,
+    label: getCategoryLabel(c.id),
+    icon: categoryIconMap[c.id]
+  }))
+);
+
+const presets = computed(() => [
   {
-    label: 'National ID / KTP',
+    label: pick('National ID / KTP', 'KTP / Identitas'),
     title: 'UPLOAD NATIONAL ID / KTP',
     subtitle: 'Upload a clear photo or PDF of your official ID / KTP',
     fieldName: 'ktp_id_document',
@@ -320,7 +324,7 @@ const presets = [
     maxSize: 10
   },
   {
-    label: 'Payment Transfer Slip',
+    label: pick('Payment Transfer Slip', 'Bukti Transfer'),
     title: 'UPLOAD PAYMENT PROOF',
     subtitle: 'Upload screenshot or PDF receipt of your bank transfer',
     fieldName: 'payment_proof',
@@ -328,7 +332,7 @@ const presets = [
     maxSize: 5
   },
   {
-    label: 'Student / Member Card',
+    label: pick('Student / Member Card', 'Kartu Pelajar / Member'),
     title: 'STUDENT / MEMBER ID',
     subtitle: 'Upload your active student card or employee badge',
     fieldName: 'student_member_card',
@@ -336,14 +340,14 @@ const presets = [
     maxSize: 5
   },
   {
-    label: 'Portfolio / Deck',
+    label: pick('Portfolio / Deck', 'Portofolio / Deck'),
     title: 'UPLOAD PORTFOLIO / DECK',
     subtitle: 'Upload your presentation or portfolio in PDF format (Max 25MB)',
     fieldName: 'portfolio_deck',
     categories: ['documents'],
     maxSize: 25
   }
-];
+]);
 
 const title = computed({
   get: () => targetWidget.value?.props?.title || 'UPLOAD DOCUMENT',
@@ -394,10 +398,10 @@ function setAllowMultiple(multiple: boolean) {
   allowMultiple.value = multiple;
 }
 
-function applyPreset(p: typeof presets[0]) {
+function applyPreset(p: typeof presets.value[0]) {
   const exts: string[] = [];
   p.categories.forEach(c => {
-    const match = formatCategories.find(fc => fc.id === c);
+    const match = formatCategories.value.find(fc => fc.id === c);
     if (match) exts.push(...match.extensions);
   });
   updateProps({
@@ -408,7 +412,7 @@ function applyPreset(p: typeof presets[0]) {
     allowedExtensions: exts,
     maxSizeMb: p.maxSize
   });
-  editorStore.showToast(`Applied "${p.label}" preset`);
+  editorStore.showToast(pick('Applied "{label}" preset', 'Template "{label}" diterapkan', { label: p.label }));
 }
 
 function updateProps(patch: Record<string, any>) {

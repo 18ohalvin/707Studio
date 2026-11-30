@@ -1,6 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import {
-  parseCapacity, slotDefsFromDesign, normalizePicks, availabilityOf, decidePlaces, picksFromLabels, slotKey
+  parseCapacity,
+  slotDefsFromDesign,
+  applyCapacityPolicyToDefs,
+  normalizePicks,
+  availabilityOf,
+  decidePlaces,
+  evaluateCampaignCapacity,
+  canPromoteWaitlistedCandidate,
+  picksFromLabels,
+  slotKey
 } from '../../server/src/slotHelpers.ts';
 
 const choice = (props: Record<string, any>, options: any[], id = 'mc1') => ({ id, type: 'MultipleChoice', props: { options, ...props } });
@@ -149,5 +158,62 @@ describe('matching older entries to options by label', () => {
   it('copes with a non-list', () => {
     expect(picksFromLabels(null, defs)).toEqual([]);
     expect(picksFromLabels('x', defs)).toEqual([]);
+  });
+});
+
+describe('unified capacity policy, pax weighting, waitlist cap & option-aware promotion', () => {
+  it('Hub Rules capacity policy overrides widget waitlistEnabled when enabled, and preserves widget defaults when disabled', () => {
+    const raw = slotDefsFromDesign(design(
+      choice({ limitPlaces: true, globalSlotsCapacity: 50, waitlistEnabled: true }, [{ id: 'a', label: 'Session A' }])
+    ));
+    const hardStop = applyCapacityPolicyToDefs(raw, { enabled: true, whenFull: 'stop' });
+    expect(hardStop.get(slotKey('mc1', 'a'))?.waitlist).toBe(false);
+
+    const untouched = applyCapacityPolicyToDefs(raw, { enabled: false, whenFull: 'stop' });
+    expect(untouched.get(slotKey('mc1', 'a'))?.waitlist).toBe(true);
+
+    const widgetOff = slotDefsFromDesign(design(
+      choice({ limitPlaces: true, globalSlotsCapacity: 50, waitlistEnabled: false }, [{ id: 'a', label: 'Session A' }])
+    ));
+    const forceWaitlist = applyCapacityPolicyToDefs(widgetOff, { enabled: true, whenFull: 'waitlist' });
+    expect(forceWaitlist.get(slotKey('mc1', 'a'))?.waitlist).toBe(true);
+  });
+
+  it('enforces pax weighting (party_size) and waitlistCap on per-option slots', () => {
+    const def = { widget: 'w', option: 'o', label: 'VIP', capacity: 50, closed: false, waitlist: true };
+    // 48 taken + 2 pax = 50 -> allowed
+    expect(decidePlaces([def], () => 48, false, { incomingWeight: 2 })).toMatchObject({ ok: true, waitlisted: false });
+    // 48 taken + 3 pax = 51 -> exceeds 50 -> blocked unless waitlist
+    expect(decidePlaces([def], () => 48, false, { incomingWeight: 3 })).toMatchObject({ ok: false });
+    // Waitlist open with cap 10: 8 waitlisted + 2 pax = 10 -> waitlisted
+    expect(decidePlaces([def], () => 50, true, { incomingWeight: 2, waitlistCap: 10, waitlistTakenOf: () => 8 })).toMatchObject({ ok: true, waitlisted: true });
+    // Waitlist cap exceeded: 9 waitlisted + 2 pax = 11 > 10 -> refused with waitlistFull
+    expect(decidePlaces([def], () => 50, true, { incomingWeight: 2, waitlistCap: 10, waitlistTakenOf: () => 9 })).toMatchObject({ ok: false, waitlistFull: true });
+  });
+
+  it('evaluates overall / per-day campaign capacity deterministically', () => {
+    expect(evaluateCampaignCapacity({ capacity: 50, taken: 49, waitlistTaken: 0, whenFull: 'stop' })).toEqual({ ok: true, waitlisted: false });
+    expect(evaluateCampaignCapacity({ capacity: 50, taken: 50, waitlistTaken: 0, whenFull: 'stop' })).toMatchObject({ ok: false, code: 'slots_full' });
+    expect(evaluateCampaignCapacity({ capacity: 50, taken: 49, waitlistTaken: 0, incomingWeight: 2, whenFull: 'stop' })).toMatchObject({ ok: false, code: 'slots_full' });
+    expect(evaluateCampaignCapacity({ capacity: 50, taken: 50, waitlistTaken: 4, whenFull: 'waitlist', waitlistCap: 5 })).toEqual({ ok: true, waitlisted: true });
+    expect(evaluateCampaignCapacity({ capacity: 50, taken: 50, waitlistTaken: 5, whenFull: 'waitlist', waitlistCap: 5 })).toMatchObject({ ok: false, code: 'waitlist_full' });
+  });
+
+  it('only auto-promotes waitlisted candidates whose chosen option and campaign cap have room', () => {
+    const defs = slotDefsFromDesign(design(choice({ limitPlaces: true, capacityMode: 'per-option' }, [
+      { id: 'sess_a', label: 'Session A', slotsCapacity: 50 },
+      { id: 'sess_b', label: 'Session B', slotsCapacity: 50 }
+    ])));
+    // Session A has 49/50 (1 spot freed!), Session B is still 50/50 (full!)
+    const taken = (d: any) => (d.option === 'sess_a' ? 49 : 50);
+
+    // Candidate waiting for Session B must NOT be promoted when Session A opens
+    expect(canPromoteWaitlistedCandidate([{ widget: 'mc1', option: 'sess_b' }], defs, taken)).toBe(false);
+    // Candidate waiting for Session A CAN be promoted
+    expect(canPromoteWaitlistedCandidate([{ widget: 'mc1', option: 'sess_a' }], defs, taken)).toBe(true);
+    // Candidate with party_size 2 cannot fit in 1 remaining spot when counting by pax
+    expect(canPromoteWaitlistedCandidate([{ widget: 'mc1', option: 'sess_a' }], defs, taken, { incomingWeight: 2 })).toBe(false);
+    // Campaign-level cap full blocks promotion even if option has room
+    expect(canPromoteWaitlistedCandidate([{ widget: 'mc1', option: 'sess_a' }], defs, taken, { campaignCap: { capacity: 100, taken: 100 } })).toBe(false);
   });
 });

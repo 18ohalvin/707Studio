@@ -26,16 +26,20 @@ import GlassDialog from './components/common/GlassDialog.vue';
 import { useAuthStore } from './stores/authStore.ts';
 import { useBrandStore } from './stores/brandStore.ts';
 import { useEditorStore } from './stores/editorStore.ts';
-import { applyDocumentTheme } from './stores/themeStore.ts';
+import { applyDocumentTheme, useThemeStore } from './stores/themeStore.ts';
+import { useLocaleStore } from './stores/localeStore.ts';
 
 const route = useRoute();
 const router = useRouter();
 const authStore = useAuthStore();
 const brandStore = useBrandStore();
 const editorStore = useEditorStore();
+const themeStore = useThemeStore();
+const localeStore = useLocaleStore();
+themeStore.initTheme();
 
 const isPublicDrop = computed(() => {
-  return route.name === 'PublicDrop' || (Boolean(route.meta?.public) && route.name !== 'Login' && route.name !== 'AboutStudio');
+  return route.name === 'PublicDrop' || (Boolean(route.meta?.public) && route.name !== 'Login' && route.name !== 'AboutStudio' && route.name !== 'ReleaseNotes');
 });
 
 const isDevMode = computed(() => {
@@ -43,8 +47,8 @@ const isDevMode = computed(() => {
 });
 
 watch(
-  [isPublicDrop, isDevMode, () => route.name],
-  ([pub, dev, routeName]) => {
+  [isPublicDrop, isDevMode, () => route.name, () => themeStore.theme],
+  ([pub, dev, routeName, userTheme]) => {
     if (typeof document === 'undefined') return;
     if (pub) {
       applyDocumentTheme('light');
@@ -63,9 +67,10 @@ watch(
       document.body.style.backgroundColor = '#000000';
       document.body.style.color = '#f3f4f6';
     } else {
-      applyDocumentTheme('light');
-      document.body.style.backgroundColor = '#f2f2f2';
-      document.body.style.color = '#000000';
+      const resolved = userTheme === 'dark' ? 'dark' : 'light';
+      applyDocumentTheme(resolved);
+      document.body.style.backgroundColor = resolved === 'dark' ? '#000000' : '#f2f2f2';
+      document.body.style.color = resolved === 'dark' ? '#f3f4f6' : '#000000';
     }
   },
   { immediate: true }
@@ -75,7 +80,13 @@ function handleSessionExpired() {
   if (!authStore.isAuthenticated) return;
   authStore.signOut();
   if (isPublicDrop.value) return;
-  editorStore.showToast('Your session expired — sign in again. Unsaved edits are kept on this device.', 6000);
+  editorStore.showToast(
+    localeStore.pick(
+      'Your session expired — please sign in again. Unsaved changes are still safe on this device.',
+      'Sesi kamu habis — silakan masuk lagi. Perubahan yang belum tersimpan tetap aman di perangkat ini.'
+    ),
+    6000
+  );
   router.push({ path: '/', query: { signin: '1', redirect: route.fullPath } });
 }
 

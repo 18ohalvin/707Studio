@@ -1,69 +1,86 @@
 <template>
   <div 
     v-if="isOpen"
-    class="fixed left-[calc(50%+1px)] bottom-[84px] z-[60] select-none backdrop-blur-[4px] bg-[#f5f5f5]/20 border border-black/10 border-solid content-stretch flex gap-[8px] items-center p-[6px] rounded-[14px] shadow-[0px_12px_40px_0px_rgba(0,0,0,0.08),0_1px_3px_rgba(0,0,0,0.03)] transition-all animate-apple-pop-center"
+    class="editor-liquid-dock fixed left-[calc(50%+1px)] bottom-[84px] z-[60] select-none content-stretch flex gap-[5px] items-center p-[5px] rounded-full transition-all animate-apple-pop-center font-sans"
+    :class="isDark ? 'is-dark' : ''"
     data-node-id="71:50"
     data-name="Quick Add Container"
   >
-    <!-- 1. Widget Button -->
+    <!-- 1. Add Block Button -->
     <button 
+      type="button"
       @click="$emit('select-widget')"
-      class="backdrop-blur-[4px] bg-[#ececec]/20 hover:bg-[#ececec] active:bg-[#e0e0e0] text-black border-[0.5px] border-black/10 hover:border-black/25 shadow-[0_2px_8px_rgba(0,0,0,0.02)] content-stretch flex gap-[10px] h-[38px] items-center justify-center overflow-clip px-[14px] py-[6px] rounded-[8px] shrink-0 apple-press cursor-pointer transition-all duration-200"
+      class="flex gap-[7px] h-[34px] items-center justify-center px-[13px] rounded-full shrink-0 apple-press cursor-pointer transition-all duration-150"
+      :class="isDark
+        ? 'text-[#e5e5e5] hover:text-white hover:bg-white/[0.11] active:bg-white/[0.16]'
+        : 'text-[#111111] hover:bg-black/[0.06] active:bg-black/[0.10]'"
     >
-      <div class="relative shrink-0 size-[18px] flex items-center justify-center">
-        <img alt="Widget" class="size-full object-contain" :src="FIGMA_ASSETS.level2Widget" />
-      </div>
-      <p class="font-707 text-[12px] leading-[18px] font-medium text-black whitespace-nowrap">
-        Widget
-      </p>
+      <LayoutGrid class="w-[14.5px] h-[14.5px] stroke-[1.7] shrink-0" />
+      <span class="text-[12px] leading-[16px] font-medium whitespace-nowrap">
+        {{ pick('Add Block', 'Tambah Blok') }}
+      </span>
     </button>
 
-    <!-- 2. Media Button -->
+    <!-- 2. Gallery Button -->
     <button 
+      type="button"
       @click="$emit('select-media')"
-      class="backdrop-blur-[4px] bg-[#ececec]/20 hover:bg-[#ececec] active:bg-[#e0e0e0] text-black border-[0.5px] border-black/10 hover:border-black/25 shadow-[0_2px_8px_rgba(0,0,0,0.02)] content-stretch flex gap-[10px] h-[38px] items-center justify-center overflow-clip px-[14px] py-[6px] rounded-[8px] shrink-0 apple-press cursor-pointer transition-all duration-200"
+      class="flex gap-[7px] h-[34px] items-center justify-center px-[13px] rounded-full shrink-0 apple-press cursor-pointer transition-all duration-150"
+      :class="isDark
+        ? 'text-[#e5e5e5] hover:text-white hover:bg-white/[0.11] active:bg-white/[0.16]'
+        : 'text-[#111111] hover:bg-black/[0.06] active:bg-black/[0.10]'"
     >
-      <div class="relative shrink-0 size-[18px] flex items-center justify-center">
-        <img alt="Media" class="size-full object-contain" :src="FIGMA_ASSETS.level2Media" />
-      </div>
-      <p class="font-707 text-[12px] leading-[18px] font-medium text-black whitespace-nowrap">
-        Media
-      </p>
+      <ImageIcon class="w-[14.5px] h-[14.5px] stroke-[1.7] shrink-0" />
+      <span class="text-[12px] leading-[16px] font-medium whitespace-nowrap">
+        {{ pick('Gallery', 'Galeri') }}
+      </span>
     </button>
+
+    <div
+      class="w-[0.5px] h-[16px] shrink-0 mx-[1px]"
+      :class="isDark ? 'bg-white/[0.14]' : 'bg-black/[0.10]'"
+    />
 
     <!-- 3. Use Template Button (Coming Soon) -->
     <div 
-      class="backdrop-blur-[4px] bg-[#ececec]/10 text-neutral-400 border-[0.5px] border-black/5 shadow-none content-stretch flex gap-[8px] h-[38px] items-center justify-center overflow-clip px-[12px] py-[6px] rounded-[8px] shrink-0 opacity-60 cursor-not-allowed select-none"
-      title="Template library is currently in design and will be available soon"
+      class="flex gap-[6px] h-[34px] items-center justify-center px-[11px] rounded-full shrink-0 opacity-50 cursor-not-allowed select-none"
+      :class="isDark ? 'text-white/60' : 'text-neutral-500'"
+      :title="pick('Templates are coming soon', 'Koleksi template segera hadir')"
     >
-      <div class="relative shrink-0 size-[16px] flex items-center justify-center opacity-50">
-        <img alt="Use Template" class="size-full object-contain brightness-0 grayscale" :src="FIGMA_ASSETS.level2NewPage" />
-      </div>
-      <p class="font-707 text-[12px] leading-[18px] font-medium text-neutral-500 whitespace-nowrap">
-        Use Template
-      </p>
-      <span class="font-707 text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-black/5 text-neutral-500 font-medium">
-        Soon
+      <LayoutTemplate class="w-[14px] h-[14px] stroke-[1.6] shrink-0" />
+      <span class="text-[12px] leading-[16px] font-medium whitespace-nowrap">
+        {{ pick('Use Template', 'Pakai Template') }}
+      </span>
+      <span
+        class="text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded-full font-medium"
+        :class="isDark ? 'bg-white/10 text-white/70' : 'bg-black/[0.06] text-neutral-600'"
+      >
+        {{ pick('Soon', 'Segera') }}
       </span>
     </div>
 
-    <!-- 4. Request New Widget Button -->
+    <!-- 4. Request New Block Button -->
     <button 
+      type="button"
       @click="$emit('select-request-widget')"
-      class="backdrop-blur-[4px] bg-[#ececec]/20 hover:bg-[#ececec] active:bg-[#e0e0e0] text-black border-[0.5px] border-black/10 hover:border-black/25 shadow-[0_2px_8px_rgba(0,0,0,0.02)] content-stretch flex gap-[10px] h-[38px] items-center justify-center overflow-clip px-[14px] py-[6px] rounded-[8px] shrink-0 apple-press cursor-pointer transition-all duration-200"
+      class="flex gap-[7px] h-[34px] items-center justify-center px-[13px] rounded-full shrink-0 apple-press cursor-pointer transition-all duration-150"
+      :class="isDark
+        ? 'text-[#e5e5e5] hover:text-white hover:bg-white/[0.11] active:bg-white/[0.16]'
+        : 'text-[#111111] hover:bg-black/[0.06] active:bg-black/[0.10]'"
     >
-      <div class="relative shrink-0 size-[18px] flex items-center justify-center">
-        <img alt="Request Widget" class="size-full object-contain" :src="FIGMA_ASSETS.level2RequestWidget" />
-      </div>
-      <p class="font-707 text-[12px] leading-[18px] font-medium text-black whitespace-nowrap">
-        Request New Widget
-      </p>
+      <Sparkles class="w-[14px] h-[14px] stroke-[1.7] shrink-0" />
+      <span class="text-[12px] leading-[16px] font-medium whitespace-nowrap">
+        {{ pick('Request Block', 'Minta Blok') }}
+      </span>
     </button>
   </div>
 </template>
 
 <script setup lang="ts">
-import { FIGMA_ASSETS } from '../../constants/figmaAssets.ts';
+import { computed } from 'vue';
+import { LayoutGrid, Image as ImageIcon, LayoutTemplate, Sparkles } from 'lucide-vue-next';
+import { useThemeStore } from '../../stores/themeStore.ts';
+import { useI18n } from '../../i18n/index.ts';
 
 defineProps<{
   isOpen: boolean;
@@ -75,4 +92,8 @@ defineEmits<{
   (e: 'select-new-page'): void;
   (e: 'select-request-widget'): void;
 }>();
+
+const themeStore = useThemeStore();
+const { pick } = useI18n();
+const isDark = computed(() => themeStore.isDark);
 </script>

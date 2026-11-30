@@ -338,7 +338,10 @@ export async function fetchSubmissions(pageIds: string[] | null): Promise<Submis
   return Array.isArray(json?.data) ? json.data : [];
 }
 
-export async function patchSubmission(id: string, body: { status?: string; checked_in?: boolean; checked_out?: boolean; operator?: string }): Promise<Submission | null> {
+export async function patchSubmission(
+  id: string,
+  body: { status?: string; checked_in?: boolean; checked_out?: boolean; operator?: string; force?: boolean }
+): Promise<Submission | null> {
   const json = await apiJson<{ success: boolean; data: Submission }>(`/api/submissions/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
@@ -347,11 +350,11 @@ export async function patchSubmission(id: string, body: { status?: string; check
   return json?.data || null;
 }
 
-export async function bulkSetStatus(ids: string[], status: GuestStatus): Promise<Submission[]> {
+export async function bulkSetStatus(ids: string[], status: GuestStatus, force = false): Promise<Submission[]> {
   const json = await apiJson<{ success: boolean; data: Submission[] }>('/api/submissions/bulk-status', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ids, status })
+    body: JSON.stringify(force ? { ids, status, force: true } : { ids, status })
   });
   return json?.data || [];
 }
@@ -577,11 +580,248 @@ export interface WaLinkSessionData {
 }
 
 export interface EmailTemplateConfig {
+  enabled?: boolean;
   subject: string;
   heading: string;
   body: string;
+  footer?: string;
+  bannerUrl?: string;
   includeLiveTrackingButton?: boolean;
   liveTrackingButtonLabel?: string;
+}
+
+export interface NotificationTriggerRule {
+  enabled: boolean;
+  email: boolean;
+  wa: boolean;
+  attachPdf?: boolean;
+}
+
+export interface CampaignRulesConfig {
+  window: {
+    enabled: boolean;
+    paused?: boolean;
+    pausedTitle?: string;
+    pausedMessage?: string;
+    pausedDisplay?: 'bottom_sheet' | 'centered_modal' | 'inline_alert';
+    openAt: string;
+    closeAt: string;
+    beforeOpenTitle?: string;
+    beforeOpenMessage: string;
+    afterCloseTitle?: string;
+    afterCloseMessage: string;
+  };
+  duplicateGuard: {
+    enabled: boolean;
+    matchBy: 'email' | 'phone' | 'both';
+    onDuplicate: 'return_existing' | 'block';
+  };
+  accessGate: {
+    enabled: boolean;
+    mode: 'passcode' | 'email_domain' | 'allowlist';
+    passcode: string;
+    allowedDomains: string;
+    allowlistMatchBy?: 'phone' | 'email' | 'name' | 'any';
+    allowlistAutoFill?: boolean;
+    allowlistNotFoundTitle?: string;
+    allowlistNotFoundMessage?: string;
+  };
+  approval: {
+    enabled: boolean;
+    dispatchMode: 'confirm' | 'auto';
+    sendDeclinedEmail: boolean;
+  };
+  capacity: {
+    enabled: boolean;
+    limitMode: 'overall' | 'per_day' | 'per_option';
+    maxRegistrations: number;
+    countUnit: 'entries' | 'pax';
+    whenFull: 'stop' | 'waitlist';
+    waitlistCap: number;
+    waitlistPromotion: 'manual' | 'auto';
+  };
+  door: {
+    venueCapEnabled: boolean;
+    maxInside: number;
+    countBy: 'passes' | 'pax';
+    scanMode: 'single' | 'reentry' | 'daily';
+    strictEventDate: boolean;
+    strictStatus: boolean;
+    doorHoursEnabled: boolean;
+    doorOpenTime: string;
+    doorCloseTime: string;
+  };
+  queue: {
+    enabled: boolean;
+    numberingMode: 'continuous' | 'daily_reset';
+    maxPartySize: number;
+    notifyThreshold: number;
+    skippedTolerance: number;
+    allowSelfRequeue: boolean;
+    autoAdvanceOnScan: boolean;
+  };
+  notifications: {
+    triggers: {
+      pass: NotificationTriggerRule;
+      applicationReceived: NotificationTriggerRule;
+      approved: NotificationTriggerRule;
+      declined: NotificationTriggerRule;
+      waitlist: NotificationTriggerRule;
+      promoted: NotificationTriggerRule;
+      approaching: NotificationTriggerRule;
+      ready: NotificationTriggerRule;
+      expired: NotificationTriggerRule;
+    };
+    reminder: {
+      enabled: boolean;
+      hoursBefore: number;
+      eventStartAt: string;
+      email: boolean;
+      wa: boolean;
+      attachPdf: boolean;
+      lastSentAt?: string;
+    };
+  };
+}
+
+export function createDefaultCampaignRules(): CampaignRulesConfig {
+  return {
+    window: {
+      enabled: false,
+      paused: false,
+      pausedTitle: 'Registration Paused',
+      pausedMessage: 'Registration is temporarily paused. Existing passes remain active.',
+      pausedDisplay: 'bottom_sheet',
+      openAt: '',
+      closeAt: '',
+      beforeOpenTitle: 'Opening Soon',
+      beforeOpenMessage: 'Registration has not opened yet. Check back soon.',
+      afterCloseTitle: 'Registration Closed',
+      afterCloseMessage: 'Registration for this campaign is now closed.'
+    },
+    duplicateGuard: {
+      enabled: true,
+      matchBy: 'both',
+      onDuplicate: 'return_existing'
+    },
+    accessGate: {
+      enabled: false,
+      mode: 'passcode',
+      passcode: '',
+      allowedDomains: '',
+      allowlistMatchBy: 'phone',
+      allowlistAutoFill: false,
+      allowlistNotFoundTitle: 'Not on Invited List',
+      allowlistNotFoundMessage: 'Sorry, your details were not found on our invited guest list.'
+    },
+    approval: {
+      enabled: false,
+      dispatchMode: 'confirm',
+      sendDeclinedEmail: false
+    },
+    capacity: {
+      enabled: false,
+      limitMode: 'overall',
+      maxRegistrations: 200,
+      countUnit: 'entries',
+      whenFull: 'waitlist',
+      waitlistCap: 0,
+      waitlistPromotion: 'manual'
+    },
+    door: {
+      venueCapEnabled: false,
+      maxInside: 50,
+      countBy: 'pax',
+      scanMode: 'reentry',
+      strictEventDate: false,
+      strictStatus: false,
+      doorHoursEnabled: false,
+      doorOpenTime: '10:00',
+      doorCloseTime: '22:00'
+    },
+    queue: {
+      enabled: false,
+      numberingMode: 'continuous',
+      maxPartySize: 4,
+      notifyThreshold: 10,
+      skippedTolerance: 5,
+      allowSelfRequeue: true,
+      autoAdvanceOnScan: true
+    },
+    notifications: {
+      triggers: {
+        pass: { enabled: true, email: true, wa: false, attachPdf: true },
+        applicationReceived: { enabled: true, email: true, wa: false },
+        approved: { enabled: true, email: true, wa: true, attachPdf: true },
+        declined: { enabled: false, email: true, wa: false },
+        waitlist: { enabled: true, email: true, wa: false },
+        promoted: { enabled: true, email: true, wa: true, attachPdf: true },
+        approaching: { enabled: true, email: false, wa: true },
+        ready: { enabled: true, email: true, wa: true },
+        expired: { enabled: true, email: false, wa: true }
+      },
+      reminder: {
+        enabled: false,
+        hoursBefore: 24,
+        eventStartAt: '',
+        email: true,
+        wa: false,
+        attachPdf: true
+      }
+    }
+  };
+}
+
+export function mergeFrontendCampaignRules(
+  stored?: Partial<CampaignRulesConfig>,
+  legacy?: {
+    requireApproval?: boolean;
+    maxCapacity?: number;
+    notifyThreshold?: number;
+    skippedTolerance?: number;
+    hasLiveQueue?: boolean;
+  }
+): CampaignRulesConfig {
+  const def = createDefaultCampaignRules();
+  const src = stored || {};
+  const tSrc = src.notifications?.triggers || ({} as Partial<CampaignRulesConfig['notifications']['triggers']>);
+  return {
+    window: { ...def.window, ...(src.window || {}) },
+    duplicateGuard: { ...def.duplicateGuard, ...(src.duplicateGuard || {}) },
+    accessGate: { ...def.accessGate, ...(src.accessGate || {}) },
+    approval: {
+      ...def.approval,
+      ...(src.approval || {}),
+      enabled: src.approval?.enabled !== undefined ? Boolean(src.approval.enabled) : Boolean(legacy?.requireApproval)
+    },
+    capacity: { ...def.capacity, ...(src.capacity || {}) },
+    door: {
+      ...def.door,
+      ...(src.door || {}),
+      maxInside: src.door?.maxInside !== undefined ? Number(src.door.maxInside) || 50 : (legacy?.maxCapacity ?? def.door.maxInside)
+    },
+    queue: {
+      ...def.queue,
+      ...(src.queue || {}),
+      enabled: src.queue?.enabled !== undefined ? Boolean(src.queue.enabled) : Boolean(legacy?.hasLiveQueue),
+      notifyThreshold: src.queue?.notifyThreshold !== undefined ? Number(src.queue.notifyThreshold) : (legacy?.notifyThreshold ?? def.queue.notifyThreshold),
+      skippedTolerance: src.queue?.skippedTolerance !== undefined ? Number(src.queue.skippedTolerance) : (legacy?.skippedTolerance ?? def.queue.skippedTolerance)
+    },
+    notifications: {
+      triggers: {
+        pass: { ...def.notifications.triggers.pass, ...(tSrc.pass || {}) },
+        applicationReceived: { ...def.notifications.triggers.applicationReceived, ...(tSrc.applicationReceived || {}) },
+        approved: { ...def.notifications.triggers.approved, ...(tSrc.approved || {}) },
+        declined: { ...def.notifications.triggers.declined, ...(tSrc.declined || {}) },
+        waitlist: { ...def.notifications.triggers.waitlist, ...(tSrc.waitlist || {}) },
+        promoted: { ...def.notifications.triggers.promoted, ...(tSrc.promoted || {}) },
+        approaching: { ...def.notifications.triggers.approaching, ...(tSrc.approaching || {}) },
+        ready: { ...def.notifications.triggers.ready, ...(tSrc.ready || {}) },
+        expired: { ...def.notifications.triggers.expired, ...(tSrc.expired || {}) }
+      },
+      reminder: { ...def.notifications.reminder, ...(src.notifications?.reminder || {}) }
+    }
+  };
 }
 
 export interface QueueSettingsData {
@@ -589,7 +829,7 @@ export interface QueueSettingsData {
   requireApproval?: boolean;
   waEnabled: boolean;
   emailNotificationEnabled?: boolean;
-  activeWaStage?: 'ready' | 'welcome' | 'approaching' | 'expired' | 'approved';
+  activeWaStage?: 'ready' | 'welcome' | 'approaching' | 'expired' | 'approved' | 'reminder';
   maxCapacity: number;
   notifyThreshold: number;
   skippedTolerance: number;
@@ -600,8 +840,148 @@ export interface QueueSettingsData {
     applicationReceived?: EmailTemplateConfig;
     pass?: EmailTemplateConfig;
     ready?: EmailTemplateConfig;
+    declined?: EmailTemplateConfig;
+    waitlist?: EmailTemplateConfig;
+    promoted?: EmailTemplateConfig;
+    reminder?: EmailTemplateConfig;
   };
+  rules?: CampaignRulesConfig;
   stages?: any[];
+}
+
+export async function sendEventRemindersApi(pageId: string): Promise<{ sent: number; skipped: number; total: number; sentAt: string } | null> {
+  const json = await apiJson<{ success: boolean; sent: number; skipped: number; total: number; sentAt: string }>('/api/submissions/send-reminders', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ page_id: pageId })
+  });
+  return json ? { sent: json.sent, skipped: json.skipped, total: json.total, sentAt: json.sentAt } : null;
+}
+
+/* ---------- Invited Guest Allowlist API ---------- */
+export interface AllowlistEntry {
+  id: string;
+  page_id: string;
+  full_name: string;
+  email: string;
+  phone: string;
+  phone_key: string;
+  email_key: string;
+  name_key: string;
+  note?: string;
+  claimed_at?: string | null;
+  submission_id?: string | null;
+  created_at: string;
+}
+
+export interface AllowlistStats {
+  total: number;
+  claimed: number;
+}
+
+export async function fetchAllowlistApi(pageId: string): Promise<{ entries: AllowlistEntry[]; stats: AllowlistStats }> {
+  const json = await apiJson<{ success: boolean; data: AllowlistEntry[]; stats: AllowlistStats }>(
+    `/api/submissions/allowlist?page_id=${encodeURIComponent(pageId)}`
+  );
+  return {
+    entries: Array.isArray(json?.data) ? json.data : [],
+    stats: json?.stats || { total: 0, claimed: 0 }
+  };
+}
+
+export async function importAllowlistApi(
+  pageId: string,
+  entries: Array<{ full_name?: string; email?: string; phone?: string; note?: string }>,
+  mode: 'append' | 'replace' = 'append'
+): Promise<{ imported: number; skipped: number; entries: AllowlistEntry[]; stats: AllowlistStats }> {
+  const json = await apiJson<{
+    success: boolean;
+    imported: number;
+    skipped: number;
+    data: AllowlistEntry[];
+    stats: AllowlistStats;
+  }>('/api/submissions/allowlist/import', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ page_id: pageId, entries, mode })
+  });
+  return {
+    imported: json?.imported || 0,
+    skipped: json?.skipped || 0,
+    entries: Array.isArray(json?.data) ? json.data : [],
+    stats: json?.stats || { total: 0, claimed: 0 }
+  };
+}
+
+export async function addAllowlistEntryApi(
+  pageId: string,
+  entry: { full_name?: string; email?: string; phone?: string; note?: string }
+): Promise<{ imported: number; entries: AllowlistEntry[]; stats: AllowlistStats }> {
+  const json = await apiJson<{ success: boolean; imported: number; data: AllowlistEntry[]; stats: AllowlistStats }>(
+    '/api/submissions/allowlist',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ page_id: pageId, ...entry })
+    }
+  );
+  return {
+    imported: json?.imported || 0,
+    entries: Array.isArray(json?.data) ? json.data : [],
+    stats: json?.stats || { total: 0, claimed: 0 }
+  };
+}
+
+export async function deleteAllowlistEntriesApi(
+  pageId: string,
+  ids: string[]
+): Promise<{ deleted: number; entries: AllowlistEntry[]; stats: AllowlistStats }> {
+  const json = await apiJson<{ success: boolean; deleted: number; data: AllowlistEntry[]; stats: AllowlistStats }>(
+    '/api/submissions/allowlist/delete',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ page_id: pageId, ids })
+    }
+  );
+  return {
+    deleted: json?.deleted || 0,
+    entries: Array.isArray(json?.data) ? json.data : [],
+    stats: json?.stats || { total: 0, claimed: 0 }
+  };
+}
+
+export async function verifyPublicAccessApi(
+  pageId: string,
+  value: string,
+  field?: 'phone' | 'email' | 'name' | 'any'
+): Promise<{
+  ok: boolean;
+  verification_token?: string;
+  already_claimed?: boolean;
+  matched?: { fullName: string; email: string; phone: string; note: string };
+  title?: string;
+  error?: string;
+}> {
+  const res = await fetch('/api/submissions/verify-access', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ page_id: pageId, value, field })
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok || !json?.verified) {
+    return {
+      ok: false,
+      title: json?.title || 'Not on Invited List',
+      error: json?.error || 'Sorry, your details were not found on our invited guest list.'
+    };
+  }
+  return {
+    ok: true,
+    verification_token: json.verification_token,
+    already_claimed: Boolean(json.already_claimed),
+    matched: json.matched
+  };
 }
 
 export async function fetchQueueSettings(pageId: string): Promise<QueueSettingsData | null> {
