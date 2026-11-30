@@ -10,7 +10,7 @@ import {
 import {
   signVerificationToken,
   verifyVerificationToken
-} from '../../server/src/allowlistStore.ts';
+} from '../../server/src/allowlistToken.ts';
 import {
   parseDelimitedText,
   buildSheetFromGrid,
