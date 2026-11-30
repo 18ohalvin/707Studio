@@ -2090,13 +2090,13 @@ html[data-theme="dark"] .studio-glass-card {
   -webkit-backdrop-filter: blur(26px) saturate(185%);
   backdrop-filter: blur(26px) saturate(185%);
   background: linear-gradient(180deg,
-      rgba(38, 38, 42, 0.72) 0%,
-      rgba(26, 26, 30, 0.66) 55%,
-      rgba(30, 30, 34, 0.72) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.13);
+      rgba(36, 36, 36, 0.78) 0%,
+      rgba(26, 26, 26, 0.72) 55%,
+      rgba(30, 30, 30, 0.78) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.11);
   box-shadow:
     0 0 0 0.5px rgba(0, 0, 0, 0.45),
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.14),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.12),
     inset 0 -1px 1px rgba(255, 255, 255, 0.04),
     0 16px 40px -10px rgba(0, 0, 0, 0.56);
 }
@@ -2150,11 +2150,16 @@ html[data-theme="dark"] .studio-segmented-tab:hover {
 
 .studio-segmented-tab.is-dark.is-active,
 html[data-theme="dark"] .studio-segmented-tab.is-active {
-  background: #2f2f34;
-  color: #ffffff;
+  background: #ffffff;
+  color: #111111;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.13),
-    0 2px 8px rgba(0, 0, 0, 0.45);
+    inset 0 1px 0 #ffffff,
+    0 2px 10px rgba(0, 0, 0, 0.35);
+}
+
+.studio-segmented-tab.is-dark.is-active:hover,
+html[data-theme="dark"] .studio-segmented-tab.is-active:hover {
+  color: #111111;
 }
 
 /* Unified Pill Search Input (exact AllProjectsModal .hub-search-input token) */
@@ -2184,7 +2189,7 @@ html[data-theme="dark"] .studio-search-pill {
 
 .studio-search-pill.is-dark::placeholder,
 html[data-theme="dark"] .studio-search-pill::placeholder {
-  color: #71717a;
+  color: #737373;
 }
 
 .studio-search-pill.is-dark:focus,
@@ -2588,15 +2593,24 @@ html[data-theme="dark"] .editor-inspector-rail {
 html[data-theme="dark"] .editor-inspector-rail .border-\[\#f0f0f0\],
 html[data-theme="dark"] .editor-inspector-rail .border-\[\#ededed\],
 html[data-theme="dark"] .editor-inspector-rail .border-\[\#e5e5e5\],
+html[data-theme="dark"] .editor-inspector-rail .border-\[\#d9d9d9\],
 html[data-theme="dark"] .editor-inspector-rail .border-neutral-200,
+html[data-theme="dark"] .editor-inspector-rail [class*="border-neutral-200/"],
+html[data-theme="dark"] .editor-inspector-rail .border-black\/5,
 html[data-theme="dark"] .editor-inspector-rail .border-black\/10,
 html[data-theme="dark"] .editor-inspector-rail .border-black\/15,
 html[data-theme="dark"] .editor-inspector-rail .border-black\/8 {
-  border-color: rgba(255, 255, 255, 0.09) !important;
+  border-color: rgba(255, 255, 255, 0.10) !important;
 }
 
-html[data-theme="dark"] .editor-inspector-rail .border-\[\#aaa\] {
+html[data-theme="dark"] .editor-inspector-rail .border-\[\#aaa\],
+html[data-theme="dark"] .editor-inspector-rail .border-\[\#ccc\] {
   border-color: rgba(255, 255, 255, 0.16) !important;
+}
+
+html[data-theme="dark"] .editor-inspector-rail .focus-within\:border-black:focus-within,
+html[data-theme="dark"] .editor-inspector-rail .focus\:border-black:focus {
+  border-color: rgba(255, 255, 255, 0.50) !important;
 }
 
 html[data-theme="dark"] .editor-inspector-rail .text-black,
@@ -2607,12 +2621,12 @@ html[data-theme="dark"] .editor-inspector-rail .text-neutral-800 {
 
 html[data-theme="dark"] .editor-inspector-rail .text-neutral-700,
 html[data-theme="dark"] .editor-inspector-rail .text-neutral-600 {
-  color: #d4d4d8 !important;
+  color: #d4d4d4 !important;
 }
 
 html[data-theme="dark"] .editor-inspector-rail .text-neutral-500,
 html[data-theme="dark"] .editor-inspector-rail .text-neutral-400 {
-  color: #9ca3af !important;
+  color: #a3a3a3 !important;
 }
 
 /* Sticky segmented tab strip & inner tracks in Dark Mode */
@@ -2627,9 +2641,12 @@ html[data-theme="dark"] .editor-inspector-rail .bg-\[\#ededed\],
 html[data-theme="dark"] .editor-inspector-rail .bg-\[\#f5f5f5\],
 html[data-theme="dark"] .editor-inspector-rail .bg-\[\#fafafa\],
 html[data-theme="dark"] .editor-inspector-rail .bg-neutral-50,
+html[data-theme="dark"] .editor-inspector-rail [class*="bg-neutral-50/"],
 html[data-theme="dark"] .editor-inspector-rail .bg-neutral-100,
+html[data-theme="dark"] .editor-inspector-rail [class*="bg-neutral-100/"],
+html[data-theme="dark"] .editor-inspector-rail [class*="bg-neutral-200/"],
 html[data-theme="dark"] .editor-inspector-rail .bg-black\/5 {
-  background-color: rgba(255, 255, 255, 0.065) !important;
+  background-color: rgba(255, 255, 255, 0.055) !important;
 }
 
 /* Form inputs, textareas, selects & white inner boxes in Dark Mode */

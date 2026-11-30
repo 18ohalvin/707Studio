@@ -20,6 +20,14 @@ export const CAMPAIGN_GOAL_PRESETS: CampaignGoalPreset[] = [
     hasStarterFlow: true
   },
   {
+    id: 'invite_only',
+    label: 'VIP / Invite-Only',
+    shortLabel: 'Invite-Only',
+    tagline: 'Verify WhatsApp, email, or name against your uploaded Invited List before unlocking the form.',
+    stepsPreview: ['Cover', 'Verify Gate', 'RSVP Form', 'E-Pass'],
+    hasStarterFlow: true
+  },
+  {
     id: 'queue',
     label: 'Live Queue / Store Drop',
     shortLabel: 'Live Queue',
@@ -72,6 +80,7 @@ export function getCampaignGoalPreset(goal?: CampaignGoal): CampaignGoalPreset {
 export function inferCampaignGoal(pages: ReadonlyArray<ActivationPage>): CampaignGoal {
   const funnelPages = (pages || []).filter(p => p && p.kind !== 'ticket' && p.kind !== 'email');
   let hasEPass = false;
+  let hasVerification = false;
   let hasQueuePass = false;
   let hasRaffleForm = false;
   let hasFormOrInput = false;
@@ -80,6 +89,7 @@ export function inferCampaignGoal(pages: ReadonlyArray<ActivationPage>): Campaig
   for (const page of funnelPages) {
     for (const w of page.widget_tree || []) {
       if (!w || w.isHidden) continue;
+      if (w.type === 'AccessVerification') hasVerification = true;
       if (w.type === 'GuestEPass') hasEPass = true;
       if (w.type === 'LiveQueuePass') hasQueuePass = true;
       if (w.type === 'RaffleForm') hasRaffleForm = true;
@@ -100,6 +110,7 @@ export function inferCampaignGoal(pages: ReadonlyArray<ActivationPage>): Campaig
     }
   }
 
+  if (hasVerification) return 'invite_only';
   if (hasEPass) return 'ticketing';
   if (hasQueuePass) return 'queue';
   if (hasRaffleForm) return 'raffle';
@@ -238,6 +249,99 @@ export function buildGoalStarterPages(
       url: actionType === 'link' ? 'https://' : ''
     }
   });
+
+  if (goal === 'invite_only') {
+    const p1Id = `page_${baseTs}_1`;
+    const p2Id = `page_${baseTs}_2`;
+    const p3Id = `page_${baseTs}_3`;
+    const p4Id = `page_${baseTs}_4`;
+    const ticketId = `page_ticket_${baseTs}_5`;
+
+    return [
+      makeStarterPage(p1Id, 'VIP Cover', slug, brandSlug, title, [
+        heroCover('1', 'Exclusive invitation-only experience. Verify your details to unlock registration.'),
+        stickyCta('1', 'VERIFY INVITATION', p2Id)
+      ], { eventConfig, campaignGoal: 'invite_only', isRoot: true }),
+      makeStarterPage(p2Id, 'Guest Verification', 'verify', brandSlug, title, [
+        {
+          id: `accessverification_${baseTs}_2`,
+          type: 'AccessVerification',
+          props: {
+            title: 'VIP ACCESS VERIFICATION',
+            subtitle: 'Enter your registered WhatsApp number to verify your invitation and continue.',
+            titleTypographyStyle: 'heading-3',
+            typographyStyle: 'heading-3',
+            verifyField: 'phone',
+            countryCode: '+62',
+            placeholder: '812 1234 5678',
+            showWhyWeNeedThis: true,
+            whyWeNeedThisLabel: '',
+            whyWeNeedThisBody: '',
+            buttonLabel: 'VERIFY & CONTINUE',
+            buttonVariant: 'black',
+            variant: 'black',
+            positionMode: 'sticky-bottom',
+            targetPageId: p3Id
+          }
+        }
+      ]),
+      makeStarterPage(p3Id, 'Confirm RSVP', 'register', brandSlug, title, [
+        {
+          id: `registrationform_${baseTs}_3`,
+          type: 'RegistrationForm',
+          props: {
+            title: 'CONFIRM YOUR DETAILS',
+            subtitle: 'Review your information below to receive your official QR E-Pass.',
+            titleTypographyStyle: 'heading-3',
+            typographyStyle: 'heading-3',
+            fields: [
+              { id: `fld_name_${baseTs}`, name: 'Full Name', placeholder: 'Full Name*', type: 'text', required: true, value: '' },
+              { id: `fld_email_${baseTs}`, name: 'Email Address', placeholder: 'Email Address*', type: 'email', required: true, value: '' },
+              { id: `fld_wa_${baseTs}`, name: 'WhatsApp Number', placeholder: 'WhatsApp Number*', type: 'tel', countryCode: '+62', required: true, value: '' }
+            ]
+          }
+        },
+        stickyCta('3', 'CLAIM VIP PASS', p4Id)
+      ]),
+      makeStarterPage(p4Id, 'Your VIP Pass', 'pass', brandSlug, title, [
+        {
+          id: `guestepass_${baseTs}_4`,
+          type: 'GuestEPass',
+          props: {
+            passMode: 'ticket',
+            showBrandLogo: true,
+            logoColorMode: 'black',
+            showQrCode: true,
+            heading: 'WELCOME.\nYOUR VIP PASS\nIS READY.',
+            venue: 'VENUE TBA',
+            guestType: 'VIP',
+            showFooterNotice: true,
+            footerNoticeTitle: "DIDN'T RECEIVE THE EMAIL?",
+            footerNoticeText: 'Check your spam folder or contact support',
+            footerNoticeLinkWords: 'contact support',
+            footerNoticeLinkUrl: '',
+            isCtaEnabled: false,
+            buttonText: 'DOWNLOAD E-PASS',
+            ctaLabel: 'DOWNLOAD E-PASS',
+            buttonVariant: 'black'
+          }
+        }
+      ]),
+      makeStarterPage(
+        ticketId,
+        'Ticket (PDF)',
+        'ticket',
+        brandSlug,
+        title,
+        defaultTicketWidgets().map((w, i) => ({
+          id: `${w.type.toLowerCase()}_${baseTs}_t${i}`,
+          type: w.type,
+          props: w.props
+        })),
+        { kind: 'ticket' }
+      )
+    ];
+  }
 
   if (goal === 'ticketing') {
     const p1Id = `page_${baseTs}_1`;
@@ -384,11 +488,13 @@ export function buildGoalStarterPages(
             subtitle: 'One entry per verified guest.',
             heading: 'ENTER RAFFLE',
             subheading: 'One entry per verified guest.',
+            titleTypographyStyle: 'heading-3',
+            typographyStyle: 'heading-3',
+            showSizePicker: true,
+            sizeLabel: 'Select Size',
             sizeSystem: 'US Mens',
+            sizeRequired: true,
             sizes: ['7', '7.5', '8', '8.5', '9', '9.5', '10', '10.5', '11', '12'],
-            requireInstagram: true,
-            requirePhone: true,
-            ctaLabel: 'SUBMIT ENTRY',
             fields: [
               { id: `fld_name_${baseTs}`, name: 'Full Name', placeholder: 'Full Name*', type: 'text', required: true, value: '' },
               { id: `fld_email_${baseTs}`, name: 'Email Address', placeholder: 'Email Address*', type: 'email', required: true, value: '' },

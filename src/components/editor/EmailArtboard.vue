@@ -65,13 +65,13 @@
         </div>
         <div class="flex flex-col gap-1 max-w-[240px]">
           <p class="text-[15px] font-semibold tracking-[-0.015em]">
-            All Guest Emails Off
+            {{ pick('All Guest Emails Off', 'Semua Email Tamu Nonaktif') }}
           </p>
           <p
             class="text-[12px] leading-[17px]"
             :class="isEditorDark ? 'text-white/50' : 'text-black/50'"
           >
-            Turn on any notification stage to preview and send guest emails.
+            {{ pick('Turn on any email to preview and send updates to guests.', 'Aktifkan salah satu email untuk melihat pratinjau dan mengirim info ke tamu.') }}
           </p>
         </div>
         <button
@@ -83,7 +83,7 @@
             ? 'bg-white text-[#111111] hover:bg-white/90'
             : 'bg-[#111111] text-white hover:bg-black/85'"
         >
-          Turn On {{ currentVariantMeta.shortLabel }}
+          {{ pick('Turn On {label}', 'Aktifkan {label}', { label: currentVariantMeta.shortLabel }) }}
         </button>
       </div>
 
@@ -337,11 +337,14 @@ import { FIGMA_ASSETS } from '../../constants/figmaAssets.ts';
 import { sizedUrl } from '../../services/responsiveImage.ts';
 import type { ActivationPage, EmailTemplateVariantKey } from '../../types/editor.ts';
 import {
-  getContextualEmailVariants,
+  getAllStudioEmailVariants,
   resolveEmailDesign,
   getEmailVariantTemplate,
   renderEmailPreviewText
 } from '../../utils/emailDesign.ts';
+import { useI18n } from '../../i18n/index.ts';
+
+const { pick } = useI18n();
 
 const props = withDefaults(defineProps<{
   page: ActivationPage;
@@ -362,19 +365,19 @@ const brandStore = useBrandStore();
 const themeStore = useThemeStore();
 const isEditorDark = computed(() => themeStore.isDark);
 
-const contextualVariants = computed(() =>
-  getContextualEmailVariants(editorStore.pages, editorStore.campaignGoal)
+const studioVariants = computed(() =>
+  getAllStudioEmailVariants(editorStore.pages, editorStore.campaignGoal)
 );
 
 const emailDesign = computed(() => resolveEmailDesign(props.page));
 const activeVariant = computed<EmailTemplateVariantKey>(() => {
   const raw = emailDesign.value.activeVariant || 'pass';
-  return contextualVariants.value.some(v => v.key === raw)
+  return studioVariants.value.some(v => v.key === raw)
     ? raw
-    : contextualVariants.value[0].key;
+    : studioVariants.value[0].key;
 });
 const currentVariantMeta = computed(
-  () => contextualVariants.value.find(v => v.key === activeVariant.value) || contextualVariants.value[0]
+  () => studioVariants.value.find(v => v.key === activeVariant.value) || studioVariants.value[0]
 );
 
 function isVariantEnabled(variant: EmailTemplateVariantKey): boolean {
@@ -382,20 +385,16 @@ function isVariantEnabled(variant: EmailTemplateVariantKey): boolean {
 }
 
 const enabledVariants = computed(() =>
-  contextualVariants.value.filter(v => isVariantEnabled(v.key))
+  studioVariants.value.filter(v => isVariantEnabled(v.key))
 );
 
 const isAnyVariantEnabled = computed(() => enabledVariants.value.length > 0);
 
-// Keep previewing an active ("On") stage even if the user clicks a paused stage in the sidebar
-const previewVariant = computed<EmailTemplateVariantKey>(() => {
-  if (isVariantEnabled(activeVariant.value)) return activeVariant.value;
-  if (enabledVariants.value.length > 0) return enabledVariants.value[0].key;
-  return activeVariant.value;
-});
+// Always preview the explicitly selected email template so editors can visually design any stage immediately
+const previewVariant = computed<EmailTemplateVariantKey>(() => activeVariant.value);
 
 const previewVariantMeta = computed(
-  () => contextualVariants.value.find(v => v.key === previewVariant.value) || contextualVariants.value[0]
+  () => studioVariants.value.find(v => v.key === previewVariant.value) || studioVariants.value[0]
 );
 
 const activeTemplate = computed(() =>

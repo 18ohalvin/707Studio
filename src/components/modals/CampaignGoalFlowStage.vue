@@ -9,7 +9,7 @@
         tabindex="0"
         role="dialog"
         aria-modal="true"
-        aria-label="Choose campaign flow"
+        :aria-label="pick('What are you building?', 'Mau bikin apa hari ini?')"
         @wheel.prevent="handleWheel"
         @pointerdown="handlePointerDown"
         @pointermove="handlePointerMove"
@@ -24,8 +24,8 @@
           @click.stop="requestCancel"
           class="goal-header-pill apple-press fixed top-[20px] right-[24px] z-30 size-[34px] rounded-full inline-flex items-center justify-center cursor-pointer"
           :class="isDark ? 'is-dark' : 'is-light'"
-          title="Cancel new project (Esc)"
-          aria-label="Cancel new project"
+          :title="pick('Cancel new campaign (Esc)', 'Batal buat campaign (Esc)')"
+          :aria-label="pick('Cancel new campaign', 'Batal buat campaign')"
         >
           <X class="w-4 h-4 stroke-[1.9]" />
         </button>
@@ -39,13 +39,15 @@
                 class="font-sans text-[28px] md:text-[34px] font-normal text-center tracking-[-0.028em] leading-[1.18] max-w-[760px] [text-wrap:balance] transition-colors duration-300"
                 :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'"
               >
-                Click focused card or press Enter to start
+                {{ pick('What are you building?', 'Mau bikin apa hari ini?') }}
               </h1>
               <p
                 class="font-sans text-[13.5px] md:text-[14.5px] font-normal text-center tracking-[-0.01em] leading-[20px] max-w-[540px] transition-colors duration-300"
                 :class="isDark ? 'text-[#a3a3a3]' : 'text-[#525252]'"
               >
-                Scroll or use ← → to browse flows for {{ projectTitle || 'your campaign' }}
+                {{ projectTitle
+                  ? pick('Scroll or use ← → to pick a template for {title}, then click or press Enter.', 'Geser atau pakai ← → buat pilih template untuk {title}, lalu klik atau tekan Enter.', { title: projectTitle })
+                  : pick('Scroll or use ← → to browse starter templates, then click or press Enter.', 'Geser atau pakai ← → buat lihat pilihan template, lalu klik atau tekan Enter.') }}
               </p>
             </section>
 
@@ -69,7 +71,7 @@
                   isFocusedSlot(slotIdx) ? 'is-focused' : 'is-side'
                 ]"
                 :style="cardInnerStyle(slotIdx)"
-                :aria-label="`${preset.label} — ${preset.tagline}`"
+                :aria-label="`${getLocalizedGoalCopy(preset.id).title} — ${getLocalizedGoalCopy(preset.id).tagline}`"
               >
                 <!-- Crisp Optical Liquid Glass Card Layers -->
                 <span class="card-specular-rim" aria-hidden="true" />
@@ -157,7 +159,7 @@
                         <svg class="pill-check-svg" viewBox="0 0 16 16" fill="none">
                           <path class="pill-check-path" d="M3.5 8.3L6.6 11.4L12.8 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
                         </svg>
-                        <span>E-PASS ISSUED</span>
+                        <span>{{ pick('QR PASS READY', 'TIKET QR SIAP') }}</span>
                       </div>
                     </div>
                   </div>
@@ -171,7 +173,7 @@
                         <span class="qq-sheen" />
                         <div class="qq-top-row">
                           <span class="qq-dot" />
-                          <span class="qq-tag">LIVE QUEUE</span>
+                          <span class="qq-tag">{{ pick('NOW SERVING', 'DILAYANI') }}</span>
                         </div>
                         <span class="qq-num">#01</span>
                         <span class="qq-track"><span class="qq-fill" /></span>
@@ -180,7 +182,7 @@
                         <span class="qq-sheen" />
                         <div class="qq-top-row">
                           <span class="qq-dot" />
-                          <span class="qq-tag">NEXT TURN</span>
+                          <span class="qq-tag">{{ pick('UP NEXT', 'BERIKUTNYA') }}</span>
                         </div>
                         <span class="qq-num">#02</span>
                         <span class="qq-track"><span class="qq-fill" /></span>
@@ -189,7 +191,7 @@
                         <span class="qq-sheen" />
                         <div class="qq-top-row">
                           <span class="qq-dot" />
-                          <span class="qq-tag">IN LINE</span>
+                          <span class="qq-tag">{{ pick('IN LINE', 'MENGANTRE') }}</span>
                         </div>
                         <span class="qq-num">#03</span>
                         <span class="qq-track"><span class="qq-fill" /></span>
@@ -232,7 +234,7 @@
                         <svg class="pill-check-svg" viewBox="0 0 16 16" fill="none">
                           <path class="pill-check-path" d="M3.5 8.3L6.6 11.4L12.8 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
                         </svg>
-                        <span>ENTRY RECORDED</span>
+                        <span>{{ pick('ENTRY SAVED', 'ENTRI TERCATAT') }}</span>
                       </div>
                     </div>
                   </div>
@@ -256,7 +258,7 @@
                         <span class="fm-tick" />
                       </div>
                       <div class="fm-submit" :class="isDark ? 'is-dark' : 'is-light'">
-                        <span class="fm-submit-label">SUBMIT</span>
+                        <span class="fm-submit-label">{{ pick('SUBMIT', 'KIRIM') }}</span>
                       </div>
                     </div>
                   </div>
@@ -276,7 +278,7 @@
                         <span class="an-line w-1/2 is-dim" />
                       </div>
                       <div class="an-cta" :class="isDark ? 'is-dark' : 'is-light'">
-                        <span>EXPLORE</span>
+                        <span>{{ pick('EXPLORE', 'LIHAT') }}</span>
                         <span class="an-arrow">↗</span>
                       </div>
                     </div>
@@ -323,8 +325,8 @@
 
                   <!-- Center-Aligned Editorial Title Block (Exact StudioCardCarousel Hierarchy) -->
                   <div class="card-center-meta" :class="isDark ? 'is-dark' : 'is-light'">
-                    <span class="card-in-title">{{ preset.id === 'auto' ? 'Blank Canvas' : preset.shortLabel }}</span>
-                    <span class="card-in-sub">{{ preset.tagline }}</span>
+                    <span class="card-in-title">{{ getLocalizedGoalCopy(preset.id).title }}</span>
+                    <span class="card-in-sub">{{ getLocalizedGoalCopy(preset.id).tagline }}</span>
                   </div>
                 </div>
               </button>
@@ -336,7 +338,7 @@
               class="relative z-20 flex items-center flex-wrap justify-center gap-2 px-4 min-h-[30px] shrink-0"
               @pointerdown.stop
             >
-              <template v-for="(step, idx) in activePreset.stepsPreview" :key="`${activePreset.id}-${step}`">
+              <template v-for="(step, idx) in activeStepsPreview" :key="`${activePreset.id}-${idx}`">
                 <span
                   class="flow-step-pill inline-flex items-center gap-1.5 px-3 h-[28px] rounded-full text-[12px] font-medium tracking-[-0.01em]"
                   :class="isDark ? 'is-dark' : 'is-light'"
@@ -345,7 +347,7 @@
                   <span>{{ step }}</span>
                 </span>
                 <ArrowRight
-                  v-if="idx < activePreset.stepsPreview.length - 1"
+                  v-if="idx < activeStepsPreview.length - 1"
                   class="w-3.5 h-3.5 shrink-0"
                   :class="isDark ? 'text-white/35' : 'text-black/32'"
                 />
@@ -364,6 +366,7 @@ import { ArrowRight, X } from 'lucide-vue-next';
 import { glassConfirm } from '../../services/glassDialog.ts';
 import type { CampaignGoal } from '../../types/editor.ts';
 import { CAMPAIGN_GOAL_PRESETS, type CampaignGoalPreset } from '../../utils/campaignGoals.ts';
+import { useI18n } from '../../i18n/index.ts';
 
 const props = withDefaults(defineProps<{
   isOpen: boolean;
@@ -380,7 +383,98 @@ const emit = defineEmits<{
   (e: 'select', payload: { goal: CampaignGoal; useRecommendedFlow: boolean }): void;
 }>();
 
+const { pick } = useI18n();
 const isDark = computed(() => props.dark);
+
+function getLocalizedGoalCopy(goal: CampaignGoal): { title: string; tagline: string; steps: string[] } {
+  switch (goal) {
+    case 'ticketing':
+      return {
+        title: pick('Event Sign-Up & QR Pass', 'Pendaftaran Event & Tiket QR'),
+        tagline: pick(
+          'Collect RSVPs and send a QR pass plus PDF ticket automatically.',
+          'Tamu daftar langsung dapat tiket QR dan PDF siap scan di pintu.'
+        ),
+        steps: [
+          pick('Cover', 'Sampul'),
+          pick('Sign-Up Form', 'Form Daftar'),
+          pick('QR Pass', 'Tiket QR'),
+          pick('PDF Ticket', 'Tiket PDF')
+        ]
+      };
+    case 'invite_only':
+      return {
+        title: pick('VIP & Invite-Only', 'Khusus Tamu Undangan'),
+        tagline: pick(
+          'Check guests against your invite list before opening the sign-up form.',
+          'Verifikasi daftar undangan dulu sebelum tamu bisa isi form.'
+        ),
+        steps: [
+          pick('Cover', 'Sampul'),
+          pick('Verify Invite', 'Cek Undangan'),
+          pick('Sign-Up', 'Form Daftar'),
+          pick('QR Pass', 'Tiket QR')
+        ]
+      };
+    case 'queue':
+      return {
+        title: pick('Live Store Queue', 'Antrean Langsung di Toko'),
+        tagline: pick(
+          'Let guests check in and get a live numbered queue pass on their phone.',
+          'Tamu daftar langsung dapat nomor antrean real-time di HP.'
+        ),
+        steps: [
+          pick('Cover', 'Sampul'),
+          pick('Check-In', 'Daftar Antrean'),
+          pick('Queue Number', 'Nomor Antrean')
+        ]
+      };
+    case 'raffle':
+      return {
+        title: pick('Product Raffle', 'Raffle Produk'),
+        tagline: pick(
+          'Collect size and entry details with instant confirmation.',
+          'Kumpulkan pilihan ukuran dan data peserta dengan konfirmasi instan.'
+        ),
+        steps: [
+          pick('Cover', 'Sampul'),
+          pick('Raffle Entry', 'Form Raffle'),
+          pick('Confirmed', 'Terkonfirmasi')
+        ]
+      };
+    case 'form':
+      return {
+        title: pick('Form & Survey', 'Form & Survei'),
+        tagline: pick(
+          'Gather guest details, feedback, or uploads with a thank-you page.',
+          'Kumpulkan data tamu, survei, atau file lengkap dengan halaman terima kasih.'
+        ),
+        steps: [
+          pick('Intro', 'Pembuka'),
+          pick('Form', 'Formulir'),
+          pick('Thank You', 'Terima Kasih')
+        ]
+      };
+    case 'announcement':
+      return {
+        title: pick('Event Page & Link', 'Halaman Info & Link'),
+        tagline: pick(
+          'A clean single-page poster with a countdown or link button.',
+          'Satu halaman poster simpel dengan hitung mundur atau tombol link.'
+        ),
+        steps: [pick('Poster & Button', 'Poster & Tombol')]
+      };
+    default:
+      return {
+        title: pick('Blank Canvas', 'Mulai dari Kosong'),
+        tagline: pick(
+          'Start from scratch and arrange your own pages freely.',
+          'Susun sendiri halaman dan blok sesuka hati dari awal.'
+        ),
+        steps: [pick('Blank Page', 'Halaman Kosong')]
+      };
+  }
+}
 
 const blankSatellites = [
   { key: 'bc-form', icon: 'form' },
@@ -423,6 +517,7 @@ function isFocusedSlot(slotIdx: number): boolean {
 
 const focusedSlotIdx = computed(() => Math.round(displayPos.value));
 const activePreset = computed(() => orderedPresets[modIndex(displayPos.value)]);
+const activeStepsPreview = computed(() => getLocalizedGoalCopy(activePreset.value.id).steps);
 const isConfirmingCancel = ref(false);
 
 async function requestCancel() {
@@ -430,10 +525,13 @@ async function requestCancel() {
   isConfirmingCancel.value = true;
   try {
     const confirmed = await glassConfirm({
-      title: 'Discard new project?',
-      message: 'Your project details haven’t been saved yet. Closing now will discard your unsaved progress.',
-      confirmLabel: 'Discard',
-      cancelLabel: 'Keep Choosing',
+      title: pick('Leave without saving?', 'Keluar tanpa simpan?'),
+      message: pick(
+        'Your new campaign details haven’t been saved yet. Closing now will discard them.',
+        'Detail campaign baru ini belum disimpan. Kalau ditutup sekarang, isiannya bakal hilang.'
+      ),
+      confirmLabel: pick('Discard', 'Buang'),
+      cancelLabel: pick('Keep Choosing', 'Lanjut Pilih'),
       danger: true
     });
     if (confirmed) {

@@ -20,7 +20,7 @@
       class="flex items-center justify-center relative rounded-full shrink-0 size-[40px] apple-dock-item"
     >
       <span class="dock-tooltip" :class="isDark ? 'is-dark' : ''">
-        {{ editorStore.canUndo ? 'Undo (⌘Z)' : 'Nothing to undo' }}
+        {{ editorStore.canUndo ? pick('Undo (⌘Z)', 'Urungkan (⌘Z)') : pick('Nothing to undo', 'Tidak ada yang bisa diurungkan') }}
       </span>
       <button
         type="button"
@@ -48,7 +48,7 @@
       class="flex items-center justify-center relative rounded-full shrink-0 size-[40px] apple-dock-item"
     >
       <span class="dock-tooltip" :class="isDark ? 'is-dark' : ''">
-        {{ editorStore.canRedo ? 'Redo (⌘⇧Z)' : 'Nothing to redo' }}
+        {{ editorStore.canRedo ? pick('Redo (⌘⇧Z)', 'Ulangi (⌘⇧Z)') : pick('Nothing to redo', 'Tidak ada yang bisa diulangi') }}
       </span>
       <button
         type="button"
@@ -76,7 +76,7 @@
       class="relative flex h-[40px] items-center justify-center rounded-full shrink-0 apple-dock-item"
     >
       <span v-if="!isZoomMenuOpen" class="dock-tooltip" :class="isDark ? 'is-dark' : ''">
-        Zoom &amp; Fit
+        {{ pick('Zoom & Fit', 'Zoom & Pas Layar') }}
       </span>
       <button
         type="button"
@@ -91,7 +91,7 @@
           :class="isZoomMenuOpen ? 'scale-105' : 'group-hover:scale-110'"
         />
         <span class="font-sans text-[12px] font-medium whitespace-nowrap tabular-nums tracking-[-0.01em]">
-          <span v-if="editorStore.isFitMode" class="font-normal text-[10.5px] opacity-65">Fit · </span>{{ Math.round(editorStore.zoomLevel) }}%
+          <span v-if="editorStore.isFitMode" class="font-normal text-[10.5px] opacity-65">{{ pick('Fit', 'Pas') }} · </span>{{ Math.round(editorStore.zoomLevel) }}%
         </span>
         <ChevronUp
           class="w-[11px] h-[11px] stroke-[2] shrink-0 opacity-55 transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]"
@@ -122,7 +122,7 @@
                   ? (isDark ? 'font-medium text-white bg-white/[0.11]' : 'font-medium text-[#111111] bg-black/[0.06]')
                   : (isDark ? 'text-[#d4d4d8] hover:bg-white/[0.07]' : 'text-[#404040] hover:bg-black/[0.045]')"
               >
-                <span>Fit to Screen</span>
+                <span>{{ pick('Fit to Screen', 'Pas ke Layar') }}</span>
                 <span class="inline-flex items-center gap-1.5">
                   <span class="text-[10.5px] font-mono opacity-55 tabular-nums">{{ Math.round(editorStore.fitZoomLevel) }}%</span>
                   <Check v-if="editorStore.isFitMode" class="size-3.5 text-[#0D72CB] stroke-[2.2]" />
@@ -198,14 +198,14 @@
     <!-- 4. Preview Mode Button -->
     <div class="flex items-center justify-center relative rounded-full shrink-0 size-[40px] apple-dock-item">
       <span class="dock-tooltip" :class="isDark ? 'is-dark' : ''">
-        Preview campaign
+        {{ pick('Preview as guest', 'Pratinjau tamu') }}
       </span>
       <button
         type="button"
         @click="togglePreview"
         :class="dockBtnClass(editorStore.isPreviewMode)"
         class="group flex items-center justify-center overflow-clip p-[8px] relative rounded-full shrink-0 size-[40px] apple-press cursor-pointer transition-all duration-200"
-        aria-label="Preview campaign as a guest"
+        :aria-label="pick('Preview as guest', 'Pratinjau tamu')"
         :aria-pressed="editorStore.isPreviewMode"
       >
         <Eye class="w-[17px] h-[17px] stroke-[1.65] transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-110" />
@@ -219,14 +219,14 @@
       class="relative flex items-center justify-center rounded-full shrink-0 size-[40px] apple-dock-item"
     >
       <span v-if="!showHistory" class="dock-tooltip" :class="isDark ? 'is-dark' : ''">
-        {{ hasUnpublishedChanges ? 'Build history · unpublished edits' : 'Build history' }}
+        {{ hasUnpublishedChanges ? pick('History · edits not live yet', 'Riwayat · ada perubahan baru') : pick('Version history', 'Riwayat versi') }}
       </span>
       <button
         type="button"
         @click="toggleHistory"
         :class="dockBtnClass(showHistory)"
         class="group flex items-center justify-center overflow-clip p-[8px] relative rounded-full shrink-0 size-[40px] apple-press cursor-pointer transition-all duration-200"
-        aria-label="Project build history"
+        :aria-label="pick('Version history', 'Riwayat versi')"
         :aria-expanded="showHistory"
       >
         <History
@@ -266,14 +266,14 @@
     <!-- 6. Keyboard Shortcuts Cheatsheet Button -->
     <div class="hidden lg:flex items-center justify-center relative rounded-full shrink-0 size-[40px] apple-dock-item">
       <span v-if="!props.isShortcutsOpen" class="dock-tooltip" :class="isDark ? 'is-dark' : ''">
-        Shortcuts (⌘/)
+        {{ pick('Shortcuts (⌘/)', 'Pintasan (⌘/)') }}
       </span>
       <button
         type="button"
         @click="openShortcuts"
         :class="dockBtnClass(props.isShortcutsOpen)"
         class="group flex items-center justify-center overflow-clip p-[8px] relative rounded-full shrink-0 size-[40px] apple-press cursor-pointer transition-all duration-200"
-        aria-label="Keyboard Shortcuts"
+        :aria-label="pick('Keyboard shortcuts', 'Pintasan keyboard')"
         :aria-pressed="props.isShortcutsOpen"
       >
         <Command
@@ -286,14 +286,14 @@
     <!-- 7. Project Settings Gear Button -->
     <div class="flex items-center justify-center relative rounded-full shrink-0 size-[40px] apple-dock-item">
       <span v-if="!props.isSettingsOpen" class="dock-tooltip is-align-right" :class="isDark ? 'is-dark' : ''">
-        Project Settings
+        {{ pick('Campaign Settings', 'Pengaturan Campaign') }}
       </span>
       <button
         type="button"
         @click="openSettings"
         :class="dockBtnClass(props.isSettingsOpen)"
         class="group flex items-center justify-center overflow-clip p-[8px] relative rounded-full shrink-0 size-[40px] apple-press cursor-pointer transition-all duration-200"
-        aria-label="Project Settings"
+        :aria-label="pick('Campaign Settings', 'Pengaturan Campaign')"
         :aria-pressed="props.isSettingsOpen"
       >
         <Settings
@@ -322,6 +322,9 @@ import { useEditorStore } from '../../stores/editorStore.ts';
 import { useThemeStore } from '../../stores/themeStore.ts';
 import { useAnchoredPopover } from '../common/anchoredPopover.ts';
 import ProjectHistoryPanel from './ProjectHistoryPanel.vue';
+import { useI18n } from '../../i18n/index.ts';
+
+const { pick } = useI18n();
 
 const props = withDefaults(defineProps<{
   isSettingsOpen?: boolean;
@@ -366,6 +369,7 @@ const isRightSidebarOpen = computed(() => {
     editorStore.isChoiceSidebarOpen ||
     editorStore.isFormSidebarOpen ||
     editorStore.isDocumentSidebarOpen ||
+    editorStore.isVerificationSidebarOpen ||
     editorStore.isModalSidebarOpen ||
     editorStore.isEPassSidebarOpen ||
     editorStore.isTicketSidebarOpen;

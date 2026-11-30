@@ -239,7 +239,7 @@ describe('Studio 2.0 Live Collaboration & Invite-Only Access Control', () => {
 
     // Default state: icon-only Invite capsule, no presence badge visible
     expect(wrapper.find('.header-share-capsule').classes()).not.toContain('has-presence');
-    expect(wrapper.find('.header-dock-tooltip').text()).toBe('Invite');
+    expect(wrapper.find('.header-dock-tooltip').text()).toBe('Share');
 
     // A teammate joins live via WebSocket
     presenceStore.peers = [

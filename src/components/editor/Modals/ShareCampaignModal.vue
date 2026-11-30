@@ -7,7 +7,7 @@
         @click.self="emit('close')"
         role="dialog"
         aria-modal="true"
-        aria-label="Share campaign"
+        :aria-label="pick('Share Campaign', 'Bagikan Campaign')"
       >
         <div
           class="studio-glass-modal w-full max-w-[468px] flex flex-col overflow-hidden animate-apple-pop"
@@ -25,7 +25,7 @@
                   class="text-[15.5px] font-medium tracking-[-0.015em]"
                   :class="isDark ? 'text-white' : 'text-[#111111]'"
                 >
-                  Share campaign
+                  {{ pick('Share Campaign', 'Bagikan Campaign') }}
                 </h3>
                 <span
                   class="inline-flex items-center h-[21px] px-2.5 rounded-full text-[10.5px] font-medium border-[0.5px]"
@@ -57,7 +57,7 @@
               @click="emit('close')"
               class="editor-drawer-close shrink-0"
               :class="isDark ? 'is-dark' : ''"
-              title="Close"
+              :title="pick('Close', 'Tutup')"
             >
               <X class="w-3.5 h-3.5" />
             </button>
@@ -74,7 +74,7 @@
                   ref="searchInputRef"
                   v-model="inviteQuery"
                   type="text"
-                  :placeholder="`Invite ${brandDisplayName} teammate…`"
+                  :placeholder="pick('Invite a {brand} teammate…', 'Undang tim {brand}…', { brand: brandDisplayName })"
                   autocomplete="off"
                   @focus="showSuggestions = true"
                   @keydown.enter.prevent="inviteTopMatch"
@@ -117,7 +117,7 @@
                         ? 'bg-white/[0.07] border-white/[0.10] text-white/65'
                         : 'bg-black/[0.04] border-black/[0.08] text-black/55'"
                     >
-                      Multi-brand
+                      {{ pick('Multi-brand', 'Lintas brand') }}
                     </span>
                   </button>
                 </div>
@@ -136,7 +136,7 @@
                     ? (isDark ? 'bg-white text-[#111111] shadow-[0_1px_3px_rgba(0,0,0,0.35)]' : 'bg-[#111111] text-white shadow-[0_1px_3px_rgba(0,0,0,0.18)]')
                     : (isDark ? 'text-white/55 hover:text-white' : 'text-black/55 hover:text-black')"
                 >
-                  Editor
+                  {{ pick('Can Edit', 'Bisa Edit') }}
                 </button>
                 <button
                   type="button"
@@ -146,7 +146,7 @@
                     ? (isDark ? 'bg-white text-[#111111] shadow-[0_1px_3px_rgba(0,0,0,0.35)]' : 'bg-[#111111] text-white shadow-[0_1px_3px_rgba(0,0,0,0.18)]')
                     : (isDark ? 'text-white/55 hover:text-white' : 'text-black/55 hover:text-black')"
                 >
-                  Viewer
+                  {{ pick('Can View', 'Hanya Lihat') }}
                 </button>
               </div>
             </div>
@@ -164,14 +164,18 @@
               class="text-[11px] px-1 leading-relaxed"
               :class="isDark ? 'text-white/[0.45]' : 'text-black/[0.48]'"
             >
-              Only active accounts assigned to <strong class="font-medium" :class="isDark ? 'text-white/75' : 'text-black/75'">{{ brandDisplayName }}</strong> can be invited. Ask a Superadmin to grant multi-brand access for cross-brand collaborators.
+              {{ pick('Only active team accounts under', 'Hanya akun tim aktif di bawah') }}
+              <strong class="font-medium" :class="isDark ? 'text-white/75' : 'text-black/75'">{{ brandDisplayName }}</strong>
+              {{ pick('can be invited. Ask a Superadmin if someone needs access across multiple brands.', 'yang bisa diundang. Minta Superadmin untuk membuka akses lintas brand jika dibutuhkan.') }}
             </p>
             <p
               v-else
               class="text-[11px] px-1"
               :class="isDark ? 'text-white/[0.45]' : 'text-black/[0.48]'"
             >
-              {{ inviteRole === 'editor' ? 'Editor: Live canvas editing + Campaign Hub & Guest Database' : 'Viewer: Live read-only canvas + Campaign Hub & Guest Database inspection' }}
+              {{ inviteRole === 'editor'
+                ? pick('Can Edit: Edit pages live, manage Campaign Hub, and view guest lists', 'Bisa Edit: Edit halaman langsung, kelola Campaign Hub, dan lihat daftar tamu')
+                : pick('Can View: View pages in read-only mode, plus Campaign Hub and guest lists', 'Hanya Lihat: Lihat halaman tanpa mengedit, plus akses Campaign Hub dan daftar tamu') }}
             </p>
           </div>
 
@@ -202,9 +206,9 @@
                     <span
                       v-if="isCurrentUserOwner"
                       class="text-[10px] opacity-50"
-                    >(You)</span>
+                    >{{ pick('(You)', '(Kamu)') }}</span>
                   </div>
-                  <span class="text-[11px] opacity-50 truncate">{{ project?.owner_email || 'Campaign Owner' }}</span>
+                  <span class="text-[11px] opacity-50 truncate">{{ project?.owner_email || pick('Campaign Owner', 'Pemilik Campaign') }}</span>
                 </div>
               </div>
               <span
@@ -213,7 +217,7 @@
                   ? 'bg-white/[0.08] border-white/[0.10] text-white/80'
                   : 'bg-black/[0.05] border-black/[0.08] text-black/70'"
               >
-                Owner
+                {{ pick('Owner', 'Pemilik') }}
               </span>
             </div>
 
@@ -234,7 +238,7 @@
                     v-if="isPeerOnline(member.userId)"
                     class="absolute -bottom-0.5 -right-0.5 size-[8px] rounded-full bg-moss-500 border-[1.5px]"
                     :class="isDark ? 'border-[#1a1a1a]' : 'border-white'"
-                    title="Online now"
+                    :title="pick('Online now', 'Sedang online')"
                   />
                 </div>
                 <div class="flex flex-col min-w-0">
@@ -243,7 +247,7 @@
                     <span
                       v-if="isPeerOnline(member.userId)"
                       class="text-[9.5px] font-medium text-moss-500 shrink-0"
-                    >Live</span>
+                    >{{ pick('Online', 'Online') }}</span>
                   </div>
                   <span class="text-[11px] opacity-50 truncate">{{ member.email }}</span>
                 </div>
@@ -264,7 +268,7 @@
                       ? (isDark ? 'bg-white text-[#111111]' : 'bg-[#111111] text-white')
                       : (isDark ? 'text-white/50 hover:text-white' : 'text-black/50 hover:text-black')"
                   >
-                    Editor
+                    {{ pick('Can Edit', 'Bisa Edit') }}
                   </button>
                   <button
                     type="button"
@@ -275,7 +279,7 @@
                       ? (isDark ? 'bg-white text-[#111111]' : 'bg-[#111111] text-white')
                       : (isDark ? 'text-white/50 hover:text-white' : 'text-black/50 hover:text-black')"
                   >
-                    Viewer
+                    {{ pick('Can View', 'Hanya Lihat') }}
                   </button>
                 </div>
 
@@ -287,7 +291,7 @@
                   :class="isDark
                     ? 'text-white/40 hover:text-red-400 hover:bg-red-500/15'
                     : 'text-black/40 hover:text-red-600 hover:bg-red-500/10'"
-                  title="Remove access"
+                  :title="pick('Remove access', 'Cabut akses')"
                 >
                   <X class="w-3.5 h-3.5" />
                 </button>
@@ -296,12 +300,12 @@
               <!-- Read-Only Role Pill for Non-Owners -->
               <span
                 v-else
-                class="h-[24px] px-2.5 rounded-full inline-flex items-center text-[11px] font-medium border-[0.5px] shrink-0 capitalize"
+                class="h-[24px] px-2.5 rounded-full inline-flex items-center text-[11px] font-medium border-[0.5px] shrink-0"
                 :class="isDark
                   ? 'bg-white/[0.06] border-white/[0.10] text-white/70'
                   : 'bg-black/[0.04] border-black/[0.08] text-black/65'"
               >
-                {{ member.role }}
+                {{ member.role === 'editor' ? pick('Can Edit', 'Bisa Edit') : pick('Can View', 'Hanya Lihat') }}
               </span>
             </div>
           </div>
@@ -317,7 +321,7 @@
                 class="text-[11.5px] truncate"
                 :class="isDark ? 'text-white/55' : 'text-black/55'"
               >
-                Only invited {{ brandDisplayName }} members can access
+                {{ pick('Only invited {brand} teammates can open this campaign', 'Hanya tim {brand} yang diundang yang bisa membuka campaign ini', { brand: brandDisplayName }) }}
               </span>
             </div>
 
@@ -328,7 +332,7 @@
             >
               <Check v-if="copied" class="w-3.5 h-3.5 text-moss-500" />
               <Link2 v-else class="w-3.5 h-3.5 opacity-70" />
-              <span>{{ copied ? 'Copied' : 'Copy link' }}</span>
+              <span>{{ copied ? pick('Copied', 'Tersalin') : pick('Copy Link', 'Salin Tautan') }}</span>
             </button>
           </div>
         </div>
@@ -345,6 +349,7 @@ import { useAuthStore } from '../../../stores/authStore.ts';
 import { useBrandStore } from '../../../stores/brandStore.ts';
 import { usePresenceStore } from '../../../stores/presenceStore.ts';
 import { useThemeStore } from '../../../stores/themeStore.ts';
+import { useI18n } from '../../../i18n/index.ts';
 import type { ProjectCollaborator, ProjectCollaboratorRole } from '../../../types/editor.ts';
 
 const props = defineProps<{
@@ -362,6 +367,7 @@ const authStore = useAuthStore();
 const brandStore = useBrandStore();
 const presenceStore = usePresenceStore();
 const themeStore = useThemeStore();
+const { pick } = useI18n();
 
 const isDark = computed(() => themeStore.isDark);
 const project = computed(() => editorStore.currentProject);
@@ -374,7 +380,7 @@ const brandDisplayName = computed(() => {
 });
 
 const ownerDisplayName = computed(() => {
-  return project.value?.created_by || project.value?.owner_email || authStore.currentUser?.name || 'Owner';
+  return project.value?.created_by || project.value?.owner_email || authStore.currentUser?.name || pick('Owner', 'Pemilik');
 });
 
 const ownerInitials = computed(() => {
@@ -470,7 +476,7 @@ async function persistCollaborators(nextList: ProjectCollaborator[]) {
   const res = await editorStore.updateProjectCollaborators(project.value.id, nextList, 'invite_only');
   isSaving.value = false;
   if (!res.ok) {
-    errorMessage.value = res.error || 'Could not update collaborators.';
+    errorMessage.value = res.error || pick('Could not update team access right now.', 'Belum bisa memperbarui akses tim saat ini.');
     // Revert to server truth
     localCollaborators.value = JSON.parse(JSON.stringify(project.value.collaborators || []));
     return;
@@ -480,7 +486,9 @@ async function persistCollaborators(nextList: ProjectCollaborator[]) {
 
 async function selectAndInvite(user: EligibleUser) {
   if (totalMemberCount.value >= MAX_COLLABORATORS) {
-    errorMessage.value = `Maximum ${MAX_COLLABORATORS} members per campaign.`;
+    errorMessage.value = pick('You can add up to {max} teammates per campaign.', 'Maksimal {max} anggota per campaign.', {
+      max: MAX_COLLABORATORS
+    });
     return;
   }
   const next: ProjectCollaborator[] = [
@@ -500,7 +508,12 @@ async function selectAndInvite(user: EligibleUser) {
   showSuggestions.value = false;
   await persistCollaborators(next);
   if (!errorMessage.value) {
-    editorStore.showToast(`Invited ${user.name} as ${inviteRole.value === 'editor' ? 'Editor' : 'Viewer'}.`);
+    editorStore.showToast(
+      pick('Invited {name} ({role}).', '{name} berhasil diundang ({role}).', {
+        name: user.name,
+        role: inviteRole.value === 'editor' ? pick('Can Edit', 'Bisa Edit') : pick('Can View', 'Hanya Lihat')
+      })
+    );
   }
 }
 
@@ -520,7 +533,11 @@ async function removeCollaborator(userId: string) {
   const next = localCollaborators.value.filter(c => c.userId !== userId);
   await persistCollaborators(next);
   if (!errorMessage.value && removed) {
-    editorStore.showToast(`Removed ${removed.name} from this campaign.`);
+    editorStore.showToast(
+      pick('Removed {name} from this campaign.', '{name} dihapus dari campaign ini.', {
+        name: removed.name
+      })
+    );
   }
 }
 

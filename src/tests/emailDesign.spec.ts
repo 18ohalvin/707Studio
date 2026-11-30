@@ -3,7 +3,13 @@ import { setActivePinia, createPinia } from 'pinia';
 import { useEditorStore } from '../stores/editorStore.ts';
 import { buildPageFlowLayout } from '../utils/pageFlowGraph.ts';
 import { auditCampaign } from '../utils/campaignAudit.ts';
-import { getContextualEmailVariants, renderEmailPreviewText, resolveEmailDesign } from '../utils/emailDesign.ts';
+import {
+  getAllStudioEmailVariants,
+  getContextualEmailVariants,
+  isValidEmailVariant,
+  renderEmailPreviewText,
+  resolveEmailDesign
+} from '../utils/emailDesign.ts';
 
 describe('Email Design inside the Editor', () => {
   beforeEach(() => {
@@ -173,5 +179,43 @@ describe('Email Design inside the Editor', () => {
     // Live Queue: shows all 3 stages including Turn Ready
     const queueVariants = getContextualEmailVariants(store.pages, 'queue');
     expect(queueVariants.map(v => v.key)).toEqual(['pass', 'applicationReceived', 'ready']);
+  });
+
+  it('exposes all 7 campaign email templates in Email Studio and persists active variant edits', () => {
+    const store = useEditorStore();
+    store.addEmailPage();
+
+    const allVariants = getAllStudioEmailVariants(store.pages, 'ticketing');
+    expect(allVariants.map(v => v.key)).toEqual([
+      'pass',
+      'applicationReceived',
+      'declined',
+      'waitlist',
+      'promoted',
+      'ready',
+      'reminder'
+    ]);
+    expect(isValidEmailVariant('waitlist')).toBe(true);
+    expect(isValidEmailVariant('promoted')).toBe(true);
+    expect(isValidEmailVariant('declined')).toBe(true);
+    expect(isValidEmailVariant('reminder')).toBe(true);
+    expect(isValidEmailVariant('unknown')).toBe(false);
+
+    store.setActiveEmailVariant('waitlist');
+    store.updateEmailTemplate('waitlist', {
+      enabled: true,
+      subject: 'Waitlist confirmed for {{campaign}}',
+      heading: 'Hold tight!'
+    });
+    store.updateEmailTemplate('reminder', {
+      enabled: true,
+      subject: 'Doors open tomorrow — {{campaign}}'
+    });
+
+    const design = resolveEmailDesign(store.pages[store.emailPageIndex]);
+    expect(design.activeVariant).toBe('reminder');
+    expect(design.waitlist.enabled).toBe(true);
+    expect(design.waitlist.subject).toBe('Waitlist confirmed for {{campaign}}');
+    expect(design.reminder.subject).toBe('Doors open tomorrow — {{campaign}}');
   });
 });

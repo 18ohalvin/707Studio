@@ -13,7 +13,7 @@
       >
         <div class="flex items-center gap-2">
           <MessageCircle class="w-4 h-4 opacity-75 stroke-[1.75]" />
-          <h3 class="text-[14px] font-medium tracking-[-0.01em]">Comments</h3>
+          <h3 class="text-[14px] font-medium tracking-[-0.01em]">{{ pick('Comments', 'Komentar') }}</h3>
           <span
             class="h-[18px] px-1.5 rounded-full text-[10px] font-mono inline-flex items-center"
             :class="isDark ? 'bg-white/[0.08] text-white/70' : 'bg-black/[0.05] text-black/65'"
@@ -27,7 +27,7 @@
           @click="editorStore.toggleCommentMode(false)"
           class="editor-drawer-close"
           :class="isDark ? 'is-dark' : ''"
-          title="Close comments (Esc)"
+          :title="pick('Close comments (Esc)', 'Tutup komentar (Esc)')"
         >
           <X class="w-3.5 h-3.5" />
         </button>
@@ -50,7 +50,7 @@
               ? (isDark ? 'bg-white text-[#111111]' : 'bg-[#111111] text-white')
               : (isDark ? 'text-white/55 hover:text-white' : 'text-black/55 hover:text-black')"
           >
-            Open ({{ openThreads.length }})
+            {{ pick('Open ({n})', 'Terbuka ({n})', { n: openThreads.length }) }}
           </button>
           <button
             type="button"
@@ -60,12 +60,12 @@
               ? (isDark ? 'bg-white text-[#111111]' : 'bg-[#111111] text-white')
               : (isDark ? 'text-white/55 hover:text-white' : 'text-black/55 hover:text-black')"
           >
-            Resolved ({{ resolvedThreads.length }})
+            {{ pick('Resolved ({n})', 'Selesai ({n})', { n: resolvedThreads.length }) }}
           </button>
         </div>
 
         <div class="flex items-center justify-between gap-2">
-          <span class="text-[12px] opacity-75">Show pins on canvas</span>
+          <span class="text-[12px] opacity-75">{{ pick('Show pins on canvas', 'Tampilkan pin di kanvas') }}</span>
           <button
             type="button"
             role="switch"
@@ -125,13 +125,13 @@
               class="text-[10px] px-2 py-0.5 rounded-full truncate max-w-[190px]"
               :class="isDark ? 'bg-white/[0.07] text-white/65' : 'bg-black/[0.05] text-black/60'"
             >
-              Page {{ thread.pageIndex + 1 }}<template v-if="thread.widgetLabel"> · {{ thread.widgetLabel }}</template>
+              {{ pick('Page {n}', 'Halaman {n}', { n: thread.pageIndex + 1 }) }}<template v-if="thread.widgetLabel"> · {{ thread.widgetLabel }}</template>
             </span>
             <span
               v-if="thread.replies.length > 0"
               class="text-[10px] opacity-55 shrink-0"
             >
-              {{ thread.replies.length }} {{ thread.replies.length === 1 ? 'reply' : 'replies' }}
+              {{ thread.replies.length === 1 ? pick('1 reply', '1 balasan') : pick('{n} replies', '{n} balasan', { n: thread.replies.length }) }}
             </span>
           </div>
         </button>
@@ -143,10 +143,15 @@
         >
           <MessageCircle class="w-7 h-7 stroke-[1.4]" />
           <p class="text-[12.5px] font-medium">
-            {{ filter === 'open' ? 'No open comments yet' : 'No resolved comments' }}
+            {{ filter === 'open' ? pick('No open comments yet', 'Belum ada komentar terbuka') : pick('No resolved comments yet', 'Belum ada komentar selesai') }}
           </p>
           <p class="text-[11px] leading-relaxed opacity-75">
-            Click any widget on the canvas to pin feedback, or type <span class="font-medium">@Superadmin</span> to notify the 707 team.
+            <template v-if="isId">
+              Klik bagian mana saja di halaman untuk meninggalkan catatan, atau ketik <span class="font-medium">@Superadmin</span> untuk menghubungi tim 707.
+            </template>
+            <template v-else>
+              Click any part of the page to leave a note, or type <span class="font-medium">@Superadmin</span> to ping the 707 team.
+            </template>
           </p>
           <button
             v-if="filter === 'open' && !editorStore.isCommentMode"
@@ -154,7 +159,7 @@
             @click="editorStore.toggleCommentMode(true)"
             class="mt-1 h-[30px] px-3.5 rounded-full bg-[#0D72CB] text-white text-[11.5px] font-medium cursor-pointer apple-press"
           >
-            Add a comment
+            {{ pick('Add a comment', 'Tulis komentar') }}
           </button>
         </div>
       </div>
@@ -167,11 +172,13 @@ import { ref, computed } from 'vue';
 import { MessageCircle, X } from 'lucide-vue-next';
 import { useEditorStore } from '../../stores/editorStore.ts';
 import { useThemeStore } from '../../stores/themeStore.ts';
+import { useI18n } from '../../i18n/index.ts';
 import { splitMentionSegments } from '../../utils/commentMentions.ts';
 import type { CanvasCommentThread } from '../../types/editor.ts';
 
 const editorStore = useEditorStore();
 const themeStore = useThemeStore();
+const { pick, isId } = useI18n();
 const isDark = computed(() => themeStore.isDark);
 
 const knownHandles = computed<string[]>(() => {
@@ -212,12 +219,12 @@ function formatRelativeTime(iso: string): string {
   const ts = Date.parse(iso);
   if (!Number.isFinite(ts)) return '';
   const diffSec = Math.max(0, Math.round((Date.now() - ts) / 1000));
-  if (diffSec < 30) return 'just now';
-  if (diffSec < 60) return `${diffSec}s`;
+  if (diffSec < 30) return pick('just now', 'baru saja');
+  if (diffSec < 60) return pick('{n}s', '{n} dtk', { n: diffSec });
   const min = Math.round(diffSec / 60);
-  if (min < 60) return `${min}m`;
+  if (min < 60) return pick('{n}m', '{n} mnt', { n: min });
   const hr = Math.round(min / 60);
-  if (hr < 24) return `${hr}h`;
-  return `${Math.round(hr / 24)}d`;
+  if (hr < 24) return pick('{n}h', '{n} jam', { n: hr });
+  return pick('{n}d', '{n} hr', { n: Math.round(hr / 24) });
 }
 </script>

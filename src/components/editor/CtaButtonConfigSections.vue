@@ -6,9 +6,9 @@
       <div class="flex items-center justify-between w-full">
         <div class="flex items-center gap-1.5">
           <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-            Layout
+            {{ pick('Button Layout', 'Jumlah Tombol') }}
           </p>
-          <InfoHint text="Show one main CTA button or two independent buttons (e.g. Yes / No, Agree / Disagree)." />
+          <InfoHint :text="pick('Show one main button or two separate buttons (like Yes / No or Agree / Disagree).', 'Tampilkan satu tombol utama atau dua tombol terpisah (mis. Ya / Tidak atau Setuju / Tolak).')" />
         </div>
         <div class="flex gap-[6px] items-center">
           <button
@@ -17,7 +17,7 @@
             :class="layoutMode === 'single' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
             class="px-3 h-[30px] rounded-[6px] flex items-center justify-center font-707 text-[12px] cursor-pointer transition-all"
           >
-            Single
+            {{ pick('Single', '1 Tombol') }}
           </button>
           <button
             type="button"
@@ -25,7 +25,7 @@
             :class="layoutMode === 'dual' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
             class="px-3 h-[30px] rounded-[6px] flex items-center justify-center font-707 text-[12px] cursor-pointer transition-all"
           >
-            Dual
+            {{ pick('Dual', '2 Tombol') }}
           </button>
         </div>
       </div>
@@ -33,7 +33,7 @@
       <!-- Dual Grid Alignment (Side by Side vs Stacked Top-Bottom) -->
       <div v-if="layoutMode === 'dual'" class="flex items-center justify-between w-full pt-2 border-t border-black/5">
         <p class="font-707 font-medium text-[12px] text-neutral-800">
-          Direction
+          {{ pick('Arrangement', 'Susunan') }}
         </p>
         <div class="flex gap-[6px] items-center">
           <button
@@ -42,7 +42,7 @@
             :class="dualOrientation === 'horizontal' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
             class="px-2.5 h-[28px] rounded-[6px] flex items-center justify-center font-707 text-[11px] cursor-pointer transition-all"
           >
-            Side by Side
+            {{ pick('Side by Side', 'Sejajar') }}
           </button>
           <button
             type="button"
@@ -50,7 +50,7 @@
             :class="dualOrientation === 'vertical' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
             class="px-2.5 h-[28px] rounded-[6px] flex items-center justify-center font-707 text-[11px] cursor-pointer transition-all"
           >
-            Stacked
+            {{ pick('Stacked', 'Bertumpuk') }}
           </button>
         </div>
       </div>
@@ -63,13 +63,19 @@
     >
       <div class="flex flex-col gap-[6px] w-full">
         <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-          {{ layoutMode === 'dual' ? 'Button 1 Label' : 'Label' }}
+          {{ layoutMode === 'dual' ? pick('Button 1 Text', 'Teks Tombol 1') : pick('Button Text', 'Teks Tombol') }}
         </p>
-        <div class="border border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
+        <div class="relative border border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
           <input
             v-model="buttonLabel"
-            :placeholder="layoutMode === 'dual' ? 'YES' : (isHero ? 'Button Text (e.g. Enter Raffle)' : 'BUTTON CTA')"
-            class="w-full text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 uppercase"
+            :placeholder="layoutMode === 'dual' ? pick('YES', 'YA') : (isHero ? pick('e.g. Enter Raffle', 'cth. Daftar Sekarang') : pick('e.g. CONTINUE', 'cth. LANJUT'))"
+            class="w-full pr-[30px] text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 uppercase"
+          />
+          <AiRefineButton
+            :text="buttonLabel"
+            field-role="button"
+            :widget-type="widget?.type || 'ActionButton'"
+            @apply="buttonLabel = $event"
           />
         </div>
       </div>
@@ -83,13 +89,20 @@
     >
       <div class="flex flex-col gap-[6px] w-full">
         <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-          Button 2 Label
+          {{ pick('Button 2 Text', 'Teks Tombol 2') }}
         </p>
-        <div class="border border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
+        <div class="relative border border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
           <input
             v-model="secondaryButtonLabel"
-            placeholder="NO"
-            class="w-full text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 uppercase"
+            :placeholder="pick('NO', 'TIDAK')"
+            class="w-full pr-[30px] text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 uppercase"
+          />
+          <AiRefineButton
+            :text="secondaryButtonLabel"
+            field-role="secondary button"
+            :widget-type="widget?.type || 'ActionButton'"
+            :sibling-context="buttonLabel"
+            @apply="secondaryButtonLabel = $event"
           />
         </div>
       </div>
@@ -104,7 +117,7 @@
       class="content-stretch flex flex-col gap-[14px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]"
     >
       <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-        Style
+        {{ pick('Button Style', 'Gaya Tombol') }}
       </p>
       <div class="flex gap-[8px] items-center w-full">
         <button
@@ -113,7 +126,7 @@
           :class="currentVariant === 'black' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
           class="flex-1 whitespace-nowrap content-stretch flex h-[36px] items-center justify-center px-[16px] py-[6px] rounded-[8px] text-[12px] font-707 cursor-pointer"
         >
-          Black
+          {{ pick('Black', 'Hitam') }}
         </button>
         <button
           type="button"
@@ -121,7 +134,7 @@
           :class="currentVariant === 'white' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
           class="flex-1 whitespace-nowrap content-stretch flex h-[36px] items-center justify-center px-[16px] py-[6px] rounded-[8px] text-[12px] font-707 cursor-pointer"
         >
-          White
+          {{ pick('White', 'Putih') }}
         </button>
       </div>
     </div>
@@ -133,7 +146,7 @@
     >
       <div class="flex flex-col gap-[8px] w-full">
         <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-          Button 1 Style
+          {{ pick('Button 1 Style', 'Gaya Tombol 1') }}
         </p>
         <div class="flex gap-[8px] items-center w-full">
           <button
@@ -142,7 +155,7 @@
             :class="currentVariant === 'black' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
             class="flex-1 whitespace-nowrap content-stretch flex h-[34px] items-center justify-center px-[12px] py-[4px] rounded-[8px] text-[11.5px] font-707 cursor-pointer"
           >
-            Black
+            {{ pick('Black', 'Hitam') }}
           </button>
           <button
             type="button"
@@ -150,14 +163,14 @@
             :class="currentVariant === 'white' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
             class="flex-1 whitespace-nowrap content-stretch flex h-[34px] items-center justify-center px-[12px] py-[4px] rounded-[8px] text-[11.5px] font-707 cursor-pointer"
           >
-            White
+            {{ pick('White', 'Putih') }}
           </button>
         </div>
       </div>
 
       <div class="flex flex-col gap-[8px] w-full pt-1">
         <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-          Button 2 Style
+          {{ pick('Button 2 Style', 'Gaya Tombol 2') }}
         </p>
         <div class="grid grid-cols-3 gap-[6px] items-center w-full">
           <button
@@ -166,7 +179,7 @@
             :class="currentSecondaryVariant === 'white' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
             class="whitespace-nowrap content-stretch flex h-[34px] items-center justify-center px-[8px] py-[4px] rounded-[8px] text-[11.5px] font-707 cursor-pointer"
           >
-            White
+            {{ pick('White', 'Putih') }}
           </button>
           <button
             type="button"
@@ -174,7 +187,7 @@
             :class="currentSecondaryVariant === 'ghost' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
             class="whitespace-nowrap content-stretch flex h-[34px] items-center justify-center px-[8px] py-[4px] rounded-[8px] text-[11.5px] font-707 cursor-pointer"
           >
-            Outline
+            {{ pick('Outline', 'Garis Tepi') }}
           </button>
           <button
             type="button"
@@ -182,7 +195,7 @@
             :class="currentSecondaryVariant === 'black' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
             class="whitespace-nowrap content-stretch flex h-[34px] items-center justify-center px-[8px] py-[4px] rounded-[8px] text-[11.5px] font-707 cursor-pointer"
           >
-            Black
+            {{ pick('Black', 'Hitam') }}
           </button>
         </div>
       </div>
@@ -193,12 +206,12 @@
       class="content-stretch flex flex-col gap-[14px] items-start p-[24px] shrink-0 w-full"
       :class="section === 'all' ? 'border-b border-[#f0f0f0]' : ''"
     >
-      <div class="flex items-center justify-between w-full">
+      <div class="flex items-center justify-between w-full gap-2">
         <div class="flex items-center gap-1.5">
           <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-            Position
+            {{ pick('Position', 'Posisi') }}
           </p>
-          <InfoHint text="Standard / In Banner places buttons in page flow; Sticky Bottom pins them to the bottom edge." />
+          <InfoHint :text="pick('Normal places the button with your content. Sticky Bottom keeps it pinned to the bottom of the screen.', 'Normal menempatkan tombol mengikuti konten. Tempel Bawah membuat tombol selalu menempel di bawah layar.')" />
         </div>
         <div class="flex gap-[6px] items-center">
           <button
@@ -207,7 +220,7 @@
             type="button"
             @click="setPositionMode(pos.value)"
             :class="currentPositionMode === pos.value ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
-            class="w-[96px] h-[32px] rounded-[6px] flex items-center justify-center font-707 text-[12px] cursor-pointer"
+            class="px-3 min-w-[84px] h-[32px] rounded-[6px] flex items-center justify-center font-707 text-[12px] whitespace-nowrap cursor-pointer"
           >
             {{ pos.label }}
           </button>
@@ -225,45 +238,45 @@
       >
         <div v-if="currentPositionMode === 'sticky-bottom' && isHero" class="flex items-center justify-between w-full pt-1">
           <span class="font-707 text-[12px] text-neutral-500">
-            Applied to this page only
+            {{ pick('Shown on this page only', 'Hanya tampil di halaman ini') }}
           </span>
           <span class="font-707 text-[10px] text-neutral-500 bg-neutral-100 px-2 py-0.5 rounded-[4px] border border-neutral-200">
-            Current Page Only
+            {{ pick('This Page', 'Halaman Ini') }}
           </span>
         </div>
 
         <div v-else-if="currentPositionMode === 'sticky-bottom'" class="flex flex-col gap-[10px] w-full pt-1">
-          <div class="flex items-center justify-between w-full">
-            <div class="flex items-center gap-1.5">
-              <p class="font-707 font-medium text-[12px] text-neutral-600">
-                Apply to Pages
+          <div class="flex items-center justify-between w-full gap-2">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <p class="font-707 font-medium text-[12px] text-neutral-600 truncate">
+                {{ pick('Show on Pages', 'Tampil di Halaman') }}
               </p>
-              <InfoHint text="Choose which funnel pages display the pinned sticky button." />
+              <InfoHint :text="pick('Pick which pages should show this sticky bottom button.', 'Pilih halaman mana saja yang menampilkan tombol tempel bawah ini.')" />
             </div>
-            <div class="flex gap-[6px] items-center">
+            <div class="flex gap-[6px] items-center shrink-0">
               <button
                 type="button"
                 @click="setStickyScope('current')"
                 :class="currentStickyScope === 'current' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
-                class="w-[84px] h-[28px] rounded-[6px] flex items-center justify-center font-707 text-[11px] cursor-pointer"
+                class="px-2.5 h-[28px] rounded-[6px] flex items-center justify-center font-707 text-[11px] whitespace-nowrap cursor-pointer"
               >
-                Current Page
+                {{ pick('This Page', 'Halaman Ini') }}
               </button>
               <button
                 type="button"
                 @click="setStickyScope('all')"
                 :class="currentStickyScope === 'all' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
-                class="w-[84px] h-[28px] rounded-[6px] flex items-center justify-center font-707 text-[11px] cursor-pointer"
+                class="px-2.5 h-[28px] rounded-[6px] flex items-center justify-center font-707 text-[11px] whitespace-nowrap cursor-pointer"
               >
-                All Pages
+                {{ pick('All Pages', 'Semua') }}
               </button>
               <button
                 type="button"
                 @click="setStickyScope('custom')"
                 :class="currentStickyScope === 'custom' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
-                class="w-[84px] h-[28px] rounded-[6px] flex items-center justify-center font-707 text-[11px] cursor-pointer"
+                class="px-2.5 h-[28px] rounded-[6px] flex items-center justify-center font-707 text-[11px] whitespace-nowrap cursor-pointer"
               >
-                Select
+                {{ pick('Pick Pages', 'Pilih') }}
               </button>
             </div>
           </div>
@@ -283,11 +296,11 @@
                   class="rounded accent-black cursor-pointer"
                 />
                 <span class="font-707 text-[12px] text-black">
-                  Page {{ idx + 1 }}: {{ page.page_name || page.title || 'Untitled' }}
+                  {{ pick('Page {n}: {name}', 'Halaman {n}: {name}', { n: idx + 1, name: page.page_name || page.title || pick('Untitled', 'Tanpa Judul') }) }}
                 </span>
               </div>
               <span v-if="editorStore.currentPage.id === page.id" class="text-[9px] font-mono uppercase bg-neutral-100 text-neutral-600 px-1.5 py-0.5 rounded">
-                Active
+                {{ pick('Active', 'Aktif') }}
               </span>
             </div>
           </div>
@@ -302,8 +315,8 @@
       <CtaActionControl
         :widget="widget"
         target="primary"
-        :label="layoutMode === 'dual' ? 'Button 1 Action' : 'On Click'"
-        hint="Choose what happens when a guest taps this button."
+        :label="layoutMode === 'dual' ? pick('Button 1 Action', 'Aksi Tombol 1') : pick('Button Action', 'Aksi Tombol')"
+        :hint="pick('Choose what happens when someone taps this button.', 'Pilih aksi saat tamu menekan tombol ini.')"
         :is-modal-disallowed="isModalDisallowed"
         :control-width-class="controlWidthClass"
       />
@@ -316,8 +329,8 @@
       <CtaActionControl
         :widget="widget"
         target="secondary"
-        label="Button 2 Action"
-        hint="Set an independent action for the second button (e.g. open a link, pop-up, or skip to a page)."
+        :label="pick('Button 2 Action', 'Aksi Tombol 2')"
+        :hint="pick('Pick a separate action for Button 2 (like opening a link, pop-up, or jumping to a page).', 'Atur aksi terpisah untuk Tombol 2 (mis. buka tautan, pop-up, atau pindah halaman).')"
         :is-modal-disallowed="isModalDisallowed"
         :control-width-class="controlWidthClass"
       />
@@ -328,8 +341,10 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useEditorStore } from '../../stores/editorStore.ts';
+import { useI18n } from '../../i18n/index.ts';
 import CtaActionControl from './CtaActionControl.vue';
 import InfoHint from '../common/InfoHint.vue';
+import AiRefineButton from './AiRefineButton.vue';
 import type { WidgetItem } from '../../types/editor.ts';
 
 const props = withDefaults(defineProps<{
@@ -343,6 +358,7 @@ const props = withDefaults(defineProps<{
 });
 
 const editorStore = useEditorStore();
+const { pick } = useI18n();
 const isHero = computed(() => props.widget.type === 'HeroDrop');
 
 const layoutMode = computed({
@@ -414,13 +430,13 @@ function setSecondaryVariant(v: 'white' | 'black' | 'ghost') {
 const positionModes = computed(() => {
   if (isHero.value) {
     return [
-      { label: 'In Banner', value: 'in-flow' },
-      { label: 'Sticky Bottom', value: 'sticky-bottom' }
+      { label: pick('In Banner', 'Di Banner'), value: 'in-flow' },
+      { label: pick('Sticky Bottom', 'Tempel Bawah'), value: 'sticky-bottom' }
     ] as const;
   }
   return [
-    { label: 'Standard', value: 'in-flow' },
-    { label: 'Sticky Bottom', value: 'sticky-bottom' }
+    { label: pick('Normal', 'Normal'), value: 'in-flow' },
+    { label: pick('Sticky Bottom', 'Tempel Bawah'), value: 'sticky-bottom' }
   ] as const;
 });
 

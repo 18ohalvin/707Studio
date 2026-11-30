@@ -31,7 +31,7 @@
         :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'"
         data-node-id="171:5026"
       >
-        Media
+        {{ pick('Photo Gallery', 'Galeri Foto') }}
       </p>
 
       <button 
@@ -39,8 +39,8 @@
         @click="$emit('close')"
         class="editor-drawer-close apple-press"
         :class="isDark ? 'is-dark' : ''"
-        title="Close Media Gallery"
-        aria-label="Close Media Gallery"
+        :title="pick('Close photo gallery', 'Tutup galeri foto')"
+        :aria-label="pick('Close photo gallery', 'Tutup galeri foto')"
       >
         <X class="w-[13.5px] h-[13.5px] stroke-[2]" />
       </button>
@@ -59,7 +59,7 @@
         <input
           v-model="mediaSearch"
           type="text"
-          placeholder="Search campaign assets…"
+          :placeholder="pick('Search photos & logos…', 'Cari foto & logo…')"
           class="flex-1 min-w-0 bg-transparent text-[12px] font-normal outline-none border-none"
           :class="isDark ? 'text-[#f5f5f5] placeholder:text-white/35' : 'text-[#111111] placeholder:text-black/35'"
         />
@@ -68,7 +68,7 @@
           type="button"
           @click="mediaSearch = ''"
           class="size-[16px] rounded-full flex items-center justify-center opacity-60 hover:opacity-100 cursor-pointer"
-          aria-label="Clear search"
+          :aria-label="pick('Clear search', 'Hapus pencarian')"
         >
           <X class="w-[11px] h-[11px]" />
         </button>
@@ -83,7 +83,7 @@
           class="editor-drawer-pill !h-[24px] !px-[10px] !text-[11px] apple-press"
           :class="[isDark ? 'is-dark' : '', activeCategory === cat ? 'is-active' : '']"
         >
-          {{ cat }}
+          {{ formatCategoryLabel(cat) }}
         </button>
       </div>
     </div>
@@ -96,7 +96,7 @@
           class="font-sans font-medium text-[11px] uppercase tracking-[0.05em] truncate"
           :class="isDark ? 'text-[#a3a3a3]' : 'text-[#737373]'"
         >
-          {{ activeCategory === 'All' ? 'All Assets' : activeCategory }}
+          {{ activeCategory === 'All' ? pick('All Photos & Logos', 'Semua Foto & Logo') : formatCategoryLabel(activeCategory) }}
         </span>
         <div v-if="!selectMode" class="flex items-center gap-1.5 shrink-0">
           <button
@@ -105,9 +105,9 @@
             @click="enterSelectMode"
             class="editor-drawer-pill !h-[22px] !px-[9px] !text-[10.5px] apple-press"
             :class="isDark ? 'is-dark' : ''"
-            title="Select several assets to delete them together"
+            :title="pick('Select multiple files to delete', 'Pilih beberapa file untuk dihapus')"
           >
-            Select
+            {{ pick('Select', 'Pilih') }}
           </button>
         </div>
         <div v-else class="flex items-center gap-1 shrink-0">
@@ -117,7 +117,7 @@
             class="h-[22px] px-2 rounded-full text-[10.5px] font-sans font-medium cursor-pointer transition-colors"
             :class="isDark ? 'text-[#a3a3a3] hover:text-white hover:bg-white/[0.08]' : 'text-neutral-600 hover:text-black hover:bg-black/5'"
           >
-            {{ allSelected ? 'Clear' : 'All' }}
+            {{ allSelected ? pick('Clear', 'Batal') : pick('All', 'Semua') }}
           </button>
           <button
             type="button"
@@ -133,7 +133,7 @@
             class="editor-drawer-pill !h-[22px] !px-[8px] !text-[10.5px] apple-press"
             :class="isDark ? 'is-dark' : ''"
           >
-            Done
+            {{ pick('Done', 'Selesai') }}
           </button>
         </div>
       </div>
@@ -165,7 +165,7 @@
             <Check v-if="selectedIds.has(item.id)" class="size-3 stroke-[3]" :class="isDark ? 'text-black' : 'text-white'" />
           </span>
           <span v-if="usedIds.has(item.id)" class="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded-[5px] bg-black/75 text-white font-sans text-[9px] font-medium tracking-wide">
-            In use
+            {{ pick('In use', 'Dipakai') }}
           </span>
         </button>
       </div>
@@ -180,13 +180,13 @@
           class="font-sans text-[12.5px] font-medium"
           :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'"
         >
-          {{ mediaSearch ? 'No matching assets' : (activeCategory === 'All' ? 'No assets yet' : `No ${activeCategory.toLowerCase()} yet`) }}
+          {{ mediaSearch ? pick('No matching photos', 'Tidak ada foto yang cocok') : (activeCategory === 'All' ? pick('No photos yet', 'Belum ada foto') : pick('No {cat} yet', 'Belum ada {cat}', { cat: formatCategoryLabel(activeCategory).toLowerCase() })) }}
         </p>
         <p
           class="font-sans text-[11px] max-w-[220px] leading-relaxed"
           :class="isDark ? 'text-[#9ca3af]' : 'text-[#737373]'"
         >
-          Upload images below to use them across your brand's campaigns.
+          {{ pick('Upload images below to use them across your campaigns.', 'Upload gambar di bawah untuk dipakai di semua campaign kamu.') }}
         </p>
       </div>
 
@@ -205,7 +205,7 @@
               ? 'bg-white/[0.06] border-white/[0.10] hover:border-white/40'
               : 'bg-[#e5e5e5] border-black/[0.07] hover:border-black/35 hover:shadow-md'
           ]"
-          :title="`Click or drag ${item.title}`"
+          :title="pick('Click or drag {name}', 'Klik atau tarik {name}', { name: item.title })"
         >
           <img
             :src="sizedUrl(item.url, idx === 0 ? 640 : 320)"
@@ -218,13 +218,13 @@
             type="button"
             @click.stop="handleRemoveMedia(item.id)"
             class="absolute top-1.5 right-1.5 size-6 rounded-full bg-black/70 hover:bg-red-600 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-150 backdrop-blur-sm shadow-md cursor-pointer z-30"
-            title="Remove asset"
+            :title="pick('Delete image', 'Hapus gambar')"
           >
             <Trash2 class="size-3 text-white" />
           </button>
           <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-end p-2 pointer-events-none">
             <span class="text-white font-sans text-[10.5px] font-medium leading-tight truncate">{{ item.title }}</span>
-            <span class="text-white/70 font-sans text-[9px] uppercase tracking-wider truncate">{{ item.category }}</span>
+            <span class="text-white/70 font-sans text-[9px] uppercase tracking-wider truncate">{{ formatCategoryLabel(item.category) }}</span>
           </div>
         </div>
       </div>
@@ -249,7 +249,7 @@
         :class="isDark ? 'is-dark' : ''"
       >
         <Plus class="w-3.5 h-3.5 stroke-[2]" />
-        <span>Upload Media</span>
+        <span>{{ pick('Upload Photo', 'Upload Foto') }}</span>
       </button>
     </div>
   </aside>
@@ -261,6 +261,7 @@ import { sizedUrl } from '../../services/responsiveImage.ts';
 import { ref, computed, watch, onMounted } from 'vue';
 import { useEditorStore } from '../../stores/editorStore.ts';
 import { useThemeStore } from '../../stores/themeStore.ts';
+import { useI18n } from '../../i18n/index.ts';
 import { X, Search, Plus, Trash2, Check } from 'lucide-vue-next';
 import { 
   type MediaItem, 
@@ -281,6 +282,7 @@ defineEmits<{
 
 const editorStore = useEditorStore();
 const themeStore = useThemeStore();
+const { pick } = useI18n();
 const isDark = computed(() => themeStore.isDark);
 const fileUploadInput = ref<HTMLInputElement | null>(null);
 const mediaSearch = ref('');
@@ -288,6 +290,15 @@ const mediaSearch = ref('');
 const categories = ['All', 'Photos', 'Logo', 'Product Catalog', 'Editorial Photos'] as const;
 type MediaCategory = typeof categories[number];
 const activeCategory = ref<MediaCategory>('All');
+
+function formatCategoryLabel(cat: string): string {
+  if (cat === 'All') return pick('All', 'Semua');
+  if (cat === 'Photos') return pick('Photos', 'Foto');
+  if (cat === 'Logo') return pick('Logos', 'Logo');
+  if (cat === 'Product Catalog') return pick('Products', 'Produk');
+  if (cat === 'Editorial Photos') return pick('Editorial', 'Editorial');
+  return cat;
+}
 
 // When Media Gallery is opened specifically for selecting a logo, auto-filter to 'Logo'
 watch(() => editorStore.mediaGalleryTarget, (target) => {
@@ -483,11 +494,15 @@ async function deleteSelected() {
   if (!ids.length) return;
   const inUse = ids.filter(id => usedIds.value.has(id)).length;
   const ok = await glassConfirm({
-    title: `Delete ${ids.length} asset${ids.length === 1 ? '' : 's'}?`,
+    title: ids.length === 1
+      ? pick('Delete 1 file?', 'Hapus 1 file?')
+      : pick('Delete {count} files?', 'Hapus {count} file?', { count: ids.length }),
     message: inUse
-      ? `${inUse} of them ${inUse === 1 ? 'is' : 'are'} used in a campaign: ${inUse === 1 ? 'it' : 'they'} leave the library but the campaign keeps the image. The rest are deleted for good.`
-      : 'They are deleted for good and leave your brand library.',
-    confirmLabel: 'Delete',
+      ? (inUse === 1
+          ? pick('1 file is used in a campaign — it will leave your library, while the campaign keeps its copy. Others will be permanently deleted.', '1 file sedang dipakai di campaign — file akan hilang dari galeri, tapi campaign tetap aman. Sisanya dihapus permanen.')
+          : pick('{count} files are used in campaigns — they will leave your library, while those campaigns keep their copies. Others will be permanently deleted.', '{count} file sedang dipakai di campaign — file akan hilang dari galeri, tapi campaign tetap aman. Sisanya dihapus permanen.', { count: inUse }))
+      : pick('These files will be permanently deleted from your library.', 'File ini akan dihapus permanen dari galeri kamu.'),
+    confirmLabel: pick('Delete', 'Hapus'),
     danger: true
   });
   if (!ok) return;
@@ -496,10 +511,18 @@ async function deleteSelected() {
     const result = await bulkDeleteServerMedia(ids);
     const removed = new Set(result.removed);
     mediaLibrary.value = mediaLibrary.value.filter(m => !removed.has(m.id));
-    editorStore.showToast(`Deleted ${result.removed.length} asset${result.removed.length === 1 ? '' : 's'}.`);
+    editorStore.showToast(
+      result.removed.length === 1
+        ? pick('Deleted 1 file.', '1 file berhasil dihapus.')
+        : pick('Deleted {count} files.', '{count} file berhasil dihapus.', { count: result.removed.length })
+    );
     exitSelectMode();
   } catch (err: any) {
-    editorStore.showToast(`Could not delete: ${err?.message || 'network error'}`);
+    editorStore.showToast(
+      pick('Could not delete: {reason}', 'Gagal menghapus: {reason}', {
+        reason: err?.message || pick('connection error', 'gangguan koneksi')
+      })
+    );
   } finally {
     isDeleting.value = false;
   }
@@ -508,9 +531,13 @@ async function deleteSelected() {
 async function handleRemoveMedia(id: string) {
   const item = mediaLibrary.value.find(m => m.id === id);
   const ok = await glassConfirm({
-    title: 'Delete this asset?',
-    message: `"${item?.title || 'This asset'}" leaves your brand library. If a campaign uses it, the campaign keeps the image; otherwise the file is deleted for good.`,
-    confirmLabel: 'Delete',
+    title: pick('Delete this image?', 'Hapus gambar ini?'),
+    message: pick(
+      '"{name}" will be removed from your library. Any campaign using it will keep its copy; otherwise it is deleted permanently.',
+      '"{name}" akan dihapus dari galeri kamu. Campaign yang memakainya tetap aman; selain itu file dihapus permanen.',
+      { name: item?.title || pick('This image', 'Gambar ini') }
+    ),
+    confirmLabel: pick('Delete', 'Hapus'),
     danger: true
   });
   if (!ok) return;

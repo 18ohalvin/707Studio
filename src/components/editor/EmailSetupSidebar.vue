@@ -15,15 +15,15 @@
       <div class="flex items-center gap-2 min-w-0">
         <Mail class="size-[14.5px] text-black shrink-0 opacity-75" />
         <p class="font-sans font-medium text-[14px] leading-[18px] tracking-[-0.012em] text-black whitespace-nowrap">
-          Guest Email
+          {{ pick('Email Templates', 'Template Email') }}
         </p>
       </div>
       <button
         type="button"
         @click="$emit('close')"
         class="editor-drawer-close apple-press"
-        title="Close"
-        aria-label="Close"
+        :title="pick('Close', 'Tutup')"
+        :aria-label="pick('Close', 'Tutup')"
       >
         <X class="w-[13.5px] h-[13.5px] stroke-[2]" />
       </button>
@@ -33,24 +33,21 @@
     <div class="flex-1 overflow-y-auto w-full pb-[24px] no-scrollbar flex flex-col">
 
       <!-- 1. Email Stage & Active Toggle (Open by default) -->
-      <InspectorSection title="Email Content" :summary="isCurrentVariantEnabled ? currentVariantMeta.shortLabel : `${currentVariantMeta.shortLabel} · Off`" :default-open="true">
+      <InspectorSection :title="pick('Email Content', 'Isi Email')" :summary="isCurrentVariantEnabled ? currentShortLabel : pick('{name} · Off', '{name} · Mati', { name: currentShortLabel })" :default-open="true">
         <!-- Stage Picker + Per-Stage Active Toggle -->
         <div class="content-stretch flex flex-col gap-[14px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
           <div class="flex items-center gap-1.5">
-            <p class="font-707 font-medium text-[13px] leading-[18px] text-black">Email Stage</p>
-            <InfoHint text="Choose a notification step and toggle whether guests receive an email at that stage." />
+            <p class="font-707 font-medium text-[13px] leading-[18px] text-black">{{ pick('Email Type', 'Jenis Email') }}</p>
+            <InfoHint :text="pick('Pick an email type and turn it on or off for your guests.', 'Pilih jenis email dan aktifkan atau matikan pengirimannya untuk tamu.')" />
           </div>
-          <div
-            class="grid gap-1.5 w-full"
-            :class="contextualVariants.length === 2 ? 'grid-cols-2' : 'grid-cols-3'"
-          >
+          <div class="grid grid-cols-2 gap-1.5 w-full">
             <button
-              v-for="v in contextualVariants"
+              v-for="v in studioVariants"
               :key="v.key"
               type="button"
               @click="editorStore.setActiveEmailVariant(v.key)"
               :class="activeVariant === v.key ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
-              class="h-[34px] rounded-[8px] text-[10.5px] font-707 flex items-center justify-center gap-1.5 text-center px-1.5 cursor-pointer transition-all truncate"
+              class="h-[32px] rounded-[8px] text-[10.5px] font-707 flex items-center justify-start gap-1.5 text-left px-2.5 cursor-pointer transition-all truncate"
               :aria-pressed="activeVariant === v.key"
             >
               <span
@@ -59,7 +56,7 @@
                   ? 'bg-[#0D72CB]'
                   : (activeVariant === v.key ? 'bg-white/35' : 'bg-black/20')"
               />
-              <span class="truncate">{{ v.shortLabel }}</span>
+              <span class="truncate">{{ variantShortLabel(v) }}</span>
             </button>
           </div>
 
@@ -67,10 +64,10 @@
           <div class="flex items-center justify-between w-full pt-1">
             <div class="flex flex-col min-w-0 pr-2">
               <p class="font-707 font-medium text-[12.5px] leading-[16px] text-black">
-                Send {{ currentVariantMeta.shortLabel }} Email
+                {{ pick('Send {name} Email', 'Kirim Email {name}', { name: currentShortLabel }) }}
               </p>
               <p class="font-707 text-[10.5px] leading-[14px] text-neutral-500 mt-[2px]">
-                {{ isCurrentVariantEnabled ? currentVariantMeta.triggerHint : 'Paused — guests will not receive this email.' }}
+                {{ isCurrentVariantEnabled ? variantTriggerHint(currentVariantMeta) : pick('Off — guests will not receive this email.', 'Mati — tamu tidak akan menerima email ini.') }}
               </p>
             </div>
             <button
@@ -80,7 +77,7 @@
               @click="patchTemplate({ enabled: !isCurrentVariantEnabled })"
               class="apple-glass-switch h-[22px] w-[40px] shrink-0 focus:outline-none"
               :class="{ 'is-on': isCurrentVariantEnabled }"
-              :title="isCurrentVariantEnabled ? 'Disable this email stage' : 'Enable this email stage'"
+              :title="isCurrentVariantEnabled ? pick('Turn off this email', 'Matikan email ini') : pick('Turn on this email', 'Aktifkan email ini')"
             >
               <span
                 aria-hidden="true"
@@ -97,7 +94,12 @@
           class="p-[24px] w-full flex flex-col gap-2"
         >
           <p class="font-707 text-[12px] leading-[18px] text-neutral-500">
-            This notification stage is currently off. Turn on <span class="font-medium text-black">Send {{ currentVariantMeta.shortLabel }} Email</span> above to customize its subject, banner, and message.
+            <template v-if="isId">
+              Email ini sedang mati. Aktifkan <span class="font-medium text-black">Kirim Email {{ currentShortLabel }}</span> di atas untuk edit subjek, banner, dan isi pesannya.
+            </template>
+            <template v-else>
+              This email is currently off. Turn on <span class="font-medium text-black">Send {{ currentShortLabel }} Email</span> above to edit its subject, banner, and message.
+            </template>
           </p>
         </div>
 
@@ -106,15 +108,22 @@
           <!-- Subject Line -->
           <div class="flex flex-col gap-[6px] w-full">
             <p class="font-707 font-medium text-[12px] leading-[16px] text-neutral-700">
-              Subject Line
+              {{ pick('Subject Line', 'Subjek Email') }}
             </p>
-            <div class="border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
+            <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
               <input
                 type="text"
                 :value="activeTemplate.subject"
                 @input="patchTemplate({ subject: ($event.target as HTMLInputElement).value })"
-                placeholder="Your 707 ticket for {{campaign}}"
-                class="w-full text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400"
+                :placeholder="pick('Your ticket for {{campaign}}', 'Tiket kamu untuk {{campaign}}')"
+                class="w-full pr-[30px] text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400"
+              />
+              <AiRefineButton
+                :text="activeTemplate.subject"
+                field-role="email subject"
+                widget-type="GuestEmail"
+                :sibling-context="activeTemplate.heading"
+                @apply="patchTemplate({ subject: $event })"
               />
             </div>
           </div>
@@ -122,15 +131,22 @@
           <!-- Email Headline -->
           <div class="flex flex-col gap-[6px] w-full">
             <p class="font-707 font-medium text-[12px] leading-[16px] text-neutral-700">
-              Headline
+              {{ pick('Heading', 'Judul') }}
             </p>
-            <div class="border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
+            <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
               <input
                 type="text"
                 :value="activeTemplate.heading"
                 @input="patchTemplate({ heading: ($event.target as HTMLInputElement).value })"
-                placeholder="Your ticket"
-                class="w-full text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400"
+                :placeholder="pick('Your ticket', 'Tiket kamu')"
+                class="w-full pr-[30px] text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400"
+              />
+              <AiRefineButton
+                :text="activeTemplate.heading"
+                field-role="email heading"
+                widget-type="GuestEmail"
+                :sibling-context="activeTemplate.subject"
+                @apply="patchTemplate({ heading: $event })"
               />
             </div>
           </div>
@@ -138,15 +154,23 @@
           <!-- Message Body -->
           <div class="flex flex-col gap-[6px] w-full">
             <p class="font-707 font-medium text-[12px] leading-[16px] text-neutral-700">
-              Message Body
+              {{ pick('Message', 'Isi Pesan') }}
             </p>
-            <div class="border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex min-h-[96px] p-[10px] rounded-[8px] w-full bg-white transition-colors">
+            <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex min-h-[96px] p-[10px] rounded-[8px] w-full bg-white transition-colors">
               <textarea
                 rows="4"
                 :value="activeTemplate.body"
                 @input="patchTemplate({ body: ($event.target as HTMLTextAreaElement).value })"
-                placeholder="Write your confirmation message..."
-                class="w-full text-[12.5px] font-707 text-black focus:outline-none placeholder:text-neutral-400 resize-y leading-[18px]"
+                :placeholder="pick('Write your message to guests...', 'Tulis pesan untuk tamu...')"
+                class="w-full pr-[30px] text-[12.5px] font-707 text-black focus:outline-none placeholder:text-neutral-400 resize-y leading-[18px]"
+              />
+              <AiRefineButton
+                :text="activeTemplate.body"
+                field-role="email message body"
+                widget-type="GuestEmail"
+                :sibling-context="activeTemplate.heading"
+                :multiline="true"
+                @apply="patchTemplate({ body: $event })"
               />
             </div>
 
@@ -158,9 +182,9 @@
                 type="button"
                 @click="appendTokenToBody(v.token)"
                 class="apple-glass-btn h-[26px] px-2.5 rounded-[6px] text-[10.5px] font-707 font-medium cursor-pointer transition-all"
-                :title="`Insert ${v.token}`"
+                :title="pick('Insert {token}', 'Sisipkan {token}', { token: v.token })"
               >
-                + {{ v.label }}
+                + {{ tokenLabel(v.key, v.label) }}
               </button>
             </div>
           </div>
@@ -168,14 +192,14 @@
           <!-- Footer Note -->
           <div class="flex flex-col gap-[6px] w-full">
             <p class="font-707 font-medium text-[12px] leading-[16px] text-neutral-700">
-              Footer Note
+              {{ pick('Footer Note', 'Catatan Bawah') }}
             </p>
             <div class="border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
               <input
                 type="text"
                 :value="activeTemplate.footer || ''"
                 @input="patchTemplate({ footer: ($event.target as HTMLInputElement).value })"
-                placeholder="Keep this email. Your ticket is the attached PDF."
+                :placeholder="pick('Keep this email. Your ticket is attached as a PDF.', 'Simpan email ini. Tiket kamu terlampir dalam bentuk PDF.')"
                 class="w-full text-[12.5px] font-707 text-black focus:outline-none placeholder:text-neutral-400"
               />
             </div>
@@ -184,12 +208,12 @@
       </InspectorSection>
 
       <!-- 2. Header Banner Image -->
-      <InspectorSection v-if="isCurrentVariantEnabled" title="Header Banner" :summary="activeTemplate.bannerUrl ? 'Active' : 'None'" :default-open="false">
+      <InspectorSection v-if="isCurrentVariantEnabled" :title="pick('Banner Image', 'Banner Gambar')" :summary="activeTemplate.bannerUrl ? pick('Added', 'Ada') : pick('None', 'Kosong')" :default-open="false">
         <div class="content-stretch flex flex-col gap-[12px] items-start p-[24px] shrink-0 w-full">
           <div class="flex items-center justify-between w-full">
             <div class="flex items-center gap-1.5">
-              <p class="font-707 font-medium text-[13px] leading-[18px] text-black">Banner Image</p>
-              <InfoHint text="Optional edge-to-edge header image shown at the top of the delivered guest email." />
+              <p class="font-707 font-medium text-[13px] leading-[18px] text-black">{{ pick('Banner Image', 'Banner Gambar') }}</p>
+              <InfoHint :text="pick('Optional image shown at the top of this email.', 'Gambar opsional yang muncul di bagian atas email ini.')" />
             </div>
             <button
               v-if="activeTemplate.bannerUrl"
@@ -197,7 +221,7 @@
               @click="patchTemplate({ bannerUrl: '' })"
               class="font-707 text-[11px] font-medium text-rose-500 hover:text-rose-600 cursor-pointer"
             >
-              Remove
+              {{ pick('Remove', 'Hapus') }}
             </button>
           </div>
 
@@ -207,7 +231,7 @@
           >
             <img
               :src="sizedUrl(activeTemplate.bannerUrl, 480)"
-              alt="Email header banner"
+              :alt="pick('Email banner image', 'Gambar banner email')"
               class="w-full h-full object-cover"
             />
           </div>
@@ -217,7 +241,7 @@
               class="apple-glass-btn h-[34px] px-2.5 rounded-[8px] text-[11.5px] font-707 font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all"
             >
               <Upload class="w-3.5 h-3.5" />
-              <span>{{ isUploadingBanner ? 'Uploading…' : 'Upload' }}</span>
+              <span>{{ isUploadingBanner ? pick('Uploading…', 'Mengupload…') : pick('Upload', 'Upload') }}</span>
               <input
                 type="file"
                 accept="image/*"
@@ -232,10 +256,10 @@
               @click="useCampaignCoverBanner"
               :disabled="!firstCampaignImageUrl"
               class="apple-glass-btn h-[34px] px-2.5 rounded-[8px] text-[11.5px] font-707 font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-              title="Reuse the cover banner image from Page 1"
+              :title="pick('Use the cover image from Page 1', 'Pakai gambar cover dari Halaman 1')"
             >
               <ImageIcon class="w-3.5 h-3.5" />
-              <span>Use Cover</span>
+              <span>{{ pick('Use Cover', 'Pakai Cover') }}</span>
             </button>
           </div>
         </div>
@@ -244,17 +268,17 @@
       <!-- 3. Live Pass CTA Button (Ticket & Pass / Turn Ready) -->
       <InspectorSection
         v-if="isCurrentVariantEnabled && currentVariantMeta.showCtaAndPdf"
-        title="Live Pass Button"
-        :summary="activeTemplate.includeLiveTrackingButton !== false ? 'Shown' : 'Hidden'"
+        :title="pick('Action Button', 'Tombol Aksi')"
+        :summary="activeTemplate.includeLiveTrackingButton !== false ? pick('Shown', 'Tampil') : pick('Hidden', 'Sembunyi')"
         :default-open="false"
       >
         <div class="content-stretch flex flex-col gap-[14px] items-start p-[24px] shrink-0 w-full">
           <div class="flex items-center justify-between w-full">
             <div class="flex items-center gap-1.5">
               <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-                Show Action Button
+                {{ pick('Show Action Button', 'Tampilkan Tombol') }}
               </p>
-              <InfoHint text="Adds a primary black button linking guests straight to their live QR pass or queue status." />
+              <InfoHint :text="pick('Adds a button taking guests straight to their QR pass or live queue.', 'Tambahkan tombol agar tamu bisa langsung buka tiket QR atau antrean mereka.')" />
             </div>
 
             <!-- Exact Native Apple Liquid Glass Toggle Switch -->
@@ -265,7 +289,7 @@
               @click="patchTemplate({ includeLiveTrackingButton: activeTemplate.includeLiveTrackingButton === false })"
               class="apple-glass-switch h-[22px] w-[40px] focus:outline-none"
               :class="{ 'is-on': activeTemplate.includeLiveTrackingButton !== false }"
-              title="Toggle Live Pass Button"
+              :title="pick('Toggle action button', 'Aktifkan/matikan tombol aksi')"
             >
               <span
                 aria-hidden="true"
@@ -277,14 +301,14 @@
 
           <div v-if="activeTemplate.includeLiveTrackingButton !== false" class="flex flex-col gap-[6px] w-full">
             <p class="font-707 font-medium text-[12px] leading-[16px] text-neutral-700">
-              Button Label
+              {{ pick('Button Label', 'Label Tombol') }}
             </p>
             <div class="border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
               <input
                 type="text"
                 :value="activeTemplate.liveTrackingButtonLabel || ''"
                 @input="patchTemplate({ liveTrackingButtonLabel: ($event.target as HTMLInputElement).value })"
-                :placeholder="activeVariant === 'ready' ? 'VIEW LIVE QUEUE' : 'VIEW LIVE PASS'"
+                :placeholder="activeVariant === 'ready' ? pick('VIEW LIVE QUEUE', 'LIHAT ANTREAN') : pick('VIEW QR PASS', 'LIHAT TIKET QR')"
                 class="w-full text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 uppercase tracking-tight"
               />
             </div>
@@ -293,10 +317,10 @@
       </InspectorSection>
 
       <!-- 4. Delivery & Actions -->
-      <InspectorSection title="Delivery & Actions" :default-open="false">
+      <InspectorSection :title="pick('Sending & Reset', 'Pengiriman & Reset')" :default-open="false">
         <div class="content-stretch flex flex-col gap-[12px] items-start p-[24px] shrink-0 w-full">
           <p class="font-707 text-[11.5px] leading-[16px] text-neutral-500">
-            Email design syncs automatically on save. Turn automated sending on/off and manage guest delivery logs in Campaign Hub.
+            {{ pick('Your email design saves automatically. Manage auto-sending and check delivery history in Hub.', 'Desain email tersimpan otomatis. Atur pengiriman otomatis dan cek riwayat email di Hub.') }}
           </p>
 
           <button
@@ -304,7 +328,7 @@
             @click="resetCurrentVariant"
             class="apple-glass-btn w-full h-[36px] rounded-[8px] font-707 font-medium text-[12px] flex items-center justify-center cursor-pointer transition-all"
           >
-            Reset {{ currentVariantMeta.shortLabel }} to Default
+            {{ pick('Reset {name} to Default', 'Reset {name} ke Awal', { name: currentShortLabel }) }}
           </button>
 
           <button
@@ -312,7 +336,7 @@
             @click="handleRemoveEmailPage"
             class="apple-glass-btn w-full h-[36px] rounded-[8px] font-707 font-medium text-[12px] !text-rose-600 flex items-center justify-center cursor-pointer transition-all"
           >
-            Remove Email Page
+            {{ pick('Remove Email Templates', 'Hapus Template Email') }}
           </button>
         </div>
       </InspectorSection>
@@ -326,15 +350,18 @@ import { Mail, X, Upload, Image as ImageIcon } from 'lucide-vue-next';
 import { useEditorStore } from '../../stores/editorStore.ts';
 import { uploadMediaDirectly } from '../../services/mediaService.ts';
 import { sizedUrl } from '../../services/responsiveImage.ts';
+import { useI18n } from '../../i18n/index.ts';
 import InspectorSection from './InspectorSection.vue';
+import AiRefineButton from './AiRefineButton.vue';
 import InfoHint from '../common/InfoHint.vue';
 import type { EmailTemplateDesign, EmailTemplateVariantKey } from '../../types/editor.ts';
 import {
   DEFAULT_EMAIL_DESIGN,
   EMAIL_VARIABLE_TOKENS,
-  getContextualEmailVariants,
+  getAllStudioEmailVariants,
   resolveEmailDesign,
-  getEmailVariantTemplate
+  getEmailVariantTemplate,
+  type EmailVariantMeta
 } from '../../utils/emailDesign.ts';
 
 defineProps<{
@@ -346,6 +373,7 @@ const emit = defineEmits<{
 }>();
 
 const editorStore = useEditorStore();
+const { pick, isId } = useI18n();
 const isUploadingBanner = ref(false);
 
 const emailPage = computed(() => {
@@ -353,23 +381,79 @@ const emailPage = computed(() => {
   return editorStore.pages.find(p => p.kind === 'email') || null;
 });
 
-const contextualVariants = computed(() =>
-  getContextualEmailVariants(editorStore.pages, editorStore.campaignGoal)
+const studioVariants = computed(() =>
+  getAllStudioEmailVariants(editorStore.pages, editorStore.campaignGoal)
 );
 
 const emailDesign = computed(() => resolveEmailDesign(emailPage.value));
 const activeVariant = computed<EmailTemplateVariantKey>(() => {
   const raw = emailDesign.value.activeVariant || 'pass';
-  return contextualVariants.value.some(v => v.key === raw)
+  return studioVariants.value.some(v => v.key === raw)
     ? raw
-    : contextualVariants.value[0].key;
+    : studioVariants.value[0].key;
 });
 const currentVariantMeta = computed(
-  () => contextualVariants.value.find(v => v.key === activeVariant.value) || contextualVariants.value[0]
+  () => studioVariants.value.find(v => v.key === activeVariant.value) || studioVariants.value[0]
 );
 const activeTemplate = computed(() =>
   getEmailVariantTemplate(emailDesign.value, activeVariant.value)
 );
+
+function variantShortLabel(meta: EmailVariantMeta): string {
+  switch (meta.key) {
+    case 'pass':
+      return meta.shortLabel === 'Confirmation'
+        ? pick('Confirmation', 'Konfirmasi')
+        : pick('Ticket & Pass', 'Tiket & Pass');
+    case 'applicationReceived':
+      return pick('App Received', 'Pendaftaran Masuk');
+    case 'declined':
+      return pick('Not Selected', 'Belum Terpilih');
+    case 'waitlist':
+      return pick('Waitlist', 'Daftar Tunggu');
+    case 'promoted':
+      return pick('Spot Opened', 'Dapat Slot');
+    case 'ready':
+      return pick('Turn Ready', 'Giliran Masuk');
+    case 'reminder':
+      return pick('Reminder', 'Pengingat');
+    default:
+      return meta.shortLabel;
+  }
+}
+
+function variantTriggerHint(meta: EmailVariantMeta): string {
+  switch (meta.key) {
+    case 'pass':
+      return meta.shortLabel === 'Confirmation'
+        ? pick('Sent automatically when a guest submits the form.', 'Terkirim otomatis saat tamu selesai isi formulir.')
+        : pick('Sent automatically when a guest registers or gets approved.', 'Terkirim otomatis saat tamu daftar atau disetujui.');
+    case 'applicationReceived':
+      return pick('Sent right away for approval-based campaigns.', 'Langsung terkirim untuk campaign dengan kurasi tamu.');
+    case 'declined':
+      return pick('Sent politely if an applicant is not selected.', 'Terkirim sopan jika pendaftar belum terpilih.');
+    case 'waitlist':
+      return pick('Sent when slots are full and a guest joins the waitlist.', 'Terkirim saat kuota penuh dan tamu masuk daftar tunggu.');
+    case 'promoted':
+      return pick('Sent with their QR pass when a spot opens up.', 'Terkirim bersama tiket QR saat ada slot kosong.');
+    case 'ready':
+      return pick('Sent when a guest in queue is called to enter.', 'Terkirim saat giliran tamu di antrean dipanggil masuk.');
+    case 'reminder':
+      return pick('Sent before the event with their QR pass attached.', 'Terkirim sebelum acara dengan tiket QR terlampir.');
+    default:
+      return meta.triggerHint;
+  }
+}
+
+function tokenLabel(key: string, fallback: string): string {
+  if (key === 'name') return pick('Guest Name', 'Nama Tamu');
+  if (key === 'campaign') return pick('Campaign', 'Nama Acara');
+  if (key === 'queue_number') return pick('Queue #', 'No. Antrean');
+  if (key === 'access_id') return 'Access ID';
+  return fallback;
+}
+
+const currentShortLabel = computed(() => variantShortLabel(currentVariantMeta.value));
 
 function isVariantEnabled(variant: EmailTemplateVariantKey): boolean {
   return getEmailVariantTemplate(emailDesign.value, variant).enabled !== false;
@@ -435,7 +519,9 @@ async function handleBannerFileChange(e: Event) {
 function resetCurrentVariant() {
   const defaults = DEFAULT_EMAIL_DESIGN[activeVariant.value];
   editorStore.updateEmailTemplate(activeVariant.value, { ...defaults });
-  editorStore.showToast(`Reset ${currentVariantMeta.value.shortLabel} email to defaults.`);
+  editorStore.showToast(
+    pick('Reset {name} email to default.', 'Email {name} dikembalikan ke awal.', { name: currentShortLabel.value })
+  );
 }
 
 function handleRemoveEmailPage() {

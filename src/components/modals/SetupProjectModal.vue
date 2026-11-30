@@ -25,14 +25,14 @@
               :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'"
               data-node-id="224:9594"
             >
-              New Project
+              {{ pick('Create New Campaign', 'Buat Campaign Baru') }}
             </h2>
             <p
               class="text-[12.5px] font-normal leading-[17px]"
               :class="isDark ? 'text-[#9ca3af]' : 'text-[#6e6e73]'"
               data-node-id="224:9597"
             >
-              Name your campaign, set its access format, and customize the link.
+              {{ pick('Give your campaign a name, set the schedule, and customize the link.', 'Kasih nama campaign, atur jadwalnya, dan sesuaikan link-nya.') }}
             </p>
           </div>
 
@@ -41,8 +41,8 @@
             @click="emit('close')"
             class="setup-close-btn apple-press"
             :class="isDark ? 'is-dark' : 'is-light'"
-            title="Close (Esc)"
-            aria-label="Close"
+            :title="pick('Close (Esc)', 'Tutup (Esc)')"
+            :aria-label="pick('Close', 'Tutup')"
             data-node-id="224:9595"
           >
             <X class="w-[14px] h-[14px] stroke-[2]" />
@@ -59,14 +59,14 @@
                 class="text-[12px] font-medium leading-[16px]"
                 :class="isDark ? 'text-[#d4d4d8]' : 'text-[#404040]'"
               >
-                Project name
+                {{ pick('Campaign name', 'Nama campaign') }}
               </label>
               <input
                 id="setup-project-name"
                 v-model="campaignName"
                 ref="nameInputRef"
                 type="text"
-                placeholder="e.g. Elite Court Session — Nov 2026"
+                :placeholder="pick('e.g. Weekend Pop-Up — Nov 2026', 'mis. Pop-Up Akhir Pekan — Nov 2026')"
                 required
                 class="setup-input w-full h-[44px] px-[14px] rounded-[12px] text-[13.5px] font-normal outline-none transition-all"
                 :class="isDark ? 'is-dark' : 'is-light'"
@@ -81,7 +81,7 @@
                 class="text-[12px] font-medium leading-[16px]"
                 :class="isDark ? 'text-[#d4d4d8]' : 'text-[#404040]'"
               >
-                Brand workspace
+                {{ pick('Brand', 'Brand') }}
               </label>
               <div class="relative w-full">
                 <select
@@ -113,13 +113,13 @@
                   class="text-[12px] font-medium leading-[16px]"
                   :class="isDark ? 'text-[#d4d4d8]' : 'text-[#404040]'"
                 >
-                  Event format
+                  {{ pick('Event schedule', 'Jadwal event') }}
                 </span>
                 <span
                   class="text-[11px] font-normal"
                   :class="isDark ? 'text-[#71717a]' : 'text-[#8c8c8c]'"
                 >
-                  Sets access validity
+                  {{ pick('Controls pass validity', 'Atur masa berlaku tiket') }}
                 </span>
               </div>
 
@@ -127,7 +127,7 @@
                 class="setup-seg-track relative grid grid-cols-3 p-[4px] rounded-[14px] w-full"
                 :class="isDark ? 'is-dark' : 'is-light'"
                 role="radiogroup"
-                aria-label="Event format"
+                :aria-label="pick('Event schedule', 'Jadwal event')"
               >
                 <!-- Smooth Sliding Glass Pill Indicator -->
                 <div
@@ -147,9 +147,9 @@
                 >
                   <span class="inline-flex items-center gap-[5px] text-[11.5px] leading-none">
                     <Repeat class="w-[12.5px] h-[12.5px] shrink-0" />
-                    <span>Daily Rolling</span>
+                    <span>{{ pick('Daily Rolling', 'Harian') }}</span>
                   </span>
-                  <span class="text-[10px] mt-[3px] opacity-70 leading-none">Daily reset</span>
+                  <span class="text-[10px] mt-[3px] opacity-70 leading-none">{{ pick('Resets daily', 'Reset tiap hari') }}</span>
                 </button>
 
                 <button
@@ -162,9 +162,9 @@
                 >
                   <span class="inline-flex items-center gap-[5px] text-[11.5px] leading-none">
                     <Calendar class="w-[12.5px] h-[12.5px] shrink-0" />
-                    <span>Single Day</span>
+                    <span>{{ pick('Single Day', 'Satu Hari') }}</span>
                   </span>
-                  <span class="text-[10px] mt-[3px] opacity-70 leading-none">1 specific date</span>
+                  <span class="text-[10px] mt-[3px] opacity-70 leading-none">{{ pick('1 fixed date', '1 tanggal pasti') }}</span>
                 </button>
 
                 <button
@@ -177,9 +177,9 @@
                 >
                   <span class="inline-flex items-center gap-[5px] text-[11.5px] leading-none">
                     <CalendarRange class="w-[12.5px] h-[12.5px] shrink-0" />
-                    <span>Multi-Day</span>
+                    <span>{{ pick('Multi-Day', 'Multi-Hari') }}</span>
                   </span>
-                  <span class="text-[10px] mt-[3px] opacity-70 leading-none">Form picker</span>
+                  <span class="text-[10px] mt-[3px] opacity-70 leading-none">{{ pick('Guest picks date', 'Tamu pilih tanggal') }}</span>
                 </button>
               </div>
 
@@ -201,8 +201,8 @@
                       <AppleGlassDatePicker
                         v-model="startDate"
                         :dark="isDark"
-                        placeholder="Start date"
-                        label="Campaign start date"
+                        :placeholder="pick('Start date', 'Tanggal mulai')"
+                        :label="pick('Campaign start date', 'Tanggal mulai campaign')"
                         :range-start="startDate"
                         :range-end="endDate"
                         @open-change="handlePickerOpenChange"
@@ -210,8 +210,8 @@
                       <AppleGlassDatePicker
                         v-model="endDate"
                         :dark="isDark"
-                        placeholder="End date"
-                        label="Campaign end date"
+                        :placeholder="pick('End date', 'Tanggal selesai')"
+                        :label="pick('Campaign end date', 'Tanggal selesai campaign')"
                         :range-start="startDate"
                         :range-end="endDate"
                         @open-change="handlePickerOpenChange"
@@ -221,7 +221,7 @@
                       class="text-[11px] leading-[15.5px] px-[2px]"
                       :class="isDark ? 'text-[#9ca3af]' : 'text-[#737373]'"
                     >
-                      Campaign runs across this period. Passes automatically stamp today's date with daily queue resets.
+                      {{ pick('Runs across these dates. Each pass shows today’s date and the queue resets every day.', 'Berjalan sepanjang periode ini. Tiket otomatis pakai tanggal hari itu dan antrean reset tiap hari.') }}
                     </p>
                   </div>
 
@@ -234,15 +234,15 @@
                     <AppleGlassDatePicker
                       v-model="eventDate"
                       :dark="isDark"
-                      placeholder="Select event date"
-                      label="Event date"
+                      :placeholder="pick('Pick event date', 'Pilih tanggal event')"
+                      :label="pick('Event date', 'Tanggal event')"
                       @open-change="handlePickerOpenChange"
                     />
                     <p
                       class="text-[11px] leading-[15.5px] px-[2px]"
                       :class="isDark ? 'text-[#9ca3af]' : 'text-[#737373]'"
                     >
-                      Auto-populates "Access Valid For" on guest passes and PDF tickets without asking guests for a date.
+                      {{ pick('Automatically shown on guest QR passes and PDF tickets—no need to ask guests for a date.', 'Otomatis tampil di tiket QR dan PDF tamu, jadi tamu nggak perlu pilih tanggal lagi.') }}
                     </p>
                   </div>
 
@@ -256,7 +256,7 @@
                       class="text-[11px] leading-[15.5px] px-[2px]"
                       :class="isDark ? 'text-[#9ca3af]' : 'text-[#737373]'"
                     >
-                      Guests pick their session or arrival date from form widgets or modal selectors you configure.
+                      {{ pick('Guests choose their preferred date or session right inside your sign-up form.', 'Tamu bisa pilih sendiri tanggal atau sesi yang diinginkan langsung di form pendaftaran.') }}
                     </p>
                   </div>
                 </Transition>
@@ -270,7 +270,7 @@
                 class="text-[12px] font-medium leading-[16px]"
                 :class="isDark ? 'text-[#d4d4d8]' : 'text-[#404040]'"
               >
-                Campaign URL
+                {{ pick('Campaign link', 'Link campaign') }}
               </label>
               <div
                 class="setup-input-wrap h-[44px] rounded-[12px] flex items-center overflow-hidden transition-all w-full"
@@ -291,7 +291,7 @@
                   v-model="campaignSlug"
                   @input="handleSlugInput"
                   type="text"
-                  placeholder="your-campaign-slug"
+                  :placeholder="pick('your-campaign-link', 'nama-link-campaign')"
                   class="flex-1 min-w-0 h-full px-[11px] bg-transparent text-[13px] font-mono font-normal focus:outline-none border-none"
                   :class="isDark ? 'text-[#f5f5f5] placeholder:text-[#71717a]' : 'text-[#111111] placeholder:text-[#a3a3a3]'"
                   data-node-id="224:9608"
@@ -309,7 +309,7 @@
               :class="isDark ? 'is-dark' : 'is-light'"
               data-node-id="I224:9605;176:5764"
             >
-              <span>Create Project</span>
+              <span>{{ pick('Create Campaign', 'Buat Campaign') }}</span>
             </button>
           </div>
         </form>
@@ -321,7 +321,7 @@
   <CampaignGoalFlowStage
     :is-open="isOpen && showGoalStage"
     :dark="isDark"
-    :project-title="campaignName.trim() || 'New Campaign'"
+    :project-title="campaignName.trim() || pick('New Campaign', 'Campaign Baru')"
     @back="showGoalStage = false"
     @close="handleCloseAll"
     @select="handleGoalSelected"
@@ -338,6 +338,7 @@ import { useEditorStore } from '../../stores/editorStore.ts';
 import { useAuthStore } from '../../stores/authStore.ts';
 import { useBrandStore } from '../../stores/brandStore.ts';
 import { useThemeStore } from '../../stores/themeStore.ts';
+import { useI18n } from '../../i18n/index.ts';
 import type { CampaignGoal, EventConfig } from '../../types/editor.ts';
 
 const props = withDefaults(defineProps<{
@@ -357,6 +358,7 @@ const editorStore = useEditorStore();
 const authStore = useAuthStore();
 const brandStore = useBrandStore();
 const themeStore = useThemeStore();
+const { pick } = useI18n();
 
 const isDark = computed(() => {
   if (typeof props.dark === 'boolean') return props.dark;
@@ -542,7 +544,7 @@ function handleCreate() {
 }
 
 function handleGoalSelected(payload: { goal: CampaignGoal; useRecommendedFlow: boolean }) {
-  const title = campaignName.value.trim() || 'Untitled Activation Project';
+  const title = campaignName.value.trim() || pick('Untitled Campaign', 'Campaign Tanpa Judul');
   const slug = campaignSlug.value.trim() || slugify(title) || undefined;
   const brandSlug = selectedBrandSlug.value
     || ((!authStore.isSuperAdmin && authStore.currentUser?.assignedBrands?.[0] && authStore.currentUser.assignedBrands[0] !== 'all')

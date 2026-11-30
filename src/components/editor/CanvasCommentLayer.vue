@@ -120,7 +120,13 @@
         <div class="flex items-center justify-between gap-2 pt-0.5 text-[10.5px] opacity-55">
           <span class="truncate">{{ hoveredPinThread.widgetLabel || pageLabel }}</span>
           <span class="shrink-0">
-            {{ hoveredPinThread.replies.length > 0 ? `${hoveredPinThread.replies.length} ${hoveredPinThread.replies.length === 1 ? 'reply' : 'replies'}` : 'Click to open' }}
+            {{
+              hoveredPinThread.replies.length > 0
+                ? (hoveredPinThread.replies.length === 1
+                    ? pick('1 reply', '1 balasan')
+                    : pick('{n} replies', '{n} balasan', { n: hoveredPinThread.replies.length }))
+                : pick('Click to open', 'Klik untuk buka')
+            }}
           </span>
         </div>
       </div>
@@ -144,7 +150,7 @@
             type="button"
             @click="editorStore.cancelDraftComment()"
             class="size-[22px] rounded-full flex items-center justify-center opacity-60 hover:opacity-100 cursor-pointer transition-opacity"
-            title="Cancel (Esc)"
+            :title="pick('Cancel (Esc)', 'Batal (Esc)')"
           >
             <X class="w-3.5 h-3.5" />
           </button>
@@ -156,7 +162,7 @@
             v-model="draftBody"
             rows="2"
             maxlength="1500"
-            :placeholder="`Comment on ${editorStore.draftCommentAnchor?.widgetLabel || 'this layout'}… Type @ to mention`"
+            :placeholder="pick('Add a comment on {target}… Type @ to mention', 'Tulis komentar di {target}… Ketik @ untuk mention', { target: editorStore.draftCommentAnchor?.widgetLabel || pick('this page', 'halaman ini') })"
             class="w-full rounded-[12px] px-3 py-2 text-[12.5px] leading-[18px] resize-none outline-none border-[0.5px] transition-colors"
             :class="isDark
               ? 'bg-white/[0.06] border-white/[0.12] focus:border-[#0D72CB] text-white placeholder:text-white/[0.38]'
@@ -212,10 +218,10 @@
               :class="isDark
                 ? 'bg-white/[0.06] border-white/[0.10] text-white/75 hover:text-white hover:bg-white/[0.12]'
                 : 'bg-black/[0.04] border-black/[0.08] text-black/65 hover:text-black hover:bg-black/[0.08]'"
-              title="Mention Superadmin or teammate (@)"
+              :title="pick('Mention Superadmin or a teammate (@)', 'Mention Superadmin atau rekan tim (@)')"
             >
               <AtSign class="w-3 h-3" />
-              <span>Mention</span>
+              <span>{{ pick('Mention', 'Mention') }}</span>
             </button>
           </div>
           <button
@@ -224,7 +230,7 @@
             @click="submitDraftComment"
             class="h-[28px] px-3 rounded-full bg-[#0D72CB] hover:bg-[#0b61ad] text-white text-[11.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40 transition-colors apple-press"
           >
-            <span>{{ isPosting ? 'Posting…' : 'Post' }}</span>
+            <span>{{ isPosting ? pick('Posting…', 'Mengirim…') : pick('Post', 'Kirim') }}</span>
             <Send class="w-3 h-3" />
           </button>
         </div>
@@ -257,7 +263,7 @@
               v-if="activeThread.status === 'resolved'"
               class="text-[10px] font-medium text-[#0D72CB] shrink-0"
             >
-              Resolved
+              {{ pick('Resolved', 'Selesai') }}
             </span>
           </div>
 
@@ -270,7 +276,7 @@
               :class="activeThread.status === 'resolved'
                 ? 'bg-[#0D72CB] text-white'
                 : (isDark ? 'text-white/65 hover:text-white hover:bg-white/[0.10]' : 'text-black/60 hover:text-black hover:bg-black/[0.06]')"
-              :title="activeThread.status === 'resolved' ? 'Reopen thread' : 'Resolve thread'"
+              :title="activeThread.status === 'resolved' ? pick('Reopen comment', 'Buka lagi komentar') : pick('Mark as resolved', 'Tandai selesai')"
             >
               <CheckCircle2 class="w-3.5 h-3.5" />
             </button>
@@ -280,7 +286,7 @@
               @click="editorStore.deleteCanvasComment(activeThread.id)"
               class="size-[26px] rounded-full flex items-center justify-center transition-colors cursor-pointer"
               :class="isDark ? 'text-white/50 hover:text-red-400 hover:bg-red-500/15' : 'text-black/45 hover:text-red-600 hover:bg-red-500/10'"
-              title="Delete thread"
+              :title="pick('Delete comment', 'Hapus komentar')"
             >
               <Trash2 class="w-3.5 h-3.5" />
             </button>
@@ -289,7 +295,7 @@
               @click="editorStore.openCommentThread(null)"
               class="size-[26px] rounded-full flex items-center justify-center transition-colors cursor-pointer"
               :class="isDark ? 'text-white/55 hover:text-white hover:bg-white/[0.10]' : 'text-black/50 hover:text-black hover:bg-black/[0.06]'"
-              title="Close (Esc)"
+              :title="pick('Close (Esc)', 'Tutup (Esc)')"
             >
               <X class="w-3.5 h-3.5" />
             </button>
@@ -402,7 +408,7 @@
             @mousedown.prevent="insertAtTrigger('reply')"
             class="size-[28px] rounded-full flex items-center justify-center shrink-0 cursor-pointer transition-colors"
             :class="isDark ? 'text-white/55 hover:text-white hover:bg-white/[0.10]' : 'text-black/50 hover:text-black hover:bg-black/[0.06]'"
-            title="Mention Superadmin or teammate (@)"
+            :title="pick('Mention Superadmin or a teammate (@)', 'Mention Superadmin atau rekan tim (@)')"
           >
             <AtSign class="w-3.5 h-3.5" />
           </button>
@@ -412,7 +418,7 @@
             v-model="replyBody"
             type="text"
             maxlength="1500"
-            placeholder="Reply… (@ to mention)"
+            :placeholder="pick('Write a reply… (@ to mention)', 'Tulis balasan… (@ untuk mention)')"
             class="flex-1 h-[32px] px-3 rounded-full text-[12px] outline-none border-[0.5px] transition-colors"
             :class="isDark
               ? 'bg-white/[0.06] border-white/[0.10] focus:border-[#0D72CB] text-white placeholder:text-white/[0.38]'
@@ -426,7 +432,7 @@
             :disabled="isReplying || !replyBody.trim()"
             @click="submitReply"
             class="size-[30px] rounded-full bg-[#0D72CB] hover:bg-[#0b61ad] text-white flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-35 transition-colors apple-press"
-            title="Send reply"
+            :title="pick('Send reply', 'Kirim balasan')"
           >
             <Send class="w-3.5 h-3.5" />
           </button>
@@ -442,6 +448,7 @@ import { MessageCircle, X, Send, CheckCircle2, Trash2, AtSign } from 'lucide-vue
 import { useEditorStore } from '../../stores/editorStore.ts';
 import { useAuthStore } from '../../stores/authStore.ts';
 import { useThemeStore } from '../../stores/themeStore.ts';
+import { useI18n } from '../../i18n/index.ts';
 import {
   splitMentionSegments,
   extractActiveMentionQuery,
@@ -459,6 +466,7 @@ const props = defineProps<{
 const editorStore = useEditorStore();
 const authStore = useAuthStore();
 const themeStore = useThemeStore();
+const { pick, isId } = useI18n();
 const isDark = computed(() => themeStore.isDark);
 
 const layerRef = ref<HTMLElement | null>(null);
@@ -493,7 +501,7 @@ const projectOwnerCandidate = computed<MentionCandidate | null>(() => {
     handle: ownerName,
     name: ownerName,
     initials: initialsFrom(ownerName),
-    roleLabel: 'Owner',
+    roleLabel: pick('Owner', 'Pemilik'),
     color: '#111111',
     email: proj.owner_email || ''
   };
@@ -510,9 +518,9 @@ const mentionCandidates = computed<MentionCandidate[]>(() => {
     list.push({
       id: 'superadmin',
       handle: 'Superadmin',
-      name: 'Superadmin (707 Team)',
+      name: pick('Superadmin (707 Team)', 'Superadmin (Tim 707)'),
       initials: 'SA',
-      roleLabel: '707 Admin',
+      roleLabel: pick('707 Admin', 'Admin 707'),
       color: '#7e2c32'
     });
     seen.add('superadmin');
@@ -538,7 +546,7 @@ const mentionCandidates = computed<MentionCandidate[]>(() => {
       handle: c.name,
       name: c.name,
       initials: c.initials || initialsFrom(c.name),
-      roleLabel: c.role === 'viewer' ? 'Viewer' : 'Editor',
+      roleLabel: c.role === 'viewer' ? pick('Viewer', 'Peninjau') : pick('Editor', 'Editor'),
       color: '#0D72CB',
       email: c.email
     });
@@ -672,7 +680,7 @@ const hoveredTarget = ref<{
 } | null>(null);
 
 const pageLabel = computed(() =>
-  props.page.page_name || props.page.title || `Page ${props.pageIndex + 1}`
+  props.page.page_name || props.page.title || pick('Page {n}', 'Halaman {n}', { n: props.pageIndex + 1 })
 );
 
 function setPinButtonRef(id: string, el: HTMLElement | null) {
@@ -683,21 +691,22 @@ function setPinButtonRef(id: string, el: HTMLElement | null) {
 function friendlyWidgetLabel(widget?: WidgetItem): string {
   if (!widget) return pageLabel.value;
   const map: Record<string, string> = {
-    HeroDrop: 'Media & Banner',
-    TextBanner: 'Text Block',
-    RegistrationForm: 'Registration Form',
-    MultipleChoice: 'Choice Question',
-    FieldInput: 'Field Input',
-    ActionButton: 'Action Button',
-    DocumentUpload: 'Document Upload',
-    LiveQueuePass: 'E-Pass Card',
-    ModalPopup: 'Pop-up Modal',
-    TicketHeader: 'Ticket Header',
-    TicketQr: 'Ticket QR',
-    TicketDetails: 'Ticket Details',
-    TicketFooter: 'Ticket Footer',
-    TicketBrandLogo: 'Brand Logo',
-    TicketBanner: 'Ticket Banner'
+    HeroDrop: pick('Media & Banner', 'Media & Banner'),
+    TextBanner: pick('Text Block', 'Blok Teks'),
+    RegistrationForm: pick('Registration Form', 'Form Pendaftaran'),
+    MultipleChoice: pick('Choice Question', 'Pertanyaan Pilihan'),
+    FieldInput: pick('Input Field', 'Kolom Isian'),
+    ActionButton: pick('Action Button', 'Tombol Aksi'),
+    DocumentUpload: pick('File Upload', 'Unggah Dokumen'),
+    AccessVerification: pick('Guest Verification', 'Verifikasi Tamu'),
+    LiveQueuePass: pick('E-Pass Card', 'Kartu E-Pass'),
+    ModalPopup: pick('Pop-up Window', 'Pop-up'),
+    TicketHeader: pick('Ticket Header', 'Header Tiket'),
+    TicketQr: pick('Ticket QR', 'QR Tiket'),
+    TicketDetails: pick('Ticket Details', 'Detail Tiket'),
+    TicketFooter: pick('Ticket Footer', 'Footer Tiket'),
+    TicketBrandLogo: pick('Brand Logo', 'Logo Brand'),
+    TicketBanner: pick('Ticket Banner', 'Banner Tiket')
   };
   return map[widget.type] || widget.type;
 }
@@ -987,13 +996,13 @@ function formatRelativeTime(iso: string): string {
   const ts = Date.parse(iso);
   if (!Number.isFinite(ts)) return '';
   const diffSec = Math.max(0, Math.round((Date.now() - ts) / 1000));
-  if (diffSec < 30) return 'just now';
-  if (diffSec < 60) return `${diffSec}s ago`;
+  if (diffSec < 30) return pick('just now', 'baru saja');
+  if (diffSec < 60) return pick('{n}s ago', '{n} dtk lalu', { n: diffSec });
   const min = Math.round(diffSec / 60);
-  if (min < 60) return `${min}m ago`;
+  if (min < 60) return pick('{n}m ago', '{n} mnt lalu', { n: min });
   const hr = Math.round(min / 60);
-  if (hr < 24) return `${hr}h ago`;
-  return `${Math.round(hr / 24)}d ago`;
+  if (hr < 24) return pick('{n}h ago', '{n} jam lalu', { n: hr });
+  return pick('{n}d ago', '{n} hari lalu', { n: Math.round(hr / 24) });
 }
 
 // Keep pin & popover coordinates synced when panning, zooming, resizing, or reordering widgets

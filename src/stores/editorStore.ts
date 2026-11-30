@@ -11,6 +11,8 @@ import { stripTextAnswers } from '../components/editor/guestAnswers.ts';
 import { useBrandStore } from './brandStore.ts';
 import { auditCampaign, type AuditIssue, type CampaignAuditReport } from '../utils/campaignAudit.ts';
 import { buildGoalStarterPages } from '../utils/campaignGoals.ts';
+import { buildPageFlowLayout } from '../utils/pageFlowGraph.ts';
+import { normalizeCtaAction } from '../components/editor/ctaActions.ts';
 import {
   EMAIL_ARTBOARD_WIDTH,
   defaultEmailPage,
@@ -55,7 +57,8 @@ export function inferPageName(page: ActivationPage, pageIndex: number): string {
   if (tree.some(w => w.type === 'LiveQueuePass')) return 'Live Queue Pass';
   if (tree.some(w => w.type === 'GuestEPass' || w.type === 'PassCTA')) return 'Pass & Confirmation';
 
-  // 2. Forms & Registration
+  // 2. Forms, Verification & Registration
+  if (tree.some(w => w.type === 'AccessVerification')) return 'Invite Check';
   if (tree.some(w => w.type === 'RaffleForm')) return 'Raffle Registration';
   if (tree.some(w => w.type === 'RsvpForm')) return 'RSVP Form';
   const regForm = tree.find(w => w.type === 'RegistrationForm');
@@ -354,6 +357,7 @@ export const useEditorStore = defineStore('editor', () => {
   const isChoiceSidebarOpen = ref<boolean>(false);
   const isFormSidebarOpen = ref<boolean>(false);
   const isDocumentSidebarOpen = ref<boolean>(false);
+  const isVerificationSidebarOpen = ref<boolean>(false);
   const isModalSidebarOpen = ref<boolean>(false);
   const activeModalKey = ref<'modalProps' | 'secondaryModalProps'>('modalProps');
   const activeChoiceModalOptionId = ref<string | null>(null);
@@ -370,6 +374,7 @@ export const useEditorStore = defineStore('editor', () => {
   const isPreFlightOpen = ref<boolean>(false);
   const focusedAuditIssueId = ref<string | null>(null);
   const pinnedAuditPageId = ref<string | null>(null);
+  const focusedCopyTarget = ref<{ pageId: string; widgetId: string; propPath?: string } | null>(null);
   const selectedMediaRatio = ref<string>('Full screen landing page');
 
   const campaignGoal = computed<CampaignGoal>(
@@ -467,20 +472,45 @@ export const useEditorStore = defineStore('editor', () => {
     return hero?.props?.ratio === 'Dynamic Fit';
   });
 
-  function canAddWidget(type: WidgetType): { allowed: boolean; reason?: string } {
+  const isCurrentPageVerificationOnly = computed(() => {
+    const tree = currentPage.value?.widget_tree || [];
+    return tree.some(w => w.type === 'AccessVerification');
+  });
+
+  function canAddWidget(type: WidgetType, targetPageOverride?: ActivationPage): { allowed: boolean; reason?: string } {
+    const page = targetPageOverride || currentPage.value;
     // Email pages use a structured email template inspector rather than freeform widgets.
-    if (currentPage.value?.kind === 'email') {
+    if (page?.kind === 'email') {
       return { allowed: false, reason: 'Guest Email uses the structured Email Design inspector on the right.' };
     }
     // The Ticket page holds only what can be printed on a pass.
-    if (currentPage.value?.kind === 'ticket') {
+    if (page?.kind === 'ticket') {
       if (['TicketField', 'TextBanner', 'HeroDrop'].includes(type)) return { allowed: true };
       return { allowed: false, reason: 'The Ticket page takes text, images and ticket data blocks only.' };
     }
     if (type === 'TicketField') {
       return { allowed: false, reason: 'Ticket data blocks go on the Ticket page.' };
     }
-    const tree = currentPage.value?.widget_tree || [];
+    const tree = page?.widget_tree || [];
+
+    // Invite Check (AccessVerification) pages are dedicated: standalone centered block with its own built-in sticky button.
+    const hasVerification = tree.some(w => w.type === 'AccessVerification');
+    if (hasVerification) {
+      return {
+        allowed: false,
+        reason: 'Invite Check uses its own dedicated page with a built-in bottom button. Add a new page for other blocks.'
+      };
+    }
+    if (type === 'AccessVerification') {
+      if (tree.length > 0) {
+        return {
+          allowed: false,
+          reason: 'Invite Check needs its own empty page (it already includes a built-in bottom button). Add a new page or remove existing blocks first.'
+        };
+      }
+      return { allowed: true };
+    }
+
     const hero = tree.find(w => w.type === 'HeroDrop');
     if (hero?.props?.ratio === 'Dynamic Fit') {
       if (type === 'HeroDrop') {
@@ -648,11 +678,22 @@ export const useEditorStore = defineStore('editor', () => {
 
   function focusPage(index: number) {
     if (index < 0 || index >= pages.value.length) return;
+    let resolvedIndex = index;
+    if (isPagesOpen.value && !isReadOnlyViewer.value) {
+      const targetId = pages.value[index]?.id;
+      if (syncCanvasPageOrderToFlow()) {
+        pushHistory();
+      }
+      if (targetId) {
+        const nextIdx = pages.value.findIndex(p => p.id === targetId);
+        if (nextIdx >= 0) resolvedIndex = nextIdx;
+      }
+    }
     isFitMode.value = true;
     zoomLevel.value = fitZoomLevel.value;
-    if (activePageIndex.value !== index) {
+    if (activePageIndex.value !== resolvedIndex) {
       isHeroFreeDragActive.value = false;
-      activePageIndex.value = index;
+      activePageIndex.value = resolvedIndex;
       selectedWidgetId.value = null;
     }
     isPagesOpen.value = false;
@@ -660,7 +701,8 @@ export const useEditorStore = defineStore('editor', () => {
     isPreFlightOpen.value = false;
     pinnedAuditPageId.value = null;
     focusedAuditIssueId.value = null;
-    centerCanvasOnPage(index, fitZoomLevel.value);
+    focusedCopyTarget.value = null;
+    centerCanvasOnPage(resolvedIndex, fitZoomLevel.value);
   }
 
   /** Index of the Ticket page, or -1. */
@@ -1073,17 +1115,28 @@ export const useEditorStore = defineStore('editor', () => {
           expiredText: 'RAFFLE CLOSED'
         };
         break;
-      case 'RaffleForm':
+      case 'RaffleForm': {
+        const ts = Date.now();
         defaultProps = {
+          title: 'ENTER RAFFLE',
+          subtitle: 'One entry per verified guest.',
           heading: 'ENTER RAFFLE',
-          subheading: 'One entry per verified ID/KTP',
+          subheading: 'One entry per verified guest.',
+          titleTypographyStyle: 'heading-3',
+          typographyStyle: 'heading-3',
+          showSizePicker: true,
+          sizeLabel: 'Select Size',
           sizeSystem: 'US Mens',
+          sizeRequired: true,
           sizes: ['7', '7.5', '8', '8.5', '9', '9.5', '10', '10.5', '11', '12'],
-          requireInstagram: true,
-          requirePhone: true,
-          ctaLabel: 'SUBMIT ENTRY'
+          fields: [
+            { id: `fld_name_${ts}`, name: 'Full Name', placeholder: 'Full Name*', type: 'text', required: true, value: '' },
+            { id: `fld_email_${ts + 1}`, name: 'Email Address', placeholder: 'Email Address*', type: 'email', required: true, value: '' },
+            { id: `fld_wa_${ts + 2}`, name: 'WhatsApp Number', placeholder: 'WhatsApp Number*', type: 'tel', countryCode: '+62', required: true, value: '' }
+          ]
         };
         break;
+      }
       case 'RsvpForm':
         defaultProps = {
           heading: 'CONFIRM ATTENDANCE',
@@ -1210,6 +1263,25 @@ export const useEditorStore = defineStore('editor', () => {
           uploadedFiles: []
         };
         break;
+      case 'AccessVerification':
+        defaultProps = {
+          title: 'VIP ACCESS VERIFICATION',
+          subtitle: 'Enter your registered WhatsApp number to verify your invitation and continue.',
+          titleTypographyStyle: 'heading-3',
+          typographyStyle: 'heading-3',
+          verifyField: 'phone',
+          countryCode: '+62',
+          placeholder: '812 1234 5678',
+          showWhyWeNeedThis: true,
+          whyWeNeedThisLabel: '',
+          whyWeNeedThisBody: '',
+          buttonLabel: 'VERIFY & CONTINUE',
+          buttonVariant: 'black',
+          variant: 'black',
+          positionMode: 'sticky-bottom',
+          targetPageId: ''
+        };
+        break;
       case 'TicketField':
         defaultProps = { fields: ['guestName'], align: 'left', logoColorMode: 'black' };
         break;
@@ -1314,10 +1386,12 @@ export const useEditorStore = defineStore('editor', () => {
       openButtonSidebar();
     } else if (type === 'MultipleChoice') {
       openChoiceSidebar();
-    } else if (type === 'RegistrationForm') {
+    } else if (type === 'RegistrationForm' || type === 'RaffleForm') {
       openFormSidebar();
     } else if (type === 'DocumentUpload') {
       openDocumentSidebar();
+    } else if (type === 'AccessVerification') {
+      openVerificationSidebar();
     } else if (type === 'ModalOverlay') {
       openModalSidebar();
     } else if (type === 'GuestEPass' || type === 'LiveQueuePass') {
@@ -1419,6 +1493,11 @@ export const useEditorStore = defineStore('editor', () => {
     const idx = page.widget_tree.findIndex(w => w.id === widgetId);
     if (idx < 0) return;
     const source = page.widget_tree[idx];
+    const check = canAddWidget(source.type, page);
+    if (!check.allowed) {
+      if (check.reason) showToast(check.reason);
+      return;
+    }
     const newId = `${source.type.toLowerCase()}_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
     const cloned: WidgetItem = {
       ...JSON.parse(JSON.stringify(source)),
@@ -1490,7 +1569,7 @@ export const useEditorStore = defineStore('editor', () => {
     if (!targetPage) return;
 
     const source = widgetClipboard.value;
-    const check = canAddWidget(source.type);
+    const check = canAddWidget(source.type, targetPage);
     if (!check.allowed) {
       if (check.reason) showToast(check.reason);
       return;
@@ -1552,6 +1631,12 @@ export const useEditorStore = defineStore('editor', () => {
       showToast('That block cannot be placed on the PDF Ticket layout.');
       return;
     }
+    const moveCheck = canAddWidget(foundWidget.type, targetPage);
+    if (!moveCheck.allowed) {
+      pages.value[sourcePageIdx].widget_tree.splice(sourceWidgetIdx, 0, foundWidget);
+      if (moveCheck.reason) showToast(moveCheck.reason);
+      return;
+    }
 
     const insertAt =
       typeof targetWidgetIndex === 'number'
@@ -1569,12 +1654,29 @@ export const useEditorStore = defineStore('editor', () => {
   function updateWidgetProps(id: string, newProps: Record<string, any>) {
     const widget = currentPage.value.widget_tree.find(w => w.id === id);
     if (widget) {
-      widget.props = { ...widget.props, ...newProps };
+      const prevProps = widget.props || {};
+      const routePropsChanged =
+        ('targetPageId' in newProps && newProps.targetPageId !== prevProps.targetPageId) ||
+        ('ctaTargetPageId' in newProps && newProps.ctaTargetPageId !== prevProps.ctaTargetPageId) ||
+        ('secondaryTargetPageId' in newProps && newProps.secondaryTargetPageId !== prevProps.secondaryTargetPageId) ||
+        (widget.type === 'MultipleChoice' && Array.isArray(newProps.options) &&
+          JSON.stringify((newProps.options || []).map((o: any) => [o?.id, o?.routeAction, o?.routeTargetPageId])) !==
+          JSON.stringify((prevProps.options || []).map((o: any) => [o?.id, o?.routeAction, o?.routeTargetPageId])));
+
+      widget.props = { ...prevProps, ...newProps };
+      if (routePropsChanged) {
+        syncCanvasPageOrderToFlow();
+      }
       pushHistory();
     }
   }
 
-  function updateWidgetPropsOnPage(pageIndex: number, widgetId: string, newProps: Record<string, any>) {
+  function updateWidgetPropsOnPage(
+    pageIndex: number,
+    widgetId: string,
+    newProps: Record<string, any>,
+    opts: { syncFlowOrder?: boolean } = {}
+  ) {
     if (isReadOnlyViewer.value) return;
     const page = pages.value[pageIndex];
     if (!page) return;
@@ -1582,6 +1684,9 @@ export const useEditorStore = defineStore('editor', () => {
     if (!widget) return;
     widget.props = { ...widget.props, ...newProps };
     page.updated_at = new Date().toISOString();
+    if (opts.syncFlowOrder) {
+      syncCanvasPageOrderToFlow();
+    }
     pushHistory();
   }
 
@@ -1596,6 +1701,128 @@ export const useEditorStore = defineStore('editor', () => {
     page.title = nextName;
     page.updated_at = new Date().toISOString();
     pushHistory();
+  }
+
+  /**
+   * Reorders `pages.value` (the Design Canvas left-to-right artboard order)
+   * to match the visual flow-graph order from Review & Submit / Pages Overview
+   * (reachable pages in BFS column/row order, then any unlinked funnel pages,
+   * with companion Ticket/Email pages always kept at the end).
+   */
+  function syncCanvasPageOrderToFlow(opts: { pushUndo?: boolean } = {}): boolean {
+    if (pages.value.length <= 1) return false;
+    const layout = buildPageFlowLayout(pages.value);
+    const funnelNodes = layout.nodes.filter(n => !n.isTicket && !n.isEmail);
+    if (funnelNodes.length <= 1) return false;
+
+    const reachable = funnelNodes
+      .filter(n => !n.isOrphan)
+      .sort((a, b) => (a.col - b.col) || (a.row - b.row) || (a.pageIndex - b.pageIndex));
+    const orphans = funnelNodes
+      .filter(n => n.isOrphan)
+      .sort((a, b) => a.pageIndex - b.pageIndex);
+
+    const desiredFunnelIds = [...reachable, ...orphans].map(n => n.pageId);
+    const currentFunnel = pages.value.filter(p => !isCompanionPage(p));
+    const currentFunnelIds = currentFunnel.map(p => p.id);
+
+    if (
+      desiredFunnelIds.length !== currentFunnelIds.length ||
+      desiredFunnelIds.every((id, i) => id === currentFunnelIds[i])
+    ) {
+      return false;
+    }
+
+    // Snapshot implicit "Next Page (auto)" neighbors before reordering so sequential links stay intact
+    const implicitNextTargetByPageId = new Map<string, string>();
+    for (let i = 0; i < pages.value.length; i++) {
+      const p = pages.value[i];
+      if (isCompanionPage(p)) continue;
+      const next = pages.value[i + 1];
+      if (next && !isCompanionPage(next)) {
+        implicitNextTargetByPageId.set(p.id, next.id);
+      }
+    }
+
+    const oldRoot = pages.value[0];
+    const currentActivePageId = pages.value[activePageIndex.value]?.id;
+    const byId = new Map(pages.value.map(p => [p.id, p]));
+    const companions = pages.value.filter(p => isCompanionPage(p));
+    const reorderedFunnel = desiredFunnelIds
+      .map(id => byId.get(id))
+      .filter((p): p is ActivationPage => Boolean(p));
+
+    pages.value = [...reorderedFunnel, ...companions];
+
+    if (pages.value[0] !== oldRoot) {
+      transferRootCampaignMetadata(oldRoot, pages.value[0]);
+    }
+
+    // Preserve any implicit-next CTA whose sequential neighbor changed after reorder
+    for (let i = 0; i < reorderedFunnel.length; i++) {
+      const p = reorderedFunnel[i];
+      const oldImplicitNext = implicitNextTargetByPageId.get(p.id);
+      const newNeighbor = reorderedFunnel[i + 1]?.id;
+      if (!oldImplicitNext || oldImplicitNext === newNeighbor) continue;
+      for (const w of p.widget_tree || []) {
+        if (w.isHidden) continue;
+        const isCta =
+          w.type === 'ActionButton' ||
+          w.type === 'AccessVerification' ||
+          (w.type === 'HeroDrop' && (w.props?.isCtaEnabled || w.props?.showButton));
+        if (!isCta) continue;
+        const action = w.type === 'AccessVerification'
+          ? 'submit'
+          : (normalizeCtaAction(w.props?.actionType ?? w.props?.ctaActionType) || 'submit');
+        const explicitTarget = String(w.props?.targetPageId || w.props?.ctaTargetPageId || '').trim();
+        if (action === 'submit' && (!explicitTarget || explicitTarget === 'next')) {
+          if (oldImplicitNext !== p.id && byId.has(oldImplicitNext)) {
+            w.props = {
+              ...w.props,
+              targetPageId: oldImplicitNext,
+              ...(w.type === 'HeroDrop' ? { ctaTargetPageId: oldImplicitNext } : {})
+            };
+          }
+        }
+        if (w.type === 'ActionButton' && w.props?.layoutMode === 'dual') {
+          const secAction = normalizeCtaAction(w.props?.secondaryActionType) || 'modal';
+          const explicitSecTarget = String(w.props?.secondaryTargetPageId || '').trim();
+          if (secAction === 'submit' && (!explicitSecTarget || explicitSecTarget === 'next')) {
+            if (oldImplicitNext !== p.id && byId.has(oldImplicitNext)) {
+              w.props = {
+                ...w.props,
+                secondaryTargetPageId: oldImplicitNext
+              };
+            }
+          }
+        }
+      }
+    }
+
+    if (currentActivePageId) {
+      const nextActiveIdx = pages.value.findIndex(p => p.id === currentActivePageId);
+      if (nextActiveIdx >= 0) {
+        activePageIndex.value = nextActiveIdx;
+      }
+    }
+
+    // Keep auto-generated "Page N" names fresh after reordering so Page 2 never says "Page 4"
+    for (let i = 0; i < reorderedFunnel.length; i++) {
+      const p = reorderedFunnel[i];
+      const currentName = String(p.page_name || '').trim();
+      if (!p.is_custom_name || /^Page \d+$/i.test(currentName)) {
+        const nextName = inferPageName(p, i);
+        if (nextName && nextName !== currentName) {
+          p.page_name = nextName;
+          p.title = nextName;
+        }
+      }
+    }
+
+    if (opts.pushUndo) {
+      pushHistory();
+    }
+    return true;
   }
 
   function wireFlowPortToPage(
@@ -1619,30 +1846,40 @@ export const useEditorStore = defineStore('editor', () => {
     const targetLabel = targetPage.page_name || targetPage.title || `Page ${targetIdx + 1}`;
 
     if (port.sourceKind === 'auto-cta') {
-      const existingCta = sourcePage.widget_tree.find(w => w.type === 'ActionButton' && !w.isHidden);
-      if (existingCta) {
-        existingCta.props = {
-          ...existingCta.props,
-          actionType: 'submit',
+      const existingVerification = sourcePage.widget_tree.find(w => w.type === 'AccessVerification' && !w.isHidden);
+      if (existingVerification) {
+        existingVerification.props = {
+          ...existingVerification.props,
           targetPageId
         };
       } else {
-        sourcePage.widget_tree.push({
-          id: `widget-cta-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          type: 'ActionButton',
-          props: {
-            label: 'CONTINUE',
-            variant: 'black',
-            positionMode: 'sticky-bottom',
-            stickyScope: 'current',
+        const existingCta = sourcePage.widget_tree.find(w => w.type === 'ActionButton' && !w.isHidden);
+        if (existingCta) {
+          existingCta.props = {
+            ...existingCta.props,
             actionType: 'submit',
             targetPageId
-          }
-        });
+          };
+        } else {
+          sourcePage.widget_tree.push({
+            id: `widget-cta-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            type: 'ActionButton',
+            props: {
+              label: 'CONTINUE',
+              variant: 'black',
+              positionMode: 'sticky-bottom',
+              stickyScope: 'current',
+              actionType: 'submit',
+              targetPageId
+            }
+          });
+        }
       }
       sourcePage.updated_at = new Date().toISOString();
+      syncCanvasPageOrderToFlow();
       pushHistory();
-      showToast(`Linked to Page ${targetIdx + 1}: ${targetLabel}`);
+      const updatedTargetIdx = pages.value.findIndex(p => p.id === targetPageId);
+      showToast(`Linked to Page ${(updatedTargetIdx >= 0 ? updatedTargetIdx : targetIdx) + 1}: ${targetLabel}`);
       return true;
     }
 
@@ -1680,9 +1917,11 @@ export const useEditorStore = defineStore('editor', () => {
     }
 
     sourcePage.updated_at = new Date().toISOString();
+    syncCanvasPageOrderToFlow();
     pushHistory();
     const portTitle = port.label ? `"${port.label}"` : 'Route';
-    showToast(`Linked ${portTitle} → Page ${targetIdx + 1}: ${targetLabel}`);
+    const updatedTargetIdx = pages.value.findIndex(p => p.id === targetPageId);
+    showToast(`Linked ${portTitle} → Page ${(updatedTargetIdx >= 0 ? updatedTargetIdx : targetIdx) + 1}: ${targetLabel}`);
     return true;
   }
 
@@ -1728,6 +1967,7 @@ export const useEditorStore = defineStore('editor', () => {
     }
 
     sourcePage.updated_at = new Date().toISOString();
+    syncCanvasPageOrderToFlow();
     pushHistory();
     showToast(`Reset ${port.label ? `"${port.label}"` : 'route'} to default flow.`);
     return true;
@@ -1846,6 +2086,7 @@ export const useEditorStore = defineStore('editor', () => {
     isChoiceSidebarOpen.value = false;
     isFormSidebarOpen.value = false;
     isDocumentSidebarOpen.value = false;
+    isVerificationSidebarOpen.value = false;
     isModalSidebarOpen.value = false;
     isEPassSidebarOpen.value = false;
     isTicketSidebarOpen.value = false;
@@ -1892,6 +2133,7 @@ export const useEditorStore = defineStore('editor', () => {
     isChoiceSidebarOpen.value = false;
     isFormSidebarOpen.value = false;
     isDocumentSidebarOpen.value = false;
+    isVerificationSidebarOpen.value = false;
     isModalSidebarOpen.value = false;
     isEPassSidebarOpen.value = false;
     isTicketSidebarOpen.value = false;
@@ -2048,6 +2290,20 @@ export const useEditorStore = defineStore('editor', () => {
     }
   }
 
+  function openVerificationSidebar() {
+    isAddMenuOpen.value = false;
+    isWidgetSidebarOpen.value = false;
+    isMediaGalleryOpen.value = false;
+    closeRightInspectorSidebars();
+    closeLeftDrawersOnMobileOnly();
+    isPagesOpen.value = false;
+    isVerificationSidebarOpen.value = true;
+  }
+
+  function closeVerificationSidebar() {
+    isVerificationSidebarOpen.value = false;
+  }
+
   function openModalSidebar() {
     isAddMenuOpen.value = false;
     isWidgetSidebarOpen.value = false;
@@ -2080,7 +2336,7 @@ export const useEditorStore = defineStore('editor', () => {
   // Other right-side inspectors give way so two right inspectors never overlap (Left Layers tree stays open!)
   watch(
     () => [isWidgetSidebarOpen.value, isMediaSidebarOpen.value, isTextSidebarOpen.value, isButtonSidebarOpen.value,
-    isChoiceSidebarOpen.value, isFormSidebarOpen.value, isDocumentSidebarOpen.value, isModalSidebarOpen.value, isEPassSidebarOpen.value, isEmailSidebarOpen.value],
+    isChoiceSidebarOpen.value, isFormSidebarOpen.value, isDocumentSidebarOpen.value, isVerificationSidebarOpen.value, isModalSidebarOpen.value, isEPassSidebarOpen.value, isEmailSidebarOpen.value],
     (open) => {
       if (open.some(Boolean)) isTicketSidebarOpen.value = false;
     }
@@ -2154,6 +2410,9 @@ export const useEditorStore = defineStore('editor', () => {
   }
 
   function openPages(_opts: { reviewGate?: boolean } = {}) {
+    if (!isReadOnlyViewer.value && syncCanvasPageOrderToFlow()) {
+      pushHistory();
+    }
     isAddMenuOpen.value = false;
     isWidgetSidebarOpen.value = false;
     isMediaSidebarOpen.value = false;
@@ -2163,6 +2422,7 @@ export const useEditorStore = defineStore('editor', () => {
     isChoiceSidebarOpen.value = false;
     isFormSidebarOpen.value = false;
     isDocumentSidebarOpen.value = false;
+    isVerificationSidebarOpen.value = false;
     isModalSidebarOpen.value = false;
     isLayersOpen.value = false;
     isCommentMode.value = false;
@@ -2180,11 +2440,15 @@ export const useEditorStore = defineStore('editor', () => {
   }
 
   function closePages() {
+    if (!isReadOnlyViewer.value && syncCanvasPageOrderToFlow()) {
+      pushHistory();
+    }
     isPagesOpen.value = false;
     isReviewGateMode.value = false;
     isPreFlightOpen.value = false;
     focusedAuditIssueId.value = null;
     pinnedAuditPageId.value = null;
+    focusedCopyTarget.value = null;
     // Center the selected page in the viewport when exiting pages overview
     zoomLevel.value = fitZoomLevel.value;
     centerCanvasOnPage(activePageIndex.value);
@@ -2417,6 +2681,12 @@ export const useEditorStore = defineStore('editor', () => {
     const now = opts.now || new Date().toISOString();
     const ts = opts.ts || Date.now();
     const visible = (page.widget_tree || []).filter(w => !w.isHidden);
+    const existingVerification = visible.find(w => w.type === 'AccessVerification');
+    if (existingVerification) {
+      existingVerification.props = { ...existingVerification.props, targetPageId };
+      page.updated_at = now;
+      return true;
+    }
     const existingSubmitBtn = visible.find(
       w => w.type === 'ActionButton' && String(w.props?.actionType || 'submit').toLowerCase() === 'submit'
     );
@@ -2517,10 +2787,14 @@ export const useEditorStore = defineStore('editor', () => {
       // restore canonical step order [Cover -> Registration -> E-Pass] cleanly!
       const existingPassIdx = findPassPageIdx();
       if (existingPassIdx >= 0 && existingPassIdx < formIdx) {
+        const oldRoot = pages.value[0];
         const [passPage] = pages.value.splice(existingPassIdx, 1);
         const shiftedFormIdx = findFormPageIdx();
         const targetPassPos = shiftedFormIdx >= 0 ? shiftedFormIdx + 1 : pages.value.length;
         pages.value.splice(targetPassPos, 0, passPage);
+        if (pages.value[0] !== oldRoot) {
+          transferRootCampaignMetadata(oldRoot, pages.value[0]);
+        }
         formIdx = findFormPageIdx();
         actions.push('restored step order');
       }
@@ -2685,6 +2959,8 @@ export const useEditorStore = defineStore('editor', () => {
       });
     }
 
+    syncCanvasPageOrderToFlow();
+
     if (activePageIndex.value >= pages.value.length) {
       activePageIndex.value = Math.max(0, pages.value.length - 1);
     }
@@ -2693,6 +2969,7 @@ export const useEditorStore = defineStore('editor', () => {
     const goalNames: Record<CampaignGoal, string> = {
       auto: 'Blank Canvas',
       ticketing: 'Ticketing',
+      invite_only: 'VIP / Invite-Only',
       queue: 'Live Queue',
       raffle: 'Raffle',
       form: 'Form',
@@ -2906,11 +3183,16 @@ export const useEditorStore = defineStore('editor', () => {
     }
     const formPageIdx = autoAddGoalFormStep(fromPageIndex, { silent: true });
     if (formPageIdx < 0) return -1;
+    const formPageId = pages.value[formPageIdx]?.id;
     const endIdx = autoAddGoalEndingPage(formPageIdx, 'thankyou', { silent: true });
-    activePageIndex.value = formPageIdx;
+    const endPageId = endIdx >= 0 ? pages.value[endIdx]?.id : undefined;
+    syncCanvasPageOrderToFlow();
+    const syncedFormIdx = formPageId ? pages.value.findIndex(p => p.id === formPageId) : formPageIdx;
+    const syncedEndIdx = endPageId ? pages.value.findIndex(p => p.id === endPageId) : endIdx;
+    activePageIndex.value = syncedFormIdx >= 0 ? syncedFormIdx : formPageIdx;
     pushHistory();
     showToast('Completed flow (Form + Confirmation page).');
-    return endIdx >= 0 ? endIdx : formPageIdx;
+    return syncedEndIdx >= 0 ? syncedEndIdx : (syncedFormIdx >= 0 ? syncedFormIdx : formPageIdx);
   }
 
   function autoAddGoalEndingPage(
@@ -3051,7 +3333,10 @@ export const useEditorStore = defineStore('editor', () => {
     }
 
     if (!opts.silent) {
-      activePageIndex.value = insertAt;
+      syncCanvasPageOrderToFlow();
+      const syncedIdx = pages.value.findIndex(p => p.id === newPageId);
+      const finalIdx = syncedIdx >= 0 ? syncedIdx : insertAt;
+      activePageIndex.value = finalIdx;
       pushHistory();
       showToast(
         kind === 'epass'
@@ -3060,6 +3345,7 @@ export const useEditorStore = defineStore('editor', () => {
             ? 'Added Live Queue Pass and wired it automatically.'
             : 'Added Thank You page and wired it automatically.'
       );
+      return finalIdx;
     }
     return insertAt;
   }
@@ -3130,11 +3416,13 @@ export const useEditorStore = defineStore('editor', () => {
           subtitle: 'One entry per verified guest.',
           heading: 'ENTER RAFFLE',
           subheading: 'One entry per verified guest.',
+          titleTypographyStyle: 'heading-3',
+          typographyStyle: 'heading-3',
+          showSizePicker: true,
+          sizeLabel: 'Select Size',
           sizeSystem: 'US Mens',
+          sizeRequired: true,
           sizes: ['7', '7.5', '8', '8.5', '9', '9.5', '10', '10.5', '11', '12'],
-          requireInstagram: true,
-          requirePhone: true,
-          ctaLabel: 'SUBMIT ENTRY',
           fields: [
             { id: `fld_name_${ts}`, name: 'Full Name', placeholder: 'Full Name*', type: 'text', required: true, value: '' },
             { id: `fld_email_${ts + 1}`, name: 'Email Address', placeholder: 'Email Address*', type: 'email', required: true, value: '' },
@@ -3202,9 +3490,13 @@ export const useEditorStore = defineStore('editor', () => {
     }
 
     if (!opts.silent) {
-      activePageIndex.value = insertAt;
+      syncCanvasPageOrderToFlow();
+      const syncedIdx = pages.value.findIndex(p => p.id === newPageId);
+      const finalIdx = syncedIdx >= 0 ? syncedIdx : insertAt;
+      activePageIndex.value = finalIdx;
       pushHistory();
       showToast(`Added ${isRaffle ? 'Raffle Entry' : 'Registration Form'} page and wired it automatically.`);
+      return finalIdx;
     }
     return insertAt;
   }
@@ -3281,6 +3573,8 @@ export const useEditorStore = defineStore('editor', () => {
       selectWidget(issue.linkFromWidgetId);
       if (issue.linkFromWidgetType === 'HeroDrop') {
         openMediaSidebar();
+      } else if (issue.linkFromWidgetType === 'AccessVerification') {
+        openVerificationSidebar();
       } else {
         openButtonSidebar();
       }
@@ -3316,6 +3610,9 @@ export const useEditorStore = defineStore('editor', () => {
           break;
         case 'DocumentUpload':
           openDocumentSidebar();
+          break;
+        case 'AccessVerification':
+          openVerificationSidebar();
           break;
         case 'GuestEPass':
         case 'LiveQueuePass':
@@ -3394,6 +3691,7 @@ export const useEditorStore = defineStore('editor', () => {
     isChoiceSidebarOpen.value = false;
     isFormSidebarOpen.value = false;
     isDocumentSidebarOpen.value = false;
+    isVerificationSidebarOpen.value = false;
     isModalSidebarOpen.value = false;
     isEPassSidebarOpen.value = false;
     isTicketSidebarOpen.value = false;
@@ -3882,7 +4180,11 @@ export const useEditorStore = defineStore('editor', () => {
                 emailTemplates: {
                   pass: emailDesign.pass,
                   applicationReceived: emailDesign.applicationReceived,
-                  ready: emailDesign.ready
+                  declined: emailDesign.declined,
+                  waitlist: emailDesign.waitlist,
+                  promoted: emailDesign.promoted,
+                  ready: emailDesign.ready,
+                  reminder: emailDesign.reminder
                 }
               }
             }),
@@ -4546,6 +4848,7 @@ export const useEditorStore = defineStore('editor', () => {
     isChoiceSidebarOpen,
     isFormSidebarOpen,
     isDocumentSidebarOpen,
+    isVerificationSidebarOpen,
     isModalSidebarOpen,
     activeModalKey,
     activeChoiceModalOptionId,
@@ -4560,6 +4863,7 @@ export const useEditorStore = defineStore('editor', () => {
     isPreFlightOpen,
     focusedAuditIssueId,
     pinnedAuditPageId,
+    focusedCopyTarget,
     campaignGoal,
     ignoredAuditIssueIds,
     campaignAuditReport,
@@ -4600,6 +4904,8 @@ export const useEditorStore = defineStore('editor', () => {
     openDocumentSidebar,
     closeDocumentSidebar,
     toggleDocumentSidebar,
+    openVerificationSidebar,
+    closeVerificationSidebar,
     openModalSidebar,
     closeModalSidebar,
     toggleModalSidebar,
@@ -4652,7 +4958,9 @@ export const useEditorStore = defineStore('editor', () => {
     renamePage,
     wireFlowPortToPage,
     resetFlowPortToDefault,
+    syncCanvasPageOrderToFlow,
     isCurrentPageDynamicFit,
+    isCurrentPageVerificationOnly,
     canAddWidget,
     activeToastMessage,
     showToast,

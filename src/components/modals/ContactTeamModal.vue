@@ -26,7 +26,7 @@
               <div class="flex flex-col">
                 <div class="flex items-center gap-2">
                   <h3 id="contact-modal-title" class="font-sans text-[16px] font-medium leading-tight">
-                    Studio Concierge
+                    {{ pick('Get in Touch', 'Hubungi Tim') }}
                   </h3>
                   <!-- Live Pulse Status Indicator -->
                   <span 
@@ -36,14 +36,14 @@
                       : 'bg-moss-50 text-moss-700 border-moss-200/80'"
                   >
                     <span class="size-1.5 rounded-full bg-moss-500 animate-pulse" />
-                    Online
+                    {{ pick('Online', 'Online') }}
                   </span>
                 </div>
                 <p 
                   class="text-[12px] font-normal mt-0.5"
                   :class="isDark ? 'text-white/50' : 'text-black/48'"
                 >
-                  Direct runway support for 707 Design Systems
+                  {{ pick('Direct help from the 707 Studio team', 'Bantuan langsung dari tim 707 Studio') }}
                 </p>
               </div>
             </div>
@@ -54,7 +54,7 @@
               @click="handleClose"
               class="editor-drawer-close"
               :class="isDark ? 'is-dark' : ''"
-              title="Close modal"
+              :title="pick('Close', 'Tutup')"
             >
               <X class="w-3.5 h-3.5" />
             </button>
@@ -74,7 +74,7 @@
               class="flex-1 h-[32px] rounded-full text-[12px] transition-all text-center cursor-pointer flex items-center justify-center gap-1.5"
             >
               <Sparkles class="w-3.5 h-3.5" />
-              <span>Direct Channels</span>
+              <span>{{ pick('Quick Contacts', 'Kontak Langsung') }}</span>
             </button>
             <button 
               type="button" 
@@ -85,7 +85,7 @@
               class="flex-1 h-[32px] rounded-full text-[12px] transition-all text-center cursor-pointer flex items-center justify-center gap-1.5"
             >
               <Send class="w-3.5 h-3.5" />
-              <span>Send Note</span>
+              <span>{{ pick('Send a Message', 'Kirim Pesan') }}</span>
             </button>
           </div>
 
@@ -114,11 +114,11 @@
                       class="text-[9.5px] font-mono px-1.5 py-0.2 rounded border"
                       :class="isDark ? 'bg-white/10 border-white/15 text-neutral-300' : 'bg-black/5 border-black/5 text-neutral-600'"
                     >
-                      Instant
+                      {{ pick('Fastest', 'Tercepat') }}
                     </span>
                   </div>
                   <p class="text-[11.5px] font-light mt-0.5" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">
-                    Real-time discussions, bug reports, and widget inquiries.
+                    {{ pick('Quick questions, bug reports, or help setting up a campaign.', 'Pertanyaan cepat, lapor kendala, atau butuh bantuan setup campaign.') }}
                   </p>
                 </div>
               </div>
@@ -131,11 +131,11 @@
                 :class="copiedKey === 'slack'
                   ? 'bg-moss-600 text-white border-[0.5px] border-moss-600'
                   : 'apple-glass-btn'"
-                title="Copy Slack channel name"
+                :title="pick('Copy Slack channel name', 'Salin nama channel Slack')"
               >
                 <Check v-if="copiedKey === 'slack'" class="w-3 h-3" />
                 <Copy v-else class="w-3 h-3 opacity-60" />
-                <span>{{ copiedKey === 'slack' ? 'Copied' : 'Copy' }}</span>
+                <span>{{ copiedKey === 'slack' ? pick('Copied', 'Tersalin') : pick('Copy', 'Salin') }}</span>
               </button>
             </div>
 
@@ -162,11 +162,11 @@
                       class="text-[9.5px] font-mono px-1.5 py-0.2 rounded border"
                       :class="isDark ? 'bg-white/10 border-white/15 text-neutral-300' : 'bg-black/5 border-black/5 text-neutral-600'"
                     >
-                      Lead
+                      {{ pick('Email', 'Email') }}
                     </span>
                   </div>
                   <p class="text-[11.5px] font-light mt-0.5" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">
-                    Tailored drop architecture, bespoke components, and approval audits.
+                    {{ pick('Custom layouts, special event requests, or campaign reviews.', 'Request desain khusus, kebutuhan event spesial, atau review campaign.') }}
                   </p>
                 </div>
               </div>
@@ -176,7 +176,7 @@
                 <a 
                   href="mailto:uiux@707designstudio.internal?subject=707%20Design%20Studio%20Inquiry"
                   class="apple-glass-icon-btn size-[28px] rounded-full flex items-center justify-center transition-all cursor-pointer"
-                  title="Open mail client"
+                  :title="pick('Open email app', 'Buka aplikasi Email')"
                 >
                   <ExternalLink class="w-3 h-3 opacity-70" />
                 </a>
@@ -187,11 +187,11 @@
                   :class="copiedKey === 'email'
                     ? 'bg-moss-600 text-white border-[0.5px] border-moss-600'
                     : 'apple-glass-btn'"
-                  title="Copy email address"
+                  :title="pick('Copy email address', 'Salin alamat Email')"
                 >
                   <Check v-if="copiedKey === 'email'" class="w-3 h-3" />
                   <Copy v-else class="w-3 h-3 opacity-60" />
-                  <span>{{ copiedKey === 'email' ? 'Copied' : 'Copy' }}</span>
+                  <span>{{ copiedKey === 'email' ? pick('Copied', 'Tersalin') : pick('Copy', 'Salin') }}</span>
                 </button>
               </div>
             </div>
@@ -205,7 +205,10 @@
             >
               <Clock class="w-3.5 h-3.5 shrink-0 text-neutral-400" />
               <div class="flex-1 leading-snug">
-                <span>Core Hours: <strong>Mon–Sat 09:00–21:00 WIB</strong> · Runway releases monitored 24/7.</span>
+                <span>
+                  {{ pick('Support hours:', 'Jam operasional:') }}
+                  <strong>{{ pick('Mon–Sat, 09:00–21:00 WIB', 'Sen–Sab, 09.00–21.00 WIB') }}</strong>{{ pick(' · Live events monitored 24/7.', ' · Event aktif dipantau 24/7.') }}
+                </span>
               </div>
             </div>
           </div>
@@ -215,7 +218,7 @@
             <!-- Topic Chips -->
             <div class="flex flex-col gap-1.5">
               <label class="text-[11px] font-mono uppercase tracking-wider" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">
-                Inquiry Category
+                {{ pick('What do you need help with?', 'Butuh bantuan apa?') }}
               </label>
               <div class="grid grid-cols-2 gap-1.5">
                 <button
@@ -236,13 +239,13 @@
             <!-- Message Area -->
             <div class="flex flex-col gap-1.5">
               <label class="text-[11px] font-mono uppercase tracking-wider" :class="isDark ? 'text-white/48' : 'text-black/48'">
-                Message / Brief
+                {{ pick('Your Message', 'Pesan Kamu') }}
               </label>
               <textarea
                 v-model="dispatchMessage"
                 required
                 rows="3"
-                placeholder="Describe your widget requirement, drop timeline, or question..."
+                :placeholder="pick('Tell us about your event, timeline, or question…', 'Ceritain kebutuhan event, jadwal, atau pertanyaan kamu di sini…')"
                 class="w-full px-3.5 py-2.5 rounded-[12px] text-[12.5px] font-sans font-normal outline-none transition-all resize-none border-[0.5px]"
                 :class="isDark 
                   ? 'bg-white/[0.06] border-white/14 focus:border-white/35 text-white placeholder:text-white/35' 
@@ -261,14 +264,14 @@
             >
               <Check v-if="isSubmitted" class="w-3.5 h-3.5" />
               <Send v-else class="w-3.5 h-3.5" />
-              <span>{{ isSubmitted ? 'Dispatch Sent to Core Team' : (isSubmitting ? 'Sending…' : 'Send to 707 Design Desk') }}</span>
+              <span>{{ isSubmitted ? pick('Message Sent', 'Pesan Terkirim') : (isSubmitting ? pick('Sending…', 'Mengirim…') : pick('Send Message', 'Kirim Pesan')) }}</span>
             </button>
           </form>
 
           <!-- Modal Action Footer -->
           <div class="mt-4 pt-3 border-t flex items-center justify-between" :class="isDark ? 'border-white/10' : 'border-black/5'">
             <span class="text-[11px] font-mono" :class="isDark ? 'text-neutral-500' : 'text-neutral-400'">
-              707 Studio v1.5
+              707 Studio v2.0
             </span>
             <button 
               type="button" 
@@ -276,7 +279,7 @@
               class="text-[12px] font-medium transition-colors cursor-pointer bg-transparent border-0 p-0"
               :class="isDark ? 'text-neutral-400 hover:text-white' : 'text-neutral-500 hover:text-black'"
             >
-              Dismiss
+              {{ pick('Close', 'Tutup') }}
             </button>
           </div>
         </div>
@@ -302,6 +305,7 @@ import {
 import { useCopiedFlag } from '../../services/campaignLink.ts';
 import { useAuthStore } from '../../stores/authStore.ts';
 import { useThemeStore } from '../../stores/themeStore.ts';
+import { useI18n } from '../../i18n/index.ts';
 
 const props = withDefaults(defineProps<{
   isOpen: boolean;
@@ -319,6 +323,7 @@ const route = useRoute();
 const authStore = useAuthStore();
 const themeStore = useThemeStore();
 const { copiedKey, copy } = useCopiedFlag();
+const { pick } = useI18n();
 
 const isDark = computed(() => {
   if (typeof props.dark === 'boolean') return props.dark;
@@ -327,12 +332,12 @@ const isDark = computed(() => {
 
 const activeTab = ref<'channels' | 'dispatch'>('channels');
 
-const categories = [
-  { id: 'widget', label: '🧩 Custom Widget' },
-  { id: 'review', label: '👁️ Design Review' },
-  { id: 'hardware', label: '🎟️ Door / Pass Scan' },
-  { id: 'general', label: '💬 General Query' },
-];
+const categories = computed(() => [
+  { id: 'widget', label: pick('🧩 Custom Block', '🧩 Blok Khusus') },
+  { id: 'review', label: pick('👁️ Campaign Review', '👁️ Review Campaign') },
+  { id: 'hardware', label: pick('🎟️ Door & QR Scan', '🎟️ Scan QR & Pintu') },
+  { id: 'general', label: pick('💬 General Question', '💬 Pertanyaan Umum') },
+]);
 
 const selectedCategory = ref('widget');
 const dispatchMessage = ref('');

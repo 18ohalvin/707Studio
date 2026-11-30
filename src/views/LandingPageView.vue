@@ -5,6 +5,13 @@
     :class="isDark ? 'is-dark text-[#f3f4f6]' : 'is-light text-[#111111]'"
     @mousemove="handleAmbientPointerMove"
   >
+    <!-- 0A. Studio 2.0 Launch Cinematic Intro ("Let's get you inside." -> Direct to Landing + 2.0 Modal) -->
+    <StudioIntroSplash
+      v-if="showLaunchIntro"
+      :lang="lang"
+      @done="handleLaunchIntroDone"
+    />
+
     <!-- 0. 707 AI APP Living Ambient Mist + Obsidian Scrim + Anti-Banding Film Grain -->
     <div ref="ambientRef" class="landing-glass-ambient" aria-hidden="true">
       <div class="ambient-blob-veil" />
@@ -61,10 +68,10 @@
           type="button"
           @click="showWhatsNewModal = true"
           class="inline-flex items-center px-[6px] py-[2px] rounded-[5px] border-0 text-[10px] font-sans font-medium leading-none whitespace-nowrap cursor-pointer transition-colors apple-press"
-          :class="isDark ? 'bg-[#242428] hover:bg-[#2f2f35] text-[#b3b3b3]' : 'bg-[#ebebeb] hover:bg-[#e0e0e0] text-[#666666]'"
-          title="What's New in Design Studio 1.5"
+          :class="isDark ? 'bg-[#242424] hover:bg-[#303030] text-[#b3b3b3]' : 'bg-[#ebebeb] hover:bg-[#e0e0e0] text-[#666666]'"
+          :title="pick('What\'s new in Design Studio 2.0', 'Yang baru di Design Studio 2.0')"
         >
-          1.5
+          2.0
         </button>
       </div>
 
@@ -80,7 +87,7 @@
             @click="showUserProfileModal = !showUserProfileModal"
             class="relative size-[24px] flex items-center justify-center apple-press cursor-pointer hover:opacity-80 transition-opacity border-0 border-none outline-none bg-transparent shadow-none p-0 shrink-0 group"
             :class="isDark ? 'text-white' : 'text-black'"
-            :title="authStore.isAuthenticated ? 'User Profile' : 'Account & Settings'"
+            :title="authStore.isAuthenticated ? pick('Your Profile', 'Profil Kamu') : pick('Account & Settings', 'Akun & Pengaturan')"
             :aria-expanded="showUserProfileModal"
           >
             <!-- Monogram badge when authenticated, 18px User icon when guest -->
@@ -173,7 +180,7 @@
           type="button"
           @click="showNotificationToast = false"
           class="ml-1 opacity-60 hover:opacity-100 cursor-pointer border-0 bg-transparent p-0 leading-none text-sm"
-          aria-label="Dismiss notification"
+          :aria-label="pick('Dismiss notification', 'Tutup notifikasi')"
         >
           ×
         </button>
@@ -215,6 +222,7 @@ import { useEditorStore } from '../stores/editorStore.ts';
 import { useBrandStore } from '../stores/brandStore.ts';
 import { useAuthStore } from '../stores/authStore.ts';
 import { useThemeStore } from '../stores/themeStore.ts';
+import { useI18n } from '../i18n/index.ts';
 import { FIGMA_ASSETS } from '../constants/figmaAssets.ts';
 import { User } from 'lucide-vue-next';
 import NotificationsMenu from '../components/common/NotificationsMenu.vue';
@@ -223,8 +231,11 @@ import SetupProjectModal from '../components/modals/SetupProjectModal.vue';
 import UserProfileModal from '../components/modals/UserProfileModal.vue';
 import AllProjectsModal from '../components/modals/AllProjectsModal.vue';
 import WhatsNewModal from '../components/modals/WhatsNewModal.vue';
+import StudioIntroSplash from '../components/common/StudioIntroSplash.vue';
 import ContactTeamModal from '../components/modals/ContactTeamModal.vue';
 import FirstTimeSetupModal, { STUDIO_SETUP_SEEN_KEY } from '../components/modals/FirstTimeSetupModal.vue';
+
+const STUDIO_2_0_LAUNCH_SEEN_KEY = '707_studio_2_0_launch_seen';
 
 const router = useRouter();
 const route = useRoute();
@@ -232,11 +243,13 @@ const editorStore = useEditorStore();
 const brandStore = useBrandStore();
 const authStore = useAuthStore();
 const themeStore = useThemeStore();
+const { lang, pick, isId } = useI18n();
 const isDark = computed(() => themeStore.isDark);
 
 const landingRootRef = ref<HTMLElement | null>(null);
 const ambientRef = ref<HTMLElement | null>(null);
 const logoFailed = ref(false);
+const showLaunchIntro = ref(false);
 const showSetupModal = ref(false);
 const showUserProfileModal = ref(false);
 const showWhatsNewModal = ref(false);
@@ -245,7 +258,7 @@ const showAllProjectsModal = ref(false);
 const showFirstTimeSetup = ref(false);
 const setupInitialStep = ref(1);
 const showNotificationToast = ref(false);
-const toastMessage = ref('All design systems and cloud sync are up to date.');
+const toastMessage = ref('');
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
 
 // -------------------------------------------------------------------------
@@ -353,56 +366,58 @@ const adaptiveGreeting = computed(() => {
   // 1. Superadmin Suite Oversight
   if (isSuperAdmin) {
     const adminPhrases = firstName ? [
-      `Welcome to command, ${firstName}.`,
-      `All brand houses accounted for, ${firstName}.`,
-      `From blueprint to live showcase, ${firstName}.`,
-      `Studio oversight active, ${firstName}.`
+      pick('Welcome back, {name}.', 'Selamat datang kembali, {name}.', { name: firstName }),
+      pick('All brands are in good hands, {name}.', 'Semua brand aman terkendali, {name}.', { name: firstName }),
+      pick('Ready to oversee today’s events, {name}.', 'Siap mantau event hari ini, {name}.', { name: firstName }),
+      pick('Studio overview is ready, {name}.', 'Ringkasan Studio siap dicek, {name}.', { name: firstName })
     ] : [
-      'All brand houses accounted for.',
-      'From blueprint to live showcase.',
-      'Studio oversight active.',
-      'Command center ready.'
+      pick('All brands are in good hands.', 'Semua brand aman terkendali.'),
+      pick('Ready to oversee today’s events.', 'Siap mantau event hari ini.'),
+      pick('Studio overview is ready.', 'Ringkasan Studio siap dicek.'),
+      pick('Everything’s set for today.', 'Semuanya sudah siap buat hari ini.')
     ];
     return adminPhrases[seed % adminPhrases.length];
   }
 
   // 2. Active Draft awaiting continuation
   if (draftProject && seed === 3) {
-    return `Pick up the thread on "${draftProject.title}".`;
+    return pick('Pick up where you left off on “{title}”.', 'Lanjutin draf “{title}” yuk.', { title: draftProject.title });
   }
 
   // 3. Live Campaigns in the wild
   if (liveCount > 0 && seed === 2) {
     if (activeBrand) {
-      return `${activeBrand} is live in the wild.`;
+      return pick('{brand} is live right now.', '{brand} lagi tayang sekarang.', { brand: activeBrand });
     }
-    return `${liveCount} ${liveCount === 1 ? 'drop' : 'drops'} live in the wild.`;
+    return liveCount === 1
+      ? pick('1 event is live right now.', '1 event lagi tayang sekarang.')
+      : pick('{count} events are live right now.', '{count} event lagi tayang sekarang.', { count: liveCount });
   }
 
   // 4. Day-of-Week Drop Window Rhythms
   if (isFriday && (hour >= 11 && hour <= 21)) {
     const fridayPhrases = [
-      'Friday drop window is open.',
-      'It’s release day.',
-      'The weekend crowd is waiting.'
+      pick('Friday launch window is open.', 'Waktunya siap-siap rilis Jumat ini.'),
+      pick('It’s launch day.', 'Hari rilis sudah tiba.'),
+      pick('The weekend crowd is waiting.', 'Pengunjung akhir pekan sudah nungguin.')
     ];
     return fridayPhrases[seed % fridayPhrases.length];
   }
 
   if (isWeekend) {
     const weekendPhrases = [
-      'Weekend showcase in motion.',
-      'Doors are open.',
-      'High footfall hours in the studio.'
+      pick('Weekend events are underway.', 'Event akhir pekan lagi jalan.'),
+      pick('Doors are open.', 'Pintu acara sudah dibuka.'),
+      pick('Busy weekend ahead in the Studio.', 'Akhir pekan yang rame di Studio.')
     ];
     return weekendPhrases[seed % weekendPhrases.length];
   }
 
   if (isMonday && hour < 14) {
     const mondayPhrases = [
-      'New week, blank canvas.',
-      'Monday briefing on the runway.',
-      'Fresh roadmap ahead.'
+      pick('New week, fresh start.', 'Minggu baru, semangat baru.'),
+      pick('Ready for the week ahead.', 'Siap jalanin rencana minggu ini.'),
+      pick('Let’s set up this week’s events.', 'Yuk siapin event buat minggu ini.')
     ];
     return mondayPhrases[seed % mondayPhrases.length];
   }
@@ -411,15 +426,15 @@ const adaptiveGreeting = computed(() => {
   // Morning: 05:00 - 11:59
   if (hour >= 5 && hour < 12) {
     const morningPhrases = firstName ? [
-      `Good morning, ${firstName}.`,
-      'First light in the studio.',
-      'Quiet morning, sharp ideas.',
-      'The runway is clear.'
+      pick('Good morning, {name}.', 'Selamat pagi, {name}.', { name: firstName }),
+      pick('Fresh morning in the Studio.', 'Pagi yang segar di Studio.'),
+      pick('Quiet morning, great time to plan.', 'Pagi yang tenang, pas buat nyusun rencana.'),
+      pick('Everything’s clear to start the day.', 'Semuanya siap buat mulai hari ini.')
     ] : [
-      'First light in the studio.',
-      'The runway is clear.',
-      'Quiet morning, sharp ideas.',
-      'Coffee poured, studio open.'
+      pick('Good morning.', 'Selamat pagi.'),
+      pick('Fresh morning in the Studio.', 'Pagi yang segar di Studio.'),
+      pick('Quiet morning, great time to plan.', 'Pagi yang tenang, pas buat nyusun rencana.'),
+      pick('Coffee’s ready, Studio’s open.', 'Kopi siap, Studio sudah buka.')
     ];
     return morningPhrases[seed % morningPhrases.length];
   }
@@ -427,15 +442,15 @@ const adaptiveGreeting = computed(() => {
   // Afternoon: 12:00 - 17:59
   if (hour >= 12 && hour < 18) {
     const afternoonPhrases = firstName ? [
-      `Good afternoon, ${firstName}.`,
-      'Crafting culture in real time.',
-      'Peak studio hours.',
-      'From raw concept to the showroom floor.'
+      pick('Good afternoon, {name}.', 'Selamat siang, {name}.', { name: firstName }),
+      pick('Building something great today?', 'Lagi bikin acara seru apa hari ini?'),
+      pick('Midday momentum in the Studio.', 'Lagi produktif banget di Studio nih.'),
+      pick('From idea to live event.', 'Dari ide sampai acaranya tayang.')
     ] : [
-      'Build your next brand activation.',
-      'Peak studio hours.',
-      'Crafting culture in real time.',
-      'From raw concept to the showroom floor.'
+      pick('Build your next brand event.', 'Yuk bikin event brand kamu berikutnya.'),
+      pick('Midday momentum in the Studio.', 'Lagi produktif banget di Studio nih.'),
+      pick('Building something great today?', 'Lagi bikin acara seru apa hari ini?'),
+      pick('From idea to live event.', 'Dari ide sampai acaranya tayang.')
     ];
     return afternoonPhrases[seed % afternoonPhrases.length];
   }
@@ -443,38 +458,42 @@ const adaptiveGreeting = computed(() => {
   // Evening: 18:00 - 22:59
   if (hour >= 18 && hour < 23) {
     const eveningPhrases = firstName ? [
-      `Good evening, ${firstName}.`,
-      'Golden hour in the studio.',
-      'Doors open soon.',
-      'Nightfall on the runway.'
+      pick('Good evening, {name}.', 'Selamat malam, {name}.', { name: firstName }),
+      pick('Evening hours in the Studio.', 'Suasana malam di Studio.'),
+      pick('Doors open soon.', 'Sebentar lagi acara mulai.'),
+      pick('Wrapping up or prepping for tomorrow?', 'Lagi beresin kerjaan atau nyiapin buat besok?')
     ] : [
-      'Golden hour in the studio.',
-      'Nightfall on the runway.',
-      'Doors open soon.',
-      'The evening edit is in session.'
+      pick('Evening hours in the Studio.', 'Suasana malam di Studio.'),
+      pick('Doors open soon.', 'Sebentar lagi acara mulai.'),
+      pick('Good evening.', 'Selamat malam.'),
+      pick('Wrapping up the day in the Studio.', 'Ngerapihin kerjaan hari ini di Studio.')
     ];
     return eveningPhrases[seed % eveningPhrases.length];
   }
 
   // Late Night: 23:00 - 04:59
   const nightPhrases = firstName ? [
-    `Midnight in the studio, ${firstName}.`,
-    'The studio is alive.',
-    'After-hours curation.',
-    'Burning the midnight oil.'
+    pick('Late night in the Studio, {name}.', 'Masih lembur di Studio nih, {name}.', { name: firstName }),
+    pick('The Studio’s still open.', 'Studio masih nemenin kamu.'),
+    pick('Quiet late-night session.', 'Sesi tenang tengah malam.'),
+    pick('Putting the final touches together.', 'Lagi sentuhan akhir buat rilis berikutnya.')
   ] : [
-    'Midnight in the studio.',
-    'The studio is alive.',
-    'After-hours curation.',
-    'Burning the midnight oil on the next release.'
+    pick('Late night in the Studio.', 'Tengah malam di Studio.'),
+    pick('The Studio’s still open.', 'Studio masih nemenin kamu.'),
+    pick('Quiet late-night session.', 'Sesi tenang tengah malam.'),
+    pick('Putting the final touches together.', 'Lagi sentuhan akhir buat rilis berikutnya.')
   ];
   return nightPhrases[seed % nightPhrases.length];
 });
 
 // Calm contextual subline paired beneath the dynamic greeting (707 AI APP 2-line rhythm)
 const adaptiveSubline = computed(() => {
+  void isId.value;
   if (!authStore.isAuthenticated) {
-    return 'Sign in to launch brand activations, forms, and live E-Passes.';
+    return pick(
+      'Sign in to create brand events, registration forms, and QR passes.',
+      'Masuk buat bikin event brand, form pendaftaran, dan tiket QR.'
+    );
   }
   const activeBrand = brandStore.activeBrand?.name
     || (authStore.currentUser?.assignedBrands?.[0] && authStore.currentUser.assignedBrands[0] !== 'all'
@@ -486,14 +505,24 @@ const adaptiveSubline = computed(() => {
 
   if (list.length > 0) {
     const parts: string[] = [];
-    if (liveCount > 0) parts.push(`${liveCount} live`);
-    if (draftCount > 0) parts.push(`${draftCount} ${draftCount === 1 ? 'draft' : 'drafts'}`);
-    const summary = parts.length ? parts.join(' · ') : `${list.length} ${list.length === 1 ? 'project' : 'projects'}`;
-    return activeBrand ? `${activeBrand} · ${summary}` : `Your studio workspace · ${summary}`;
+    if (liveCount > 0) parts.push(pick('{n} live', '{n} tayang', { n: liveCount }));
+    if (draftCount > 0) {
+      parts.push(draftCount === 1
+        ? pick('1 draft', '1 draf')
+        : pick('{n} drafts', '{n} draf', { n: draftCount }));
+    }
+    const summary = parts.length
+      ? parts.join(' · ')
+      : (list.length === 1
+        ? pick('1 project', '1 proyek')
+        : pick('{n} projects', '{n} proyek', { n: list.length }));
+    return activeBrand
+      ? `${activeBrand} · ${summary}`
+      : pick('Your Studio workspace · {summary}', 'Workspace Studio kamu · {summary}', { summary });
   }
   return activeBrand
-    ? `${activeBrand} workspace · Choose a destination below to begin.`
-    : 'Choose a studio destination below to begin.';
+    ? pick('{brand} workspace · Pick where you’d like to start below.', 'Workspace {brand} · Pilih menu di bawah buat mulai.', { brand: activeBrand })
+    : pick('Pick where you’d like to start below.', 'Pilih menu Studio di bawah buat mulai.');
 });
 
 function handleOpenWhatsNew() {
@@ -502,7 +531,7 @@ function handleOpenWhatsNew() {
 }
 
 function handleContactDispatched(_payload: { category: string; message: string }) {
-  triggerToast('Inquiry dispatched to 707 Design Desk.');
+  triggerToast(pick('Message sent to the 707 team.', 'Pesan kamu sudah terkirim ke tim 707.'));
 }
 
 function handleOpenSettings() {
@@ -536,7 +565,14 @@ function evaluateFirstTimeSetup() {
     return;
   }
 
-  if (route.query.whatsnew === '1' || route.query.projects === '1' || route.query.signin === '1') {
+  if (
+    showLaunchIntro.value ||
+    showWhatsNewModal.value ||
+    route.query.whatsnew === '1' ||
+    route.query.projects === '1' ||
+    route.query.signin === '1' ||
+    route.query.intro === '1'
+  ) {
     return;
   }
 
@@ -559,21 +595,53 @@ function handleFirstTimeSetupComplete() {
   if (route.query.personalize !== undefined) {
     router.replace({ query: { ...route.query, personalize: undefined } });
   }
-  triggerToast('You’re all set — workspace ready.');
+  triggerToast(pick('You’re all set — workspace is ready.', 'Sudah beres — workspace kamu siap dipakai.'));
+}
+
+function handleLaunchIntroDone() {
+  showLaunchIntro.value = false;
+  try {
+    localStorage.setItem(STUDIO_2_0_LAUNCH_SEEN_KEY, '1');
+    localStorage.setItem(STUDIO_SETUP_SEEN_KEY, '1');
+  } catch {
+    // ignore storage failures
+  }
+  if (route.query.intro === '1') {
+    router.replace({ query: { ...route.query, intro: undefined } });
+  }
+  // Cut straight from "Let's get you inside." onto the Landing Page with the 2.0 modal open
+  showWhatsNewModal.value = true;
 }
 
 onMounted(() => {
   editorStore.loadProjects();
   if (route.query.signin === '1') {
     router.replace({ path: '/login', query: route.query.redirect ? { redirect: route.query.redirect } : {} });
+    return;
   }
 
-  if (route.query.whatsnew === '1') {
-    showWhatsNewModal.value = true;
-    router.replace({ query: { ...route.query, whatsnew: undefined } });
+  let hasSeenLaunch20 = false;
+  try {
+    hasSeenLaunch20 = localStorage.getItem(STUDIO_2_0_LAUNCH_SEEN_KEY) === '1';
+  } catch {
+    hasSeenLaunch20 = true;
   }
 
-  evaluateFirstTimeSetup();
+  const forceReplayIntro = route.query.intro === '1';
+  const hasExplicitActionQuery =
+    route.query.whatsnew === '1' ||
+    route.query.projects === '1' ||
+    route.query.personalize !== undefined;
+
+  if (forceReplayIntro || (!hasSeenLaunch20 && !hasExplicitActionQuery)) {
+    showLaunchIntro.value = true;
+  } else {
+    if (route.query.whatsnew === '1') {
+      showWhatsNewModal.value = true;
+      router.replace({ query: { ...route.query, whatsnew: undefined } });
+    }
+    evaluateFirstTimeSetup();
+  }
 
   // Start living ambient mist engine unless reduced motion is preferred
   const prefersReduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -627,7 +695,7 @@ function handleSignOut() {
   showUserProfileModal.value = false;
   authStore.signOut();
   brandStore.setActiveBrand(null);
-  triggerToast('Signed out of 707 Design Studio.');
+  triggerToast(pick('Signed out of 707 Design Studio.', 'Kamu sudah keluar dari 707 Design Studio.'));
 }
 
 function requireAuth(action: () => void) {

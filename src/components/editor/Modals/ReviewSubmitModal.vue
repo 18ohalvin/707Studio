@@ -28,17 +28,17 @@
               :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'"
               data-node-id="212:8958"
             >
-              {{ isUpdate ? 'Submit Update for Review' : 'Submit for Review' }}
+              {{ isUpdate ? pick('Submit Update for Review', 'Kirim Pembaruan untuk Ditinjau') : pick('Submit for Review', 'Kirim untuk Ditinjau') }}
             </h2>
             <p
               class="text-[12.5px] font-normal leading-[17px]"
               :class="isDark ? 'text-[#9ca3af]' : 'text-[#6e6e73]'"
             >
               <template v-if="isUpdate">
-                Send your latest edits to the UI/UX Division before replacing live v{{ liveVersion }}.
+                {{ pick('Send your latest edits to the UI/UX team before updating live v{ver}.', 'Kirim perubahan terbarumu ke tim UI/UX sebelum memperbarui versi live v{ver}.', { ver: liveVersion }) }}
               </template>
               <template v-else>
-                Send this campaign to the UI/UX Division for final quality check and publishing.
+                {{ pick('Send this campaign to the UI/UX team for a final check before going live.', 'Kirim campaign ini ke tim UI/UX untuk pengecekan akhir sebelum tayang.') }}
               </template>
             </p>
           </div>
@@ -49,8 +49,8 @@
             :disabled="isSubmitting"
             class="review-close-btn apple-press disabled:opacity-40"
             :class="isDark ? 'is-dark' : 'is-light'"
-            title="Close (Esc)"
-            aria-label="Close"
+            :title="pick('Close (Esc)', 'Tutup (Esc)')"
+            :aria-label="pick('Close', 'Tutup')"
             data-node-id="212:8959"
           >
             <X class="w-[14px] h-[14px] stroke-[2]" />
@@ -71,7 +71,7 @@
                 class="text-[13px] font-medium truncate leading-[18px]"
                 :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'"
               >
-                {{ editorStore.projectTitle || 'Untitled Activation' }}
+                {{ editorStore.projectTitle || pick('Untitled Campaign', 'Campaign Tanpa Judul') }}
               </span>
               <span
                 class="text-[11px] font-normal leading-[15px]"
@@ -85,14 +85,14 @@
             <span
               class="inline-flex items-center gap-[5px] px-[9px] h-[22px] rounded-full text-[10.5px] font-medium shrink-0 border-[0.5px]"
               :class="isDark
-                ? 'bg-[#0D72CB]/18 border-[#60a5fa]/30 text-[#93c5fd]'
+                ? 'bg-[#0D72CB]/[0.18] border-[#60a5fa]/30 text-[#93c5fd]'
                 : 'bg-[#0D72CB]/10 border-[#0D72CB]/25 text-[#0D72CB]'"
             >
               <span
                 class="size-[5px] rounded-full shrink-0"
                 :class="isDark ? 'bg-[#60a5fa]' : 'bg-[#0D72CB]'"
               />
-              <span>{{ isUpdate ? `Live v${liveVersion} → Review` : 'Draft → Review' }}</span>
+              <span>{{ isUpdate ? pick('Live v{ver} → Review', 'Live v{ver} → Ditinjau', { ver: liveVersion }) : pick('Draft → Review', 'Draf → Ditinjau') }}</span>
             </span>
           </div>
 
@@ -108,14 +108,14 @@
                 class="text-[10.5px] font-medium uppercase tracking-[0.05em]"
                 :class="isDark ? 'text-[#9ca3af]' : 'text-[#737373]'"
               >
-                {{ isUpdate ? 'Target live URL' : 'Planned public URL' }}
+                {{ isUpdate ? pick('Live URL', 'URL Live') : pick('Planned public URL', 'Rencana URL publik') }}
               </span>
               <span
                 class="inline-flex items-center gap-[4px] text-[10.5px] font-normal"
                 :class="isDark ? 'text-[#9ca3af]' : 'text-[#737373]'"
               >
                 <Lock class="w-[10.5px] h-[10.5px] shrink-0 opacity-75" />
-                <span>{{ isUpdate ? 'Updates on approval' : 'Activates after approval' }}</span>
+                <span>{{ isUpdate ? pick('Updates once approved', 'Diperbarui setelah disetujui') : pick('Goes live after approval', 'Aktif setelah disetujui') }}</span>
               </span>
             </div>
 
@@ -142,10 +142,10 @@
               data-node-id="212:8961"
             >
               <template v-if="isUpdate">
-                Visitors will keep seeing live v{{ liveVersion }} until the UI/UX Division approves this update.
+                {{ pick('Guests will keep seeing live v{ver} until the UI/UX team approves this update.', 'Tamu akan tetap melihat versi live v{ver} sampai tim UI/UX menyetujui pembaruan ini.', { ver: liveVersion }) }}
               </template>
               <template v-else>
-                The shareable link will unlock automatically once approved — you can keep editing while it's in review.
+                {{ pick('Your shareable link will unlock as soon as it is approved — you can still make edits while it is in review.', 'Tautan publik akan terbuka otomatis begitu disetujui — kamu tetap bisa edit sambil menunggu peninjauan.') }}
               </template>
             </p>
           </div>
@@ -175,8 +175,12 @@
                   class="text-[12px] font-medium leading-[16px]"
                   :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'"
                 >
-                  <template v-if="auditReport.isReady">All pre-flight checks passed</template>
-                  <template v-else>{{ auditReport.totalCount }} pre-flight {{ auditReport.totalCount === 1 ? 'check' : 'checks' }} found</template>
+                  <template v-if="auditReport.isReady">{{ pick('Everything looks ready to go', 'Semua pengecekan sudah oke') }}</template>
+                  <template v-else>
+                    {{ auditReport.totalCount === 1
+                      ? pick('1 thing to review before publishing', '1 hal perlu dicek sebelum tayang')
+                      : pick('{count} things to review before publishing', '{count} hal perlu dicek sebelum tayang', { count: auditReport.totalCount }) }}
+                  </template>
                 </p>
                 <p
                   v-if="!auditReport.isReady"
@@ -184,13 +188,17 @@
                   :class="isDark ? 'text-[#9ca3af]' : 'text-[#737373]'"
                 >
                   <template v-if="auditReport.blockerCount > 0 && auditReport.warningCount > 0">
-                    {{ auditReport.blockerCount }} to fix · {{ auditReport.warningCount }} to double-check
+                    {{ pick('{blockers} to fix · {warnings} to double-check', '{blockers} perlu diperbaiki · {warnings} perlu dicek lagi', { blockers: auditReport.blockerCount, warnings: auditReport.warningCount }) }}
                   </template>
                   <template v-else-if="auditReport.blockerCount > 0">
-                    {{ auditReport.blockerCount }} {{ auditReport.blockerCount === 1 ? 'item' : 'items' }} may block guests
+                    {{ auditReport.blockerCount === 1
+                      ? pick('1 issue may block guests', '1 kendala bisa menghambat tamu')
+                      : pick('{count} issues may block guests', '{count} kendala bisa menghambat tamu', { count: auditReport.blockerCount }) }}
                   </template>
                   <template v-else>
-                    {{ auditReport.warningCount }} {{ auditReport.warningCount === 1 ? 'tip' : 'tips' }} to double-check
+                    {{ auditReport.warningCount === 1
+                      ? pick('1 tip to double-check', '1 saran untuk dicek lagi')
+                      : pick('{count} tips to double-check', '{count} saran untuk dicek lagi', { count: auditReport.warningCount }) }}
                   </template>
                 </p>
               </div>
@@ -205,7 +213,7 @@
                 ? 'bg-white/[0.08] border-white/[0.14] text-white hover:bg-white/[0.15]'
                 : 'bg-black/[0.05] border-black/[0.10] text-[#111111] hover:bg-black/[0.10]'"
             >
-              <span>Inspect</span>
+              <span>{{ pick('Check Details', 'Lihat Detail') }}</span>
               <ArrowRight class="w-3 h-3 opacity-75" />
             </button>
           </div>
@@ -219,12 +227,12 @@
               class="text-[12px] font-medium leading-[16px]"
               :class="isDark ? 'text-[#d4d4d8]' : 'text-[#404040]'"
             >
-              {{ isUpdate ? 'What changed?' : 'Note for the reviewer' }}
+              {{ isUpdate ? pick('What changed?', 'Apa saja yang berubah?') : pick('Note for the reviewer', 'Catatan untuk peninjau') }}
               <span
                 class="font-normal ml-[2px]"
                 :class="isDark ? 'text-[#71717a]' : 'text-[#8c8c8c]'"
               >
-                (optional)
+                {{ pick('(optional)', '(opsional)') }}
               </span>
             </label>
             <span
@@ -243,8 +251,8 @@
             maxlength="500"
             :disabled="isSubmitting"
             :placeholder="isUpdate
-              ? 'e.g. Updated hero banner, revised RSVP cutoff time, and new venue note'
-              : 'Anything the UI/UX Division should check before publishing…'"
+              ? pick('e.g. Updated hero image, adjusted RSVP cutoff time, and added venue note', 'Contoh: Ganti gambar utama, ubah batas waktu RSVP, dan tambah catatan lokasi')
+              : pick('Anything the UI/UX team should check before publishing…', 'Ada hal khusus yang perlu dicek tim UI/UX sebelum tayang?')"
             class="review-textarea w-full px-[13px] py-[10px] rounded-[12px] text-[13px] font-normal leading-[18px] outline-none resize-none transition-all"
             :class="isDark ? 'is-dark' : 'is-light'"
           />
@@ -264,7 +272,7 @@
             :class="isDark ? 'is-dark' : 'is-light'"
             data-node-id="212:8969"
           >
-            Keep Editing
+            {{ pick('Keep Editing', 'Lanjut Edit') }}
           </button>
 
           <button
@@ -275,7 +283,7 @@
             :class="isDark ? 'is-dark' : 'is-light'"
             data-node-id="212:8971"
           >
-            <span>{{ isSubmitting ? 'Submitting…' : (isUpdate ? 'Submit Update' : 'Submit for Review') }}</span>
+            <span>{{ isSubmitting ? pick('Submitting…', 'Mengirim…') : (isUpdate ? pick('Submit Update', 'Kirim Pembaruan') : pick('Submit for Review', 'Kirim untuk Ditinjau')) }}</span>
           </button>
         </div>
       </section>
@@ -289,12 +297,14 @@ import { useEditorStore } from '../../../stores/editorStore.ts';
 import { useBrandStore } from '../../../stores/brandStore.ts';
 import { useAuthStore } from '../../../stores/authStore.ts';
 import { useThemeStore } from '../../../stores/themeStore.ts';
+import { useI18n } from '../../../i18n/index.ts';
 import { X, Lock, Globe, CheckCircle2, ShieldAlert, AlertTriangle, ArrowRight } from 'lucide-vue-next';
 
 const editorStore = useEditorStore();
 const brandStore = useBrandStore();
 const authStore = useAuthStore();
 const themeStore = useThemeStore();
+const { pick } = useI18n();
 const isDark = computed(() => themeStore.isDark);
 const auditReport = computed(() => editorStore.campaignAuditReport);
 
@@ -316,7 +326,9 @@ const isUpdate = computed(() => liveVersion.value > 0);
 
 const pageCountLabel = computed(() => {
   const count = editorStore.pages.length || 1;
-  return `${count} ${count === 1 ? 'page' : 'pages'}`;
+  return count === 1
+    ? pick('1 page', '1 halaman')
+    : pick('{count} pages', '{count} halaman', { count });
 });
 
 const eventFormatLabel = computed(() => {
@@ -324,9 +336,9 @@ const eventFormatLabel = computed(() => {
     currentProject.value?.event_config?.eventType ||
     editorStore.currentPage?.page_settings?.eventConfig?.eventType ||
     'daily_rolling';
-  if (evtType === 'single') return 'Single Day';
-  if (evtType === 'multiday') return 'Multi-Day';
-  return 'Daily Rolling';
+  if (evtType === 'single') return pick('Single Day', 'Satu Hari');
+  if (evtType === 'multiday') return pick('Multi-Day', 'Beberapa Hari');
+  return pick('Daily Rolling', 'Harian Berulang');
 });
 
 const campaignUrl = computed(() => {
@@ -364,7 +376,11 @@ async function handleSubmit() {
   const res = await editorStore.transitionProject(editorStore.currentProjectId, 'submit', note.value.trim());
   isSubmitting.value = false;
   if (!res.ok) {
-    editorStore.showToast(`Could not submit: ${res.error}`);
+    editorStore.showToast(
+      pick('Could not submit right now: {error}', 'Belum bisa dikirim saat ini: {error}', {
+        error: res.error || ''
+      })
+    );
     return;
   }
   note.value = '';
@@ -373,8 +389,8 @@ async function handleSubmit() {
     editorStore.closePages();
   }
   editorStore.showToast(isUpdate.value
-    ? 'Update sent — the UI/UX Division has been notified.'
-    : 'Submitted — the UI/UX Division has been notified for final approval.');
+    ? pick('Update sent — the UI/UX team has been notified.', 'Pembaruan terkirim — tim UI/UX sudah diberi tahu.')
+    : pick('Submitted — the UI/UX team has been notified for final approval.', 'Terkirim — tim UI/UX sudah diberi tahu untuk persetujuan akhir.'));
 }
 
 function handleKeydown(e: KeyboardEvent) {

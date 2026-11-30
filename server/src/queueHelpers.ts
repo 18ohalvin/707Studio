@@ -44,6 +44,188 @@ export interface EmailTemplateConfig {
   liveTrackingButtonLabel?: string;
 }
 
+export interface NotificationTriggerRule {
+  enabled: boolean;
+  email: boolean;
+  wa: boolean;
+  attachPdf?: boolean;
+}
+
+export type PausedDisplayStyle = 'bottom_sheet' | 'centered_modal' | 'inline_alert';
+
+export interface CampaignRulesConfig {
+  window: {
+    enabled: boolean;
+    paused?: boolean;
+    pausedTitle?: string;
+    pausedMessage?: string;
+    pausedDisplay?: PausedDisplayStyle;
+    openAt: string;
+    closeAt: string;
+    beforeOpenTitle?: string;
+    beforeOpenMessage: string;
+    afterCloseTitle?: string;
+    afterCloseMessage: string;
+  };
+  duplicateGuard: {
+    enabled: boolean;
+    matchBy: 'email' | 'phone' | 'both';
+    onDuplicate: 'return_existing' | 'block';
+  };
+  accessGate: {
+    enabled: boolean;
+    mode: 'passcode' | 'email_domain' | 'allowlist';
+    passcode: string;
+    allowedDomains: string;
+    allowlistMatchBy?: 'phone' | 'email' | 'name' | 'any';
+    allowlistAutoFill?: boolean;
+    allowlistNotFoundTitle?: string;
+    allowlistNotFoundMessage?: string;
+  };
+  approval: {
+    enabled: boolean;
+    dispatchMode: 'confirm' | 'auto';
+    sendDeclinedEmail: boolean;
+  };
+  capacity: {
+    enabled: boolean;
+    limitMode: 'overall' | 'per_day' | 'per_option';
+    maxRegistrations: number;
+    countUnit: 'entries' | 'pax';
+    whenFull: 'stop' | 'waitlist';
+    waitlistCap: number;
+    waitlistPromotion: 'manual' | 'auto';
+  };
+  door: {
+    venueCapEnabled: boolean;
+    maxInside: number;
+    countBy: 'passes' | 'pax';
+    scanMode: 'single' | 'reentry' | 'daily';
+    strictEventDate: boolean;
+    strictStatus: boolean;
+    doorHoursEnabled: boolean;
+    doorOpenTime: string;
+    doorCloseTime: string;
+  };
+  queue: {
+    enabled: boolean;
+    numberingMode: 'continuous' | 'daily_reset';
+    maxPartySize: number;
+    notifyThreshold: number;
+    skippedTolerance: number;
+    allowSelfRequeue: boolean;
+    autoAdvanceOnScan: boolean;
+  };
+  notifications: {
+    triggers: {
+      pass: NotificationTriggerRule;
+      applicationReceived: NotificationTriggerRule;
+      approved: NotificationTriggerRule;
+      declined: NotificationTriggerRule;
+      waitlist: NotificationTriggerRule;
+      promoted: NotificationTriggerRule;
+      approaching: NotificationTriggerRule;
+      ready: NotificationTriggerRule;
+      expired: NotificationTriggerRule;
+    };
+    reminder: {
+      enabled: boolean;
+      hoursBefore: number;
+      eventStartAt: string;
+      email: boolean;
+      wa: boolean;
+      attachPdf: boolean;
+      lastSentAt?: string;
+    };
+  };
+}
+
+export const DEFAULT_CAMPAIGN_RULES: CampaignRulesConfig = {
+  window: {
+    enabled: false,
+    paused: false,
+    pausedTitle: 'Registration Paused',
+    pausedMessage: 'Registration is temporarily paused. Existing passes remain active.',
+    pausedDisplay: 'bottom_sheet',
+    openAt: '',
+    closeAt: '',
+    beforeOpenTitle: 'Opening Soon',
+    beforeOpenMessage: 'Registration has not opened yet. Check back soon.',
+    afterCloseTitle: 'Registration Closed',
+    afterCloseMessage: 'Registration for this campaign is now closed.'
+  },
+  duplicateGuard: {
+    enabled: true,
+    matchBy: 'both',
+    onDuplicate: 'return_existing'
+  },
+  accessGate: {
+    enabled: false,
+    mode: 'passcode',
+    passcode: '',
+    allowedDomains: '',
+    allowlistMatchBy: 'phone',
+    allowlistAutoFill: false,
+    allowlistNotFoundTitle: 'Not on Invited List',
+    allowlistNotFoundMessage: 'Sorry, your details were not found on our invited guest list.'
+  },
+  approval: {
+    enabled: false,
+    dispatchMode: 'confirm',
+    sendDeclinedEmail: false
+  },
+  capacity: {
+    enabled: false,
+    limitMode: 'overall',
+    maxRegistrations: 200,
+    countUnit: 'entries',
+    whenFull: 'waitlist',
+    waitlistCap: 0,
+    waitlistPromotion: 'manual'
+  },
+  door: {
+    venueCapEnabled: false,
+    maxInside: 50,
+    countBy: 'pax',
+    scanMode: 'reentry',
+    strictEventDate: false,
+    strictStatus: false,
+    doorHoursEnabled: false,
+    doorOpenTime: '10:00',
+    doorCloseTime: '22:00'
+  },
+  queue: {
+    enabled: false,
+    numberingMode: 'continuous',
+    maxPartySize: 4,
+    notifyThreshold: 10,
+    skippedTolerance: 5,
+    allowSelfRequeue: true,
+    autoAdvanceOnScan: true
+  },
+  notifications: {
+    triggers: {
+      pass: { enabled: true, email: true, wa: false, attachPdf: true },
+      applicationReceived: { enabled: true, email: true, wa: false },
+      approved: { enabled: true, email: true, wa: true, attachPdf: true },
+      declined: { enabled: false, email: true, wa: false },
+      waitlist: { enabled: true, email: true, wa: false },
+      promoted: { enabled: true, email: true, wa: true, attachPdf: true },
+      approaching: { enabled: true, email: false, wa: true },
+      ready: { enabled: true, email: true, wa: true },
+      expired: { enabled: true, email: false, wa: true }
+    },
+    reminder: {
+      enabled: false,
+      hoursBefore: 24,
+      eventStartAt: '',
+      email: true,
+      wa: false,
+      attachPdf: true
+    }
+  }
+};
+
 export interface QueueSettings {
   enabled: boolean;
   /** When true, new registrations start as 'pending' and receive Application Received instead of a QR ticket. */
@@ -61,7 +243,12 @@ export interface QueueSettings {
     pass?: EmailTemplateConfig;
     ready?: EmailTemplateConfig;
     applicationReceived?: EmailTemplateConfig;
+    declined?: EmailTemplateConfig;
+    waitlist?: EmailTemplateConfig;
+    promoted?: EmailTemplateConfig;
+    reminder?: EmailTemplateConfig;
   };
+  rules?: CampaignRulesConfig;
   stages?: any[];
 }
 
@@ -91,7 +278,8 @@ export const DEFAULT_QUEUE_SETTINGS: QueueSettings = {
     approaching: 'Hello {{name}}! Your turn is approaching. The queue is currently serving near your number (#{{queue_number}}). Please proceed to the entrance area now. Live status: {{link}}',
     ready: 'Hello {{name}}! It is your turn to enter. Please present your Access ID {{access_id}} to the door staff at the entrance. Your pass: {{link}}',
     expired: 'Notice: {{name}}, queue number #{{queue_number}} was skipped past the grace margin and has expired. You can rejoin and regenerate a new queue number on your live pass here: {{link}}',
-    approved: 'Hello {{name}}! Great news — your application for {{campaign}} has been approved. Present your Access ID {{access_id}} or open your official QR pass here: {{link}}'
+    approved: 'Hello {{name}}! Great news — your application for {{campaign}} has been approved. Present your Access ID {{access_id}} or open your official QR pass here: {{link}}',
+    reminder: 'Hi {{name}}! Friendly reminder — {{campaign}} is coming up soon. Keep your Access ID {{access_id}} ready at the door.'
   },
   emailTemplates: {
     applicationReceived: {
@@ -108,9 +296,276 @@ export const DEFAULT_QUEUE_SETTINGS: QueueSettings = {
       subject: "It's your turn to enter: {{campaign}}",
       heading: "It's Your Turn to Enter!",
       body: 'Your turn has arrived for {{campaign}}. Please proceed to the entrance area now and present your live pass to the door staff.'
+    },
+    declined: {
+      subject: 'Update on your application — {{campaign}}',
+      heading: 'Thank you for applying.',
+      body: "Thank you for your interest in {{campaign}}.\nDue to limited capacity, we aren't able to offer you a spot this time. We truly appreciate your support and hope to welcome you at our next activation."
+    },
+    waitlist: {
+      subject: "You're on the waitlist for {{campaign}}",
+      heading: 'You are on the waitlist.',
+      body: 'Hi {{name}}, {{campaign}} is full right now. You are on the waitlist, and we will email you your ticket the moment a spot opens up.'
+    },
+    promoted: {
+      subject: 'A spot opened up: your 707 ticket for {{campaign}}',
+      heading: 'A spot opened up.',
+      body: 'Good news {{name}}, you are off the waitlist for {{campaign}}! Your official QR e-ticket is attached to this email as a PDF. Present your pass at the door.'
+    },
+    reminder: {
+      subject: 'Reminder: {{campaign}} is coming up',
+      heading: 'See you soon.',
+      body: 'Friendly reminder that {{campaign}} is coming up soon. Your official QR e-ticket is attached to this email — simply show it at the door for fast check-in.'
+    }
+  },
+  rules: DEFAULT_CAMPAIGN_RULES
+};
+
+/** Deep-merges partial CampaignRulesConfig with defaults and keeps legacy top-level fields in sync. */
+export function mergeCampaignRules(
+  storedRules?: Partial<CampaignRulesConfig>,
+  existingRules: CampaignRulesConfig = DEFAULT_CAMPAIGN_RULES,
+  legacy?: {
+    requireApproval?: boolean;
+    maxCapacity?: number;
+    notifyThreshold?: number;
+    skippedTolerance?: number;
+  }
+): CampaignRulesConfig {
+  const base = existingRules || DEFAULT_CAMPAIGN_RULES;
+  const src = storedRules || {};
+  const tBase = base.notifications?.triggers || DEFAULT_CAMPAIGN_RULES.notifications.triggers;
+  const tSrc = src.notifications?.triggers || ({} as Partial<CampaignRulesConfig['notifications']['triggers']>);
+
+  const approvalEnabled = src.approval?.enabled !== undefined
+    ? Boolean(src.approval.enabled)
+    : (legacy?.requireApproval !== undefined ? Boolean(legacy.requireApproval) : Boolean(base.approval?.enabled));
+
+  const maxInside = src.door?.maxInside !== undefined
+    ? Number(src.door.maxInside) || 50
+    : (legacy?.maxCapacity !== undefined ? Number(legacy.maxCapacity) || 50 : base.door?.maxInside ?? 50);
+
+  const notifyThreshold = src.queue?.notifyThreshold !== undefined
+    ? Number(src.queue.notifyThreshold)
+    : (legacy?.notifyThreshold !== undefined ? Number(legacy.notifyThreshold) : base.queue?.notifyThreshold ?? 10);
+
+  const skippedTolerance = src.queue?.skippedTolerance !== undefined
+    ? Number(src.queue.skippedTolerance)
+    : (legacy?.skippedTolerance !== undefined ? Number(legacy.skippedTolerance) : base.queue?.skippedTolerance ?? 5);
+
+  return {
+    window: { ...DEFAULT_CAMPAIGN_RULES.window, ...(base.window || {}), ...(src.window || {}) },
+    duplicateGuard: { ...DEFAULT_CAMPAIGN_RULES.duplicateGuard, ...(base.duplicateGuard || {}), ...(src.duplicateGuard || {}) },
+    accessGate: { ...DEFAULT_CAMPAIGN_RULES.accessGate, ...(base.accessGate || {}), ...(src.accessGate || {}) },
+    approval: {
+      ...DEFAULT_CAMPAIGN_RULES.approval,
+      ...(base.approval || {}),
+      ...(src.approval || {}),
+      enabled: approvalEnabled
+    },
+    capacity: { ...DEFAULT_CAMPAIGN_RULES.capacity, ...(base.capacity || {}), ...(src.capacity || {}) },
+    door: {
+      ...DEFAULT_CAMPAIGN_RULES.door,
+      ...(base.door || {}),
+      ...(src.door || {}),
+      maxInside
+    },
+    queue: {
+      ...DEFAULT_CAMPAIGN_RULES.queue,
+      ...(base.queue || {}),
+      ...(src.queue || {}),
+      notifyThreshold,
+      skippedTolerance
+    },
+    notifications: {
+      triggers: {
+        pass: { ...DEFAULT_CAMPAIGN_RULES.notifications.triggers.pass, ...(tBase.pass || {}), ...(tSrc.pass || {}) },
+        applicationReceived: { ...DEFAULT_CAMPAIGN_RULES.notifications.triggers.applicationReceived, ...(tBase.applicationReceived || {}), ...(tSrc.applicationReceived || {}) },
+        approved: { ...DEFAULT_CAMPAIGN_RULES.notifications.triggers.approved, ...(tBase.approved || {}), ...(tSrc.approved || {}) },
+        declined: { ...DEFAULT_CAMPAIGN_RULES.notifications.triggers.declined, ...(tBase.declined || {}), ...(tSrc.declined || {}) },
+        waitlist: { ...DEFAULT_CAMPAIGN_RULES.notifications.triggers.waitlist, ...(tBase.waitlist || {}), ...(tSrc.waitlist || {}) },
+        promoted: { ...DEFAULT_CAMPAIGN_RULES.notifications.triggers.promoted, ...(tBase.promoted || {}), ...(tSrc.promoted || {}) },
+        approaching: { ...DEFAULT_CAMPAIGN_RULES.notifications.triggers.approaching, ...(tBase.approaching || {}), ...(tSrc.approaching || {}) },
+        ready: { ...DEFAULT_CAMPAIGN_RULES.notifications.triggers.ready, ...(tBase.ready || {}), ...(tSrc.ready || {}) },
+        expired: { ...DEFAULT_CAMPAIGN_RULES.notifications.triggers.expired, ...(tBase.expired || {}), ...(tSrc.expired || {}) }
+      },
+      reminder: {
+        ...DEFAULT_CAMPAIGN_RULES.notifications.reminder,
+        ...(base.notifications?.reminder || {}),
+        ...(src.notifications?.reminder || {})
+      }
+    }
+  };
+}
+
+export function evaluateRegistrationWindow(
+  rules?: CampaignRulesConfig,
+  nowMs = Date.now()
+): { ok: true } | { ok: false; code: 'registration_paused' | 'not_open_yet' | 'registration_closed'; message: string } {
+  if (rules?.window?.paused) {
+    return {
+      ok: false,
+      code: 'registration_paused',
+      message: rules.window.pausedMessage?.trim() || DEFAULT_CAMPAIGN_RULES.window.pausedMessage || 'Registration is temporarily paused.'
+    };
+  }
+  if (!rules?.window?.enabled) return { ok: true };
+  if (rules.window.openAt) {
+    const openMs = Date.parse(rules.window.openAt);
+    if (!Number.isNaN(openMs) && nowMs < openMs) {
+      return {
+        ok: false,
+        code: 'not_open_yet',
+        message: rules.window.beforeOpenMessage?.trim() || DEFAULT_CAMPAIGN_RULES.window.beforeOpenMessage
+      };
     }
   }
-};
+  if (rules.window.closeAt) {
+    const closeMs = Date.parse(rules.window.closeAt);
+    if (!Number.isNaN(closeMs) && nowMs > closeMs) {
+      return {
+        ok: false,
+        code: 'registration_closed',
+        message: rules.window.afterCloseMessage?.trim() || DEFAULT_CAMPAIGN_RULES.window.afterCloseMessage
+      };
+    }
+  }
+  return { ok: true };
+}
+
+/**
+ * Pure check for whether a campaign's scheduled Pre-Event Reminder is due to auto-fire now.
+ * Fires once when nowMs >= (eventStartAt - hoursBefore) and before eventStartAt + 1 hour.
+ */
+export function isReminderDue(
+  reminder?: CampaignRulesConfig['notifications']['reminder'],
+  nowMs = Date.now()
+): boolean {
+  if (!reminder?.enabled || !reminder.eventStartAt || reminder.lastSentAt) return false;
+  const startMs = Date.parse(reminder.eventStartAt);
+  if (Number.isNaN(startMs)) return false;
+  const hours = Math.max(1, Number(reminder.hoursBefore) || 24);
+  const fireAtMs = startMs - hours * 3600 * 1000;
+  return nowMs >= fireAtMs && nowMs <= startMs + 3600 * 1000;
+}
+
+export function evaluateAccessGate(
+  rules?: CampaignRulesConfig,
+  email = '',
+  providedPasscode = ''
+): { ok: true } | { ok: false; code: 'passcode_required' | 'domain_restricted'; message: string } {
+  if (!rules?.accessGate?.enabled) return { ok: true };
+  if (rules.accessGate.mode === 'passcode') {
+    const expected = String(rules.accessGate.passcode || '').trim();
+    if (expected && String(providedPasscode || '').trim().toLowerCase() !== expected.toLowerCase()) {
+      return {
+        ok: false,
+        code: 'passcode_required',
+        message: 'A valid invitation passcode is required to register for this campaign.'
+      };
+    }
+  } else if (rules.accessGate.mode === 'email_domain') {
+    const domains = String(rules.accessGate.allowedDomains || '')
+      .split(/[,;\s]+/)
+      .map(d => d.trim().toLowerCase().replace(/^@/, ''))
+      .filter(Boolean);
+    if (domains.length > 0) {
+      const domain = String(email || '').trim().toLowerCase().split('@')[1] || '';
+      if (!domains.includes(domain)) {
+        return {
+          ok: false,
+          code: 'domain_restricted',
+          message: `Registration is restricted to authorized email domains (${domains.map(d => `@${d}`).join(', ')}).`
+        };
+      }
+    }
+  }
+  return { ok: true };
+}
+
+export function evaluateDoorHours(
+  rules?: CampaignRulesConfig,
+  now = new Date()
+): { ok: true } | { ok: false; message: string } {
+  if (!rules?.door?.doorHoursEnabled) return { ok: true };
+  const parseMinutes = (hhmm?: string): number | null => {
+    const m = String(hhmm || '').trim().match(/^(\d{1,2}):(\d{2})$/);
+    if (!m) return null;
+    return Number(m[1]) * 60 + Number(m[2]);
+  };
+  const openMin = parseMinutes(rules.door.doorOpenTime);
+  const closeMin = parseMinutes(rules.door.doorCloseTime);
+  if (openMin === null || closeMin === null) return { ok: true };
+  const curMin = now.getHours() * 60 + now.getMinutes();
+  const inWindow = closeMin >= openMin
+    ? (curMin >= openMin && curMin <= closeMin)
+    : (curMin >= openMin || curMin <= closeMin);
+  if (!inWindow) {
+    return {
+      ok: false,
+      message: `Door check-in is only active between ${rules.door.doorOpenTime} and ${rules.door.doorCloseTime}.`
+    };
+  }
+  return { ok: true };
+}
+
+export interface AllowlistEntry {
+  id: string;
+  page_id: string;
+  full_name: string;
+  email: string;
+  phone: string;
+  phone_key: string;
+  email_key: string;
+  name_key: string;
+  note?: string;
+  claimed_at?: string | null;
+  submission_id?: string | null;
+  created_at: string;
+}
+
+export function normalizeInviteName(raw: string): string {
+  return String(raw || '').trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+export function normalizeInviteEmail(raw: string): string {
+  return String(raw || '').trim().toLowerCase();
+}
+
+/**
+ * Matches a visitor's verification input (single string or multi-field object) against
+ * a campaign's seeded Allowlist entries using the configured matchBy rule.
+ */
+export function matchAllowlistEntry(
+  entries: AllowlistEntry[],
+  query: { value?: string; phone?: string; email?: string; fullName?: string },
+  matchBy: 'phone' | 'email' | 'name' | 'any' = 'phone'
+): AllowlistEntry | null {
+  if (!entries.length) return null;
+  const rawVal = String(query.value || '').trim();
+  const phoneCandidate = normalizeWhatsAppNumber(String(query.phone || rawVal));
+  const emailCandidate = normalizeInviteEmail(String(query.email || rawVal));
+  const nameCandidate = normalizeInviteName(String(query.fullName || rawVal));
+
+  const tryPhone = () => {
+    if (!phoneCandidate || phoneCandidate.length < 7) return null;
+    return entries.find(e => e.phone_key && e.phone_key === phoneCandidate) || null;
+  };
+  const tryEmail = () => {
+    if (!emailCandidate || !emailCandidate.includes('@')) return null;
+    return entries.find(e => e.email_key && e.email_key === emailCandidate) || null;
+  };
+  const tryName = () => {
+    if (!nameCandidate || nameCandidate.length < 2) return null;
+    return entries.find(e => e.name_key && e.name_key === nameCandidate) || null;
+  };
+
+  if (matchBy === 'phone') return tryPhone();
+  if (matchBy === 'email') return tryEmail();
+  if (matchBy === 'name') return tryName();
+  // 'any' tries phone, then email, then exact normalized name
+  return tryPhone() || tryEmail() || tryName();
+}
 
 /** Normalizes any international or Indonesian phone format to strict E.164 digits without leading zeros */
 export function normalizeWhatsAppNumber(raw: string, defaultCountry = '62'): string {

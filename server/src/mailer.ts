@@ -275,26 +275,64 @@ export function sendPassEmail(guest: GuestMail, template?: EmailTemplateConfig) 
 }
 
 /** Sent when a guest registers but every place is taken. */
-export function sendWaitlistEmail(guest: GuestMail) {
-  if (!guest.email) return Promise.resolve({ success: false, skipped: true });
+export function sendWaitlistEmail(guest: GuestMail, template?: EmailTemplateConfig) {
+  if (!guest.email || template?.enabled === false) return Promise.resolve({ success: false, skipped: true });
+  const vars = {
+    name: guest.fullName || 'there',
+    fullName: guest.fullName || 'there',
+    campaign: eventLabel(guest),
+    access_id: guest.ticketCode || ''
+  };
+  const subject = template?.subject?.trim()
+    ? renderEmailText(template.subject, vars)
+    : `You're on the waitlist for ${eventLabel(guest)}`;
+  const heading = template?.heading?.trim()
+    ? renderEmailText(template.heading, vars)
+    : 'You are on the waitlist.';
+  const body = template?.body?.trim()
+    ? renderEmailText(template.body, vars)
+    : `Hi ${guest.fullName || 'there'}, ${eventLabel(guest)} is full right now. You are on the waitlist, and we will email you your ticket the moment a place opens.`;
+  const footer = template?.footer?.trim()
+    ? renderEmailText(template.footer, vars)
+    : 'No action needed. This is not a ticket yet. Wait for the confirmation email.';
 
   const html = shell(
-    'You are on the waitlist',
-    `Hi ${guest.fullName || 'there'}, ${eventLabel(guest)} is full right now. You are on the waitlist, and we will email you your ticket the moment a place opens.`,
+    heading,
+    body,
     [],
-    'No action needed. This is not a ticket yet. Wait for the confirmation email.'
+    footer,
+    undefined,
+    template?.bannerUrl
   );
 
-  return send(guest.email, `You're on the waitlist for ${eventLabel(guest)}`, html, 'waitlist notice');
+  return send(guest.email, subject, html, 'waitlist notice');
 }
 
 /** Sent when a waitlisted guest is moved up and now has a place. */
-export function sendPromotedEmail(guest: GuestMail) {
-  if (!guest.email) return Promise.resolve({ success: false, skipped: true });
+export function sendPromotedEmail(guest: GuestMail, template?: EmailTemplateConfig) {
+  if (!guest.email || template?.enabled === false) return Promise.resolve({ success: false, skipped: true });
+  const vars = {
+    name: guest.fullName || 'there',
+    fullName: guest.fullName || 'there',
+    campaign: eventLabel(guest),
+    queue_number: (guest as any).queueNumber || guest.ticketCode || '',
+    access_id: guest.ticketCode || '',
+    link: guest.liveUrl || ''
+  };
+  const subject = template?.subject?.trim()
+    ? renderEmailText(template.subject, vars)
+    : `A place opened up: your 707 ticket for ${eventLabel(guest)}`;
+  const heading = template?.heading?.trim()
+    ? renderEmailText(template.heading, vars)
+    : 'A place opened up.';
+  const intro = template?.body?.trim()
+    ? renderEmailText(template.body, vars)
+    : `good news, you are off the waitlist. ${TICKET_INTRO(guest).replace(/^this is your ticket\. /, 'This is your ticket. ')}`;
+
   return send(
     guest.email,
-    `A place opened up: your 707 ticket for ${eventLabel(guest)}`,
-    ticketMail(guest, 'A place opened up', `good news, you are off the waitlist. ${TICKET_INTRO(guest).replace(/^this is your ticket\. /, 'This is your ticket. ')}`),
+    subject,
+    ticketMail(guest, heading, intro, template),
     'waitlist promotion',
     ticketAttachment(guest)
   );
@@ -368,6 +406,67 @@ export function sendApplicationReceivedEmail(guest: GuestMail, template?: EmailT
     template?.bannerUrl
   );
   return send(guest.email, subject, html, 'application received');
+}
+
+/** Sent when a curated/approval campaign declines an applicant (optional, toggle-activated). */
+export function sendDeclinedEmail(guest: GuestMail, template?: EmailTemplateConfig) {
+  if (!guest.email || template?.enabled === false) return Promise.resolve({ success: false, skipped: true });
+  const vars = {
+    name: guest.fullName || 'there',
+    fullName: guest.fullName || 'there',
+    campaign: eventLabel(guest)
+  };
+  const subject = template?.subject?.trim()
+    ? renderEmailText(template.subject, vars)
+    : `Update on your application — ${eventLabel(guest)}`;
+  const heading = template?.heading?.trim()
+    ? renderEmailText(template.heading, vars)
+    : 'Thank you for applying.';
+  const body = template?.body?.trim()
+    ? renderEmailText(template.body, vars)
+    : `Thank you for your interest in ${eventLabel(guest)}.\nDue to limited capacity, we aren't able to offer you a spot this time. We truly appreciate your support and hope to welcome you at our next activation.`;
+
+  const html = shell(
+    heading,
+    body,
+    [],
+    template?.footer?.trim()
+      ? renderEmailText(template.footer, vars)
+      : 'Thank you for being part of the 707 community.',
+    undefined,
+    template?.bannerUrl
+  );
+  return send(guest.email, subject, html, 'application declined');
+}
+
+/** Pre-event reminder email (with optional attached QR e-ticket PDF). */
+export function sendReminderEmail(guest: GuestMail, template?: EmailTemplateConfig) {
+  if (!guest.email || template?.enabled === false) return Promise.resolve({ success: false, skipped: true });
+  const vars = {
+    name: guest.fullName || 'there',
+    fullName: guest.fullName || 'there',
+    campaign: eventLabel(guest),
+    queue_number: (guest as any).queueNumber || guest.ticketCode || '',
+    access_id: guest.ticketCode || '',
+    link: guest.liveUrl || ''
+  };
+  const subject = template?.subject?.trim()
+    ? renderEmailText(template.subject, vars)
+    : `Reminder: ${eventLabel(guest)} is coming up`;
+  const heading = template?.heading?.trim()
+    ? renderEmailText(template.heading, vars)
+    : 'See you soon.';
+  const body = template?.body?.trim()
+    ? renderEmailText(template.body, vars)
+    : `Friendly reminder that ${eventLabel(guest)} is coming up soon. Keep your official QR pass ready for fast check-in at the door.`;
+
+  return send(
+    guest.email,
+    subject,
+    ticketMail(guest, heading, body, template),
+    'event reminder',
+    ticketAttachment(guest)
+  );
 }
 
 export default {

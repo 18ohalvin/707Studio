@@ -83,7 +83,7 @@
         top: `${edge.path.midY}px`,
         transform: `translate(-50%, -50%) scale(${uiInverseScale})`,
         transformOrigin: 'center center',
-        opacity: isEdgeDimmed(edge.id) ? 0.28 : 1
+        opacity: isEdgeDimmed(edge.id) ? (editorStore.focusedCopyTarget ? 0.14 : 0.28) : 1
       }"
       @mouseenter="hoveredEdgeId = edge.id"
       @mouseleave="hoveredEdgeId = null"
@@ -97,10 +97,10 @@
           ? 'bg-[#0D72CB] text-white border-[#38BDF8]/60 shadow-[0_6px_22px_rgba(13,114,203,0.48)] scale-105'
           : isEdgeHovered(edge.id)
             ? (isDark
-                ? 'bg-[#2a2a2e] text-white border-[#0D72CB]/70 shadow-[0_4px_16px_rgba(13,114,203,0.28)]'
+                ? 'bg-[#262626] text-white border-[#0D72CB]/70 shadow-[0_4px_16px_rgba(13,114,203,0.28)]'
                 : 'bg-white text-[#111111] border-[#0D72CB]/70 shadow-[0_4px_16px_rgba(13,114,203,0.16)]')
             : (isDark
-                ? 'bg-[#222224]/95 text-white/88 border-white/[0.14] hover:border-white/30 shadow-[0_4px_14px_rgba(0,0,0,0.45)]'
+                ? 'bg-[#222222]/95 text-white/88 border-white/[0.14] hover:border-white/30 shadow-[0_4px_14px_rgba(0,0,0,0.45)]'
                 : 'bg-white/95 text-[#171717] border-black/[0.12] hover:border-black/28 shadow-[0_4px_14px_rgba(0,0,0,0.08)]')"
       >
         <!-- Tiny Transit Station Indicator Dot -->
@@ -137,7 +137,7 @@
           : 'bg-white/92 text-neutral-600 border-black/[0.10]'"
       >
         <Unlink class="w-2.5 h-2.5 opacity-75" />
-        <span>Not connected</span>
+        <span>{{ pick('Not connected', 'Belum terhubung') }}</span>
       </div>
       <div
         class="flex-1 w-[0.5px] border-l border-dashed"
@@ -232,7 +232,7 @@
         left: `${node.x}px`,
         top: `${node.y}px`,
         width: `${node.width}px`,
-        opacity: isCardDimmed(node.pageId) ? 0.36 : 1
+        opacity: isCardDimmed(node.pageId) ? (editorStore.focusedCopyTarget ? 0.2 : 0.36) : 1
       }"
     >
       <!-- Clean, Spacious Top Header: Page 1 + Full Readable Title (Constant Physical Size Across Zoom) -->
@@ -251,7 +251,13 @@
               ? 'bg-[#0D72CB] text-white'
               : (isDark ? 'bg-white/[0.10] text-white/75' : 'bg-black/[0.07] text-[#3f3f46]')"
           >
-            {{ node.isTicket ? 'Ticket PDF' : node.isEmail ? 'Email' : `Page ${node.pageIndex + 1}` }}
+            {{
+              node.isTicket
+                ? pick('Ticket PDF', 'Tiket PDF')
+                : node.isEmail
+                  ? pick('Email', 'Email')
+                  : pick('Page {n}', 'Halaman {n}', { n: node.pageIndex + 1 })
+            }}
           </span>
 
           <input
@@ -273,7 +279,7 @@
             @click.stop="startRename(node)"
             class="text-[11.5px] font-medium truncate text-left cursor-text hover:underline decoration-dotted underline-offset-2"
             :class="isDark ? 'text-white/88' : 'text-[#171717]'"
-            :title="editorStore.isReadOnlyViewer ? displayPageName(node) : 'Click to rename page'"
+            :title="editorStore.isReadOnlyViewer ? displayPageName(node) : pick('Click to rename page', 'Klik untuk ubah nama halaman')"
           >
             {{ displayPageName(node) }}
           </button>
@@ -350,7 +356,18 @@
 
         <!-- 707 Signature Feathered Sheen (Exact StudioCardCarousel Blend — Unclipped Along Exact 13px Rim) -->
         <FocusBlueSheenBorder
-          v-if="activeTrace.destinationPageIds.has(node.pageId)"
+          v-if="editorStore.focusedCopyTarget?.pageId === node.pageId"
+          :key="`card-sheen-copy-${node.pageId}-${editorStore.focusedCopyTarget.widgetId}`"
+          :active="true"
+          tone="blue"
+          :loop="true"
+          :loop-duration-ms="2200"
+          :radius="13"
+          :stroke-width="isDark ? 2.4 : 2.35"
+          :delay-ms="40"
+        />
+        <FocusBlueSheenBorder
+          v-else-if="activeTrace.destinationPageIds.has(node.pageId)"
           :key="`card-sheen-blue-${node.pageId}-${traceReplayKey}`"
           :active="true"
           tone="blue"
@@ -380,7 +397,7 @@
         class="absolute -top-[9px] -right-[9px] z-30 h-[22px] min-w-[22px] px-[6px] rounded-full inline-flex items-center justify-center gap-[3.5px] border-[1.5px] cursor-pointer transition-transform duration-150"
         :style="{ transform: `scale(${uiInverseScale})`, transformOrigin: 'top right' }"
         :class="auditBadgeClass(node.pageId)"
-        :aria-label="`${pageAuditIssues(node.pageId).length} system notes on ${displayPageName(node)}`"
+        :aria-label="pick('{count} notes to check on {page}', '{count} catatan untuk dicek di {page}', { count: pageAuditIssues(node.pageId).length, page: displayPageName(node) })"
       >
         <AlertCircle
           v-if="pageAuditSeverity(node.pageId) === 'blocker'"
@@ -433,7 +450,7 @@
           class="h-[26px] px-2.5 rounded-full text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors apple-press"
           :class="isDark ? 'bg-white text-[#09090b]' : 'bg-[#111111] text-white'"
         >
-          <span>Edit</span>
+          <span>{{ pick('Edit page', 'Edit halaman') }}</span>
         </button>
 
         <button
@@ -442,7 +459,7 @@
           @click.stop="editorStore.duplicatePage(node.pageIndex)"
           class="size-[26px] rounded-full flex items-center justify-center cursor-pointer transition-colors apple-press"
           :class="isDark ? 'hover:bg-white/15 text-white/85' : 'hover:bg-black/8 text-[#111111]'"
-          title="Duplicate page"
+          :title="pick('Duplicate page', 'Duplikat halaman')"
         >
           <Copy class="w-[12.5px] h-[12.5px] stroke-[1.75]" />
         </button>
@@ -454,7 +471,7 @@
           :disabled="editorStore.pages.length <= 1"
           class="size-[26px] rounded-full flex items-center justify-center cursor-pointer transition-colors disabled:opacity-30 disabled:cursor-not-allowed apple-press"
           :class="isDark ? 'hover:bg-red-500/20 hover:text-red-400 text-white/85' : 'hover:bg-red-50 hover:text-red-600 text-[#111111]'"
-          title="Remove page"
+          :title="pick('Remove page', 'Hapus halaman')"
         >
           <Trash2 class="w-[12.5px] h-[12.5px] stroke-[1.75]" />
         </button>
@@ -481,11 +498,11 @@
           :class="[
             inlineSetup ? 'w-[314px]' : 'w-[296px]',
             isDark
-              ? 'bg-[#1f1f22]/[0.97] border-white/[0.14] text-[#f5f5f5] shadow-[0_24px_64px_rgba(0,0,0,0.68),inset_0_1px_0_rgba(255,255,255,0.08)]'
+              ? 'bg-[#1C1C1C]/[0.97] border-white/[0.14] text-[#f5f5f5] shadow-[0_24px_64px_rgba(0,0,0,0.68),inset_0_1px_0_rgba(255,255,255,0.08)]'
               : 'bg-white/[0.98] border-black/[0.12] text-[#111111] shadow-[0_20px_56px_rgba(0,0,0,0.16),0_4px_14px_rgba(0,0,0,0.06)]'
           ]"
           role="dialog"
-          :aria-label="inlineSetup ? 'Quick widget setup' : 'Page system recommendations'"
+          :aria-label="inlineSetup ? pick('Quick setup', 'Pengaturan cepat') : pick('Page check notes', 'Catatan cek halaman')"
         >
           <!-- ═══ VIEW A: INLINE QUICK-SETUP MINI-CONFIGURATOR (No full sidebar!) ═══ -->
           <template v-if="inlineSetup">
@@ -501,7 +518,7 @@
                   @click.stop="backToAuditNotes"
                   class="size-5 -ml-1 rounded-full flex items-center justify-center shrink-0 cursor-pointer transition-colors"
                   :class="isDark ? 'hover:bg-white/10 text-white/65' : 'hover:bg-black/6 text-neutral-500'"
-                  title="Back to page notes"
+                  :title="pick('Back to page notes', 'Kembali ke catatan halaman')"
                 >
                   <ChevronLeft class="w-3.5 h-3.5 stroke-[2]" />
                 </button>
@@ -515,7 +532,7 @@
                 @click.stop="closeAuditPopover"
                 class="size-5 rounded-full flex items-center justify-center shrink-0 cursor-pointer transition-colors"
                 :class="isDark ? 'hover:bg-white/10 text-white/60' : 'hover:bg-black/6 text-neutral-500'"
-                aria-label="Close"
+                :aria-label="pick('Close', 'Tutup')"
               >
                 <X class="w-3 h-3" />
               </button>
@@ -526,10 +543,10 @@
               v-if="inlineSetup.kind === 'button' && inlineButtonWidget"
               class="p-3 flex flex-col gap-2.5 max-h-[390px] overflow-y-auto no-scrollbar"
             >
-              <!-- Layout: Single | Dual -->
-              <div class="flex items-center justify-between gap-2">
+              <!-- Layout: Single | Dual (Hidden for Invite Check which uses a single built-in sticky CTA) -->
+              <div v-if="!isInlineButtonVerification" class="flex items-center justify-between gap-2">
                 <span class="text-[11px] font-medium" :class="isDark ? 'text-white/65' : 'text-neutral-600'">
-                  Layout
+                  {{ pick('Layout', 'Tata letak') }}
                 </span>
                 <div
                   class="inline-flex p-[2px] rounded-full border-[0.5px]"
@@ -543,7 +560,7 @@
                       ? (isDark ? 'bg-white text-[#09090b]' : 'bg-[#111111] text-white')
                       : (isDark ? 'text-white/60 hover:text-white' : 'text-neutral-600 hover:text-black')"
                   >
-                    Single
+                    {{ pick('Single', 'Satu') }}
                   </button>
                   <button
                     type="button"
@@ -553,7 +570,7 @@
                       ? (isDark ? 'bg-white text-[#09090b]' : 'bg-[#111111] text-white')
                       : (isDark ? 'text-white/60 hover:text-white' : 'text-neutral-600 hover:text-black')"
                   >
-                    Dual
+                    {{ pick('Dual', 'Dua') }}
                   </button>
                 </div>
               </div>
@@ -565,7 +582,7 @@
               >
                 <div class="flex items-center justify-between gap-2">
                   <span class="text-[10.5px] font-medium" :class="isDark ? 'text-white/55' : 'text-neutral-500'">
-                    {{ inlineButtonLayout === 'dual' ? 'Button 1' : 'Button' }}
+                    {{ inlineButtonLayout === 'dual' ? pick('Button 1', 'Tombol 1') : pick('Button', 'Tombol') }}
                   </span>
                   <div class="inline-flex items-center gap-1">
                     <button
@@ -576,7 +593,7 @@
                         ? 'bg-[#111111] text-white border-white/25'
                         : (isDark ? 'bg-white/[0.05] text-white/55 border-white/10 hover:text-white' : 'bg-white text-neutral-500 border-black/12 hover:text-black')"
                     >
-                      Solid
+                      {{ pick('Dark', 'Gelap') }}
                     </button>
                     <button
                       type="button"
@@ -586,7 +603,7 @@
                         ? 'bg-white text-[#111111] border-black/20 shadow-xs'
                         : (isDark ? 'bg-white/[0.05] text-white/55 border-white/10 hover:text-white' : 'bg-white/70 text-neutral-500 border-black/12 hover:text-black')"
                     >
-                      Light
+                      {{ pick('Light', 'Terang') }}
                     </button>
                   </div>
                 </div>
@@ -595,7 +612,7 @@
                   type="text"
                   :value="inlinePrimaryLabel"
                   @input="onInlinePrimaryLabelInput"
-                  placeholder="CONTINUE"
+                  :placeholder="pick('CONTINUE', 'LANJUT')"
                   class="w-full h-[30px] px-2.5 rounded-[8px] text-[11.5px] font-medium uppercase tracking-[0.02em] border-[0.5px] outline-none transition-colors"
                   :class="isDark
                     ? 'bg-white/[0.07] border-white/[0.14] focus:border-[#0D72CB] text-white placeholder:text-white/30'
@@ -604,7 +621,7 @@
 
                 <div class="flex flex-col gap-1">
                   <label class="text-[10px] font-medium" :class="isDark ? 'text-white/48' : 'text-neutral-500'">
-                    On Click
+                    {{ pick('On Click', 'Saat Diklik') }}
                   </label>
                   <select
                     :value="inlinePrimaryActionValue"
@@ -622,6 +639,17 @@
                       {{ opt.label }}
                     </option>
                   </select>
+                  <button
+                    v-if="isInlineButtonVerification && inlineVerificationNeedsNextPage"
+                    type="button"
+                    @click.stop="addNextPageForInlineVerification"
+                    class="mt-1 w-full h-[28px] rounded-[8px] border-[0.5px] text-[11px] font-medium flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                    :class="isDark
+                      ? 'bg-white/[0.08] border-white/[0.14] text-white hover:bg-white/[0.15]'
+                      : 'bg-black/[0.05] border-black/[0.10] text-[#111111] hover:bg-black/[0.10]'"
+                  >
+                    <span>+ {{ pick('Add Next Page', 'Tambah Halaman Berikutnya') }}</span>
+                  </button>
                 </div>
 
                 <input
@@ -645,7 +673,7 @@
               >
                 <div class="flex items-center justify-between gap-2">
                   <span class="text-[10.5px] font-medium" :class="isDark ? 'text-white/55' : 'text-neutral-500'">
-                    Button 2
+                    {{ pick('Button 2', 'Tombol 2') }}
                   </span>
                   <div class="inline-flex items-center gap-1">
                     <button
@@ -656,7 +684,7 @@
                         ? 'bg-[#111111] text-white border-white/25'
                         : (isDark ? 'bg-white/[0.05] text-white/55 border-white/10 hover:text-white' : 'bg-white text-neutral-500 border-black/12 hover:text-black')"
                     >
-                      Solid
+                      {{ pick('Dark', 'Gelap') }}
                     </button>
                     <button
                       type="button"
@@ -666,7 +694,7 @@
                         ? 'bg-white text-[#111111] border-black/20 shadow-xs'
                         : (isDark ? 'bg-white/[0.05] text-white/55 border-white/10 hover:text-white' : 'bg-white/70 text-neutral-500 border-black/12 hover:text-black')"
                     >
-                      Light
+                      {{ pick('Light', 'Terang') }}
                     </button>
                   </div>
                 </div>
@@ -675,7 +703,7 @@
                   type="text"
                   :value="inlineSecondaryLabel"
                   @input="onInlineSecondaryLabelInput"
-                  placeholder="NO"
+                  :placeholder="pick('NO', 'TIDAK')"
                   class="w-full h-[30px] px-2.5 rounded-[8px] text-[11.5px] font-medium uppercase tracking-[0.02em] border-[0.5px] outline-none transition-colors"
                   :class="isDark
                     ? 'bg-white/[0.07] border-white/[0.14] focus:border-[#0D72CB] text-white placeholder:text-white/30'
@@ -684,7 +712,7 @@
 
                 <div class="flex flex-col gap-1">
                   <label class="text-[10px] font-medium" :class="isDark ? 'text-white/48' : 'text-neutral-500'">
-                    On Click
+                    {{ pick('On Click', 'Saat Diklik') }}
                   </label>
                   <select
                     :value="inlineSecondaryActionValue"
@@ -725,7 +753,7 @@
                   class="text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors"
                   :class="isDark ? 'text-white/50 hover:text-white/85' : 'text-neutral-500 hover:text-[#111111]'"
                 >
-                  <span>Full style</span>
+                  <span>{{ pick('More options', 'Pengaturan lengkap') }}</span>
                   <ArrowRight class="w-3 h-3" />
                 </button>
 
@@ -738,7 +766,7 @@
                     : 'bg-[#111111] text-white hover:bg-black/85'"
                 >
                   <Check class="w-3 h-3 stroke-[2.3]" />
-                  <span>Done</span>
+                  <span>{{ pick('Done', 'Selesai') }}</span>
                 </button>
               </div>
             </div>
@@ -749,13 +777,13 @@
               class="p-3 flex flex-col gap-2.5"
             >
               <label class="text-[11px] font-medium" :class="isDark ? 'text-white/60' : 'text-neutral-600'">
-                Update copy
+                {{ pick('Update text', 'Ubah teks') }}
               </label>
               <textarea
                 rows="3"
                 :value="inlineTextContent"
                 @input="onInlineTextInput"
-                placeholder="Enter your headline or message..."
+                :placeholder="pick('Write your headline or message…', 'Tulis judul atau pesanmu di sini…')"
                 class="w-full p-2.5 rounded-[10px] text-[12px] leading-snug border-[0.5px] outline-none resize-none transition-colors"
                 :class="isDark
                   ? 'bg-white/[0.07] border-white/[0.14] focus:border-[#0D72CB] text-white placeholder:text-white/30'
@@ -768,7 +796,7 @@
                   class="text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors"
                   :class="isDark ? 'text-white/50 hover:text-white/85' : 'text-neutral-500 hover:text-[#111111]'"
                 >
-                  <span>Full style</span>
+                  <span>{{ pick('More options', 'Pengaturan lengkap') }}</span>
                   <ArrowRight class="w-3 h-3" />
                 </button>
                 <button
@@ -780,7 +808,7 @@
                     : 'bg-[#111111] text-white hover:bg-black/85'"
                 >
                   <Check class="w-3 h-3 stroke-[2.3]" />
-                  <span>Done</span>
+                  <span>{{ pick('Done', 'Selesai') }}</span>
                 </button>
               </div>
             </div>
@@ -791,12 +819,17 @@
               class="p-3 flex flex-col gap-2.5"
             >
               <p class="text-[11.5px] leading-[16px]" :class="isDark ? 'text-white/65' : 'text-neutral-600'">
-                Pick fields to add to <span class="font-medium" :class="isDark ? 'text-white' : 'text-[#111111]'">Page {{ inlineFormTargetPageIndex + 1 }}</span> so guest passes include attendee details.
+                <template v-if="isId">
+                  Pilih kolom yang mau ditambahkan ke <span class="font-medium" :class="isDark ? 'text-white' : 'text-[#111111]'">Halaman {{ inlineFormTargetPageIndex + 1 }}</span> agar e-pass mencantumkan data tamu.
+                </template>
+                <template v-else>
+                  Pick the fields to add to <span class="font-medium" :class="isDark ? 'text-white' : 'text-[#111111]'">Page {{ inlineFormTargetPageIndex + 1 }}</span> so guest passes include attendee details.
+                </template>
               </p>
 
               <div class="flex flex-wrap gap-1.5">
                 <button
-                  v-for="field in INLINE_FORM_FIELD_OPTIONS"
+                  v-for="field in inlineFormFieldOptions"
                   :key="field.key"
                   type="button"
                   @click.stop="toggleInlineFormField(field.key)"
@@ -817,7 +850,7 @@
                   class="text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors"
                   :class="isDark ? 'text-white/50 hover:text-white/85' : 'text-neutral-500 hover:text-[#111111]'"
                 >
-                  <span>Full editor</span>
+                  <span>{{ pick('Open editor', 'Buka editor') }}</span>
                   <ArrowRight class="w-3 h-3" />
                 </button>
                 <button
@@ -830,7 +863,7 @@
                     : 'bg-[#111111] text-white hover:bg-black/85'"
                 >
                   <Plus class="w-3 h-3 stroke-[2.2]" />
-                  <span>Add Form</span>
+                  <span>{{ pick('Add Form', 'Tambah Form') }}</span>
                 </button>
               </div>
             </div>
@@ -849,7 +882,7 @@
                   :class="pageAuditSeverity(popoverTargetPageNode.pageId) === 'blocker' ? 'bg-[#E11D48]' : 'bg-[#D97706]'"
                 />
                 <span class="text-[12.5px] font-medium truncate">
-                  Page {{ popoverTargetPageNode.pageIndex + 1 }} · {{ displayPageName(popoverTargetPageNode) }}
+                  {{ pick('Page {n}', 'Halaman {n}', { n: popoverTargetPageNode.pageIndex + 1 }) }} · {{ displayPageName(popoverTargetPageNode) }}
                 </span>
               </div>
               <button
@@ -858,7 +891,7 @@
                 @click.stop="closeAuditPopover"
                 class="size-5 rounded-full flex items-center justify-center shrink-0 cursor-pointer transition-colors"
                 :class="isDark ? 'hover:bg-white/10 text-white/60' : 'hover:bg-black/6 text-neutral-500'"
-                aria-label="Close"
+                :aria-label="pick('Close', 'Tutup')"
               >
                 <X class="w-3 h-3" />
               </button>
@@ -884,7 +917,7 @@
                       ? (isDark ? 'bg-[#3A1921] border-rose-400/35 text-rose-200' : 'bg-[#FFF1F2] border-rose-200 text-[#BE123C]')
                       : (isDark ? 'bg-[#352915] border-amber-400/35 text-amber-200' : 'bg-[#FFFBEB] border-amber-200 text-[#B45309]')"
                   >
-                    {{ issue.severity === 'blocker' ? 'Required' : 'Check' }}
+                    {{ issue.severity === 'blocker' ? pick('Required', 'Wajib') : pick('Check', 'Cek') }}
                   </span>
                 </div>
 
@@ -906,7 +939,7 @@
                         : 'bg-[#111111] text-white hover:bg-black/85'"
                     >
                       <Plus class="w-3 h-3 stroke-[2.2]" />
-                      <span>Add &amp; Setup Button</span>
+                      <span>{{ pick('Add & Set Up Button', 'Tambah & Atur Tombol') }}</span>
                     </button>
 
                     <button
@@ -919,7 +952,7 @@
                         : 'bg-black/[0.04] border-black/12 text-[#111111] hover:bg-black/[0.08]'"
                     >
                       <Plus class="w-3 h-3 stroke-[2]" />
-                      <span>Add Widget</span>
+                      <span>{{ pick('Add Block', 'Tambah Elemen') }}</span>
                     </button>
                   </template>
 
@@ -933,7 +966,7 @@
                       : 'bg-[#111111] text-white hover:bg-black/85'"
                   >
                     <Plus class="w-3 h-3 stroke-[2.2]" />
-                    <span>Add &amp; Setup Form</span>
+                    <span>{{ pick('Add & Set Up Form', 'Tambah & Atur Form') }}</span>
                   </button>
 
                   <button
@@ -946,7 +979,7 @@
                       : 'bg-[#111111] text-white hover:bg-black/85'"
                   >
                     <Plus class="w-3 h-3 stroke-[2.2]" />
-                    <span>Add Content</span>
+                    <span>{{ pick('Add Content', 'Tambah Konten') }}</span>
                   </button>
 
                   <button
@@ -978,9 +1011,9 @@
                     :class="isDark
                       ? 'bg-white/[0.06] border-white/[0.14] text-white/65 hover:text-white hover:bg-white/[0.12]'
                       : 'bg-black/[0.03] border-black/[0.10] text-neutral-600 hover:text-black hover:bg-black/[0.07]'"
-                    title="Mark this check as intentional so it won't block submission"
+                    :title="pick('Ignore this check if this setup is intentional', 'Abaikan catatan ini jika memang disengaja')"
                   >
-                    Ignore
+                    {{ pick('Ignore', 'Abaikan') }}
                   </button>
                 </div>
               </div>
@@ -1013,6 +1046,7 @@ import {
 } from 'lucide-vue-next';
 import { useEditorStore, inferPageName } from '../../stores/editorStore.ts';
 import { useThemeStore } from '../../stores/themeStore.ts';
+import { useI18n } from '../../i18n/index.ts';
 import MobileArtboard from './MobileArtboard.vue';
 import EmailArtboard from './EmailArtboard.vue';
 import TicketArtboard from './TicketArtboard.vue';
@@ -1036,6 +1070,7 @@ const emit = defineEmits<{
 
 const editorStore = useEditorStore();
 const themeStore = useThemeStore();
+const { pick, isId } = useI18n();
 const isDark = computed(() => themeStore.isDark);
 const uiInverseScale = computed(() => {
   const z = Math.max(editorStore.zoomLevel || 85, 35);
@@ -1218,12 +1253,12 @@ type InlineSetupState =
   | { kind: 'text'; anchorPageId: string; pageIndex: number; widgetId: string }
   | { kind: 'form'; anchorPageId: string; epassPageIndex: number };
 
-const INLINE_FORM_FIELD_OPTIONS = [
-  { key: 'name', label: 'Full Name' },
-  { key: 'email', label: 'Email' },
-  { key: 'phone', label: 'WhatsApp' },
-  { key: 'instagram', label: 'Instagram' }
-];
+const inlineFormFieldOptions = computed(() => [
+  { key: 'name', label: pick('Full Name', 'Nama Lengkap') },
+  { key: 'email', label: pick('Email', 'Email') },
+  { key: 'phone', label: pick('WhatsApp', 'WhatsApp') },
+  { key: 'instagram', label: pick('Instagram', 'Instagram') }
+]);
 
 const hoveredAuditPageId = ref<string | null>(null);
 const inlineSetup = ref<InlineSetupState | null>(null);
@@ -1414,9 +1449,9 @@ function finishInlineSetup() {
 const inlineSetupTitle = computed(() => {
   const s = inlineSetup.value;
   if (!s) return '';
-  if (s.kind === 'button') return `Setup Button · Page ${s.pageIndex + 1}`;
-  if (s.kind === 'text') return `Edit Text · Page ${s.pageIndex + 1}`;
-  return `Quick Registration Form`;
+  if (s.kind === 'button') return pick('Set Up Button · Page {n}', 'Atur Tombol · Halaman {n}', { n: s.pageIndex + 1 });
+  if (s.kind === 'text') return pick('Edit Text · Page {n}', 'Edit Teks · Halaman {n}', { n: s.pageIndex + 1 });
+  return pick('Quick Registration Form', 'Form Pendaftaran Cepat');
 });
 
 const inlineButtonWidget = computed(() => {
@@ -1427,13 +1462,14 @@ const inlineButtonWidget = computed(() => {
 });
 
 const isInlineButtonHero = computed(() => inlineButtonWidget.value?.type === 'HeroDrop');
+const isInlineButtonVerification = computed(() => inlineButtonWidget.value?.type === 'AccessVerification');
 
 const inlineButtonLayout = computed<'single' | 'dual'>(() =>
-  inlineButtonWidget.value?.props?.layoutMode === 'dual' ? 'dual' : 'single'
+  !isInlineButtonVerification.value && inlineButtonWidget.value?.props?.layoutMode === 'dual' ? 'dual' : 'single'
 );
 
 const inlinePrimaryVariant = computed<'black' | 'white'>(() =>
-  inlineButtonWidget.value?.props?.variant === 'white' ? 'white' : 'black'
+  (inlineButtonWidget.value?.props?.buttonVariant || inlineButtonWidget.value?.props?.variant) === 'white' ? 'white' : 'black'
 );
 
 const inlineSecondaryVariant = computed<'black' | 'white'>(() =>
@@ -1443,6 +1479,9 @@ const inlineSecondaryVariant = computed<'black' | 'white'>(() =>
 const inlinePrimaryLabel = computed(() => {
   const w = inlineButtonWidget.value;
   if (!w) return '';
+  if (w.type === 'AccessVerification') {
+    return String(w.props?.buttonLabel ?? w.props?.label ?? 'VERIFY & CONTINUE');
+  }
   if (w.type === 'HeroDrop') {
     return String(w.props?.buttonText ?? w.props?.ctaLabel ?? w.props?.label ?? '');
   }
@@ -1468,21 +1507,28 @@ const inlineDestinationOptions = computed(() => {
   const currentIdx = s && s.kind === 'button' ? s.pageIndex : -1;
   const currentPageId = currentIdx >= 0 ? editorStore.pages[currentIdx]?.id : '';
   const opts: { value: string; label: string }[] = [
-    { value: 'next', label: 'Next Page (auto)' }
+    { value: 'next', label: pick('Next page (auto)', 'Halaman berikutnya (otomatis)') }
   ];
   editorStore.pages.forEach((p, idx) => {
     if (p.kind === 'ticket' || p.kind === 'email' || p.id === currentPageId) return;
     const name = p.page_name && p.page_name !== 'Untitled Page' ? p.page_name : inferPageName(p, idx);
-    opts.push({ value: `page::${p.id}`, label: `Page ${idx + 1} · ${name}` });
+    opts.push({ value: `page::${p.id}`, label: pick('Page {n} · {name}', 'Halaman {n} · {name}', { n: idx + 1, name }) });
   });
-  opts.push({ value: 'link', label: 'External URL' });
-  opts.push({ value: 'modal', label: 'Pop-up Modal' });
+  if (!isInlineButtonVerification.value) {
+    opts.push({ value: 'link', label: pick('External link', 'Tautan eksternal') });
+    opts.push({ value: 'modal', label: pick('Pop-up window', 'Jendela pop-up') });
+  }
   return opts;
 });
 
 const inlinePrimaryActionValue = computed(() => {
   const w = inlineButtonWidget.value;
   if (!w) return 'next';
+  if (w.type === 'AccessVerification') {
+    const target = String(w.props?.targetPageId || w.props?.ctaTargetPageId || '').trim();
+    if (target && target !== 'next') return `page::${target}`;
+    return 'next';
+  }
   const act = normalizeCtaAction(w.props?.actionType ?? w.props?.ctaActionType) || 'submit';
   if (act === 'link') return 'link';
   if (act === 'modal') return 'modal';
@@ -1502,10 +1548,53 @@ const inlineSecondaryActionValue = computed(() => {
   return 'next';
 });
 
-function patchInlineButton(patch: Record<string, any>) {
+const inlineVerificationNeedsNextPage = computed(() => {
+  const s = inlineSetup.value;
+  const w = inlineButtonWidget.value;
+  if (!s || s.kind !== 'button' || !w || w.type !== 'AccessVerification') return false;
+  const target = String(w.props?.targetPageId || w.props?.ctaTargetPageId || '').trim();
+  if (target && target !== 'next') {
+    const exists = editorStore.pages.some(p => p.id === target && p.kind !== 'ticket' && p.kind !== 'email' && p.id !== editorStore.pages[s.pageIndex]?.id);
+    if (exists) return false;
+  }
+  const nextPage = editorStore.pages[s.pageIndex + 1];
+  return !(nextPage && nextPage.kind !== 'ticket' && nextPage.kind !== 'email');
+});
+
+function addNextPageForInlineVerification() {
   const s = inlineSetup.value;
   if (!s || s.kind !== 'button') return;
-  editorStore.updateWidgetPropsOnPage(s.pageIndex, s.widgetId, patch);
+  const newPage = editorStore.insertPageAt(s.pageIndex + 1);
+  if (newPage?.id) {
+    const sourceIdx = editorStore.pages.findIndex(p => p.id === s.anchorPageId);
+    editorStore.updateWidgetPropsOnPage(
+      sourceIdx >= 0 ? sourceIdx : s.pageIndex,
+      s.widgetId,
+      {
+        targetPageId: newPage.id,
+        ctaTargetPageId: newPage.id
+      },
+      { syncFlowOrder: true }
+    );
+    finishInlineSetup();
+  }
+}
+
+function patchInlineButton(patch: Record<string, any>, opts: { syncFlowOrder?: boolean } = {}) {
+  const s = inlineSetup.value;
+  if (!s || s.kind !== 'button') return;
+  const sourceIdx = editorStore.pages.findIndex(p => p.id === s.anchorPageId);
+  const resolvedIdx = sourceIdx >= 0 ? sourceIdx : s.pageIndex;
+  editorStore.updateWidgetPropsOnPage(resolvedIdx, s.widgetId, patch, opts);
+  if (opts.syncFlowOrder) {
+    const nextIdx = editorStore.pages.findIndex(p => p.id === s.anchorPageId);
+    if (nextIdx >= 0 && inlineSetup.value && inlineSetup.value.kind === 'button') {
+      inlineSetup.value = { ...inlineSetup.value, pageIndex: nextIdx };
+    }
+    nextTick(() => {
+      positionAuditPopover(s.anchorPageId);
+    });
+  }
 }
 
 function setInlineButtonLayout(mode: 'single' | 'dual') {
@@ -1524,7 +1613,11 @@ function setInlineButtonLayout(mode: 'single' | 'dual') {
 
 function setInlineButtonVariant(slot: 'primary' | 'secondary', variant: 'black' | 'white') {
   if (slot === 'primary') {
-    patchInlineButton({ variant });
+    patchInlineButton(
+      isInlineButtonVerification.value
+        ? { buttonVariant: variant, variant }
+        : { variant }
+    );
   } else {
     patchInlineButton({ secondaryVariant: variant });
   }
@@ -1532,7 +1625,9 @@ function setInlineButtonVariant(slot: 'primary' | 'secondary', variant: 'black' 
 
 function onInlinePrimaryLabelInput(e: Event) {
   const val = (e.target as HTMLInputElement).value;
-  if (isInlineButtonHero.value) {
+  if (isInlineButtonVerification.value) {
+    patchInlineButton({ buttonLabel: val, label: val });
+  } else if (isInlineButtonHero.value) {
     patchInlineButton({ buttonText: val, ctaLabel: val, label: val });
   } else {
     patchInlineButton({ label: val });
@@ -1545,30 +1640,39 @@ function onInlineSecondaryLabelInput(e: Event) {
 
 function onInlinePrimaryActionChange(e: Event) {
   const val = (e.target as HTMLSelectElement).value;
+  if (isInlineButtonVerification.value) {
+    const pid = val.startsWith('page::') ? val.slice(6) : '';
+    patchInlineButton({ targetPageId: pid, ctaTargetPageId: pid }, { syncFlowOrder: true });
+    return;
+  }
   if (val === 'link') {
     patchInlineButton(
       isInlineButtonHero.value
         ? { actionType: 'link', ctaActionType: 'link' }
-        : { actionType: 'link' }
+        : { actionType: 'link' },
+      { syncFlowOrder: true }
     );
   } else if (val === 'modal') {
     patchInlineButton(
       isInlineButtonHero.value
         ? { actionType: 'modal', ctaActionType: 'modal' }
-        : { actionType: 'modal' }
+        : { actionType: 'modal' },
+      { syncFlowOrder: true }
     );
   } else if (val.startsWith('page::')) {
     const pid = val.slice(6);
     patchInlineButton(
       isInlineButtonHero.value
         ? { actionType: 'submit', ctaActionType: 'submit', targetPageId: pid, ctaTargetPageId: pid }
-        : { actionType: 'submit', targetPageId: pid }
+        : { actionType: 'submit', targetPageId: pid },
+      { syncFlowOrder: true }
     );
   } else {
     patchInlineButton(
       isInlineButtonHero.value
         ? { actionType: 'submit', ctaActionType: 'submit', targetPageId: '', ctaTargetPageId: '' }
-        : { actionType: 'submit', targetPageId: '' }
+        : { actionType: 'submit', targetPageId: '' },
+      { syncFlowOrder: true }
     );
   }
 }
@@ -1576,13 +1680,13 @@ function onInlinePrimaryActionChange(e: Event) {
 function onInlineSecondaryActionChange(e: Event) {
   const val = (e.target as HTMLSelectElement).value;
   if (val === 'link') {
-    patchInlineButton({ secondaryActionType: 'link' });
+    patchInlineButton({ secondaryActionType: 'link' }, { syncFlowOrder: true });
   } else if (val === 'modal') {
-    patchInlineButton({ secondaryActionType: 'modal' });
+    patchInlineButton({ secondaryActionType: 'modal' }, { syncFlowOrder: true });
   } else if (val.startsWith('page::')) {
-    patchInlineButton({ secondaryActionType: 'submit', secondaryTargetPageId: val.slice(6) });
+    patchInlineButton({ secondaryActionType: 'submit', secondaryTargetPageId: val.slice(6) }, { syncFlowOrder: true });
   } else {
-    patchInlineButton({ secondaryActionType: 'submit', secondaryTargetPageId: '' });
+    patchInlineButton({ secondaryActionType: 'submit', secondaryTargetPageId: '' }, { syncFlowOrder: true });
   }
 }
 
@@ -1663,6 +1767,8 @@ function openInlineTargetInFullEditor() {
     editorStore.selectWidget(s.widgetId);
     if (w?.type === 'HeroDrop') {
       editorStore.openMediaSidebar();
+    } else if (w?.type === 'AccessVerification') {
+      editorStore.openVerificationSidebar();
     } else {
       editorStore.openButtonSidebar();
     }
@@ -1776,7 +1882,7 @@ function handleFixIssue(issue: AuditIssue) {
     }
     if (issue.autoFixKind === 'add_ticket_pdf') {
       editorStore.ensureTicketPage();
-      editorStore.showToast('Added downloadable PDF Ticket page.');
+      editorStore.showToast(pick('Added a downloadable PDF Ticket page.', 'Halaman Tiket PDF berhasil ditambahkan.'));
       if (pageAuditIssues(issue.pageId).length === 0) {
         closeAuditPopover();
       }
@@ -1788,7 +1894,7 @@ function handleFixIssue(issue: AuditIssue) {
   if (
     !editorStore.isReadOnlyViewer &&
     issue.widgetId &&
-    (issue.widgetType === 'ActionButton' || issue.widgetType === 'HeroDrop') &&
+    (issue.widgetType === 'ActionButton' || issue.widgetType === 'HeroDrop' || issue.widgetType === 'AccessVerification') &&
     ['dead_end_button', 'empty_url', 'broken_target', 'self_loop', 'duplicate_dual_route'].includes(issue.code)
   ) {
     const page = editorStore.pages[issue.pageIndex];
@@ -1895,6 +2001,7 @@ function auditBadgeClass(pageId: string): string {
 }
 
 function isEdgeDimmed(edgeId: string): boolean {
+  if (editorStore.focusedCopyTarget) return true;
   if (hasActiveTrace.value) {
     return !isEdgeInActiveTrace(edgeId);
   }
@@ -1905,25 +2012,36 @@ function isEdgeDimmed(edgeId: string): boolean {
 }
 
 function edgeStrokeColor(edgeId: string): string {
+  if (editorStore.focusedCopyTarget) {
+    return isDark.value ? 'rgba(255, 255, 255, 0.14)' : 'rgba(17, 17, 17, 0.12)';
+  }
   if (isEdgeInActiveTrace(edgeId) || isEdgeHovered(edgeId)) return '#0D72CB';
   if (isDark.value) return 'rgba(255, 255, 255, 0.34)';
   return 'rgba(17, 17, 17, 0.28)';
 }
 
 function isCardHighlighted(pageId: string): boolean {
+  if (editorStore.focusedCopyTarget) {
+    return editorStore.focusedCopyTarget.pageId === pageId;
+  }
   return activeTrace.value.pageIds.has(pageId);
 }
 
 function isCardDimmed(pageId: string): boolean {
+  if (editorStore.focusedCopyTarget) {
+    return editorStore.focusedCopyTarget.pageId !== pageId;
+  }
   if (!hasActiveTrace.value) return false;
   return !activeTrace.value.pageIds.has(pageId);
 }
 
 function isTerminalHighlighted(termId: string): boolean {
+  if (editorStore.focusedCopyTarget) return false;
   return activeTrace.value.terminalIds.has(termId);
 }
 
 function isTerminalDimmed(termId: string): boolean {
+  if (editorStore.focusedCopyTarget) return true;
   if (!hasActiveTrace.value) return false;
   return !activeTrace.value.terminalIds.has(termId);
 }
@@ -1956,15 +2074,15 @@ function displayPageName(node: FlowPageNode): string {
 }
 
 function roleLabel(node: FlowPageNode): string {
-  if (node.isOrphan) return 'Unlinked';
+  if (node.isOrphan) return pick('Not linked', 'Belum terhubung');
   switch (node.role) {
-    case 'entry': return node.isEntry ? 'Start' : '';
-    case 'form': return 'Form';
-    case 'choice': return 'Choices';
-    case 'epass': return 'E-Pass';
-    case 'queue': return 'Queue';
-    case 'ticket': return 'PDF';
-    case 'email': return 'Email';
+    case 'entry': return node.isEntry ? pick('Start', 'Mulai') : '';
+    case 'form': return pick('Form', 'Form');
+    case 'choice': return pick('Choices', 'Pilihan');
+    case 'epass': return pick('E-Pass', 'E-Pass');
+    case 'queue': return pick('Queue', 'Antrean');
+    case 'ticket': return pick('PDF', 'PDF');
+    case 'email': return pick('Email', 'Email');
     default: return '';
   }
 }
@@ -2015,11 +2133,18 @@ function cardFrameClass(node: FlowPageNode): string {
       : 'ring-[1.25px] ring-[#D97706]/80 shadow-[0_8px_24px_rgba(217,119,6,0.10)] hover:ring-[#D97706]';
   }
 
+  // Copy-check hovered/selected spotlight → vivid popping 707 Blue halo
+  if (editorStore.focusedCopyTarget?.pageId === node.pageId) {
+    return isDark.value
+      ? 'ring-[2px] ring-[#60A5FA] shadow-[0_24px_62px_rgba(0,0,0,0.7),0_0_34px_rgba(59,155,240,0.52)]'
+      : 'ring-[2px] ring-[#0D72CB] shadow-[0_22px_54px_rgba(13,114,203,0.28),0_0_28px_rgba(13,114,203,0.34)]';
+  }
+
   // Healthy page selected → crisp 707 Blue outline
   if (isSelected) {
     return isDark.value
-      ? 'ring-[1.25px] ring-[#3B9BF0] shadow-[0_24px_58px_rgba(0,0,0,0.68),0_4px_18px_rgba(13,114,203,0.24)]'
-      : 'ring-[1.25px] ring-[#0D72CB] shadow-[0_22px_54px_rgba(13,114,203,0.16),0_4px_14px_rgba(13,114,203,0.08)]';
+      ? 'ring-[1.75px] ring-[#60A5FA] shadow-[0_24px_58px_rgba(0,0,0,0.68),0_0_26px_rgba(59,155,240,0.40)]'
+      : 'ring-[1.75px] ring-[#0D72CB] shadow-[0_22px_54px_rgba(13,114,203,0.22),0_4px_18px_rgba(13,114,203,0.16)]';
   }
 
   return isDark.value
@@ -2039,6 +2164,8 @@ function openEdgeSourceInEditor(edge: FlowEdge) {
       const w = srcPage?.widget_tree.find(item => item.id === edge.port.widgetId);
       if (w?.type === 'HeroDrop') {
         editorStore.openMediaSidebar();
+      } else if (w?.type === 'AccessVerification') {
+        editorStore.openVerificationSidebar();
       } else {
         editorStore.openButtonSidebar();
       }

@@ -21,6 +21,20 @@ export interface EmailVariantMeta {
   showPdfCard: boolean;
 }
 
+export const EMAIL_VARIANT_KEYS: ReadonlyArray<EmailTemplateVariantKey> = [
+  'pass',
+  'applicationReceived',
+  'declined',
+  'waitlist',
+  'promoted',
+  'ready',
+  'reminder'
+];
+
+export function isValidEmailVariant(raw: unknown): raw is EmailTemplateVariantKey {
+  return typeof raw === 'string' && EMAIL_VARIANT_KEYS.includes(raw as EmailTemplateVariantKey);
+}
+
 export const EMAIL_VARIANTS: ReadonlyArray<EmailVariantMeta> = [
   {
     key: 'pass',
@@ -39,17 +53,53 @@ export const EMAIL_VARIANTS: ReadonlyArray<EmailVariantMeta> = [
     showPdfCard: false
   },
   {
+    key: 'declined',
+    label: 'Not Selected / Declined',
+    shortLabel: 'Declined',
+    triggerHint: 'Sent politely when a curated applicant is not selected.',
+    showCtaAndPdf: false,
+    showPdfCard: false
+  },
+  {
+    key: 'waitlist',
+    label: 'Waitlist Confirmation',
+    shortLabel: 'Waitlist',
+    triggerHint: 'Sent when capacity is full and a guest joins the waitlist.',
+    showCtaAndPdf: false,
+    showPdfCard: false
+  },
+  {
+    key: 'promoted',
+    label: 'Waitlist Promoted',
+    shortLabel: 'Promoted',
+    triggerHint: 'Sent with their official QR pass when a spot opens up.',
+    showCtaAndPdf: true,
+    showPdfCard: true
+  },
+  {
     key: 'ready',
     label: 'Turn Ready Alert',
     shortLabel: 'Turn Ready',
     triggerHint: 'Sent when a queued guest is called to enter at the door.',
     showCtaAndPdf: true,
     showPdfCard: false
+  },
+  {
+    key: 'reminder',
+    label: 'Pre-Event Reminder',
+    shortLabel: 'Reminder',
+    triggerHint: 'Sent before doors open with the guest QR pass re-attached.',
+    showCtaAndPdf: true,
+    showPdfCard: true
   }
 ];
 
+const EMAIL_VARIANT_MAP: Record<EmailTemplateVariantKey, EmailVariantMeta> = Object.fromEntries(
+  EMAIL_VARIANTS.map(v => [v.key, v])
+) as Record<EmailTemplateVariantKey, EmailVariantMeta>;
+
 /**
- * Returns only the email stages relevant to the current campaign type:
+ * Returns the core email stages relevant to the current campaign type:
  * - Hides `Turn Ready` on non-Live-Queue campaigns.
  * - Adapts `Ticket & Pass` → `Confirmation` on plain forms / raffles without a Pass or Ticket PDF.
  */
@@ -71,7 +121,7 @@ export function getContextualEmailVariants(
 
   const list: EmailVariantMeta[] = [
     hasPassOrTicket
-      ? EMAIL_VARIANTS[0]
+      ? EMAIL_VARIANT_MAP.pass
       : {
           key: 'pass',
           label: 'Confirmation Email',
@@ -80,14 +130,35 @@ export function getContextualEmailVariants(
           showCtaAndPdf: false,
           showPdfCard: false
         },
-    EMAIL_VARIANTS[1]
+    EMAIL_VARIANT_MAP.applicationReceived
   ];
 
   if (isQueueCampaign) {
-    list.push(EMAIL_VARIANTS[2]);
+    list.push(EMAIL_VARIANT_MAP.ready);
   }
 
   return list;
+}
+
+/**
+ * Returns ALL campaign email templates designable inside Email Studio,
+ * adapting `Ticket & Pass` → `Confirmation` for plain form campaigns.
+ */
+export function getAllStudioEmailVariants(
+  pages: ReadonlyArray<ActivationPage>,
+  goal?: CampaignGoal
+): EmailVariantMeta[] {
+  const core = getContextualEmailVariants(pages, goal);
+  const passMeta = core[0];
+  return [
+    passMeta,
+    EMAIL_VARIANT_MAP.applicationReceived,
+    EMAIL_VARIANT_MAP.declined,
+    EMAIL_VARIANT_MAP.waitlist,
+    EMAIL_VARIANT_MAP.promoted,
+    EMAIL_VARIANT_MAP.ready,
+    EMAIL_VARIANT_MAP.reminder
+  ];
 }
 
 export const EMAIL_VARIABLE_TOKENS: ReadonlyArray<{
@@ -124,6 +195,36 @@ export const DEFAULT_EMAIL_DESIGN: CampaignEmailDesignConfig = {
     includeLiveTrackingButton: false,
     liveTrackingButtonLabel: ''
   },
+  declined: {
+    enabled: false,
+    subject: 'Update on your application — {{campaign}}',
+    heading: 'Thank you for applying.',
+    body: "Thank you for your interest in {{campaign}}.\nDue to limited capacity, we aren't able to offer you a spot this time. We truly appreciate your support and hope to welcome you at our next activation.",
+    footer: 'Thank you for being part of the 707 community.',
+    bannerUrl: '',
+    includeLiveTrackingButton: false,
+    liveTrackingButtonLabel: ''
+  },
+  waitlist: {
+    enabled: false,
+    subject: "You're on the waitlist for {{campaign}}",
+    heading: 'You are on the waitlist.',
+    body: 'Hi {{name}}, {{campaign}} is full right now. You are on the waitlist, and we will email you your ticket the moment a spot opens up.',
+    footer: 'No action needed. This is not a ticket yet — wait for your confirmation email.',
+    bannerUrl: '',
+    includeLiveTrackingButton: false,
+    liveTrackingButtonLabel: ''
+  },
+  promoted: {
+    enabled: false,
+    subject: 'A spot opened up: your 707 ticket for {{campaign}}',
+    heading: 'A spot opened up.',
+    body: 'Good news {{name}}, you are off the waitlist for {{campaign}}! Your official QR e-ticket is attached to this email as a PDF. Present your pass at the door.',
+    footer: 'Keep this email. Your ticket is the attached PDF.',
+    bannerUrl: '',
+    includeLiveTrackingButton: true,
+    liveTrackingButtonLabel: 'VIEW LIVE PASS'
+  },
   ready: {
     enabled: false,
     subject: "It's your turn to enter: {{campaign}}",
@@ -133,16 +234,25 @@ export const DEFAULT_EMAIL_DESIGN: CampaignEmailDesignConfig = {
     bannerUrl: '',
     includeLiveTrackingButton: true,
     liveTrackingButtonLabel: 'VIEW LIVE QUEUE'
+  },
+  reminder: {
+    enabled: false,
+    subject: 'Reminder: {{campaign}} is coming up',
+    heading: 'See you soon.',
+    body: 'Friendly reminder that {{campaign}} is coming up soon. Keep your official QR pass ready for fast check-in at the door.',
+    footer: 'Your official QR e-ticket is attached to this email.',
+    bannerUrl: '',
+    includeLiveTrackingButton: true,
+    liveTrackingButtonLabel: 'VIEW LIVE PASS'
   }
 };
 
 export function cloneEmailDesign(
   raw?: Partial<CampaignEmailDesignConfig> | null
 ): CampaignEmailDesignConfig {
-  const active: EmailTemplateVariantKey =
-    raw?.activeVariant === 'applicationReceived' || raw?.activeVariant === 'ready'
-      ? raw.activeVariant
-      : 'pass';
+  const active: EmailTemplateVariantKey = isValidEmailVariant(raw?.activeVariant)
+    ? raw.activeVariant
+    : 'pass';
 
   return {
     activeVariant: active,
@@ -154,9 +264,25 @@ export function cloneEmailDesign(
       ...DEFAULT_EMAIL_DESIGN.applicationReceived,
       ...(raw?.applicationReceived || {})
     },
+    declined: {
+      ...DEFAULT_EMAIL_DESIGN.declined,
+      ...(raw?.declined || {})
+    },
+    waitlist: {
+      ...DEFAULT_EMAIL_DESIGN.waitlist,
+      ...(raw?.waitlist || {})
+    },
+    promoted: {
+      ...DEFAULT_EMAIL_DESIGN.promoted,
+      ...(raw?.promoted || {})
+    },
     ready: {
       ...DEFAULT_EMAIL_DESIGN.ready,
       ...(raw?.ready || {})
+    },
+    reminder: {
+      ...DEFAULT_EMAIL_DESIGN.reminder,
+      ...(raw?.reminder || {})
     }
   };
 }

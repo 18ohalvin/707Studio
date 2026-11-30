@@ -64,13 +64,13 @@
                   class="font-sans text-[10.5px] font-medium uppercase tracking-[0.12em]"
                   :class="isDark ? 'text-white/45' : 'text-black/45'"
                 >
-                  Guest Flow
+                  {{ pick('Guest Pages', 'Halaman Tamu') }}
                 </span>
                 <span
                   class="font-sans text-[10.5px] tabular-nums"
                   :class="isDark ? 'text-white/25' : 'text-black/28'"
                 >
-                  · {{ funnelPageEntries.length }} {{ funnelPageEntries.length === 1 ? 'page' : 'pages' }}
+                  · {{ pick('{n} pages', '{n} halaman', { n: funnelPageEntries.length }) }}
                 </span>
               </div>
 
@@ -104,8 +104,8 @@
                     :class="isDark
                       ? 'bg-transparent hover:bg-[#0D72CB]/[0.12] border-white/[0.18] hover:border-[#0D72CB]/55 text-white/75 hover:text-[#4FA3EB] hover:shadow-[0_0_24px_rgba(13,114,203,0.34)] hover:scale-[1.06]'
                       : 'bg-transparent hover:bg-[#0D72CB]/[0.07] border-black/[0.14] hover:border-[#0D72CB]/45 text-neutral-700 hover:text-[#0D72CB] hover:shadow-[0_0_22px_rgba(13,114,203,0.22)] hover:scale-[1.06]'"
-                    :title="`Add Page ${funnelPageEntries.length + 1}`"
-                    aria-label="Add Page"
+                    :title="pick('Add Page {n}', 'Tambah Halaman {n}', { n: funnelPageEntries.length + 1 })"
+                    :aria-label="pick('Add Page', 'Tambah Halaman')"
                   >
                     <FocusBlueSheenBorder
                       :active="isAddPageHovered"
@@ -122,7 +122,7 @@
                       ? (isDark ? 'text-[#4FA3EB]' : 'text-[#0D72CB]')
                       : (isDark ? 'text-white/45' : 'text-neutral-500')"
                   >
-                    Add Page
+                    {{ pick('Add Page', 'Tambah Halaman') }}
                   </span>
                 </div>
               </div>
@@ -152,13 +152,13 @@
                   class="font-sans text-[10.5px] font-medium uppercase tracking-[0.12em]"
                   :class="isDark ? 'text-white/45' : 'text-black/45'"
                 >
-                  Delivery Assets
+                  {{ pick('Tickets & Emails', 'Tiket & Email') }}
                 </span>
                 <span
                   class="font-sans text-[10.5px]"
                   :class="isDark ? 'text-white/25' : 'text-black/28'"
                 >
-                  · Automated PDF &amp; Email
+                  · {{ pick('Sent automatically to guests', 'Dikirim otomatis ke tamu') }}
                 </span>
               </div>
 
@@ -223,16 +223,16 @@
         :class="isDark ? 'text-white/36' : 'text-black/38'"
       >
         <template v-if="overviewStats.edges.length > 0 && !editorStore.campaignAuditReport.isReady">
-          Click any route pill to trace its path · Hover alert badges for smart fixes
+          {{ pick('Click any route pill to trace its path · Click a badge for quick fixes', 'Klik jalur untuk melihat alurnya · Klik tanda untuk perbaikan cepat') }}
         </template>
         <template v-else-if="overviewStats.edges.length > 0">
-          Click any route pill to trace its path · Double-click a page to edit
+          {{ pick('Click any route pill to trace its path · Double-click a page to edit', 'Klik jalur untuk melihat alurnya · Klik ganda halaman untuk mengedit') }}
         </template>
         <template v-else-if="!editorStore.campaignAuditReport.isReady">
-          Hover or click an alert badge on a page to view smart fixes
+          {{ pick('Click a badge on any page to view quick fixes', 'Klik tanda di halaman untuk melihat perbaikan cepat') }}
         </template>
         <template v-else>
-          Double-click any page to edit
+          {{ pick('Double-click any page to edit', 'Klik ganda halaman mana saja untuk mengedit') }}
         </template>
       </p>
     </Transition>
@@ -331,6 +331,13 @@
       @close="editorStore.isDocumentSidebarOpen = false"
     />
 
+    <!-- Guest Verification Setup Sidebar Drawer -->
+    <AccessVerificationSetupSidebar
+      @click.stop
+      :is-open="editorStore.isVerificationSidebarOpen"
+      @close="editorStore.isVerificationSidebarOpen = false"
+    />
+
     <!-- Pop Up Modal Setup Sidebar Drawer (Figma Node 276:4722) -->
     <ModalSetupSidebar 
       @click.stop
@@ -407,6 +414,7 @@ import ButtonSetupSidebar from './ButtonSetupSidebar.vue';
 import ChoiceSetupSidebar from './ChoiceSetupSidebar.vue';
 import FormSetupSidebar from './FormSetupSidebar.vue';
 import DocumentSetupSidebar from './DocumentSetupSidebar.vue';
+import AccessVerificationSetupSidebar from './AccessVerificationSetupSidebar.vue';
 import ModalSetupSidebar from './ModalSetupSidebar.vue';
 import EPassSetupSidebar from './EPassSetupSidebar.vue';
 import TicketSetupSidebar from './TicketSetupSidebar.vue';
@@ -415,6 +423,9 @@ import LayersSidebar from './LayersSidebar.vue';
 import CommentsPanel from './CommentsPanel.vue';
 import ProjectInfoSettingsModal from './Modals/ProjectInfoSettingsModal.vue';
 import KeyboardShortcutsModal from './Modals/KeyboardShortcutsModal.vue';
+import { useI18n } from '../../i18n/index.ts';
+
+const { pick } = useI18n();
 
 const editorStore = useEditorStore();
 const themeStore = useThemeStore();
@@ -645,7 +656,7 @@ function handleKeyDown(e: KeyboardEvent) {
     e.preventDefault();
     if (e.shiftKey) {
       editorStore.showCommentPins = !editorStore.showCommentPins;
-      editorStore.showToast(editorStore.showCommentPins ? 'Comment pins visible.' : 'Comment pins hidden.');
+      editorStore.showToast(editorStore.showCommentPins ? pick('Comments shown.', 'Komentar ditampilkan.') : pick('Comments hidden.', 'Komentar disembunyikan.'));
     } else {
       editorStore.toggleCommentMode();
     }
@@ -717,7 +728,7 @@ function handleKeyDown(e: KeyboardEvent) {
       if (editorStore.pages[pIdx]?.kind !== 'ticket' && editorStore.pages[pIdx]?.kind !== 'email') {
         e.preventDefault();
         editorStore.removePage(pIdx);
-        editorStore.showToast(`Page ${pIdx + 1} removed.`);
+        editorStore.showToast(pick('Page {n} deleted.', 'Halaman {n} dihapus.', { n: pIdx + 1 }));
       }
     }
     return;

@@ -23,7 +23,7 @@
               :class="isDark ? 'is-dark' : 'is-light'"
             />
 
-            <div class="gate-stepper" aria-label="Setup progress">
+            <div class="gate-stepper" :aria-label="pick('Setup progress', 'Progres pengaturan')">
               <button
                 v-for="n in 3"
                 :key="n"
@@ -36,7 +36,7 @@
                   'is-clickable': n <= maxStepReached
                 }"
                 :disabled="n > maxStepReached"
-                :aria-label="`Step ${n} of 3`"
+                :aria-label="pick('Step {n} of 3', 'Langkah {n} dari 3', { n })"
                 @click="goToStep(n)"
               />
               <span class="gate-step-counter" :class="isDark ? 'is-dark' : 'is-light'">
@@ -54,10 +54,10 @@
               class="gate-modal-title"
               :class="isDark ? 'is-dark' : 'is-light'"
             >
-              Set up your workspace
+              {{ pick('Set up your workspace', 'Atur workspace kamu') }}
             </h2>
             <p class="gate-modal-sub" :class="isDark ? 'is-dark' : 'is-light'">
-              Confirm device access so Door Scanner and live campaign alerts work smoothly on this device.
+              {{ pick('Turn on device permissions so QR check-in and live campaign alerts work smoothly.', 'Aktifkan izin perangkat biar scan QR di pintu dan notifikasi campaign jalan lancar.') }}
             </p>
 
             <div class="gate-perm-list">
@@ -66,9 +66,9 @@
                 <div class="gate-perm-info">
                   <Camera class="gate-perm-icon" :class="isDark ? 'is-dark' : 'is-light'" />
                   <div class="min-w-0">
-                    <div class="gate-perm-title">Camera access</div>
+                    <div class="gate-perm-title">{{ pick('Camera access', 'Akses kamera') }}</div>
                     <div class="gate-perm-desc" :class="isDark ? 'is-dark' : 'is-light'">
-                      Scan guest QR E-Passes instantly in Door Scanner.
+                      {{ pick('Scan guest QR passes right from the Door Scanner.', 'Scan tiket QR tamu langsung dari Door Scanner.') }}
                     </div>
                   </div>
                 </div>
@@ -78,7 +78,7 @@
                   :class="{ 'is-on': cameraEnabled, 'is-dark': isDark }"
                   role="switch"
                   :aria-checked="cameraEnabled"
-                  aria-label="Toggle camera access preference"
+                  :aria-label="pick('Toggle camera access', 'Atur akses kamera')"
                   @click="toggleCamera"
                 />
               </div>
@@ -88,9 +88,9 @@
                 <div class="gate-perm-info">
                   <Bell class="gate-perm-icon" :class="isDark ? 'is-dark' : 'is-light'" />
                   <div class="min-w-0">
-                    <div class="gate-perm-title">Live notifications</div>
+                    <div class="gate-perm-title">{{ pick('Live notifications', 'Notifikasi langsung') }}</div>
                     <div class="gate-perm-desc" :class="isDark ? 'is-dark' : 'is-light'">
-                      Campaign approvals, live drop status, and venue check-in alerts.
+                      {{ pick('Get updates on approvals, live campaigns, and guest check-ins.', 'Dapat info soal persetujuan, status campaign, dan tamu yang check-in.') }}
                     </div>
                   </div>
                 </div>
@@ -100,7 +100,7 @@
                   :class="{ 'is-on': notificationsEnabled, 'is-dark': isDark }"
                   role="switch"
                   :aria-checked="notificationsEnabled"
-                  aria-label="Toggle live notifications preference"
+                  :aria-label="pick('Toggle live notifications', 'Atur notifikasi langsung')"
                   @click="toggleNotifications"
                 />
               </div>
@@ -108,11 +108,11 @@
 
             <label class="gate-diag-check" :class="isDark ? 'is-dark' : 'is-light'">
               <input v-model="diagnosticsEnabled" type="checkbox" />
-              <span>Send diagnostics to help improve studio stability</span>
+              <span>{{ pick('Share anonymous usage info to help keep Studio running smoothly', 'Kirim laporan error ringan untuk bantu jaga performa Studio') }}</span>
             </label>
 
             <p class="gate-perm-req-hint" :class="isDark ? 'is-dark' : 'is-light'">
-              You can update these device preferences anytime.
+              {{ pick('You can change these preferences anytime.', 'Preferensi ini bisa diubah kapan aja kok.') }}
             </p>
 
             <div class="gate-nav-row is-single">
@@ -123,7 +123,7 @@
                 style="width: 100%;"
                 @click="advanceToStep(2)"
               >
-                Continue
+                {{ pick('Continue', 'Lanjut') }}
               </button>
             </div>
           </div>
@@ -137,10 +137,10 @@
               class="gate-modal-title"
               :class="isDark ? 'is-dark' : 'is-light'"
             >
-              Choose your appearance
+              {{ pick('Choose your look', 'Pilih tampilan') }}
             </h2>
             <p class="gate-modal-sub" :class="isDark ? 'is-dark' : 'is-light'">
-              Preview how your studio workspace and floating menus look in Light or Dark mode.
+              {{ pick('See how Studio feels in Light or Dark mode before you jump in.', 'Lihat dulu tampilan Studio di mode Terang atau Gelap.') }}
             </p>
 
             <!-- Live Interactive Mini-Studio Preview Stage -->
@@ -150,12 +150,12 @@
                 previewIsDark ? 'is-prev-dark' : 'is-prev-light',
                 { 'is-switching': isThemeSwitching }
               ]"
-              aria-label="Live studio appearance preview"
+              :aria-label="pick('Studio appearance preview', 'Pratinjau tampilan Studio')"
             >
               <div class="gate-prev-header">
                 <span class="gate-prev-brand">
                   707 Design Studio
-                  <span class="gate-prev-badge">1.5</span>
+                  <span class="gate-prev-badge">2.0</span>
                 </span>
                 <span class="gate-prev-dots">
                   <span class="gate-prev-icon-dot" aria-hidden="true">
@@ -170,7 +170,7 @@
               <div class="gate-prev-body">
                 <!-- Left: Mini Studio Greeting + 3-Card CoverFlow Stage -->
                 <div class="gate-prev-studio">
-                  <div class="gate-prev-greeting">Good afternoon.</div>
+                  <div class="gate-prev-greeting">{{ pick('Good afternoon.', 'Selamat sore.') }}</div>
                   <div class="gate-prev-carousel" aria-hidden="true">
                     <div class="gate-prev-card is-flank-l">
                       <span class="gate-prev-mini-qr" />
@@ -190,17 +190,17 @@
                 </div>
 
                 <!-- Right: Floating Apple Liquid Glass Menu Preview -->
-                <div class="gate-prev-menu" aria-label="Floating menu preview">
+                <div class="gate-prev-menu" :aria-label="pick('Floating menu preview', 'Pratinjau menu cepat')">
                   <div class="gate-prev-menu-row">
-                    <span>New Project</span>
+                    <span>{{ pick('New Campaign', 'Buat Campaign') }}</span>
                     <span>›</span>
                   </div>
                   <div class="gate-prev-menu-row">
-                    <span>Auto-save</span>
+                    <span>{{ pick('Auto-save', 'Simpan otomatis') }}</span>
                     <span class="gate-prev-mini-pill" aria-hidden="true" />
                   </div>
                   <div class="gate-prev-menu-row">
-                    <span>All Projects</span>
+                    <span>{{ pick('All Campaigns', 'Semua Campaign') }}</span>
                     <span>›</span>
                   </div>
                   <div class="gate-prev-menu-row">
@@ -212,9 +212,9 @@
             </div>
 
             <!-- Light / Dark / System Visual Swatch Cards -->
-            <div class="gate-theme-cards" role="radiogroup" aria-label="Appearance theme">
+            <div class="gate-theme-cards" role="radiogroup" :aria-label="pick('Appearance theme', 'Tema tampilan')">
               <button
-                v-for="opt in THEME_OPTIONS"
+                v-for="opt in themeOptions"
                 :key="opt.value"
                 type="button"
                 class="gate-theme-card"
@@ -238,7 +238,7 @@
                 :class="isDark ? 'is-dark' : 'is-light'"
                 @click="goToStep(1)"
               >
-                Back
+                {{ pick('Back', 'Kembali') }}
               </button>
               <button
                 type="button"
@@ -247,7 +247,7 @@
                 style="flex: 1;"
                 @click="advanceToStep(3)"
               >
-                Continue
+                {{ pick('Continue', 'Lanjut') }}
               </button>
             </div>
           </div>
@@ -261,13 +261,13 @@
               class="gate-modal-title"
               :class="isDark ? 'is-dark' : 'is-light'"
             >
-              How should Projects open?
+              {{ pick('How do you like to browse campaigns?', 'Enaknya lihat daftar campaign gimana?') }}
             </h2>
             <p class="gate-modal-sub" :class="isDark ? 'is-dark' : 'is-light'">
-              Pick your default layout when browsing activations and drafts.
+              {{ pick('Pick your default layout for viewing campaigns and drafts.', 'Pilih tampilan awal pas kamu buka daftar campaign dan draft.') }}
             </p>
 
-            <div class="gate-behavior-grid" role="radiogroup" aria-label="Default Projects Hub layout">
+            <div class="gate-behavior-grid" role="radiogroup" :aria-label="pick('Default campaign view', 'Tampilan awal campaign')">
               <!-- Option A: Card Grid -->
               <button
                 type="button"
@@ -305,9 +305,9 @@
                     </div>
                   </div>
                 </div>
-                <span class="gate-behavior-title" :class="isDark ? 'is-dark' : 'is-light'">Card Grid</span>
+                <span class="gate-behavior-title" :class="isDark ? 'is-dark' : 'is-light'">{{ pick('Card Grid', 'Tampilan Kartu') }}</span>
                 <span class="gate-behavior-desc" :class="isDark ? 'is-dark' : 'is-light'">
-                  Visual covers with live status badges
+                  {{ pick('Big visual covers with live status badges', 'Sampul besar dengan badge status langsung') }}
                 </span>
               </button>
 
@@ -354,9 +354,9 @@
                     </div>
                   </div>
                 </div>
-                <span class="gate-behavior-title" :class="isDark ? 'is-dark' : 'is-light'">Compact List</span>
+                <span class="gate-behavior-title" :class="isDark ? 'is-dark' : 'is-light'">{{ pick('Compact List', 'Daftar Ringkas') }}</span>
                 <span class="gate-behavior-desc" :class="isDark ? 'is-dark' : 'is-light'">
-                  Dense rows with floating cover preview
+                  {{ pick('Quick list view with hover cover preview', 'Daftar rapi dengan pratinjau sampul saat diarahkan') }}
                 </span>
               </button>
             </div>
@@ -368,7 +368,7 @@
                 :class="isDark ? 'is-dark' : 'is-light'"
                 @click="goToStep(2)"
               >
-                Back
+                {{ pick('Back', 'Kembali') }}
               </button>
               <button
                 type="button"
@@ -377,7 +377,7 @@
                 style="flex: 1;"
                 @click="finishSetup"
               >
-                Finish &amp; Enter Studio
+                {{ pick('Finish & Open Studio', 'Selesai & Masuk Studio') }}
               </button>
             </div>
           </div>
@@ -400,12 +400,7 @@ import { FIGMA_ASSETS } from '../../constants/figmaAssets.ts';
 import { useThemeStore, resolveThemePref, type StudioThemePref } from '../../stores/themeStore.ts';
 import { useAuthStore } from '../../stores/authStore.ts';
 import { useBrandStore } from '../../stores/brandStore.ts';
-
-const THEME_OPTIONS: Array<{ value: StudioThemePref; label: string }> = [
-  { value: 'light', label: 'Light' },
-  { value: 'dark', label: 'Dark' },
-  { value: 'system', label: 'System' }
-];
+import { useI18n } from '../../i18n/index.ts';
 
 const props = withDefaults(defineProps<{
   isOpen: boolean;
@@ -421,6 +416,13 @@ const emit = defineEmits<{
 const themeStore = useThemeStore();
 const authStore = useAuthStore();
 const brandStore = useBrandStore();
+const { pick } = useI18n();
+
+const themeOptions = computed<Array<{ value: StudioThemePref; label: string }>>(() => [
+  { value: 'light', label: pick('Light', 'Terang') },
+  { value: 'dark', label: pick('Dark', 'Gelap') },
+  { value: 'system', label: pick('System', 'Ikuti Sistem') }
+]);
 
 const isDark = computed(() => themeStore.isDark);
 
@@ -529,7 +531,7 @@ function selectProjectsView(view: 'grid' | 'list') {
 function finishSetup() {
   try {
     localStorage.setItem(STUDIO_SETUP_SEEN_KEY, '1');
-    localStorage.setItem('707_seen_whats_new_1_5', 'true');
+    localStorage.setItem('707_seen_whats_new_2_0', 'true');
     localStorage.setItem(STUDIO_PROJECTS_VIEW_KEY, selectedProjectsView.value);
     localStorage.setItem(
       STUDIO_SETUP_PREFS_KEY,

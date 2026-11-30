@@ -3,7 +3,7 @@
     v-if="active"
     ref="svgRef"
     class="focus-blue-sheen-svg"
-    :class="[isDark ? 'is-dark' : 'is-light', `tone-${tone}`]"
+    :class="[isDark ? 'is-dark' : 'is-light', `tone-${tone}`, loop ? 'is-loop' : '']"
     :viewBox="`0 0 ${svgSize.w} ${svgSize.h}`"
     aria-hidden="true"
   >
@@ -39,13 +39,17 @@ const props = withDefaults(
     triggerKey?: string | number;
     tone?: 'blue' | 'amber' | 'rose';
     delayMs?: number;
+    loop?: boolean;
+    loopDurationMs?: number;
   }>(),
   {
     radius: 16,
     strokeWidth: 2.25,
     triggerKey: 0,
     tone: 'blue',
-    delayMs: 110
+    delayMs: 110,
+    loop: false,
+    loopDurationMs: 2600
   }
 );
 
@@ -91,18 +95,18 @@ const focusLapLayers = computed(() => {
   let coreColor: string;
 
   if (props.tone === 'amber') {
-    edgeColor = isDark.value ? '#B45309' : '#FDE68A';
+    edgeColor = isDark.value ? '#D97706' : '#FCD34D';
     midColor = isDark.value ? '#FBBF24' : '#F59E0B';
-    coreColor = isDark.value ? '#FEF3C7' : '#B45309';
+    coreColor = isDark.value ? '#FEF3C7' : '#D97706';
   } else if (props.tone === 'rose') {
     edgeColor = isDark.value ? '#BE123C' : '#FDA4AF';
     midColor = isDark.value ? '#FB7185' : '#F43F5E';
     coreColor = isDark.value ? '#FFE4E6' : '#BE123C';
   } else {
-    // Authentic 707 Blue (moss scale: #0D72CB core, #4FA3EB / #76B8F1 / #A7D2F6)
-    edgeColor = isDark.value ? '#0A5CA5' : '#A7D2F6';
-    midColor = isDark.value ? '#0D72CB' : '#4FA3EB';
-    coreColor = isDark.value ? '#76B8F1' : '#0D72CB';
+    // Authentic 707 Blue (vivid optical core for crisp contrast on dark & light glass)
+    edgeColor = isDark.value ? '#0D72CB' : '#76B8F1';
+    midColor = isDark.value ? '#3B9BF0' : '#0D72CB';
+    coreColor = isDark.value ? '#DBEAFE' : '#0A5CA5';
   }
 
   return FOCUS_LAYER_SPECS.map((spec) => ({
@@ -182,7 +186,7 @@ function runSingleLap() {
   const svg = svgRef.value;
   if (!svg) return;
 
-  const duration = 2200;
+  const duration = props.loop ? props.loopDurationMs : 2200;
   const startCenter = 12;
   const startTime = performance.now();
 
@@ -193,7 +197,27 @@ function runSingleLap() {
       return;
     }
 
-    const t = Math.min(1, (now - startTime) / duration);
+    const elapsed = Math.max(0, now - startTime);
+
+    if (props.loop) {
+      const cycleT = (elapsed % duration) / duration;
+      const center = startCenter + cycleT * 100;
+
+      for (let i = 0; i < FOCUS_LAYER_COUNT; i++) {
+        const rectEl = layerEls[i];
+        if (rectEl) {
+          rectEl.setAttribute('stroke-dashoffset', (FOCUS_LAYER_SPECS[i].len / 2 - center).toFixed(3));
+        }
+      }
+
+      const fadeIn = Math.min(1, elapsed / 320);
+      const breathe = 0.8 + 0.2 * Math.sin(cycleT * Math.PI * 2);
+      activeSvg.style.opacity = (fadeIn * breathe).toFixed(3);
+      rafId = requestAnimationFrame(frame);
+      return;
+    }
+
+    const t = Math.min(1, elapsed / duration);
     const sineEase = 0.5 - 0.5 * Math.cos(Math.PI * t);
     const progress = 0.35 * t + 0.65 * sineEase;
     const center = startCenter + progress * 100;
@@ -294,19 +318,35 @@ onUnmounted(() => {
 }
 
 .focus-blue-sheen-svg.is-light.tone-blue {
-  filter: drop-shadow(0 0 2.5px rgba(13, 114, 203, 0.22));
+  filter: drop-shadow(0 0 4px rgba(13, 114, 203, 0.36));
 }
 
 .focus-blue-sheen-svg.is-dark.tone-blue {
-  filter: drop-shadow(0 0 3.5px rgba(56, 189, 248, 0.35));
+  filter: drop-shadow(0 0 5.5px rgba(59, 155, 240, 0.65));
+}
+
+.focus-blue-sheen-svg.is-loop.is-light.tone-blue {
+  filter: drop-shadow(0 0 6px rgba(13, 114, 203, 0.5));
+}
+
+.focus-blue-sheen-svg.is-loop.is-dark.tone-blue {
+  filter: drop-shadow(0 0 8px rgba(96, 165, 250, 0.85));
 }
 
 .focus-blue-sheen-svg.is-light.tone-amber {
-  filter: drop-shadow(0 0 2.5px rgba(217, 119, 6, 0.20));
+  filter: drop-shadow(0 0 4.5px rgba(217, 119, 6, 0.38));
 }
 
 .focus-blue-sheen-svg.is-dark.tone-amber {
-  filter: drop-shadow(0 0 3.5px rgba(251, 191, 36, 0.32));
+  filter: drop-shadow(0 0 6px rgba(251, 191, 36, 0.68));
+}
+
+.focus-blue-sheen-svg.is-loop.is-light.tone-amber {
+  filter: drop-shadow(0 0 6px rgba(217, 119, 6, 0.52));
+}
+
+.focus-blue-sheen-svg.is-loop.is-dark.tone-amber {
+  filter: drop-shadow(0 0 8.5px rgba(251, 191, 36, 0.85));
 }
 
 .focus-blue-sheen-svg.is-light.tone-rose {

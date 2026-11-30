@@ -48,9 +48,9 @@
     <div v-if="currentAction === 'submit'" class="flex flex-col gap-[7px] items-start w-full pt-1 relative animate-in fade-in duration-150">
       <div class="flex items-center gap-1.5">
         <p class="font-707 font-medium text-[13px] leading-[18px] text-black whitespace-nowrap">
-          Target Page
+          {{ pick('Go to Page', 'Halaman Tujuan') }}
         </p>
-        <InfoHint :text="target === 'secondary' ? 'Pick where Button 2 goes after submitting, or leave as next page.' : 'Pick where to go after submitting. Defaults to the next page, or pick another page to skip steps.'" />
+        <InfoHint :text="target === 'secondary' ? pick('Choose which page Button 2 opens after submitting, or leave it as the next page.', 'Pilih halaman tujuan Tombol 2 setelah kirim, atau biarkan ke halaman berikutnya.') : pick('Choose where guests go after submitting. Defaults to the next page, or jump ahead to skip steps.', 'Pilih halaman tujuan setelah tamu mengirim formulir. Bawaannya ke halaman berikutnya, atau lompat ke halaman tertentu.')" />
       </div>
       <div class="relative w-full" ref="targetPageBtnRef">
         <button
@@ -78,7 +78,7 @@
               class="flex items-center justify-between px-[14px] py-[8px] text-left hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
               :class="!currentTargetPageId ? 'font-medium bg-black/5 dark:bg-white/10' : 'opacity-80'"
             >
-              <span class="font-sans text-[12.5px]">Next Page (Default)</span>
+              <span class="font-sans text-[12.5px]">{{ pick('Next Page (Default)', 'Halaman Berikutnya (Bawaan)') }}</span>
               <Check v-if="!currentTargetPageId" class="size-[14px] shrink-0" />
             </button>
             <button
@@ -93,7 +93,7 @@
                 currentTargetPageId === p.id ? 'font-medium bg-black/5 dark:bg-white/10' : 'opacity-80'
               ]"
             >
-              <span class="font-sans text-[12.5px] truncate pr-2">{{ p.label }}<span v-if="p.isCurrent"> (Current)</span></span>
+              <span class="font-sans text-[12.5px] truncate pr-2">{{ formatFunnelPageLabel(p.label) }}<span v-if="p.isCurrent">{{ pick(' (Current)', ' (Saat ini)') }}</span></span>
               <Check v-if="currentTargetPageId === p.id" class="size-[14px] shrink-0" />
             </button>
           </div>
@@ -104,7 +104,7 @@
     <!-- Conditional URL Input & Open in New Tab Toggle -->
     <div v-if="currentAction === 'link'" class="w-full pt-1 flex flex-col gap-3 animate-in fade-in duration-150">
       <div class="flex flex-col gap-1.5 w-full">
-        <span class="font-707 text-[12px] font-medium text-neutral-600">URL</span>
+        <span class="font-707 text-[12px] font-medium text-neutral-600">{{ pick('Link URL', 'URL Tautan') }}</span>
         <div class="border border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
           <input
             v-model="currentUrl"
@@ -115,7 +115,7 @@
       </div>
 
       <div class="flex items-center justify-between w-full pt-0.5">
-        <span class="font-707 text-[12px] font-medium text-black">Open in New Tab</span>
+        <span class="font-707 text-[12px] font-medium text-black">{{ pick('Open in New Tab', 'Buka di Tab Baru') }}</span>
         <button
           type="button"
           role="switch"
@@ -123,7 +123,7 @@
           @click="currentOpenInNewTab = !currentOpenInNewTab"
           class="apple-glass-switch h-[20px] w-[36px] focus:outline-none"
           :class="{ 'is-on': currentOpenInNewTab }"
-          title="Open in new tab"
+          :title="pick('Open in new tab', 'Buka di tab baru')"
         >
           <span
             aria-hidden="true"
@@ -143,7 +143,7 @@
       >
         <span class="flex items-center gap-2">
           <SlidersHorizontal class="size-3.5" />
-          <span>Edit Pop Up</span>
+          <span>{{ pick('Edit Pop-up', 'Atur Pop-up') }}</span>
         </span>
         <ArrowRight class="size-3.5 opacity-80" />
       </button>
@@ -156,6 +156,7 @@ import { ref, computed } from 'vue';
 import { ChevronDown, Check, ArrowRight, SlidersHorizontal } from 'lucide-vue-next';
 import { CTA_ACTION_OPTIONS, normalizeCtaAction, getFunnelTargetPages } from './ctaActions.ts';
 import { useEditorStore } from '../../stores/editorStore.ts';
+import { useI18n } from '../../i18n/index.ts';
 import { useModalPopover } from '../common/modalPopover.ts';
 import InfoHint from '../common/InfoHint.vue';
 import type { WidgetItem } from '../../types/editor.ts';
@@ -173,6 +174,7 @@ const props = withDefaults(defineProps<{
 });
 
 const editorStore = useEditorStore();
+const { pick } = useI18n();
 const isSecondary = computed(() => props.target === 'secondary');
 const isHero = computed(() => props.widget.type === 'HeroDrop');
 
@@ -180,12 +182,27 @@ const hasEPassInProject = computed(() =>
   editorStore.pages.flatMap(p => p.widget_tree).some(w => w.type === 'GuestEPass' || w.type === 'LiveQueuePass')
 );
 
+function getActionLabel(value: string): string {
+  if (value === 'submit') return pick('Submit & Go to Page', 'Kirim & Pindah Halaman');
+  if (value === 'download-pass') return pick('Download E-Pass', 'Unduh E-Pass');
+  if (value === 'link') return pick('Open Link', 'Buka Tautan');
+  if (value === 'modal') return pick('Show Pop-up', 'Tampilkan Pop-up');
+  return pick('Submit & Go to Page', 'Kirim & Pindah Halaman');
+}
+
+function formatFunnelPageLabel(label: string): string {
+  return label.replace(/^Page (\d+):/, (_, n) => pick('Page {n}:', 'Halaman {n}:', { n }));
+}
+
 const availableOptions = computed(() =>
   CTA_ACTION_OPTIONS.filter(opt => {
     if (opt.value === 'download-pass') return hasEPassInProject.value;
     if (opt.value === 'modal') return !props.isModalDisallowed;
     return true;
-  })
+  }).map(opt => ({
+    value: opt.value,
+    label: getActionLabel(opt.value)
+  }))
 );
 
 const isActionDropdownOpen = ref(false);
@@ -219,8 +236,7 @@ const currentAction = computed({
 });
 
 const selectedActionLabel = computed(() => {
-  const opt = CTA_ACTION_OPTIONS.find(o => o.value === currentAction.value);
-  return opt ? opt.label : (availableOptions.value[0]?.label || 'External URL');
+  return getActionLabel(currentAction.value);
 });
 
 function openModalSetup() {
@@ -267,9 +283,9 @@ const currentTargetPageId = computed({
 });
 
 const selectedTargetPageLabel = computed(() => {
-  if (!currentTargetPageId.value) return 'Next Page (Default)';
+  if (!currentTargetPageId.value) return pick('Next Page (Default)', 'Halaman Berikutnya (Bawaan)');
   const match = funnelTargetPages.value.find(p => p.id === currentTargetPageId.value);
-  return match ? match.label : 'Next Page (Default)';
+  return match ? formatFunnelPageLabel(match.label) : pick('Next Page (Default)', 'Halaman Berikutnya (Bawaan)');
 });
 
 function selectTargetPage(id: string) {

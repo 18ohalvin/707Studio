@@ -5,7 +5,7 @@
       class="studio-glass-modal fixed right-[14px] top-[62px] bottom-[84px] w-[324px] max-w-[calc(100vw-28px)] z-[75] flex flex-col overflow-hidden font-sans select-none animate-apple-slide-left"
       :class="isDark ? 'is-dark text-[#f5f5f5]' : 'text-[#111111]'"
       role="dialog"
-      aria-label="Campaign Pre-Flight Check"
+      :aria-label="pick('Check before going live', 'Cek sebelum tayang')"
       @click.stop
     >
       <!-- Header -->
@@ -27,7 +27,7 @@
             class="w-4 h-4 text-amber-400 shrink-0 stroke-[1.85]"
           />
           <h3 class="text-[14px] font-medium tracking-[-0.012em] truncate">
-            Pre-Flight Check
+            {{ pick('Check before going live', 'Cek Sebelum Tayang') }}
           </h3>
           <span
             class="h-[19px] px-2 rounded-full text-[10.5px] font-medium inline-flex items-center shrink-0"
@@ -37,7 +37,13 @@
                 ? (isDark ? 'bg-rose-500/20 text-rose-300' : 'bg-rose-100 text-rose-700')
                 : (isDark ? 'bg-amber-500/20 text-amber-300' : 'bg-amber-100 text-amber-800')"
           >
-            {{ report.isReady ? 'Ready' : `${report.totalCount} ${report.totalCount === 1 ? 'check' : 'checks'}` }}
+            {{
+              report.isReady
+                ? pick('Ready', 'Siap')
+                : (report.totalCount === 1
+                    ? pick('1 check', '1 catatan')
+                    : pick('{n} checks', '{n} catatan', { n: report.totalCount }))
+            }}
           </span>
         </div>
 
@@ -46,8 +52,8 @@
           @click="closeDrawer"
           class="editor-drawer-close apple-press"
           :class="isDark ? 'is-dark' : ''"
-          title="Close Pre-Flight Check (Esc)"
-          aria-label="Close Pre-Flight Check"
+          :title="pick('Close (Esc)', 'Tutup (Esc)')"
+          :aria-label="pick('Close checklist', 'Tutup daftar cek')"
         >
           <X class="w-3.5 h-3.5" />
         </button>
@@ -59,7 +65,7 @@
         class="px-4 py-2.5 border-b-[0.5px] flex items-center justify-between text-[11px] shrink-0"
         :class="isDark ? 'border-white/[0.08] text-white/55' : 'border-black/[0.07] text-neutral-500'"
       >
-        <span>Click any item to highlight it on the map</span>
+        <span>{{ pick('Click any item to highlight it on the map', 'Klik item mana saja untuk lihat posisinya di alur') }}</span>
         <button
           v-if="editorStore.focusedAuditIssueId"
           type="button"
@@ -67,7 +73,7 @@
           class="text-[11px] font-medium cursor-pointer transition-colors"
           :class="isDark ? 'text-white/80 hover:text-white' : 'text-[#111111] hover:opacity-75'"
         >
-          Clear
+          {{ pick('Clear', 'Hapus') }}
         </button>
       </div>
 
@@ -87,12 +93,12 @@
             <CheckCircle2 class="w-6 h-6 stroke-[1.75]" />
           </div>
           <div class="flex flex-col gap-1">
-            <p class="text-[14px] font-medium">Everything looks ready</p>
+            <p class="text-[14px] font-medium">{{ pick('Everything looks good', 'Semua sudah siap') }}</p>
             <p
               class="text-[12px] leading-[17px]"
               :class="isDark ? 'text-white/55' : 'text-neutral-500'"
             >
-              All pages are connected, every button leads somewhere valid, and no blank links or empty forms were found.
+              {{ pick('Every page is connected, all buttons go somewhere valid, and no blank links or empty forms were found.', 'Semua halaman sudah terhubung, semua tombol mengarah ke tujuan yang benar, dan tidak ada tautan atau form kosong.') }}
             </p>
           </div>
         </div>
@@ -105,7 +111,7 @@
               :class="isDark ? 'text-rose-300' : 'text-rose-700'"
             >
               <span class="size-[6px] rounded-full bg-rose-400" />
-              Fix before going live
+              {{ pick('Fix before going live', 'Perlu dibereskan dulu') }}
             </span>
             <span
               class="text-[10.5px] font-mono"
@@ -158,7 +164,7 @@
                   : 'bg-[#111111] text-white hover:bg-black/85'"
               >
                 <Plus class="w-3 h-3 stroke-[2.2]" />
-                <span>Add Button</span>
+                <span>{{ pick('Add Button', 'Tambah Tombol') }}</span>
               </button>
 
               <button
@@ -169,7 +175,7 @@
                   ? 'bg-white/[0.07] border-white/[0.12] text-white/88 hover:bg-white/[0.14]'
                   : 'bg-black/[0.045] border-black/[0.08] text-[#171717] hover:bg-black/[0.09]'"
               >
-                <span>{{ issue.canQuickAddButton ? 'Open page' : issue.fixLabel }}</span>
+                <span>{{ issue.canQuickAddButton ? pick('Open page', 'Buka halaman') : issue.fixLabel }}</span>
                 <ArrowRight class="w-3 h-3 opacity-70" />
               </button>
             </div>
@@ -184,7 +190,7 @@
               :class="isDark ? 'text-amber-300' : 'text-amber-700'"
             >
               <span class="size-[6px] rounded-full bg-amber-400" />
-              Double-check
+              {{ pick('Double-check', 'Cek ulang') }}
             </span>
             <span
               class="text-[10.5px] font-mono"
@@ -258,10 +264,12 @@ import {
 } from 'lucide-vue-next';
 import { useEditorStore } from '../../stores/editorStore.ts';
 import { useThemeStore } from '../../stores/themeStore.ts';
+import { useI18n } from '../../i18n/index.ts';
 import type { AuditIssue } from '../../utils/campaignAudit.ts';
 
 const editorStore = useEditorStore();
 const themeStore = useThemeStore();
+const { pick, isId } = useI18n();
 const isDark = computed(() => themeStore.isDark);
 const report = computed(() => editorStore.campaignAuditReport);
 

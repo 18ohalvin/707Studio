@@ -187,4 +187,135 @@ describe('Smart Pages Flow Overview Graph Engine', () => {
     const noEdge = layout.edges.find(e => e.port.sourceKind === 'secondary');
     expect(noEdge?.targetPageId).toBe('p3');
   });
+
+  it('reorders canvas pages (store.pages) to match flow order when rewiring in Review & Submit', () => {
+    const store = useEditorStore();
+    const ticketPage: ActivationPage = { ...makePage('p_ticket', 'Ticket PDF', []), kind: 'ticket' };
+    const emailPage: ActivationPage = { ...makePage('p_email', 'Email Template', []), kind: 'email' };
+
+    store.pages = [
+      makePage('p1', 'Cover', [
+        { id: 'btn-1', type: 'ActionButton', props: { label: 'START', actionType: 'submit', targetPageId: '' } }
+      ]),
+      makePage('p2', 'Form', [
+        { id: 'form-1', type: 'RegistrationForm', props: { fields: [{ id: 'f1', name: 'Email', type: 'email', required: true }] } },
+        { id: 'btn-2', type: 'ActionButton', props: { label: 'SUBMIT', actionType: 'submit', targetPageId: '' } }
+      ]),
+      makePage('p3', 'E-Pass', [
+        { id: 'epass-1', type: 'GuestEPass', props: {} }
+      ]),
+      makePage('p4', 'Invite Check', [
+        { id: 'ver-1', type: 'AccessVerification', props: { targetPageId: 'p2' } }
+      ]),
+      ticketPage,
+      emailPage
+    ];
+    store.activePageIndex = 3; // Currently focused on Invite Check (p4)
+
+    const layoutBefore = buildPageFlowLayout(store.pages);
+    const p1Port = layoutBefore.nodes.find(n => n.pageId === 'p1')!.ports[0];
+
+    // Rewire Cover -> Invite Check (p4), which flows p4 -> p2 -> p3
+    const wired = store.wireFlowPortToPage(p1Port, 'p4');
+    expect(wired).toBe(true);
+
+    // Canvas array order must now match the visual flow order, with companions at the end
+    expect(store.pages.map(p => p.id)).toEqual(['p1', 'p4', 'p2', 'p3', 'p_ticket', 'p_email']);
+    // Active selection follows the same page ID (p4 moved from index 3 -> index 1)
+    expect(store.pages[store.activePageIndex]?.id).toBe('p4');
+
+    // Resulting flow graph has 0 orphans and follows p1 -> p4 -> p2 -> p3
+    const layoutAfter = buildPageFlowLayout(store.pages);
+    expect(layoutAfter.orphanCount).toBe(0);
+    expect(layoutAfter.edges.some(e => e.port.sourcePageId === 'p1' && e.targetPageId === 'p4')).toBe(true);
+    expect(layoutAfter.edges.some(e => e.port.sourcePageId === 'p4' && e.targetPageId === 'p2')).toBe(true);
+    expect(layoutAfter.edges.some(e => e.port.sourcePageId === 'p2' && e.targetPageId === 'p3')).toBe(true);
+  });
+
+  it('reorders canvas pages when fixing a route inline in Review & Submit with syncFlowOrder', () => {
+    const store = useEditorStore();
+    store.pages = [
+      makePage('p1', 'Cover', [
+        { id: 'btn-1', type: 'ActionButton', props: { label: 'START', actionType: 'submit', targetPageId: 'p2' } }
+      ]),
+      makePage('p2', 'Pass', [
+        { id: 'epass-1', type: 'GuestEPass', props: {} }
+      ]),
+      makePage('p3', 'Invite Check', [
+        { id: 'ver-1', type: 'AccessVerification', props: { targetPageId: 'p2' } }
+      ])
+    ];
+
+    // Inline Review button fix changes Cover -> Invite Check (p3)
+    store.updateWidgetPropsOnPage(0, 'btn-1', { actionType: 'submit', targetPageId: 'p3' }, { syncFlowOrder: true });
+
+    expect(store.pages.map(p => p.id)).toEqual(['p1', 'p3', 'p2']);
+  });
+
+  it('keeps Design Canvas order synced when adaptCampaignFlowToGoal fixes out-of-order pages', () => {
+    const store = useEditorStore();
+    store.pages = [
+      makePage('p1', 'Cover', [
+        { id: 'btn-1', type: 'ActionButton', props: { label: 'START', actionType: 'submit', targetPageId: '' } }
+      ]),
+      makePage('p2', 'Your E-Pass', [
+        { id: 'epass-1', type: 'GuestEPass', props: {} }
+      ]),
+      makePage('p3', 'Guest Registration', [
+        {
+          id: 'form-1',
+          type: 'RegistrationForm',
+          props: {
+            fields: [
+              { id: 'f1', name: 'Full Name', type: 'text', required: true },
+              { id: 'f2', name: 'Email', type: 'email', required: true },
+              { id: 'f3', name: 'WhatsApp', type: 'tel', required: true }
+            ]
+          }
+        },
+        { id: 'btn-3', type: 'ActionButton', props: { label: 'SUBMIT', actionType: 'submit', targetPageId: '' } }
+      ])
+    ];
+
+    store.adaptCampaignFlowToGoal('ticketing');
+
+    const funnelIds = store.pages.filter(p => p.kind !== 'ticket' && p.kind !== 'email').map(p => p.id);
+    expect(funnelIds).toEqual(['p1', 'p3', 'p2']);
+  });
+
+  it('auto-syncs an already-out-of-order project on openPages/updateWidgetProps and refreshes stale Page N labels', () => {
+    const store = useEditorStore();
+    const ticketPage: ActivationPage = { ...makePage('p_ticket', 'Ticket PDF', []), kind: 'ticket' };
+
+    // Exact saved state where Page 1 -> Page 4 -> Page 2 -> Page 3 -> Ticket PDF
+    store.pages = [
+      makePage('p1', 'Event Cover', [
+        { id: 'btn-1', type: 'ActionButton', props: { label: 'RSVP NOW', actionType: 'submit', targetPageId: 'p4' } }
+      ]),
+      makePage('p2', 'Guest Registration', [
+        { id: 'form-1', type: 'RegistrationForm', props: { fields: [{ id: 'f1', name: 'Email', type: 'email', required: true }] } },
+        { id: 'btn-2', type: 'ActionButton', props: { label: 'CLAIM E-PASS', actionType: 'submit', targetPageId: 'p3' } }
+      ]),
+      makePage('p3', 'Your E-Pass', [
+        { id: 'epass-1', type: 'GuestEPass', props: {} }
+      ]),
+      makePage('p4', 'Page 4', [
+        { id: 'ver-1', type: 'AccessVerification', props: { targetPageId: 'p2' } }
+      ]),
+      ticketPage
+    ];
+
+    // Opening Review & Submit immediately aligns canvas pages to match flow order
+    store.openPages();
+    expect(store.pages.map(p => p.id)).toEqual(['p1', 'p4', 'p2', 'p3', 'p_ticket']);
+    // Stale "Page 4" auto-name refreshes to "Invite Check"
+    expect(store.pages[1].page_name).toBe('Invite Check');
+
+    // Changing a route directly in the Design Canvas right sidebar (updateWidgetProps) also keeps canvas order synced
+    store.closePages();
+    store.activePageIndex = 0;
+    store.updateWidgetProps('btn-1', { targetPageId: 'p2' });
+    // Now flow is p1 -> p2 -> p3, with p4 (Invite Check) moved after reachable steps
+    expect(store.pages.map(p => p.id)).toEqual(['p1', 'p2', 'p3', 'p4', 'p_ticket']);
+  });
 });

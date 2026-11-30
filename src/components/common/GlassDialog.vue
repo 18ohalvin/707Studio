@@ -24,7 +24,7 @@
             type="button"
             @click="cancel"
             class="apple-glass-icon-btn size-[28px] rounded-full flex items-center justify-center apple-press cursor-pointer transition-colors shrink-0 outline-none"
-            title="Close"
+            :title="pick('Close', 'Tutup')"
           >
             <X class="w-3.5 h-3.5" />
           </button>
@@ -47,7 +47,7 @@
           :placeholder="dialog.placeholder || ''"
           class="w-full rounded-[12px] px-3 py-2.5 text-[13px] font-sans outline-none resize-none mb-[20px] transition-all border-[0.5px]"
           :class="isDark 
-            ? 'bg-white/[0.06] border-white/[0.14] focus:border-white/40 text-white placeholder:text-white/35' 
+            ? 'bg-white/[0.06] border-transparent focus:border-[#0D72CB]/60 text-white placeholder:text-white/35' 
             : 'bg-black/[0.03] border-black/[0.10] focus:border-black/35 text-black placeholder:text-black/40'"
           @keydown.meta.enter="confirm"
           @keydown.ctrl.enter="confirm"
@@ -59,7 +59,7 @@
             @click="cancel"
             class="apple-glass-btn flex-1 h-[38px] flex items-center justify-center rounded-full apple-press cursor-pointer transition-colors"
           >
-            <span class="font-sans font-medium text-[13px] whitespace-nowrap">{{ dialog.cancelLabel || 'Cancel' }}</span>
+            <span class="font-sans font-medium text-[13px] whitespace-nowrap">{{ dialog.cancelLabel || pick('Cancel', 'Batal') }}</span>
           </button>
           <button
             ref="confirmRef"
@@ -70,7 +70,7 @@
               ? 'apple-glass-btn-danger' 
               : 'apple-glass-btn-dark'"
           >
-            <span class="font-sans font-medium text-[13px] whitespace-nowrap">{{ dialog.confirmLabel || 'OK' }}</span>
+            <span class="font-sans font-medium text-[13px] whitespace-nowrap">{{ dialog.confirmLabel || pick('OK', 'Oke') }}</span>
           </button>
         </div>
       </div>
@@ -84,6 +84,9 @@ import { useRoute } from 'vue-router';
 import { X } from 'lucide-vue-next';
 import { glassDialogState, settleGlassDialog } from '../../services/glassDialog.ts';
 import { useThemeStore } from '../../stores/themeStore.ts';
+import { useI18n } from '../../i18n/index.ts';
+
+const { pick } = useI18n();
 
 const route = useRoute();
 const themeStore = useThemeStore();

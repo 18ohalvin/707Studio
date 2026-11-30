@@ -19,7 +19,7 @@
               class="font-sans text-[18px] font-medium leading-[24px] tracking-[-0.015em] whitespace-nowrap"
               :class="isDark ? 'text-white' : 'text-[#111111]'"
             >
-              {{ activeRoleTab === 'brand' ? 'Access Brand Account' : 'Superadmin Access' }}
+              {{ activeRoleTab === 'brand' ? pick('Sign In', 'Masuk') : pick('Admin Sign In', 'Masuk Admin') }}
             </h2>
             <!-- Close Button -->
             <button 
@@ -27,7 +27,7 @@
               @click="emit('close')"
               class="editor-drawer-close"
               :class="isDark ? 'is-dark' : ''"
-              title="Close"
+              :title="pick('Close', 'Tutup')"
             >
               <X class="w-3.5 h-3.5" />
             </button>
@@ -36,7 +36,9 @@
             class="font-sans text-[12.5px] font-normal leading-[18px] w-full"
             :class="isDark ? 'text-white/50' : 'text-black/48'"
           >
-            {{ activeRoleTab === 'brand' ? 'Sign in to build and manage your brand activations.' : 'Enter master passkey for system management.' }}
+            {{ activeRoleTab === 'brand'
+              ? pick('Sign in to build and manage your team campaigns.', 'Masuk untuk bikin dan kelola campaign tim kamu.')
+              : pick('Enter the admin passkey to manage workspace settings.', 'Masukkan passkey admin untuk kelola pengaturan workspace.') }}
           </p>
         </div>
 
@@ -55,7 +57,7 @@
                 : (isDark ? 'bg-transparent text-white/55 hover:text-white font-normal' : 'bg-transparent text-black/55 hover:text-black font-normal')
             ]"
           >
-            Brand / Team Account
+            {{ pick('Team Account', 'Akun Tim') }}
           </button>
           <button
             type="button"
@@ -67,7 +69,7 @@
                 : (isDark ? 'bg-transparent text-white/55 hover:text-white font-normal' : 'bg-transparent text-black/55 hover:text-black font-normal')
             ]"
           >
-            Superadmin PIN
+            {{ pick('Admin Passkey', 'Passkey Admin') }}
           </button>
         </div>
 
@@ -80,14 +82,14 @@
                 class="font-sans text-[11px] font-medium uppercase tracking-[0.06em] mb-1.5 block"
                 :class="isDark ? 'text-white/55' : 'text-black/55'"
               >
-                Brand Account / Email
+                {{ pick('Email or Brand Name', 'Email atau Nama Brand') }}
               </label>
               <input 
                 v-model="brandId"
                 ref="brandInputRef"
                 type="text"
                 autocomplete="username"
-                placeholder="e.g. sarah.chen@atmos.co.id or atmos"
+                :placeholder="pick('e.g. sarah@atmos.co.id or atmos', 'mis. sarah@atmos.co.id atau atmos')"
                 required
                 :class="[
                   'focus:outline-none rounded-[12px] h-[42px] px-3.5 font-sans text-[13px] transition-all w-full border-[0.5px]',
@@ -108,7 +110,7 @@
                   class="font-sans text-[11px] font-medium uppercase tracking-[0.06em] block"
                   :class="isDark ? 'text-white/55' : 'text-black/55'"
                 >
-                  Password / PIN
+                  {{ pick('Password or PIN', 'Password atau PIN') }}
                 </label>
                 <button 
                   type="button"
@@ -116,7 +118,7 @@
                   class="font-sans text-[11.5px] transition-colors select-none cursor-pointer border-none bg-transparent"
                   :class="isDark ? 'text-white/45 hover:text-white' : 'text-black/45 hover:text-black'"
                 >
-                  Forgot?
+                  {{ pick('Forgot?', 'Lupa?') }}
                 </button>
               </div>
               <div 
@@ -133,7 +135,7 @@
                   v-model="brandPin"
                   :type="showPin ? 'text' : 'password'"
                   autocomplete="current-password"
-                  placeholder="Enter your password / PIN"
+                  :placeholder="pick('Enter your password or PIN', 'Masukkan password atau PIN kamu')"
                   required
                   class="flex-1 min-w-0 bg-transparent font-sans text-[13px] focus:outline-none p-0 m-0 border-none"
                   :class="isDark ? 'text-white placeholder:text-white/35' : 'text-[#111111] placeholder:text-black/35'"
@@ -166,7 +168,7 @@
               :disabled="!brandId.trim() || !brandPin.trim()"
               class="apple-glass-btn-dark font-sans font-medium text-[13px] h-[42px] flex items-center justify-center rounded-full cursor-pointer w-full transition-all disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              Sign In as Brand PIC
+              {{ pick('Sign In', 'Masuk') }}
             </button>
           </div>
         </form>
@@ -179,7 +181,7 @@
                 class="font-sans text-[11px] font-medium uppercase tracking-[0.06em] mb-1.5 block"
                 :class="isDark ? 'text-white/55' : 'text-black/55'"
               >
-                Superadmin Passkey / Master PIN
+                {{ pick('Admin Passkey', 'Passkey Admin') }}
               </label>
               <div 
                 :class="[
@@ -196,7 +198,7 @@
                   ref="superadminInputRef"
                   :type="showSuperadminPin ? 'text' : 'password'"
                   autocomplete="current-password"
-                  placeholder="Enter superadmin passkey"
+                  :placeholder="pick('Enter admin passkey', 'Masukkan passkey admin')"
                   required
                   class="flex-1 min-w-0 bg-transparent font-sans text-[13px] focus:outline-none p-0 m-0 border-none"
                   :class="isDark ? 'text-white placeholder:text-white/35' : 'text-[#111111] placeholder:text-black/35'"
@@ -229,7 +231,7 @@
               :disabled="!superadminPin.trim()"
               class="apple-glass-btn-dark font-sans font-medium text-[13px] h-[42px] flex items-center justify-center rounded-full cursor-pointer w-full transition-all disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              Verify &amp; Enter Superadmin
+              {{ pick('Verify & Sign In', 'Verifikasi & Masuk') }}
             </button>
           </div>
         </form>
@@ -245,8 +247,10 @@ import { useBrandStore } from '../../stores/brandStore.ts';
 import { useEditorStore } from '../../stores/editorStore.ts';
 import { useAuthStore } from '../../stores/authStore.ts';
 import { useThemeStore } from '../../stores/themeStore.ts';
+import { useI18n } from '../../i18n/index.ts';
 
 const themeStore = useThemeStore();
+const { pick } = useI18n();
 const isDark = computed(() => themeStore.isDark);
 
 const props = defineProps<{
@@ -298,7 +302,12 @@ watch(activeRoleTab, async (newTab) => {
 });
 
 function handleForgotPin() {
-  editorStore.showToast('Please contact your Superadmin or #707-design-studio-help to reset PIN.');
+  editorStore.showToast(
+    pick(
+      'Reach out to your admin or #707-design-studio-help to reset your PIN.',
+      'Hubungi admin atau #707-design-studio-help buat reset PIN kamu ya.'
+    )
+  );
 }
 
 async function handleBrandSignIn() {
@@ -320,7 +329,7 @@ async function handleBrandSignIn() {
   }
 
   if (!res.success) {
-    errorMessage.value = res.error || 'Invalid account identifier or password.';
+    errorMessage.value = res.error || pick('Incorrect email or password. Please try again.', 'Email atau password salah. Coba cek lagi ya.');
     return;
   }
 
@@ -343,7 +352,7 @@ async function handleSuperadminSignIn() {
   errorMessage.value = '';
   const success = await authStore.verifySuperAdmin(superadminPin.value);
   if (!success) {
-    errorMessage.value = 'Invalid superadmin passkey.';
+    errorMessage.value = pick('That passkey didn’t match. Please try again.', 'Passkey tidak cocok. Coba lagi ya.');
     return;
   }
   await editorStore.loadProjects();

@@ -26,7 +26,7 @@
           class="font-sans font-medium text-[14px] leading-[18px] tracking-[-0.012em] whitespace-nowrap truncate"
           :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'"
         >
-          Pages &amp; Layers
+          {{ pick('Pages & Layers', 'Halaman & Lapisan') }}
         </p>
         <span
           class="inline-flex items-center h-[20px] px-[7px] rounded-full text-[10px] font-medium border-[0.5px] shrink-0"
@@ -35,7 +35,7 @@
             : 'bg-black/[0.05] border-black/[0.08] text-[#525252]'"
           data-node-id="184:6141"
         >
-          {{ funnelPageCount }} {{ funnelPageCount === 1 ? 'page' : 'pages' }}
+          {{ funnelPageCount === 1 ? pick('1 page', '1 halaman') : pick('{count} pages', '{count} halaman', { count: funnelPageCount }) }}
         </span>
       </div>
 
@@ -48,10 +48,10 @@
           :class="isDark
             ? 'bg-white/[0.08] hover:bg-white/[0.14] border-white/[0.14] text-white/90'
             : 'bg-black/[0.045] hover:bg-black/[0.09] border-black/[0.09] text-[#111111]'"
-          title="Add a new page"
+          :title="pick('Add a new page', 'Tambah halaman baru')"
         >
           <Plus class="w-[11px] h-[11px] stroke-[2.2]" />
-          <span>Page</span>
+          <span>{{ pick('Page', 'Halaman') }}</span>
         </button>
 
         <button
@@ -59,8 +59,8 @@
           @click="$emit('close')"
           class="editor-drawer-close apple-press"
           :class="isDark ? 'is-dark' : ''"
-          title="Close Pages & Layers"
-          aria-label="Close Pages & Layers"
+          :title="pick('Close Pages & Layers', 'Tutup Halaman & Lapisan')"
+          :aria-label="pick('Close Pages & Layers', 'Tutup Halaman & Lapisan')"
           data-name="carbon:close-large"
         >
           <X class="w-[13.5px] h-[13.5px] stroke-[2]" />
@@ -78,7 +78,7 @@
         :class="isDark ? 'text-[#9ca3af]' : 'text-[#737373]'"
         data-node-id="184:6144"
       >
-        Drag pages or layers to reorder
+        {{ pick('Drag pages or layers to reorder', 'Tarik halaman atau lapisan untuk mengatur urutan') }}
       </p>
       <button
         type="button"
@@ -86,7 +86,7 @@
         class="font-sans text-[10.5px] font-medium shrink-0 cursor-pointer transition-colors"
         :class="isDark ? 'text-white/55 hover:text-white' : 'text-black/50 hover:text-black'"
       >
-        {{ allExpanded ? 'Collapse all' : 'Expand all' }}
+        {{ allExpanded ? pick('Collapse all', 'Tutup semua') : pick('Expand all', 'Buka semua') }}
       </button>
     </div>
 
@@ -138,7 +138,7 @@
               @click.stop="togglePageExpanded(page.id)"
               class="size-[20px] rounded-[6px] flex items-center justify-center shrink-0 transition-colors cursor-pointer"
               :class="isDark ? 'text-white/50 hover:text-white hover:bg-white/10' : 'text-black/45 hover:text-black hover:bg-black/[0.06]'"
-              :title="isPageExpanded(page.id) ? 'Collapse layers' : 'Expand layers'"
+              :title="isPageExpanded(page.id) ? pick('Collapse layers', 'Tutup lapisan') : pick('Expand layers', 'Buka lapisan')"
             >
               <ChevronDown v-if="isPageExpanded(page.id)" class="w-[12.5px] h-[12.5px] stroke-[2]" />
               <ChevronRight v-else class="w-[12.5px] h-[12.5px] stroke-[2]" />
@@ -162,7 +162,7 @@
                     ? (isDark ? 'bg-white text-[#111111]' : 'bg-[#111111] text-white')
                     : (isDark ? 'bg-white/[0.09] text-white/75' : 'bg-black/[0.065] text-[#404040]'))"
             >
-              {{ page.kind === 'ticket' ? 'PDF' : page.kind === 'email' ? 'Mail' : `P${pIdx + 1}` }}
+              {{ page.kind === 'ticket' ? 'PDF' : page.kind === 'email' ? 'Email' : `P${pIdx + 1}` }}
             </span>
 
             <!-- Page Name (Double-click to rename inline) -->
@@ -185,7 +185,7 @@
                   @dblclick.stop="page.kind !== 'ticket' && page.kind !== 'email' && !editorStore.isReadOnlyViewer && startPageRename(page)"
                   class="font-sans font-medium text-[12.5px] leading-[16px] truncate"
                   :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'"
-                  :title="page.kind === 'ticket' ? 'Downloadable Ticket PDF Layout' : page.kind === 'email' ? 'Structured Guest Email Design' : 'Double-click to rename page'"
+                  :title="page.kind === 'ticket' ? pick('Downloadable Ticket PDF layout', 'Tata letak Tiket PDF siap unduh') : page.kind === 'email' ? pick('Guest email template', 'Desain email tamu') : pick('Double-click to rename page', 'Klik dua kali untuk ubah nama halaman')"
                 >
                   {{ getPageLabel(page, pIdx) }}
                 </p>
@@ -210,7 +210,7 @@
               @click.stop="editorStore.movePage(pIdx, pIdx - 1)"
               class="editor-drawer-icon-btn !size-[22px] disabled:opacity-25 disabled:cursor-not-allowed"
               :class="isDark ? 'is-dark' : ''"
-              title="Move Page Up (Earlier)"
+              :title="pick('Move page up', 'Geser halaman ke atas')"
             >
               <ChevronUp class="w-3 h-3" />
             </button>
@@ -220,7 +220,7 @@
               @click.stop="editorStore.movePage(pIdx, pIdx + 1)"
               class="editor-drawer-icon-btn !size-[22px] disabled:opacity-25 disabled:cursor-not-allowed"
               :class="isDark ? 'is-dark' : ''"
-              title="Move Page Down (Later)"
+              :title="pick('Move page down', 'Geser halaman ke bawah')"
             >
               <ChevronDown class="w-3 h-3" />
             </button>
@@ -229,7 +229,7 @@
               @click.stop="handleInsertPageBefore(pIdx)"
               class="editor-drawer-icon-btn !size-[22px]"
               :class="isDark ? 'is-dark' : ''"
-              :title="`Insert blank page before Page ${pIdx + 1}`"
+              :title="pick('Insert blank page before Page {n}', 'Sisipkan halaman kosong sebelum Halaman {n}', { n: pIdx + 1 })"
             >
               <Plus class="w-3 h-3" />
             </button>
@@ -238,7 +238,7 @@
               @click.stop="editorStore.duplicatePage(pIdx)"
               class="editor-drawer-icon-btn !size-[22px]"
               :class="isDark ? 'is-dark' : ''"
-              title="Duplicate Page"
+              :title="pick('Duplicate page', 'Duplikat halaman')"
             >
               <Copy class="w-2.5 h-2.5" />
             </button>
@@ -248,7 +248,7 @@
               @click.stop="editorStore.removePage(pIdx)"
               class="editor-drawer-icon-btn !size-[22px] hover:!text-red-500"
               :class="isDark ? 'is-dark' : ''"
-              title="Delete Page"
+              :title="pick('Delete page', 'Hapus halaman')"
             >
               <Trash2 class="w-2.5 h-2.5" />
             </button>
@@ -279,7 +279,7 @@
             >
               <div class="flex items-center gap-[7px] min-w-0">
                 <Mail class="w-[12px] h-[12px] opacity-65 shrink-0" />
-                <span class="font-sans text-[11.5px] font-medium truncate">{{ v.label }}</span>
+                <span class="font-sans text-[11.5px] font-medium truncate">{{ getEmailVariantLabel(v) }}</span>
               </div>
               <span
                 class="text-[9.5px] font-medium px-1.5 py-[1px] rounded-[4px] shrink-0"
@@ -287,7 +287,7 @@
                   ? 'bg-[#0D72CB]/15 text-[#0D72CB]'
                   : (isDark ? 'bg-white/[0.06] text-white/40' : 'bg-black/[0.05] text-black/40')"
               >
-                {{ resolveEmailDesign(page)[v.key]?.enabled !== false ? 'On' : 'Off' }}
+                {{ resolveEmailDesign(page)[v.key]?.enabled !== false ? pick('On', 'Aktif') : pick('Off', 'Nonaktif') }}
               </span>
             </button>
           </template>
@@ -302,7 +302,7 @@
               ? 'border-[#0D72CB] bg-[#0D72CB]/10 text-[#0D72CB]'
               : (isDark ? 'border-white/[0.10] text-white/40' : 'border-black/[0.10] text-black/40')"
           >
-            Empty page — drag a layer here or tap + on the dock
+            {{ pick('Empty page — drag a layer here or tap + below', 'Halaman kosong — tarik lapisan ke sini atau klik + di bawah') }}
           </div>
 
           <!-- Nested Widget Layer Rows -->
@@ -340,7 +340,7 @@
                 :class="isDark
                   ? 'bg-[#1a1a1a] border-white/[0.12] text-[#e5e5e5]'
                   : 'bg-white border-black/[0.09] text-[#262626] shadow-[0_1px_2px_rgba(0,0,0,0.04)]'"
-                title="Drag to reorder or move to another page"
+                :title="pick('Drag to reorder or move to another page', 'Tarik untuk ubah urutan atau pindah ke halaman lain')"
               >
                 <img
                   v-if="getLayerThumbUrl(widget)"
@@ -391,7 +391,7 @@
                   isDark ? 'is-dark' : '',
                   widget.isHidden ? 'opacity-100' : 'opacity-0 group-hover/layer:opacity-100'
                 ]"
-                :title="widget.isHidden ? 'Show layer' : 'Hide layer'"
+                :title="widget.isHidden ? pick('Show layer', 'Tampilkan lapisan') : pick('Hide layer', 'Sembunyikan lapisan')"
               >
                 <EyeOff v-if="widget.isHidden" class="w-3 h-3" />
                 <Eye v-else class="w-3 h-3" />
@@ -402,7 +402,7 @@
                 @click.stop="editorStore.duplicateWidgetOnPage(pIdx, widget.id)"
                 class="editor-drawer-icon-btn !size-[22px] opacity-0 group-hover/layer:opacity-100 transition-opacity"
                 :class="isDark ? 'is-dark' : ''"
-                title="Duplicate layer"
+                :title="pick('Duplicate layer', 'Duplikat lapisan')"
               >
                 <Copy class="w-2.5 h-2.5" />
               </button>
@@ -412,7 +412,7 @@
                 @click.stop="editorStore.removeWidgetOnPage(pIdx, widget.id)"
                 class="editor-drawer-icon-btn !size-[22px] hover:!text-red-500 opacity-0 group-hover/layer:opacity-100 transition-opacity"
                 :class="isDark ? 'is-dark' : ''"
-                title="Delete layer"
+                :title="pick('Delete layer', 'Hapus lapisan')"
               >
                 <Trash2 class="w-2.5 h-2.5" />
               </button>
@@ -428,6 +428,7 @@
 import { ref, computed, watch, nextTick } from 'vue';
 import { useEditorStore, inferPageName } from '../../stores/editorStore.ts';
 import { useThemeStore } from '../../stores/themeStore.ts';
+import { useI18n } from '../../i18n/index.ts';
 import { sizedUrl } from '../../services/responsiveImage.ts';
 import type { ActivationPage, WidgetItem } from '../../types/editor.ts';
 import {
@@ -454,7 +455,7 @@ import {
   Clock
 } from 'lucide-vue-next';
 import { ticketFieldMeta } from './ticket/ticketFields.ts';
-import { getContextualEmailVariants, resolveEmailDesign } from '../../utils/emailDesign.ts';
+import { getContextualEmailVariants, resolveEmailDesign, type EmailVariantMeta } from '../../utils/emailDesign.ts';
 import type { EmailTemplateVariantKey } from '../../types/editor.ts';
 
 const props = defineProps<{
@@ -467,6 +468,7 @@ defineEmits<{
 
 const editorStore = useEditorStore();
 const themeStore = useThemeStore();
+const { pick } = useI18n();
 const isDark = computed(() => themeStore.isDark);
 
 const funnelPageCount = computed(
@@ -551,10 +553,33 @@ function cancelPageRename() {
 }
 
 function getPageLabel(page: ActivationPage, index: number): string {
-  if (page.kind === 'ticket') return 'Ticket (PDF)';
-  if (page.kind === 'email') return 'Guest Email';
+  if (page.kind === 'ticket') return pick('Ticket (PDF)', 'Tiket (PDF)');
+  if (page.kind === 'email') return pick('Guest Email', 'Email Tamu');
   if (page.page_name && page.page_name !== 'Untitled Page') return page.page_name;
   return inferPageName(page, index);
+}
+
+function getEmailVariantLabel(v: EmailVariantMeta): string {
+  switch (v.key) {
+    case 'pass':
+      return v.label === 'Confirmation Email'
+        ? pick('Confirmation Email', 'Email Konfirmasi')
+        : pick('Guest Pass Email', 'Email Tiket QR');
+    case 'applicationReceived':
+      return pick('Submission Received', 'Pendaftaran Diterima');
+    case 'declined':
+      return pick('Not Selected', 'Belum Terpilih');
+    case 'waitlist':
+      return pick('Waitlist Confirmation', 'Konfirmasi Daftar Tunggu');
+    case 'promoted':
+      return pick('Waitlist Promoted', 'Lolos Daftar Tunggu');
+    case 'ready':
+      return pick('Your Turn Alert', 'Notifikasi Giliran Masuk');
+    case 'reminder':
+      return pick('Event Reminder', 'Pengingat Acara');
+    default:
+      return v.label;
+  }
 }
 
 function handleAddPageAtEnd() {
@@ -753,18 +778,22 @@ function getLayerIcon(widget: WidgetItem) {
 function ticketFieldsLabel(widget: WidgetItem): string {
   const fields: string[] = Array.isArray(widget.props?.fields) ? widget.props.fields : [];
   const labels = fields.map(f => ticketFieldMeta(f).label);
-  if (!labels.length) return 'Ticket Data';
+  if (!labels.length) return pick('Ticket Info', 'Info Tiket');
   if (labels.length <= 2) return labels.join(' + ');
-  return `${labels.slice(0, 2).join(' + ')} + ${labels.length - 2} more`;
+  return pick('{items} + {count} more', '{items} + {count} lainnya', {
+    items: labels.slice(0, 2).join(' + '),
+    count: labels.length - 2
+  });
 }
 
 function ratioLabel(ratio?: string): string {
-  if (!ratio || ratio === 'Full screen landing page') return 'Full screen';
+  if (!ratio || ratio === 'Full screen landing page') return pick('Full Screen', 'Layar Penuh');
+  if (ratio === 'Dynamic Fit') return pick('Dynamic Fit', 'Pas Layar');
   return ratio;
 }
 
 function imageName(url?: string): string {
-  if (!url || url.startsWith('data:')) return url ? 'UPLOADING IMAGE' : '';
+  if (!url || url.startsWith('data:')) return url ? pick('Uploading image…', 'Mengunggah gambar…') : '';
   const file = url.split('?')[0].split('/').pop() || '';
   return file.replace(/^upload_\d+_/, '').replace(/^inline_/, '');
 }
@@ -774,42 +803,48 @@ function getWidgetDisplayName(widget: WidgetItem, ticketMode = false): string {
     case 'TicketField':
       return ticketFieldsLabel(widget);
     case 'TextBanner':
-      return widget.props.text || widget.props.content ? 'Text' : 'Text (empty)';
+      return widget.props.text || widget.props.content ? pick('Text', 'Teks') : pick('Text (empty)', 'Teks (kosong)');
     case 'ActionButton':
-      return widget.props?.layoutMode === 'dual' ? 'Dual Buttons' : 'Action Button';
+      return widget.props?.layoutMode === 'dual' ? pick('Dual Buttons', 'Tombol Ganda') : pick('Button', 'Tombol');
     case 'MultipleChoice':
-      return 'Choice Options';
+      return pick('Choice', 'Pilihan');
     case 'RegistrationForm':
-      return 'Registration Form';
+      return pick('Form', 'Formulir');
     case 'DocumentUpload':
-      return 'Document Upload';
+      return pick('File Upload', 'Unggah Dokumen');
+    case 'AccessVerification':
+      return pick('Invite Check', 'Cek Undangan');
     case 'ModalOverlay':
-      return 'Pop Up Modal';
+      return pick('Pop-up', 'Pop-up');
     case 'FieldInput':
-      return widget.props.label ? `${widget.props.label} Field` : 'Form Input';
+      return widget.props.label
+        ? pick('{label} Field', 'Kolom {label}', { label: widget.props.label })
+        : pick('Form Field', 'Kolom Formulir');
     case 'HeroDrop':
-      if (widget.props.ratio === 'Buttons') return 'Button CTA';
+      if (widget.props.ratio === 'Buttons') return pick('Button', 'Tombol');
       return ticketMode
-        ? `Banner ${ratioLabel(widget.props.ratio === 'Full screen landing page' || widget.props.ratio === 'Dynamic Fit' ? '16:9' : widget.props.ratio)}`
-        : `Media Banner · ${ratioLabel(widget.props.ratio)}`;
+        ? pick('Banner · {ratio}', 'Banner · {ratio}', {
+            ratio: ratioLabel(widget.props.ratio === 'Full screen landing page' || widget.props.ratio === 'Dynamic Fit' ? '16:9' : widget.props.ratio)
+          })
+        : pick('Image · {ratio}', 'Gambar · {ratio}', { ratio: ratioLabel(widget.props.ratio) });
     case 'RaffleForm':
-      return 'Raffle Form';
+      return pick('Raffle Form', 'Formulir Undian');
     case 'RsvpForm':
-      return 'RSVP Form';
+      return pick('RSVP Form', 'Formulir RSVP');
     case 'CountdownTimer':
-      return 'Countdown Timer';
+      return pick('Countdown', 'Hitung Mundur');
     case 'LookbookCarousel':
-      return 'Lookbook Carousel';
+      return pick('Gallery', 'Galeri');
     case 'ProductGrid':
-      return 'Product Grid';
+      return pick('Product Grid', 'Grid Produk');
     case 'RulesAccordion':
-      return 'Rules Accordion';
+      return pick('Rules & FAQ', 'Aturan & FAQ');
     case 'LocationCard':
-      return 'Location Card';
+      return pick('Venue Location', 'Lokasi Acara');
     case 'GuestEPass':
-      return 'Guest E-Pass';
+      return pick('Guest Pass', 'Tiket QR');
     case 'LiveQueuePass':
-      return 'Live Queue Pass';
+      return pick('Live Queue', 'Antrean Live');
     default:
       return widget.type;
   }
@@ -819,46 +854,59 @@ function getWidgetSummary(widget: WidgetItem): string {
   switch (widget.type) {
     case 'TicketField': {
       const fields: string[] = Array.isArray(widget.props?.fields) ? widget.props.fields : [];
-      const kind = fields.length === 1 && ticketFieldMeta(fields[0]).solo ? 'TICKET BLOCK' : `TICKET DATA · ${fields.length} FIELD${fields.length === 1 ? '' : 'S'}`;
-      const align = widget.props?.align && widget.props.align !== 'left' ? ` · ${String(widget.props.align).toUpperCase()}` : '';
-      return kind + align;
+      const kind = fields.length === 1 && ticketFieldMeta(fields[0]).solo
+        ? pick('Ticket block', 'Blok tiket')
+        : (fields.length === 1
+            ? pick('Ticket info · 1 field', 'Info tiket · 1 kolom')
+            : pick('Ticket info · {count} fields', 'Info tiket · {count} kolom', { count: fields.length }));
+      const rawAlign = widget.props?.align ? String(widget.props.align) : '';
+      const alignLabel = rawAlign === 'center'
+        ? pick('Center', 'Tengah')
+        : rawAlign === 'right'
+          ? pick('Right', 'Kanan')
+          : '';
+      return alignLabel ? `${kind} · ${alignLabel}` : kind;
     }
     case 'GuestEPass':
-      return widget.props.heading ? widget.props.heading.replace(/\n/g, ' ') : 'Guest E-Pass summary';
+      return widget.props.heading ? widget.props.heading.replace(/\n/g, ' ') : pick('Guest Pass summary', 'Ringkasan Tiket QR');
     case 'LiveQueuePass':
-      return widget.props.heading ? widget.props.heading.replace(/\n/g, ' ') : 'Live Queue Pass';
+      return widget.props.heading ? widget.props.heading.replace(/\n/g, ' ') : pick('Live Queue', 'Antrean Live');
     case 'TextBanner':
       return widget.props.text || widget.props.content
         ? String(widget.props.text || widget.props.content).replace(/\n/g, ' ')
-        : 'No text yet';
+        : pick('No text yet', 'Belum ada teks');
     case 'ActionButton':
       return widget.props?.layoutMode === 'dual'
-        ? `${widget.props?.label || 'Agree'} · ${widget.props?.secondaryLabel || 'Disagree'}`
-        : (widget.props?.label || 'Button CTA');
+        ? `${widget.props?.label || pick('Agree', 'Setuju')} · ${widget.props?.secondaryLabel || pick('Disagree', 'Tidak setuju')}`
+        : (widget.props?.label || pick('Button', 'Tombol'));
     case 'MultipleChoice':
-      return widget.props.title || widget.props.subtitle || 'Multiple choice options';
+      return widget.props.title || widget.props.subtitle || pick('Choice options', 'Opsi pilihan');
     case 'RegistrationForm':
-      return widget.props.title || widget.props.subtitle || 'Registration form';
+      return widget.props.title || widget.props.subtitle || pick('Registration form', 'Formulir registrasi');
     case 'DocumentUpload':
-      return widget.props.label || widget.props.title || 'File upload field';
+      return widget.props.label || widget.props.title || pick('File upload', 'Unggah dokumen');
+    case 'AccessVerification':
+      return widget.props.title || widget.props.heading || pick('Verify invited guest', 'Verifikasi tamu undangan');
     case 'ModalOverlay':
-      return widget.props.title || 'Pop up modal overlay';
+      return widget.props.title || pick('Pop-up message', 'Pesan pop-up');
     case 'FieldInput':
-      return widget.props.placeholder || widget.props.label || 'Input field';
+      return widget.props.placeholder || widget.props.label || pick('Input field', 'Kolom isian');
     case 'HeroDrop':
       if (widget.props.ratio === 'Buttons') {
-        return widget.props.buttonText || widget.props.ctaLabel || 'Action CTA';
+        return widget.props.buttonText || widget.props.ctaLabel || pick('Button', 'Tombol');
       }
       return widget.props.headline || widget.props.title
-        || (widget.props.isSolidSpace || !widget.props.imageUrl ? 'No image yet' : imageName(widget.props.imageUrl));
+        || (widget.props.isSolidSpace || !widget.props.imageUrl ? pick('No image yet', 'Belum ada gambar') : imageName(widget.props.imageUrl));
     case 'RaffleForm':
-      return widget.props.heading || widget.props.title || 'Registration form';
+      return widget.props.heading || widget.props.title || pick('Raffle form', 'Formulir undian');
     case 'RsvpForm':
-      return widget.props.heading || 'RSVP & Sizing';
+      return widget.props.heading || pick('RSVP & sizing', 'RSVP & ukuran');
     case 'CountdownTimer':
-      return widget.props.targetDate ? `Drop date: ${widget.props.targetDate}` : 'Countdown timer';
+      return widget.props.targetDate
+        ? pick('Target date: {date}', 'Tanggal target: {date}', { date: widget.props.targetDate })
+        : pick('Countdown timer', 'Hitung mundur');
     default:
-      return widget.props.headline || widget.props.title || widget.props.label || 'Campaign block';
+      return widget.props.headline || widget.props.title || widget.props.label || pick('Page block', 'Blok halaman');
   }
 }
 
@@ -879,6 +927,8 @@ function openInspectorFor(pageIndex: number, widget: WidgetItem) {
     editorStore.openFormSidebar();
   } else if (widget.type === 'DocumentUpload') {
     editorStore.openDocumentSidebar();
+  } else if (widget.type === 'AccessVerification') {
+    editorStore.openVerificationSidebar();
   } else if (widget.type === 'ModalOverlay') {
     editorStore.openModalSidebar();
   } else if (widget.type === 'GuestEPass' || widget.type === 'LiveQueuePass') {

@@ -30,6 +30,7 @@ import { useBrandStore } from '../stores/brandStore.ts';
 import { useAuthStore } from '../stores/authStore.ts';
 import { usePresenceStore } from '../stores/presenceStore.ts';
 import { useThemeStore } from '../stores/themeStore.ts';
+import { isValidEmailVariant } from '../utils/emailDesign.ts';
 import EditorHeader from '../components/editor/EditorHeader.vue';
 import FollowModeBanner from '../components/editor/FollowModeBanner.vue';
 import EditorCanvas from '../components/editor/EditorCanvas.vue';
@@ -37,6 +38,9 @@ import ReviewSubmitModal from '../components/editor/Modals/ReviewSubmitModal.vue
 import TestFormModal from '../components/editor/Modals/TestFormModal.vue';
 import RequestWidgetModal from '../components/editor/Modals/RequestWidgetModal.vue';
 import ImageCropModal from '../components/editor/Modals/ImageCropModal.vue';
+import { useI18n } from '../i18n/index.ts';
+
+const { pick } = useI18n();
 
 const route = useRoute();
 const router = useRouter();
@@ -81,7 +85,7 @@ async function syncProjectFromRoute() {
   const templateId = typeof route.params.templateId === 'string' ? route.params.templateId : '';
   if (templateId) {
     if (!authStore.isSuperAdmin) {
-      editorStore.showToast('Template Studio is restricted to Superadmin.');
+      editorStore.showToast(pick('Only admins can edit templates.', 'Hanya admin yang bisa mengedit template.'));
       router.replace('/');
       return;
     }
@@ -93,7 +97,7 @@ async function syncProjectFromRoute() {
     }
     const tpl = brandStore.templates.find(t => t.id === templateId);
     if (!tpl) {
-      editorStore.showToast('Template not found.');
+      editorStore.showToast(pick('Template not found.', 'Template tidak ditemukan.'));
       router.replace('/dev');
       return;
     }
@@ -114,7 +118,7 @@ async function syncProjectFromRoute() {
     if (path) {
       router.replace(path);
     } else {
-      editorStore.showToast('Open a project from the studio to start editing.');
+      editorStore.showToast(pick('Pick a campaign to start editing.', 'Pilih campaign untuk mulai mengedit.'));
       router.replace('/');
     }
     return;
@@ -124,7 +128,7 @@ async function syncProjectFromRoute() {
     const isVisible = () => editorStore.userProjects.some(p => p.id === projectId);
     if (!isVisible()) await editorStore.loadProjects();
     if (!isVisible()) {
-      editorStore.showToast('That project does not exist or is not shared with this account.');
+      editorStore.showToast(pick('This campaign does not exist or is not shared with you.', 'Campaign ini tidak ditemukan atau belum dibagikan ke akunmu.'));
       router.replace('/');
       return;
     }
@@ -137,8 +141,13 @@ async function syncProjectFromRoute() {
 
   if (route.query.focus === 'email') {
     editorStore.addEmailPage();
+    const rawVariant = route.query.variant;
+    if (isValidEmailVariant(rawVariant)) {
+      editorStore.setActiveEmailVariant(rawVariant);
+    }
     const cleanQuery = { ...route.query };
     delete cleanQuery.focus;
+    delete cleanQuery.variant;
     router.replace({ path: path || route.path, query: cleanQuery });
   } else if (route.query.review === '1') {
     editorStore.openReviewGate();

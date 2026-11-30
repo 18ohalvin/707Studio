@@ -10,7 +10,7 @@
       <!-- Following Information -->
       <div class="flex items-center gap-1.5 text-[12px] tracking-[-0.01em]">
         <span class="font-medium text-white">
-          Following {{ presenceStore.followingUser.name }}
+          {{ pick('Following {name}', 'Mengikuti {name}', { name: presenceStore.followingUser.name }) }}
         </span>
         <span 
           v-if="presenceStore.followingUser.role === 'superadmin'" 
@@ -20,7 +20,7 @@
         </span>
         <span class="text-white/30">·</span>
         <span class="text-white/75 font-normal">
-          {{ presenceStore.followingUser.activePageTitle || `Page ${presenceStore.followingUser.activePageIndex + 1}` }}
+          {{ presenceStore.followingUser.activePageTitle || pick('Page {n}', 'Halaman {n}', { n: presenceStore.followingUser.activePageIndex + 1 }) }}
         </span>
       </div>
 
@@ -29,9 +29,9 @@
         type="button"
         @click.stop="presenceStore.stopFollowing()"
         class="ml-1.5 pl-2.5 border-l border-white/15 text-[11px] font-medium text-white/70 hover:text-white transition-colors cursor-pointer flex items-center gap-1"
-        title="Stop following (or press ESC)"
+        :title="pick('Stop following (or press ESC)', 'Berhenti mengikuti (atau tekan ESC)')"
       >
-        <span>Stop</span>
+        <span>{{ pick('Stop', 'Berhenti') }}</span>
         <span class="text-[9.5px] text-white/45 font-mono">ESC</span>
       </button>
     </div>
@@ -41,8 +41,10 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted } from 'vue';
 import { usePresenceStore } from '../../stores/presenceStore.ts';
+import { useI18n } from '../../i18n/index.ts';
 
 const presenceStore = usePresenceStore();
+const { pick } = useI18n();
 
 function handleKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape' && presenceStore.followingUserId) {

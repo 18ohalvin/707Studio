@@ -8,8 +8,8 @@
         ? (dark ? 'is-notif-ringing is-dark' : 'is-notif-ringing')
         : (dark ? 'text-white hover:opacity-75' : 'text-black hover:opacity-75')
     ]"
-    :title="hasUnread ? 'New notifications available' : 'Notifications'"
-    :aria-label="hasUnread ? 'New notifications available' : 'Notifications'"
+    :title="hasUnread ? pick('New notifications', 'Ada notifikasi baru') : pick('Notifications', 'Notifikasi')"
+    :aria-label="hasUnread ? pick('New notifications', 'Ada notifikasi baru') : pick('Notifications', 'Notifikasi')"
     data-node-id="210:6959"
     data-name="clarity:notification-outline-badged"
   >
@@ -40,6 +40,10 @@
 </template>
 
 <script setup lang="ts">
+import { useI18n } from '../../i18n/index.ts';
+
+const { pick } = useI18n();
+
 withDefaults(defineProps<{
   hasUnread?: boolean;
   ringing?: boolean;

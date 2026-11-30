@@ -25,13 +25,13 @@
               class="text-[19px] font-medium leading-[24px] tracking-[-0.015em]"
               :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'"
             >
-              Project Settings
+              {{ pick('Campaign Settings', 'Pengaturan Campaign') }}
             </h2>
             <p
               class="text-[12.5px] font-normal leading-[17px]"
               :class="isDark ? 'text-[#9ca3af]' : 'text-[#6e6e73]'"
             >
-              Update campaign title, access format, navigation guard, and link.
+              {{ pick('Update the campaign name, event schedule, back-button behavior, and link.', 'Atur nama campaign, jadwal acara, perilaku tombol kembali, dan tautan.') }}
             </p>
           </div>
 
@@ -40,8 +40,8 @@
             @click="emit('close')"
             class="setup-close-btn apple-press"
             :class="isDark ? 'is-dark' : 'is-light'"
-            title="Close (Esc)"
-            aria-label="Close"
+            :title="pick('Close (Esc)', 'Tutup (Esc)')"
+            :aria-label="pick('Close', 'Tutup')"
           >
             <X class="w-[14px] h-[14px] stroke-[2]" />
           </button>
@@ -59,14 +59,14 @@
                   class="text-[12px] font-medium leading-[16px]"
                   :class="isDark ? 'text-[#d4d4d8]' : 'text-[#404040]'"
                 >
-                  Project name
+                  {{ pick('Campaign name', 'Nama campaign') }}
                 </label>
                 <input
                   id="settings-project-name"
                   v-model="title"
                   type="text"
                   required
-                  placeholder="e.g. atmos Exclusive RSVP Activation"
+                  :placeholder="pick('e.g. atmos Exclusive RSVP Event', 'Contoh: atmos Exclusive RSVP Event')"
                   class="setup-input w-full h-[40px] px-[13px] rounded-[12px] text-[13px] font-normal outline-none transition-all"
                   :class="isDark ? 'is-dark' : 'is-light'"
                 />
@@ -79,7 +79,7 @@
                   class="text-[12px] font-medium leading-[16px]"
                   :class="isDark ? 'text-[#d4d4d8]' : 'text-[#404040]'"
                 >
-                  Brand workspace
+                  {{ pick('Brand workspace', 'Workspace brand') }}
                 </label>
                 <div class="relative w-full">
                   <select
@@ -109,7 +109,11 @@
                     ? 'text-amber-200 bg-amber-500/15 border-amber-400/30'
                     : 'text-amber-900 bg-amber-50/90 border-amber-300/70'"
                 >
-                  Moving a live campaign changes its public URL from <strong>/{{ initialBrandSlug }}/{{ slug }}</strong> to <strong>/{{ selectedBrandSlug }}/{{ slug }}</strong>. Existing guest submissions will move with it, but previously shared links will need to be updated.
+                  {{ pick('Moving a live campaign changes its public URL from', 'Memindahkan campaign yang sudah live akan mengubah URL publiknya dari') }}
+                  <strong>/{{ initialBrandSlug }}/{{ slug }}</strong>
+                  {{ pick('to', 'ke') }}
+                  <strong>/{{ selectedBrandSlug }}/{{ slug }}</strong>.
+                  {{ pick('Existing guest responses will move with it, but links you already shared will need to be updated.', 'Data tamu yang sudah masuk akan ikut berpindah, tapi tautan yang sudah terlanjur dibagikan perlu diperbarui.') }}
                 </p>
               </div>
 
@@ -120,7 +124,7 @@
                   class="text-[12px] font-medium leading-[16px]"
                   :class="isDark ? 'text-[#d4d4d8]' : 'text-[#404040]'"
                 >
-                  Campaign URL
+                  {{ pick('Campaign URL', 'URL Campaign') }}
                 </label>
 
                 <div
@@ -140,7 +144,7 @@
                     v-model="slug"
                     type="text"
                     required
-                    placeholder="project-slug"
+                    :placeholder="pick('campaign-link', 'tautan-campaign')"
                     class="flex-1 min-w-0 h-full px-[10px] bg-transparent text-[12.5px] font-mono font-normal focus:outline-none border-none"
                     :class="isDark ? 'text-[#f5f5f5] placeholder:text-[#71717a]' : 'text-[#111111] placeholder:text-[#a3a3a3]'"
                     @input="handleSlugInput"
@@ -159,7 +163,7 @@
                       class="text-[9.5px] font-medium uppercase tracking-[0.06em]"
                       :class="projectIsLive ? 'text-moss-500' : (isDark ? 'text-[#71717a]' : 'text-[#737373]')"
                     >
-                      {{ projectIsLive ? 'Live link' : 'Works once published' }}
+                      {{ projectIsLive ? pick('Live link', 'Tautan aktif') : pick('Ready once published', 'Aktif setelah dipublikasikan') }}
                     </span>
                     <span
                       class="text-[11.5px] truncate font-mono"
@@ -177,11 +181,11 @@
                     :class="projectIsLive
                       ? (isDark ? 'bg-white text-black hover:bg-neutral-200' : 'bg-[#111111] text-white hover:bg-[#262626]')
                       : (isDark ? 'bg-white/[0.06] text-white/35' : 'bg-black/[0.05] text-black/35')"
-                    :title="projectIsLive ? 'Copy the public link' : 'Only published campaigns have a public link'"
+                    :title="projectIsLive ? pick('Copy public link', 'Salin tautan publik') : pick('Available once this campaign is published', 'Tersedia setelah campaign dipublikasikan')"
                   >
                     <Check v-if="copiedKey === 'settings'" class="w-3 h-3" />
                     <LinkIcon v-else class="w-3 h-3" />
-                    {{ copiedKey === 'settings' ? 'Copied' : 'Copy' }}
+                    {{ copiedKey === 'settings' ? pick('Copied', 'Tersalin') : pick('Copy', 'Salin') }}
                   </button>
                 </div>
               </div>
@@ -193,7 +197,7 @@
                   class="text-[12px] font-medium leading-[16px]"
                   :class="isDark ? 'text-[#d4d4d8]' : 'text-[#404040]'"
                 >
-                  Campaign goal
+                  {{ pick('Campaign goal', 'Tujuan campaign') }}
                 </label>
                 <div class="relative w-full">
                   <select
@@ -209,7 +213,7 @@
                       :value="preset.id"
                       :class="isDark ? 'bg-[#1a1a1c] text-white' : 'bg-white text-black'"
                     >
-                      {{ preset.id === 'auto' ? 'Blank Canvas (Auto-Detect)' : preset.label }}
+                      {{ goalOptionLabel(preset.id, preset.label) }}
                     </option>
                   </select>
                   <ChevronDown
@@ -238,13 +242,13 @@
                     class="text-[12px] font-medium leading-[16px]"
                     :class="isDark ? 'text-[#d4d4d8]' : 'text-[#404040]'"
                   >
-                    Event format
+                    {{ pick('Event schedule', 'Jadwal acara') }}
                   </span>
                   <span
                     class="text-[11px] font-normal"
                     :class="isDark ? 'text-[#71717a]' : 'text-[#8c8c8c]'"
                   >
-                    Sets access validity
+                    {{ pick('Controls pass dates', 'Mengatur tanggal berlaku pass') }}
                   </span>
                 </div>
 
@@ -252,7 +256,7 @@
                   class="setup-seg-track relative grid grid-cols-3 p-[4px] rounded-[14px] w-full"
                   :class="isDark ? 'is-dark' : 'is-light'"
                   role="radiogroup"
-                  aria-label="Event format"
+                  :aria-label="pick('Event schedule', 'Jadwal acara')"
                 >
                   <div
                     class="setup-seg-slider"
@@ -271,9 +275,9 @@
                   >
                     <span class="inline-flex items-center gap-[5px] text-[11.5px] leading-none">
                       <Repeat class="w-[12.5px] h-[12.5px] shrink-0" />
-                      <span>Daily Rolling</span>
+                      <span>{{ pick('Daily Rolling', 'Harian Berulang') }}</span>
                     </span>
-                    <span class="text-[10px] mt-[3px] opacity-70 leading-none">Daily reset</span>
+                    <span class="text-[10px] mt-[3px] opacity-70 leading-none">{{ pick('Resets daily', 'Reset tiap hari') }}</span>
                   </button>
 
                   <button
@@ -286,9 +290,9 @@
                   >
                     <span class="inline-flex items-center gap-[5px] text-[11.5px] leading-none">
                       <Calendar class="w-[12.5px] h-[12.5px] shrink-0" />
-                      <span>Single Day</span>
+                      <span>{{ pick('Single Day', 'Satu Hari') }}</span>
                     </span>
-                    <span class="text-[10px] mt-[3px] opacity-70 leading-none">1 specific date</span>
+                    <span class="text-[10px] mt-[3px] opacity-70 leading-none">{{ pick('1 fixed date', '1 tanggal pasti') }}</span>
                   </button>
 
                   <button
@@ -301,9 +305,9 @@
                   >
                     <span class="inline-flex items-center gap-[5px] text-[11.5px] leading-none">
                       <CalendarRange class="w-[12.5px] h-[12.5px] shrink-0" />
-                      <span>Multi-Day</span>
+                      <span>{{ pick('Multi-Day', 'Beberapa Hari') }}</span>
                     </span>
-                    <span class="text-[10px] mt-[3px] opacity-70 leading-none">Form picker</span>
+                    <span class="text-[10px] mt-[3px] opacity-70 leading-none">{{ pick('Guest picks date', 'Tamu pilih tanggal') }}</span>
                   </button>
                 </div>
 
@@ -325,8 +329,8 @@
                         <AppleGlassDatePicker
                           v-model="startDate"
                           :dark="isDark"
-                          placeholder="Start date"
-                          label="Campaign start date"
+                          :placeholder="pick('Start date', 'Tanggal mulai')"
+                          :label="pick('Campaign start date', 'Tanggal mulai campaign')"
                           :range-start="startDate"
                           :range-end="endDate"
                           @open-change="handlePickerOpenChange"
@@ -334,8 +338,8 @@
                         <AppleGlassDatePicker
                           v-model="endDate"
                           :dark="isDark"
-                          placeholder="End date"
-                          label="Campaign end date"
+                          :placeholder="pick('End date', 'Tanggal selesai')"
+                          :label="pick('Campaign end date', 'Tanggal selesai campaign')"
                           :range-start="startDate"
                           :range-end="endDate"
                           @open-change="handlePickerOpenChange"
@@ -345,7 +349,7 @@
                         class="text-[11px] leading-[15px] px-[2px]"
                         :class="isDark ? 'text-[#9ca3af]' : 'text-[#737373]'"
                       >
-                        Campaign runs across this period. Passes automatically stamp today's date with daily queue resets.
+                        {{ pick("Campaign stays open during these dates. Passes automatically show today's date and the queue resets each day.", 'Campaign berjalan selama periode ini. Pass otomatis menampilkan tanggal hari ini dan antrean di-reset setiap hari.') }}
                       </p>
                     </div>
 
@@ -358,15 +362,15 @@
                       <AppleGlassDatePicker
                         v-model="eventDate"
                         :dark="isDark"
-                        placeholder="Select event date"
-                        label="Event date"
+                        :placeholder="pick('Select event date', 'Pilih tanggal acara')"
+                        :label="pick('Event date', 'Tanggal acara')"
                         @open-change="handlePickerOpenChange"
                       />
                       <p
                         class="text-[11px] leading-[15px] px-[2px]"
                         :class="isDark ? 'text-[#9ca3af]' : 'text-[#737373]'"
                       >
-                        Auto-populates "Access Valid For" on guest passes and PDF tickets without asking guests for a date.
+                        {{ pick('Automatically fills in the event date on guest passes and PDF tickets, so guests do not have to pick one.', 'Otomatis mengisi tanggal acara di pass tamu dan tiket PDF, jadi tamu tidak perlu pilih tanggal lagi.') }}
                       </p>
                     </div>
 
@@ -380,7 +384,7 @@
                         class="text-[11px] leading-[15px] px-[2px]"
                         :class="isDark ? 'text-[#9ca3af]' : 'text-[#737373]'"
                       >
-                        Guests pick their session or arrival date from form widgets or modal selectors you configure.
+                        {{ pick('Guests choose their own session or arrival date using the date options you add to the form.', 'Tamu memilih sendiri sesi atau tanggal kedatangan lewat pilihan tanggal yang kamu pasang di formulir.') }}
                       </p>
                     </div>
                   </Transition>
@@ -394,13 +398,13 @@
                     class="text-[12px] font-medium leading-[16px]"
                     :class="isDark ? 'text-[#d4d4d8]' : 'text-[#404040]'"
                   >
-                    Back navigation guard
+                    {{ pick('Back button behavior', 'Perilaku tombol kembali') }}
                   </span>
                   <span
                     class="text-[11px] font-normal"
                     :class="isDark ? 'text-[#71717a]' : 'text-[#8c8c8c]'"
                   >
-                    Guest step behavior
+                    {{ pick('Going to previous pages', 'Saat tamu tekan kembali') }}
                   </span>
                 </div>
 
@@ -408,7 +412,7 @@
                   class="setup-seg-track relative grid grid-cols-3 p-[4px] rounded-[14px] w-full"
                   :class="isDark ? 'is-dark' : 'is-light'"
                   role="radiogroup"
-                  aria-label="Back navigation guard"
+                  :aria-label="pick('Back button behavior', 'Perilaku tombol kembali')"
                 >
                   <div
                     class="setup-seg-slider"
@@ -425,8 +429,8 @@
                     class="setup-seg-option is-compact apple-press"
                     :class="[isDark ? 'is-dark' : 'is-light', backNavigationMode === 'allow' ? 'is-active' : '']"
                   >
-                    <span class="text-[11.5px] leading-none">Allow Back</span>
-                    <span class="text-[10px] mt-[3px] opacity-70 leading-none">Standard flow</span>
+                    <span class="text-[11.5px] leading-none">{{ pick('Allow Back', 'Boleh Kembali') }}</span>
+                    <span class="text-[10px] mt-[3px] opacity-70 leading-none">{{ pick('Normal flow', 'Alur normal') }}</span>
                   </button>
 
                   <button
@@ -437,8 +441,8 @@
                     class="setup-seg-option is-compact apple-press"
                     :class="[isDark ? 'is-dark' : 'is-light', backNavigationMode === 'block' ? 'is-active' : '']"
                   >
-                    <span class="text-[11.5px] leading-none">Block Back</span>
-                    <span class="text-[10px] mt-[3px] opacity-70 leading-none">Forward-only</span>
+                    <span class="text-[11.5px] leading-none">{{ pick('Block Back', 'Kunci Kembali') }}</span>
+                    <span class="text-[10px] mt-[3px] opacity-70 leading-none">{{ pick('Forward only', 'Hanya maju') }}</span>
                   </button>
 
                   <button
@@ -449,8 +453,8 @@
                     class="setup-seg-option is-compact apple-press"
                     :class="[isDark ? 'is-dark' : 'is-light', backNavigationMode === 'restart' ? 'is-active' : '']"
                   >
-                    <span class="text-[11.5px] leading-none">Restart Flow</span>
-                    <span class="text-[10px] mt-[3px] opacity-70 leading-none">Reset to Page 1</span>
+                    <span class="text-[11.5px] leading-none">{{ pick('Start Over', 'Ulang dari Awal') }}</span>
+                    <span class="text-[10px] mt-[3px] opacity-70 leading-none">{{ pick('Back to Page 1', 'Ke Halaman 1') }}</span>
                   </button>
                 </div>
 
@@ -459,13 +463,13 @@
                   :class="isDark ? 'text-[#9ca3af]' : 'text-[#737373]'"
                 >
                   <template v-if="backNavigationMode === 'block'">
-                    Prevents guests from swiping or tapping Back to previous steps. Back is always locked after submission.
+                    {{ pick('Stops guests from swiping or tapping Back to earlier steps. Going back is always locked after submitting.', 'Mencegah tamu kembali ke halaman sebelumnya. Setelah kirim formulir, tombol kembali selalu terkunci.') }}
                   </template>
                   <template v-else-if="backNavigationMode === 'restart'">
-                    Pressing Back clears entered answers and restarts the guest from Page 1. Back is always locked after submission.
+                    {{ pick('Tapping Back clears entered answers and returns the guest to Page 1. Going back is always locked after submitting.', 'Menekan kembali akan menghapus isian dan mengarahkan tamu ke Halaman 1. Setelah kirim formulir, tombol kembali selalu terkunci.') }}
                   </template>
                   <template v-else>
-                    Guests can step back before submitting. Back is automatically locked once registration is submitted.
+                    {{ pick('Guests can go back to edit answers before submitting. Going back locks automatically once submitted.', 'Tamu bisa kembali untuk ubah isian sebelum mengirim. Setelah terkirim, tombol kembali otomatis terkunci.') }}
                   </template>
                 </p>
               </div>
@@ -483,7 +487,7 @@
               class="setup-secondary-pill apple-press"
               :class="isDark ? 'is-dark' : 'is-light'"
             >
-              Cancel
+              {{ pick('Cancel', 'Batal') }}
             </button>
             <button
               type="submit"
@@ -491,7 +495,7 @@
               class="setup-primary-pill apple-press flex-1 sm:flex-none"
               :class="isDark ? 'is-dark' : 'is-light'"
             >
-              <span>Save Changes</span>
+              <span>{{ pick('Save Changes', 'Simpan Perubahan') }}</span>
             </button>
           </div>
         </form>
@@ -510,6 +514,7 @@ import { useEditorStore } from '../../../stores/editorStore.ts';
 import { useBrandStore } from '../../../stores/brandStore.ts';
 import { useAuthStore } from '../../../stores/authStore.ts';
 import { useThemeStore } from '../../../stores/themeStore.ts';
+import { useI18n } from '../../../i18n/index.ts';
 import type { BackNavigationMode, CampaignGoal, EventConfig, EventType } from '../../../types/editor.ts';
 import { CAMPAIGN_GOAL_PRESETS } from '../../../utils/campaignGoals.ts';
 import { auditCampaign } from '../../../utils/campaignAudit.ts';
@@ -526,6 +531,7 @@ const editorStore = useEditorStore();
 const brandStore = useBrandStore();
 const authStore = useAuthStore();
 const themeStore = useThemeStore();
+const { pick } = useI18n();
 const isDark = computed(() => themeStore.isDark);
 
 let router: ReturnType<typeof useRouter> | null = null;
@@ -549,6 +555,27 @@ const backNavigationMode = ref<BackNavigationMode>('allow');
 const campaignGoal = ref<CampaignGoal>('auto');
 const userTouchedGoal = ref(false);
 
+function goalOptionLabel(id: CampaignGoal, fallbackLabel: string): string {
+  switch (id) {
+    case 'ticketing':
+      return pick('Event Ticketing / RSVP', 'Tiket Acara / RSVP');
+    case 'invite_only':
+      return pick('VIP / Invite-Only', 'VIP / Khusus Undangan');
+    case 'queue':
+      return pick('Live Queue / Store Drop', 'Antrean Live / Store Drop');
+    case 'raffle':
+      return pick('Raffle / Product Drop', 'Raffle / Rilis Produk');
+    case 'form':
+      return pick('Form / Survey / Lead', 'Formulir / Survei / Registrasi');
+    case 'announcement':
+      return pick('Announcement / Link', 'Pengumuman / Tautan');
+    case 'auto':
+      return pick('Blank Canvas (Auto-Detect)', 'Kanvas Kosong (Deteksi Otomatis)');
+    default:
+      return fallbackLabel;
+  }
+}
+
 const goalPreviewHint = computed(() => {
   const preview = auditCampaign(editorStore.pages, [], { goal: campaignGoal.value });
   const goalBlockers = preview.blockers.filter(b =>
@@ -565,15 +592,29 @@ const goalPreviewHint = computed(() => {
   if (campaignGoal.value === editorStore.campaignGoal) {
     if (goalBlockers.length > 0) {
       const labels = goalBlockers.map(b => b.fixLabel).slice(0, 2).join(' & ');
-      return `Current flow needs adjustment (${labels}). Re-select or change goal to adapt automatically (⌘Z to undo).`;
+      return pick(
+        'Your current flow needs a quick update ({labels}). Re-select or switch the goal to adjust it automatically (⌘Z to undo).',
+        'Alur saat ini perlu sedikit penyesuaian ({labels}). Pilih ulang atau ganti tujuan biar disesuaikan otomatis (⌘Z untuk batal).',
+        { labels }
+      );
     }
-    return 'Switching automatically adapts pass & confirmation steps while preserving your artwork (⌘Z to undo).';
+    return pick(
+      'Switching goals updates your pass and confirmation steps automatically while keeping your artwork (⌘Z to undo).',
+      'Mengganti tujuan akan menyesuaikan langkah pass dan konfirmasi secara otomatis tanpa mengubah desainmu (⌘Z untuk batal).'
+    );
   }
   if (goalBlockers.length === 0) {
-    return 'Your current pages already match this goal — saving updates the goal without changing pages.';
+    return pick(
+      'Your current pages already fit this goal — saving updates the goal without changing your pages.',
+      'Halamanmu sudah cocok dengan tujuan ini — simpan untuk memperbarui tujuan tanpa mengubah halaman.'
+    );
   }
   const labels = goalBlockers.map(b => b.fixLabel).slice(0, 2).join(' & ');
-  return `Saving will automatically adapt your flow (${labels}) while keeping your artwork intact.`;
+  return pick(
+    'Saving will adjust your flow ({labels}) automatically while keeping your artwork intact.',
+    'Menyimpan akan menyesuaikan alurmu ({labels}) secara otomatis tanpa mengubah desain.',
+    { labels }
+  );
 });
 
 const formatShellRef = ref<HTMLElement | null>(null);
@@ -824,9 +865,14 @@ function handleSave() {
     router.replace(`/editor/${encodeURIComponent(cleanBrand)}/${encodeURIComponent(editorStore.currentProjectId)}`);
   }
   if (brandChanged) {
-    editorStore.showToast(`Campaign moved to /${cleanBrand}/${cleanSlug} and saved.`);
+    editorStore.showToast(
+      pick('Campaign moved to /{brand}/{slug} and saved.', 'Campaign dipindahkan ke /{brand}/{slug} dan disimpan.', {
+        brand: cleanBrand,
+        slug: cleanSlug
+      })
+    );
   } else if (!shouldAdaptGoal) {
-    editorStore.showToast('Project settings & event activation mode saved.');
+    editorStore.showToast(pick('Campaign settings saved.', 'Pengaturan campaign disimpan.'));
   }
   emit('close');
 }

@@ -22,6 +22,10 @@ export interface EntryPayload {
   requeue?: boolean;
   /** Existing ticket code for requeue identification */
   ticket_code?: string;
+  /** Signed token proving the guest passed the Invited List verification gate. */
+  verification_token?: string;
+  /** Shared passcode entered in the Private Access unlock modal (Passcode gate). */
+  passcode?: string;
 }
 
 export interface RecordedEntry {

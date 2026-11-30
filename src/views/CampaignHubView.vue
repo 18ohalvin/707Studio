@@ -28,7 +28,7 @@
           <span
             v-if="authStore.isSuperAdmin"
             class="inline-flex items-center px-[6px] py-[2px] rounded-[5px] text-[10px] font-mono font-medium leading-none whitespace-nowrap select-none"
-            :class="isDark ? 'bg-[#242428] text-[#b3b3b3]' : 'bg-[#ebebeb] text-[#666666]'"
+            :class="isDark ? 'bg-[#242424] text-[#b3b3b3]' : 'bg-[#ebebeb] text-[#666666]'"
           >
             Dev
           </span>
@@ -37,7 +37,7 @@
             type="button"
             @click="showWhatsNewModal = true"
             class="inline-flex items-center px-[6px] py-[2px] rounded-[5px] border-0 text-[10px] font-sans font-medium leading-none whitespace-nowrap cursor-pointer transition-colors apple-press"
-            :class="isDark ? 'bg-[#242428] hover:bg-[#2f2f35] text-[#b3b3b3]' : 'bg-[#ebebeb] hover:bg-[#e0e0e0] text-[#666666]'"
+            :class="isDark ? 'bg-[#242424] hover:bg-[#2E2E2E] text-[#b3b3b3]' : 'bg-[#ebebeb] hover:bg-[#e0e0e0] text-[#666666]'"
             title="What's New in Design Studio"
           >
             2.0
@@ -50,20 +50,10 @@
             class="editor-glass-btn h-[30px] px-3 rounded-full text-[12px] font-medium inline-flex items-center apple-press"
             :class="isDark ? 'is-dark' : ''"
           >
-            Exit to Studio
+            {{ pick('Back to Studio', 'Kembali ke Studio') }}
           </router-link>
 
-          <!-- Light / Dark Theme Switcher -->
-          <button
-            type="button"
-            @click="themeStore.toggleTheme()"
-            class="editor-glass-btn size-[30px] rounded-full flex items-center justify-center cursor-pointer apple-press"
-            :class="isDark ? 'is-dark' : ''"
-            :title="isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'"
-          >
-            <Sun v-if="isDark" class="w-3.5 h-3.5" />
-            <Moon v-else class="w-3.5 h-3.5" />
-          </button>
+          <NotificationsMenu v-if="authStore.isAuthenticated" :dark="isDark" />
 
           <!-- Profile Avatar Container (Exact 22px Monogram matching LandingPageView & EditorHeader) -->
           <div class="relative flex items-center">
@@ -72,7 +62,7 @@
               @click="authStore.isAuthenticated ? (showUserProfileModal = !showUserProfileModal) : router.push('/login')"
               class="relative size-[24px] flex items-center justify-center apple-press cursor-pointer hover:opacity-80 transition-opacity border-0 outline-none bg-transparent p-0 shrink-0 group"
               :class="isDark ? 'text-white' : 'text-[#111111]'"
-              :title="authStore.isAuthenticated ? 'User Profile' : 'Sign In'"
+              :title="authStore.isAuthenticated ? pick('Profile & Settings', 'Profil & Pengaturan') : pick('Sign In', 'Masuk')"
             >
               <div
                 v-if="authStore.isAuthenticated"
@@ -115,8 +105,8 @@
               Campaign Hub
             </span>
             <h1 class="font-sans text-[28px] md:text-[34px] tracking-[-0.028em] leading-[1.18]">
-              <span class="font-normal" :class="isDark ? 'text-white/55' : 'text-black/50'">Which campaign are you </span>
-              <span class="font-medium" :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'">managing today?</span>
+              <span class="font-normal" :class="isDark ? 'text-white/55' : 'text-black/50'">{{ pick('Which campaign are you ', 'Campaign mana yang mau kamu ') }}</span>
+              <span class="font-medium" :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'">{{ pick('managing today?', 'kelola hari ini?') }}</span>
             </h1>
           </div>
 
@@ -127,7 +117,7 @@
               @click="openLaunchpadModal"
               class="editor-glass-btn w-full h-[46px] px-4 rounded-full flex items-center justify-between text-left apple-press cursor-pointer group"
               :class="isDark ? 'is-dark' : ''"
-              title="Click to search and select campaign (⌘K)"
+              :title="pick('Search and open a campaign (⌘K)', 'Cari dan buka campaign (⌘K)')"
             >
               <div class="flex items-center gap-3 min-w-0">
                 <Search
@@ -138,7 +128,7 @@
                   class="text-[13.5px] font-normal truncate"
                   :class="isDark ? 'text-white/55 group-hover:text-white/85' : 'text-neutral-500 group-hover:text-black'"
                 >
-                  Select or search campaign…
+                  {{ pick('Find a campaign…', 'Cari campaign…') }}
                 </span>
               </div>
               <div class="flex items-center gap-2 shrink-0">
@@ -160,10 +150,10 @@
           <div v-if="projects.length > 0" class="w-full max-w-[640px] flex flex-col gap-2.5 pt-2">
             <div class="flex items-center justify-between px-1">
               <span class="text-[11px] font-medium uppercase tracking-[0.08em]" :class="isDark ? 'text-white/40' : 'text-neutral-500'">
-                Recent Campaigns
+                {{ pick('Recent Campaigns', 'Campaign Terbaru') }}
               </span>
               <span class="text-[11px] tabular-nums" :class="isDark ? 'text-white/35' : 'text-neutral-400'">
-                {{ projects.length }} total
+                {{ pick('{n} total', '{n} total', { n: projects.length }) }}
               </span>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
@@ -216,7 +206,7 @@
             @click="router.push('/')"
             class="size-[28px] -ml-1 rounded-full flex items-center justify-center transition-colors cursor-pointer shrink-0 apple-press"
             :class="isDark ? 'text-[#a3a3a3] hover:text-white hover:bg-white/[0.09]' : 'text-[#525252] hover:text-[#111111] hover:bg-black/[0.06]'"
-            title="Back to Dashboard"
+            :title="pick('Back to Home', 'Kembali ke Beranda')"
           >
             <ChevronLeft class="w-4 h-4 stroke-[1.75]" />
           </button>
@@ -242,7 +232,7 @@
             @click="refresh(true)"
             class="editor-glass-btn inline-flex items-center gap-1.5 h-[26px] px-2.5 rounded-full text-[11.5px] font-medium cursor-pointer apple-press shrink-0 group"
             :class="[isDark ? 'is-dark' : '', mergedStatusTintClass]"
-            :title="lastSyncedAt ? `Click to refresh · Last synced ${lastSyncedLabel}` : 'Click to refresh'"
+            :title="lastSyncedAt ? pick('Click to refresh · Updated {time}', 'Klik untuk segarkan · Diperbarui {time}', { time: lastSyncedLabel }) : pick('Click to refresh', 'Klik untuk segarkan')"
           >
             <span
               class="size-[5.5px] rounded-full shrink-0"
@@ -260,58 +250,37 @@
             class="editor-glass-btn inline-flex items-center h-[24px] px-2.5 rounded-full text-[10.5px] font-medium select-none shrink-0 cursor-default"
             :class="isDark ? 'is-dark' : ''"
           >
-            View Only
+            {{ pick('View Only', 'Hanya Lihat') }}
           </span>
         </div>
 
-        <!-- Right: Theme Toggle · Primary Publish / Live CTA · Profile Avatar (Exact EditorHeader Rhythm) -->
+        <!-- Right: Live Copy Link (when Live) · Share Capsule · Notifications Bell · Profile Avatar -->
         <div class="flex items-center gap-[10px] sm:gap-[14px] shrink-0">
-          <!-- Quick Theme Toggle -->
+          <!-- Copy Link Glass Pill (Shown ONLY when campaign is Live; stays ultra-minimal in Draft) -->
           <button
+            v-if="isCampaignLive && publicCampaignUrl"
             type="button"
-            @click="themeStore.toggleTheme()"
-            class="editor-glass-btn size-[30px] rounded-full flex items-center justify-center cursor-pointer apple-press"
+            @click="copyPublicCampaignUrl"
+            class="editor-glass-btn inline-flex items-center justify-center gap-1.5 h-[30px] px-[12px] sm:px-[14px] rounded-full text-[12px] font-medium cursor-pointer apple-press"
             :class="isDark ? 'is-dark' : ''"
-            :title="isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'"
+            :title="pick('Copy public link: {url}', 'Salin tautan publik: {url}', { url: publicCampaignUrl })"
           >
-            <Sun v-if="isDark" class="w-3.5 h-3.5" />
-            <Moon v-else class="w-3.5 h-3.5" />
+            <Check v-if="copiedPublicLink" class="w-3.5 h-3.5 text-[#0D72CB] stroke-[2]" />
+            <Copy v-else class="w-3 h-3 opacity-65" />
+            <span class="whitespace-nowrap">{{ copiedPublicLink ? pick('Link Copied', 'Tautan Disalin') : pick('Copy Link', 'Salin Tautan') }}</span>
           </button>
 
-          <!-- Primary Right-Side CTA: Publish (Draft) / In Review / Copy Live Link -->
-          <template v-if="!isHubViewer">
-            <button
-              v-if="isCampaignLive && publicCampaignUrl"
-              type="button"
-              @click="copyPublicCampaignUrl"
-              class="editor-glass-btn inline-flex items-center justify-center gap-1.5 h-[31px] px-[13px] sm:px-[16px] rounded-full text-[12px] font-medium cursor-pointer apple-press"
-              :class="isDark ? 'is-dark' : ''"
-              :title="`Copy live link: ${publicCampaignUrl}`"
-            >
-              <Check class="w-3.5 h-3.5 text-moss-500 stroke-[2]" />
-              <span class="whitespace-nowrap">{{ copiedPublicLink ? 'Link Copied' : 'Live' }}</span>
-              <Copy v-if="!copiedPublicLink" class="w-3 h-3 opacity-55 ml-0.5" />
-            </button>
+          <!-- 707 AI APP Liquid Glass Share & Collaborators Capsule (Exact EditorHeader Parity) -->
+          <HeaderShareCapsule
+            v-if="selectedProject"
+            :dark="isDark"
+            @open-share="openShareModal"
+          />
 
-            <span
-              v-else-if="isCampaignPending && !authStore.isSuperAdmin"
-              class="editor-glass-btn inline-flex items-center justify-center gap-1.5 h-[31px] px-[13px] sm:px-[16px] rounded-full text-[12px] font-medium opacity-60 cursor-default select-none"
-              :class="isDark ? 'is-dark' : ''"
-              title="Submitted for review — waiting for approval"
-            >
-              In Review
-            </span>
-
-            <router-link
-              v-else
-              :to="publishHref"
-              class="editor-primary-btn inline-flex items-center justify-center gap-1.5 h-[31px] px-[14px] sm:px-[16px] rounded-full text-[12px] font-medium apple-press"
-              :class="isDark ? 'is-dark' : ''"
-              title="Review pre-flight checks and publish this campaign"
-            >
-              <span class="whitespace-nowrap">{{ authStore.isSuperAdmin ? 'Approve & Publish' : 'Publish' }}</span>
-            </router-link>
-          </template>
+          <!-- Notifications Bell (Exact EditorHeader & LandingPageView Parity) -->
+          <div v-if="authStore.isAuthenticated" class="hidden sm:flex items-center">
+            <NotificationsMenu :dark="isDark" />
+          </div>
 
           <!-- Profile Avatar (Exact 22px Monogram matching EditorHeader & LandingPageView) -->
           <div class="relative flex items-center">
@@ -392,262 +361,262 @@
             >
               <AlertTriangle class="w-4 h-4 shrink-0" />
               <span class="flex-1">{{ loadError }}</span>
-              <button
-                type="button"
-                @click="refresh(true)"
-                class="editor-glass-btn h-[28px] px-3 rounded-full font-medium cursor-pointer"
-                :class="isDark ? 'is-dark' : ''"
+                <button
+                  type="button"
+                  @click="refresh(true)"
+                  class="editor-glass-btn h-[28px] px-3 rounded-full font-medium cursor-pointer"
+                  :class="isDark ? 'is-dark' : ''"
+                >
+                  {{ pick('Try Again', 'Coba Lagi') }}
+                </button>
+              </div>
+
+              <!-- ============================================================ -->
+              <!-- OVERVIEW: APPLE LIQUID GLASS BENTO COMMAND DECK              -->
+              <!-- ============================================================ -->
+              <div
+                v-if="activeTab === 'overview'"
+                class="grid grid-cols-1 md:grid-cols-12 gap-4 w-full animate-apple-pop"
               >
-                Retry
-              </button>
-            </div>
-
-            <!-- ============================================================ -->
-            <!-- OVERVIEW: APPLE LIQUID GLASS BENTO COMMAND DECK              -->
-            <!-- ============================================================ -->
-            <div
-              v-if="activeTab === 'overview'"
-              class="grid grid-cols-1 md:grid-cols-12 gap-4 w-full animate-apple-pop"
-            >
-                <!-- Bento 1: Hero Attendance & Check-In Ring (7 cols) -->
-                <div
-                  class="studio-glass-card md:col-span-7 p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6"
-                  :class="isDark ? 'is-dark' : ''"
-                >
-                  <div class="flex flex-col gap-3 min-w-0">
-                    <span class="text-[11px] font-medium uppercase tracking-[0.08em]" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">
-                      Live Attendance
-                    </span>
-                    <div class="flex items-baseline gap-2.5">
-                      <span class="text-[44px] font-medium tabular-nums leading-none tracking-[-0.03em]" :class="isDark ? 'text-white' : 'text-[#111111]'">
-                        {{ checkedInCount }}
-                      </span>
-                      <span class="text-[15px] tabular-nums" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">
-                        / {{ rows.length }} guests checked in
-                      </span>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-2 pt-1">
-                      <button
-                        type="button"
-                        @click="jumpToGuestFilter('all')"
-                        class="editor-glass-btn h-[30px] px-3.5 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer apple-press"
-                        :class="isDark ? 'is-dark' : ''"
-                      >
-                        <span>Open Guest List</span>
-                        <ArrowUpRight class="w-3.5 h-3.5 opacity-60" />
-                      </button>
-                      <span
-                        class="inline-flex items-center h-[28px] px-3 rounded-full text-[11.5px] font-medium tabular-nums"
-                        :class="isDark ? 'bg-white/[0.06] text-white/65' : 'bg-black/[0.04] text-[#525252]'"
-                      >
-                        {{ pendingArrivalCount }} pending arrival
-                      </span>
-                      <span
-                        v-if="todayRegisteredCount > 0"
-                        class="inline-flex items-center h-[28px] px-3 rounded-full text-[11.5px] font-medium tabular-nums"
-                        :class="isDark ? 'bg-[#0D72CB]/20 text-[#76B8F1]' : 'bg-[#0D72CB]/10 text-[#0D72CB]'"
-                      >
-                        +{{ todayRegisteredCount }} today
-                      </span>
-                    </div>
-                  </div>
-
-                  <!-- Clean 707 Blue Check-In Progress Ring -->
-                  <div class="relative size-[108px] shrink-0 flex items-center justify-center self-center sm:self-auto">
-                    <svg class="size-full -rotate-90" viewBox="0 0 100 100">
-                      <circle
-                        cx="50"
-                        cy="50"
-                        r="42"
-                        fill="none"
-                        :stroke="isDark ? 'rgba(255,255,255,0.10)' : 'rgba(17,17,17,0.08)'"
-                        stroke-width="6"
-                      />
-                      <circle
-                        cx="50"
-                        cy="50"
-                        r="42"
-                        fill="none"
-                        stroke="#0D72CB"
-                        stroke-width="6"
-                        stroke-linecap="round"
-                        :stroke-dasharray="263.89"
-                        :stroke-dashoffset="263.89 - (263.89 * checkedInPct) / 100"
-                        class="transition-all duration-700"
-                      />
-                    </svg>
-                    <div class="absolute inset-0 flex flex-col items-center justify-center">
-                      <span class="text-[20px] font-medium tabular-nums leading-none" :class="isDark ? 'text-white' : 'text-[#111111]'">{{ checkedInPct }}%</span>
-                      <span class="text-[10px] mt-0.5" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">arrived</span>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Bento 2: Door Check-In & Gate Security (5 cols) -->
-                <div
-                  class="studio-glass-card md:col-span-5 p-6 flex flex-col justify-between gap-5"
-                  :class="isDark ? 'is-dark' : ''"
-                >
-                  <div class="flex items-start justify-between gap-2">
-                    <div>
+                  <!-- Bento 1: Hero Attendance & Check-In Ring (7 cols) -->
+                  <div
+                    class="studio-glass-card md:col-span-7 p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6"
+                    :class="isDark ? 'is-dark' : ''"
+                  >
+                    <div class="flex flex-col gap-3 min-w-0">
                       <span class="text-[11px] font-medium uppercase tracking-[0.08em]" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">
-                        Door Entrance
+                        {{ pick('Attendance', 'Kehadiran') }}
                       </span>
-                      <h3 class="text-[17px] font-medium tracking-[-0.015em] mt-1" :class="isDark ? 'text-white' : 'text-[#111111]'">
-                        Scanner &amp; Gate Devices
-                      </h3>
-                      <p class="text-[12px] mt-1" :class="isDark ? 'text-white/50' : 'text-[#6e6e73]'">
-                        Verify guest QR E-Passes on door tablets or assign gate PIC accounts.
-                      </p>
+                      <div class="flex items-baseline gap-2.5">
+                        <span class="text-[44px] font-medium tabular-nums leading-none tracking-[-0.03em]" :class="isDark ? 'text-white' : 'text-[#111111]'">
+                          {{ checkedInCount }}
+                        </span>
+                        <span class="text-[15px] tabular-nums" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">
+                          {{ pick('/ {n} guests checked in', '/ {n} tamu sudah check-in', { n: rows.length }) }}
+                        </span>
+                      </div>
+                      <div class="flex flex-wrap items-center gap-2 pt-1">
+                        <button
+                          type="button"
+                          @click="jumpToGuestFilter('all')"
+                          class="editor-glass-btn h-[30px] px-3.5 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer apple-press"
+                          :class="isDark ? 'is-dark' : ''"
+                        >
+                          <span>{{ pick('See Guest List', 'Lihat Daftar Tamu') }}</span>
+                          <ArrowUpRight class="w-3.5 h-3.5 opacity-60" />
+                        </button>
+                        <span
+                          class="inline-flex items-center h-[28px] px-3 rounded-full text-[11.5px] font-medium tabular-nums"
+                          :class="isDark ? 'bg-white/[0.06] text-white/65' : 'bg-black/[0.04] text-[#525252]'"
+                        >
+                          {{ pick('{n} yet to arrive', '{n} belum datang', { n: pendingArrivalCount }) }}
+                        </span>
+                        <span
+                          v-if="todayRegisteredCount > 0"
+                          class="inline-flex items-center h-[28px] px-3 rounded-full text-[11.5px] font-medium tabular-nums"
+                          :class="isDark ? 'bg-[#0D72CB]/20 text-[#76B8F1]' : 'bg-[#0D72CB]/10 text-[#0D72CB]'"
+                        >
+                          {{ pick('+{n} today', '+{n} hari ini', { n: todayRegisteredCount }) }}
+                        </span>
+                      </div>
                     </div>
-                    <span class="size-2 rounded-full bg-[#0D72CB] mt-1 shrink-0" />
-                  </div>
 
-                  <div class="flex flex-wrap items-center gap-2.5">
-                    <a
-                      :href="scannerHref"
-                      target="_blank"
-                      rel="noopener"
-                      class="editor-glass-btn flex-1 h-[36px] px-4 rounded-full text-[12.5px] font-medium inline-flex items-center justify-center gap-2 apple-press cursor-pointer"
-                      :class="isDark ? 'is-dark' : ''"
-                    >
-                      <ScanLine class="w-4 h-4 text-[#0D72CB]" />
-                      <span>Launch Scanner</span>
-                      <ArrowUpRight class="w-3.5 h-3.5 opacity-45" />
-                    </a>
-                    <button
-                      v-if="!isHubViewer"
-                      type="button"
-                      @click="gateOpen = true"
-                      class="editor-glass-btn h-[36px] px-4 rounded-full text-[12.5px] font-medium inline-flex items-center justify-center gap-2 cursor-pointer apple-press"
-                      :class="isDark ? 'is-dark' : ''"
-                    >
-                      <ShieldCheck class="w-4 h-4 opacity-75" />
-                      <span>Gates</span>
-                    </button>
-                  </div>
-                </div>
-
-                <!-- Bento 3: Campaign Distribution & Quick Actions (5 cols) -->
-                <div
-                  class="studio-glass-card md:col-span-5 p-6 flex flex-col justify-between gap-4"
-                  :class="isDark ? 'is-dark' : ''"
-                >
-                  <div>
-                    <span class="text-[11px] font-medium uppercase tracking-[0.08em]" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">
-                      Campaign Status
-                    </span>
-                    <div class="flex items-center gap-2 mt-1.5">
-                      <span class="size-2 rounded-full" :class="mergedStatusDotClass" />
-                      <h3 class="text-[16px] font-medium" :class="isDark ? 'text-white' : 'text-[#111111]'">
-                        {{ statusLabelOf(selectedProject.status) }}
-                      </h3>
+                    <!-- Clean 707 Blue Check-In Progress Ring -->
+                    <div class="relative size-[108px] shrink-0 flex items-center justify-center self-center sm:self-auto">
+                      <svg class="size-full -rotate-90" viewBox="0 0 100 100">
+                        <circle
+                          cx="50"
+                          cy="50"
+                          r="42"
+                          fill="none"
+                          :stroke="isDark ? 'rgba(255,255,255,0.10)' : 'rgba(17,17,17,0.08)'"
+                          stroke-width="6"
+                        />
+                        <circle
+                          cx="50"
+                          cy="50"
+                          r="42"
+                          fill="none"
+                          stroke="#0D72CB"
+                          stroke-width="6"
+                          stroke-linecap="round"
+                          :stroke-dasharray="263.89"
+                          :stroke-dashoffset="263.89 - (263.89 * checkedInPct) / 100"
+                          class="transition-all duration-700"
+                        />
+                      </svg>
+                      <div class="absolute inset-0 flex flex-col items-center justify-center">
+                        <span class="text-[20px] font-medium tabular-nums leading-none" :class="isDark ? 'text-white' : 'text-[#111111]'">{{ checkedInPct }}%</span>
+                        <span class="text-[10px] mt-0.5" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">{{ pick('arrived', 'hadir') }}</span>
+                      </div>
                     </div>
-                    <p class="text-[12px] mt-1 leading-relaxed" :class="isDark ? 'text-white/50' : 'text-[#6e6e73]'">
-                      {{ isCampaignLive
-                        ? 'Public registration is live and syncing directly to this Hub.'
-                        : 'Still in draft — run Pre-Flight Review in Studio when ready to open public sign-ups.' }}
-                    </p>
                   </div>
 
-                  <div class="flex flex-wrap items-center gap-2">
-                    <button
-                      v-if="isCampaignLive && publicCampaignUrl"
-                      type="button"
-                      @click="copyPublicCampaignUrl"
-                      class="editor-glass-btn h-[34px] px-4 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer apple-press"
-                      :class="isDark ? 'is-dark' : ''"
-                    >
-                      <Copy class="w-3.5 h-3.5 text-[#0D72CB]" />
-                      <span>{{ copiedPublicLink ? 'Link Copied' : 'Copy Public Link' }}</span>
-                    </button>
-                    <router-link
-                      v-else-if="!isHubViewer"
-                      :to="publishHref"
-                      class="editor-glass-btn h-[34px] px-4 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 apple-press"
-                      :class="isDark ? 'is-dark' : ''"
-                    >
-                      <span>Review &amp; Publish</span>
-                      <ArrowUpRight class="w-3.5 h-3.5 opacity-55" />
-                    </router-link>
-                    <button
-                      type="button"
-                      @click="setTab('queue')"
-                      class="editor-glass-btn h-[34px] px-3.5 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer apple-press"
-                      :class="isDark ? 'is-dark' : ''"
-                    >
-                      <SlidersHorizontal class="w-3.5 h-3.5 opacity-70" />
-                      <span>{{ hasLiveQueue ? 'Queue' : 'Rules' }}</span>
-                    </button>
-                    <button
-                      type="button"
-                      @click="setTab('raffle')"
-                      class="editor-glass-btn h-[34px] px-3.5 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer apple-press"
-                      :class="isDark ? 'is-dark' : ''"
-                    >
-                      <Sparkles class="w-3.5 h-3.5 opacity-70" />
-                      <span>Raffle</span>
-                    </button>
-                  </div>
-                </div>
-
-                <!-- Bento 4: Recent Registrations Feed (7 cols) -->
-                <div
-                  class="studio-glass-card md:col-span-7 p-6 flex flex-col justify-between gap-4"
-                  :class="isDark ? 'is-dark' : ''"
-                >
-                  <div class="flex items-center justify-between">
-                    <span class="text-[11px] font-medium uppercase tracking-[0.08em]" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">
-                      Recent Registrations
-                    </span>
-                    <button
-                      type="button"
-                      @click="setTab('guests')"
-                      class="text-[11.5px] font-medium cursor-pointer transition-colors"
-                      :class="isDark ? 'text-[#4FA3EB] hover:text-white' : 'text-[#0D72CB] hover:text-black'"
-                    >
-                      View all →
-                    </button>
-                  </div>
-
-                  <div v-if="rows.length > 0" class="flex flex-col divide-y-[0.5px]" :class="isDark ? 'divide-white/[0.07]' : 'divide-black/[0.06]'">
-                    <div
-                      v-for="r in rows.slice(0, 4)"
-                      :key="r.id"
-                      class="py-2.5 flex items-center justify-between gap-3"
-                    >
-                      <div class="min-w-0">
-                        <p class="text-[13px] font-medium truncate" :class="isDark ? 'text-white' : 'text-[#111111]'">
-                          {{ guestName(r) }}
-                        </p>
-                        <p class="text-[11px] truncate" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">
-                          {{ guestEmail(r) || accessId(r) || 'Registered' }}
+                  <!-- Bento 2: Door Check-In & Gate Security (5 cols) -->
+                  <div
+                    class="studio-glass-card md:col-span-5 p-6 flex flex-col justify-between gap-5"
+                    :class="isDark ? 'is-dark' : ''"
+                  >
+                    <div class="flex items-start justify-between gap-2">
+                      <div>
+                        <span class="text-[11px] font-medium uppercase tracking-[0.08em]" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">
+                          {{ pick('At the Door', 'Di Pintu Masuk') }}
+                        </span>
+                        <h3 class="text-[17px] font-medium tracking-[-0.015em] mt-1" :class="isDark ? 'text-white' : 'text-[#111111]'">
+                          {{ pick('Door Scanner & Staff', 'Scanner & Tim Pintu') }}
+                        </h3>
+                        <p class="text-[12px] mt-1" :class="isDark ? 'text-white/50' : 'text-[#6e6e73]'">
+                          {{ pick('Scan guest QR passes on any phone or tablet, or set up door staff logins.', 'Scan tiket QR tamu pakai HP/tablet apa saja, atau atur akses tim pintu.') }}
                         </p>
                       </div>
-                      <span
-                        class="text-[10.5px] font-medium px-2.5 py-0.5 rounded-full shrink-0"
-                        :class="r.checked_in_at
-                          ? (isDark ? 'bg-[#0D72CB]/20 text-[#76B8F1]' : 'bg-[#0D72CB]/10 text-[#0D72CB]')
-                          : (isDark ? 'bg-white/[0.07] text-white/60' : 'bg-black/[0.05] text-[#525252]')"
+                      <span class="size-2 rounded-full bg-[#0D72CB] mt-1 shrink-0" />
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2.5">
+                      <a
+                        :href="scannerHref"
+                        target="_blank"
+                        rel="noopener"
+                        class="editor-glass-btn flex-1 h-[36px] px-4 rounded-full text-[12.5px] font-medium inline-flex items-center justify-center gap-2 apple-press cursor-pointer"
+                        :class="isDark ? 'is-dark' : ''"
                       >
-                        {{ r.checked_in_at ? 'Checked In' : 'Pending' }}
-                      </span>
+                        <ScanLine class="w-4 h-4 text-[#0D72CB]" />
+                        <span>{{ pick('Open Scanner', 'Buka Scanner') }}</span>
+                        <ArrowUpRight class="w-3.5 h-3.5 opacity-45" />
+                      </a>
+                      <button
+                        v-if="!isHubViewer"
+                        type="button"
+                        @click="gateOpen = true"
+                        class="editor-glass-btn h-[36px] px-4 rounded-full text-[12.5px] font-medium inline-flex items-center justify-center gap-2 cursor-pointer apple-press"
+                        :class="isDark ? 'is-dark' : ''"
+                      >
+                        <ShieldCheck class="w-4 h-4 opacity-75" />
+                        <span>{{ pick('Door Staff', 'Tim Pintu') }}</span>
+                      </button>
                     </div>
                   </div>
-                  <div v-else class="py-8 text-center flex flex-col items-center gap-2">
-                    <p class="text-[13px] font-medium" :class="isDark ? 'text-white/80' : 'text-[#111111]'">No guests yet</p>
-                    <p class="text-[12px] max-w-[300px]" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">
-                      Once guests register or you add a walk-in VIP, live entries appear here instantly.
-                    </p>
+
+                  <!-- Bento 3: Campaign Distribution & Quick Actions (5 cols) -->
+                  <div
+                    class="studio-glass-card md:col-span-5 p-6 flex flex-col justify-between gap-4"
+                    :class="isDark ? 'is-dark' : ''"
+                  >
+                    <div>
+                      <span class="text-[11px] font-medium uppercase tracking-[0.08em]" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">
+                        {{ pick('Status', 'Status') }}
+                      </span>
+                      <div class="flex items-center gap-2 mt-1.5">
+                        <span class="size-2 rounded-full" :class="mergedStatusDotClass" />
+                        <h3 class="text-[16px] font-medium" :class="isDark ? 'text-white' : 'text-[#111111]'">
+                          {{ statusLabelOf(selectedProject.status) }}
+                        </h3>
+                      </div>
+                      <p class="text-[12px] mt-1 leading-relaxed" :class="isDark ? 'text-white/50' : 'text-[#6e6e73]'">
+                        {{ isCampaignLive
+                          ? pick('Sign-ups are open and every new guest appears here right away.', 'Pendaftaran sudah dibuka dan setiap tamu baru langsung masuk ke sini.')
+                          : pick('Still a draft. Review and publish in Studio whenever you are ready to open sign-ups.', 'Masih draft. Cek dan terbitkan di Studio kalau sudah siap buka pendaftaran.') }}
+                      </p>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                      <button
+                        v-if="isCampaignLive && publicCampaignUrl"
+                        type="button"
+                        @click="copyPublicCampaignUrl"
+                        class="editor-glass-btn h-[34px] px-4 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer apple-press"
+                        :class="isDark ? 'is-dark' : ''"
+                      >
+                        <Copy class="w-3.5 h-3.5 text-[#0D72CB]" />
+                        <span>{{ copiedPublicLink ? pick('Link Copied', 'Tautan Disalin') : pick('Copy Sign-Up Link', 'Salin Link Daftar') }}</span>
+                      </button>
+                      <router-link
+                        v-else-if="!isHubViewer"
+                        :to="publishHref"
+                        class="editor-glass-btn h-[34px] px-4 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 apple-press"
+                        :class="isDark ? 'is-dark' : ''"
+                      >
+                        <span>{{ pick('Review & Publish', 'Cek & Terbitkan') }}</span>
+                        <ArrowUpRight class="w-3.5 h-3.5 opacity-55" />
+                      </router-link>
+                      <button
+                        type="button"
+                        @click="setTab('queue')"
+                        class="editor-glass-btn h-[34px] px-3.5 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer apple-press"
+                        :class="isDark ? 'is-dark' : ''"
+                      >
+                        <SlidersHorizontal class="w-3.5 h-3.5 opacity-70" />
+                        <span>{{ hasLiveQueue ? pick('Queue', 'Antrean') : pick('Rules', 'Aturan') }}</span>
+                      </button>
+                      <button
+                        type="button"
+                        @click="setTab('raffle')"
+                        class="editor-glass-btn h-[34px] px-3.5 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer apple-press"
+                        :class="isDark ? 'is-dark' : ''"
+                      >
+                        <Sparkles class="w-3.5 h-3.5 opacity-70" />
+                        <span>{{ pick('Raffle', 'Undian') }}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Bento 4: Recent Registrations Feed (7 cols) -->
+                  <div
+                    class="studio-glass-card md:col-span-7 p-6 flex flex-col justify-between gap-4"
+                    :class="isDark ? 'is-dark' : ''"
+                  >
+                    <div class="flex items-center justify-between">
+                      <span class="text-[11px] font-medium uppercase tracking-[0.08em]" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">
+                        {{ pick('Latest Sign-Ups', 'Pendaftar Terbaru') }}
+                      </span>
+                      <button
+                        type="button"
+                        @click="setTab('guests')"
+                        class="text-[11.5px] font-medium cursor-pointer transition-colors"
+                        :class="isDark ? 'text-[#4FA3EB] hover:text-white' : 'text-[#0D72CB] hover:text-black'"
+                      >
+                        {{ pick('View all →', 'Lihat semua →') }}
+                      </button>
+                    </div>
+
+                    <div v-if="rows.length > 0" class="flex flex-col divide-y-[0.5px]" :class="isDark ? 'divide-white/[0.07]' : 'divide-black/[0.06]'">
+                      <div
+                        v-for="r in rows.slice(0, 4)"
+                        :key="r.id"
+                        class="py-2.5 flex items-center justify-between gap-3"
+                      >
+                        <div class="min-w-0">
+                          <p class="text-[13px] font-medium truncate" :class="isDark ? 'text-white' : 'text-[#111111]'">
+                            {{ guestName(r) }}
+                          </p>
+                          <p class="text-[11px] truncate" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">
+                            {{ guestEmail(r) || accessId(r) || pick('Registered', 'Terdaftar') }}
+                          </p>
+                        </div>
+                        <span
+                          class="text-[10.5px] font-medium px-2.5 py-0.5 rounded-full shrink-0"
+                          :class="r.checked_in_at
+                            ? (isDark ? 'bg-[#0D72CB]/20 text-[#76B8F1]' : 'bg-[#0D72CB]/10 text-[#0D72CB]')
+                            : (isDark ? 'bg-white/[0.07] text-white/60' : 'bg-black/[0.05] text-[#525252]')"
+                        >
+                          {{ r.checked_in_at ? pick('Checked In', 'Sudah Hadir') : pick('Not Yet Here', 'Belum Hadir') }}
+                        </span>
+                      </div>
+                    </div>
+                    <div v-else class="py-8 text-center flex flex-col items-center gap-2">
+                      <p class="text-[13px] font-medium" :class="isDark ? 'text-white/80' : 'text-[#111111]'">{{ pick('No guests yet', 'Belum ada tamu') }}</p>
+                      <p class="text-[12px] max-w-[300px]" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">
+                        {{ pick('As soon as guests sign up or you add a walk-in, they will show up here.', 'Begitu tamu mendaftar atau kamu tambah tamu langsung, namanya akan muncul di sini.') }}
+                      </p>
+                    </div>
                   </div>
                 </div>
-              </div>
 
               <!-- Guest Database Workspace -->
               <GuestDatabaseTable
                 v-else-if="activeTab === 'guests'"
                 :rows="rows"
-                :pages="selectedProject.pages"
+                :pages="activeProjectPages"
                 :campaign-title="campaignTitle"
                 :show-campaign-column="false"
                 :export-name="exportBaseName"
@@ -656,19 +625,24 @@
                 :dark="isDark"
                 :read-only="isHubViewer"
                 :external-view="guestViewFilter"
+                :approval-dispatch-mode="approvalDispatchMode"
                 @view-change="guestViewFilter = $event"
                 @updated="mergeRows"
                 @removed="removeRows"
                 @toast="toast"
               />
 
-              <!-- Queue & Capacity / Rules & Alerts Workspace -->
+              <!-- Queue & Capacity / Modular Rules & Notifications Engine -->
               <QueueSettingsPanel
                 v-else-if="activeTab === 'queue'"
                 :page-id="selectedProjectId"
                 :rows="rows"
                 :has-live-queue="hasLiveQueue"
+                :campaign-goal="effectiveCampaignGoal"
+                :pages="activeProjectPages"
                 :dark="isDark"
+                @rules-updated="onRulesUpdated"
+                @open-invited-list="jumpToGuestFilter('invited')"
                 @toast="toast"
               />
 
@@ -679,6 +653,7 @@
                 :export-name="exportBaseName"
                 :campaign-title="selectedProject.title"
                 :dark="isDark"
+                :approval-dispatch-mode="approvalDispatchMode"
                 @updated="mergeRows"
                 @toast="toast"
               />
@@ -699,7 +674,7 @@
         >
           <div class="relative flex items-center justify-center apple-dock-item !w-[84px] !h-[36px]">
             <span class="dock-tooltip is-align-left" :class="isDark ? 'is-dark' : ''">
-              Design Editor · pages, pass &amp; email
+              {{ pick('Design Studio · pages, pass & emails', 'Design Studio · halaman, tiket & email') }}
             </span>
             <router-link
               :to="editorHref"
@@ -707,11 +682,11 @@
               aria-selected="false"
               class="group h-[36px] w-full rounded-full inline-flex items-center justify-center gap-[5px] text-[12px] font-medium tracking-[-0.01em] cursor-pointer apple-press transition-all duration-150 border-[0.5px] border-transparent"
               :class="isDark
-                ? 'text-white/75 hover:text-white hover:bg-[#2d2d2d] active:bg-[#383838] hover:border-white/14 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_6px_16px_rgba(0,0,0,0.48)]'
+                ? 'text-white/75 hover:text-white hover:bg-[#2d2d2d] active:bg-[#383838] hover:border-white/[0.14] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_6px_16px_rgba(0,0,0,0.48)]'
                 : 'text-[#525252] hover:text-[#111111] hover:bg-[#ebebee] active:bg-[#e1e1e5] hover:border-black/10 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_4px_14px_rgba(0,0,0,0.10)]'"
             >
               <PenTool class="w-[13px] h-[13px] stroke-[1.8] transition-transform duration-200 group-hover:scale-105" />
-              <span>Design</span>
+              <span>{{ pick('Design', 'Desain') }}</span>
             </router-link>
           </div>
 
@@ -780,7 +755,7 @@
         <!-- Quick Door Scanner & Gate Accounts Triggers -->
         <div class="relative flex items-center justify-center apple-dock-item !w-auto !h-[38px]">
           <span class="dock-tooltip" :class="isDark ? 'is-dark' : ''">
-            Launch Door QR Scanner ↗
+            {{ pick('Open Door Scanner ↗', 'Buka Door Scanner ↗') }}
           </span>
           <a
             :href="scannerHref"
@@ -788,7 +763,7 @@
             rel="noopener"
             class="group h-[36px] px-[12px] rounded-full inline-flex items-center gap-[6px] text-[12px] font-medium cursor-pointer apple-press transition-all border-[0.5px] border-transparent"
             :class="isDark
-              ? 'text-white/85 hover:text-white hover:bg-[#2d2d2d] hover:border-white/14'
+              ? 'text-white/85 hover:text-white hover:bg-[#2d2d2d] hover:border-white/[0.14]'
               : 'text-[#111111] hover:bg-white/85 hover:border-black/10 hover:shadow-[inset_0_1px_0_#ffffff,0_4px_12px_rgba(0,0,0,0.08)]'"
           >
             <ScanLine class="w-[14px] h-[14px] text-[#0D72CB] stroke-[1.9]" />
@@ -798,16 +773,16 @@
 
         <div v-if="!isHubViewer" class="relative flex items-center justify-center apple-dock-item !w-auto !h-[38px]">
           <span class="dock-tooltip is-align-right" :class="isDark ? 'is-dark' : ''">
-            Manage Gate Devices &amp; PICs
+            {{ pick('Door Staff & Access', 'Tim Pintu & Akses') }}
           </span>
           <button
             type="button"
             @click="gateOpen = true"
             class="group size-[36px] rounded-full inline-flex items-center justify-center cursor-pointer apple-press transition-all border-[0.5px] border-transparent"
             :class="isDark
-              ? 'text-white/75 hover:text-white hover:bg-[#2d2d2d] hover:border-white/14'
+              ? 'text-white/75 hover:text-white hover:bg-[#2d2d2d] hover:border-white/[0.14]'
               : 'text-[#525252] hover:text-[#111111] hover:bg-white/85 hover:border-black/10 hover:shadow-[inset_0_1px_0_#ffffff,0_4px_12px_rgba(0,0,0,0.08)]'"
-            aria-label="Gate Management"
+            :aria-label="pick('Door Staff', 'Tim Pintu')"
           >
             <ShieldCheck class="w-[15px] h-[15px] stroke-[1.8]" />
           </button>
@@ -830,7 +805,7 @@
       <div
         v-if="toastMessage"
         class="fixed bottom-[24px] left-1/2 -translate-x-1/2 z-[90] backdrop-blur-2xl border-[0.5px] rounded-full px-4 py-2.5 shadow-[0_14px_40px_rgba(0,0,0,0.18)] flex items-center gap-2.5 select-none max-w-[92vw]"
-        :class="isDark ? 'bg-[#242428]/95 border-white/[0.14] text-white' : 'bg-white/95 border-black/[0.09] text-[#111111]'"
+        :class="isDark ? 'bg-[#212121]/95 border-white/[0.12] text-white' : 'bg-white/95 border-black/[0.09] text-[#111111]'"
         role="status"
       >
         <div class="size-2 rounded-full bg-[#0D72CB] shrink-0" />
@@ -860,7 +835,7 @@
                 ref="launchpadModalInputRef"
                 v-model="launchpadSearch"
                 type="text"
-                placeholder="Search campaign by title or slug…"
+                :placeholder="pick('Search campaigns…', 'Cari campaign…')"
                 class="flex-1 h-full text-[13.5px] bg-transparent outline-none font-normal"
                 :class="isDark ? 'text-white placeholder:text-neutral-500' : 'text-black placeholder:text-neutral-400'"
                 @keydown.esc="isLaunchpadModalOpen = false"
@@ -871,7 +846,7 @@
                 @click="isLaunchpadModalOpen = false"
                 class="editor-drawer-close apple-press"
                 :class="isDark ? 'is-dark' : ''"
-                title="Close (Esc)"
+                :title="pick('Close (Esc)', 'Tutup (Esc)')"
               >
                 <X class="w-3.5 h-3.5 stroke-[2]" />
               </button>
@@ -901,7 +876,7 @@
               </button>
 
               <div v-if="!filteredLaunchpadProjects.length" class="py-10 text-center text-[12.5px] opacity-50">
-                No campaigns match "{{ launchpadSearch }}"
+                {{ pick('No campaigns match "{q}"', 'Tidak ada campaign yang cocok dengan "{q}"', { q: launchpadSearch }) }}
               </div>
             </div>
           </div>
@@ -914,6 +889,12 @@
       :is-open="showWhatsNewModal"
       :dark="isDark"
       @close="showWhatsNewModal = false"
+    />
+
+    <!-- Share & Invite Collaborators Modal (Exact EditorHeader Parity) -->
+    <ShareCampaignModal
+      :is-open="showShareModal"
+      @close="showShareModal = false"
     />
 
     <!-- All Projects Modal -->
@@ -931,9 +912,12 @@ import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
   RefreshCw, ChevronLeft, ChevronsUpDown, Check, Copy, Search, AlertTriangle, ScanLine, ArrowUpRight,
-  ShieldCheck, PenTool, BarChart2, X, User, Sun, Moon, LayoutGrid, Users, SlidersHorizontal, Sparkles
+  ShieldCheck, PenTool, BarChart2, X, User, LayoutGrid, Users, SlidersHorizontal, Sparkles
 } from 'lucide-vue-next';
 import GateAccessPanel from '../components/hub/GateAccessPanel.vue';
+import NotificationsMenu from '../components/common/NotificationsMenu.vue';
+import HeaderShareCapsule from '../components/editor/HeaderShareCapsule.vue';
+import ShareCampaignModal from '../components/editor/Modals/ShareCampaignModal.vue';
 import WhatsNewModal from '../components/modals/WhatsNewModal.vue';
 import UserProfileModal from '../components/modals/UserProfileModal.vue';
 import AllProjectsModal from '../components/modals/AllProjectsModal.vue';
@@ -947,15 +931,22 @@ import { useThemeStore } from '../stores/themeStore.ts';
 import GuestDatabaseTable from '../components/hub/GuestDatabaseTable.vue';
 import RaffleDraw from '../components/hub/RaffleDraw.vue';
 import QueueSettingsPanel from '../components/hub/QueueSettingsPanel.vue';
-import { normalizeStatus, guestName, guestEmail, accessId } from '../components/hub/hubUtils.ts';
+import {
+  normalizeStatus, guestName, guestEmail, accessId,
+  fetchQueueSettings, type CampaignRulesConfig
+} from '../components/hub/hubUtils.ts';
+import { resolveEffectiveCampaignGoal } from '../utils/campaignGoals.ts';
 import { liveLinkFor, isProjectLive } from '../services/campaignLink.ts';
+import { useI18n } from '../i18n/index.ts';
+
+const { pick } = useI18n();
 
 type TabId = 'overview' | 'guests' | 'queue' | 'raffle';
 const TAB_IDS: TabId[] = ['overview', 'guests', 'queue', 'raffle'];
 
-const guestViewFilter = ref<'all' | 'checked_in' | 'pending' | 'waitlist'>('all');
+const guestViewFilter = ref<'all' | 'checked_in' | 'pending' | 'waitlist' | 'invited'>('all');
 
-function jumpToGuestFilter(view: 'all' | 'checked_in' | 'pending' | 'waitlist') {
+function jumpToGuestFilter(view: 'all' | 'checked_in' | 'pending' | 'waitlist' | 'invited') {
   activeTab.value = 'guests';
   guestViewFilter.value = view;
 }
@@ -970,6 +961,14 @@ const themeStore = useThemeStore();
 const showWhatsNewModal = ref(false);
 const showUserProfileModal = ref(false);
 const showAllProjectsModal = ref(false);
+const showShareModal = ref(false);
+
+function openShareModal() {
+  if (selectedProject.value && editorStore.currentProjectId !== selectedProject.value.id) {
+    editorStore.openProjectById(selectedProject.value.id);
+  }
+  showShareModal.value = true;
+}
 
 // Studio 2.0: Hub respects the user's chosen Light / Dark Studio theme (never hardcoded to superadmin!)
 const isDark = computed(() => themeStore.isDark);
@@ -986,10 +985,10 @@ const userInitials = computed(() => {
 });
 
 function statusLabelOf(status?: string): string {
-  if (status === 'published' || status === 'approved') return 'Live';
-  if (status === 'pending_review') return 'In Review';
-  if (status === 'archived') return 'Archived';
-  return 'Draft';
+  if (status === 'published' || status === 'approved') return pick('Live', 'Aktif');
+  if (status === 'pending_review') return pick('In Review', 'Ditinjau');
+  if (status === 'archived') return pick('Archived', 'Diarsipkan');
+  return pick('Draft', 'Draft');
 }
 
 function statusDotClass(status?: string): string {
@@ -1036,6 +1035,38 @@ const {
 } = useCampaignGuests();
 
 const isHubViewer = computed(() => editorStore.getEffectiveProjectRole(selectedProject.value) === 'viewer');
+
+const activeProjectPages = computed(() => {
+  if (selectedProject.value?.id && selectedProject.value.id === editorStore.currentProjectId && editorStore.pages?.length) {
+    return editorStore.pages;
+  }
+  return selectedProject.value?.pages || [];
+});
+
+const effectiveCampaignGoal = computed(() => {
+  if (!selectedProject.value) return 'ticketing';
+  const explicitGoal = selectedProject.value.page_settings?.campaignGoal
+    ?? activeProjectPages.value?.[0]?.page_settings?.campaignGoal;
+  return resolveEffectiveCampaignGoal(explicitGoal, activeProjectPages.value).effective;
+});
+
+const approvalDispatchMode = ref<'confirm' | 'auto'>('confirm');
+function onRulesUpdated(rules: CampaignRulesConfig) {
+  approvalDispatchMode.value = rules?.approval?.dispatchMode === 'auto' ? 'auto' : 'confirm';
+}
+
+watch(selectedProjectId, async (pid) => {
+  if (!pid) {
+    approvalDispatchMode.value = 'confirm';
+    return;
+  }
+  try {
+    const qs = await fetchQueueSettings(pid);
+    approvalDispatchMode.value = qs?.rules?.approval?.dispatchMode === 'auto' ? 'auto' : 'confirm';
+  } catch {
+    approvalDispatchMode.value = 'confirm';
+  }
+}, { immediate: true });
 const isCampaignLive = computed(() => isProjectLive(selectedProject.value));
 const isCampaignPending = computed(() => selectedProject.value?.status === 'pending_review');
 const isCampaignDraft = computed(() =>
@@ -1043,11 +1074,11 @@ const isCampaignDraft = computed(() =>
 );
 
 const mergedStatusLabel = computed(() => {
-  if (loadError.value) return 'Offline';
-  if (isLoading.value) return 'Syncing…';
-  if (isCampaignDraft.value) return 'Draft';
-  if (isCampaignPending.value) return 'In Review';
-  return `Live · Synced ${lastSyncedLabel.value}`;
+  if (loadError.value) return pick('Offline', 'Terputus');
+  if (isLoading.value) return pick('Updating…', 'Memperbarui…');
+  if (isCampaignDraft.value) return pick('Draft', 'Draft');
+  if (isCampaignPending.value) return pick('In Review', 'Ditinjau');
+  return pick('Live · {time}', 'Aktif · {time}', { time: lastSyncedLabel.value });
 });
 
 const mergedStatusDotClass = computed(() => {
@@ -1084,7 +1115,7 @@ function copyPublicCampaignUrl() {
     navigator.clipboard?.writeText(publicCampaignUrl.value).catch(() => {});
   } catch { /* ignore */ }
   copiedPublicLink.value = true;
-  toast('Public campaign link copied.');
+  toast(pick('Sign-up link copied.', 'Tautan pendaftaran disalin.'));
   if (copiedLinkTimer) clearTimeout(copiedLinkTimer);
   copiedLinkTimer = setTimeout(() => { copiedPublicLink.value = false; }, 1800);
 }
@@ -1193,18 +1224,18 @@ const hasLiveQueue = computed(() => {
 
 const hubTabs = computed(() => {
   const list: Array<{ id: TabId; label: string; shortLabel: string; badge?: number }> = [
-    { id: 'overview' as TabId, label: 'Overview', shortLabel: 'Overview', badge: undefined },
-    { id: 'guests' as TabId, label: 'Guest Database', shortLabel: 'Guests', badge: rows.value.length }
+    { id: 'overview' as TabId, label: pick('Overview', 'Ringkasan'), shortLabel: pick('Overview', 'Ringkasan'), badge: undefined },
+    { id: 'guests' as TabId, label: pick('Guest List', 'Daftar Tamu'), shortLabel: pick('Guests', 'Tamu'), badge: rows.value.length }
   ];
   if (selectedProject.value) {
     list.push({
       id: 'queue' as TabId,
-      label: hasLiveQueue.value ? 'Queue & Capacity' : 'Rules & Alerts',
-      shortLabel: hasLiveQueue.value ? 'Queue' : 'Rules',
+      label: hasLiveQueue.value ? pick('Queue & Rules', 'Antrean & Aturan') : pick('Rules & Notifications', 'Aturan & Notifikasi'),
+      shortLabel: hasLiveQueue.value ? pick('Queue', 'Antrean') : pick('Rules', 'Aturan'),
       badge: undefined
     });
   }
-  list.push({ id: 'raffle' as TabId, label: 'Raffle & Stage Draw', shortLabel: 'Raffle', badge: undefined });
+  list.push({ id: 'raffle' as TabId, label: pick('Raffle Draw', 'Undian'), shortLabel: pick('Raffle', 'Undian'), badge: undefined });
   return list;
 });
 
@@ -1215,16 +1246,16 @@ watch(selectedProject, (proj) => {
 });
 
 const lastSyncedLabel = computed(() => {
-  if (!lastSyncedAt.value) return 'now';
+  if (!lastSyncedAt.value) return pick('now', 'baru saja');
   const secs = Math.max(0, Math.round((nowTick.value - lastSyncedAt.value) / 1000));
-  if (secs < 5) return 'just now';
-  if (secs < 60) return `${secs}s ago`;
-  return `${Math.round(secs / 60)}m ago`;
+  if (secs < 5) return pick('just now', 'baru saja');
+  if (secs < 60) return pick('{n}s ago', '{n} dtk lalu', { n: secs });
+  return pick('{n}m ago', '{n} mnt lalu', { n: Math.round(secs / 60) });
 });
 
 async function refresh(manual = false) {
   const count = await reload();
-  if (manual && count !== null) toast(`Synced ${count} guest record${count === 1 ? '' : 's'}.`);
+  if (manual && count !== null) toast(pick('Updated {n} guests.', '{n} data tamu diperbarui.', { n: count }));
 }
 
 const gateOpen = ref(false);

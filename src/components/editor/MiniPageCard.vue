@@ -39,7 +39,7 @@
       ]"
       data-node-id="185:6562"
       data-name="Template Container"
-      :title="`Drag to reorder Page ${pageIndex + 1}`"
+      :title="pick('Drag to reorder Page {n}', 'Seret untuk ubah urutan Halaman {n}', { n: pageIndex + 1 })"
     >
       <!-- Scaled Live Artboard Container (100% Identical to User's Real Page Content) -->
       <div 
@@ -68,7 +68,7 @@
       <!-- Page Number & Name (Figma Node 185:6588) -->
       <div class="content-stretch flex gap-[6px] items-center text-[12px] whitespace-nowrap" data-node-id="185:6588">
         <p class="font-sans font-medium" data-node-id="185:6584">
-          Page {{ pageIndex + 1 }}
+          {{ pick('Page {n}', 'Halaman {n}', { n: pageIndex + 1 }) }}
         </p>
         <p class="font-sans font-normal opacity-70" data-node-id="185:6585">
           {{ page.page_name && page.page_name !== 'Untitled Page' ? page.page_name : inferPageName(page, pageIndex) }}
@@ -82,7 +82,7 @@
           @click.stop="editorStore.duplicatePage(pageIndex)"
           class="flex items-center justify-center rounded-full size-[26px] cursor-pointer transition-colors apple-press"
           :class="isDark ? 'hover:bg-white/15 text-white' : 'hover:bg-black/8 text-[#111111]'"
-          title="Duplicate Page"
+          :title="pick('Duplicate page', 'Duplikat halaman')"
           data-node-id="185:6573"
           data-name="Button"
         >
@@ -95,7 +95,7 @@
           :disabled="editorStore.pages.length <= 1"
           class="flex items-center justify-center rounded-full size-[26px] cursor-pointer transition-colors disabled:opacity-30 disabled:cursor-not-allowed apple-press"
           :class="isDark ? 'hover:bg-red-500/20 hover:text-red-400 text-white' : 'hover:bg-red-50 hover:text-red-600 text-[#111111]'"
-          title="Remove Page"
+          :title="pick('Remove page', 'Hapus halaman')"
           data-node-id="185:6577"
           data-name="Button"
         >
@@ -110,6 +110,7 @@
 import { computed } from 'vue';
 import { useEditorStore, inferPageName } from '../../stores/editorStore.ts';
 import { useThemeStore } from '../../stores/themeStore.ts';
+import { useI18n } from '../../i18n/index.ts';
 import { Copy, Trash2 } from 'lucide-vue-next';
 import MobileArtboard from './MobileArtboard.vue';
 import type { ActivationPage } from '../../types/editor.ts';
@@ -127,6 +128,7 @@ const emit = defineEmits<{
 
 const editorStore = useEditorStore();
 const themeStore = useThemeStore();
+const { pick, isId } = useI18n();
 const isDark = computed(() => themeStore.isDark);
 
 const isDraggingThis = computed(() => {

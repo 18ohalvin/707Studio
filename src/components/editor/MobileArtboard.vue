@@ -45,8 +45,8 @@
         :class="isEditorDark
           ? 'bg-[#222224]/92 hover:bg-white text-white/85 hover:text-[#111111] border-white/20 shadow-[0_8px_24px_rgba(0,0,0,0.48)]'
           : 'bg-white/92 hover:bg-[#111111] text-[#111111] hover:text-white border-black/14 shadow-[0_8px_24px_rgba(0,0,0,0.12)]'"
-        :title="(pageIndex ?? 0) === 0 ? 'Insert blank page before Page 1' : `Insert blank page between Page ${pageIndex} & Page ${(pageIndex ?? 0) + 1}`"
-        :aria-label="(pageIndex ?? 0) === 0 ? 'Insert page before Page 1' : `Insert page before Page ${(pageIndex ?? 0) + 1}`"
+        :title="(pageIndex ?? 0) === 0 ? pick('Insert blank page before Page 1', 'Sisipkan halaman kosong sebelum Halaman 1') : pick(`Insert blank page between Page ${pageIndex} & Page ${(pageIndex ?? 0) + 1}`, `Sisipkan halaman kosong antara Halaman ${pageIndex} & Halaman ${(pageIndex ?? 0) + 1}`)"
+        :aria-label="(pageIndex ?? 0) === 0 ? pick('Insert page before Page 1', 'Sisipkan halaman sebelum Halaman 1') : pick(`Insert page before Page ${(pageIndex ?? 0) + 1}`, `Sisipkan halaman sebelum Halaman ${(pageIndex ?? 0) + 1}`)"
       >
         <Plus class="w-[15px] h-[15px] stroke-[2]" />
       </button>
@@ -74,7 +74,7 @@
         }"
         @click.stop="!isTicketPage && startEditingPageName()"
         @dblclick.stop
-        :title="isTicketPage ? 'Design the downloadable ticket. Guest data blocks are filled in per guest.' : (isEditingPageName ? '' : 'Drag handle to reorder page · Click name to rename')"
+        :title="isTicketPage ? pick('Design the downloadable ticket PDF. Guest details fill in automatically for each guest.', 'Desain tiket PDF yang bisa diunduh. Data tamu otomatis terisi untuk setiap orang.') : (isEditingPageName ? '' : pick('Drag handle to reorder page · Click name to rename', 'Geser pegangan untuk atur urutan · Klik nama untuk ubah'))"
       >
         <!-- View mode -->
         <div v-if="!isEditingPageName" class="flex items-center gap-[5px]">
@@ -83,14 +83,14 @@
             v-if="!isTicketPage && !editorStore.isReadOnlyViewer && funnelPageCount > 1"
             @click.stop
             class="inline-flex items-center justify-center -ml-[3px] pr-[2px] opacity-45 group-hover:opacity-85 cursor-grab active:cursor-grabbing transition-opacity"
-            title="Drag to reorder page"
+            :title="pick('Drag to reorder page', 'Geser untuk urutkan halaman')"
           >
             <GripVertical class="w-[12.5px] h-[12.5px] stroke-[2]" />
           </span>
 
           <p class="font-sans font-normal text-[11.5px] tracking-[-0.01em] whitespace-nowrap">
-            <template v-if="isTicketPage">Ticket · PDF — height follows its content; not shown as a page to guests</template>
-            <template v-else>Page {{ pageNumber }}: {{ currentPageName }}</template>
+            <template v-if="isTicketPage">{{ pick('Ticket · PDF — height fits its content; not shown as a funnel page', 'Tiket · PDF — tinggi otomatis ikut isi; tidak tampil sebagai halaman biasa') }}</template>
+            <template v-else>{{ pick('Page', 'Halaman') }} {{ pageNumber }}: {{ currentPageName }}</template>
           </p>
           <Pencil v-if="!isTicketPage" class="w-2.5 h-2.5 opacity-0 group-hover:opacity-65 transition-opacity" />
         </div>
@@ -98,7 +98,7 @@
         <!-- Edit mode -->
         <div v-else class="flex items-center gap-1.5 relative" @click.stop>
           <span class="font-sans font-normal text-[11.5px] opacity-60 whitespace-nowrap select-none">
-            Page {{ pageNumber }}:
+            {{ pick('Page', 'Halaman') }} {{ pageNumber }}:
           </span>
           <input 
             ref="pageNameInputRef"
@@ -114,7 +114,7 @@
             @click.stop="savePageName()" 
             class="size-4 rounded-full flex items-center justify-center transition-colors cursor-pointer"
             :class="isEditorDark ? 'text-white/80 hover:text-white hover:bg-white/10' : 'text-black/75 hover:text-black hover:bg-black/8'"
-            title="Save Name"
+            :title="pick('Save name', 'Simpan nama')"
           >
             <Check class="w-3 h-3" />
           </button>
@@ -218,7 +218,7 @@
         >
           <div class="bg-black text-white px-3 py-1.5 rounded-full shadow-lg font-707 text-caption flex items-center gap-1.5 animate-bounce">
             <Plus class="w-3.5 h-3.5" />
-            <span>Drop to add {{ editorStore.draggedWidget?.label || 'block' }}</span>
+            <span>{{ pick('Drop to add', 'Lepas untuk tambah') }} {{ editorStore.draggedWidget?.label || pick('block', 'blok') }}</span>
           </div>
         </div>
 
@@ -236,22 +236,22 @@
               <Plus class="w-5 h-5" />
             </div>
             <p class="font-707 font-medium text-bodytext text-black">
-              Drop block here
+              {{ pick('Drop block here', 'Lepas blok di sini') }}
             </p>
             <p class="font-707 text-caption text-neutral-500 mt-0.5">
-              To assemble your activation page
+              {{ pick('To start building this page', 'Untuk mulai susun halaman ini') }}
             </p>
           </div>
         </div>
 
-        <!-- Widgets Stack (0px top for first widget, 8px between text-text, 16px between other widgets, dynamic 1-screen fit for Hero + Button) -->
+        <!-- Widgets Stack (0px top for first widget, 8px between text-text, 16px between other widgets, dynamic 1-screen fit for Hero + Button, centered for Invite Check) -->
         <div 
           v-else 
           @click.self="handleArtboardClick"
           class="flex-1 flex flex-col w-full min-h-full cursor-default"
           :class="[
-            (isPreviewModal || isLivePage || isHeroWithButtonOnly) ? '' : 'shrink-0',
-            containerBottomPaddingClass,
+            (isPreviewModal || isLivePage || isHeroWithButtonOnly || isVerificationFocusedPage) ? '' : 'shrink-0',
+            isVerificationFocusedPage ? 'h-full justify-center pb-[48px]' : containerBottomPaddingClass,
             isHeroWithButtonOnly ? 'h-full justify-between' : ''
           ]"
         >
@@ -270,14 +270,36 @@
             @dragover.prevent.stop="handleDragOver($event, index)"
             @drop.prevent.stop="handleDrop($event, index)"
             :class="[
-              (widget.type === 'TextBanner' || widget.type === 'MultipleChoice' || widget.type === 'FieldInput' || widget.type === 'RegistrationForm' || widget.type === 'ActionButton' || widget.type === 'DocumentUpload' || widget.type === 'GuestEPass' || widget.type === 'LiveQueuePass') ? 'overflow-visible' : 'overflow-hidden',
+              (widget.type === 'TextBanner' || widget.type === 'MultipleChoice' || widget.type === 'FieldInput' || widget.type === 'RegistrationForm' || widget.type === 'RaffleForm' || widget.type === 'ActionButton' || widget.type === 'DocumentUpload' || widget.type === 'AccessVerification' || widget.type === 'GuestEPass' || widget.type === 'LiveQueuePass') ? 'overflow-visible' : 'overflow-hidden',
               getWidgetMarginTopClass(index),
               (isHeroWithButtonOnly && widget.type === 'HeroDrop') ? 'h-full min-h-0 flex-1' : '',
               (isHeroWithButtonOnly && (widget.type === 'ActionButton' || widget.type === 'TextBanner')) ? 'shrink-0' : '',
-              'group relative cursor-pointer w-full',
-              (isHeroWithButtonOnly && widget.type === 'HeroDrop') ? '' : 'shrink-0'
+              'group relative cursor-pointer w-full transition-opacity duration-300',
+              (isHeroWithButtonOnly && widget.type === 'HeroDrop') ? '' : 'shrink-0',
+              copyFocusTarget
+                ? (isWidgetCopyFocused(widget) ? 'z-30 opacity-100' : 'opacity-20')
+                : ''
             ]"
           >
+            <!-- Review Copy-Check Spotlight Frame: Normal Brightness + Animated 707 Blue Ambience Bar -->
+            <div
+              v-if="isWidgetCopyFocused(widget)"
+              class="copy-focus-spotlight pointer-events-none absolute inset-x-[6px] -inset-y-[4px] rounded-[12px] z-40 overflow-hidden"
+              aria-hidden="true"
+            >
+              <div class="copy-ambience-glow absolute inset-0 rounded-[12px]" />
+              <div class="copy-ambience-bar copy-ambience-bar-top" />
+              <div class="copy-ambience-bar copy-ambience-bar-bottom" />
+              <FocusBlueSheenBorder
+                :active="true"
+                :loop="true"
+                :loop-duration-ms="2200"
+                :radius="12"
+                :stroke-width="2.4"
+                :trigger-key="`${widget.id}-${copyFocusTarget?.propPath || ''}`"
+                :delay-ms="30"
+              />
+            </div>
             <!-- Floating Touch Quick-Actions Bar for iPad & Touch (Move Up, Move Down, Duplicate, Settings, Delete) -->
             <div 
               v-if="!isMiniPreview && !isPreviewModal && !isLivePage && isSelected && editorStore.selectedWidgetId === widget.id && (touchActionWidgetId === widget.id || isTouchDevice)"
@@ -661,47 +683,6 @@
                   <div class="text-[8px] text-neutral-500 font-mono">SECS</div>
                 </div>
               </div>
-            </div>
-
-            <!-- 3. RaffleForm Widget (24px top-bottom, 16px side padding) -->
-            <div 
-              v-else-if="widget.type === 'RaffleForm'" 
-              @click.stop="handleWidgetClick(widget)"
-              class="py-[24px] px-[16px] bg-white text-black space-y-3.5 cursor-pointer relative"
-            >
-              <div>
-                <div class="text-[9px] font-mono uppercase tracking-wider text-neutral-500 font-bold">
-                  OFFICIAL ENTRY FORM
-                </div>
-                <h2 class="text-base font-black tracking-tight uppercase font-707">
-                  {{ widget.props.heading || 'ENTER RAFFLE' }}
-                </h2>
-                <p class="text-[11px] text-neutral-600 mt-0.5 font-707">
-                  {{ widget.props.subheading || 'One entry per verified ID/KTP' }}
-                </p>
-              </div>
-
-              <!-- Shoe Sizing Selector -->
-              <div>
-                <div class="flex items-center justify-between text-[11px] font-bold mb-1.5">
-                  <span>SELECT SIZE ({{ widget.props.sizeSystem || 'US Mens' }})</span>
-                  <span class="text-[10px] text-neutral-500 font-mono underline">Size Chart</span>
-                </div>
-                <div class="grid grid-cols-4 gap-1.5">
-                  <div 
-                    v-for="(sz, i) in (widget.props.sizes || ['7', '7.5', '8', '8.5', '9', '9.5', '10', '10.5', '11'])"
-                    :key="sz"
-                    :class="i === 3 ? 'bg-black text-white border-black' : 'bg-neutral-100 text-black border-neutral-200'"
-                    class="h-8 rounded border font-bold text-[11px] flex items-center justify-center font-mono"
-                  >
-                    {{ sz }}
-                  </div>
-                </div>
-              </div>
-
-              <button class="w-full h-[48px] bg-black text-white font-707 font-medium text-[14px] leading-[18px] tracking-normal uppercase rounded-none apple-cta-btn apple-cta-btn-dark border-0 border-none outline-none cursor-pointer">
-                {{ widget.props.ctaLabel || 'SUBMIT ENTRY' }}
-              </button>
             </div>
 
             <!-- 4. RsvpForm Widget (24px top-bottom, 16px side padding) -->
@@ -1099,12 +1080,12 @@
               </div>
             </div>
 
-            <!-- 7b. RegistrationForm Widget (Unified Form Section with Title, Subtitle, & Configurable Fields Stack) -->
+            <!-- 7b. RegistrationForm & RaffleForm Widget (Unified 707 Form Section with Title, Subtitle, Optional Raffle Size Picker, & Underline Fields) -->
             <div 
-              v-else-if="widget.type === 'RegistrationForm'"
+              v-else-if="widget.type === 'RegistrationForm' || widget.type === 'RaffleForm'"
               class="relative w-full px-[24px] py-[4px] select-text overflow-visible cursor-pointer"
               @click.stop="handleRegistrationFormContainerClick(widget)"
-              data-name="Registration Form Section"
+              :data-name="widget.type === 'RaffleForm' ? 'Raffle Entry Section' : 'Registration Form Section'"
             >
               <!-- Floating Action Toolbar for RegistrationForm -->
               <div 
@@ -1174,18 +1155,73 @@
               <!-- Form Header Stack: Title + Subtitle -->
               <div class="flex flex-col items-start w-full">
                 <h3 
-                  v-if="widget.props.title" 
+                  v-if="widget.props.title || widget.props.heading" 
                   :class="getTitleTypographyClass(widget.props.titleTypographyStyle || widget.props.typographyStyle || 'heading-3')"
-                  class="font-707 font-medium text-black uppercase tracking-tight"
+                  class="font-707 font-medium text-black uppercase tracking-tight whitespace-pre-line"
                 >
-                  {{ widget.props.title }}
+                  {{ widget.props.title || widget.props.heading }}
                 </h3>
 
                 <p 
-                  v-if="widget.props.subtitle" 
-                  class="font-707 font-normal text-[12px] leading-[18px] text-[#737373] mt-[8px]"
+                  v-if="widget.props.subtitle || widget.props.subheading" 
+                  class="font-707 font-normal text-[12px] leading-[18px] text-[#737373] mt-[8px] whitespace-pre-line"
                 >
-                  {{ widget.props.subtitle }}
+                  {{ widget.props.subtitle || widget.props.subheading }}
+                </p>
+              </div>
+
+              <!-- Optional Raffle Size / Option Picker (Clean 707 Monochrome Tiles) -->
+              <div
+                v-if="widget.type === 'RaffleForm' && widget.props.showSizePicker !== false && raffleSizesFor(widget).length > 0"
+                class="w-full flex flex-col items-start mt-[20px]"
+                :class="shakingFieldIds.has(`${widget.id}_size`) ? 'animate-luxury-jitter' : ''"
+              >
+                <div class="w-full flex items-baseline justify-between gap-2 mb-[10px]">
+                  <span
+                    class="font-707 font-medium text-[11px] leading-[14px] uppercase tracking-[0.04em]"
+                    :class="widget.props.sizeError ? 'text-[#9b0707]' : 'text-black'"
+                  >
+                    {{ widget.props.sizeLabel || 'Select Size' }}<span v-if="widget.props.sizeRequired !== false">*</span>
+                  </span>
+                  <span
+                    v-if="widget.props.sizeSystem && widget.props.sizeSystem !== 'Custom'"
+                    class="font-707 font-normal text-[11px] leading-[14px] text-[#737373]"
+                  >
+                    {{ widget.props.sizeSystem }}
+                  </span>
+                </div>
+
+                <div
+                  class="w-full grid gap-[6px]"
+                  :class="raffleSizeGridColsClass(widget)"
+                >
+                  <div
+                    v-for="sz in raffleSizesFor(widget)"
+                    :key="sz"
+                    role="button"
+                    :tabindex="isDesignCanvas ? -1 : 0"
+                    @click.stop="isDesignCanvas ? handleRegistrationFormContainerClick(widget) : selectRaffleSize(widget, sz)"
+                    @keydown.enter.prevent="!isDesignCanvas && selectRaffleSize(widget, sz)"
+                    @keydown.space.prevent="!isDesignCanvas && selectRaffleSize(widget, sz)"
+                    class="h-[38px] px-2 flex items-center justify-center font-707 text-[12.5px] leading-none transition-colors select-none truncate"
+                    :class="[
+                      !isDesignCanvas && widget.props.selectedSize === sz
+                        ? 'bg-black text-white border border-black font-medium'
+                        : widget.props.sizeError
+                          ? 'bg-white text-black border border-[#9b0707]/50 hover:border-black font-normal'
+                          : 'bg-white text-black border border-black/15 hover:border-black font-normal',
+                      isDesignCanvas ? 'cursor-pointer' : 'cursor-pointer active:scale-[0.98]'
+                    ]"
+                  >
+                    <span class="truncate">{{ sz }}</span>
+                  </div>
+                </div>
+
+                <p
+                  v-if="widget.props.sizeError"
+                  class="font-707 font-normal text-[11px] leading-[15px] text-[#9b0707] mt-[6px]"
+                >
+                  {{ widget.props.sizeError }}
                 </p>
               </div>
 
@@ -1401,6 +1437,57 @@
                   </div>
                 </div>
               </div>
+            </div>
+
+            <!-- 7.6. AccessVerification Widget (Invited Guest Allowlist Gate) -->
+            <div
+              v-else-if="widget.type === 'AccessVerification'"
+              class="relative w-full select-none"
+              @click.stop="handleAdjustWidget(widget)"
+              data-name="Guest Verification Widget"
+            >
+              <!-- Floating Action Toolbar (Editor Mode) -->
+              <div
+                v-if="!isMiniPreview && !isPreviewModal && !isLivePage && (hoveredWidgetId === widget.id || editorStore.selectedWidgetId === widget.id)"
+                class="absolute top-[4px] right-[12px] z-30 apple-glass-modal flex gap-[4px] items-center p-[4px] rounded-[8px] shadow-[0px_4px_16px_rgba(0,0,0,0.18)] border border-black/10 transition-all animate-in fade-in duration-150 select-none"
+              >
+                <button
+                  v-if="!isWidgetSetupModalOpen(widget)"
+                  @click.stop="handleAdjustWidget(widget)"
+                  class="apple-glass-icon-btn size-[24px] flex items-center justify-center rounded-[6px] text-black cursor-pointer hover:bg-black/10"
+                  :title="pick('Invite Check setup', 'Atur Cek Undangan')"
+                >
+                  <SlidersHorizontal class="w-3.5 h-3.5" />
+                </button>
+                <button
+                  @click.stop="editorStore.removeWidget(widget.id)"
+                  class="apple-glass-icon-btn size-[24px] flex items-center justify-center rounded-[6px] text-red-500 cursor-pointer hover:bg-red-50"
+                  :title="pick('Delete', 'Hapus')"
+                >
+                  <Trash2 class="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <AccessVerificationWidget
+                :ref="(el) => setAccessVerificationRef(widget.id, el)"
+                :title="widget.props.title"
+                :subtitle="widget.props.subtitle"
+                :title-typography-style="widget.props.titleTypographyStyle || widget.props.typographyStyle || 'heading-3'"
+                :country-code="widget.props.countryCode || '+62'"
+                :placeholder="widget.props.placeholder"
+                :target-page-id="widget.props.targetPageId"
+                :page-id="submissionPageId || activePage?.id"
+                :is-live="isLivePage"
+                :is-preview="isPreviewModal"
+                :show-why-we-need-this="widget.props.showWhyWeNeedThis !== false"
+                :why-we-need-this-label="widget.props.whyWeNeedThisLabel"
+                :why-we-need-this-body="widget.props.whyWeNeedThisBody"
+                @verified="(payload) => emit('access-verified', payload)"
+                @preview-verified="(payload) => goToNextPage(undefined, payload.targetPageId)"
+                @open-country-code="openCountryCodeSheet(widget)"
+                @open-modal="(payload) => { activeTriggeredModal = payload; }"
+                @state-change="(nextState) => { verificationUiState = nextState; }"
+              />
             </div>
 
             <!-- 7.5. DocumentUpload Widget (Option A - Luxury Document / File Upload Dropzone) -->
@@ -1945,7 +2032,7 @@
                   v-for="opt in (widget.props.options || [])" 
                   :key="opt.id"
                   @click.stop="toggleChoiceOption(widget, opt.id)"
-                  class="luxury-choice-tile min-w-[128px] max-w-[200px] min-h-[48px] h-[48px] px-[16px] py-[12px] flex items-center justify-start shrink-0 border-[0.5px] border-solid border-[#d4d4d4] select-none font-707 rounded-none"
+                  class="luxury-choice-tile min-w-[128px] max-w-[200px] min-h-[48px] px-[16px] py-[10px] flex flex-col items-start justify-center gap-[2px] shrink-0 border-[0.5px] border-solid border-[#d4d4d4] select-none font-707 rounded-none"
                   :class="[
                     isChoiceSelected(widget, opt.id) ? 'is-selected' : '',
                     isChoiceOptionDisabled(widget, opt)
@@ -1953,7 +2040,14 @@
                       : 'cursor-pointer bg-transparent'
                   ]"
                 >
-                  <span class="font-707 truncate" :class="getChoiceOptionTypographyClass(widget, opt)">{{ opt.label }}</span>
+                  <span class="font-707 truncate max-w-full" :class="getChoiceOptionTypographyClass(widget, opt)">{{ opt.label }}</span>
+                  <span
+                    v-if="getOptionSlotsBadge(widget, opt)"
+                    class="font-707 text-[10px] leading-[12px] truncate max-w-full"
+                    :class="isChoiceSelected(widget, opt.id) ? 'text-white/75' : 'text-neutral-500'"
+                  >
+                    {{ getOptionSlotsBadge(widget, opt) }}
+                  </span>
                 </div>
 
                 <!-- Add More Button -->
@@ -2014,6 +2108,14 @@
                     :class="isChoiceSelected(widget, opt.id) ? 'scale-100 opacity-100' : 'scale-50 opacity-0'"
                   >
                     <Check class="size-6 text-white stroke-[2.5] drop-shadow-[0_1px_3px_rgba(0,0,0,0.4)]" />
+                  </div>
+
+                  <!-- Capacity / Full / Waitlist Pill for Image Matrix -->
+                  <div
+                    v-if="getOptionSlotsBadge(widget, opt)"
+                    class="absolute bottom-1.5 left-1.5 right-1.5 z-[3] px-1.5 py-0.5 bg-black/75 backdrop-blur-sm text-white font-707 text-[9.5px] leading-[12px] text-center truncate pointer-events-none"
+                  >
+                    {{ getOptionSlotsBadge(widget, opt) }}
                   </div>
 
                   <!-- Drop Highlight Overlay -->
@@ -2551,6 +2653,12 @@ more</span>
         }"
       />
 
+      <!-- Fullscreen Monochrome Stippled Particle Orb Verification State -->
+      <VerificationOrbOverlay
+        v-if="isVerificationFocusedPage"
+        :status="verificationUiState"
+      />
+
       <!-- Floating Viewport Sticky Bottom Button (Figma Node 244:11560) -->
       <div 
         v-if="stickyButtonForThisPage"
@@ -2558,11 +2666,33 @@ more</span>
         @click.stop="handleStickyWrapperClick(stickyButtonForThisPage)"
         @mouseenter="hoveredWidgetId = stickyButtonForThisPage.id"
         @mouseleave="hoveredWidgetId = null"
-        class="absolute bottom-0 inset-x-0 z-30 w-full p-0 transition-all select-none group/sticky cursor-pointer"
+        class="absolute bottom-0 inset-x-0 z-30 w-full p-0 transition-all duration-300 select-none group/sticky cursor-pointer"
         :class="[
-          isStickyButtonOnDarkBackground ? 'bg-transparent' : 'bg-white border-t border-black/5'
+          isStickyButtonOnDarkBackground ? 'bg-transparent' : 'bg-white border-t border-black/5',
+          copyFocusTarget
+            ? (isStickyCtaCopyFocused ? '!z-40 opacity-100' : 'opacity-20')
+            : ''
         ]"
       >
+        <!-- Review Copy-Check Spotlight Frame on Sticky Bottom Button -->
+        <div
+          v-if="isStickyCtaCopyFocused"
+          class="copy-focus-spotlight pointer-events-none absolute inset-[2px] rounded-[6px] z-40 overflow-hidden"
+          aria-hidden="true"
+        >
+          <div class="copy-ambience-glow absolute inset-0 rounded-[6px]" />
+          <div class="copy-ambience-bar copy-ambience-bar-top" />
+          <div class="copy-ambience-bar copy-ambience-bar-bottom" />
+          <FocusBlueSheenBorder
+            :active="true"
+            :loop="true"
+            :loop-duration-ms="2200"
+            :radius="6"
+            :stroke-width="2.4"
+            :trigger-key="`${stickyButtonForThisPage.id}-${copyFocusTarget?.propPath || ''}`"
+            :delay-ms="30"
+          />
+        </div>
         <!-- Apple Keynote / Freeform Inset Vector Selection Frame for Sticky Bottom Button -->
         <div
           v-if="!isMiniPreview && !isPreviewModal && !isLivePage && (editorStore.selectedWidgetId === stickyButtonForThisPage.id || hoveredWidgetId === stickyButtonForThisPage.id)"
@@ -2602,6 +2732,7 @@ more</span>
             <SlidersHorizontal class="w-3.5 h-3.5" />
           </button>
           <button 
+            v-if="stickyButtonForThisPage.type !== 'AccessVerification'"
             @click.stop="handleRemoveStickyButton(stickyButtonForThisPage)"
             class="apple-glass-icon-btn size-[22px] hover:text-red-600 flex items-center justify-center rounded-[6px] text-black cursor-pointer"
             title="Remove Sticky Button"
@@ -2615,30 +2746,53 @@ more</span>
           v-if="stickyButtonForThisPage.props?.layoutMode !== 'dual'"
           type="button"
           @click.stop="handleActionButtonClick(stickyButtonForThisPage, 'primary')"
-          :disabled="isButtonInactive(stickyButtonForThisPage, 'primary')"
+          :disabled="isButtonInactive(stickyButtonForThisPage, 'primary') || (stickyButtonForThisPage.type === 'AccessVerification' && (verificationUiState === 'checking' || verificationUiState === 'verified' || verificationUiState === 'exiting'))"
           :class="[
-            isButtonInactive(stickyButtonForThisPage, 'primary')
-              ? ((stickyButtonForThisPage.props?.variant === 'white' || stickyButtonForThisPage.props?.buttonVariant === 'white')
-                  ? '!bg-[#e5e5e5] !text-[#8e8e93] cursor-not-allowed pointer-events-none'
-                  : '!bg-[#262626] !text-[#737373] cursor-not-allowed pointer-events-none')
-              : ((stickyButtonForThisPage.props?.variant === 'white' || stickyButtonForThisPage.props?.buttonVariant === 'white')
-                  ? 'bg-white text-black apple-cta-btn-white border-t border-black/10 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] apple-cta-btn'
-                  : (stickyButtonForThisPage.props?.variant === 'black' || stickyButtonForThisPage.props?.buttonVariant === 'black')
-                    ? 'bg-black text-white apple-cta-btn-dark apple-cta-btn'
-                    : (isStickyButtonOnDarkBackground
-                        ? 'bg-white text-black apple-cta-btn-white border-t border-black/10 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] apple-cta-btn'
-                        : 'bg-black text-white apple-cta-btn-dark apple-cta-btn'))
+            stickyButtonForThisPage.type === 'AccessVerification' && (verificationUiState === 'verified' || verificationUiState === 'exiting')
+              ? '!bg-black !text-white transition-colors duration-300'
+              : stickyButtonForThisPage.type === 'AccessVerification' && verificationUiState === 'checking'
+                ? 'bg-black text-white/90 cursor-wait transition-colors duration-300'
+                : isButtonInactive(stickyButtonForThisPage, 'primary')
+                  ? ((stickyButtonForThisPage.props?.variant === 'white' || stickyButtonForThisPage.props?.buttonVariant === 'white')
+                      ? '!bg-[#e5e5e5] !text-[#8e8e93] cursor-not-allowed pointer-events-none'
+                      : '!bg-[#262626] !text-[#737373] cursor-not-allowed pointer-events-none')
+                  : ((stickyButtonForThisPage.props?.variant === 'white' || stickyButtonForThisPage.props?.buttonVariant === 'white')
+                      ? 'bg-white text-black apple-cta-btn-white border-t border-black/10 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] apple-cta-btn'
+                      : (stickyButtonForThisPage.props?.variant === 'black' || stickyButtonForThisPage.props?.buttonVariant === 'black')
+                        ? 'bg-black text-white apple-cta-btn-dark apple-cta-btn'
+                        : (isStickyButtonOnDarkBackground
+                            ? 'bg-white text-black apple-cta-btn-white border-t border-black/10 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] apple-cta-btn'
+                            : 'bg-black text-white apple-cta-btn-dark apple-cta-btn'))
           ]"
           :style="{ height: `${stickyButtonForThisPage.props?.height || 48}px` }"
           class="w-full px-[16px] py-[12px] rounded-none flex items-center justify-center gap-[10px] font-707 font-medium text-[14px] leading-[18px] tracking-normal cursor-pointer border-0 border-none outline-none shadow-none"
         >
+          <!-- Verification Checking / Verified Icons -->
+          <Loader2
+            v-if="stickyButtonForThisPage.type === 'AccessVerification' && verificationUiState === 'checking'"
+            class="size-[15px] shrink-0 animate-spin"
+          />
+          <Check
+            v-else-if="stickyButtonForThisPage.type === 'AccessVerification' && verificationUiState === 'verified'"
+            class="size-[16px] shrink-0 stroke-[2.25]"
+          />
           <!-- Action Icon (E-Pass / Queue Pass download buttons only) -->
           <component
             :is="getButtonIcon(stickyButtonForThisPage)"
-            v-if="(stickyButtonForThisPage.type === 'GuestEPass' || stickyButtonForThisPage.type === 'LiveQueuePass') && stickyButtonForThisPage.props?.showIcon"
+            v-else-if="(stickyButtonForThisPage.type === 'GuestEPass' || stickyButtonForThisPage.type === 'LiveQueuePass') && stickyButtonForThisPage.props?.showIcon"
             class="size-[16px] shrink-0"
           />
-          <span class="whitespace-nowrap uppercase">{{ stickyButtonForThisPage.props?.label || stickyButtonForThisPage.props?.buttonText || stickyButtonForThisPage.props?.ctaLabel || 'BUTTON CTA' }}</span>
+          <span class="whitespace-nowrap uppercase">
+            <template v-if="stickyButtonForThisPage.type === 'AccessVerification' && verificationUiState === 'checking'">
+              CHECKING…
+            </template>
+            <template v-else-if="stickyButtonForThisPage.type === 'AccessVerification' && (verificationUiState === 'verified' || verificationUiState === 'exiting')">
+              VERIFIED
+            </template>
+            <template v-else>
+              {{ stickyButtonForThisPage.props?.buttonLabel || stickyButtonForThisPage.props?.label || stickyButtonForThisPage.props?.buttonText || stickyButtonForThisPage.props?.ctaLabel || (stickyButtonForThisPage.type === 'AccessVerification' ? 'VERIFY & CONTINUE' : 'BUTTON CTA') }}
+            </template>
+          </span>
         </button>
 
         <!-- Dual Sticky Buttons (Side-by-Side or Stacked) -->
@@ -3371,7 +3525,7 @@ more</span>
 import { clampLogoHeight, clampLogoVerticalPosition, logoImageWidth, TICKET_LOGO_HEIGHT } from './logoSize.ts';
 import { ref, reactive, computed, watch, nextTick, onMounted, onUnmounted, inject } from 'vue';
 import QRCode from 'qrcode';
-import { PLACES_KEY, placeStatus, placeKey, configuredLimit, type PlaceStatus } from '../../services/places.ts';
+import { PLACES_KEY, PAUSED_ALERT_KEY, placeStatus, placeKey, configuredLimit, type PlaceStatus } from '../../services/places.ts';
 import { LIVE_PASS_KEY, SESSIONS_ANSWER_KEY, type PassSession } from './livePass.ts';
 import { normalizeCtaAction, normalizeExternalUrl, resolveTargetPageIndex, resolveChoiceRouteOverride, DEFAULT_CHOICE_ROUTE_MODAL_PROPS } from './ctaActions.ts';
 import { resolveUploadExtensions, formatUploadHelperSummary } from './uploadFieldConfig.ts';
@@ -3384,8 +3538,11 @@ import { blackenLogo } from './ticket/blackLogo.ts';
 import { useEditorStore } from '../../stores/editorStore.ts';
 import { usePresenceStore } from '../../stores/presenceStore.ts';
 import { useThemeStore } from '../../stores/themeStore.ts';
+import { useI18n } from '../../i18n/index.ts';
 import FocusBlueSheenBorder from '../common/FocusBlueSheenBorder.vue';
 import CanvasCommentLayer from './CanvasCommentLayer.vue';
+import AccessVerificationWidget from './widgets/AccessVerificationWidget.vue';
+import VerificationOrbOverlay from './widgets/VerificationOrbOverlay.vue';
 import { FIGMA_ASSETS } from '../../constants/figmaAssets.ts';
 import { COUNTRY_CODES, type CountryCodeItem } from '../../constants/countryCodes.ts';
 import { 
@@ -3429,6 +3586,7 @@ import type { ActivationPage } from '../../types/editor.ts';
 const props = withDefaults(defineProps<{
   page?: ActivationPage;
   pageIndex?: number;
+  submissionPageId?: string;
   isSelected?: boolean;
   isMiniPreview?: boolean;
   isPreviewModal?: boolean;
@@ -3448,6 +3606,12 @@ const emit = defineEmits<{
   (e: 'select-page', index: number): void;
   (e: 'next-page', formData?: Record<string, any>, targetPageId?: string): void;
   (e: 'prev-page'): void;
+  (e: 'access-verified', payload: {
+    verificationToken: string;
+    matched?: { fullName: string; email: string; phone: string; note: string };
+    targetPageId?: string;
+    rawValue: string;
+  }): void;
   (e: 'page-drag-start', index: number): void;
   (e: 'page-drag-over', payload: { index: number; side: 'left' | 'right' }): void;
   (e: 'page-drop', payload: { index: number; side: 'left' | 'right' }): void;
@@ -3498,6 +3662,7 @@ function handleArtboardPageReorderDrop(e: DragEvent) {
 const editorStore = useEditorStore();
 const presenceStore = usePresenceStore();
 const themeStore = useThemeStore();
+const { pick } = useI18n();
 const isEditorDark = computed(() => themeStore.isDark);
 
 function getPeerOnWidget(widgetId: string) {
@@ -3511,6 +3676,7 @@ function toggleMoveMenu(widgetId: string) {
 // Real pass state on a published page (provided by PublicDropView); absent in the editor.
 const livePass = inject(LIVE_PASS_KEY, null);
 const livePlaces = inject(PLACES_KEY, null);
+const pausedAlert = inject(PAUSED_ALERT_KEY, null);
 const isLivePass = computed(() => Boolean(props.isLivePage && livePass));
 const livePassQr = ref('');
 
@@ -3902,7 +4068,7 @@ const artboardScrollContainerStyle = computed<Record<string, string>>(() => {
     msOverflowStyle: 'none',
     WebkitOverflowScrolling: 'touch'
   };
-  if (isTicketPage.value || isCoverHeaderPage.value) {
+  if (isTicketPage.value || isCoverHeaderPage.value || isVerificationFocusedPage.value) {
     return base;
   }
   // Pages 2+ (no 707 header bar):
@@ -4239,8 +4405,6 @@ function isChoiceOptionDisabled(widget: any, opt: any): boolean {
 }
 
 function getOptionSlotsBadge(widget: any, opt?: any): string {
-  const v = widget?.props?.variant || 'detailed-card';
-  if (v !== 'detailed-card' && v !== 'simple-row') return '';
   if (widget?.props?.showSlotsCapacity === false) return '';
   return placeStatusOf(widget, opt).label;
 }
@@ -4359,11 +4523,14 @@ function isWidgetSetupModalOpen(widget: any): boolean {
   if (widget.type === 'MultipleChoice') {
     return editorStore.isChoiceSidebarOpen;
   }
-  if (widget.type === 'RegistrationForm') {
+  if (widget.type === 'RegistrationForm' || widget.type === 'RaffleForm') {
     return editorStore.isFormSidebarOpen;
   }
   if (widget.type === 'DocumentUpload') {
     return editorStore.isDocumentSidebarOpen;
+  }
+  if (widget.type === 'AccessVerification') {
+    return editorStore.isVerificationSidebarOpen;
   }
   if (widget.type === 'ModalOverlay') {
     return editorStore.isModalSidebarOpen;
@@ -4388,10 +4555,12 @@ function handleAdjustWidget(widget: any) {
     editorStore.openButtonSidebar();
   } else if (widget.type === 'MultipleChoice') {
     editorStore.openChoiceSidebar();
-  } else if (widget.type === 'RegistrationForm') {
+  } else if (widget.type === 'RegistrationForm' || widget.type === 'RaffleForm') {
     editorStore.openFormSidebar();
   } else if (widget.type === 'DocumentUpload') {
     editorStore.openDocumentSidebar();
+  } else if (widget.type === 'AccessVerification') {
+    editorStore.openVerificationSidebar();
   } else if (widget.type === 'ModalOverlay') {
     editorStore.openModalSidebar();
   } else if (widget.type === 'GuestEPass' || widget.type === 'LiveQueuePass') {
@@ -4527,7 +4696,7 @@ function collectPageAnswers(): Record<string, any> {
             : (digits.startsWith(country) ? digits : (digits.startsWith('8') ? country + digits : digits));
         }
       }
-    } else if (w.type === 'RegistrationForm') {
+    } else if (w.type === 'RegistrationForm' || w.type === 'RaffleForm') {
       const fields = (w.props?.fields || []) as any[];
       fields.forEach((f: any) => {
         const key = f.name || f.label || f.placeholder || 'field';
@@ -4550,6 +4719,15 @@ function collectPageAnswers(): Record<string, any> {
           }
         }
       });
+      if (w.type === 'RaffleForm' && w.props?.showSizePicker !== false && w.props?.selectedSize) {
+        const sizeKey = String(w.props?.sizeLabel || 'Size').trim() || 'Size';
+        const sizeVal = w.props?.sizeSystem && w.props.sizeSystem !== 'Custom'
+          ? `${w.props.selectedSize} (${w.props.sizeSystem})`
+          : String(w.props.selectedSize);
+        formData[sizeKey] = sizeVal;
+        formData.selectedSize = sizeVal;
+        if (w.id) fieldMap[`raffle:${w.id}:size`] = sizeKey;
+      }
     } else if (w.type === 'DocumentUpload') {
       const key = w.props?.fieldName || w.props?.title || 'Uploaded Document';
       const files = w.props?.uploadedFiles || [];
@@ -4636,7 +4814,19 @@ function validateActivePageRequiredFields(): boolean {
         allValid = false;
         if (!firstInvalidWidget) firstInvalidWidget = w;
       }
-    } else if (w.type === 'RegistrationForm') {
+    } else if (w.type === 'RegistrationForm' || w.type === 'RaffleForm') {
+      if (
+        w.type === 'RaffleForm' &&
+        w.props?.showSizePicker !== false &&
+        w.props?.sizeRequired !== false &&
+        raffleSizesFor(w).length > 0 &&
+        !String(w.props?.selectedSize || '').trim()
+      ) {
+        w.props.sizeError = 'Please choose an option to continue.';
+        allValid = false;
+        if (!firstInvalidWidget) firstInvalidWidget = w;
+        triggerFieldShake(`${w.id}_size`);
+      }
       const fields = (w.props?.fields || []) as any[];
       fields.forEach((f: any) => {
         if (f.required !== false) {
@@ -4697,6 +4887,46 @@ function validateActivePageRequiredFields(): boolean {
   return allValid;
 }
 
+const accessVerificationRefs = new Map<string, any>();
+
+function setAccessVerificationRef(widgetId: string, el: any) {
+  if (el) accessVerificationRefs.set(widgetId, el);
+  else accessVerificationRefs.delete(widgetId);
+}
+
+const verificationUiState = ref<'idle' | 'checking' | 'verified' | 'exiting' | 'error'>('idle');
+
+const isVerificationFocusedPage = computed(() =>
+  !isTicketPage.value && (activePage.value?.widget_tree || []).some(w => w.type === 'AccessVerification' && !w.isHidden)
+);
+
+const copyFocusTarget = computed(() =>
+  (props.isMiniPreview && editorStore.focusedCopyTarget?.pageId === activePage.value?.id)
+    ? editorStore.focusedCopyTarget
+    : null
+);
+
+const isStickyCtaCopyFocused = computed(() => {
+  const target = copyFocusTarget.value;
+  const sticky = stickyButtonForThisPage.value;
+  if (!target || !sticky || target.widgetId !== sticky.id) return false;
+  if (sticky.type === 'AccessVerification') {
+    return target.propPath === 'buttonLabel';
+  }
+  return true;
+});
+
+function isWidgetCopyFocused(widget: any): boolean {
+  const target = copyFocusTarget.value;
+  if (!target || !widget) return false;
+  if (isStickyCtaCopyFocused.value) return false;
+  return target.widgetId === widget.id;
+}
+
+watch(() => activePage.value?.id, () => {
+  verificationUiState.value = 'idle';
+});
+
 function handleButtonClick(widget: any, target: 'primary' | 'secondary' = 'primary') {
   if (widget.props?.disabled) return;
   const rawAction = target === 'secondary'
@@ -4705,6 +4935,17 @@ function handleButtonClick(widget: any, target: 'primary' | 'secondary' = 'prima
   const actionType = normalizeCtaAction(rawAction) || (target === 'secondary' ? 'link' : 'submit');
 
   if (actionType === 'submit') {
+    const verificationWidget = (activePage.value?.widget_tree || []).find(w => w.type === 'AccessVerification' && !w.isHidden);
+    if (verificationWidget) {
+      const baseTargetPageId = target === 'secondary'
+        ? widget.props?.secondaryTargetPageId
+        : (widget.props?.targetPageId || widget.props?.ctaTargetPageId);
+      const instance = accessVerificationRefs.get(verificationWidget.id);
+      if (instance?.verify) {
+        instance.verify(baseTargetPageId);
+      }
+      return;
+    }
     if (!validateActivePageRequiredFields()) {
       return;
     }
@@ -5192,6 +5433,11 @@ function getWidgetMarginTopClass(index: number) {
   const tree = inFlowWidgets.value;
   const currentWidget = tree[index];
 
+  // Dedicated Invite Check pages vertically center the verification widget via parent justify-center
+  if (isVerificationFocusedPage.value) {
+    return '';
+  }
+
   if (index === 0) {
     // Non-cover pages (Pages 2+) handle exact platform top clearance on the scroll container (iPhone 64px total / Android 32px / Canvas 24px)
     if (!isCoverHeaderPage.value && !isTicketPage.value) {
@@ -5201,8 +5447,8 @@ function getWidgetMarginTopClass(index: number) {
     if (currentWidget?.type === 'GuestEPass' || currentWidget?.type === 'LiveQueuePass') {
       return 'mt-[8px]';
     }
-    // If text widget, MultipleChoice, FieldInput, or RegistrationForm is the first top widget on Cover, apply 24px top margin
-    if (currentWidget?.type === 'TextBanner' || currentWidget?.type === 'MultipleChoice' || currentWidget?.type === 'FieldInput' || currentWidget?.type === 'RegistrationForm') {
+    // If text widget, MultipleChoice, FieldInput, RegistrationForm, RaffleForm, or AccessVerification is the first top widget on Cover, apply 24px top margin
+    if (currentWidget?.type === 'TextBanner' || currentWidget?.type === 'MultipleChoice' || currentWidget?.type === 'FieldInput' || currentWidget?.type === 'RegistrationForm' || currentWidget?.type === 'RaffleForm' || currentWidget?.type === 'AccessVerification') {
       return 'mt-[24px]';
     }
     // If action button is the first top widget
@@ -6304,8 +6550,29 @@ function handleFieldInputChange(e: Event, widget: any) {
   }
 }
 
-// --- RegistrationForm Section Field Helpers ---
+// --- RegistrationForm & RaffleForm Section Field Helpers ---
 const focusedFormItemKey = ref<string | null>(null);
+
+function raffleSizesFor(widget: any): string[] {
+  const list = Array.isArray(widget?.props?.sizes) ? widget.props.sizes : [];
+  return list.map((s: any) => String(s || '').trim()).filter(Boolean);
+}
+
+function raffleSizeGridColsClass(widget: any): string {
+  const list = raffleSizesFor(widget);
+  const hasLongOption = list.some(s => s.length > 5);
+  if (hasLongOption) return list.length === 1 ? 'grid-cols-1' : 'grid-cols-2';
+  if (list.length <= 3) return 'grid-cols-3';
+  return 'grid-cols-4';
+}
+
+function selectRaffleSize(widget: any, size: string) {
+  if (!widget?.props) return;
+  widget.props.selectedSize = widget.props.selectedSize === size ? '' : size;
+  if (widget.props.sizeError) {
+    delete widget.props.sizeError;
+  }
+}
 
 function handleRegistrationFormContainerClick(widget: any) {
   handleSelectThisPage();
@@ -6837,7 +7104,16 @@ const isPageRequiredFieldsComplete = computed(() => {
           if (!emailRegex.test(val)) return false;
         }
       }
-    } else if (w.type === 'RegistrationForm') {
+    } else if (w.type === 'RegistrationForm' || w.type === 'RaffleForm') {
+      if (
+        w.type === 'RaffleForm' &&
+        w.props?.showSizePicker !== false &&
+        w.props?.sizeRequired !== false &&
+        raffleSizesFor(w).length > 0 &&
+        !String(w.props?.selectedSize || '').trim()
+      ) {
+        return false;
+      }
       const fields = (w.props?.fields || []) as any[];
       for (const f of fields) {
         if (f.required !== false) {
@@ -6915,6 +7191,9 @@ function isButtonInactive(widget: any, target: 'primary' | 'secondary' = 'primar
   const action = normalizeCtaAction(rawAction) || (target === 'secondary' ? 'link' : 'submit');
   if (action === 'link') {
     return false;
+  }
+  if (props.isLivePage && pausedAlert?.value?.active && widget.type !== 'GuestEPass' && widget.type !== 'LiveQueuePass') {
+    return true;
   }
   if (action === 'modal' && !modalRequiresFormValidation(widget, target)) {
     return false;
@@ -7152,6 +7431,12 @@ const stickyButtonForThisPage = computed(() => {
   );
   if (epassWithStickyCta) return epassWithStickyCta;
 
+  // 1c. Check if active page has a visible AccessVerification (always uses its built-in sticky-bottom CTA)
+  const verificationWithStickyCta = activePage.value.widget_tree.find(w =>
+    !w.isHidden && w.type === 'AccessVerification'
+  );
+  if (verificationWithStickyCta) return verificationWithStickyCta;
+
   // 2. Check if active page has an independent visible ActionButton with sticky-bottom
   const localBtn = activePage.value.widget_tree.find(w => !w.isHidden && w.type === 'ActionButton' && w.props?.positionMode === 'sticky-bottom');
   if (localBtn) return localBtn;
@@ -7333,7 +7618,7 @@ function handleDrop(e: DragEvent, targetIndex?: number) {
     const insertIdx = typeof targetIndex === 'number' ? targetIndex : undefined;
 
     if (dragData.type === 'HeroDrop') {
-      const check = editorStore.canAddWidget('HeroDrop');
+      const check = editorStore.canAddWidget('HeroDrop', activePage.value);
       if (!check.allowed) {
         if (check.reason) editorStore.showToast(check.reason);
         return;
@@ -7363,7 +7648,7 @@ function handleDrop(e: DragEvent, targetIndex?: number) {
         }
       }
     } else {
-      const check = editorStore.canAddWidget(dragData.type);
+      const check = editorStore.canAddWidget(dragData.type, activePage.value);
       if (!check.allowed) {
         if (check.reason) editorStore.showToast(check.reason);
         return;
@@ -7644,8 +7929,8 @@ function getQueueStatus(widget: any) {
 
 function getGuestName(widget: any) {
   if (isLivePass.value) return (livePass!.guestName || 'GUEST').toUpperCase();
-  // 1. Check if any RegistrationForm has a filled name field
-  const regWidgets = editorStore.pages.flatMap(p => p.widget_tree).filter(w => w.type === 'RegistrationForm');
+  // 1. Check if any RegistrationForm / RaffleForm has a filled name field
+  const regWidgets = editorStore.pages.flatMap(p => p.widget_tree).filter(w => w.type === 'RegistrationForm' || w.type === 'RaffleForm');
   for (const rw of regWidgets) {
     const fields = (rw.props?.fields || []) as any[];
     const fn = fields.find((f: any) => f.name?.toLowerCase().includes('first') || f.name?.toLowerCase().includes('given'))?.value?.trim();
@@ -7898,7 +8183,7 @@ function getBrandLogoAlign(widget: any) {
 
 function getEmail(widget: any) {
   if (isLivePass.value) return livePass!.email.toLowerCase();
-  const regWidgets = editorStore.pages.flatMap(p => p.widget_tree).filter(w => w.type === 'RegistrationForm');
+  const regWidgets = editorStore.pages.flatMap(p => p.widget_tree).filter(w => w.type === 'RegistrationForm' || w.type === 'RaffleForm');
   for (const rw of regWidgets) {
     const fields = (rw.props?.fields || []) as any[];
     const emailField = fields.find((f: any) => (f.name?.toLowerCase().includes('email') || f.type === 'email') && f.value?.trim());
@@ -8026,3 +8311,74 @@ function handleNoticeLinkClick(token: any, widget?: any) {
   }
 }
 </script>
+
+<style scoped>
+.copy-focus-spotlight {
+  border: 2px solid #0D72CB;
+  box-shadow:
+    0 0 0 2px rgba(96, 165, 250, 0.35),
+    0 0 34px rgba(13, 114, 203, 0.52),
+    0 0 14px rgba(59, 155, 240, 0.42),
+    inset 0 0 22px rgba(13, 114, 203, 0.16);
+}
+
+.copy-ambience-glow {
+  background: radial-gradient(
+    ellipse at 50% 50%,
+    rgba(59, 155, 240, 0.2) 0%,
+    rgba(13, 114, 203, 0.06) 55%,
+    transparent 100%
+  );
+  animation: copyAmbiencePulse 1.8s ease-in-out infinite;
+}
+
+.copy-ambience-bar {
+  position: absolute;
+  left: -40%;
+  width: 68%;
+  height: 3.5px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    90deg,
+    rgba(13, 114, 203, 0) 0%,
+    rgba(13, 114, 203, 0.95) 30%,
+    rgba(219, 234, 254, 1) 50%,
+    rgba(13, 114, 203, 0.95) 70%,
+    rgba(13, 114, 203, 0) 100%
+  );
+  filter: drop-shadow(0 0 10px rgba(96, 165, 250, 1));
+  animation: copyAmbienceSweep 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.copy-ambience-bar-top {
+  top: 0;
+}
+
+.copy-ambience-bar-bottom {
+  bottom: 0;
+  animation-delay: 0.85s;
+}
+
+@keyframes copyAmbienceSweep {
+  0% {
+    transform: translateX(0%);
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(220%);
+    opacity: 0.25;
+  }
+}
+
+@keyframes copyAmbiencePulse {
+  0%, 100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+</style>

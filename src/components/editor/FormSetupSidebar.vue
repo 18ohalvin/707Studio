@@ -15,18 +15,23 @@
     <div class="flex items-center justify-between gap-2 px-[16px] pt-[14px] pb-[11px] shrink-0 w-full border-b-[0.5px] border-[#f0f0f0]">
       <div class="flex items-center gap-2 min-w-0">
         <p class="font-sans font-medium text-[14px] leading-[18px] tracking-[-0.012em] text-black whitespace-nowrap">
-          Form
+          {{ isRaffleForm ? pick('Raffle Setup', 'Pengaturan Undian') : pick('Form Setup', 'Pengaturan Formulir') }}
         </p>
-        <span class="text-[10.5px] font-medium px-1.5 py-0.5 rounded-full bg-black/5 text-neutral-600">
-          {{ fields.length }} fields
+        <span class="text-[10.5px] font-medium px-1.5 py-0.5 rounded-full bg-black/5 text-neutral-600 shrink-0 whitespace-nowrap">
+          <template v-if="isRaffleForm && showSizePicker">
+            {{ pick('{sizes} sizes · {fields} fields', '{sizes} ukuran · {fields} kolom', { sizes: raffleSizes.length, fields: fields.length }) }}
+          </template>
+          <template v-else>
+            {{ fields.length === 1 ? pick('1 field', '1 kolom') : pick('{count} fields', '{count} kolom', { count: fields.length }) }}
+          </template>
         </span>
       </div>
       <button
         type="button"
         @click="$emit('close')"
         class="editor-drawer-close apple-press"
-        title="Close"
-        aria-label="Close"
+        :title="pick('Close', 'Tutup')"
+        :aria-label="pick('Close', 'Tutup')"
       >
         <X class="w-[13.5px] h-[13.5px] stroke-[2]" />
       </button>
@@ -34,75 +39,208 @@
 
     <!-- Single Scrollable Apple Disclosure Body (Zero Tabs) -->
     <div class="flex-1 overflow-y-auto w-full pb-[24px] no-scrollbar flex flex-col">
+      <!-- 0. Raffle Size / Option Picker (Compact & Optional — RaffleForm Only) -->
+      <InspectorSection
+        v-if="isRaffleForm"
+        :title="pick('Size / Option Picker', 'Pilihan Ukuran / Opsi')"
+        :default-open="true"
+        :summary="showSizePicker ? (raffleSizeSystem && raffleSizeSystem !== 'Custom' ? `${raffleSizeSystem} · ${raffleSizes.length}` : pick('{count} options', '{count} opsi', { count: raffleSizes.length })) : pick('Off', 'Nonaktif')"
+      >
+        <div class="flex flex-col gap-[14px] px-[20px] py-[16px] w-full border-b border-[#f0f0f0]">
+          <!-- 1-Tap On/Off Switch -->
+          <div class="flex items-center justify-between gap-3 w-full">
+            <div class="flex flex-col min-w-0">
+              <span class="font-707 font-medium text-[12.5px] leading-[17px] text-black">
+                {{ pick('Enable size or option picker', 'Aktifkan pilihan ukuran / opsi') }}
+              </span>
+              <span class="font-707 text-[11px] leading-[15px] text-neutral-500">
+                {{ pick('Turn off for giveaways with no size choice.', 'Matikan jika undian tidak butuh pilihan ukuran.') }}
+              </span>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              :aria-checked="showSizePicker"
+              @click="toggleShowSizePicker"
+              class="apple-glass-switch h-[22px] w-[38px]"
+              :class="{ 'is-on': showSizePicker }"
+            >
+              <span
+                class="apple-glass-switch-thumb size-[18px]"
+                :class="showSizePicker ? 'translate-x-[16px]' : 'translate-x-0'"
+              />
+            </button>
+          </div>
+
+          <template v-if="showSizePicker">
+            <!-- Quick Preset Pills -->
+            <div class="flex flex-col gap-[6px] w-full">
+              <span class="font-707 font-medium text-[11.5px] text-neutral-600">
+                {{ pick('Quick Preset', 'Preset Cepat') }}
+              </span>
+              <div class="flex flex-wrap gap-1.5 w-full">
+                <button
+                  v-for="preset in RAFFLE_SIZE_PRESETS"
+                  :key="preset.id"
+                  type="button"
+                  @click="applyRaffleSizePreset(preset)"
+                  :class="raffleSizeSystem === preset.id ? 'apple-glass-btn-dark font-medium' : 'apple-glass-btn text-neutral-700'"
+                  class="h-[27px] px-2.5 rounded-[7px] font-707 text-[11px] flex items-center justify-center transition-all cursor-pointer"
+                >
+                  {{ preset.label }}
+                </button>
+              </div>
+            </div>
+
+            <!-- Compact Chips + 1-Line Add Input -->
+            <div class="flex flex-col gap-[8px] w-full">
+              <div class="flex items-center justify-between">
+                <span class="font-707 font-medium text-[11.5px] text-neutral-600">
+                  {{ pick('Available Options', 'Opsi Tersedia') }}
+                </span>
+                <span class="font-707 text-[10.5px] text-neutral-400">
+                  {{ raffleSizes.length }}
+                </span>
+              </div>
+
+              <div v-if="raffleSizes.length > 0" class="flex flex-wrap gap-1.5 w-full">
+                <span
+                  v-for="(sz, sIdx) in raffleSizes"
+                  :key="`${sz}-${sIdx}`"
+                  class="inline-flex items-center gap-1 h-[26px] pl-2.5 pr-1.5 rounded-[6px] bg-white border border-black/15 font-707 text-[11.5px] text-black"
+                >
+                  <span>{{ sz }}</span>
+                  <button
+                    type="button"
+                    @click="removeRaffleSize(sIdx)"
+                    class="size-[16px] rounded-full hover:bg-black/10 flex items-center justify-center text-neutral-400 hover:text-black cursor-pointer transition-colors"
+                    :title="pick('Remove', 'Hapus')"
+                  >
+                    <X class="size-2.5 stroke-[2.2]" />
+                  </button>
+                </span>
+              </div>
+
+              <!-- Add Size / Option Row -->
+              <div class="flex items-center gap-1.5 w-full">
+                <div class="flex-1 min-w-0 border-[0.5px] border-[#ccc] focus-within:border-black rounded-[7px] px-2.5 h-[32px] flex items-center bg-white transition-colors">
+                  <input
+                    v-model="newRaffleSizeDraft"
+                    @keydown.enter.prevent="addRaffleSizeFromDraft"
+                    :placeholder="pick('Add size or option (e.g. 13 or XL)…', 'Tambah ukuran / opsi (cth. 13 atau XL)…')"
+                    class="w-full font-707 text-[11.5px] text-black focus:outline-none placeholder:text-neutral-400"
+                  />
+                </div>
+                <button
+                  type="button"
+                  @click="addRaffleSizeFromDraft"
+                  :disabled="!newRaffleSizeDraft.trim()"
+                  class="apple-glass-btn-dark h-[32px] px-2.5 rounded-[7px] font-707 text-[11px] font-medium flex items-center gap-1 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed shrink-0"
+                >
+                  <Plus class="size-3" />
+                  <span>{{ pick('Add', 'Tambah') }}</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Picker Label -->
+            <div class="flex flex-col gap-[5px] w-full">
+              <span class="font-707 font-medium text-[11.5px] text-neutral-600">
+                {{ pick('Picker Label', 'Label Pilihan') }}
+              </span>
+              <div class="relative border-[0.5px] border-[#ccc] focus-within:border-black rounded-[7px] px-2.5 h-[32px] flex items-center bg-white transition-colors">
+                <input
+                  v-model="raffleSizeLabel"
+                  :placeholder="pick('Select Size', 'Pilih Ukuran')"
+                  class="w-full pr-[28px] font-707 text-[12px] text-black focus:outline-none placeholder:text-neutral-400"
+                />
+                <AiRefineButton
+                  :text="raffleSizeLabel"
+                  field-role="field label"
+                  widget-type="RaffleForm"
+                  :sibling-context="title"
+                  @apply="raffleSizeLabel = $event"
+                />
+              </div>
+            </div>
+          </template>
+        </div>
+      </InspectorSection>
+
       <!-- 1. Fields Manager (Open by default) -->
-      <InspectorSection title="Fields" :default-open="true" :summary="`${fields.length} active`">
+      <InspectorSection :title="isRaffleForm ? pick('Guest Details', 'Data Peserta') : pick('Fields', 'Kolom Formulir')" :default-open="true" :summary="pick('{count} active', '{count} aktif', { count: fields.length })">
       <!-- Section: Form Fields Manager -->
       <div class="content-stretch flex flex-col gap-[14px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
         <div class="flex items-center justify-between w-full">
           <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-            Fields ({{ fields.length }})
+            {{ pick('Fields ({count})', 'Kolom ({count})', { count: fields.length }) }}
           </p>
         </div>
 
-        <!-- Minimalist Fields List -->
+        <!-- Minimalist 2-Row Fields List (Full-width field label, zero clipping) -->
         <div class="flex flex-col gap-[8px] w-full">
           <div 
             v-for="(field, index) in fields" 
             :key="field.id"
-            class="flex flex-col rounded-[8px] bg-white border border-[#e5e5e5] hover:border-black/30 transition-all shadow-xs overflow-hidden"
+            class="flex flex-col rounded-[10px] bg-white border border-[#e5e5e5] hover:border-black/30 transition-all shadow-xs overflow-hidden"
           >
-            <div class="flex items-center justify-between p-3 gap-3">
-              <!-- Grip -->
-              <div class="text-neutral-400 hover:text-black shrink-0 cursor-grab">
-                <GripVertical class="size-4" />
-              </div>
+            <div class="flex flex-col gap-2 px-3 py-2.5">
+              <!-- Row 1: Grip + Full-Width Field Name + Delete -->
+              <div class="flex items-center gap-2 w-full">
+                <div class="text-neutral-400 hover:text-black shrink-0 cursor-grab">
+                  <GripVertical class="size-3.5" />
+                </div>
 
-              <!-- Field Name Input & Type Badge -->
-              <div class="flex-1 min-w-0 flex items-center gap-2">
                 <input 
                   v-model="field.name"
                   @input="updateFieldLabel(index, field.name)"
-                  class="font-707 font-medium text-[13px] text-black bg-transparent outline-none border-b border-transparent focus:border-black py-0.5 w-full min-w-0"
-                  placeholder="Field Label"
+                  class="flex-1 min-w-0 font-707 font-medium text-[13px] leading-[18px] text-black bg-transparent outline-none border-b border-transparent focus:border-black py-0.5"
+                  :placeholder="pick('Field name', 'Nama kolom')"
                 />
-                <!-- Field Type Indicator -->
-                <span class="font-707 text-[10px] text-neutral-500 uppercase px-2 py-0.5 rounded bg-neutral-100 shrink-0 font-medium tracking-tight">
-                  {{ field.type === 'tel' ? 'WhatsApp' : (field.type === 'file' ? 'File / Doc' : (field.type === 'date' || field.name.toLowerCase().includes('birth') ? 'Date' : (field.type || 'text'))) }}
-                </span>
+
+                <!-- Delete Field Button -->
+                <button 
+                  type="button"
+                  @click="removeField(index)"
+                  :disabled="fields.length <= 1"
+                  class="size-6 rounded-[6px] text-neutral-400 hover:text-red-600 hover:bg-red-50 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-20 disabled:cursor-not-allowed shrink-0"
+                  :title="pick('Remove field', 'Hapus kolom')"
+                >
+                  <Trash2 class="size-3.5" />
+                </button>
               </div>
 
-              <!-- File Upload Setup Expand Toggle (only for file fields) -->
-              <button
-                v-if="field.type === 'file'"
-                type="button"
-                @click="toggleUploadSettings(field.id)"
-                :class="isUploadSettingsOpen(field.id) ? 'apple-glass-btn-dark font-medium' : 'apple-glass-btn text-neutral-700'"
-                class="size-[28px] rounded-[6px] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
-                title="Customize Upload Settings"
-              >
-                <SlidersHorizontal class="size-3.5" />
-              </button>
+              <!-- Row 2: Type Badge + Controls -->
+              <div class="flex items-center justify-between gap-2 pl-[22px] w-full">
+                <span class="font-707 text-[10px] text-neutral-500 uppercase px-2 py-0.5 rounded bg-neutral-100 shrink-0 font-medium tracking-tight">
+                  {{ getFieldTypeBadge(field) }}
+                </span>
 
-              <!-- Required Pill Toggle -->
-              <button 
-                type="button"
-                @click="toggleFieldRequired(index)"
-                :class="field.required !== false ? 'apple-glass-btn-dark font-medium shadow-xs' : 'apple-glass-btn'"
-                class="px-2.5 h-[28px] rounded-[6px] flex items-center justify-center font-707 text-[11px] cursor-pointer shrink-0 transition-colors"
-              >
-                {{ field.required !== false ? 'Required' : 'Optional' }}
-              </button>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <!-- File Upload Setup Expand Toggle (only for file fields) -->
+                  <button
+                    v-if="field.type === 'file'"
+                    type="button"
+                    @click="toggleUploadSettings(field.id)"
+                    :class="isUploadSettingsOpen(field.id) ? 'apple-glass-btn-dark font-medium' : 'apple-glass-btn text-neutral-700'"
+                    class="h-[26px] px-2 rounded-[6px] flex items-center justify-center gap-1 font-707 text-[10.5px] cursor-pointer shrink-0 transition-colors"
+                    :title="pick('Upload settings', 'Pengaturan unggah')"
+                  >
+                    <SlidersHorizontal class="size-3" />
+                    <span>{{ pick('Settings', 'Atur') }}</span>
+                  </button>
 
-              <!-- Delete Field Button -->
-              <button 
-                type="button"
-                @click="removeField(index)"
-                :disabled="fields.length <= 1"
-                class="size-7 rounded-[6px] text-neutral-400 hover:text-red-600 hover:bg-red-50 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-20 disabled:cursor-not-allowed shrink-0"
-                title="Remove Field"
-              >
-                <Trash2 class="size-3.5" />
-              </button>
+                  <!-- Required Pill Toggle -->
+                  <button 
+                    type="button"
+                    @click="toggleFieldRequired(index)"
+                    :class="field.required !== false ? 'apple-glass-btn-dark font-medium shadow-xs' : 'apple-glass-btn'"
+                    class="px-2.5 h-[26px] rounded-[6px] flex items-center justify-center font-707 text-[11px] cursor-pointer shrink-0 transition-colors"
+                  >
+                    {{ field.required !== false ? pick('Required', 'Wajib diisi') : pick('Optional', 'Opsional') }}
+                  </button>
+                </div>
+              </div>
             </div>
 
             <!-- Inline File Upload Configuration Drawer (Size, Types, Limit, Helper Copy) -->
@@ -113,14 +251,14 @@
               <!-- Helper Text -->
               <div class="flex flex-col gap-1 w-full">
                 <div class="flex items-center gap-1.5">
-                  <span class="font-707 text-[11px] font-medium text-neutral-600">Helper Text</span>
-                  <InfoHint text="Instruction line displayed under the upload box title (leave blank for automatic type & size summary)." />
+                  <span class="font-707 text-[11px] font-medium text-neutral-600">{{ pick('Helper Text', 'Teks Bantuan') }}</span>
+                  <InfoHint :text="pick('Short note shown under the upload box. Leave blank to auto-show accepted types and size.', 'Catatan singkat di bawah kotak unggah. Kosongkan agar jenis file dan ukuran tampil otomatis.')" />
                 </div>
                 <div class="border-[0.5px] border-[#ccc] focus-within:border-black rounded-[6px] px-2.5 h-[32px] flex items-center bg-white transition-colors">
                   <input
                     :value="field.placeholder || ''"
                     @input="updateFileFieldProps(index, { placeholder: ($event.target as HTMLInputElement).value })"
-                    :placeholder="formatUploadHelperSummary(field)"
+                    :placeholder="getUploadHelperPlaceholder(field)"
                     class="w-full font-707 text-[11.5px] text-black focus:outline-none placeholder:text-neutral-400"
                   />
                 </div>
@@ -129,8 +267,8 @@
               <!-- Allowed File Types -->
               <div class="flex flex-col gap-1.5 w-full">
                 <div class="flex items-center gap-1.5">
-                  <span class="font-707 text-[11px] font-medium text-neutral-600">Allowed File Types</span>
-                  <InfoHint text="Restrict which file categories guests can upload in this field." />
+                  <span class="font-707 text-[11px] font-medium text-neutral-600">{{ pick('Accepted File Types', 'Jenis File yang Diterima') }}</span>
+                  <InfoHint :text="pick('Choose which file types guests can upload here.', 'Pilih jenis file yang boleh diunggah tamu di kolom ini.')" />
                 </div>
                 <div class="grid grid-cols-3 gap-1.5 w-full">
                   <button
@@ -139,10 +277,10 @@
                     type="button"
                     @click="toggleFileFieldCategory(index, cat.id)"
                     :class="getFieldCategories(field).includes(cat.id) ? 'apple-glass-btn-dark font-medium' : 'apple-glass-btn'"
-                    class="h-[30px] px-2 rounded-[8px] text-[11px] font-707 flex items-center justify-center gap-1 transition-all cursor-pointer truncate"
+                    class="h-[30px] px-1.5 rounded-[8px] text-[11px] font-707 flex items-center justify-center gap-1 transition-all cursor-pointer whitespace-nowrap"
                   >
                     <Check v-if="getFieldCategories(field).includes(cat.id)" class="size-3 shrink-0 stroke-[2.5]" />
-                    <span class="truncate">{{ cat.label }}</span>
+                    <span>{{ getUploadCategoryLabel(cat.id) }}</span>
                   </button>
                 </div>
               </div>
@@ -152,8 +290,8 @@
                 <!-- Max Size -->
                 <div class="flex flex-col gap-1.5">
                   <div class="flex items-center gap-1">
-                    <span class="font-707 text-[11px] font-medium text-neutral-600">Max Size</span>
-                    <InfoHint text="Maximum file size allowed per uploaded file." />
+                    <span class="font-707 text-[11px] font-medium text-neutral-600">{{ pick('Max File Size', 'Ukuran Maksimal') }}</span>
+                    <InfoHint :text="pick('Largest size allowed for each uploaded file.', 'Batas ukuran maksimal untuk setiap file yang diunggah.')" />
                   </div>
                   <div class="grid grid-cols-4 gap-1">
                     <button
@@ -172,8 +310,8 @@
                 <!-- File Limit -->
                 <div class="flex flex-col gap-1.5">
                   <div class="flex items-center gap-1">
-                    <span class="font-707 text-[11px] font-medium text-neutral-600">File Limit</span>
-                    <InfoHint text="Allow one file or up to 3 files for this field." />
+                    <span class="font-707 text-[11px] font-medium text-neutral-600">{{ pick('File Limit', 'Jumlah File') }}</span>
+                    <InfoHint :text="pick('Let guests upload one file or up to 3 files.', 'Izinkan tamu mengunggah 1 file atau maksimal 3 file.')" />
                   </div>
                   <div class="grid grid-cols-2 gap-1">
                     <button
@@ -182,7 +320,7 @@
                       :class="field.allowMultiple !== true ? 'apple-glass-btn-dark font-medium' : 'apple-glass-btn'"
                       class="h-[28px] rounded-[7px] font-707 text-[10.5px] flex items-center justify-center transition-all cursor-pointer"
                     >
-                      Single
+                      {{ pick('1 file', '1 file') }}
                     </button>
                     <button
                       type="button"
@@ -190,7 +328,7 @@
                       :class="field.allowMultiple === true ? 'apple-glass-btn-dark font-medium' : 'apple-glass-btn'"
                       class="h-[28px] rounded-[7px] font-707 text-[10.5px] flex items-center justify-center transition-all cursor-pointer"
                     >
-                      Up to 3
+                      {{ pick('Up to 3', 'Maks. 3') }}
                     </button>
                   </div>
                 </div>
@@ -200,12 +338,12 @@
         </div>
       </div>
 
-      <!-- Smart Suggestion: Dedicated Visual Choice Page (Item 2a) -->
-      <div class="px-[24px] pt-4 pb-0 w-full">
-        <div class="p-3 rounded-[12px] bg-neutral-50/90 border border-black/5 flex items-center justify-between gap-3">
+      <!-- Smart Suggestion: Dedicated Visual Choice Page (RegistrationForm only — RaffleForm already has built-in picker) -->
+      <div v-if="!isRaffleForm" class="px-[24px] pt-4 pb-0 w-full">
+        <div class="p-3 rounded-[12px] bg-neutral-50/90 border border-black/5 flex items-center justify-between gap-2.5">
           <div class="flex items-center gap-1.5 min-w-0">
-            <span class="font-707 text-[12px] font-medium text-black truncate">Need size or item choices?</span>
-            <InfoHint text="Creates a visual card or image-grid selection step on a new page." />
+            <span class="font-707 text-[12px] leading-[16px] font-medium text-black">{{ pick('Need size or item choices?', 'Pilihan ukuran atau item?') }}</span>
+            <InfoHint class="shrink-0" :text="pick('Adds a new page with visual cards or an image grid for guests to pick from.', 'Menambahkan halaman baru berisi kartu pilihan atau grid gambar untuk dipilih tamu.')" />
           </div>
           <button 
             type="button"
@@ -213,7 +351,7 @@
             class="apple-glass-btn-dark px-3 h-[28px] rounded-full text-[11px] font-707 font-medium whitespace-nowrap transition-all cursor-pointer flex items-center gap-1 shrink-0"
           >
             <Plus class="size-3" />
-            <span>Add Page</span>
+            <span>{{ pick('Add Page', 'Tambah Halaman') }}</span>
           </button>
         </div>
       </div>
@@ -221,7 +359,7 @@
       <!-- Section: Add Preset Fields -->
       <div class="content-stretch flex flex-col gap-[12px] items-start p-[24px] shrink-0 w-full">
         <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-          Quick Add
+          {{ pick('Add Field', 'Tambah Kolom') }}
         </p>
         <div class="flex flex-wrap gap-2 w-full">
           <button 
@@ -232,26 +370,33 @@
             class="apple-glass-btn text-[12px] px-3 py-1.5 rounded-[8px] font-707 font-medium hover:border-black cursor-pointer transition-all flex items-center gap-1.5"
           >
             <Plus class="size-3 text-neutral-500" />
-            <span>{{ preset.name }}</span>
+            <span>{{ preset.displayLabel }}</span>
           </button>
         </div>
       </div>
       </InspectorSection>
 
       <!-- 2. Heading & Typography -->
-      <InspectorSection title="Heading & Typography" :summary="title || 'Header'">
+      <InspectorSection :title="pick('Heading & Text Style', 'Judul & Gaya Teks')" :summary="title || pick('Heading', 'Judul')">
       <!-- Title & Subtitle Input -->
       <div class="content-stretch flex flex-col gap-[14px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
         <!-- Widget Title -->
         <div class="flex flex-col gap-[6px] w-full">
           <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-            Heading
+            {{ pick('Heading', 'Judul') }}
           </p>
-          <div class="border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
+          <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
             <input 
               v-model="title"
-              placeholder="e.g. REGISTRATION FORM"
-              class="w-full text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 uppercase tracking-tight"
+              :placeholder="pick('e.g. REGISTRATION FORM', 'cth. FORMULIR REGISTRASI')"
+              class="w-full pr-[30px] text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 uppercase tracking-tight"
+            />
+            <AiRefineButton
+              :text="title"
+              field-role="heading"
+              :widget-type="currentWidget?.type"
+              :sibling-context="subtitle"
+              @apply="title = $event"
             />
           </div>
         </div>
@@ -260,9 +405,9 @@
         <div class="flex flex-col gap-[6px] w-full pt-1">
           <div class="flex items-center gap-1.5">
             <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-              Heading Size
+              {{ pick('Heading Style', 'Gaya Judul') }}
             </p>
-            <InfoHint text="Typography preset for the form title above the input fields." />
+            <InfoHint :text="pick('Pick a text size and style for the form heading.', 'Pilih ukuran dan gaya teks untuk judul formulir.')" />
           </div>
           <div class="relative w-full" ref="titleDropdownRef">
             <button 
@@ -309,34 +454,41 @@
         <!-- Subtitle Text -->
         <div class="flex flex-col gap-[6px] w-full pt-1">
           <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-            Subtitle
+            {{ pick('Subtitle', 'Subjudul') }}
           </p>
-          <div class="border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
+          <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
             <input 
               v-model="subtitle"
-              placeholder="e.g. Fill in your details below to register."
-              class="w-full text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400"
+              :placeholder="pick('e.g. Fill in your details below to register.', 'cth. Isi data dirimu di bawah untuk mendaftar.')"
+              class="w-full pr-[30px] text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400"
+            />
+            <AiRefineButton
+              :text="subtitle"
+              field-role="subtitle"
+              :widget-type="currentWidget?.type"
+              :sibling-context="title"
+              @apply="subtitle = $event"
             />
           </div>
         </div>
       </div>
       </InspectorSection>
 
-      <!-- 3. Validation Summary -->
-      <InspectorSection title="Validation Summary" :summary="`${requiredFieldsCount}/${fields.length} required`">
+      <!-- 3. Validation Summary (RegistrationForm only — keeps Raffle Setup compact to 3 calm sections) -->
+      <InspectorSection v-if="!isRaffleForm" :title="pick('Field Rules', 'Ringkasan Kolom')" :summary="pick('{req}/{total} required', '{req}/{total} wajib', { req: requiredFieldsCount, total: fields.length })">
       <div class="content-stretch flex flex-col gap-[14px] items-start p-[24px] shrink-0 w-full">
         <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-          Field Summary
+          {{ pick('Field Summary', 'Ringkasan Kolom') }}
         </p>
 
         <!-- Stats Overview Cards -->
         <div class="grid grid-cols-2 gap-2.5 w-full">
           <div class="p-3 rounded-[8px] bg-neutral-50 border border-neutral-200/80 flex flex-col gap-0.5">
-            <span class="text-[11px] font-707 text-neutral-500 font-normal">Required</span>
+            <span class="text-[11px] font-707 text-neutral-500 font-normal">{{ pick('Required', 'Wajib diisi') }}</span>
             <span class="text-[16px] font-707 font-bold text-black">{{ requiredFieldsCount }} / {{ fields.length }}</span>
           </div>
           <div class="p-3 rounded-[8px] bg-neutral-50 border border-neutral-200/80 flex flex-col gap-0.5">
-            <span class="text-[11px] font-707 text-neutral-500 font-normal">Optional</span>
+            <span class="text-[11px] font-707 text-neutral-500 font-normal">{{ pick('Optional', 'Opsional') }}</span>
             <span class="text-[16px] font-707 font-bold text-neutral-600">{{ fields.length - requiredFieldsCount }}</span>
           </div>
         </div>
@@ -349,19 +501,21 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
 import { useEditorStore } from '../../stores/editorStore.ts';
+import { useI18n } from '../../i18n/index.ts';
 import type { FormFieldItem } from '../../types/editor.ts';
 import { X, ChevronDown, GripVertical, Trash2, Plus, SlidersHorizontal, Check } from 'lucide-vue-next';
 import { useModalPopover } from '../common/modalPopover.ts';
 import InfoHint from '../common/InfoHint.vue';
 import InspectorSection from './InspectorSection.vue';
+import AiRefineButton from './AiRefineButton.vue';
 import {
   UPLOAD_FORMAT_CATEGORIES,
   UPLOAD_MAX_SIZE_OPTIONS,
   DEFAULT_UPLOAD_CATEGORIES,
   DEFAULT_UPLOAD_EXTENSIONS,
   getExtensionsForCategories,
+  resolveUploadExtensions,
   toggleUploadCategoryList,
-  formatUploadHelperSummary,
   type UploadFormatCategoryId
 } from './uploadFieldConfig.ts';
 
@@ -374,6 +528,7 @@ defineEmits<{
 }>();
 
 const editorStore = useEditorStore();
+const { pick } = useI18n();
 const sidebarRef = ref<HTMLElement | null>(null);
 const titleDropdownRef = ref<HTMLElement | null>(null);
 const isTitleDropdownOpen = ref(false);
@@ -382,23 +537,105 @@ const { style: titlePopoverStyle, menuRef: titleMenuRef } = useModalPopover(titl
 const currentWidget = computed(() => {
   if (!editorStore.selectedWidgetId) return null;
   const w = editorStore.currentPage.widget_tree.find(w => w.id === editorStore.selectedWidgetId);
-  return w && w.type === 'RegistrationForm' ? w : null;
+  return w && (w.type === 'RegistrationForm' || w.type === 'RaffleForm') ? w : null;
 });
 
-const title = computed({
-  get: () => currentWidget.value?.props?.title ?? 'REGISTRATION FORM',
+const isRaffleForm = computed(() => currentWidget.value?.type === 'RaffleForm');
+
+const RAFFLE_SIZE_PRESETS = computed(() => [
+  { id: 'US Mens', label: pick('US Mens', 'US Pria'), sizes: ['7', '7.5', '8', '8.5', '9', '9.5', '10', '10.5', '11', '12'] },
+  { id: 'US Womens', label: pick('US Womens', 'US Wanita'), sizes: ['5', '5.5', '6', '6.5', '7', '7.5', '8', '8.5', '9', '10'] },
+  { id: 'EU', label: 'EU', sizes: ['38', '39', '40', '41', '42', '43', '44', '45'] },
+  { id: 'Apparel', label: pick('Apparel', 'Pakaian'), sizes: ['XS', 'S', 'M', 'L', 'XL', 'XXL'] },
+  { id: 'Custom', label: pick('Custom', 'Kustom'), sizes: null as string[] | null }
+]);
+
+const newRaffleSizeDraft = ref('');
+
+const showSizePicker = computed(() => currentWidget.value?.props?.showSizePicker !== false);
+
+const raffleSizeSystem = computed(() => String(currentWidget.value?.props?.sizeSystem || 'US Mens'));
+
+const raffleSizes = computed<string[]>(() => {
+  const list = Array.isArray(currentWidget.value?.props?.sizes) ? currentWidget.value!.props.sizes : [];
+  return list.map((s: any) => String(s || '').trim()).filter(Boolean);
+});
+
+const raffleSizeLabel = computed({
+  get: () => String(currentWidget.value?.props?.sizeLabel ?? 'Select Size'),
   set: (val: string) => {
     if (currentWidget.value) {
-      editorStore.updateWidgetProps(currentWidget.value.id, { title: val });
+      editorStore.updateWidgetProps(currentWidget.value.id, { sizeLabel: val });
+    }
+  }
+});
+
+function toggleShowSizePicker() {
+  if (!currentWidget.value) return;
+  editorStore.updateWidgetProps(currentWidget.value.id, { showSizePicker: !showSizePicker.value });
+}
+
+function applyRaffleSizePreset(preset: { id: string; sizes: string[] | null }) {
+  if (!currentWidget.value) return;
+  if (preset.sizes) {
+    editorStore.updateWidgetProps(currentWidget.value.id, {
+      sizeSystem: preset.id,
+      sizes: [...preset.sizes]
+    });
+  } else {
+    editorStore.updateWidgetProps(currentWidget.value.id, {
+      sizeSystem: 'Custom'
+    });
+  }
+}
+
+function removeRaffleSize(index: number) {
+  if (!currentWidget.value) return;
+  const updated = raffleSizes.value.filter((_, i) => i !== index);
+  editorStore.updateWidgetProps(currentWidget.value.id, { sizes: updated });
+}
+
+function addRaffleSizeFromDraft() {
+  if (!currentWidget.value) return;
+  const raw = newRaffleSizeDraft.value.trim();
+  if (!raw) return;
+  const incoming = raw
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean);
+  if (!incoming.length) return;
+  const existing = new Set(raffleSizes.value.map(s => s.toLowerCase()));
+  const merged = [...raffleSizes.value];
+  for (const item of incoming) {
+    if (!existing.has(item.toLowerCase())) {
+      merged.push(item);
+      existing.add(item.toLowerCase());
+    }
+  }
+  editorStore.updateWidgetProps(currentWidget.value.id, { sizes: merged });
+  newRaffleSizeDraft.value = '';
+}
+
+const title = computed({
+  get: () => currentWidget.value?.props?.title ?? currentWidget.value?.props?.heading ?? (isRaffleForm.value ? 'ENTER RAFFLE' : 'REGISTRATION FORM'),
+  set: (val: string) => {
+    if (currentWidget.value) {
+      editorStore.updateWidgetProps(
+        currentWidget.value.id,
+        isRaffleForm.value ? { title: val, heading: val } : { title: val }
+      );
     }
   }
 });
 
 const subtitle = computed({
-  get: () => currentWidget.value?.props?.subtitle ?? 'Fill in your details below to register.',
+  get: () => currentWidget.value?.props?.subtitle ?? currentWidget.value?.props?.subheading ?? (isRaffleForm.value ? 'One entry per verified guest.' : 'Fill in your details below to register.'),
   set: (val: string) => {
     if (currentWidget.value) {
-      editorStore.updateWidgetProps(currentWidget.value.id, { subtitle: val });
+      editorStore.updateWidgetProps(
+        currentWidget.value.id,
+        isRaffleForm.value ? { subtitle: val, subheading: val } : { subtitle: val }
+      );
     }
   }
 });
@@ -407,23 +644,48 @@ const currentTitleTypographyId = computed(() => {
   return currentWidget.value?.props?.titleTypographyStyle || currentWidget.value?.props?.typographyStyle || 'heading-3';
 });
 
-const typographyOptions = [
-  { id: 'display-h1', label: 'Display H1', previewClass: 'font-707 text-[16px] font-medium tracking-tight uppercase', desc: 'Hero display headline', size: '32px' },
-  { id: 'heading-1', label: 'Heading 1', previewClass: 'font-707 text-[15px] font-medium tracking-tight uppercase', desc: 'Primary title', size: '24px' },
-  { id: 'heading-2', label: 'Heading 2', previewClass: 'font-707 text-[14px] font-medium uppercase', desc: 'Section header', size: '20px' },
-  { id: 'heading-3', label: 'Heading 3', previewClass: 'font-707 text-[13px] font-medium uppercase', desc: 'Default component title', size: '16px' },
-  { id: 'heading-4', label: 'Heading 4', previewClass: 'font-707 text-[12px] font-medium uppercase', desc: 'Compact headline', size: '14px' },
-  { id: 'subtext-lead', label: 'Subtext Lead', previewClass: 'font-707 text-[13px] font-medium text-neutral-700', desc: 'Lead descriptive text', size: '16px' },
-  { id: 'body-text-medium', label: 'Body Text Medium', previewClass: 'font-707 text-[12px] font-medium text-neutral-800', desc: 'Balanced body emphasis', size: '12px' },
-  { id: 'body-text', label: 'Body Text', previewClass: 'font-707 text-[12px] font-normal text-neutral-700', desc: 'Standard readable paragraph', size: '12px' },
-  { id: 'button-cta', label: 'Button CTA Text', previewClass: 'font-707 text-[12px] font-medium uppercase tracking-wider', desc: 'Uppercase interactive label', size: '12px' },
-  { id: 'caption', label: 'Caption', previewClass: 'font-707 text-[10px] font-normal text-neutral-500 uppercase', desc: 'Small footnote metadata', size: '10px' }
-];
+const typographyOptions = computed(() => [
+  { id: 'display-h1', label: pick('Display H1', 'Judul Besar H1'), previewClass: 'font-707 text-[16px] font-medium tracking-tight uppercase', desc: pick('Big hero heading', 'Judul utama paling besar'), size: '32px' },
+  { id: 'heading-1', label: pick('Heading 1', 'Judul 1'), previewClass: 'font-707 text-[15px] font-medium tracking-tight uppercase', desc: pick('Primary title', 'Judul utama'), size: '24px' },
+  { id: 'heading-2', label: pick('Heading 2', 'Judul 2'), previewClass: 'font-707 text-[14px] font-medium uppercase', desc: pick('Section heading', 'Judul bagian'), size: '20px' },
+  { id: 'heading-3', label: pick('Heading 3', 'Judul 3'), previewClass: 'font-707 text-[13px] font-medium uppercase', desc: pick('Default form title', 'Judul formulir bawaan'), size: '16px' },
+  { id: 'heading-4', label: pick('Heading 4', 'Judul 4'), previewClass: 'font-707 text-[12px] font-medium uppercase', desc: pick('Compact heading', 'Judul ringkas'), size: '14px' },
+  { id: 'subtext-lead', label: pick('Lead Text', 'Teks Pengantar'), previewClass: 'font-707 text-[13px] font-medium text-neutral-700', desc: pick('Short intro text', 'Teks pengantar singkat'), size: '16px' },
+  { id: 'body-text-medium', label: pick('Body Medium', 'Teks Isi Tebal'), previewClass: 'font-707 text-[12px] font-medium text-neutral-800', desc: pick('Slightly bold body text', 'Teks isi sedikit tebal'), size: '12px' },
+  { id: 'body-text', label: pick('Body Text', 'Teks Isi'), previewClass: 'font-707 text-[12px] font-normal text-neutral-700', desc: pick('Regular paragraph text', 'Teks paragraf biasa'), size: '12px' },
+  { id: 'button-cta', label: pick('Button Text', 'Teks Tombol'), previewClass: 'font-707 text-[12px] font-medium uppercase tracking-wider', desc: pick('Uppercase button label', 'Label tombol huruf kapital'), size: '12px' },
+  { id: 'caption', label: pick('Caption', 'Keterangan Kecil'), previewClass: 'font-707 text-[10px] font-normal text-neutral-500 uppercase', desc: pick('Small note or footnote', 'Catatan atau keterangan kecil'), size: '10px' }
+]);
 
 const currentTitleTypographyLabel = computed(() => {
-  const match = typographyOptions.find(o => o.id === currentTitleTypographyId.value);
-  return match ? `${match.label} (${match.size})` : 'Heading 3 (16px)';
+  const match = typographyOptions.value.find(o => o.id === currentTitleTypographyId.value);
+  return match ? `${match.label} (${match.size})` : `${pick('Heading 3', 'Judul 3')} (16px)`;
 });
+
+function getFieldTypeBadge(field: FormFieldItem): string {
+  if (field.type === 'tel') return 'WhatsApp';
+  if (field.type === 'file') return pick('File', 'Dokumen');
+  if (field.type === 'date' || field.name.toLowerCase().includes('birth')) return pick('Date', 'Tanggal');
+  if (field.type === 'email') return 'Email';
+  if (field.type === 'gender') return pick('Gender', 'Gender');
+  return pick('Text', 'Teks');
+}
+
+function getUploadCategoryLabel(catId: UploadFormatCategoryId): string {
+  if (catId === 'documents') return pick('Docs', 'Dokumen');
+  if (catId === 'images') return pick('Images', 'Gambar');
+  if (catId === 'spreadsheets') return pick('Sheets', 'Sheet');
+  return catId;
+}
+
+function getUploadHelperPlaceholder(field: FormFieldItem): string {
+  const exts = resolveUploadExtensions(field)
+    .map(e => e.replace(/^\./, '').toUpperCase())
+    .slice(0, 4);
+  const maxMb = field.maxSizeMb || 10;
+  const extText = exts.length ? exts.join(', ') : 'PDF, PNG, JPG';
+  return pick('Tap to choose file ({exts}, up to {size}MB)', 'Ketuk untuk pilih file ({exts}, maks. {size}MB)', { exts: extText, size: maxMb });
+}
 
 function selectTitleTypography(id: string) {
   if (currentWidget.value) {
@@ -533,24 +795,24 @@ function handleAddChoicePage() {
       height: 48,
       showIcon: false
     });
-    editorStore.showToast('Choice page added with navigation button');
+    editorStore.showToast(pick('Choice page added with a submit button', 'Halaman pilihan dan tombol kirim berhasil ditambahkan'));
   }
 }
 
-const availablePresets = [
-  { name: 'First Name', placeholder: 'First Name*', type: 'text' },
-  { name: 'Last Name', placeholder: 'Last Name*', type: 'text' },
-  { name: 'Email Address', placeholder: 'Email Address*', type: 'email' },
-  { name: 'WhatsApp Number', placeholder: 'WhatsApp Number*', type: 'tel', countryCode: '+62' },
-  { name: 'Gender', placeholder: 'Select Gender*', type: 'gender' },
-  { name: 'Instagram Handle', placeholder: 'Instagram Handle*', type: 'text' },
-  { name: 'Date of Birth', placeholder: 'DD / MM / YYYY', type: 'date' },
-  { name: 'Upload Document / ID', placeholder: '', type: 'file' },
-  { name: 'National ID / KTP', placeholder: 'Enter 16-digit KTP number', type: 'text' },
-  { name: 'Custom Field', placeholder: 'Field Details*', type: 'text' }
-];
+const availablePresets = computed(() => [
+  { name: 'First Name', displayLabel: pick('First Name', 'Nama Depan'), placeholder: 'First Name*', type: 'text' },
+  { name: 'Last Name', displayLabel: pick('Last Name', 'Nama Belakang'), placeholder: 'Last Name*', type: 'text' },
+  { name: 'Email Address', displayLabel: pick('Email', 'Email'), placeholder: 'Email Address*', type: 'email' },
+  { name: 'WhatsApp Number', displayLabel: pick('WhatsApp', 'WhatsApp'), placeholder: 'WhatsApp Number*', type: 'tel', countryCode: '+62' },
+  { name: 'Gender', displayLabel: pick('Gender', 'Jenis Kelamin'), placeholder: 'Select Gender*', type: 'gender' },
+  { name: 'Instagram Handle', displayLabel: pick('Instagram', 'Instagram'), placeholder: 'Instagram Handle*', type: 'text' },
+  { name: 'Date of Birth', displayLabel: pick('Date of Birth', 'Tanggal Lahir'), placeholder: 'DD / MM / YYYY', type: 'date' },
+  { name: 'Upload Document / ID', displayLabel: pick('Upload Document / ID', 'Unggah Dokumen / KTP'), placeholder: '', type: 'file' },
+  { name: 'National ID / KTP', displayLabel: pick('National ID / KTP', 'NIK / KTP'), placeholder: 'Enter 16-digit KTP number', type: 'text' },
+  { name: 'Custom Field', displayLabel: pick('Custom Field', 'Kolom Kustom'), placeholder: 'Field Details*', type: 'text' }
+]);
 
-function addFieldPreset(preset: typeof availablePresets[0]) {
+function addFieldPreset(preset: typeof availablePresets.value[0]) {
   if (!currentWidget.value) return;
   const isFilePreset = preset.type === 'file';
   const newField: FormFieldItem = {

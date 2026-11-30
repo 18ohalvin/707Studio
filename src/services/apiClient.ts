@@ -39,9 +39,13 @@ export function isAuthenticated(): boolean {
 
 export class ApiError extends Error {
   status: number;
-  constructor(message: string, status: number) {
+  code?: string;
+  data?: any;
+  constructor(message: string, status: number, code?: string, data?: any) {
     super(message);
     this.status = status;
+    this.code = code;
+    this.data = data;
   }
 }
 
@@ -133,7 +137,7 @@ export async function apiJson<T = any>(path: string, options: RequestInit = {}):
 
   if (!res.ok) {
     const body = await res.json().catch(() => ({} as any));
-    throw new ApiError(body?.error || body?.message || `HTTP ${res.status}`, res.status);
+    throw new ApiError(body?.error || body?.message || `HTTP ${res.status}`, res.status, body?.code, body);
   }
 
   return res.json() as Promise<T>;

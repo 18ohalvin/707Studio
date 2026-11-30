@@ -23,7 +23,8 @@ export type WidgetType =
      PassCTA widget currently displays nothing — needs a display built before
      it is used on a live page. */
   | 'PassCTA'
-  | 'DocumentUpload';
+  | 'DocumentUpload'
+  | 'AccessVerification';
 
 export interface UploadedFileItem {
   url: string;
@@ -128,7 +129,14 @@ export interface Brand {
 export type BackNavigationMode = 'allow' | 'block' | 'restart';
 export type HeaderLogoMode = 'all' | 'cover_confirmation';
 
-export type EmailTemplateVariantKey = 'pass' | 'applicationReceived' | 'ready';
+export type EmailTemplateVariantKey =
+  | 'pass'
+  | 'applicationReceived'
+  | 'declined'
+  | 'waitlist'
+  | 'promoted'
+  | 'ready'
+  | 'reminder';
 
 export interface EmailTemplateDesign {
   /** Whether this email notification stage is active and sent to guests. */
@@ -146,7 +154,11 @@ export interface CampaignEmailDesignConfig {
   activeVariant?: EmailTemplateVariantKey;
   pass: EmailTemplateDesign;
   applicationReceived: EmailTemplateDesign;
+  declined: EmailTemplateDesign;
+  waitlist: EmailTemplateDesign;
+  promoted: EmailTemplateDesign;
   ready: EmailTemplateDesign;
+  reminder: EmailTemplateDesign;
 }
 
 export type TicketThemeMode = 'light' | 'dark';
@@ -176,6 +188,7 @@ export interface TicketDesignConfig {
 export type CampaignGoal =
   | 'auto'
   | 'ticketing'
+  | 'invite_only'
   | 'queue'
   | 'raffle'
   | 'form'

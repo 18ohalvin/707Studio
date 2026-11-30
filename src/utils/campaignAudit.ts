@@ -149,6 +149,7 @@ function pageHasLocalCta(page: ActivationPage): boolean {
   return (page.widget_tree || []).some((w) => {
     if (w.isHidden) return false;
     if (w.type === 'ActionButton') return true;
+    if (w.type === 'AccessVerification') return true;
     if (w.type === 'HeroDrop' && (w.props?.isCtaEnabled || w.props?.showButton)) return true;
     return false;
   });
@@ -287,7 +288,7 @@ export function auditCampaign(
       const prev = pages[pi];
       if (!prev || prev.kind === 'ticket' || prev.kind === 'email') continue;
       const cta = (prev.widget_tree || []).find(
-        (w: WidgetItem) => !w.isHidden && (w.type === 'ActionButton' || (w.type === 'HeroDrop' && (w.props?.isCtaEnabled || w.props?.showButton)))
+        (w: WidgetItem) => !w.isHidden && (w.type === 'ActionButton' || w.type === 'AccessVerification' || (w.type === 'HeroDrop' && (w.props?.isCtaEnabled || w.props?.showButton)))
       );
       if (cta) {
         linkFromPageIndex = pi;
@@ -347,7 +348,8 @@ export function auditCampaign(
         w.type === 'RaffleForm' ||
         w.type === 'RsvpForm'
     );
-    const hasInteractiveInput = hasFormWidget || widgets.some(
+    const hasVerificationWidget = widgets.some((w: WidgetItem) => w.type === 'AccessVerification');
+    const hasInteractiveInput = hasFormWidget || hasVerificationWidget || widgets.some(
       (w: WidgetItem) => w.type === 'DocumentUpload' || w.type === 'MultipleChoice'
     );
     if (hasInteractiveInput) {
@@ -610,16 +612,25 @@ export function auditCampaign(
         }
       }
 
-      // Check 2c: ActionButton & HeroDrop CTA routes
-      if (w.type === 'ActionButton' || (w.type === 'HeroDrop' && (w.props?.isCtaEnabled || w.props?.showButton))) {
+      // Check 2c: ActionButton, HeroDrop & AccessVerification CTA routes
+      if (
+        w.type === 'ActionButton' ||
+        w.type === 'AccessVerification' ||
+        (w.type === 'HeroDrop' && (w.props?.isCtaEnabled || w.props?.showButton))
+      ) {
         const isHero = w.type === 'HeroDrop';
-        const isDual = w.props?.layoutMode === 'dual';
+        const isVerification = w.type === 'AccessVerification';
+        const isDual = !isVerification && w.props?.layoutMode === 'dual';
         const primaryLabel = String(
-          isHero
-            ? (w.props?.buttonText || w.props?.ctaLabel || w.props?.label || 'Button')
-            : (w.props?.label || w.props?.buttonText || 'Button')
+          isVerification
+            ? (w.props?.buttonLabel || w.props?.label || 'VERIFY & CONTINUE')
+            : isHero
+              ? (w.props?.buttonText || w.props?.ctaLabel || w.props?.label || 'Button')
+              : (w.props?.label || w.props?.buttonText || 'Button')
         ).trim();
-        const primaryAction = normalizeCtaAction(w.props?.actionType ?? w.props?.ctaActionType) || 'submit';
+        const primaryAction = isVerification
+          ? 'submit'
+          : (normalizeCtaAction(w.props?.actionType ?? w.props?.ctaActionType) || 'submit');
         const primaryTargetRaw = String(w.props?.targetPageId || w.props?.ctaTargetPageId || '').trim();
         const primaryUrl = String(w.props?.url || w.props?.ctaUrl || '').trim();
         const primaryEdgeId = `edge::${page.id}::primary::${w.id}`;
@@ -710,6 +721,21 @@ export function auditCampaign(
                         ? 'Guests submit this form but there’s no Live Queue Pass page after it yet.'
                         : 'Guests submit this form with no Thank You page or confirmation pop-up afterward.',
                   fixLabel: endingCta
+                });
+              } else if (isVerification) {
+                rawIssues.push({
+                  id: `dead_end::primary::${w.id}`,
+                  code: 'dead_end_button',
+                  severity: 'blocker',
+                  scope: 'page',
+                  pageId: page.id,
+                  pageIndex: index,
+                  pageLabel,
+                  widgetId: w.id,
+                  widgetType: w.type,
+                  title: 'Invite Check has no next page',
+                  detail: `“${primaryLabel}” has no page to open after verifying the guest. Pick a destination page or add a page after this step.`,
+                  fixLabel: 'Choose target page'
                 });
               } else if (!hasInteractiveInput) {
                 rawIssues.push({

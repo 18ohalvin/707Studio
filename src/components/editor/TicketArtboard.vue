@@ -21,7 +21,7 @@
               : 'bg-white/85 hover:bg-white text-[#111111] border-black/[0.09] shadow-2xs')"
       >
         <Ticket class="w-3 h-3 stroke-[2]" />
-        <span>Ticket (PDF)</span>
+        <span>{{ pick('Ticket (PDF)', 'Tiket (PDF)') }}</span>
       </button>
     </div>
 
@@ -318,6 +318,9 @@ import { TICKET_CONTEXT_KEY } from './ticket/ticketFields.ts';
 import { resolveTicketDesignConfig } from './ticket/ticketDesign.ts';
 import { sizedUrl } from '../../services/responsiveImage.ts';
 import { logoImageWidth } from './logoSize.ts';
+import { useI18n } from '../../i18n/index.ts';
+
+const { pick } = useI18n();
 
 const props = defineProps<{
   page: ActivationPage;

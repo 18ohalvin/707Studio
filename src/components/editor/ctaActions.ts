@@ -34,12 +34,16 @@ export function getFunnelTargetPages(
   return pages
     .map((p, index) => ({ p, index }))
     .filter(({ p }) => p.kind !== 'ticket' && p.kind !== 'email')
-    .map(({ p, index }, stepIdx) => ({
-      id: p.id,
-      index,
-      label: `Page ${stepIdx + 1}: ${p.title || p.page_name || `Step ${stepIdx + 1}`}`,
-      isCurrent: Boolean(currentPageId && p.id === currentPageId)
-    }));
+    .map(({ p, index }, stepIdx) => {
+      const rawName = String(p.title || p.page_name || '').trim();
+      const cleanedName = rawName.replace(/^page\s+\d+\s*[:·-]\s*/i, '').trim() || `Step ${stepIdx + 1}`;
+      return {
+        id: p.id,
+        index,
+        label: `Page ${stepIdx + 1}: ${cleanedName}`,
+        isCurrent: Boolean(currentPageId && p.id === currentPageId)
+      };
+    });
 }
 
 /**

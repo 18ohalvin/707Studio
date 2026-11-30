@@ -79,7 +79,7 @@
             class="login-logo-img"
           />
         </button>
-        <span class="login-beta-badge">1.5</span>
+        <span class="login-beta-badge">2.0</span>
 
         <div class="login-lang-switch" role="group" aria-label="Language">
           <button
@@ -788,6 +788,7 @@ import StudioIntroSplash from '../components/common/StudioIntroSplash.vue';
 import { useAuthStore } from '../stores/authStore.ts';
 import { useBrandStore } from '../stores/brandStore.ts';
 import { useEditorStore } from '../stores/editorStore.ts';
+import { useLocaleStore } from '../stores/localeStore.ts';
 import { FIGMA_ASSETS } from '../constants/figmaAssets.ts';
 
 type Lang = 'en' | 'id';
@@ -808,28 +809,22 @@ const route = useRoute();
 const authStore = useAuthStore();
 const brandStore = useBrandStore();
 const editorStore = useEditorStore();
+const localeStore = useLocaleStore();
 
 // Default Dark Mode on Login (matches 00-login/HANDOFF.md + opening animation), supports ?theme=light
 const isDark = ref(true);
 
-// Bilingual EN / ID detection (Opsi A: ?lang= -> localStorage -> navigator.language -> 'en')
-const lang = ref<Lang>('en');
+// Bilingual EN / ID synced with shared localeStore (the707_lang)
+const lang = computed(() => localeStore.lang);
 
 function detectInitialLang(): Lang {
   const q = String(route.query.lang || '').toLowerCase();
   if (q === 'id' || q === 'en') return q;
-  try {
-    const saved = localStorage.getItem('the707_lang');
-    if (saved === 'id' || saved === 'en') return saved;
-  } catch { /* ignore */ }
-  const browser = String((navigator.languages && navigator.languages[0]) || navigator.language || '').toLowerCase();
-  return browser.startsWith('id') ? 'id' : 'en';
+  return localeStore.lang;
 }
 
 function setLang(next: Lang) {
-  lang.value = next;
-  try { localStorage.setItem('the707_lang', next); } catch { /* ignore */ }
-  document.documentElement.setAttribute('lang', next);
+  localeStore.setLang(next);
 }
 
 const COPY = {
@@ -1127,6 +1122,11 @@ function handleIntroReveal() {
 function handleIntroDone() {
   showIntroOverlay.value = false;
   introCardReveal.value = false;
+  try {
+    localStorage.setItem('707_studio_2_0_launch_seen', '1');
+  } catch {
+    // ignore
+  }
   maybeOpenInternalNotice();
 }
 
@@ -1158,8 +1158,7 @@ function handleKeydown(e: KeyboardEvent) {
 }
 
 onMounted(() => {
-  lang.value = detectInitialLang();
-  document.documentElement.setAttribute('lang', lang.value);
+  setLang(detectInitialLang());
   if (route.query.theme === 'light') {
     isDark.value = false;
   }
@@ -1307,7 +1306,10 @@ async function handlePasswordSubmit() {
       } else if (authStore.isSuperAdmin) {
         router.push('/dev');
       } else {
-        router.push('/');
+        let seen20 = false;
+        try { seen20 = localStorage.getItem('707_seen_whats_new_2_0') === 'true'; } catch { /* ignore */ }
+        try { localStorage.setItem('707_studio_2_0_launch_seen', '1'); } catch { /* ignore */ }
+        router.push(seen20 ? '/' : { path: '/', query: { whatsnew: '1' } });
       }
     } else {
       errorMessage.value = res.error || t.value.errWrongPass;

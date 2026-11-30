@@ -8,14 +8,33 @@ import { readDataFile, writeDataFile } from '../fileStorage.js';
 import { requireAuth, getClaims, optionalClaims } from '../auth.js';
 import { accessiblePageIds, canViewPublicPage, findProjectForEntry } from '../access.js';
 import { PLACEHOLDER_EMAIL, emailKeyOf, clientKeyOf, phoneKeyOf, publicEntry, stripInternal } from '../submissionHelpers.js';
-import { sendPassEmail, sendWaitlistEmail, sendPromotedEmail, sendApplicationReceivedEmail } from '../mailer.js';
+import {
+  sendPassEmail,
+  sendWaitlistEmail,
+  sendPromotedEmail,
+  sendApplicationReceivedEmail,
+  sendDeclinedEmail,
+  sendReminderEmail
+} from '../mailer.js';
 import { route, storeFor, unavailable } from '../routeSupport.js';
-import { slotKey, poolKey, normalizePicks, decidePlaces, type SlotDef, type SlotPick } from '../slotHelpers.js';
-import { getSlotDefs, getAvailability, touchAvailability } from '../slots.js';
+import {
+  slotKey,
+  poolKey,
+  normalizePicks,
+  applyCapacityPolicyToDefs,
+  decidePlaces,
+  evaluateCampaignCapacity,
+  canPromoteWaitlistedCandidate,
+  type SlotDef,
+  type SlotPick,
+  type CapacityPolicy
+} from '../slotHelpers.js';
+import { getSlotDefs, getAvailability, touchAvailability, takenCounts } from '../slots.js';
 import { withClient } from '../dbClient.js';
 import {
   getQueueSettings,
   saveQueueSettings,
+  listScheduledReminderCampaigns,
   getNextQueueNumber,
   processQueueProgression,
   processQueueBatch,
@@ -25,10 +44,23 @@ import {
   generateWaLinkPayload,
   extractPhoneNumber,
   normalizeWhatsAppNumber,
-  formatWhatsAppDisplay
+  formatWhatsAppDisplay,
+  evaluateRegistrationWindow,
+  evaluateAccessGate,
+  evaluateDoorHours
 } from '../queueManager.js';
 import { publicBaseUrl } from '../publicUrl.js';
-import { recordWaLog } from '../queueHelpers.js';
+import { recordWaLog, isReminderDue } from '../queueHelpers.js';
+import {
+  listAllowlist,
+  importAllowlist,
+  deleteAllowlistEntries,
+  findMatchingAllowlistEntry,
+  findAllowlistEntryById,
+  markAllowlistClaimed,
+  signVerificationToken,
+  verifyVerificationToken
+} from '../allowlistStore.js';
 import {
   getPageStatus,
   ensureSessionRestored,
@@ -178,127 +210,269 @@ type InsertOutcome =
   | { kind: 'inserted'; row: any }
   | { kind: 'conflict' }
   | { kind: 'duplicate_phone' }
-  | { kind: 'full'; full: SlotDef[] };
+  | { kind: 'campaign_full'; code: 'slots_full' | 'waitlist_full'; message: string }
+  | { kind: 'full'; full: SlotDef[]; waitlistFull?: boolean };
+
+interface CampaignCapTxConfig {
+  limitMode: 'overall' | 'per_day';
+  maxRegistrations: number;
+  countUnit: 'entries' | 'pax';
+  whenFull: 'stop' | 'waitlist';
+  waitlistCap: number;
+  targetDayIso: string;
+}
+
+interface InsertCapacityOptions {
+  policy?: CapacityPolicy | null;
+  campaignCap?: CampaignCapTxConfig | null;
+}
 
 /**
  * Stores an entry together with the places it takes, in one transaction.
  *
- * Places are counted and the entry written while holding a lock per limited
- * option, so however many guests reach for the last place at once, exactly as
- * many get it as there are places — nobody ends up one over the limit. Locks
- * are taken in a fixed order, so two guests picking the same two options can
- * never wait on each other. The entry's own uniqueness (email, visit key,
- * Access ID) is enforced by ON CONFLICT DO NOTHING as before.
+ * Campaign-wide caps (`overall` / `per_day`) AND per-option/pool caps are both
+ * counted and written while holding deterministic advisory locks, so however many
+ * guests reach for the last place at once, nobody ends up over the limit.
  */
-async function insertWithPlaces(entry: any, chosen: SlotDef[], wantsWaitlist: boolean): Promise<InsertOutcome> {
+async function insertWithPlaces(
+  entry: any,
+  chosen: SlotDef[],
+  wantsWaitlist: boolean,
+  capOpts: InsertCapacityOptions = {}
+): Promise<InsertOutcome> {
   const limited = chosen.filter(d => d.capacity !== null).sort((a, b) => slotKey(a.widget, a.option).localeCompare(slotKey(b.widget, b.option)));
-  return withClient(pool, async (client) => {
-  try {
-    await client.query('BEGIN');
-    let status: string = entry.status;
+  const policy = capOpts.policy || null;
+  const campaignCap = capOpts.campaignCap || null;
+  const countUnit: 'entries' | 'pax' = policy?.enabled && policy.countUnit === 'pax' ? 'pax' : 'entries';
+  const incomingWeight = countUnit === 'pax' ? Math.max(1, Number(entry.party_size) || 1) : 1;
+  const waitlistCap = policy?.enabled ? Math.max(0, Math.floor(Number(policy.waitlistCap) || 0)) : 0;
 
-    if (limited.length) {
-      const lockKeys = Array.from(
-        new Set(
-          limited.map(d =>
-            d.pooled
-              ? `places:${entry.page_id}:pool:${d.widget}`
-              : `places:${entry.page_id}:${slotKey(d.widget, d.option)}`
-          )
-        )
-      ).sort();
-      for (const lockKey of lockKeys) {
-        await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [lockKey]);
+  return withClient(pool, async (client) => {
+    try {
+      await client.query('BEGIN');
+      let status: string = entry.status;
+
+      // 1. Atomic campaign-wide (overall / per_day) capacity check inside the transaction lock
+      if (campaignCap && campaignCap.maxRegistrations > 0) {
+        const capLockKey = campaignCap.limitMode === 'per_day'
+          ? `cap:${entry.page_id}:day:${campaignCap.targetDayIso}`
+          : `cap:${entry.page_id}:overall`;
+        await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [capLockKey]);
+
+        const capRes = await client.query(
+          `SELECT status, party_size, form_data->>'event_iso_date' AS day_iso, created_at
+           FROM submissions
+          WHERE page_id = $1 AND status NOT IN ('declined')`,
+          [entry.page_id]
+        );
+        let currentLoad = 0;
+        let currentWaitlist = 0;
+        const isPerDay = campaignCap.limitMode === 'per_day';
+        for (const r of capRes.rows) {
+          const rowDay = String(r.day_iso || (r.created_at ? new Date(r.created_at).toISOString().slice(0, 10) : ''));
+          if (isPerDay && rowDay !== campaignCap.targetDayIso) continue;
+          const w = campaignCap.countUnit === 'pax' ? Math.max(1, Number(r.party_size) || 1) : 1;
+          if (r.status === 'waitlisted') currentWaitlist += w;
+          else currentLoad += w;
+        }
+        const capEval = evaluateCampaignCapacity({
+          capacity: campaignCap.maxRegistrations,
+          taken: currentLoad,
+          waitlistTaken: currentWaitlist,
+          incomingWeight: campaignCap.countUnit === 'pax' ? Math.max(1, Number(entry.party_size) || 1) : 1,
+          whenFull: campaignCap.whenFull,
+          waitlistCap: campaignCap.waitlistCap
+        });
+        if (!capEval.ok) {
+          await client.query('ROLLBACK');
+          return { kind: 'campaign_full', code: capEval.code, message: capEval.message };
+        }
+        if (capEval.waitlisted) status = 'waitlisted';
       }
-      const taken = new Map<string, number>();
-      const pooledWidgetCounts = new Map<string, number>();
-      for (const d of limited) {
-        if (d.pooled) {
-          if (!pooledWidgetCounts.has(d.widget)) {
+
+      // 2. Atomic per-option / widget-pool capacity check inside the transaction lock
+      if (limited.length) {
+        const lockKeys = Array.from(
+          new Set(
+            limited.map(d =>
+              d.pooled
+                ? `places:${entry.page_id}:pool:${d.widget}`
+                : `places:${entry.page_id}:${slotKey(d.widget, d.option)}`
+            )
+          )
+        ).sort();
+        for (const lockKey of lockKeys) {
+          await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [lockKey]);
+        }
+        const taken = new Map<string, number>();
+        const wlTaken = new Map<string, number>();
+        const pooledWidgetCounts = new Map<string, number>();
+        const pooledWidgetWlCounts = new Map<string, number>();
+        const isPax = countUnit === 'pax';
+
+        for (const d of limited) {
+          if (d.pooled) {
+            if (!pooledWidgetCounts.has(d.widget)) {
+              const r = await client.query(
+                isPax
+                  ? `SELECT COALESCE(SUM(weight), 0)::int AS taken
+                     FROM (
+                       SELECT DISTINCT ss.submission_id, GREATEST(1, COALESCE(s.party_size, 1)) AS weight
+                         FROM submission_slots ss JOIN submissions s ON s.id = ss.submission_id
+                        WHERE ss.page_id = $1 AND ss.widget_id = $2 AND s.status NOT IN ('waitlisted', 'declined', 'pending')
+                     ) sub`
+                  : `SELECT COUNT(DISTINCT ss.submission_id)::int AS taken
+                     FROM submission_slots ss JOIN submissions s ON s.id = ss.submission_id
+                    WHERE ss.page_id = $1 AND ss.widget_id = $2 AND s.status NOT IN ('waitlisted', 'declined', 'pending')`,
+                [entry.page_id, d.widget]
+              );
+              pooledWidgetCounts.set(d.widget, r.rows[0].taken);
+            }
+            taken.set(slotKey(d.widget, d.option), pooledWidgetCounts.get(d.widget) ?? 0);
+
+            if (waitlistCap > 0) {
+              if (!pooledWidgetWlCounts.has(d.widget)) {
+                const wr = await client.query(
+                  isPax
+                    ? `SELECT COALESCE(SUM(weight), 0)::int AS taken
+                       FROM (
+                         SELECT DISTINCT ss.submission_id, GREATEST(1, COALESCE(s.party_size, 1)) AS weight
+                           FROM submission_slots ss JOIN submissions s ON s.id = ss.submission_id
+                          WHERE ss.page_id = $1 AND ss.widget_id = $2 AND s.status = 'waitlisted'
+                       ) sub`
+                    : `SELECT COUNT(DISTINCT ss.submission_id)::int AS taken
+                       FROM submission_slots ss JOIN submissions s ON s.id = ss.submission_id
+                      WHERE ss.page_id = $1 AND ss.widget_id = $2 AND s.status = 'waitlisted'`,
+                  [entry.page_id, d.widget]
+                );
+                pooledWidgetWlCounts.set(d.widget, wr.rows[0].taken);
+              }
+              wlTaken.set(slotKey(d.widget, d.option), pooledWidgetWlCounts.get(d.widget) ?? 0);
+            }
+          } else {
             const r = await client.query(
-              `SELECT COUNT(DISTINCT ss.submission_id)::int AS taken
-                 FROM submission_slots ss JOIN submissions s ON s.id = ss.submission_id
-                WHERE ss.page_id = $1 AND ss.widget_id = $2 AND s.status NOT IN ('waitlisted', 'declined', 'pending')`,
-              [entry.page_id, d.widget]
+              isPax
+                ? `SELECT COALESCE(SUM(GREATEST(1, COALESCE(s.party_size, 1))), 0)::int AS taken
+                   FROM submission_slots ss JOIN submissions s ON s.id = ss.submission_id
+                  WHERE ss.page_id = $1 AND ss.widget_id = $2 AND ss.option_id = $3 AND s.status NOT IN ('waitlisted', 'declined', 'pending')`
+                : `SELECT COUNT(*)::int AS taken
+                   FROM submission_slots ss JOIN submissions s ON s.id = ss.submission_id
+                  WHERE ss.page_id = $1 AND ss.widget_id = $2 AND ss.option_id = $3 AND s.status NOT IN ('waitlisted', 'declined', 'pending')`,
+              [entry.page_id, d.widget, d.option]
             );
-            pooledWidgetCounts.set(d.widget, r.rows[0].taken);
+            taken.set(slotKey(d.widget, d.option), r.rows[0].taken);
+
+            if (waitlistCap > 0) {
+              const wr = await client.query(
+                isPax
+                  ? `SELECT COALESCE(SUM(GREATEST(1, COALESCE(s.party_size, 1))), 0)::int AS taken
+                     FROM submission_slots ss JOIN submissions s ON s.id = ss.submission_id
+                    WHERE ss.page_id = $1 AND ss.widget_id = $2 AND ss.option_id = $3 AND s.status = 'waitlisted'`
+                  : `SELECT COUNT(*)::int AS taken
+                     FROM submission_slots ss JOIN submissions s ON s.id = ss.submission_id
+                    WHERE ss.page_id = $1 AND ss.widget_id = $2 AND ss.option_id = $3 AND s.status = 'waitlisted'`,
+                [entry.page_id, d.widget, d.option]
+              );
+              wlTaken.set(slotKey(d.widget, d.option), wr.rows[0].taken);
+            }
           }
-          taken.set(slotKey(d.widget, d.option), pooledWidgetCounts.get(d.widget) ?? 0);
-        } else {
-          const r = await client.query(
-            `SELECT COUNT(*)::int AS taken
-               FROM submission_slots ss JOIN submissions s ON s.id = ss.submission_id
-              WHERE ss.page_id = $1 AND ss.widget_id = $2 AND ss.option_id = $3 AND s.status NOT IN ('waitlisted', 'declined', 'pending')`,
-            [entry.page_id, d.widget, d.option]
-          );
-          taken.set(slotKey(d.widget, d.option), r.rows[0].taken);
+        }
+        const decision = decidePlaces(
+          limited,
+          d => taken.get(slotKey(d.widget, d.option)) ?? 0,
+          wantsWaitlist,
+          {
+            incomingWeight,
+            waitlistCap,
+            waitlistTakenOf: d => wlTaken.get(slotKey(d.widget, d.option)) ?? 0
+          }
+        );
+        if (!decision.ok) {
+          await client.query('ROLLBACK');
+          return { kind: 'full', full: decision.full, waitlistFull: decision.waitlistFull };
+        }
+        if (decision.waitlisted) status = 'waitlisted';
+      }
+
+      if (entry.phone_key) {
+        await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`phone:${entry.page_id}:${entry.phone_key}`]);
+        const phoneTaken = await client.query(
+          `SELECT id FROM submissions WHERE page_id = $1 AND phone_key = $2 AND duplicate_of IS NULL AND COALESCE(queue_status, 'waiting') <> 'expired' LIMIT 1`,
+          [entry.page_id, entry.phone_key]
+        );
+        if (phoneTaken.rows.length > 0) {
+          await client.query('ROLLBACK');
+          return { kind: 'duplicate_phone' };
         }
       }
-      const decision = decidePlaces(limited, d => taken.get(slotKey(d.widget, d.option)) ?? 0, wantsWaitlist);
-      if (!decision.ok) {
-        await client.query('ROLLBACK');
-        return { kind: 'full', full: decision.full };
-      }
-      if (decision.waitlisted) status = 'waitlisted';
-    }
 
-    if (entry.phone_key) {
-      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`phone:${entry.page_id}:${entry.phone_key}`]);
-      const phoneTaken = await client.query(
-        `SELECT id FROM submissions WHERE page_id = $1 AND phone_key = $2 AND duplicate_of IS NULL AND COALESCE(queue_status, 'waiting') <> 'expired' LIMIT 1`,
-        [entry.page_id, entry.phone_key]
-      );
-      if (phoneTaken.rows.length > 0) {
-        await client.query('ROLLBACK');
-        return { kind: 'duplicate_phone' };
-      }
-    }
-
-    const inserted = await client.query(
-      `INSERT INTO submissions
+      const inserted = await client.query(
+        `INSERT INTO submissions
          (id, page_id, brand_slug, submission_type, form_data, ticket_code, ip_address, user_agent, status, created_at, email_key, client_key, phone_key, party_size, queue_number, queue_status)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
        ON CONFLICT DO NOTHING
        RETURNING *`,
-      [entry.id, entry.page_id, entry.brand_slug, entry.submission_type, JSON.stringify(entry.form_data), entry.ticket_code,
+        [entry.id, entry.page_id, entry.brand_slug, entry.submission_type, JSON.stringify(entry.form_data), entry.ticket_code,
         entry.ip_address, entry.user_agent, status, entry.created_at, entry.email_key, entry.client_key, entry.phone_key,
         entry.party_size || 1, entry.queue_number || null, entry.queue_status || 'waiting']
-    );
-    if (!inserted.rows[0]) {
-      await client.query('ROLLBACK');
-      return { kind: 'conflict' };
-    }
-    if (chosen.length) {
-      await client.query(
-        `INSERT INTO submission_slots (submission_id, page_id, widget_id, option_id)
+      );
+      if (!inserted.rows[0]) {
+        await client.query('ROLLBACK');
+        return { kind: 'conflict' };
+      }
+      if (chosen.length) {
+        await client.query(
+          `INSERT INTO submission_slots (submission_id, page_id, widget_id, option_id)
          SELECT $1, $2, w, o FROM unnest($3::text[], $4::text[]) AS t(w, o)
          ON CONFLICT DO NOTHING`,
-        [entry.id, entry.page_id, chosen.map(d => d.widget), chosen.map(d => d.option)]
-      );
+          [entry.id, entry.page_id, chosen.map(d => d.widget), chosen.map(d => d.option)]
+        );
+      }
+      await client.query('COMMIT');
+      return { kind: 'inserted', row: inserted.rows[0] };
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => { });
+      throw err;
     }
-    await client.query('COMMIT');
-    return { kind: 'inserted', row: inserted.rows[0] };
-  } catch (err) {
-    await client.query('ROLLBACK').catch(() => {});
-    throw err;
-  }
   });
 }
 
 /** Places taken per option (and widget pool) in development mode (no database): from the entries held in memory. */
-function fileTakenCounts(pageId: string): Map<string, number> {
+function fileTakenCounts(pageId: string, countUnit: 'entries' | 'pax' = 'entries'): Map<string, number> {
   refreshMemory();
   const taken = new Map<string, number>();
   for (const s of inMemorySubmissions) {
     if (s.page_id !== pageId || ['waitlisted', 'declined', 'pending'].includes(s.status)) continue;
+    const weight = countUnit === 'pax' ? Math.max(1, Number(s.party_size) || 1) : 1;
     const seenWidgets = new Set<string>();
     for (const pick of Array.isArray(s.slot_picks) ? s.slot_picks : []) {
       const key = slotKey(pick.widget, pick.option);
-      taken.set(key, (taken.get(key) || 0) + 1);
+      taken.set(key, (taken.get(key) || 0) + weight);
       if (pick.widget && !seenWidgets.has(pick.widget)) {
         seenWidgets.add(pick.widget);
         const pKey = poolKey(pick.widget);
-        taken.set(pKey, (taken.get(pKey) || 0) + 1);
+        taken.set(pKey, (taken.get(pKey) || 0) + weight);
+      }
+    }
+  }
+  return taken;
+}
+
+/** Waitlisted load per option (and widget pool) in development mode (no database). */
+function fileWaitlistCounts(pageId: string, countUnit: 'entries' | 'pax' = 'entries'): Map<string, number> {
+  refreshMemory();
+  const taken = new Map<string, number>();
+  for (const s of inMemorySubmissions) {
+    if (s.page_id !== pageId || s.status !== 'waitlisted') continue;
+    const weight = countUnit === 'pax' ? Math.max(1, Number(s.party_size) || 1) : 1;
+    const seenWidgets = new Set<string>();
+    for (const pick of Array.isArray(s.slot_picks) ? s.slot_picks : []) {
+      const key = slotKey(pick.widget, pick.option);
+      taken.set(key, (taken.get(key) || 0) + weight);
+      if (pick.widget && !seenWidgets.has(pick.widget)) {
+        seenWidgets.add(pick.widget);
+        const pKey = poolKey(pick.widget);
+        taken.set(pKey, (taken.get(pKey) || 0) + weight);
       }
     }
   }
@@ -306,14 +480,245 @@ function fileTakenCounts(pageId: string): Map<string, number> {
 }
 
 /** Why a registration could not take its places, in the shape the guest's page acts on. */
-async function placesRefusal(res: Response, pageId: string, useDb: boolean, full: SlotDef[], fileTaken?: Map<string, number>) {
+async function placesRefusal(
+  res: Response,
+  pageId: string,
+  useDb: boolean,
+  full: SlotDef[],
+  opts: { fileTaken?: Map<string, number>; fileWaitlistTaken?: Map<string, number>; policy?: CapacityPolicy | null; waitlistFull?: boolean } = {}
+) {
   return res.status(409).json({
     success: false,
-    code: 'slots_full',
-    error: 'One of the places you chose has just been reserved.',
-    full: full.map(d => ({ widget: d.widget, option: d.option, label: d.label, waitlist: d.waitlist })),
-    availability: await getAvailability(pageId, useDb, { fresh: true, fileTaken })
+    code: opts.waitlistFull ? 'waitlist_full' : 'slots_full',
+    error: opts.waitlistFull
+      ? 'Registration and waitlist are both full for one of the choices you selected.'
+      : 'One of the places you chose has just been reserved.',
+    full: full.map(d => ({ widget: d.widget, option: d.option, label: d.label, waitlist: opts.waitlistFull ? false : d.waitlist })),
+    availability: await getAvailability(pageId, useDb, {
+      fresh: true,
+      fileTaken: opts.fileTaken,
+      fileWaitlistTaken: opts.fileWaitlistTaken,
+      policy: opts.policy
+    })
   });
+}
+
+/** Live campaign-level availability & window state so public forms can show full/paused state before submit. */
+async function computeCampaignAvailability(pageId: string, useDb: boolean, qs: any, targetDayIso?: string) {
+  const rules = qs?.rules;
+  const win = evaluateRegistrationWindow(rules);
+  const cap = rules?.capacity;
+  const enabled = Boolean(cap?.enabled);
+  const limitMode: 'overall' | 'per_day' | 'per_option' = cap?.limitMode || 'overall';
+  const countUnit: 'entries' | 'pax' = cap?.countUnit === 'pax' ? 'pax' : 'entries';
+  const whenFull: 'stop' | 'waitlist' = cap?.whenFull === 'waitlist' ? 'waitlist' : 'stop';
+  const waitlistCap = Math.max(0, Math.floor(Number(cap?.waitlistCap) || 0));
+  const maxReg = enabled && (limitMode === 'overall' || limitMode === 'per_day') && Number(cap?.maxRegistrations) > 0
+    ? Math.floor(Number(cap.maxRegistrations))
+    : null;
+  const dayIso = targetDayIso || new Date().toISOString().slice(0, 10);
+
+  let taken = 0;
+  let waitlistTaken = 0;
+  if (maxReg !== null) {
+    if (useDb) {
+      const capRes = await pool.query(
+        `SELECT status, party_size, form_data->>'event_iso_date' AS day_iso, created_at
+           FROM submissions
+          WHERE page_id = $1 AND status NOT IN ('declined')`,
+        [pageId]
+      );
+      for (const r of capRes.rows) {
+        const rowDay = String(r.day_iso || (r.created_at ? new Date(r.created_at).toISOString().slice(0, 10) : ''));
+        if (limitMode === 'per_day' && rowDay !== dayIso) continue;
+        const w = countUnit === 'pax' ? Math.max(1, Number(r.party_size) || 1) : 1;
+        if (r.status === 'waitlisted') waitlistTaken += w;
+        else taken += w;
+      }
+    } else {
+      refreshMemory();
+      for (const r of inMemorySubmissions) {
+        if (r.page_id !== pageId || r.status === 'declined') continue;
+        const rowDay = String(r.form_data?.event_iso_date || (r.created_at ? String(r.created_at).slice(0, 10) : ''));
+        if (limitMode === 'per_day' && rowDay !== dayIso) continue;
+        const w = countUnit === 'pax' ? Math.max(1, Number(r.party_size) || 1) : 1;
+        if (r.status === 'waitlisted') waitlistTaken += w;
+        else taken += w;
+      }
+    }
+  }
+
+  const remaining = maxReg === null ? null : Math.max(0, maxReg - taken);
+  const full = maxReg !== null && remaining !== null && remaining <= 0;
+  const waitlistOpen = whenFull === 'waitlist' && (waitlistCap <= 0 || waitlistTaken < waitlistCap);
+
+  return {
+    enabled,
+    limitMode,
+    countUnit,
+    capacity: maxReg,
+    taken,
+    remaining,
+    waitlistTaken,
+    waitlistCap,
+    waitlist: waitlistOpen,
+    full,
+    paused: Boolean(rules?.window?.paused),
+    pausedTitle: String(rules?.window?.pausedTitle || 'Registration Paused'),
+    pausedMessage: String(rules?.window?.pausedMessage || ''),
+    pausedDisplay: 'bottom_sheet',
+    windowState: win.ok ? 'open' : (win.code === 'registration_paused' ? 'paused' : (win.code === 'not_open_yet' ? 'not_open_yet' : 'closed')),
+    windowTitle: win.ok
+      ? ''
+      : (win.code === 'registration_paused'
+          ? String(rules?.window?.pausedTitle || 'Registration Paused')
+          : win.code === 'not_open_yet'
+            ? String(rules?.window?.beforeOpenTitle || 'Opening Soon')
+            : String(rules?.window?.afterCloseTitle || 'Registration Closed')),
+    windowMessage: win.ok ? '' : win.message,
+    accessGate: {
+      enabled: Boolean(rules?.accessGate?.enabled),
+      mode: (rules?.accessGate?.mode || 'passcode') as 'passcode' | 'email_domain' | 'allowlist'
+    }
+  };
+}
+
+/**
+ * Guards manual approval / promotion in Guest Database so staff cannot silently overbook
+ * a limited campaign or limited option unless they explicitly pass `force: true`.
+ */
+async function checkApprovalCapacity(
+  pageId: string,
+  candidates: Array<{ id: string; status: string; party_size?: number; form_data?: any; created_at?: string; slot_picks?: SlotPick[] }>,
+  useDb: boolean
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  // Only rows currently NOT holding a place consume additional capacity when approved/confirmed.
+  const newlyAdmitted = candidates.filter(c => !HAS_PLACE.includes(String(c.status)));
+  if (!newlyAdmitted.length) return { ok: true };
+
+  const qs = await getQueueSettings(pageId);
+  const cap = qs.rules?.capacity;
+  const countUnit: 'entries' | 'pax' = cap?.enabled && cap.countUnit === 'pax' ? 'pax' : 'entries';
+  const weightOf = (row: { party_size?: number }) => countUnit === 'pax' ? Math.max(1, Number(row.party_size) || 1) : 1;
+
+  // 1. Check campaign-wide overall / per_day cap (counting confirmed/active places only, not pending)
+  if (cap?.enabled && (cap.limitMode === 'overall' || cap.limitMode === 'per_day') && cap.maxRegistrations > 0) {
+    const isPerDay = cap.limitMode === 'per_day';
+    const currentByDay = new Map<string, number>();
+    let totalConfirmed = 0;
+
+    if (useDb) {
+      const r = await pool.query(
+        `SELECT party_size, form_data->>'event_iso_date' AS day_iso, created_at
+           FROM submissions
+          WHERE page_id = $1 AND status NOT IN ('waitlisted', 'declined', 'pending')`,
+        [pageId]
+      );
+      for (const row of r.rows) {
+        const w = weightOf(row);
+        totalConfirmed += w;
+        const d = String(row.day_iso || (row.created_at ? new Date(row.created_at).toISOString().slice(0, 10) : ''));
+        currentByDay.set(d, (currentByDay.get(d) || 0) + w);
+      }
+    } else {
+      refreshMemory();
+      for (const row of inMemorySubmissions) {
+        if (row.page_id !== pageId || ['waitlisted', 'declined', 'pending'].includes(String(row.status))) continue;
+        const w = weightOf(row);
+        totalConfirmed += w;
+        const d = String(row.form_data?.event_iso_date || (row.created_at ? String(row.created_at).slice(0, 10) : ''));
+        currentByDay.set(d, (currentByDay.get(d) || 0) + w);
+      }
+    }
+
+    if (isPerDay) {
+      const addByDay = new Map<string, number>();
+      for (const c of newlyAdmitted) {
+        const form = typeof c.form_data === 'string' ? (() => { try { return JSON.parse(c.form_data); } catch { return {}; } })() : (c.form_data || {});
+        const d = String(form?.event_iso_date || (c.created_at ? String(c.created_at).slice(0, 10) : new Date().toISOString().slice(0, 10)));
+        addByDay.set(d, (addByDay.get(d) || 0) + weightOf(c));
+      }
+      for (const [day, add] of addByDay) {
+        const cur = currentByDay.get(day) || 0;
+        if (cur + add > cap.maxRegistrations) {
+          return {
+            ok: false,
+            error: `Approving would exceed the daily capacity limit for ${day} (${cur + add}/${cap.maxRegistrations} ${countUnit}).`
+          };
+        }
+      }
+    } else {
+      const add = newlyAdmitted.reduce((sum, c) => sum + weightOf(c), 0);
+      if (totalConfirmed + add > cap.maxRegistrations) {
+        return {
+          ok: false,
+          error: `Approving would exceed the campaign capacity limit (${totalConfirmed + add}/${cap.maxRegistrations} ${countUnit}).`
+        };
+      }
+    }
+  }
+
+  // 2. Check per-option / widget-pool caps for the newly admitted guests' chosen slots
+  const defs = await getSlotDefs(pageId, useDb);
+  const hasLimitedDefs = Array.from(defs.values()).some(d => d.capacity !== null);
+  if (hasLimitedDefs) {
+    const taken = useDb ? await takenCounts(pageId, countUnit) : fileTakenCounts(pageId, countUnit);
+    const picksBySub = new Map<string, SlotPick[]>();
+
+    if (useDb) {
+      const sr = await pool.query(
+        `SELECT submission_id, widget_id, option_id FROM submission_slots WHERE submission_id = ANY($1)`,
+        [newlyAdmitted.map(c => c.id)]
+      );
+      for (const row of sr.rows) {
+        const list = picksBySub.get(String(row.submission_id)) || [];
+        list.push({ widget: String(row.widget_id), option: String(row.option_id) });
+        picksBySub.set(String(row.submission_id), list);
+      }
+    } else {
+      for (const c of newlyAdmitted) {
+        if (Array.isArray(c.slot_picks)) picksBySub.set(c.id, c.slot_picks);
+      }
+    }
+
+    const addOption = new Map<string, number>();
+    const addPool = new Map<string, number>();
+    for (const c of newlyAdmitted) {
+      const picks = picksBySub.get(c.id) || [];
+      const w = weightOf(c);
+      const seenPools = new Set<string>();
+      for (const p of picks) {
+        const def = defs.get(slotKey(p.widget, p.option));
+        if (!def || def.capacity === null) continue;
+        if (def.pooled) {
+          if (!seenPools.has(def.widget)) {
+            seenPools.add(def.widget);
+            const pk = poolKey(def.widget);
+            const nextVal = (taken.get(pk) || 0) + (addPool.get(pk) || 0) + w;
+            if (nextVal > def.capacity) {
+              return {
+                ok: false,
+                error: `Approving would exceed the shared option pool limit (${nextVal}/${def.capacity} ${countUnit}).`
+              };
+            }
+            addPool.set(pk, (addPool.get(pk) || 0) + w);
+          }
+        } else {
+          const sk = slotKey(def.widget, def.option);
+          const nextVal = (taken.get(sk) || 0) + (addOption.get(sk) || 0) + w;
+          if (nextVal > def.capacity) {
+            return {
+              ok: false,
+              error: `Approving would exceed the capacity limit for "${def.label || def.option}" (${nextVal}/${def.capacity} ${countUnit}).`
+            };
+          }
+          addOption.set(sk, (addOption.get(sk) || 0) + w);
+        }
+      }
+    }
+  }
+
+  return { ok: true };
 }
 
 /**
@@ -327,7 +732,7 @@ async function placesRefusal(res: Response, pageId: string, useDb: boolean, full
  * told so at once, and the PDF, already stored by then, goes out when they
  * come off the waitlist.
  */
-async function notifyGuest(row: any, kind: 'new' | 'promoted' | 'received', ticketPdf?: Buffer | null) {
+async function notifyGuest(row: any, kind: 'new' | 'promoted' | 'received' | 'declined', ticketPdf?: Buffer | null) {
   try {
     const form = typeof row?.form_data === 'string' ? JSON.parse(row.form_data) : (row?.form_data || {});
     const email = String(form.email || '').trim();
@@ -340,10 +745,11 @@ async function notifyGuest(row: any, kind: 'new' | 'promoted' | 'received', tick
 
     const qs = await getQueueSettings(row.page_id);
     if (qs.emailNotificationEnabled === false) return;
+    const triggers = qs.rules?.notifications?.triggers;
 
     const guest = {
       email,
-      fullName: String(form.fullName || '').trim(),
+      fullName: String(form.fullName || form.name || '').trim(),
       ticketCode: row.ticket_code || '',
       campaign,
       liveUrl,
@@ -352,17 +758,150 @@ async function notifyGuest(row: any, kind: 'new' | 'promoted' | 'received', tick
       queueNumber: row.queue_number
     };
 
-    if (kind === 'received' || row.status === 'pending') {
+    if (kind === 'declined') {
+      if (triggers?.declined && (!triggers.declined.enabled || !triggers.declined.email)) return;
+      await sendDeclinedEmail(guest, qs.emailTemplates?.declined);
+    } else if (kind === 'received' || row.status === 'pending') {
+      if (triggers?.applicationReceived && (!triggers.applicationReceived.enabled || !triggers.applicationReceived.email)) return;
       await sendApplicationReceivedEmail(guest, qs.emailTemplates?.applicationReceived);
     } else if (kind === 'promoted') {
-      await sendPromotedEmail(guest).then(r => markTicketEmailed(row.id, r));
+      if (triggers?.promoted && (!triggers.promoted.enabled || !triggers.promoted.email)) return;
+      const attach = triggers?.promoted?.attachPdf !== false;
+      await sendPromotedEmail({ ...guest, ticketPdf: attach ? pdf : null }, qs.emailTemplates?.promoted).then(r => markTicketEmailed(row.id, r));
     } else if (row.status === 'waitlisted') {
-      await sendWaitlistEmail(guest);
+      if (triggers?.waitlist && (!triggers.waitlist.enabled || !triggers.waitlist.email)) return;
+      await sendWaitlistEmail(guest, qs.emailTemplates?.waitlist);
     } else {
-      await sendPassEmail(guest, qs.emailTemplates?.pass).then(r => markTicketEmailed(row.id, r));
+      if (triggers?.pass && (!triggers.pass.enabled || !triggers.pass.email)) return;
+      const attach = triggers?.pass?.attachPdf !== false;
+      await sendPassEmail({ ...guest, ticketPdf: attach ? pdf : null }, qs.emailTemplates?.pass).then(r => markTicketEmailed(row.id, r));
     }
   } catch (err: any) {
     console.warn('[Submissions] Could not notify guest:', err?.message || err);
+  }
+}
+
+/**
+ * Auto-promotes the earliest waitlisted guest whose chosen option(s) & campaign cap
+ * now have available room (only when rules.capacity.waitlistPromotion === 'auto').
+ */
+async function maybeAutoPromoteWaitlist(pageId: string, useDb: boolean) {
+  try {
+    const qs = await getQueueSettings(pageId);
+    const cap = qs.rules?.capacity;
+    if (!cap?.enabled || cap.waitlistPromotion !== 'auto') return;
+
+    const countUnit: 'entries' | 'pax' = cap.countUnit === 'pax' ? 'pax' : 'entries';
+    const rawDefs = await getSlotDefs(pageId, useDb);
+    const defs = applyCapacityPolicyToDefs(rawDefs, cap);
+    const hasOverallCap = (cap.limitMode === 'overall' || cap.limitMode === 'per_day') && cap.maxRegistrations > 0;
+
+    if (useDb) {
+      const wlRes = await pool.query(
+        `SELECT * FROM submissions WHERE page_id = $1 AND status = 'waitlisted' ORDER BY created_at ASC LIMIT 50`,
+        [pageId]
+      );
+      if (!wlRes.rows.length) return;
+
+      const taken = await takenCounts(pageId, countUnit);
+      const slotRows = await pool.query(
+        `SELECT submission_id, widget_id, option_id FROM submission_slots WHERE submission_id = ANY($1)`,
+        [wlRes.rows.map((r: any) => r.id)]
+      );
+      const picksMap = new Map<string, SlotPick[]>();
+      for (const sr of slotRows.rows) {
+        const list = picksMap.get(String(sr.submission_id)) || [];
+        list.push({ widget: String(sr.widget_id), option: String(sr.option_id) });
+        picksMap.set(String(sr.submission_id), list);
+      }
+
+      let campaignConfirmedByDay: Map<string, number> | null = null;
+      let campaignTotalConfirmed = 0;
+      if (hasOverallCap) {
+        const cr = await pool.query(
+          `SELECT party_size, form_data->>'event_iso_date' AS day_iso, created_at
+             FROM submissions
+            WHERE page_id = $1 AND status NOT IN ('waitlisted', 'declined', 'pending')`,
+          [pageId]
+        );
+        campaignConfirmedByDay = new Map<string, number>();
+        for (const r of cr.rows) {
+          const w = countUnit === 'pax' ? Math.max(1, Number(r.party_size) || 1) : 1;
+          campaignTotalConfirmed += w;
+          const d = String(r.day_iso || (r.created_at ? new Date(r.created_at).toISOString().slice(0, 10) : ''));
+          campaignConfirmedByDay.set(d, (campaignConfirmedByDay.get(d) || 0) + w);
+        }
+      }
+
+      for (const candidate of wlRes.rows) {
+        const weight = countUnit === 'pax' ? Math.max(1, Number(candidate.party_size) || 1) : 1;
+        const picks = picksMap.get(String(candidate.id)) || [];
+        let campaignCap: { capacity: number; taken: number } | null = null;
+        if (hasOverallCap) {
+          const form = typeof candidate.form_data === 'string'
+            ? (() => { try { return JSON.parse(candidate.form_data); } catch { return {}; } })()
+            : (candidate.form_data || {});
+          const day = String(form?.event_iso_date || (candidate.created_at ? new Date(candidate.created_at).toISOString().slice(0, 10) : ''));
+          const used = cap.limitMode === 'per_day' ? (campaignConfirmedByDay?.get(day) || 0) : campaignTotalConfirmed;
+          campaignCap = { capacity: cap.maxRegistrations, taken: used };
+        }
+        const ok = canPromoteWaitlistedCandidate(
+          picks,
+          defs,
+          d => (d.pooled ? (taken.get(poolKey(d.widget)) ?? 0) : (taken.get(slotKey(d.widget, d.option)) ?? 0)),
+          { incomingWeight: weight, campaignCap }
+        );
+        if (!ok) continue;
+
+        const next = await pool.query(
+          `UPDATE submissions SET status = 'registered' WHERE id = $1 AND status = 'waitlisted' RETURNING *`,
+          [candidate.id]
+        );
+        if (next.rows[0]) {
+          touchAvailability(pageId);
+          void notifyGuest(next.rows[0], 'promoted');
+          return;
+        }
+      }
+    } else {
+      refreshMemory();
+      const candidates = inMemorySubmissions
+        .filter(s => s.page_id === pageId && s.status === 'waitlisted')
+        .sort((a, b) => Date.parse(a.created_at || '0') - Date.parse(b.created_at || '0'));
+      if (!candidates.length) return;
+
+      const taken = fileTakenCounts(pageId, countUnit);
+      for (const candidate of candidates) {
+        const weight = countUnit === 'pax' ? Math.max(1, Number(candidate.party_size) || 1) : 1;
+        const picks: SlotPick[] = Array.isArray(candidate.slot_picks) ? candidate.slot_picks : [];
+        let campaignCap: { capacity: number; taken: number } | null = null;
+        if (hasOverallCap) {
+          const day = String(candidate.form_data?.event_iso_date || (candidate.created_at ? String(candidate.created_at).slice(0, 10) : ''));
+          let used = 0;
+          for (const r of inMemorySubmissions) {
+            if (r.page_id !== pageId || ['waitlisted', 'declined', 'pending'].includes(String(r.status))) continue;
+            const rDay = String(r.form_data?.event_iso_date || (r.created_at ? String(r.created_at).slice(0, 10) : ''));
+            if (cap.limitMode === 'per_day' && rDay !== day) continue;
+            used += countUnit === 'pax' ? Math.max(1, Number(r.party_size) || 1) : 1;
+          }
+          campaignCap = { capacity: cap.maxRegistrations, taken: used };
+        }
+        const ok = canPromoteWaitlistedCandidate(
+          picks,
+          defs,
+          d => (d.pooled ? (taken.get(poolKey(d.widget)) ?? 0) : (taken.get(slotKey(d.widget, d.option)) ?? 0)),
+          { incomingWeight: weight, campaignCap }
+        );
+        if (!ok) continue;
+
+        candidate.status = 'registered';
+        persistMemory();
+        void notifyGuest(candidate, 'promoted');
+        return;
+      }
+    }
+  } catch (err: any) {
+    console.warn('[Submissions] Auto-promote waitlist skipped:', err?.message || err);
   }
 }
 
@@ -735,8 +1274,124 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
 
   const wantsWaitlist = req.body?.waitlist === true;
   const qs = await getQueueSettings(pageId);
-  const initialStatus = qs.requireApproval ? 'pending' : 'registered';
+  const rules = qs.rules;
+
+  // 1. Modular Rule: Registration Schedule Window
+  const windowCheck = evaluateRegistrationWindow(rules);
+  if (!windowCheck.ok) {
+    return res.status(403).json({ success: false, code: windowCheck.code, error: windowCheck.message });
+  }
+
+  // 2. Modular Rule: Private Access Gate (Passcode, Email Domain, or Seeded Invited List)
+  const providedPasscode = String(req.body?.passcode || answers.passcode || answers.access_passcode || '').trim();
+  const gateCheck = evaluateAccessGate(rules, email, providedPasscode);
+  if (!gateCheck.ok) {
+    return res.status(403).json({ success: false, code: gateCheck.code, error: gateCheck.message });
+  }
+
+  let matchedAllowlistEntryId: string | null = null;
+  if (rules?.accessGate?.enabled && rules.accessGate.mode === 'allowlist') {
+    const token = String(req.body?.verification_token || answers.verification_token || '').trim();
+    const tokenCheck = token ? verifyVerificationToken(token, pageId) : { ok: false as const };
+    if (tokenCheck.ok) {
+      const entry = await findAllowlistEntryById(pageId, tokenCheck.entryId, store === 'db');
+      if (entry) matchedAllowlistEntryId = entry.id;
+    }
+    if (!matchedAllowlistEntryId) {
+      const matchBy = rules.accessGate.allowlistMatchBy || 'phone';
+      const phoneRaw = extractPhoneNumber(answers) || '';
+      const directMatch = await findMatchingAllowlistEntry(
+        pageId,
+        { phone: phoneRaw, email, fullName },
+        matchBy,
+        store === 'db'
+      );
+      if (directMatch) matchedAllowlistEntryId = directMatch.id;
+    }
+    if (!matchedAllowlistEntryId) {
+      return res.status(403).json({
+        success: false,
+        code: 'not_on_allowlist',
+        error: rules.accessGate.allowlistNotFoundMessage?.trim() || 'Sorry, your details were not found on our invited guest list.'
+      });
+    }
+  }
+
+  // 3. Modular Rule: Queue Max Party Size clamp
+  const effectivePartySize = rules?.queue?.enabled && rules.queue.maxPartySize > 0
+    ? Math.min(partySize, rules.queue.maxPartySize)
+    : partySize;
+
+  // Apply unified Hub Rules capacity policy onto widget slot definitions
+  const capacityPolicy: CapacityPolicy | null = rules?.capacity ? {
+    enabled: Boolean(rules.capacity.enabled),
+    whenFull: rules.capacity.whenFull === 'waitlist' ? 'waitlist' : 'stop',
+    waitlistCap: Math.max(0, Math.floor(Number(rules.capacity.waitlistCap) || 0)),
+    countUnit: rules.capacity.countUnit === 'pax' ? 'pax' : 'entries'
+  } : null;
+  const effectiveSlotDefs = applyCapacityPolicyToDefs(slotDefs, capacityPolicy);
+  const effectiveCountUnit: 'entries' | 'pax' = capacityPolicy?.enabled && capacityPolicy.countUnit === 'pax' ? 'pax' : 'entries';
+  const effectiveIncomingWeight = effectiveCountUnit === 'pax' ? effectivePartySize : 1;
+  const effectiveWaitlistCap = capacityPolicy?.enabled ? (capacityPolicy.waitlistCap || 0) : 0;
+
+  // 4. Modular Rule: Overall / Per-Day Campaign Capacity config
+  // (Enforced atomically inside the PostgreSQL transaction lock in DB mode, or synchronously in memory mode)
+  const targetDayIso = String(answers.event_iso_date || '').trim() || new Date().toISOString().slice(0, 10);
+  const campaignCapConfig: CampaignCapTxConfig | null =
+    rules?.capacity?.enabled &&
+      (rules.capacity.limitMode === 'overall' || rules.capacity.limitMode === 'per_day') &&
+      rules.capacity.maxRegistrations > 0
+      ? {
+        limitMode: rules.capacity.limitMode,
+        maxRegistrations: Math.floor(Number(rules.capacity.maxRegistrations)),
+        countUnit: rules.capacity.countUnit === 'pax' ? 'pax' : 'entries',
+        whenFull: rules.capacity.whenFull === 'waitlist' ? 'waitlist' : 'stop',
+        waitlistCap: Math.max(0, Math.floor(Number(rules.capacity.waitlistCap) || 0)),
+        targetDayIso
+      }
+      : null;
+
+  let capacityForcedWaitlist = false;
+  if (store !== 'db' && campaignCapConfig) {
+    refreshMemory();
+    const isPerDay = campaignCapConfig.limitMode === 'per_day';
+    let currentLoad = 0;
+    let currentWaitlist = 0;
+    for (const r of inMemorySubmissions) {
+      if (r.page_id !== pageId || r.status === 'declined') continue;
+      const rowDay = String(r.form_data?.event_iso_date || (r.created_at ? String(r.created_at).slice(0, 10) : ''));
+      if (isPerDay && rowDay !== targetDayIso) continue;
+      const weight = campaignCapConfig.countUnit === 'pax' ? Math.max(1, Number(r.party_size) || 1) : 1;
+      if (r.status === 'waitlisted') currentWaitlist += weight;
+      else currentLoad += weight;
+    }
+    const capEval = evaluateCampaignCapacity({
+      capacity: campaignCapConfig.maxRegistrations,
+      taken: currentLoad,
+      waitlistTaken: currentWaitlist,
+      incomingWeight: campaignCapConfig.countUnit === 'pax' ? effectivePartySize : 1,
+      whenFull: campaignCapConfig.whenFull,
+      waitlistCap: campaignCapConfig.waitlistCap
+    });
+    if (!capEval.ok) {
+      return res.status(409).json({
+        success: false,
+        code: capEval.code,
+        error: capEval.message
+      });
+    }
+    if (capEval.waitlisted) capacityForcedWaitlist = true;
+  }
+
+  const requireApprovalEnabled = rules?.approval?.enabled ?? Boolean(qs.requireApproval);
+  const initialStatus = capacityForcedWaitlist
+    ? 'waitlisted'
+    : (requireApprovalEnabled ? 'pending' : 'registered');
   const queueNumber = await getNextQueueNumber(pageId, store === 'db', eventDate);
+
+  const dupEnabled = rules?.duplicateGuard?.enabled !== false;
+  const dupMatchBy = rules?.duplicateGuard?.matchBy || 'both';
+  const dupOnMatch = rules?.duplicateGuard?.onDuplicate || 'return_existing';
 
   const draft = () => ({
     id: `sub-${Date.now()}-${crypto.randomBytes(5).toString('hex')}`,
@@ -752,13 +1407,21 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
     email_key: emailKey,
     client_key: clientKey,
     phone_key: phoneKey,
-    party_size: partySize,
+    party_size: effectivePartySize,
     queue_number: queueNumber,
     queue_status: 'waiting'
   });
 
-  const alreadyRecorded = (row: any) =>
-    res.status(200).json({ success: true, data: publicEntry(row), duplicate: true, message: 'Entry already recorded' });
+  const alreadyRecorded = (row: any) => {
+    if (dupOnMatch === 'block') {
+      return res.status(409).json({
+        success: false,
+        code: 'duplicate_entry',
+        error: 'You have already registered for this campaign.'
+      });
+    }
+    return res.status(200).json({ success: true, data: publicEntry(row), duplicate: true, message: 'Entry already recorded' });
+  };
 
   const duplicatePhoneRefusal = () =>
     res.status(409).json({
@@ -769,9 +1432,14 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
 
   if (store === 'db') {
     const isRequeue = req.body?.requeue === true;
-    const existing = await findExisting(pageId, clientKey, emailKey, req.body?.ticket_code);
+    const existing = dupEnabled && (dupMatchBy === 'email' || dupMatchBy === 'both')
+      ? await findExisting(pageId, clientKey, emailKey, req.body?.ticket_code)
+      : null;
     if (existing) {
       if (existing.queue_status === 'expired' || isRequeue) {
+        if (rules?.queue?.enabled && rules.queue.allowSelfRequeue === false) {
+          return res.status(403).json({ success: false, code: 'requeue_disabled', error: 'Self re-queueing is disabled for this campaign.' });
+        }
         // Re-queueing after expired: issue a brand-new queue number
         const newQueueNum = await getNextQueueNumber(pageId, true, eventDate);
         const newTicketCode = generateTicketCode();
@@ -801,7 +1469,7 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
               const text = renderTemplate(qs.waTemplates.welcome, {
                 name: fullName || existingForm.fullName || existingForm.name || 'Visitor',
                 queue_number: newQueueNum,
-                party_size: partySize,
+                party_size: effectivePartySize,
                 access_id: newTicketCode,
                 link: passUrl,
                 epass_link: passUrl,
@@ -830,31 +1498,37 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
       return alreadyRecorded(existing);
     }
 
-    if (phoneKey) {
+    if (dupEnabled && phoneKey && (dupMatchBy === 'phone' || dupMatchBy === 'both')) {
       const existingByPhone = await findExistingByPhone(pageId, phoneKey);
       if (existingByPhone && existingByPhone.queue_status !== 'expired' && !isRequeue) {
-        return duplicatePhoneRefusal();
+        return dupOnMatch === 'return_existing' ? alreadyRecorded(existingByPhone) : duplicatePhoneRefusal();
       }
     }
 
     // Which of the guest's picks are options of this campaign, and which of those are limited or closed.
-    const defs = picks.length ? slotDefs : new Map<string, SlotDef>();
+    const defs = picks.length ? effectiveSlotDefs : new Map<string, SlotDef>();
     const chosen = picks.map(p => defs.get(slotKey(p.widget, p.option))).filter((d): d is SlotDef => !!d);
     const closed = chosen.filter(d => d.closed);
     if (closed.length) {
       return res.status(409).json({
         success: false, code: 'option_closed', error: 'This option is no longer open for registration.',
         full: closed.map(d => ({ widget: d.widget, option: d.option, label: d.label, waitlist: false })),
-        availability: await getAvailability(pageId, true, { fresh: true })
+        availability: await getAvailability(pageId, true, { fresh: true, policy: capacityPolicy })
       });
     }
 
     // The database itself refuses a second entry for the same visit/email and a repeated
     // Access ID, however many requests arrive at once (ON CONFLICT DO NOTHING, no error).
     for (let attempt = 0; attempt < 5; attempt++) {
-      const outcome = await insertWithPlaces(draft(), chosen, wantsWaitlist);
+      const outcome = await insertWithPlaces(draft(), chosen, wantsWaitlist, {
+        policy: capacityPolicy,
+        campaignCap: campaignCapConfig
+      });
       if (outcome.kind === 'inserted') {
         touchAvailability(pageId);
+        if (matchedAllowlistEntryId && outcome.row?.id) {
+          void markAllowlistClaimed(pageId, matchedAllowlistEntryId, String(outcome.row.id), true);
+        }
         notifyNewEntry(outcome.row);
 
         // Send Welcome WhatsApp Notification if phone provided and WA notifications enabled
@@ -867,7 +1541,7 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
               const text = renderTemplate(curQs.waTemplates.welcome, {
                 name: fullName || 'Visitor',
                 queue_number: queueNumber,
-                party_size: partySize,
+                party_size: effectivePartySize,
                 access_id: outcome.row?.ticket_code || '',
                 link: passUrl,
                 epass_link: passUrl,
@@ -888,7 +1562,21 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
 
         return res.status(201).json({ success: true, data: publicEntry(outcome.row), message: 'Entry recorded successfully' });
       }
-      if (outcome.kind === 'full') return placesRefusal(res, pageId, true, outcome.full);
+      if (outcome.kind === 'campaign_full') {
+        return res.status(409).json({
+          success: false,
+          code: outcome.code,
+          error: outcome.message,
+          availability: await getAvailability(pageId, true, { fresh: true, policy: capacityPolicy }),
+          campaign: await computeCampaignAvailability(pageId, true, qs, targetDayIso)
+        });
+      }
+      if (outcome.kind === 'full') {
+        return placesRefusal(res, pageId, true, outcome.full, {
+          policy: capacityPolicy,
+          waitlistFull: outcome.waitlistFull
+        });
+      }
       if (outcome.kind === 'duplicate_phone') return duplicatePhoneRefusal();
       // Nothing inserted: either a simultaneous request for the same guest won (return its entry),
       // or the id / Access ID was taken (draw new ones and go again).
@@ -901,15 +1589,20 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
   // Development without a database.
   refreshMemory();
   const codeParam = typeof req.body?.ticket_code === 'string' ? req.body.ticket_code.trim().toLowerCase() : null;
-  const existing = inMemorySubmissions.find(
-    s => s.page_id === pageId && (
-      (clientKey && s.client_key === clientKey) || 
-      (emailKey && s.email_key === emailKey) ||
-      (codeParam && String(s.ticket_code || '').trim().toLowerCase() === codeParam)
+  const existing = dupEnabled && (dupMatchBy === 'email' || dupMatchBy === 'both')
+    ? inMemorySubmissions.find(
+      s => s.page_id === pageId && (
+        (clientKey && s.client_key === clientKey) ||
+        (emailKey && s.email_key === emailKey) ||
+        (codeParam && String(s.ticket_code || '').trim().toLowerCase() === codeParam)
+      )
     )
-  );
+    : undefined;
   if (existing) {
     if (existing.queue_status === 'expired' || req.body?.requeue === true) {
+      if (rules?.queue?.enabled && rules.queue.allowSelfRequeue === false) {
+        return res.status(403).json({ success: false, code: 'requeue_disabled', error: 'Self re-queueing is disabled for this campaign.' });
+      }
       const newQueueNum = await getNextQueueNumber(pageId, false, eventDate);
       const newTicketCode = generateTicketCode();
       existing.queue_number = newQueueNum;
@@ -924,13 +1617,13 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
 
       const phone = extractPhoneNumber(existing.form_data);
       if (phone) {
-        void getQueueSettings(pageId).then(qs => {
-          if (qs.enabled && qs.waEnabled && qs.activeWaStage === 'welcome') {
+        void getQueueSettings(pageId).then(curQs => {
+          if (curQs.enabled && curQs.waEnabled && curQs.activeWaStage === 'welcome') {
             const passUrl = `${publicBaseUrl(req)}/${project.brand_slug}/${project.slug}?code=${newTicketCode}`;
-            const text = renderTemplate(qs.waTemplates.welcome, {
+            const text = renderTemplate(curQs.waTemplates.welcome, {
               name: fullName || existingForm.fullName || existingForm.name || 'Visitor',
               queue_number: newQueueNum,
-              party_size: partySize,
+              party_size: effectivePartySize,
               access_id: newTicketCode,
               link: passUrl,
               epass_link: passUrl,
@@ -941,9 +1634,9 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
               pageId,
               submissionId: existing.id,
               event: 'welcome',
-              gatewayUrl: qs.waConnection?.gatewayUrl,
-              apiToken: qs.waConnection?.apiToken,
-              provider: qs.waConnection?.provider
+              gatewayUrl: curQs.waConnection?.gatewayUrl,
+              apiToken: curQs.waConnection?.apiToken,
+              provider: curQs.waConnection?.provider
             });
           }
         });
@@ -954,32 +1647,52 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
     return alreadyRecorded(existing);
   }
 
-  if (phoneKey) {
+  if (dupEnabled && phoneKey && (dupMatchBy === 'phone' || dupMatchBy === 'both')) {
     const existingByPhone = inMemorySubmissions.find(
       s => s.page_id === pageId && !s.duplicate_of && (s.phone_key || phoneKeyOf(s.form_data)) === phoneKey
     );
     if (existingByPhone && existingByPhone.queue_status !== 'expired' && req.body?.requeue !== true) {
-      return duplicatePhoneRefusal();
+      return dupOnMatch === 'return_existing' ? alreadyRecorded(existingByPhone) : duplicatePhoneRefusal();
     }
   }
 
-  const fileDefs = picks.length ? slotDefs : new Map<string, SlotDef>();
+  const fileDefs = picks.length ? effectiveSlotDefs : new Map<string, SlotDef>();
   const fileChosen = picks.map(p => fileDefs.get(slotKey(p.widget, p.option))).filter((d): d is SlotDef => !!d);
   if (fileChosen.some(d => d.closed)) {
     return res.status(409).json({ success: false, code: 'option_closed', error: 'This option is no longer open for registration.', full: fileChosen.filter(d => d.closed).map(d => ({ widget: d.widget, option: d.option, label: d.label, waitlist: false })) });
   }
-  const fileTaken = fileTakenCounts(pageId);
+  const fileTaken = fileTakenCounts(pageId, effectiveCountUnit);
+  const fileWaitlistTaken = effectiveWaitlistCap > 0 ? fileWaitlistCounts(pageId, effectiveCountUnit) : undefined;
   const decision = decidePlaces(
     fileChosen.filter(d => d.capacity !== null),
     d => (d.pooled ? (fileTaken.get(poolKey(d.widget)) ?? 0) : (fileTaken.get(slotKey(d.widget, d.option)) ?? 0)),
-    wantsWaitlist
+    wantsWaitlist,
+    {
+      incomingWeight: effectiveIncomingWeight,
+      waitlistCap: effectiveWaitlistCap,
+      waitlistTakenOf: fileWaitlistTaken
+        ? (d => (d.pooled ? (fileWaitlistTaken.get(poolKey(d.widget)) ?? 0) : (fileWaitlistTaken.get(slotKey(d.widget, d.option)) ?? 0)))
+        : undefined
+    }
   );
-  if (!decision.ok) return placesRefusal(res, pageId, false, decision.full, fileTaken);
+  if (!decision.ok) {
+    return placesRefusal(res, pageId, false, decision.full, {
+      fileTaken,
+      fileWaitlistTaken,
+      policy: capacityPolicy,
+      waitlistFull: decision.waitlistFull
+    });
+  }
 
-  const entryStatus = qs.requireApproval ? 'pending' : (decision.waitlisted ? 'waitlisted' : 'registered');
+  const entryStatus = capacityForcedWaitlist || decision.waitlisted
+    ? 'waitlisted'
+    : (requireApprovalEnabled ? 'pending' : 'registered');
   const entry = { ...draft(), status: entryStatus, slot_picks: fileChosen.map(d => ({ widget: d.widget, option: d.option })) };
   inMemorySubmissions.unshift(entry);
   persistMemory();
+  if (matchedAllowlistEntryId) {
+    void markAllowlistClaimed(pageId, matchedAllowlistEntryId, String(entry.id), false);
+  }
   notifyNewEntry(entry);
   return res.status(201).json({ success: true, data: publicEntry(entry), message: 'Entry recorded successfully' });
 }));
@@ -1004,8 +1717,8 @@ submissionsRouter.get('/pass/:code', route('fetch pass by code', async (req, res
     return res.json({ success: true, data: publicEntry(row) });
   } else {
     refreshMemory();
-    const row = inMemorySubmissions.find(s => 
-      String(s.ticket_code || '').toLowerCase() === code || 
+    const row = inMemorySubmissions.find(s =>
+      String(s.ticket_code || '').toLowerCase() === code ||
       String(s.id).toLowerCase() === code
     );
     if (!row) return res.status(404).json({ success: false, error: 'Pass not found' });
@@ -1013,7 +1726,7 @@ submissionsRouter.get('/pass/:code', route('fetch pass by code', async (req, res
   }
 }));
 
-// GET /api/submissions/availability/:pageId - Live places left, polled by the guests' pages (public, like registering)
+// GET /api/submissions/availability/:pageId - Live places left + campaign cap/window state, polled by guests' pages
 submissionsRouter.get('/availability/:pageId', route('load availability', async (req, res) => {
   const store = await storeFor(res);
   if (!store) return;
@@ -1022,9 +1735,29 @@ submissionsRouter.get('/availability/:pageId', route('load availability', async 
     return res.status(404).json({ success: false, error: 'This campaign is not available.' });
   }
   const pageId = String(project.id);
-  const availability = await getAvailability(pageId, store === 'db', store === 'file' ? { fileTaken: fileTakenCounts(pageId) } : {});
+  const qs = await getQueueSettings(pageId);
+  const cap = qs.rules?.capacity;
+  const policy: CapacityPolicy | null = cap ? {
+    enabled: Boolean(cap.enabled),
+    whenFull: cap.whenFull === 'waitlist' ? 'waitlist' : 'stop',
+    waitlistCap: Math.max(0, Math.floor(Number(cap.waitlistCap) || 0)),
+    countUnit: cap.countUnit === 'pax' ? 'pax' : 'entries'
+  } : null;
+  const countUnit: 'entries' | 'pax' = policy?.enabled && policy.countUnit === 'pax' ? 'pax' : 'entries';
+  const availability = await getAvailability(
+    pageId,
+    store === 'db',
+    store === 'file'
+      ? {
+        fileTaken: fileTakenCounts(pageId, countUnit),
+        fileWaitlistTaken: (policy?.waitlistCap || 0) > 0 ? fileWaitlistCounts(pageId, countUnit) : undefined,
+        policy
+      }
+      : { policy }
+  );
+  const campaign = await computeCampaignAvailability(pageId, store === 'db', qs);
   res.setHeader('Cache-Control', 'no-store');
-  return res.json({ success: true, data: availability, generated_at: new Date().toISOString() });
+  return res.json({ success: true, data: availability, campaign, generated_at: new Date().toISOString() });
 }));
 
 // GET /api/submissions/queue-now/:pageId - Which number is being served, polled by guests' live passes (public)
@@ -1084,7 +1817,7 @@ submissionsRouter.get('/', requireAuth, route('load the guest list', async (req,
         WHERE (page_id = 'proj-1792652006255' OR LOWER(brand_slug) = 'atmos')
           AND (form_data->'multiplechoice_1793178196321' IS NULL OR form_data->'Access Valid For' IS NULL OR form_data->'Access Valid For'->0->>'label' = 'Single Day Admission')
           AND status NOT IN ('declined', 'waitlisted');
-      `).then(() => touchAvailability('proj-1792652006255')).catch(() => {});
+      `).then(() => touchAvailability('proj-1792652006255')).catch(() => { });
     }
 
     return res.json({ success: true, data: result.rows.map(normalizeRow) });
@@ -1100,7 +1833,7 @@ submissionsRouter.get('/', requireAuth, route('load the guest list', async (req,
 
 // POST /api/submissions/bulk-status - Update status for many entries at once
 submissionsRouter.post('/bulk-status', requireAuth, route('update these guests', async (req, res) => {
-  const { ids, status } = req.body || {};
+  const { ids, status, force } = req.body || {};
   if (!Array.isArray(ids) || ids.length === 0) {
     return res.status(400).json({ success: false, error: 'ids must be a non-empty array.' });
   }
@@ -1114,12 +1847,35 @@ submissionsRouter.post('/bulk-status', requireAuth, route('update these guests',
   if (store === 'db') {
     // Who was waiting or pending before this change, so we can notify the ones who just got
     // a place or got approved. Read first: the update overwrites the old status.
-    const before = await pool.query('SELECT id, status FROM submissions WHERE id = ANY($1)', [ids]);
+    const before = await pool.query('SELECT id, page_id, status, party_size, form_data, created_at FROM submissions WHERE id = ANY($1)', [ids]);
+    const scopedRows = scope ? before.rows.filter((r: any) => scope.includes(String(r.page_id))) : before.rows;
+
+    if (HAS_PLACE.includes(status) && force !== true) {
+      const byPage = new Map<string, any[]>();
+      for (const r of scopedRows) {
+        const pid = String(r.page_id);
+        byPage.set(pid, [...(byPage.get(pid) || []), r]);
+      }
+      for (const [pid, rows] of byPage) {
+        const capCheck = await checkApprovalCapacity(pid, rows, true);
+        if (!capCheck.ok) {
+          return res.status(409).json({ success: false, code: 'capacity_exceeded', canForce: true, error: capCheck.error });
+        }
+      }
+    }
+
     const wasWaiting = new Set(
-      before.rows.filter((r: any) => r.status === 'waitlisted').map((r: any) => String(r.id))
+      scopedRows.filter((r: any) => r.status === 'waitlisted').map((r: any) => String(r.id))
     );
     const wasPending = new Set(
-      before.rows.filter((r: any) => r.status === 'pending').map((r: any) => String(r.id))
+      scopedRows.filter((r: any) => r.status === 'pending').map((r: any) => String(r.id))
+    );
+
+    const wasDeclined = new Set(
+      scopedRows.filter((r: any) => r.status === 'declined').map((r: any) => String(r.id))
+    );
+    const hadPlace = new Set(
+      scopedRows.filter((r: any) => HAS_PLACE.includes(String(r.status))).map((r: any) => String(r.id))
     );
 
     const result = scope
@@ -1134,25 +1890,70 @@ submissionsRouter.post('/bulk-status', requireAuth, route('update these guests',
         if (wasWaiting.has(String(row.id))) void notifyGuest(row, 'promoted');
         if (wasPending.has(String(row.id))) void notifyApprovedWhatsApp(row, base);
       }
+    } else if (status === 'declined') {
+      const freedPages = new Set<string>();
+      for (const row of result.rows) {
+        if (!wasDeclined.has(String(row.id))) {
+          const qs = await getQueueSettings(String(row.page_id));
+          if (qs.rules?.approval?.sendDeclinedEmail) {
+            void notifyGuest(row, 'declined');
+          }
+          if (hadPlace.has(String(row.id))) {
+            freedPages.add(String(row.page_id));
+          }
+        }
+      }
+      for (const pid of freedPages) {
+        void maybeAutoPromoteWaitlist(pid, true);
+      }
     }
 
     return res.json({ success: true, data: result.rows.map(normalizeRow), updated: result.rowCount });
   }
 
   refreshMemory();
+  if (HAS_PLACE.includes(status) && force !== true) {
+    const targetRows = inMemorySubmissions.filter(s => ids.includes(s.id) && inScope(scope, s.page_id));
+    const byPage = new Map<string, any[]>();
+    for (const r of targetRows) {
+      const pid = String(r.page_id);
+      byPage.set(pid, [...(byPage.get(pid) || []), r]);
+    }
+    for (const [pid, rows] of byPage) {
+      const capCheck = await checkApprovalCapacity(pid, rows, false);
+      if (!capCheck.ok) {
+        return res.status(409).json({ success: false, code: 'capacity_exceeded', canForce: true, error: capCheck.error });
+      }
+    }
+  }
   const updated: any[] = [];
   const base = publicBaseUrl(req);
+  const newlyDeclined: any[] = [];
+  const freedPages = new Set<string>();
   inMemorySubmissions = inMemorySubmissions.map(s => {
     if (!ids.includes(s.id) || !inScope(scope, s.page_id)) return s;
     const wasWaiting = s.status === 'waitlisted';
     const wasPending = s.status === 'pending';
+    const wasDeclined = s.status === 'declined';
+    const hadPlace = HAS_PLACE.includes(String(s.status));
     const next = { ...s, status };
     updated.push(next);
     if (wasWaiting && HAS_PLACE.includes(status)) void notifyGuest(next, 'promoted');
     if (wasPending && HAS_PLACE.includes(status)) void notifyApprovedWhatsApp(next, base);
+    if (status === 'declined' && !wasDeclined) {
+      newlyDeclined.push(next);
+      if (hadPlace) freedPages.add(String(s.page_id));
+    }
     return next;
   });
   persistMemory();
+  for (const row of newlyDeclined) {
+    const qs = await getQueueSettings(String(row.page_id));
+    if (qs.rules?.approval?.sendDeclinedEmail) void notifyGuest(row, 'declined');
+  }
+  for (const pid of freedPages) {
+    void maybeAutoPromoteWaitlist(pid, false);
+  }
   return res.json({ success: true, data: updated.map(normalizeRow), updated: updated.length });
 }));
 
@@ -1168,23 +1969,30 @@ submissionsRouter.post('/bulk-delete', requireAuth, route('delete these guests',
 
   if (store === 'db') {
     const result = scope
-      ? await pool.query('DELETE FROM submissions WHERE id = ANY($1) AND page_id = ANY($2) RETURNING id, page_id', [ids, scope])
-      : await pool.query('DELETE FROM submissions WHERE id = ANY($1) RETURNING id, page_id', [ids]);
+      ? await pool.query('DELETE FROM submissions WHERE id = ANY($1) AND page_id = ANY($2) RETURNING id, page_id, status', [ids, scope])
+      : await pool.query('DELETE FROM submissions WHERE id = ANY($1) RETURNING id, page_id, status', [ids]);
     new Set(result.rows.map((r: any) => String(r.page_id))).forEach(touchAvailability);
     await pool.query('DELETE FROM submission_tickets WHERE submission_id = ANY($1)', [result.rows.map((r: any) => r.id)]);
+    const freedPages = new Set(
+      result.rows.filter((r: any) => HAS_PLACE.includes(String(r.status))).map((r: any) => String(r.page_id))
+    );
+    for (const pid of freedPages) void maybeAutoPromoteWaitlist(pid, true);
     return res.json({ success: true, deleted: result.rowCount, ids: result.rows.map(r => r.id) });
   }
 
   refreshMemory();
   const removed: string[] = [];
+  const freedPages = new Set<string>();
   inMemorySubmissions = inMemorySubmissions.filter(s => {
     if (ids.includes(s.id) && inScope(scope, s.page_id)) {
       removed.push(s.id);
+      if (HAS_PLACE.includes(String(s.status))) freedPages.add(String(s.page_id));
       return false;
     }
     return true;
   });
   persistMemory();
+  for (const pid of freedPages) void maybeAutoPromoteWaitlist(pid, false);
   return res.json({ success: true, deleted: removed.length, ids: removed });
 }));
 
@@ -1241,10 +2049,35 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
       return res.json({ success: false, result: row.status, data: normalizeRow(row) });
     }
     if (mode === 'in') {
+      const qSettings = await getQueueSettings(row.page_id);
+      const doorRules = qSettings?.rules?.door;
+      const queueRules = qSettings?.rules?.queue;
+
+      // Modular Rule: Strict Status Verification (Confirmed / Winner only)
+      if (doorRules?.strictStatus && row.status !== 'confirmed' && row.status !== 'winner') {
+        return res.json({
+          success: false,
+          result: 'unconfirmed',
+          error: 'Only Confirmed or Winner passes are admitted at this gate.',
+          data: normalizeRow(row)
+        });
+      }
+
+      // Modular Rule: Door Check-In Operating Hours
+      const hoursCheck = evaluateDoorHours(qSettings?.rules);
+      if (!hoursCheck.ok) {
+        return res.json({
+          success: false,
+          result: 'outside_hours',
+          error: hoursCheck.message,
+          data: normalizeRow(row)
+        });
+      }
+
       const project = await findProjectForEntry(row.page_id, store === 'db');
       const eventConfig = project?.event_config || project?.pages?.[0]?.page_settings?.eventConfig;
       const isRollingOrMulti = eventConfig?.eventType === 'daily_rolling' || eventConfig?.eventType === 'multiday' || eventConfig?.dailyQueueReset;
-      if (isRollingOrMulti) {
+      if (isRollingOrMulti || doorRules?.strictEventDate) {
         const rowDate = String(row.form_data?.event_iso_date || row.form_data?.event_date || row.form_data?.eventDate || row.form_data?.['Access Valid For'] || '').trim();
         const now = new Date();
         const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -1274,14 +2107,29 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
         }
       }
 
+      // Modular Rule: Scan & Re-Entry Policy (single | reentry | daily)
+      const scanMode = doorRules?.scanMode || 'reentry';
       const isCurrentlyInside = row.checked_in_at && (!row.checked_out_at || new Date(row.checked_out_at) < new Date(row.checked_in_at));
+      if (scanMode === 'single' && row.checked_in_at) {
+        return res.json({ success: false, result: 'already', error: 'Single-entry pass has already been used.', data: normalizeRow(row) });
+      }
+      if (scanMode === 'daily' && row.checked_in_at) {
+        const lastIn = new Date(row.checked_in_at);
+        const now = new Date();
+        if (lastIn.getFullYear() === now.getFullYear() && lastIn.getMonth() === now.getMonth() && lastIn.getDate() === now.getDate()) {
+          return res.json({ success: false, result: 'already', error: 'Daily pass has already been scanned today.', data: normalizeRow(row) });
+        }
+      }
       if (isCurrentlyInside) return res.json({ success: false, result: 'already', data: normalizeRow(row) });
 
+      // Modular Rule: Live Venue Headcount Cap (only enforced when explicitly toggled ON!)
       const partySize = partySizeInput ?? (row.party_size || 1);
-      const qSettings = await getQueueSettings(row.page_id);
-      if (qSettings?.enabled && qSettings.maxCapacity) {
+      const venueCapEnabled = Boolean(doorRules?.venueCapEnabled);
+      const maxInside = Number(doorRules?.maxInside || qSettings?.maxCapacity || 0);
+      if (venueCapEnabled && maxInside > 0) {
+        const countByPasses = doorRules?.countBy === 'passes';
         const insideRes = await pool.query(
-          `SELECT COALESCE(SUM(party_size), 0) AS total_inside
+          `SELECT ${countByPasses ? 'COUNT(*)' : 'COALESCE(SUM(party_size), 0)'} AS total_inside
              FROM submissions
             WHERE page_id = $1
               AND checked_in_at IS NOT NULL
@@ -1290,11 +2138,12 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
           [row.page_id, row.id]
         );
         const totalInside = Number(insideRes.rows[0]?.total_inside) || 0;
-        if (totalInside + partySize > qSettings.maxCapacity) {
+        const incoming = countByPasses ? 1 : partySize;
+        if (totalInside + incoming > maxInside) {
           return res.json({
             success: false,
             result: 'capacity_exceeded',
-            error: `Venue is at maximum capacity (${totalInside}/${qSettings.maxCapacity} inside). Cannot admit ${partySize} guest(s).`,
+            error: `Venue is at maximum capacity (${totalInside}/${maxInside} inside). Cannot admit ${incoming} ${countByPasses ? 'pass' : 'guest(s)'}.`,
             data: normalizeRow(row)
           });
         }
@@ -1302,7 +2151,7 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
 
       const upd = await pool.query(
         `UPDATE submissions
-            SET checked_in_at = COALESCE(checked_in_at, NOW()),
+            SET checked_in_at = ${scanMode === 'daily' ? 'NOW()' : 'COALESCE(checked_in_at, NOW())'},
                 checked_in_by = $2,
                 checked_out_at = NULL,
                 party_size = $3,
@@ -1314,7 +2163,7 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
       if (!upd.rows[0]) return res.json({ success: false, result: 'already', data: normalizeRow(row) });
 
       let updatedCalledNumber = qSettings?.currentCalledNumber || 1;
-      if (qSettings?.enabled) {
+      if (qSettings?.enabled && queueRules?.autoAdvanceOnScan !== false) {
         const guestQueueNum = Number(upd.rows[0]?.queue_number) || Number(row.queue_number) || Number(row.form_data?.queue_number) || 0;
         if (guestQueueNum > 0 && guestQueueNum >= updatedCalledNumber) {
           updatedCalledNumber = guestQueueNum;
@@ -1351,10 +2200,33 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
     return res.json({ success: false, result: current.status, data: normalizeRow(current) });
   }
   if (mode === 'in') {
+    const qSettings = await getQueueSettings(current.page_id);
+    const doorRules = qSettings?.rules?.door;
+    const queueRules = qSettings?.rules?.queue;
+
+    if (doorRules?.strictStatus && current.status !== 'confirmed' && current.status !== 'winner') {
+      return res.json({
+        success: false,
+        result: 'unconfirmed',
+        error: 'Only Confirmed or Winner passes are admitted at this gate.',
+        data: normalizeRow(current)
+      });
+    }
+
+    const hoursCheck = evaluateDoorHours(qSettings?.rules);
+    if (!hoursCheck.ok) {
+      return res.json({
+        success: false,
+        result: 'outside_hours',
+        error: hoursCheck.message,
+        data: normalizeRow(current)
+      });
+    }
+
     const project = await findProjectForEntry(current.page_id, false);
     const eventConfig = project?.event_config || project?.pages?.[0]?.page_settings?.eventConfig;
     const isRollingOrMulti = eventConfig?.eventType === 'daily_rolling' || eventConfig?.eventType === 'multiday' || eventConfig?.dailyQueueReset;
-    if (isRollingOrMulti) {
+    if (isRollingOrMulti || doorRules?.strictEventDate) {
       const rowDate = String(current.form_data?.event_iso_date || current.form_data?.event_date || current.form_data?.eventDate || current.form_data?.['Access Valid For'] || '').trim();
       const now = new Date();
       const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -1384,20 +2256,34 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
       }
     }
 
+    const scanMode = doorRules?.scanMode || 'reentry';
     const isCurrentlyInside = current.checked_in_at && (!current.checked_out_at || new Date(current.checked_out_at) < new Date(current.checked_in_at));
+    if (scanMode === 'single' && current.checked_in_at) {
+      return res.json({ success: false, result: 'already', error: 'Single-entry pass has already been used.', data: normalizeRow(current) });
+    }
+    if (scanMode === 'daily' && current.checked_in_at) {
+      const lastIn = new Date(current.checked_in_at);
+      const now = new Date();
+      if (lastIn.getFullYear() === now.getFullYear() && lastIn.getMonth() === now.getMonth() && lastIn.getDate() === now.getDate()) {
+        return res.json({ success: false, result: 'already', error: 'Daily pass has already been scanned today.', data: normalizeRow(current) });
+      }
+    }
     if (isCurrentlyInside) return res.json({ success: false, result: 'already', data: normalizeRow(current) });
 
     const partySize = partySizeInput ?? current.party_size ?? 1;
-    const qSettings = await getQueueSettings(current.page_id);
-    if (qSettings?.enabled && qSettings.maxCapacity) {
+    const venueCapEnabled = Boolean(doorRules?.venueCapEnabled);
+    const maxInside = Number(doorRules?.maxInside || qSettings?.maxCapacity || 0);
+    if (venueCapEnabled && maxInside > 0) {
+      const countByPasses = doorRules?.countBy === 'passes';
       const totalInside = inMemorySubmissions
         .filter(s => s.page_id === current.page_id && s.checked_in_at && (!s.checked_out_at || new Date(s.checked_out_at) < new Date(s.checked_in_at)) && s.id !== current.id)
-        .reduce((sum, s) => sum + (Number(s.party_size) || 1), 0);
-      if (totalInside + partySize > qSettings.maxCapacity) {
+        .reduce((sum, s) => sum + (countByPasses ? 1 : (Number(s.party_size) || 1)), 0);
+      const incoming = countByPasses ? 1 : partySize;
+      if (totalInside + incoming > maxInside) {
         return res.json({
           success: false,
           result: 'capacity_exceeded',
-          error: `Venue is at maximum capacity (${totalInside}/${qSettings.maxCapacity} inside). Cannot admit ${partySize} guest(s).`,
+          error: `Venue is at maximum capacity (${totalInside}/${maxInside} inside). Cannot admit ${incoming} ${countByPasses ? 'pass' : 'guest(s)'}.`,
           data: normalizeRow(current)
         });
       }
@@ -1405,7 +2291,7 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
 
     inMemorySubmissions[idx] = {
       ...current,
-      checked_in_at: current.checked_in_at || new Date().toISOString(),
+      checked_in_at: scanMode === 'daily' ? new Date().toISOString() : (current.checked_in_at || new Date().toISOString()),
       checked_in_by: operator,
       checked_out_at: null,
       party_size: partySize,
@@ -1414,7 +2300,7 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
     persistMemory();
 
     let updatedCalledNumber = qSettings?.currentCalledNumber || 1;
-    if (qSettings?.enabled) {
+    if (qSettings?.enabled && queueRules?.autoAdvanceOnScan !== false) {
       const guestQueueNum = Number(current.queue_number) || Number(current.form_data?.queue_number) || 0;
       if (guestQueueNum > 0 && guestQueueNum >= updatedCalledNumber) {
         updatedCalledNumber = guestQueueNum;
@@ -1439,6 +2325,273 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
   return res.json({ success: true, result: 'checked_out', data: normalizeRow(inMemorySubmissions[idx]) });
 }));
 
+// POST /api/submissions/verify-access - Public verification against seeded Invited Guest Database
+submissionsRouter.post('/verify-access', route('verify invited guest access', async (req, res) => {
+  const { page_id, value, field } = req.body || {};
+  const rawInput = String(value || '').trim();
+  if (!rawInput) {
+    return res.status(400).json({ success: false, error: 'Please enter your verification details.' });
+  }
+  const store = await storeFor(res);
+  if (!store) return;
+
+  const project = await findProjectForEntry(String(page_id || ''), store === 'db');
+  if (!project || !canViewPublicPage(optionalClaims(req), project)) {
+    return res.status(404).json({ success: false, error: 'This campaign is not available.' });
+  }
+  const pageId = String(project.id);
+  const qs = await getQueueSettings(pageId);
+  const gate = qs.rules?.accessGate;
+  const matchBy = (['phone', 'email', 'name', 'any'].includes(String(field || ''))
+    ? String(field)
+    : (gate?.allowlistMatchBy || 'phone')) as 'phone' | 'email' | 'name' | 'any';
+
+  const matched = await findMatchingAllowlistEntry(pageId, { value: rawInput }, matchBy, store === 'db');
+  if (!matched) {
+    return res.status(403).json({
+      success: false,
+      verified: false,
+      code: 'not_on_allowlist',
+      title: gate?.allowlistNotFoundTitle?.trim() || 'Not on Invited List',
+      error: gate?.allowlistNotFoundMessage?.trim() || 'Sorry, your details were not found on our invited guest list.'
+    });
+  }
+
+  const verificationToken = signVerificationToken(pageId, matched.id);
+  const allowAutoFill = gate?.allowlistAutoFill === true;
+
+  return res.json({
+    success: true,
+    verified: true,
+    verification_token: verificationToken,
+    already_claimed: Boolean(matched.claimed_at),
+    matched: allowAutoFill
+      ? {
+        fullName: matched.full_name || '',
+        email: matched.email || '',
+        phone: matched.phone || '',
+        note: matched.note || ''
+      }
+      : undefined
+  });
+}));
+
+// POST /api/submissions/verify-passcode - Public shared passcode check for Passcode Guest Access
+submissionsRouter.post('/verify-passcode', route('verify campaign passcode', async (req, res) => {
+  const { page_id, passcode } = req.body || {};
+  const store = await storeFor(res);
+  if (!store) return;
+
+  const project = await findProjectForEntry(String(page_id || ''), store === 'db');
+  if (!project || !canViewPublicPage(optionalClaims(req), project)) {
+    return res.status(404).json({ success: false, error: 'This campaign is not available.' });
+  }
+  const pageId = String(project.id);
+  const qs = await getQueueSettings(pageId);
+  const check = evaluateAccessGate(qs.rules, '', String(passcode || '').trim());
+  if (!check.ok && check.code === 'passcode_required') {
+    return res.status(403).json({ success: false, verified: false, error: 'Incorrect passcode. Please try again.' });
+  }
+  return res.json({ success: true, verified: true });
+}));
+
+// GET /api/submissions/allowlist - List seeded Invited Guests for a campaign
+submissionsRouter.get('/allowlist', requireAuth, route('list invited guests', async (req, res) => {
+  const pageId = String(req.query.page_id || '');
+  if (!pageId) return res.status(400).json({ success: false, error: 'page_id is required' });
+  const store = await storeFor(res);
+  if (!store) return;
+  const scope = await scopedPageIds(req, res, store === 'db');
+  if (!inScope(scope, pageId)) return res.status(404).json({ success: false, error: 'Campaign not found.' });
+
+  const entries = await listAllowlist(pageId, store === 'db');
+  const claimed = entries.filter(e => Boolean(e.claimed_at)).length;
+  return res.json({ success: true, data: entries, stats: { total: entries.length, claimed } });
+}));
+
+// POST /api/submissions/allowlist/import - Bulk import Excel / CSV rows into Invited List
+submissionsRouter.post('/allowlist/import', requireAuth, route('import invited guests', async (req, res) => {
+  const { page_id, entries, mode } = req.body || {};
+  const pageId = String(page_id || '');
+  if (!pageId) return res.status(400).json({ success: false, error: 'page_id is required' });
+  if (!Array.isArray(entries)) return res.status(400).json({ success: false, error: 'entries must be an array' });
+  if (entries.length > 20000) return res.status(413).json({ success: false, error: 'Maximum 20,000 rows per import.' });
+
+  const store = await storeFor(res);
+  if (!store) return;
+  const scope = await scopedPageIds(req, res, store === 'db', true);
+  if (!inScope(scope, pageId)) return res.status(404).json({ success: false, error: 'Campaign not found.' });
+
+  const result = await importAllowlist(pageId, entries, mode === 'replace' ? 'replace' : 'append', store === 'db');
+  const claimed = result.entries.filter(e => Boolean(e.claimed_at)).length;
+  return res.json({
+    success: true,
+    imported: result.imported,
+    skipped: result.skipped,
+    data: result.entries,
+    stats: { total: result.total, claimed }
+  });
+}));
+
+// POST /api/submissions/allowlist - Add a single invited guest manually
+submissionsRouter.post('/allowlist', requireAuth, route('add invited guest', async (req, res) => {
+  const { page_id, full_name, email, phone, note } = req.body || {};
+  const pageId = String(page_id || '');
+  if (!pageId) return res.status(400).json({ success: false, error: 'page_id is required' });
+  const store = await storeFor(res);
+  if (!store) return;
+  const scope = await scopedPageIds(req, res, store === 'db', true);
+  if (!inScope(scope, pageId)) return res.status(404).json({ success: false, error: 'Campaign not found.' });
+
+  const result = await importAllowlist(pageId, [{ full_name, email, phone, note }], 'append', store === 'db');
+  const claimed = result.entries.filter(e => Boolean(e.claimed_at)).length;
+  return res.json({
+    success: true,
+    imported: result.imported,
+    skipped: result.skipped,
+    data: result.entries,
+    stats: { total: result.total, claimed }
+  });
+}));
+
+// POST /api/submissions/allowlist/delete - Delete invited guest rows
+submissionsRouter.post('/allowlist/delete', requireAuth, route('remove invited guests', async (req, res) => {
+  const { page_id, ids } = req.body || {};
+  const pageId = String(page_id || '');
+  if (!pageId || !Array.isArray(ids)) return res.status(400).json({ success: false, error: 'page_id and ids[] are required' });
+  const store = await storeFor(res);
+  if (!store) return;
+  const scope = await scopedPageIds(req, res, store === 'db', true);
+  if (!inScope(scope, pageId)) return res.status(404).json({ success: false, error: 'Campaign not found.' });
+
+  const deleted = await deleteAllowlistEntries(pageId, ids.map(String), store === 'db');
+  const entries = await listAllowlist(pageId, store === 'db');
+  const claimed = entries.filter(e => Boolean(e.claimed_at)).length;
+  return res.json({ success: true, deleted, data: entries, stats: { total: entries.length, claimed } });
+}));
+
+export async function dispatchCampaignReminders(
+  pageId: string,
+  useDb: boolean,
+  base: string
+): Promise<{ sent: number; skipped: number; total: number; sentAt: string }> {
+  const qs = await getQueueSettings(pageId);
+  const reminderCfg = qs.rules?.notifications?.reminder;
+  const targetRows = useDb
+    ? (await pool.query(`SELECT * FROM submissions WHERE page_id = $1 AND status = ANY($2)`, [pageId, HAS_PLACE])).rows
+    : (refreshMemory(), inMemorySubmissions.filter(s => s.page_id === pageId && HAS_PLACE.includes(String(s.status))));
+
+  let sent = 0;
+  let skipped = 0;
+
+  for (const row of targetRows) {
+    const form = typeof row.form_data === 'string' ? JSON.parse(row.form_data) : (row.form_data || {});
+    const email = String(form.email || '').trim();
+    const { campaign, liveUrl, liveLabel } = await campaignAndLiveLink(row);
+    let dispatchedAny = false;
+
+    if (qs.emailNotificationEnabled !== false && reminderCfg?.email !== false && email && email !== PLACEHOLDER_EMAIL) {
+      const pdf = reminderCfg?.attachPdf !== false && useDb ? await storedTicket(String(row.id)) : null;
+      const out: any = await sendReminderEmail({
+        email,
+        fullName: String(form.fullName || form.name || '').trim(),
+        ticketCode: row.ticket_code || '',
+        campaign,
+        liveUrl,
+        liveLabel,
+        ticketPdf: pdf,
+        queueNumber: row.queue_number
+      }, qs.emailTemplates?.reminder);
+      if (out?.success) dispatchedAny = true;
+    }
+
+    if (qs.waEnabled && reminderCfg?.wa) {
+      const phone = extractPhoneNumber(form);
+      if (phone) {
+        const passUrl = liveUrl || (row.ticket_code ? `${base}/${row.brand_slug}/${row.page_id}?code=${encodeURIComponent(row.ticket_code)}` : '');
+        const text = renderTemplate(qs.waTemplates?.reminder || 'Reminder: {{campaign}} is coming up soon!', {
+          name: String(form.fullName || form.name || 'Visitor').trim(),
+          campaign: campaign || 'our event',
+          access_id: row.ticket_code || '',
+          queue_number: row.queue_number || '',
+          link: passUrl
+        });
+        const ok = await sendWhatsAppNotification(phone, text, {
+          pageId,
+          submissionId: row.id,
+          event: 'reminder',
+          gatewayUrl: qs.waConnection?.gatewayUrl,
+          apiToken: qs.waConnection?.apiToken,
+          provider: qs.waConnection?.provider
+        });
+        if (ok) dispatchedAny = true;
+      }
+    }
+
+    if (dispatchedAny) sent++;
+    else skipped++;
+  }
+
+  const nowIso = new Date().toISOString();
+  if (qs.rules) {
+    await saveQueueSettings(pageId, {
+      rules: {
+        ...qs.rules,
+        notifications: {
+          ...qs.rules.notifications,
+          reminder: { ...qs.rules.notifications.reminder, lastSentAt: nowIso }
+        }
+      }
+    });
+  }
+
+  return { sent, skipped, total: targetRows.length, sentAt: nowIso };
+}
+
+let reminderTimer: ReturnType<typeof setInterval> | null = null;
+const reminderInFlight = new Set<string>();
+
+/** Background scheduler that auto-dispatches scheduled Pre-Event Reminders once due. */
+export function startReminderScheduler() {
+  if (reminderTimer) return;
+  const tick = async () => {
+    try {
+      const useDb = getDbStatus().isConnected;
+      const candidates = await listScheduledReminderCampaigns();
+      const base = process.env.PUBLIC_APP_URL || 'https://events.707.co.id';
+      for (const { pageId, settings } of candidates) {
+        if (reminderInFlight.has(pageId)) continue;
+        if (!isReminderDue(settings.rules?.notifications?.reminder)) continue;
+        reminderInFlight.add(pageId);
+        try {
+          const out = await dispatchCampaignReminders(pageId, useDb, base);
+          console.log(`[ReminderScheduler] Auto-sent ${out.sent}/${out.total} reminders for ${pageId}`);
+        } catch (err) {
+          console.error(`[ReminderScheduler] Failed for ${pageId}:`, err);
+        } finally {
+          reminderInFlight.delete(pageId);
+        }
+      }
+    } catch (err) {
+      console.warn('[ReminderScheduler] Tick error:', err);
+    }
+  };
+  reminderTimer = setInterval(() => void tick(), 60_000);
+}
+
+// POST /api/submissions/send-reminders - Dispatch Pre-Event Reminder email/WA to confirmed/registered/winner guests
+submissionsRouter.post('/send-reminders', requireAuth, route('send event reminders', async (req, res) => {
+  const pageId = String(req.body?.page_id || '');
+  if (!pageId) return res.status(400).json({ success: false, error: 'page_id is required' });
+  const store = await storeFor(res);
+  if (!store) return;
+  const scope = await scopedPageIds(req, res, store === 'db');
+  if (!inScope(scope, pageId)) return res.status(404).json({ success: false, error: 'Campaign not found.' });
+
+  const out = await dispatchCampaignReminders(pageId, store === 'db', publicBaseUrl(req));
+  return res.json({ success: true, ...out });
+}));
+
 // GET /api/submissions/queue-settings
 submissionsRouter.get('/queue-settings', requireAuth, route('get queue settings', async (req, res) => {
   const pageId = String(req.query.page_id || '');
@@ -1460,6 +2613,7 @@ submissionsRouter.post('/queue-settings', requireAuth, route('update queue setti
     incoming.waConnection = editable;
   }
   const saved = await saveQueueSettings(pageId, incoming);
+  touchAvailability(pageId);
   return res.json({ success: true, data: saved });
 }));
 
@@ -1519,7 +2673,7 @@ submissionsRouter.get('/wa-link-session', requireAuth, route('generate WA link s
 submissionsRouter.post('/wa-confirm-link', requireAuth, route('confirm WA device connection', async (req, res) => {
   const { page_id, phoneNumber, sessionName, provider, gatewayUrl, apiToken } = req.body || {};
   if (!page_id) return res.status(400).json({ success: false, error: 'page_id is required' });
-  
+
   const cleanPhone = normalizeWhatsAppNumber(phoneNumber || '');
   if (!cleanPhone && !gatewayUrl) {
     return res.status(400).json({
@@ -1653,7 +2807,7 @@ submissionsRouter.get('/wa-logs', requireAuth, route('get recent WA logs', async
 // PATCH /api/submissions/:id - Update status and/or check-in state of one entry
 submissionsRouter.patch('/:id', requireAuth, route('update this guest', async (req, res) => {
   const { id } = req.params;
-  const { status, checked_in, checked_out, operator } = req.body || {};
+  const { status, checked_in, checked_out, operator, force } = req.body || {};
 
   if (status !== undefined && !ALLOWED_STATUSES.includes(status)) {
     return res.status(400).json({ success: false, error: `Invalid status "${status}".` });
@@ -1687,11 +2841,21 @@ submissionsRouter.patch('/:id', requireAuth, route('update this guest', async (r
       params.push(scope);
       where += ` AND page_id = ANY($${params.length})`;
     }
-    // Read the old status first so we can tell a guest who just came off the
-    // waitlist; the update is about to overwrite it.
+    // Read the old status first so we can check capacity before approving and
+    // tell a guest who just came off the waitlist.
     const prior = status !== undefined
-      ? await pool.query('SELECT status FROM submissions WHERE id = $1', [id])
+      ? await pool.query('SELECT id, page_id, status, party_size, form_data, created_at FROM submissions WHERE id = $1', [id])
       : null;
+
+    if (status !== undefined && HAS_PLACE.includes(status) && force !== true && prior?.rows[0]) {
+      const row = prior.rows[0];
+      if (!scope || scope.includes(String(row.page_id))) {
+        const capCheck = await checkApprovalCapacity(String(row.page_id), [row], true);
+        if (!capCheck.ok) {
+          return res.status(409).json({ success: false, code: 'capacity_exceeded', canForce: true, error: capCheck.error });
+        }
+      }
+    }
 
     const result = await pool.query(`UPDATE submissions SET ${sets.join(', ')} WHERE ${where} RETURNING *`, params);
     if (!result.rows[0]) return res.status(404).json({ success: false, error: 'Submission not found.' });
@@ -1701,6 +2865,14 @@ submissionsRouter.patch('/:id', requireAuth, route('update this guest', async (r
       void notifyGuest(result.rows[0], 'promoted');
     } else if (prior?.rows[0]?.status === 'pending' && HAS_PLACE.includes(status)) {
       void notifyApprovedWhatsApp(result.rows[0], publicBaseUrl(req));
+    } else if (status === 'declined' && prior?.rows[0]?.status !== 'declined') {
+      const qs = await getQueueSettings(String(result.rows[0].page_id));
+      if (qs.rules?.approval?.sendDeclinedEmail) {
+        void notifyGuest(result.rows[0], 'declined');
+      }
+      if (HAS_PLACE.includes(String(prior?.rows[0]?.status))) {
+        void maybeAutoPromoteWaitlist(String(result.rows[0].page_id), true);
+      }
     }
 
     return res.json({ success: true, data: normalizeRow(result.rows[0]) });
@@ -1710,8 +2882,15 @@ submissionsRouter.patch('/:id', requireAuth, route('update this guest', async (r
   const idx = inMemorySubmissions.findIndex(s => s.id === id && inScope(scope, s.page_id));
   if (idx < 0) return res.status(404).json({ success: false, error: 'Submission not found.' });
   const next = { ...inMemorySubmissions[idx] };
-  const wasWaiting = next.status === 'waitlisted';
-  const wasPending = next.status === 'pending';
+  const prevStatus = String(next.status);
+  if (status !== undefined && HAS_PLACE.includes(status) && force !== true) {
+    const capCheck = await checkApprovalCapacity(String(next.page_id), [next], false);
+    if (!capCheck.ok) {
+      return res.status(409).json({ success: false, code: 'capacity_exceeded', canForce: true, error: capCheck.error });
+    }
+  }
+  const wasWaiting = prevStatus === 'waitlisted';
+  const wasPending = prevStatus === 'pending';
   if (status !== undefined) next.status = status;
   if (wasWaiting && status !== undefined && HAS_PLACE.includes(status)) void notifyGuest(next, 'promoted');
   else if (wasPending && status !== undefined && HAS_PLACE.includes(status)) void notifyApprovedWhatsApp(next, publicBaseUrl(req));
@@ -1730,6 +2909,15 @@ submissionsRouter.patch('/:id', requireAuth, route('update this guest', async (r
   }
   inMemorySubmissions[idx] = next;
   persistMemory();
+  if (status === 'declined' && prevStatus !== 'declined') {
+    const qs = await getQueueSettings(String(next.page_id));
+    if (qs.rules?.approval?.sendDeclinedEmail) {
+      void notifyGuest(next, 'declined');
+    }
+    if (HAS_PLACE.includes(prevStatus)) {
+      void maybeAutoPromoteWaitlist(String(next.page_id), false);
+    }
+  }
   return res.json({ success: true, data: normalizeRow(next) });
 }));
 
@@ -1742,18 +2930,25 @@ submissionsRouter.delete('/:id', requireAuth, route('remove this guest', async (
 
   if (store === 'db') {
     const result = scope
-      ? await pool.query('DELETE FROM submissions WHERE id = $1 AND page_id = ANY($2) RETURNING page_id', [id, scope])
-      : await pool.query('DELETE FROM submissions WHERE id = $1 RETURNING page_id', [id]);
+      ? await pool.query('DELETE FROM submissions WHERE id = $1 AND page_id = ANY($2) RETURNING page_id, status', [id, scope])
+      : await pool.query('DELETE FROM submissions WHERE id = $1 RETURNING page_id, status', [id]);
     if (!result.rowCount) return res.status(404).json({ success: false, error: 'Submission not found.' });
-    touchAvailability(String(result.rows[0].page_id));
+    const pid = String(result.rows[0].page_id);
+    touchAvailability(pid);
     await pool.query('DELETE FROM submission_tickets WHERE submission_id = $1', [id]);
+    if (HAS_PLACE.includes(String(result.rows[0].status))) {
+      void maybeAutoPromoteWaitlist(pid, true);
+    }
     return res.json({ success: true, message: 'Submission removed successfully' });
   }
 
   refreshMemory();
-  const before = inMemorySubmissions.length;
+  const target = inMemorySubmissions.find(s => s.id === id && inScope(scope, s.page_id));
+  if (!target) return res.status(404).json({ success: false, error: 'Submission not found.' });
   inMemorySubmissions = inMemorySubmissions.filter(s => !(s.id === id && inScope(scope, s.page_id)));
-  if (inMemorySubmissions.length === before) return res.status(404).json({ success: false, error: 'Submission not found.' });
   persistMemory();
+  if (HAS_PLACE.includes(String(target.status))) {
+    void maybeAutoPromoteWaitlist(String(target.page_id), false);
+  }
   return res.json({ success: true, message: 'Submission removed successfully' });
 }));

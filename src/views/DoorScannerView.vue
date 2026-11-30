@@ -15,7 +15,7 @@
           :to="hubLink" 
           class="size-[40px] rounded-[10px] flex items-center justify-center shrink-0 transition-colors"
           :class="isDark ? 'hover:bg-white/10 active:bg-white/20 text-white' : 'active:bg-black/10 text-black'"
-          title="Back to Campaign Hub"
+          :title="pick('Back to Campaign Hub', 'Kembali ke Hub Campaign')"
         >
           <ArrowLeft class="w-5 h-5" />
         </router-link>
@@ -25,7 +25,7 @@
             :class="isDark ? 'text-white' : 'text-black'"
             :title="selectedProject?.title || ''"
           >
-            {{ selectedProject?.title || 'Loading campaign…' }}
+            {{ selectedProject?.title || pick('Loading campaign…', 'Memuat campaign…') }}
           </span>
         </div>
         <div 
@@ -33,20 +33,20 @@
           :class="isDark ? 'bg-white/10 border-white/15 text-white/90' : 'bg-black/5 border-black/10 text-neutral-700'"
         >
           <Calendar class="w-3.5 h-3.5 text-neutral-400" />
-          <span>Today · {{ todayFormatted }}</span>
+          <span>{{ pick('Today · {date}', 'Hari ini · {date}', { date: todayFormatted }) }}</span>
         </div>
       </div>
 
       <div class="flex items-center gap-3 shrink-0 min-w-0">
-        <div class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] bg-moss-50 border border-moss-200 text-[11px] font-mono text-moss-800 shrink-0" title="Real-time sync active across all gate scanners">
+        <div class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] bg-moss-50 border border-moss-200 text-[11px] font-mono text-moss-800 shrink-0" :title="pick('Real-time sync active across all gate scanners', 'Sinkronisasi real-time aktif di semua scanner pintu')">
           <span class="size-1.5 rounded-full bg-moss-600" />
-          <span>Sync · 2.5s</span>
+          <span>{{ pick('Sync · 2.5s', 'Sinkron · 2,5 dtk') }}</span>
         </div>
-        <button v-if="loadError" type="button" @click="refresh()" class="flex items-center gap-1.5 px-2.5 h-[32px] rounded-[8px] bg-oxblood-50 border border-oxblood-200 text-[12px] text-oxblood-700 font-medium cursor-pointer" title="The guest list could not be refreshed. Scans still go straight to the server.">
-          <AlertTriangle class="w-4 h-4" /> Offline · Retry
+        <button v-if="loadError" type="button" @click="refresh()" class="flex items-center gap-1.5 px-2.5 h-[32px] rounded-[8px] bg-oxblood-50 border border-oxblood-200 text-[12px] text-oxblood-700 font-medium cursor-pointer" :title="pick('Could not refresh the guest list. Scans still go straight to the server.', 'Daftar tamu gagal diperbarui. Scan tetap langsung tercatat ke server.')">
+          <AlertTriangle class="w-4 h-4" /> {{ pick('Offline · Retry', 'Offline · Coba Lagi') }}
         </button>
         <!-- Operator identity shown only for Gate Staff scanning on dedicated tablets -->
-        <div v-else-if="isGate" class="hidden md:flex items-center gap-1.5 text-[12px] truncate max-w-[200px]" :class="isDark ? 'text-neutral-400' : 'text-neutral-600'" title="Active gate staff device">
+        <div v-else-if="isGate" class="hidden md:flex items-center gap-1.5 text-[12px] truncate max-w-[200px]" :class="isDark ? 'text-neutral-400' : 'text-neutral-600'" :title="pick('Active gate staff device', 'Perangkat staf pintu aktif')">
           <span class="size-1.5 rounded-full bg-moss-600 shrink-0" />
           <span class="truncate">{{ operatorName }}</span>
         </div>
@@ -57,7 +57,7 @@
           class="px-3 h-[34px] rounded-[8px] text-[12px] font-medium cursor-pointer border"
           :class="isDark ? 'border-white/20 active:bg-white/10 text-white' : 'border-black/15 active:bg-black/10 text-black'"
         >
-          Sign out
+          {{ pick('Sign Out', 'Keluar') }}
         </button>
 
         <!-- Admin Profile Avatar when in live preview (!isGate) -->
@@ -69,7 +69,7 @@
             :class="isDark 
               ? 'border border-white/20 bg-white text-black hover:bg-neutral-200' 
               : 'border-[0.5px] border-black/10 hover:border-black/30 bg-neutral-100 hover:bg-neutral-200 text-black'"
-            title="User Profile"
+            :title="pick('User Profile', 'Profil Pengguna')"
           >
             <div 
               class="relative size-full rounded-full flex items-center justify-center font-sans text-[10px] font-medium tracking-tight select-none"
@@ -142,6 +142,7 @@ import UserProfileModal from '../components/modals/UserProfileModal.vue';
 import { useCampaignGuests } from '../components/hub/useCampaignGuests.ts';
 import { getTodayDateStrings } from '../components/hub/hubUtils.ts';
 import DoorScanner from '../components/hub/DoorScanner.vue';
+import { useI18n } from '../i18n/index.ts';
 
 /**
  * The Door Scanner on its own page, for the tablet (10", landscape) or phone at the entrance:
@@ -151,6 +152,7 @@ import DoorScanner from '../components/hub/DoorScanner.vue';
 const router = useRouter();
 const authStore = useAuthStore();
 const brandStore = useBrandStore();
+const { pick, isId } = useI18n();
 const showUserProfileModal = ref(false);
 
 const isDark = computed(() => authStore.isSuperAdmin);
@@ -191,7 +193,7 @@ const operatorName = computed(() => {
     if (authStore.currentUser.deviceLabel) parts.push(authStore.currentUser.deviceLabel);
     return parts.join(' · ');
   }
-  return isGate.value ? 'Gate security' : 'Brand Admin';
+  return isGate.value ? pick('Door Staff', 'Staf Pintu') : pick('Brand Admin', 'Admin Brand');
 });
 const hubLink = computed(() => ({ path: '/hub', query: selectedProject.value ? { project: selectedProject.value.id } : {} }));
 
@@ -199,6 +201,10 @@ watch(selectedProject, (project) => {
   if (project) {
     router.replace({ query: { project: project.id } });
   }
+});
+
+watch(isId, () => {
+  document.title = pick('Door Scanner | 707 Design Studio', 'Scanner Pintu | 707 Design Studio');
 });
 
 const toastMessage = ref('');
@@ -210,7 +216,7 @@ function toast(msg: string) {
 }
 
 onMounted(() => {
-  document.title = 'Door Scanner | 707 Design Studio';
+  document.title = pick('Door Scanner | 707 Design Studio', 'Scanner Pintu | 707 Design Studio');
   // If not authenticated as gate account and no campaign was selected, return to Hub
   if (!selectedProjectId.value && !isGate.value) {
     router.replace('/hub');

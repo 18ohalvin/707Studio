@@ -192,13 +192,14 @@ describe('Modal Pop-up Enhancements (Dual Message/Alert Buttons, Padding, No Swi
       props: { isOpen: true }
     });
 
-    // Switch to Action tab
-    const actionTabBtn = wrapper.findAll('button').find(b => b.text().trim() === 'Action');
-    expect(actionTabBtn).toBeTruthy();
-    await actionTabBtn!.trigger('click');
+    // Expand Buttons & Behavior section if collapsed, or directly click Two buttons
+    const buttonsSectionBtn = wrapper.findAll('button').find(b => b.text().includes('Buttons & Behavior'));
+    if (buttonsSectionBtn && !wrapper.findAll('button').some(b => b.text().trim() === 'Two')) {
+      await buttonsSectionBtn.trigger('click');
+    }
 
-    // Click Dual button layout
-    const dualBtn = wrapper.findAll('button').find(b => b.text().trim() === 'Dual');
+    // Click Two buttons layout
+    const dualBtn = wrapper.findAll('button').find(b => b.text().trim() === 'Two');
     expect(dualBtn).toBeTruthy();
     await dualBtn!.trigger('click');
 
@@ -206,8 +207,8 @@ describe('Modal Pop-up Enhancements (Dual Message/Alert Buttons, Padding, No Swi
     expect(updated.buttonLayout).toBe('dual');
     expect(updated.secondaryButtonText).toBe('Cancel');
     expect(updated.secondaryButtonAction).toBe('submit-close');
-    expect(wrapper.text()).toContain('Button 1 (Primary)');
-    expect(wrapper.text()).toContain('Button 2 (Secondary)');
+    expect(wrapper.text()).toContain('Primary Button');
+    expect(wrapper.text()).toContain('Secondary Button');
   });
 
   it('keeps sticky modal submit button disabled until required RegistrationForm fields are complete and prevents skipping', async () => {
@@ -478,7 +479,7 @@ describe('Modal Pop-up Enhancements (Dual Message/Alert Buttons, Padding, No Swi
     const q2Sidebar = mount(ChoiceSetupSidebar, { props: { isOpen: true } });
     expect(q2Sidebar.find('option[value="modal"]').exists()).toBe(true);
 
-    const customizeBtn = q2Sidebar.findAll('button').find(b => b.text().includes('Customize Pop-up'));
+    const customizeBtn = q2Sidebar.findAll('button').find(b => b.text().includes('Edit Pop-up'));
     expect(customizeBtn).toBeTruthy();
     await customizeBtn!.trigger('click');
     expect(store.isModalSidebarOpen).toBe(true);

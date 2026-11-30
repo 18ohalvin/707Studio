@@ -5,7 +5,7 @@
     :class="isDark ? 'is-dark' : 'is-light'"
     tabindex="0"
     role="region"
-    aria-label="Studio workspace actions"
+    :aria-label="pick('Studio workspace shortcuts', 'Menu cepat Studio')"
     @wheel.prevent="handleWheel"
     @pointerdown="handlePointerDown"
     @pointermove="handlePointerMove"
@@ -249,6 +249,9 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue';
+import { useI18n } from '../../i18n/index.ts';
+
+const { pick } = useI18n();
 
 export type StudioCardId = 'new-project' | 'all-projects' | 'campaign-hub' | 'door-scanner';
 
@@ -284,28 +287,28 @@ const newProjectSatellites = [
 // Index 1 = All Projects (Immediate right)
 // Index 2 = Campaign Hub (Opposite / 0% faded back of ring)
 // Index 3 = Door Scanner (Immediate left of New Project!)
-const cards: StudioCardDef[] = [
+const cards = computed<StudioCardDef[]>(() => [
   {
     id: 'new-project',
-    title: 'New Project',
-    subtitle: 'Create a fresh form, drop, or event pass'
+    title: pick('New Project', 'Proyek Baru'),
+    subtitle: pick('Start a fresh form, drop, or event pass', 'Buat form, drop, atau tiket event baru')
   },
   {
     id: 'all-projects',
-    title: 'All Projects',
-    subtitle: 'Browse, preview, and manage all brand activations'
+    title: pick('All Projects', 'Semua Proyek'),
+    subtitle: pick('Browse, preview, and manage your campaigns', 'Lihat, preview, dan kelola semua campaign')
   },
   {
     id: 'campaign-hub',
     title: 'Campaign Hub',
-    subtitle: 'Monitor live sign-ups, slot capacity, and exports'
+    subtitle: pick('Track live sign-ups, spots, and guest lists', 'Pantau pendaftar live, kuota, dan daftar tamu')
   },
   {
     id: 'door-scanner',
     title: 'Door Scanner',
-    subtitle: 'Verify guest QR E-Passes at venue check-in'
+    subtitle: pick('Scan guest QR passes at the door', 'Scan QR tiket tamu di pintu masuk')
   }
-];
+]);
 
 const stageRef = ref<HTMLElement | null>(null);
 // Unbounded continuous ring positions for seamless endless looping in both directions
@@ -313,7 +316,7 @@ const targetPos = ref(0);
 const displayPos = ref(0);
 
 function modIndex(pos: number): number {
-  const n = cards.length;
+  const n = cards.value.length;
   return ((Math.round(pos) % n) + n) % n;
 }
 
@@ -324,7 +327,7 @@ const visibleSlots = computed(() => {
   const out: Array<{ slotIdx: number; card: StudioCardDef }> = [];
   for (let d = -3; d <= 3; d++) {
     const slotIdx = center + d;
-    out.push({ slotIdx, card: cards[modIndex(slotIdx)] });
+    out.push({ slotIdx, card: cards.value[modIndex(slotIdx)] });
   }
   return out;
 });
@@ -334,7 +337,7 @@ function isFocusedSlot(slotIdx: number): boolean {
 }
 
 const focusedSlotIdx = computed(() => Math.round(displayPos.value));
-const activeCard = computed(() => cards[modIndex(displayPos.value)]);
+const activeCard = computed(() => cards.value[modIndex(displayPos.value)]);
 
 /* =========================================================================
    707 AI APP SIGNATURE SINGLE-LAP FEATHERED BLUE BORDER SHEEN (16-Layer Path)

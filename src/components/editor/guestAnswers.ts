@@ -10,11 +10,15 @@ export function stripTextAnswers<T extends { widget_tree?: any[] }>(pages: T[]):
     for (const w of page.widget_tree || []) {
       if (!w?.props) continue;
       if (w.type === 'FieldInput' && w.props.value) w.props.value = '';
-      if (w.type === 'RegistrationForm' && Array.isArray(w.props.fields)) {
+      if ((w.type === 'RegistrationForm' || w.type === 'RaffleForm') && Array.isArray(w.props.fields)) {
         w.props.fields.forEach((f: any) => {
           if (f.value) f.value = '';
           if (f.errorMessage) delete f.errorMessage;
         });
+      }
+      if (w.type === 'RaffleForm') {
+        if (w.props.selectedSize) delete w.props.selectedSize;
+        if (w.props.sizeError) delete w.props.sizeError;
       }
       if (w.props.modalProps?.fieldValue) w.props.modalProps.fieldValue = '';
       if (w.type === 'ModalOverlay' && w.props.fieldValue) w.props.fieldValue = '';

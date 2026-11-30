@@ -78,7 +78,7 @@
               >
                 <span class="profile-row-left">
                   <FolderKanban class="profile-row-ico" :class="icoThemeClass" />
-                  <span>My Activations</span>
+                  <span>{{ t('myActivations') }}</span>
                 </span>
               </button>
 
@@ -92,7 +92,7 @@
               >
                 <span class="profile-row-left">
                   <BarChart2 class="profile-row-ico" :class="icoThemeClass" />
-                  <span>Campaign Hub</span>
+                  <span>{{ t('campaignHub') }}</span>
                 </span>
               </button>
             </div>
@@ -122,7 +122,7 @@
                     class="text-[11.5px] font-normal leading-[15px]"
                     :class="isDark ? 'text-[#a3a3a3]' : 'text-[#525252]'"
                   >
-                    Sign in to build &amp; manage drops
+                    {{ pick('Sign in to build and manage events', 'Masuk untuk bikin dan kelola event') }}
                   </span>
                 </div>
               </div>
@@ -135,7 +135,7 @@
                 role="menuitem"
               >
                 <LogIn class="w-[13.5px] h-[13.5px] stroke-[1.75]" />
-                <span>Sign in</span>
+                <span>{{ t('signIn') }}</span>
               </button>
             </div>
 
@@ -153,7 +153,7 @@
             >
               <span class="profile-row-left">
                 <Settings class="profile-row-ico" :class="icoThemeClass" />
-                <span>Settings</span>
+                <span>{{ t('settings') }}</span>
               </span>
               <span class="inline-flex items-center gap-[4px] shrink-0">
                 <span
@@ -175,13 +175,13 @@
             >
               <span class="profile-row-left">
                 <Sparkles class="profile-row-ico" :class="icoThemeClass" />
-                <span>What's New</span>
+                <span>{{ t('whatsNew') }}</span>
               </span>
               <span
                 class="text-[10px] font-medium px-[5px] py-[1px] rounded-[4px] leading-[13px]"
                 :class="isDark ? 'bg-white/[0.12] text-[#e5e5e5]' : 'bg-black/[0.06] text-[#525252]'"
               >
-                1.5
+                {{ STUDIO_VERSION }}
               </span>
             </button>
 
@@ -194,22 +194,9 @@
             >
               <span class="profile-row-left">
                 <HelpCircle class="profile-row-ico" :class="icoThemeClass" />
-                <span>Help</span>
+                <span>{{ t('help') }}</span>
               </span>
               <ChevronRight class="w-[13px] h-[13px] shrink-0" :class="chevThemeClass" />
-            </button>
-
-            <button
-              type="button"
-              @click="handleAboutUs"
-              class="profile-row"
-              :class="rowThemeClass"
-              role="menuitem"
-            >
-              <span class="profile-row-left">
-                <Info class="profile-row-ico" :class="icoThemeClass" />
-                <span>About Us</span>
-              </span>
             </button>
           </div>
 
@@ -226,7 +213,7 @@
             >
               <span class="profile-row-left">
                 <LogOut class="profile-row-ico" />
-                <span>Sign out</span>
+                <span>{{ t('signOut') }}</span>
               </span>
             </button>
           </template>
@@ -245,7 +232,7 @@
               :class="isDark ? 'text-[#f5f5f5] hover:bg-white/[0.09]' : 'text-[#111111] hover:bg-[#1b1b1b]/[0.05]'"
             >
               <ChevronLeft class="w-[14px] h-[14px] stroke-[1.8]" />
-              <span>Settings</span>
+              <span>{{ t('settings') }}</span>
             </button>
           </div>
 
@@ -255,13 +242,13 @@
               class="px-[9px] pt-[4px] pb-[3px] text-[10.5px] font-medium tracking-[0.01em]"
               :class="isDark ? 'text-[#a3a3a3]' : 'text-[#737373]'"
             >
-              Account
+              {{ t('account') }}
             </div>
 
             <div class="profile-static-row">
               <span class="profile-row-left">
                 <Shield class="profile-row-ico" :class="icoThemeClass" />
-                <span :class="isDark ? 'text-[#e5e5e5]' : 'text-[#171717]'">Workspace</span>
+                <span :class="isDark ? 'text-[#e5e5e5]' : 'text-[#171717]'">{{ t('workspace') }}</span>
               </span>
               <span
                 class="text-[11px] font-normal truncate max-w-[110px]"
@@ -281,7 +268,7 @@
             >
               <span class="profile-row-left">
                 <SlidersHorizontal class="profile-row-ico" :class="icoThemeClass" />
-                <span>Dev Portal</span>
+                <span>{{ t('devPortal') }}</span>
               </span>
               <ChevronRight class="w-[13px] h-[13px] shrink-0" :class="chevThemeClass" />
             </button>
@@ -295,7 +282,7 @@
               isDark ? 'text-[#a3a3a3]' : 'text-[#737373]'
             ]"
           >
-            Preferences
+            {{ t('preferences') }}
           </div>
 
           <!-- Theme Inline Segmented Control (Light | Dark) -->
@@ -303,33 +290,68 @@
             <span class="profile-row-left">
               <Sun v-if="!isDark" class="profile-row-ico" :class="icoThemeClass" />
               <Moon v-else class="profile-row-ico" :class="icoThemeClass" />
-              <span :class="isDark ? 'text-[#e5e5e5]' : 'text-[#171717]'">Theme</span>
+              <span :class="isDark ? 'text-[#e5e5e5]' : 'text-[#171717]'">{{ t('theme') }}</span>
             </span>
             <span
               class="inline-flex items-center p-[2px] rounded-full shrink-0"
               :class="isDark ? 'bg-white/[0.10]' : 'bg-[#111111]/[0.06]'"
               role="group"
-              aria-label="Theme"
+              :aria-label="t('theme')"
             >
               <button
                 type="button"
                 @click="setStudioTheme('light')"
                 class="min-h-[22px] px-[8px] rounded-full border-0 text-[11px] font-medium cursor-pointer transition-all"
                 :class="!themeStore.isDark
-                  ? (isDark ? 'bg-[#2c2c2e] text-white' : 'bg-white text-[#111111] shadow-[0_1px_3px_rgba(0,0,0,0.10)]')
+                  ? (isDark ? 'bg-white text-[#111111]' : 'bg-white text-[#111111] shadow-[0_1px_3px_rgba(0,0,0,0.10)]')
                   : (isDark ? 'bg-transparent text-[#a3a3a3] hover:text-white' : 'bg-transparent text-[#666666] hover:text-[#111111]')"
               >
-                Light
+                {{ t('light') }}
               </button>
               <button
                 type="button"
                 @click="setStudioTheme('dark')"
                 class="min-h-[22px] px-[8px] rounded-full border-0 text-[11px] font-medium cursor-pointer transition-all"
                 :class="themeStore.isDark
-                  ? (isDark ? 'bg-[#2c2c2e] text-white' : 'bg-white text-[#111111] shadow-[0_1px_3px_rgba(0,0,0,0.10)]')
+                  ? (isDark ? 'bg-white text-[#111111]' : 'bg-white text-[#111111] shadow-[0_1px_3px_rgba(0,0,0,0.10)]')
                   : (isDark ? 'bg-transparent text-[#a3a3a3] hover:text-white' : 'bg-transparent text-[#666666] hover:text-[#111111]')"
               >
-                Dark
+                {{ t('dark') }}
+              </button>
+            </span>
+          </div>
+
+          <!-- Language Inline Segmented Control (EN | ID — matches 707 AI App) -->
+          <div class="profile-static-row">
+            <span class="profile-row-left">
+              <Globe class="profile-row-ico" :class="icoThemeClass" />
+              <span :class="isDark ? 'text-[#e5e5e5]' : 'text-[#171717]'">{{ t('language') }}</span>
+            </span>
+            <span
+              class="inline-flex items-center p-[2px] rounded-full shrink-0"
+              :class="isDark ? 'bg-white/[0.10]' : 'bg-[#111111]/[0.06]'"
+              role="group"
+              :aria-label="t('language')"
+            >
+              <button
+                type="button"
+                @click="setLang('en')"
+                class="min-h-[22px] px-[9px] rounded-full border-0 text-[11px] font-medium cursor-pointer transition-all"
+                :class="lang === 'en'
+                  ? (isDark ? 'bg-white text-[#111111]' : 'bg-white text-[#111111] shadow-[0_1px_3px_rgba(0,0,0,0.10)]')
+                  : (isDark ? 'bg-transparent text-[#a3a3a3] hover:text-white' : 'bg-transparent text-[#666666] hover:text-[#111111]')"
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                @click="setLang('id')"
+                class="min-h-[22px] px-[9px] rounded-full border-0 text-[11px] font-medium cursor-pointer transition-all"
+                :class="lang === 'id'
+                  ? (isDark ? 'bg-white text-[#111111]' : 'bg-white text-[#111111] shadow-[0_1px_3px_rgba(0,0,0,0.10)]')
+                  : (isDark ? 'bg-transparent text-[#a3a3a3] hover:text-white' : 'bg-transparent text-[#666666] hover:text-[#111111]')"
+              >
+                ID
               </button>
             </span>
           </div>
@@ -347,7 +369,7 @@
               :class="isDark ? 'text-[#f5f5f5] hover:bg-white/[0.09]' : 'text-[#111111] hover:bg-[#1b1b1b]/[0.05]'"
             >
               <ChevronLeft class="w-[14px] h-[14px] stroke-[1.8]" />
-              <span>Help</span>
+              <span>{{ t('helpTitle') }}</span>
             </button>
           </div>
 
@@ -361,14 +383,14 @@
             >
               <span class="profile-row-left">
                 <FileText class="profile-row-ico" :class="icoThemeClass" />
-                <span>Release Notes</span>
+                <span>{{ pick('Release Notes', 'Catatan Rilis') }}</span>
               </span>
               <span class="inline-flex items-center gap-[4px] shrink-0">
                 <span
                   class="text-[10.5px] font-normal"
                   :class="isDark ? 'text-[#a3a3a3]' : 'text-[#737373]'"
                 >
-                  v1.5
+                  v{{ STUDIO_VERSION }}
                 </span>
                 <ChevronRight class="w-[13px] h-[13px]" :class="chevThemeClass" />
               </span>
@@ -376,14 +398,14 @@
 
             <button
               type="button"
-              @click="handleContactSupport"
+              @click="handleAboutUs"
               class="profile-row"
               :class="rowThemeClass"
               role="menuitem"
             >
               <span class="profile-row-left">
-                <MessageSquare class="profile-row-ico" :class="icoThemeClass" />
-                <span>Contact Support</span>
+                <Info class="profile-row-ico" :class="icoThemeClass" />
+                <span>{{ t('aboutUs') }}</span>
               </span>
             </button>
           </div>
@@ -401,13 +423,13 @@
               :class="isDark ? 'text-[#f5f5f5] hover:bg-white/[0.09]' : 'text-[#111111] hover:bg-[#1b1b1b]/[0.05]'"
             >
               <ChevronLeft class="w-[14px] h-[14px] stroke-[1.8]" />
-              <span>Release Notes</span>
+              <span>{{ pick('Release Notes', 'Catatan Rilis') }}</span>
             </button>
           </div>
 
-          <div class="flex flex-col gap-[6px] max-h-[260px] overflow-y-auto px-[2px] py-[2px]">
+          <div class="flex flex-col gap-[6px] max-h-[240px] overflow-y-auto px-[2px] py-[2px]">
             <div
-              v-for="entry in RELEASE_NOTES"
+              v-for="entry in releaseNoteEntries"
               :key="entry.version"
               class="px-[9px] py-[7px] rounded-[10px] border-[0.5px]"
               :class="isDark ? 'bg-white/[0.05] border-white/[0.09]' : 'bg-[#1b1b1b]/[0.03] border-[#1b1b1b]/[0.07]'"
@@ -439,13 +461,26 @@
 
           <button
             type="button"
-            @click="handleWhatsNew"
+            @click="handleOpenReleaseNotesPage"
             class="profile-row"
             :class="isDark ? 'text-[#60a5fa] hover:bg-[#60a5fa]/10' : 'text-[#0D72CB] hover:bg-[#0D72CB]/[0.08]'"
           >
             <span class="profile-row-left">
-              <Sparkles class="w-[14px] h-[14px] stroke-[1.65] shrink-0" />
-              <span class="font-medium">Open What's New Tour</span>
+              <FileText class="w-[14px] h-[14px] stroke-[1.65] shrink-0" />
+              <span class="font-medium">{{ pick('Read Full Release Notes', 'Baca Catatan Rilis Lengkap') }}</span>
+            </span>
+            <ChevronRight class="w-[13px] h-[13px] shrink-0 opacity-70" />
+          </button>
+
+          <button
+            type="button"
+            @click="handleWhatsNew"
+            class="profile-row"
+            :class="rowThemeClass"
+          >
+            <span class="profile-row-left">
+              <Sparkles class="profile-row-ico" :class="icoThemeClass" />
+              <span>{{ pick("Open What's New Tour", 'Lihat Fitur Terbaru') }}</span>
             </span>
           </button>
         </div>
@@ -473,6 +508,7 @@ import {
   ChevronLeft,
   Sun,
   Moon,
+  Globe,
   FileText,
   MessageSquare,
   SlidersHorizontal
@@ -480,31 +516,11 @@ import {
 import { useBrandStore } from '../../stores/brandStore.ts';
 import { useAuthStore } from '../../stores/authStore.ts';
 import { useThemeStore, type StudioTheme } from '../../stores/themeStore.ts';
+import { useI18n } from '../../i18n/index.ts';
+import { PROFILE_DICT } from '../../i18n/profile.ts';
+import { RELEASE_GROUPS, STUDIO_VERSION } from '../../data/releaseNotes.ts';
 
 type ProfilePanel = 'root' | 'settings' | 'help' | 'release-notes';
-
-const RELEASE_NOTES = [
-  {
-    version: 'v1.5.4',
-    title: 'Capacity Modes & Anti-Fraud Guard',
-    summary: 'Per-option unlimited toggles, Overall Pool caps, Back-Navigation guard, and server-side WhatsApp deduplication.'
-  },
-  {
-    version: 'v1.5.3',
-    title: 'Brand Workspace Migration',
-    summary: 'Move existing campaigns across brand slugs directly from Project Settings while preserving submissions.'
-  },
-  {
-    version: 'v1.5.2',
-    title: 'Dual-Button & Conditional Popups',
-    summary: 'Dual CTAs for alert modals plus choice-level popup routing and strict required-field validation.'
-  },
-  {
-    version: 'v1.5.0',
-    title: '707 Studio Unified Design System',
-    summary: 'Apple Liquid Glass menus, 707 Studio Blue status indicators, and Light / Dark theme support.'
-  }
-];
 
 const props = withDefaults(defineProps<{
   isOpen: boolean;
@@ -528,6 +544,15 @@ const router = useRouter();
 const brandStore = useBrandStore();
 const authStore = useAuthStore();
 const themeStore = useThemeStore();
+const { lang, setLang, t, pick } = useI18n(PROFILE_DICT);
+
+const releaseNoteEntries = computed(() =>
+  RELEASE_GROUPS.map(g => ({
+    version: g.version,
+    title: lang.value === 'id' ? g.headline.id : g.headline.en,
+    summary: lang.value === 'id' ? g.summary.id : g.summary.en
+  }))
+);
 
 const activePanel = ref<ProfilePanel>('root');
 
@@ -620,6 +645,11 @@ function handleAnalytics() {
 function handleWhatsNew() {
   emit('open-whats-new');
   emit('close');
+}
+
+function handleOpenReleaseNotesPage() {
+  emit('close');
+  router.push('/release-notes');
 }
 
 function handleAboutUs() {

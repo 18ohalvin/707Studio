@@ -508,6 +508,9 @@
 import { ref, reactive, computed, watch, onUnmounted } from 'vue';
 import { useEditorStore } from '../../stores/editorStore.ts';
 import { useThemeStore } from '../../stores/themeStore.ts';
+import { useI18n } from '../../i18n/index.ts';
+
+const { pick } = useI18n();
 
 type SlotKey =
   | 'm7a' | 'm0' | 'm7b'
@@ -568,7 +571,7 @@ const mark707Locked = ref(false);
 const allLocked = ref(false);
 const sweepActive = ref(false);
 
-const currentLogText = ref('INITIALIZING 707 STUDIO CORE v1.5...');
+const currentLogText = ref('Opening 707 Design Studio…');
 const memoryStat = ref('16.4');
 const chunkCount = ref(1);
 const progressPercent = ref(0);
@@ -596,13 +599,13 @@ function slotTransform(key: SlotKey): string {
   return `translate(${cx} ${cy}) rotate(${rot}) scale(${scale}) translate(${-cx} ${-cy})`;
 }
 
-const logSteps = [
-  { time: 0, text: 'INITIALIZING 707 STUDIO CORE v1.5...', mem: '16.4', chunk: 1, pct: 12 },
-  { time: 520, text: 'READING CLOUD SCHEMA & ASSET REPOSITORIES...', mem: '28.1', chunk: 2, pct: 38 },
-  { time: 1120, text: 'COMPILING WIDGET TREE & VIEWPORT LAYOUT...', mem: '42.7', chunk: 3, pct: 67 },
-  { time: 1740, text: 'HYDRATING REACTIVE CANVAS & ACTION GATES...', mem: '58.9', chunk: 4, pct: 89 },
-  { time: 2320, text: 'STATUS [200 OK]: ALL SYSTEMS OPERATIONAL', mem: '64.0', chunk: 4, pct: 100 }
-];
+const logSteps = computed(() => [
+  { time: 0, text: pick('Opening 707 Design Studio…', 'Membuka 707 Design Studio…'), mem: '16.4', chunk: 1, pct: 12 },
+  { time: 520, text: pick('Loading your pages and images…', 'Memuat halaman dan gambar…'), mem: '28.1', chunk: 2, pct: 38 },
+  { time: 1120, text: pick('Preparing your workspace…', 'Menyiapkan ruang kerja…'), mem: '42.7', chunk: 3, pct: 67 },
+  { time: 1740, text: pick('Almost ready…', 'Sebentar lagi siap…'), mem: '58.9', chunk: 4, pct: 89 },
+  { time: 2320, text: pick('Ready to design', 'Siap digunakan'), mem: '64.0', chunk: 4, pct: 100 }
+]);
 
 let timerIds: ReturnType<typeof setTimeout>[] = [];
 let progressInterval: ReturnType<typeof setInterval> | null = null;
@@ -643,10 +646,10 @@ function runSequence() {
   animationKey.value++;
   resetCraftLogo(prefersReduced);
 
-  currentLogText.value = logSteps[0].text;
-  memoryStat.value = logSteps[0].mem;
-  chunkCount.value = logSteps[0].chunk;
-  progressPercent.value = logSteps[0].pct;
+  currentLogText.value = logSteps.value[0].text;
+  memoryStat.value = logSteps.value[0].mem;
+  chunkCount.value = logSteps.value[0].chunk;
+  progressPercent.value = logSteps.value[0].pct;
 
   at(20, () => {
     hasEntered.value = true;
@@ -712,7 +715,7 @@ function runSequence() {
     progressPercent.value = Math.min(100, Math.max(12, Math.floor((elapsed / duration) * 100)));
   }, 40);
 
-  logSteps.forEach((step) => {
+  logSteps.value.forEach((step) => {
     if (step.time > 0) {
       at(step.time, () => {
         currentLogText.value = step.text;

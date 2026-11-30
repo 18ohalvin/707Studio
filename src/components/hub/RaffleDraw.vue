@@ -1,49 +1,53 @@
 <template>
-  <div class="flex flex-col gap-4 w-full font-sans font-normal tracking-normal" @click="showInfo = false">
-    
-    <!-- Top Action & Info Bar (Studio v2.5 Liquid Glass Card) -->
-    <div
-      class="studio-glass-card flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-4"
-      :class="isDark ? 'is-dark text-white' : 'text-[#111111]'"
-    >
-      <div class="flex items-center gap-2">
-        <h2 class="text-[16px] font-medium tracking-[-0.015em]" :class="isDark ? 'text-white' : 'text-[#111111]'">Raffle & Stage Draw</h2>
-        
-        <div class="relative inline-flex items-center" @click.stop>
-          <button
-            type="button"
-            @click="showInfo = !showInfo"
-            class="size-4 rounded-full flex items-center justify-center transition-colors cursor-pointer opacity-50 hover:opacity-100"
-            title="Draw rules & cryptographic fairness"
+  <div class="flex flex-col gap-5 pt-1 pb-20 w-full font-sans font-normal tracking-normal" @click="showInfo = false">
+    <!-- Single Frameless Header Row (Exact Parity with Rules & Notifications) -->
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <h2
+            class="text-[20px] font-medium tracking-[-0.02em] leading-tight"
+            :class="isDark ? 'text-white' : 'text-[#111111]'"
           >
-            <Info class="w-3.5 h-3.5" />
-          </button>
-          <div
-            v-if="showInfo"
-            class="editor-glass-popover absolute top-full left-0 mt-2 w-72 p-3 rounded-[16px] text-[11px] font-normal leading-relaxed z-30 animate-apple-pop"
-            :class="isDark ? 'is-dark' : ''"
-          >
-            Winners are selected with cryptographic random sampling (Web Crypto CSPRNG). Duplicate registrations are automatically deduplicated. Results remain in staging until you confirm.
+            {{ pick('Raffle Draw', 'Undian') }}
+          </h2>
+
+          <div class="relative inline-flex items-center" @click.stop>
+            <button
+              type="button"
+              @click="showInfo = !showInfo"
+              class="size-4 rounded-full flex items-center justify-center transition-colors cursor-pointer opacity-45 hover:opacity-100"
+              :class="isDark ? 'text-white' : 'text-[#111111]'"
+              :title="pick('How fair random drawing works', 'Cara kerja pengundian acak yang adil')"
+            >
+              <Info class="w-3.5 h-3.5" />
+            </button>
+            <div
+              v-if="showInfo"
+              class="editor-glass-popover absolute top-full left-0 mt-2 w-72 p-3 rounded-[16px] text-[11px] font-normal leading-relaxed z-30 animate-apple-pop"
+              :class="isDark ? 'is-dark' : ''"
+            >
+              {{ pick('Winners are picked using secure random sampling so every eligible guest has an equal chance. Duplicate entries are automatically removed, and nothing is saved until you confirm.', 'Pemenang dipilih secara acak dengan sistem pengacakan yang adil sehingga setiap peserta punya peluang yang sama. Data ganda otomatis disaring, dan hasil belum disimpan sampai kamu konfirmasi.') }}
+            </div>
           </div>
         </div>
-
-        <span class="opacity-30">•</span>
-        <span class="text-[12px]" :class="isDark ? 'text-white/55' : 'text-[#6e6e73]'">
-          <strong class="font-medium tabular-nums" :class="isDark ? 'text-white' : 'text-[#111111]'">{{ eligible.length }}</strong> eligible candidates
-        </span>
+        <p class="text-[12px] mt-1 truncate" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">
+          {{ raffleSummary }}
+        </p>
       </div>
 
-      <!-- Single Unified Stage Mode Launch Button -->
-      <button
-        type="button"
-        @click="openStageMode"
-        class="editor-primary-btn h-[32px] px-4 rounded-full text-[12px] font-medium flex items-center gap-2 cursor-pointer apple-press shrink-0"
-        :class="isDark ? 'is-dark' : ''"
-        title="Open full-screen stage mode for live projector display"
-      >
-        <Maximize2 class="w-3.5 h-3.5 opacity-75" />
-        <span>Launch Stage Screen</span>
-      </button>
+      <!-- Right CTA Controls -->
+      <div class="flex items-center gap-2 shrink-0 flex-wrap">
+        <button
+          type="button"
+          @click="openStageMode"
+          class="editor-primary-btn h-[32px] px-4 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer apple-press shrink-0"
+          :class="isDark ? 'is-dark' : ''"
+          :title="pick('Open full-screen view for a projector or big screen', 'Buka tampilan layar penuh untuk proyektor atau layar utama')"
+        >
+          <Maximize2 class="w-3.5 h-3.5" />
+          <span>{{ pick('Stage Mode', 'Mode Layar Penuh') }}</span>
+        </button>
+      </div>
     </div>
 
     <!-- Main Workspace: Left Settings vs Right Results & Roster -->
@@ -59,7 +63,7 @@
         
         <!-- Section 1: Candidate Pool -->
         <div class="flex flex-col gap-2">
-          <span class="text-[11px] font-medium uppercase tracking-normal" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">Candidate Pool</span>
+          <span class="text-[11px] font-medium uppercase tracking-normal" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Eligible Guests', 'Peserta Memenuhi Syarat') }}</span>
           
           <div
             class="grid grid-cols-2 gap-1.5 p-1 rounded-[10px] border"
@@ -69,6 +73,7 @@
               v-for="opt in poolOptions"
               :key="opt.value"
               type="button"
+              :title="opt.hint"
               @click="poolRule = opt.value"
               class="px-2.5 py-2 rounded-[8px] text-[11.5px] font-sans flex flex-col items-start transition-all cursor-pointer text-left"
               :class="poolRule === opt.value ? (isDark ? 'bg-white/15 text-white font-medium shadow-xs' : 'bg-white text-black font-medium shadow-xs') : (isDark ? 'text-neutral-400 hover:text-white font-light' : 'text-neutral-500 hover:text-black font-light')"
@@ -88,7 +93,7 @@
               class="size-3.5 rounded cursor-pointer" 
               :class="isDark ? 'border-white/20 accent-white' : 'border-black/20 accent-black'"
             />
-            <span class="text-[12px] font-light select-none" :class="isDark ? 'text-neutral-300' : 'text-neutral-600'">Exclude previous winners</span>
+            <span class="text-[12px] font-light select-none" :class="isDark ? 'text-neutral-300' : 'text-neutral-600'">{{ pick('Exclude previous winners', 'Kecualikan pemenang sebelumnya') }}</span>
           </label>
         </div>
 
@@ -99,9 +104,9 @@
         >
           <div class="flex items-center justify-between text-[11.5px]">
             <span class="text-[11px] font-medium uppercase tracking-normal" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">
-              {{ isWaitlistDraw ? 'Candidates to Release' : 'Winners to Draw' }}
+              {{ isWaitlistDraw ? pick('Guests to Release', 'Tamu untuk Diangkat') : pick('Number of Winners', 'Jumlah Pemenang') }}
             </span>
-            <span class="font-mono text-[10.5px]" :class="isDark ? 'text-neutral-400' : 'text-neutral-400'">max {{ eligible.length }}</span>
+            <span class="font-mono text-[10.5px]" :class="isDark ? 'text-neutral-400' : 'text-neutral-400'">{{ pick('max {n}', 'maks {n}', { n: eligible.length }) }}</span>
           </div>
 
           <div class="flex items-center gap-2">
@@ -115,7 +120,7 @@
                 @click="winnerCount = Math.max(1, winnerCount - 1)"
                 class="size-8 rounded-[7px] flex items-center justify-center cursor-pointer transition-colors"
                 :class="isDark ? 'hover:bg-white/10 text-neutral-300 hover:text-white' : 'hover:bg-white text-neutral-700 hover:text-black'"
-                title="Decrease"
+                :title="pick('Decrease', 'Kurangi')"
               >
                 <Minus class="w-3.5 h-3.5" />
               </button>
@@ -132,7 +137,7 @@
                 @click="winnerCount = Math.min(Math.max(1, eligible.length), winnerCount + 1)"
                 class="size-8 rounded-[7px] flex items-center justify-center cursor-pointer transition-colors"
                 :class="isDark ? 'hover:bg-white/10 text-neutral-300 hover:text-white' : 'hover:bg-white text-neutral-700 hover:text-black'"
-                title="Increase"
+                :title="pick('Increase', 'Tambah')"
               >
                 <Plus class="w-3.5 h-3.5" />
               </button>
@@ -168,11 +173,11 @@
             :class="isDark ? 'bg-white text-black hover:bg-neutral-200' : 'bg-black text-white hover:bg-neutral-800'"
           >
             <Shuffle class="w-4 h-4" :class="isDrawing ? 'animate-spin' : ''" />
-            <span>{{ isDrawing ? 'Drawing…' : (drawn.length ? 'Draw Again' : (isWaitlistDraw ? `Release ${winnerCount} from Waitlist` : `Draw ${winnerCount} Winner${winnerCount > 1 ? 's' : ''}`)) }}</span>
+            <span>{{ isDrawing ? pick('Drawing…', 'Mengundi…') : (drawn.length ? pick('Pick Again', 'Undi Ulang') : (isWaitlistDraw ? pick('Release {n} from Waitlist', 'Angkat {n} dari Daftar Tunggu', { n: winnerCount }) : (winnerCount === 1 ? pick('Draw 1 Winner', 'Pilih 1 Pemenang') : pick('Draw {n} Winners', 'Pilih {n} Pemenang', { n: winnerCount })))) }}</span>
           </button>
 
           <p v-if="!eligible.length" class="text-[11.5px] text-neutral-400 text-center font-light">
-            No candidates match current pool rules.
+            {{ pick('No guests match this filter right now.', 'Belum ada peserta yang sesuai dengan filter ini.') }}
           </p>
         </div>
       </div>
@@ -193,14 +198,14 @@
           >
             <div class="flex items-center gap-2">
               <span class="text-[14px] font-medium" :class="isDark ? 'text-white' : 'text-black'">
-                {{ drawn.length ? (isWaitlistDraw ? 'Waitlist Candidates Drawn' : 'Staged Winners') : 'Active Draw Stage' }}
+                {{ drawn.length ? (isWaitlistDraw ? pick('Selected from Waitlist', 'Terpilih dari Daftar Tunggu') : pick('Selected Winners', 'Pemenang Terpilih')) : pick('Draw Preview', 'Hasil Undian') }}
               </span>
               <span
                 v-if="drawn.length"
                 class="px-2 py-0.5 rounded-[5px] text-[10.5px] font-medium border"
                 :class="isDark ? 'bg-amber-950/40 border-amber-500/30 text-amber-300' : 'bg-amber-50 border-amber-200 text-amber-800'"
               >
-                {{ drawn.length }} selected · Not saved yet
+                {{ pick('{n} selected · Not saved yet', '{n} terpilih · Belum disimpan', { n: drawn.length }) }}
               </span>
             </div>
 
@@ -213,7 +218,7 @@
                 class="h-[30px] px-3 rounded-[8px] border text-[12px] cursor-pointer"
                 :class="isDark ? 'border-white/15 hover:bg-white/10 text-neutral-300' : 'border-black/15 hover:bg-black/5 text-neutral-700'"
               >
-                Stop
+                {{ pick('Stop', 'Hentikan') }}
               </button>
               <template v-else>
                 <button
@@ -223,7 +228,7 @@
                   class="h-[30px] px-3 rounded-[8px] border text-[12px] cursor-pointer disabled:opacity-40 transition-colors"
                   :class="isDark ? 'border-white/15 hover:bg-white/10 text-neutral-300' : 'border-black/15 hover:bg-black/5 text-neutral-700'"
                 >
-                  Discard
+                  {{ pick('Discard', 'Batalkan') }}
                 </button>
                 <button
                   type="button"
@@ -233,7 +238,7 @@
                   :class="isDark ? 'border-white/15 hover:bg-white/10 text-neutral-300' : 'border-black/15 hover:bg-black/5 text-neutral-700'"
                 >
                   <RotateCcw class="w-3 h-3" />
-                  <span>Re-roll</span>
+                  <span>{{ pick('Pick Again', 'Undi Ulang') }}</span>
                 </button>
                 <button
                   id="raffle-confirm-btn"
@@ -244,7 +249,7 @@
                   :class="isDark ? 'bg-white text-black hover:bg-neutral-200' : 'bg-black text-white hover:bg-neutral-800'"
                 >
                   <Check class="w-3.5 h-3.5" />
-                  <span>{{ isSaving ? (prepStep ? `Preparing tickets ${prepStep.done}/${prepStep.total}…` : 'Saving…') : (isWaitlistDraw ? `Release ${drawn.length} from Waitlist` : `Confirm & Save ${drawn.length} Winner${drawn.length === 1 ? '' : 's'}`) }}</span>
+                  <span>{{ isSaving ? (prepStep ? pick('Preparing tickets {done}/{total}…', 'Menyiapkan tiket {done}/{total}…', { done: prepStep.done, total: prepStep.total }) : pick('Saving…', 'Menyimpan…')) : (isWaitlistDraw ? pick('Release {n} from Waitlist', 'Angkat {n} dari Daftar Tunggu', { n: drawn.length }) : (drawn.length === 1 ? pick('Confirm & Save 1 Winner', 'Konfirmasi & Simpan 1 Pemenang') : pick('Confirm & Save {n} Winners', 'Konfirmasi & Simpan {n} Pemenang', { n: drawn.length }))) }}</span>
                 </button>
               </template>
             </div>
@@ -259,7 +264,7 @@
               <Sparkles class="w-5 h-5 animate-spin" />
             </div>
             <p class="text-[24px] font-medium tabular-nums tracking-tight" :class="isDark ? 'text-white' : 'text-black'">{{ shuffleName }}</p>
-            <p class="text-[11.5px] font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">Cycling through {{ eligible.length }} verified entries…</p>
+            <p class="text-[11.5px] font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Picking from {n} eligible guests…', 'Mengacak dari {n} peserta yang memenuhi syarat…', { n: eligible.length }) }}</p>
           </div>
 
           <!-- State 2: Winner(s) Drawn in Admin View -->
@@ -294,10 +299,10 @@
                 </span>
                 <span
                   v-if="s.checked_in_at"
-                  class="text-[9.5px] px-1.5 py-0.2 rounded-full border"
+                  class="text-[9.5px] px-1.5 py-0.5 rounded-full border"
                   :class="isDark ? 'bg-moss-950/40 text-moss-300 border-moss-500/30' : 'bg-moss-50 text-moss-700 border-moss-200'"
                 >
-                  At venue
+                  {{ pick('At venue', 'Sudah hadir') }}
                 </span>
               </div>
             </div>
@@ -311,9 +316,9 @@
             >
               <Gift class="w-5 h-5" />
             </div>
-            <p class="text-[13.5px] font-medium" :class="isDark ? 'text-white' : 'text-black'">Ready to Draw</p>
+            <p class="text-[13.5px] font-medium" :class="isDark ? 'text-white' : 'text-black'">{{ pick('Ready to Draw', 'Siap Mengundi') }}</p>
             <p class="text-[12px] font-light max-w-[340px] leading-relaxed" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">
-              Select your candidate pool and winner count on the left, then click Draw. You can re-roll as often as needed before confirming.
+              {{ pick('Choose your guest filter and winner count on the left, then hit Draw. You can pick again as many times as you like before saving.', 'Pilih filter peserta dan jumlah pemenang di sebelah kiri, lalu klik Pilih Pemenang. Kamu bisa undi ulang sepuasnya sebelum menyimpan.') }}
             </p>
           </div>
         </div>
@@ -328,7 +333,7 @@
             :class="isDark ? 'border-white/10' : 'border-black/5'"
           >
             <div class="flex items-center gap-2">
-              <h3 class="text-[14px] font-medium" :class="isDark ? 'text-white' : 'text-black'">Confirmed Winners</h3>
+              <h3 class="text-[14px] font-medium" :class="isDark ? 'text-white' : 'text-black'">{{ pick('Winners', 'Pemenang') }}</h3>
               <span
                 class="px-2 py-0.5 rounded-full text-[11px] font-medium tabular-nums"
                 :class="isDark ? 'bg-white/10 text-neutral-200' : 'bg-neutral-100 text-neutral-700'"
@@ -345,12 +350,12 @@
               :class="isDark ? 'border-white/15 hover:bg-white/10 text-neutral-300' : 'border-black/15 hover:bg-black/5 text-neutral-700'"
             >
               <Download class="w-3.5 h-3.5" />
-              <span>Export CSV</span>
+              <span>{{ pick('Export CSV', 'Ekspor CSV') }}</span>
             </button>
           </div>
 
           <p v-if="!winners.length" class="text-[12px] text-neutral-400 font-light py-4 text-center">
-            No winners confirmed yet. Drawn candidates will appear here once saved.
+            {{ pick('No winners saved yet. Confirmed winners will show up here.', 'Belum ada pemenang yang disimpan. Pemenang yang sudah dikonfirmasi akan muncul di sini.') }}
           </p>
 
           <div
@@ -385,7 +390,7 @@
                 class="text-[10px] px-1.5 py-0.5 rounded-full border font-light"
                 :class="isDark ? 'bg-moss-950/40 text-moss-300 border-moss-500/30' : 'bg-moss-50 text-moss-700 border-moss-200'"
               >
-                At venue
+                {{ pick('At venue', 'Sudah hadir') }}
               </span>
             </div>
           </div>
@@ -413,7 +418,7 @@
             <div class="flex items-center gap-3">
               <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10.5px] font-medium bg-white/10 border border-white/15 text-white tracking-normal">
                 <span class="size-1.5 rounded-full bg-moss-400 animate-pulse" />
-                LIVE STAGE SELECTION
+                {{ pick('LIVE STAGE DRAW', 'UNDIAN LAYAR PENUH') }}
               </span>
               <span class="text-[13px] text-white/20 hidden sm:inline">|</span>
               <span class="text-[13px] text-white/70 font-medium truncate max-w-[360px] tracking-normal">
@@ -423,16 +428,16 @@
 
             <div class="flex items-center gap-3">
               <span class="text-[11.5px] text-white/40 tabular-nums hidden sm:inline">
-                {{ eligible.length }} verified entries in pool
+                {{ eligible.length === 1 ? pick('1 eligible guest', '1 peserta memenuhi syarat') : pick('{n} eligible guests', '{n} peserta memenuhi syarat', { n: eligible.length }) }}
               </span>
               <button
                 type="button"
                 @click="closeStageMode"
                 class="h-[32px] px-3.5 rounded-[8px] bg-white/10 hover:bg-white/20 border border-white/15 text-white text-[11.5px] font-medium flex items-center gap-1.5 cursor-pointer transition-colors apple-press"
-                title="Exit Stage Mode (Esc)"
+                :title="pick('Exit Stage Mode (Esc)', 'Keluar dari Mode Layar Penuh (Esc)')"
               >
                 <Minimize2 class="w-3.5 h-3.5" />
-                <span>Exit (Esc)</span>
+                <span>{{ pick('Exit (Esc)', 'Keluar (Esc)') }}</span>
               </button>
             </div>
           </div>
@@ -465,7 +470,7 @@
                     ? 'bg-white text-black border border-white shadow-[0_0_24px_rgba(255,255,255,0.6)] animate-pulse' 
                     : 'bg-white/10 border border-white/15 text-white/80'"
                 >
-                  {{ isSuspensePhase ? 'Locking Selection…' : 'Cryptographic Random Selection' }}
+                  {{ isSuspensePhase ? pick('Locking in…', 'Mengunci pilihan…') : pick('Picking at Random', 'Memilih Secara Acak') }}
                 </span>
                 
                 <!-- Huge Crisp SF Pro Cycling Typography (No monospace) -->
@@ -477,7 +482,7 @@
                 </h1>
                 
                 <p class="text-[13px] text-white/50 font-light mt-1">
-                  {{ isSuspensePhase ? 'Verifying candidate cryptographic signature…' : `Sampling across ${eligible.length} verified candidates...` }}
+                  {{ isSuspensePhase ? pick('Finalizing the winner…', 'Memastikan pemenang…') : pick('Drawing from {n} eligible guests…', 'Mengundi dari {n} peserta yang memenuhi syarat…', { n: eligible.length }) }}
                 </p>
               </div>
             </div>
@@ -488,10 +493,10 @@
             <div v-else-if="drawn.length" class="flex flex-col items-center justify-center w-full gap-7 animate-apple-pop">
               <div class="flex flex-col items-center gap-2">
                 <span class="px-3.5 py-1 rounded-full text-[11px] uppercase tracking-normal font-medium bg-white/15 text-white border border-white/25 shadow-sm">
-                  Official Admission · Verified
+                  {{ isWaitlistDraw ? pick('Waitlist Released · Verified', 'Daftar Tunggu Diangkat · Terverifikasi') : pick('Official Winner · Verified', 'Pemenang Resmi · Terverifikasi') }}
                 </span>
                 <h2 class="text-[28px] sm:text-[38px] font-medium text-white tracking-tight">
-                  Congratulations
+                  {{ pick('Congratulations!', 'Selamat!') }}
                 </h2>
               </div>
 
@@ -518,9 +523,9 @@
                   <div class="flex items-center justify-between w-full border-b border-white/10 pb-4 relative z-10">
                     <div class="flex items-center gap-2">
                       <span class="size-2 rounded-full bg-moss-400 shadow-[0_0_8px_rgba(123,139,103,0.8)]" />
-                      <span class="text-[12px] font-medium text-white tracking-normal uppercase">Winner Selected</span>
+                      <span class="text-[12px] font-medium text-white tracking-normal uppercase">{{ isWaitlistDraw ? pick('Guest Selected', 'Tamu Terpilih') : pick('Winner Selected', 'Pemenang Terpilih') }}</span>
                     </div>
-                    <span class="text-[11.5px] font-mono text-white/50">#1 OF 1</span>
+                    <span class="text-[11.5px] font-mono text-white/50">{{ pick('#1 OF 1', '#1 DARI 1') }}</span>
                   </div>
 
                   <!-- Winner Name & Avatar Core -->
@@ -541,13 +546,13 @@
                   <!-- Ticket Specimen Capsule -->
                   <div class="w-full bg-white/5 border border-white/10 rounded-[14px] p-3.5 flex items-center justify-between text-[12px] relative z-10">
                     <div class="flex flex-col items-start">
-                      <span class="text-[10px] text-white/40 uppercase tracking-normal">Access Code</span>
+                      <span class="text-[10px] text-white/40 uppercase tracking-normal">{{ pick('Access Code', 'Kode Akses') }}</span>
                       <span class="text-white font-mono font-medium tracking-wide mt-0.5">{{ accessId(drawn[0]) }}</span>
                     </div>
 
                     <div class="flex flex-col items-end">
-                      <span class="text-[10px] text-white/40 uppercase tracking-normal">Venue Gate</span>
-                      <span class="text-moss-300 font-medium mt-0.5">Admit 1 Guest</span>
+                      <span class="text-[10px] text-white/40 uppercase tracking-normal">{{ pick('Entry Pass', 'Akses Masuk') }}</span>
+                      <span class="text-moss-300 font-medium mt-0.5">{{ pick('Admit 1 Guest', 'Berlaku untuk 1 Tamu') }}</span>
                     </div>
                   </div>
                 </div>
@@ -569,9 +574,9 @@
                   </div>
                   <div class="flex flex-col min-w-0 flex-1">
                     <div class="flex items-center gap-2">
-                      <span class="text-[10.5px] font-mono text-white/60 uppercase tracking-normal">Winner #{{ idx + 1 }}</span>
-                      <span v-if="s.checked_in_at" class="text-[9.5px] px-1.5 py-0.2 rounded-full bg-moss-500/20 text-moss-300 border border-moss-500/30 font-light">
-                        At Venue
+                      <span class="text-[10.5px] font-mono text-white/60 uppercase tracking-normal">{{ isWaitlistDraw ? pick('Selected #{n}', 'Terpilih #{n}', { n: idx + 1 }) : pick('Winner #{n}', 'Pemenang #{n}', { n: idx + 1 }) }}</span>
+                      <span v-if="s.checked_in_at" class="text-[9.5px] px-1.5 py-0.5 rounded-full bg-moss-500/20 text-moss-300 border border-moss-500/30 font-light">
+                        {{ pick('At Venue', 'Sudah Hadir') }}
                       </span>
                     </div>
                     <h3 class="text-[18px] font-medium text-white truncate leading-snug">{{ guestName(s) }}</h3>
@@ -597,15 +602,18 @@
 
               <div class="flex flex-col items-center gap-2.5 max-w-xl">
                 <span class="px-3.5 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-medium text-white/80 uppercase tracking-normal">
-                  Live Stage Selection
+                  {{ pick('Stage Mode', 'Mode Layar Penuh') }}
                 </span>
 
                 <h1 class="text-[38px] sm:text-[54px] font-medium text-white tracking-tight leading-tight">
-                  {{ isWaitlistDraw ? 'Waitlist Release' : 'Official Prize Draw' }}
+                  {{ isWaitlistDraw ? pick('Waitlist Release', 'Angkat Daftar Tunggu') : pick('Raffle Draw', 'Undian Pemenang') }}
                 </h1>
 
-                <p class="text-[14px] sm:text-[15px] text-white/60 font-light leading-relaxed max-w-[460px]">
-                  Drawing <strong class="text-white font-medium">{{ winnerCount }}</strong> verified {{ isWaitlistDraw ? 'candidate' : 'winner' }}{{ winnerCount > 1 ? 's' : '' }} from a pool of <strong class="text-white font-medium">{{ eligible.length }}</strong> verified entries.
+                <p v-if="isId" class="text-[14px] sm:text-[15px] text-white/60 font-light leading-relaxed max-w-[460px]">
+                  Memilih <strong class="text-white font-medium">{{ winnerCount }}</strong> {{ isWaitlistDraw ? 'tamu' : 'pemenang' }} dari <strong class="text-white font-medium">{{ eligible.length }}</strong> peserta yang memenuhi syarat.
+                </p>
+                <p v-else class="text-[14px] sm:text-[15px] text-white/60 font-light leading-relaxed max-w-[460px]">
+                  Drawing <strong class="text-white font-medium">{{ winnerCount }}</strong> {{ isWaitlistDraw ? (winnerCount === 1 ? 'guest' : 'guests') : (winnerCount === 1 ? 'winner' : 'winners') }} from <strong class="text-white font-medium">{{ eligible.length }}</strong> eligible {{ eligible.length === 1 ? 'guest' : 'guests' }}.
                 </p>
               </div>
 
@@ -616,7 +624,7 @@
                 class="apple-press h-[52px] px-9 rounded-[14px] bg-white text-black font-medium text-[15px] tracking-normal hover:bg-neutral-200 cursor-pointer shadow-[0_12px_40px_rgba(255,255,255,0.25)] disabled:opacity-40 disabled:cursor-not-allowed transition-all flex items-center gap-2.5 mt-3"
               >
                 <Shuffle class="w-4 h-4" />
-                <span>Begin Live Selection</span>
+                <span>{{ isWaitlistDraw ? pick('Draw from Waitlist', 'Undi Daftar Tunggu') : (winnerCount === 1 ? pick('Draw Winner', 'Pilih Pemenang') : pick('Draw Winners', 'Pilih Pemenang')) }}</span>
               </button>
             </div>
           </div>
@@ -624,13 +632,14 @@
           <!-- Bottom Stage Controls & Shortcuts -->
           <div class="relative z-30 flex items-center justify-between w-full border-t border-white/10 pt-4 backdrop-blur-sm">
             <div class="flex items-center gap-2">
-              <span class="text-[12px] text-white/40">Winners:</span>
+              <span class="text-[12px] text-white/40">{{ isWaitlistDraw ? pick('Guests:', 'Tamu:') : pick('Winners:', 'Pemenang:') }}</span>
               <div class="flex items-center gap-1.5 bg-white/5 border border-white/10 rounded-[8px] p-1">
                 <button
                   type="button"
                   :disabled="isDrawing || isSaving"
                   @click="winnerCount = Math.max(1, winnerCount - 1)"
                   class="size-7 rounded-[6px] hover:bg-white/10 flex items-center justify-center text-white/80 cursor-pointer disabled:opacity-30"
+                  :title="pick('Decrease', 'Kurangi')"
                 >
                   <Minus class="w-3.5 h-3.5" />
                 </button>
@@ -640,6 +649,7 @@
                   :disabled="isDrawing || isSaving || winnerCount >= eligible.length"
                   @click="winnerCount = Math.min(Math.max(1, eligible.length), winnerCount + 1)"
                   class="size-7 rounded-[6px] hover:bg-white/10 flex items-center justify-center text-white/80 cursor-pointer disabled:opacity-30"
+                  :title="pick('Increase', 'Tambah')"
                 >
                   <Plus class="w-3.5 h-3.5" />
                 </button>
@@ -654,7 +664,7 @@
                 @click="draw"
                 class="h-[38px] px-4 rounded-[10px] bg-white/10 hover:bg-white/20 border border-white/15 text-white text-[12.5px] font-medium flex items-center gap-2 cursor-pointer transition-colors"
               >
-                <RotateCcw class="w-3.5 h-3.5" /> <span>Re-roll</span>
+                <RotateCcw class="w-3.5 h-3.5" /> <span>{{ pick('Pick Again', 'Undi Ulang') }}</span>
               </button>
               <button
                 type="button"
@@ -662,10 +672,13 @@
                 @click="confirmWinners"
                 class="apple-press h-[38px] px-5 rounded-[10px] bg-white text-black font-medium text-[12.5px] hover:bg-neutral-100 flex items-center gap-2 cursor-pointer shadow-[0_8px_24px_rgba(255,255,255,0.2)] transition-all"
               >
-                <Check class="w-4 h-4" /> <span>{{ isSaving ? 'Saving…' : 'Confirm & Save' }}</span>
+                <Check class="w-4 h-4" /> <span>{{ isSaving ? pick('Saving…', 'Menyimpan…') : pick('Confirm & Save', 'Konfirmasi & Simpan') }}</span>
               </button>
             </div>
             
+            <div v-else-if="isId" class="text-[12px] text-white/40 font-light">
+              Tekan <kbd class="px-1.5 py-0.5 rounded bg-white/10 text-white/70 font-mono text-[11px]">Space</kbd> untuk mengundi · <kbd class="px-1.5 py-0.5 rounded bg-white/10 text-white/70 font-mono text-[11px]">Esc</kbd> untuk keluar
+            </div>
             <div v-else class="text-[12px] text-white/40 font-light">
               Press <kbd class="px-1.5 py-0.5 rounded bg-white/10 text-white/70 font-mono text-[11px]">Space</kbd> to draw · <kbd class="px-1.5 py-0.5 rounded bg-white/10 text-white/70 font-mono text-[11px]">Esc</kbd> to exit
             </div>
@@ -685,17 +698,21 @@ import {
 import { glassConfirm } from '../../services/glassDialog.ts';
 import { useTicketSender } from './useTicketSender.ts';
 import { useAuthStore } from '../../stores/authStore.ts';
+import { useI18n } from '../../i18n/index.ts';
 import {
   type Submission, normalizeStatus, guestName, guestEmail, guestPhone, initials, accessId, maskEmail,
   secureSample, secureRandomInt, bulkSetStatus, buildCsv, customFieldKeys, downloadText
 } from './hubUtils.ts';
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   rows: Submission[];
   exportName: string;
   campaignTitle?: string;
   dark?: boolean;
-}>();
+  approvalDispatchMode?: 'confirm' | 'auto';
+}>(), {
+  approvalDispatchMode: 'confirm'
+});
 
 const emit = defineEmits<{
   (e: 'updated', rows: Submission[]): void;
@@ -703,15 +720,36 @@ const emit = defineEmits<{
 }>();
 
 const authStore = useAuthStore();
+const { pick, isId } = useI18n();
 const isDark = computed(() => props.dark ?? authStore.isSuperAdmin);
 
 type PoolRule = 'registered' | 'confirmed' | 'checked_in' | 'waitlisted';
-const poolOptions: { value: PoolRule; label: string; shortLabel: string; hint: string }[] = [
-  { value: 'registered', label: 'All Registered', shortLabel: 'All Registered', hint: 'Excludes declined and waitlisted guests' },
-  { value: 'confirmed', label: 'Confirmed Only', shortLabel: 'Confirmed Only', hint: 'Guests marked as Confirmed' },
-  { value: 'checked_in', label: 'At Venue', shortLabel: 'At Venue', hint: 'Checked in at the entrance door' },
-  { value: 'waitlisted', label: 'Waitlist Release', shortLabel: 'Waitlist Release', hint: 'Move guests off waitlist & issue tickets' }
-];
+const poolOptions = computed<{ value: PoolRule; label: string; shortLabel: string; hint: string }[]>(() => [
+  {
+    value: 'registered',
+    label: pick('All Registered', 'Semua Terdaftar'),
+    shortLabel: pick('All Registered', 'Semua Terdaftar'),
+    hint: pick('Excludes declined and waitlisted guests', 'Tidak termasuk tamu yang ditolak atau di daftar tunggu')
+  },
+  {
+    value: 'confirmed',
+    label: pick('Confirmed Only', 'Terkonfirmasi Saja'),
+    shortLabel: pick('Confirmed Only', 'Terkonfirmasi Saja'),
+    hint: pick('Guests marked as confirmed', 'Hanya tamu berstatus terkonfirmasi')
+  },
+  {
+    value: 'checked_in',
+    label: pick('At Venue', 'Sudah Hadir'),
+    shortLabel: pick('At Venue', 'Sudah Hadir'),
+    hint: pick('Guests already checked in at the door', 'Tamu yang sudah check-in di lokasi')
+  },
+  {
+    value: 'waitlisted',
+    label: pick('Waitlist Release', 'Dari Daftar Tunggu'),
+    shortLabel: pick('Waitlist Release', 'Dari Daftar Tunggu'),
+    hint: pick('Move guests off the waitlist and send tickets', 'Angkat tamu dari daftar tunggu dan kirim tiket')
+  }
+]);
 
 const poolRule = ref<PoolRule>('registered');
 const excludePastWinners = ref(true);
@@ -1113,6 +1151,23 @@ const eligible = computed(() =>
 
 const winners = computed(() => props.rows.filter(s => normalizeStatus(s.status) === 'winner'));
 
+const raffleSummary = computed(() => {
+  const parts = [
+    eligible.value.length === 1
+      ? pick('1 eligible guest', '1 peserta memenuhi syarat')
+      : pick('{n} eligible guests', '{n} peserta memenuhi syarat', { n: eligible.value.length })
+  ];
+  if (winners.value.length > 0) {
+    parts.push(
+      winners.value.length === 1
+        ? pick('1 winner saved', '1 pemenang tersimpan')
+        : pick('{n} winners saved', '{n} pemenang tersimpan', { n: winners.value.length })
+    );
+  }
+  parts.push(pick('Fair random draw', 'Undian acak & adil'));
+  return parts.join(' · ');
+});
+
 watch([poolRule, excludePastWinners], () => (drawn.value = []));
 
 let drawTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -1188,31 +1243,58 @@ async function confirmWinners() {
     const targetIds = new Set(drawn.value.map(s => s.id));
     const updated = await bulkSetStatus(drawn.value.map(s => s.id), 'winner');
     emit('updated', updated);
-    emit('toast', `${updated.length} winner${updated.length === 1 ? '' : 's'} saved.`);
+    emit(
+      'toast',
+      updated.length === 1
+        ? pick('1 winner saved.', '1 pemenang berhasil disimpan.')
+        : pick('{n} winners saved.', '{n} pemenang berhasil disimpan.', { n: updated.length })
+    );
     drawn.value = [];
 
     // Offer immediate Ticket & Pass Email + QR E-Ticket PDF dispatch for newly selected winners
     // who have not received a ticket email yet (e.g. Curated List / Pending Review applicants)
     const toEmail = updated.filter(r => targetIds.has(r.id) && ticketSender.eligibility(r, false).ok);
     if (toEmail.length > 0) {
-      const who = `${toEmail.length} selected ${toEmail.length === 1 ? 'winner' : 'winners'}`;
-      const sendNow = await glassConfirm({
-        title: `Send Ticket & Pass Email to ${who}?`,
-        message: `Send their official Ticket & Pass Email with attached QR e-ticket PDF now? Keep this tab open until sending finishes.`,
-        confirmLabel: 'Send QR Tickets Now',
-        cancelLabel: 'Later'
-      });
+      const sendNow = props.approvalDispatchMode === 'auto'
+        ? true
+        : await glassConfirm({
+            title: toEmail.length === 1
+              ? pick('Send Winner Pass to 1 winner?', 'Kirim Tiket Pemenang ke 1 pemenang?')
+              : pick('Send Winner Pass to {n} winners?', 'Kirim Tiket Pemenang ke {n} pemenang?', { n: toEmail.length }),
+            message: pick(
+              'Send their official ticket email with the QR pass PDF attached now? Keep this tab open until sending finishes.',
+              'Kirim email tiket resmi beserta PDF pass QR sekarang? Biarkan tab ini tetap terbuka sampai pengiriman selesai.'
+            ),
+            confirmLabel: pick('Send Winner Pass', 'Kirim Tiket Pemenang'),
+            cancelLabel: pick('Later', 'Nanti Saja')
+          });
       if (sendNow) {
+        if (props.approvalDispatchMode === 'auto') {
+          emit(
+            'toast',
+            toEmail.length === 1
+              ? pick('Sending QR ticket to 1 winner…', 'Mengirim tiket QR ke 1 pemenang…')
+              : pick('Sending QR tickets to {n} winners…', 'Mengirim tiket QR ke {n} pemenang…', { n: toEmail.length })
+          );
+        }
         const stamp = new Date().toISOString();
         const result = await ticketSender.run(toEmail, id => {
           const row = updated.find(r => r.id === id);
           if (row) emit('updated', [{ ...row, status: 'winner', ticket_emailed_at: stamp }]);
         }, { force: false });
-        emit('toast', `Tickets: ${result.sent} sent${result.failed ? `, ${result.failed} failed` : ''}${result.skipped ? `, ${result.skipped} skipped` : ''}.`);
+        const summaryParts = [pick('{n} sent', '{n} terkirim', { n: result.sent })];
+        if (result.failed) summaryParts.push(pick('{n} failed', '{n} gagal', { n: result.failed }));
+        if (result.skipped) summaryParts.push(pick('{n} skipped', '{n} dilewati', { n: result.skipped }));
+        emit('toast', pick('Tickets: {summary}.', 'Tiket: {summary}.', { summary: summaryParts.join(', ') }));
       }
     }
   } catch (err: any) {
-    emit('toast', `Couldn't save winners: ${err?.message || 'network error'}`);
+    emit(
+      'toast',
+      pick("Couldn't save winners: {error}", 'Gagal menyimpan pemenang: {error}', {
+        error: err?.message || pick('network error', 'kendala jaringan')
+      })
+    );
   } finally {
     isSaving.value = false;
     prepStep.value = null;
@@ -1223,23 +1305,35 @@ async function promoteFromWaitlist() {
   const guests = [...drawn.value];
   const prep = await ticketSender.storeTickets(guests, (done, total) => (prepStep.value = { done, total }));
   if (prep.cancelled) {
-    emit('toast', 'Stopped. Nobody was moved off the waitlist.');
+    emit('toast', pick('Stopped. Nobody was moved off the waitlist.', 'Dihentikan. Belum ada tamu yang dipindahkan dari daftar tunggu.'));
     return;
   }
   if (prep.failed.length) {
     const go = await glassConfirm({
-      title: `${prep.failed.length} ticket${prep.failed.length === 1 ? '' : 's'} could not be prepared`,
-      message: `Move all ${guests.length} guests off the waitlist anyway? Those ${prep.failed.length} get the email with their access code instead of the PDF attached.`,
-      confirmLabel: 'Move them anyway'
+      title: prep.failed.length === 1
+        ? pick('1 ticket could not be prepared', '1 tiket gagal disiapkan')
+        : pick('{n} tickets could not be prepared', '{n} tiket gagal disiapkan', { n: prep.failed.length }),
+      message: pick(
+        'Move all {total} guests off the waitlist anyway? Those {failed} will still get an email with their access code instead of a PDF attachment.',
+        'Tetap angkat semua {total} tamu dari daftar tunggu? {failed} tamu tersebut tetap akan menerima email berisi kode akses tanpa lampiran PDF.',
+        { total: guests.length, failed: prep.failed.length }
+      ),
+      confirmLabel: pick('Move Them Anyway', 'Tetap Pindahkan'),
+      cancelLabel: pick('Cancel', 'Batal')
     });
     if (!go) {
-      emit('toast', 'Nobody was moved off the waitlist.');
+      emit('toast', pick('Nobody was moved off the waitlist.', 'Tidak ada tamu yang dipindahkan dari daftar tunggu.'));
       return;
     }
   }
   const updated = await bulkSetStatus(guests.map(s => s.id), 'confirmed');
   emit('updated', updated);
-  emit('toast', `${updated.length} guest${updated.length === 1 ? '' : 's'} moved off the waitlist. Their ticket emails are going out now.`);
+  emit(
+    'toast',
+    updated.length === 1
+      ? pick('1 guest moved off the waitlist. Their ticket email is on the way.', '1 tamu berhasil diangkat dari daftar tunggu. Email tiketnya sedang dikirim.')
+      : pick('{n} guests moved off the waitlist. Their ticket emails are on the way.', '{n} tamu berhasil diangkat dari daftar tunggu. Email tiket mereka sedang dikirim.', { n: updated.length })
+  );
   drawn.value = [];
 }
 

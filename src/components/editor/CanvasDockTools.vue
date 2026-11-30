@@ -5,7 +5,7 @@
       class="apple-glass-btn-dark flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg cursor-pointer"
     >
       <ExternalLink class="w-3.5 h-3.5 text-white" />
-      <span>Live Link</span>
+      <span>{{ pick('Open Live Page', 'Buka Halaman') }}</span>
     </button>
   </div>
 </template>
@@ -15,6 +15,9 @@ import { useEditorStore } from '../../stores/editorStore.ts';
 import { useBrandStore } from '../../stores/brandStore.ts';
 import { useAuthStore } from '../../stores/authStore.ts';
 import { ExternalLink } from 'lucide-vue-next';
+import { useI18n } from '../../i18n/index.ts';
+
+const { pick } = useI18n();
 
 const editorStore = useEditorStore();
 const brandStore = useBrandStore();

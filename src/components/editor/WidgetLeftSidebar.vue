@@ -23,14 +23,14 @@
           ? 'bg-white/[0.07] border-white/[0.12] text-[#d4d4d8]'
           : 'bg-black/[0.05] border-black/[0.08] text-[#525252]'"
       >
-        Insert
+        {{ pick('Add', 'Tambah') }}
       </span>
 
       <p
         class="font-sans font-medium text-[14px] leading-[18px] tracking-[-0.012em] whitespace-nowrap"
         :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'"
       >
-        Widgets
+        {{ pick('Add Block', 'Tambah Blok') }}
       </p>
 
       <button
@@ -38,8 +38,8 @@
         @click="$emit('close')"
         class="editor-drawer-close apple-press"
         :class="isDark ? 'is-dark' : ''"
-        title="Close Widgets"
-        aria-label="Close Widgets"
+        :title="pick('Close panel', 'Tutup panel')"
+        :aria-label="pick('Close panel', 'Tutup panel')"
       >
         <X class="w-[13.5px] h-[13.5px] stroke-[2]" />
       </button>
@@ -59,7 +59,7 @@
         <input
           v-model="searchQuery"
           type="text"
-          placeholder="Search widgets, ratios, fields…"
+          :placeholder="pick('Search blocks, sizes, fields…', 'Cari blok, ukuran, kolom…')"
           class="flex-1 min-w-0 bg-transparent text-[12px] font-normal outline-none border-none"
           :class="isDark ? 'text-[#f5f5f5] placeholder:text-white/35' : 'text-[#111111] placeholder:text-black/35'"
         />
@@ -68,7 +68,7 @@
           type="button"
           @click="searchQuery = ''"
           class="size-[16px] rounded-full flex items-center justify-center opacity-60 hover:opacity-100 cursor-pointer"
-          aria-label="Clear search"
+          :aria-label="pick('Clear search', 'Hapus pencarian')"
         >
           <X class="w-[11px] h-[11px]" />
         </button>
@@ -91,6 +91,17 @@
 
     <!-- Scrollable Modern 2-Column Widget Grid Body (Airy Section Rhythm, Zero Horizontal Scrollbars) -->
     <div class="widget-sections-stack flex-1 overflow-y-auto px-[16px] py-[18px] pb-[28px] flex flex-col gap-[28px] w-full no-scrollbar" :class="isDark ? 'is-dark' : 'is-light'">
+      <!-- Dedicated Invite Check Page Notice -->
+      <div
+        v-if="editorStore.isCurrentPageVerificationOnly"
+        class="px-[12px] py-[9px] rounded-[11px] border-[0.5px] text-[11px] leading-[15.5px] -mb-[10px]"
+        :class="isDark
+          ? 'bg-white/[0.06] border-white/[0.12] text-[#d4d4d8]'
+          : 'bg-black/[0.04] border-black/[0.08] text-[#404040]'"
+      >
+        {{ pick('Invite Check uses its own dedicated page with a built-in bottom button. Add a new page for other blocks.', 'Halaman Cek Undangan bersifat khusus dan sudah punya tombol bawah bawaan. Tambah halaman baru untuk blok lainnya.') }}
+      </div>
+
       <!-- STANDARD UNIFIED WIDGETS GRID -->
       <template v-if="true">
         <!-- Empty Search State -->
@@ -100,25 +111,25 @@
         >
           <Search class="w-5 h-5 opacity-35 mb-2" />
           <p class="text-[12.5px] font-medium" :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'">
-            No widgets match "{{ searchQuery }}"
+            {{ pick('No blocks match "{query}"', 'Tidak ada blok yang cocok dengan "{query}"', { query: searchQuery }) }}
           </p>
           <button
             type="button"
             @click="searchQuery = ''; activeCategory = 'all'"
             class="mt-2 text-[11.5px] font-medium text-[#0D72CB] hover:underline cursor-pointer"
           >
-            Reset search
+            {{ pick('Reset search', 'Reset pencarian') }}
           </button>
         </div>
 
-        <!-- 1. MEDIA & BANNERS (2-Col Aspect Ratio Cards) -->
+        <!-- 1. IMAGES & BANNERS (2-Col Aspect Ratio Cards) -->
         <section v-if="filteredBanners.length > 0" class="widget-section flex flex-col gap-[11px]">
           <div class="flex items-center justify-between px-[2px]">
             <span
               class="text-[10.5px] font-medium uppercase tracking-[0.06em]"
               :class="isDark ? 'text-[#a3a3a3]' : 'text-[#737373]'"
             >
-              Media &amp; Banners
+              {{ pick('Images & Banners', 'Gambar & Banner') }}
             </span>
             <span class="text-[10px]" :class="isDark ? 'text-white/30' : 'text-black/35'">{{ filteredBanners.length }}</span>
           </div>
@@ -128,13 +139,13 @@
               v-for="item in filteredBanners"
               :key="item.ratio"
               type="button"
-              draggable="true"
+              :draggable="!isBlockLocked('HeroDrop')"
               @dragstart="handleDragStart($event, item.dragPayload)"
               @dragend="handleDragEnd"
               @click="addMediaWidget(item.ratio)"
-              class="widget-card-tile p-[11px] rounded-[14px] flex flex-col items-start gap-[8px] text-left cursor-grab active:cursor-grabbing group"
-              :class="isDark ? 'is-dark' : 'is-light'"
-              :title="`Drag or click to add ${item.title}`"
+              class="widget-card-tile p-[11px] rounded-[14px] flex flex-col items-start gap-[8px] text-left group"
+              :class="[isDark ? 'is-dark' : 'is-light', isBlockLocked('HeroDrop') ? 'opacity-40 cursor-not-allowed' : 'cursor-grab active:cursor-grabbing']"
+              :title="isBlockLocked('HeroDrop') ? blockLockedReason('HeroDrop') : pick('Drag or click to add {title}', 'Tarik atau klik untuk tambah {title}', { title: item.title })"
             >
               <!-- Crisp Architectural Aspect-Ratio Frame Preview -->
               <div
@@ -153,8 +164,8 @@
               </div>
 
               <div class="flex flex-col min-w-0 w-full">
-                <span class="text-[12px] font-medium leading-[15px] truncate" :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'">{{ item.title }}</span>
-                <span class="text-[10px] leading-[13.5px] truncate mt-[2px]" :class="isDark ? 'text-[#8e8e93]' : 'text-[#737373]'">{{ item.subtitle }}</span>
+                <span class="text-[12px] font-medium leading-[15px]" :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'">{{ item.title }}</span>
+                <span class="text-[10px] leading-[13.5px] mt-[2px]" :class="isDark ? 'text-[#8e8e93]' : 'text-[#737373]'">{{ item.subtitle }}</span>
               </div>
             </button>
           </div>
@@ -167,7 +178,7 @@
               class="text-[10.5px] font-medium uppercase tracking-[0.06em]"
               :class="isDark ? 'text-[#a3a3a3]' : 'text-[#737373]'"
             >
-              Typography
+              {{ pick('Text', 'Teks') }}
             </span>
             <span class="text-[10px]" :class="isDark ? 'text-white/30' : 'text-black/35'">{{ filteredText.length }}</span>
           </div>
@@ -177,12 +188,13 @@
               v-for="item in filteredText"
               :key="item.id"
               type="button"
-              draggable="true"
+              :draggable="!isBlockLocked('TextBanner')"
               @dragstart="handleDragStart($event, item.dragPayload)"
               @dragend="handleDragEnd"
               @click="item.onClick()"
-              class="widget-card-tile p-[11px] rounded-[14px] flex flex-col items-start gap-[8px] text-left cursor-grab active:cursor-grabbing group"
-              :class="isDark ? 'is-dark' : 'is-light'"
+              class="widget-card-tile p-[11px] rounded-[14px] flex flex-col items-start gap-[8px] text-left group"
+              :class="[isDark ? 'is-dark' : 'is-light', isBlockLocked('TextBanner') ? 'opacity-40 cursor-not-allowed' : 'cursor-grab active:cursor-grabbing']"
+              :title="isBlockLocked('TextBanner') ? blockLockedReason('TextBanner') : undefined"
             >
               <div
                 class="w-full h-[42px] rounded-[9px] flex items-center justify-center border-[0.5px]"
@@ -196,8 +208,8 @@
                 </span>
               </div>
               <div class="flex flex-col min-w-0 w-full">
-                <span class="text-[12px] font-medium leading-[15px] truncate" :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'">{{ item.title }}</span>
-                <span class="text-[10px] leading-[13.5px] truncate mt-[2px]" :class="isDark ? 'text-[#8e8e93]' : 'text-[#737373]'">{{ item.subtitle }}</span>
+                <span class="text-[12px] font-medium leading-[15px]" :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'">{{ item.title }}</span>
+                <span class="text-[10px] leading-[13.5px] mt-[2px]" :class="isDark ? 'text-[#8e8e93]' : 'text-[#737373]'">{{ item.subtitle }}</span>
               </div>
             </button>
           </div>
@@ -210,7 +222,7 @@
               class="text-[10.5px] font-medium uppercase tracking-[0.06em]"
               :class="isDark ? 'text-[#a3a3a3]' : 'text-[#737373]'"
             >
-              Forms &amp; Uploads
+              {{ pick('Forms & Uploads', 'Formulir & Unggahan') }}
             </span>
           </div>
 
@@ -219,12 +231,13 @@
               v-for="item in filteredForms"
               :key="item.id"
               type="button"
-              draggable="true"
+              :draggable="!isBlockLocked(item.dragPayload.type)"
               @dragstart="handleDragStart($event, item.dragPayload)"
               @dragend="handleDragEnd"
               @click="item.onClick()"
-              class="widget-card-tile p-[11px] rounded-[14px] flex flex-col items-start gap-[9px] text-left cursor-grab active:cursor-grabbing group"
-              :class="isDark ? 'is-dark' : 'is-light'"
+              class="widget-card-tile p-[11px] rounded-[14px] flex flex-col items-start gap-[9px] text-left group"
+              :class="[isDark ? 'is-dark' : 'is-light', isBlockLocked(item.dragPayload.type) ? 'opacity-40 cursor-not-allowed' : 'cursor-grab active:cursor-grabbing']"
+              :title="isBlockLocked(item.dragPayload.type) ? blockLockedReason(item.dragPayload.type) : undefined"
             >
               <div
                 class="size-[32px] rounded-[10px] flex items-center justify-center border-[0.5px]"
@@ -233,8 +246,8 @@
                 <component :is="item.icon" class="w-[15px] h-[15px] stroke-[1.7]" />
               </div>
               <div class="flex flex-col min-w-0 w-full">
-                <span class="text-[12px] font-medium leading-[15px] truncate" :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'">{{ item.title }}</span>
-                <span class="text-[10px] leading-[13.5px] truncate mt-[2px]" :class="isDark ? 'text-[#8e8e93]' : 'text-[#737373]'">{{ item.subtitle }}</span>
+                <span class="text-[12px] font-medium leading-[15px]" :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'">{{ item.title }}</span>
+                <span class="text-[10px] leading-[13.5px] mt-[2px]" :class="isDark ? 'text-[#8e8e93]' : 'text-[#737373]'">{{ item.subtitle }}</span>
               </div>
             </button>
           </div>
@@ -247,20 +260,20 @@
           >
             <div class="flex items-center justify-between">
               <span class="text-[10.5px] font-medium" :class="isDark ? 'text-[#d4d4d8]' : 'text-[#404040]'">
-                Quick Fields
+                {{ pick('Quick Fields', 'Kolom Cepat') }}
               </span>
             </div>
 
             <div v-if="!hasSearch" class="flex items-center gap-[5px] overflow-x-auto no-scrollbar">
               <button
                 v-for="tab in formTabs"
-                :key="tab"
+                :key="tab.id"
                 type="button"
-                @click="selectedFormTab = tab"
+                @click="selectedFormTab = tab.id"
                 class="editor-drawer-pill !h-[23px] !px-[9px] !text-[10.5px]"
-                :class="[isDark ? 'is-dark' : '', selectedFormTab === tab ? 'is-active' : '']"
+                :class="[isDark ? 'is-dark' : '', selectedFormTab === tab.id ? 'is-active' : '']"
               >
-                {{ tab }}
+                {{ tab.label }}
               </button>
             </div>
 
@@ -269,18 +282,21 @@
                 v-for="field in filteredQuickFields"
                 :key="field.name"
                 type="button"
-                draggable="true"
+                :draggable="!isBlockLocked('FieldInput')"
                 @dragstart="handleFieldDragStart($event, field.name)"
                 @dragend="handleDragEnd"
                 @click="addFormField(field.name)"
-                class="h-[32px] px-[9px] rounded-[9px] border-[0.5px] flex items-center gap-[6px] text-left transition-all cursor-grab active:cursor-grabbing"
-                :class="isDark
-                  ? 'bg-white/[0.04] hover:bg-white/[0.11] border-white/[0.08] text-[#e5e5e5]'
-                  : 'bg-white/80 hover:bg-white border-black/[0.07] text-[#111111]'"
-                :title="`Drag or click to add ${field.name}`"
+                class="h-[32px] px-[9px] rounded-[9px] border-[0.5px] flex items-center gap-[6px] text-left transition-all"
+                :class="[
+                  isDark
+                    ? 'bg-white/[0.04] hover:bg-white/[0.11] border-white/[0.08] text-[#e5e5e5]'
+                    : 'bg-white/80 hover:bg-white border-black/[0.07] text-[#111111]',
+                  isBlockLocked('FieldInput') ? 'opacity-40 cursor-not-allowed' : 'cursor-grab active:cursor-grabbing'
+                ]"
+                :title="isBlockLocked('FieldInput') ? blockLockedReason('FieldInput') : pick('Drag or click to add {label}', 'Tarik atau klik untuk tambah {label}', { label: field.label })"
               >
                 <component :is="field.icon" class="w-[12px] h-[12px] shrink-0 opacity-65" />
-                <span class="text-[11px] font-normal truncate">{{ field.name }}</span>
+                <span class="text-[11px] font-normal truncate">{{ field.label }}</span>
               </button>
             </div>
           </div>
@@ -293,7 +309,7 @@
               class="text-[10.5px] font-medium uppercase tracking-[0.06em]"
               :class="isDark ? 'text-[#a3a3a3]' : 'text-[#737373]'"
             >
-              Choices &amp; Pickers
+              {{ pick('Choices', 'Pilihan') }}
             </span>
             <span class="text-[10px]" :class="isDark ? 'text-white/30' : 'text-black/35'">{{ filteredChoices.length }}</span>
           </div>
@@ -303,12 +319,13 @@
               v-for="item in filteredChoices"
               :key="item.choiceName"
               type="button"
-              draggable="true"
+              :draggable="!isBlockLocked('MultipleChoice')"
               @dragstart="handleDragStart($event, { type: 'MultipleChoice', label: item.choiceName, customProps: getChoiceDefaultProps(item.choiceName) })"
               @dragend="handleDragEnd"
               @click="addChoiceWidget(item.choiceName)"
-              class="widget-card-tile p-[11px] rounded-[14px] flex flex-col items-start gap-[9px] text-left cursor-grab active:cursor-grabbing group"
-              :class="isDark ? 'is-dark' : 'is-light'"
+              class="widget-card-tile p-[11px] rounded-[14px] flex flex-col items-start gap-[9px] text-left group"
+              :class="[isDark ? 'is-dark' : 'is-light', isBlockLocked('MultipleChoice') ? 'opacity-40 cursor-not-allowed' : 'cursor-grab active:cursor-grabbing']"
+              :title="isBlockLocked('MultipleChoice') ? blockLockedReason('MultipleChoice') : undefined"
             >
               <div
                 class="size-[32px] rounded-[10px] flex items-center justify-center border-[0.5px]"
@@ -317,8 +334,8 @@
                 <component :is="item.icon" class="w-[15px] h-[15px] stroke-[1.7]" />
               </div>
               <div class="flex flex-col min-w-0 w-full">
-                <span class="text-[12px] font-medium leading-[15px] truncate" :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'">{{ item.title }}</span>
-                <span class="text-[10px] leading-[13.5px] truncate mt-[2px]" :class="isDark ? 'text-[#8e8e93]' : 'text-[#737373]'">{{ item.subtitle }}</span>
+                <span class="text-[12px] font-medium leading-[15px]" :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'">{{ item.title }}</span>
+                <span class="text-[10px] leading-[13.5px] mt-[2px]" :class="isDark ? 'text-[#8e8e93]' : 'text-[#737373]'">{{ item.subtitle }}</span>
               </div>
             </button>
           </div>
@@ -331,7 +348,7 @@
               class="text-[10.5px] font-medium uppercase tracking-[0.06em]"
               :class="isDark ? 'text-[#a3a3a3]' : 'text-[#737373]'"
             >
-              Buttons &amp; CTAs
+              {{ pick('Buttons', 'Tombol') }}
             </span>
             <span class="text-[10px]" :class="isDark ? 'text-white/30' : 'text-black/35'">{{ filteredButtons.length }}</span>
           </div>
@@ -341,12 +358,13 @@
               v-for="item in filteredButtons"
               :key="item.id"
               type="button"
-              draggable="true"
+              :draggable="!isBlockLocked('ActionButton')"
               @dragstart="handleDragStart($event, item.dragPayload)"
               @dragend="handleDragEnd"
               @click="item.onClick()"
-              class="widget-card-tile p-[11px] rounded-[14px] flex flex-col items-start gap-[8px] text-left cursor-grab active:cursor-grabbing group"
-              :class="isDark ? 'is-dark' : 'is-light'"
+              class="widget-card-tile p-[11px] rounded-[14px] flex flex-col items-start gap-[8px] text-left group"
+              :class="[isDark ? 'is-dark' : 'is-light', isBlockLocked('ActionButton') ? 'opacity-40 cursor-not-allowed' : 'cursor-grab active:cursor-grabbing']"
+              :title="isBlockLocked('ActionButton') ? blockLockedReason('ActionButton') : undefined"
             >
               <!-- Crisp Miniature Button Preview -->
               <div
@@ -355,22 +373,22 @@
               >
                 <template v-if="item.id === 'solid'">
                   <span class="w-full h-[21px] rounded-[4px] bg-[#111111] text-white text-[8.5px] font-medium tracking-wider flex items-center justify-center uppercase">
-                    BUTTON
+                    {{ pick('BUTTON', 'TOMBOL') }}
                   </span>
                 </template>
                 <template v-else-if="item.id === 'soft'">
                   <span class="w-full h-[21px] rounded-[4px] bg-[#ececee] text-[#111111] border border-black/10 text-[8.5px] font-medium tracking-wider flex items-center justify-center uppercase">
-                    BUTTON
+                    {{ pick('BUTTON', 'TOMBOL') }}
                   </span>
                 </template>
                 <template v-else>
-                  <span class="flex-1 h-[21px] rounded-[4px] bg-[#111111] text-white text-[8px] font-medium flex items-center justify-center uppercase">YES</span>
-                  <span class="flex-1 h-[21px] rounded-[4px] bg-[#ececee] text-[#111111] border border-black/10 text-[8px] font-medium flex items-center justify-center uppercase">NO</span>
+                  <span class="flex-1 h-[21px] rounded-[4px] bg-[#111111] text-white text-[8px] font-medium flex items-center justify-center uppercase">{{ pick('YES', 'YA') }}</span>
+                  <span class="flex-1 h-[21px] rounded-[4px] bg-[#ececee] text-[#111111] border border-black/10 text-[8px] font-medium flex items-center justify-center uppercase">{{ pick('NO', 'TIDAK') }}</span>
                 </template>
               </div>
               <div class="flex flex-col min-w-0 w-full">
-                <span class="text-[12px] font-medium leading-[15px] truncate" :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'">{{ item.title }}</span>
-                <span class="text-[10px] leading-[13.5px] truncate mt-[2px]" :class="isDark ? 'text-[#8e8e93]' : 'text-[#737373]'">{{ item.subtitle }}</span>
+                <span class="text-[12px] font-medium leading-[15px]" :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'">{{ item.title }}</span>
+                <span class="text-[10px] leading-[13.5px] mt-[2px]" :class="isDark ? 'text-[#8e8e93]' : 'text-[#737373]'">{{ item.subtitle }}</span>
               </div>
             </button>
           </div>
@@ -383,7 +401,7 @@
               class="text-[10.5px] font-medium uppercase tracking-[0.06em]"
               :class="isDark ? 'text-[#a3a3a3]' : 'text-[#737373]'"
             >
-              Pass &amp; Delivery
+              {{ pick('Passes & Email', 'Tiket & Email') }}
             </span>
             <span class="text-[10px]" :class="isDark ? 'text-white/30' : 'text-black/35'">{{ filteredInteractive.length }}</span>
           </div>
@@ -393,12 +411,16 @@
               v-for="item in filteredInteractive"
               :key="item.id"
               type="button"
-              draggable="true"
+              :draggable="!isBlockLocked(item.dragPayload.type, item.id === 'ticket-pdf' || item.id === 'guest-email')"
               @dragstart="handleDragStart($event, item.dragPayload)"
               @dragend="handleDragEnd"
               @click="item.onClick()"
-              class="widget-card-tile p-[11px] rounded-[14px] flex flex-col items-start gap-[9px] text-left cursor-grab active:cursor-grabbing group"
-              :class="isDark ? 'is-dark' : 'is-light'"
+              class="widget-card-tile p-[11px] rounded-[14px] flex flex-col items-start gap-[9px] text-left group"
+              :class="[
+                isDark ? 'is-dark' : 'is-light',
+                isBlockLocked(item.dragPayload.type, item.id === 'ticket-pdf' || item.id === 'guest-email') ? 'opacity-40 cursor-not-allowed' : 'cursor-grab active:cursor-grabbing'
+              ]"
+              :title="isBlockLocked(item.dragPayload.type, item.id === 'ticket-pdf' || item.id === 'guest-email') ? blockLockedReason(item.dragPayload.type) : undefined"
             >
               <div
                 class="size-[32px] rounded-[10px] flex items-center justify-center border-[0.5px]"
@@ -407,8 +429,8 @@
                 <component :is="item.icon" class="w-[15px] h-[15px] stroke-[1.7]" />
               </div>
               <div class="flex flex-col min-w-0 w-full">
-                <span class="text-[12px] font-medium leading-[15px] truncate" :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'">{{ item.title }}</span>
-                <span class="text-[10px] leading-[13.5px] truncate mt-[2px]" :class="isDark ? 'text-[#8e8e93]' : 'text-[#737373]'">{{ item.subtitle }}</span>
+                <span class="text-[12px] font-medium leading-[15px]" :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'">{{ item.title }}</span>
+                <span class="text-[10px] leading-[13.5px] mt-[2px]" :class="isDark ? 'text-[#8e8e93]' : 'text-[#737373]'">{{ item.subtitle }}</span>
               </div>
             </button>
           </div>
@@ -416,7 +438,7 @@
       </template>
     </div>
 
-    <!-- Subtle Anchored Footer: Request Custom Widget -->
+    <!-- Subtle Anchored Footer: Request Custom Block -->
     <div
       class="px-[14px] py-[10px] shrink-0 border-t-[0.5px] flex items-center justify-between"
       :class="isDark ? 'border-white/[0.08]' : 'border-black/[0.06]'"
@@ -430,7 +452,7 @@
           : 'text-[#525252] hover:text-[#111111] hover:bg-black/[0.05]'"
       >
         <Sparkles class="w-[13px] h-[13px] stroke-[1.75]" />
-        <span>Request a custom widget</span>
+        <span>{{ pick('Request a custom block', 'Minta blok kustom') }}</span>
       </button>
     </div>
   </aside>
@@ -440,6 +462,7 @@
 import { ref, computed } from 'vue';
 import { useEditorStore } from '../../stores/editorStore.ts';
 import { useThemeStore } from '../../stores/themeStore.ts';
+import { useI18n } from '../../i18n/index.ts';
 import type { WidgetType } from '../../types/editor.ts';
 import {
   X,
@@ -467,7 +490,8 @@ import {
   ClipboardList,
   QrCode,
   Rows3,
-  Columns2
+  Columns2,
+  ShieldCheck
 } from 'lucide-vue-next';
 
 defineProps<{
@@ -480,52 +504,59 @@ const emit = defineEmits<{
 
 const editorStore = useEditorStore();
 const themeStore = useThemeStore();
+const { pick } = useI18n();
 const isDark = computed(() => themeStore.isDark);
 
 const searchQuery = ref('');
 const activeCategory = ref<'all' | 'banners' | 'text' | 'forms' | 'choices' | 'actions' | 'interactive'>('all');
-const categories = [
-  { id: 'all' as const, label: 'All' },
-  { id: 'banners' as const, label: 'Banners' },
-  { id: 'text' as const, label: 'Text' },
-  { id: 'forms' as const, label: 'Forms' },
-  { id: 'choices' as const, label: 'Choices' },
-  { id: 'actions' as const, label: 'Buttons' },
-  { id: 'interactive' as const, label: 'Pass' }
-];
+const categories = computed(() => [
+  { id: 'all' as const, label: pick('All', 'Semua') },
+  { id: 'banners' as const, label: pick('Images', 'Gambar') },
+  { id: 'text' as const, label: pick('Text', 'Teks') },
+  { id: 'forms' as const, label: pick('Forms', 'Formulir') },
+  { id: 'choices' as const, label: pick('Choices', 'Pilihan') },
+  { id: 'actions' as const, label: pick('Buttons', 'Tombol') },
+  { id: 'interactive' as const, label: pick('Passes', 'Tiket') }
+]);
 
-const formTabs = ['Contacts', 'General', 'Dates', 'Scheduling'] as const;
-const selectedFormTab = ref<(typeof formTabs)[number]>('Contacts');
+type FormTabId = 'Contacts' | 'General' | 'Dates' | 'Scheduling';
+const formTabs = computed<{ id: FormTabId; label: string }[]>(() => [
+  { id: 'Contacts', label: pick('Contacts', 'Kontak') },
+  { id: 'General', label: pick('General', 'Umum') },
+  { id: 'Dates', label: pick('Dates', 'Tanggal') },
+  { id: 'Scheduling', label: pick('Scheduling', 'Jadwal') }
+]);
+const selectedFormTab = ref<FormTabId>('Contacts');
 
-const allQuickFieldsByTab = {
+const allQuickFieldsByTab = computed(() => ({
   Contacts: [
-    { name: 'First Name', icon: User },
-    { name: 'Last Name', icon: User },
-    { name: 'Email', icon: Mail },
-    { name: 'WhatsApp Number', icon: Phone },
-    { name: 'Gender', icon: User },
-    { name: 'National ID / KTP', icon: UserCheck },
-    { name: 'Instagram Handle', icon: Instagram }
+    { name: 'First Name', label: pick('First Name', 'Nama Depan'), icon: User },
+    { name: 'Last Name', label: pick('Last Name', 'Nama Belakang'), icon: User },
+    { name: 'Email', label: pick('Email', 'Email'), icon: Mail },
+    { name: 'WhatsApp Number', label: pick('WhatsApp Number', 'Nomor WhatsApp'), icon: Phone },
+    { name: 'Gender', label: pick('Gender', 'Jenis Kelamin'), icon: User },
+    { name: 'National ID / KTP', label: pick('National ID / KTP', 'NIK / KTP'), icon: UserCheck },
+    { name: 'Instagram Handle', label: pick('Instagram', 'Instagram'), icon: Instagram }
   ],
   General: [
-    { name: 'Text Input', icon: Type },
-    { name: 'Number', icon: Hash },
-    { name: 'Long Text', icon: AlignLeft },
-    { name: 'Address', icon: MapPin },
-    { name: 'Document Upload', icon: FileUp },
-    { name: 'Dropdown', icon: ChevronDown }
+    { name: 'Text Input', label: pick('Short Text', 'Teks Singkat'), icon: Type },
+    { name: 'Number', label: pick('Number', 'Angka'), icon: Hash },
+    { name: 'Long Text', label: pick('Long Text', 'Teks Panjang'), icon: AlignLeft },
+    { name: 'Address', label: pick('Address', 'Alamat'), icon: MapPin },
+    { name: 'Document Upload', label: pick('File Upload', 'Unggah Dokumen'), icon: FileUp },
+    { name: 'Dropdown', label: pick('Dropdown', 'Pilihan Dropdown'), icon: ChevronDown }
   ],
   Dates: [
-    { name: 'Birthday', icon: Cake },
-    { name: 'Event Date', icon: Calendar },
-    { name: 'Countdown', icon: Clock }
+    { name: 'Birthday', label: pick('Birthday', 'Tanggal Lahir'), icon: Cake },
+    { name: 'Event Date', label: pick('Event Date', 'Tanggal Acara'), icon: Calendar },
+    { name: 'Countdown', label: pick('Countdown', 'Hitung Mundur'), icon: Clock }
   ],
   Scheduling: [
-    { name: 'Session Slot', icon: CalendarCheck },
-    { name: 'RSVP Pass', icon: Ticket },
-    { name: 'Time Window', icon: Clock }
+    { name: 'Session Slot', label: pick('Session Slot', 'Slot Sesi'), icon: CalendarCheck },
+    { name: 'RSVP Pass', label: pick('Guest Pass', 'Tiket QR'), icon: Ticket },
+    { name: 'Time Window', label: pick('Time Window', 'Rentang Waktu'), icon: Clock }
   ]
-};
+}));
 
 const normalizedQuery = computed(() => searchQuery.value.trim().toLowerCase());
 const hasSearch = computed(() => normalizedQuery.value.length > 0);
@@ -536,11 +567,11 @@ function matchesQuery(...terms: string[]): boolean {
   return terms.some((t) => t.toLowerCase().includes(q));
 }
 
-const bannerWidgets = [
+const bannerWidgets = computed(() => [
   {
     ratio: 'Full screen landing page',
-    title: 'Full Screen',
-    subtitle: '100vh scrollable cover',
+    title: pick('Full Screen', 'Layar Penuh'),
+    subtitle: pick('Scrollable cover', 'Sampul penuh bisa digulir'),
     badge: 'FULL',
     boxW: 24,
     boxH: 36,
@@ -552,8 +583,8 @@ const bannerWidgets = [
   },
   {
     ratio: 'Dynamic Fit',
-    title: 'Dynamic Fit',
-    subtitle: 'Auto-fit 1-screen',
+    title: pick('Dynamic Fit', 'Pas Layar'),
+    subtitle: pick('Fits one screen', 'Pas satu layar'),
     badge: 'FIT',
     boxW: 24,
     boxH: 36,
@@ -565,8 +596,8 @@ const bannerWidgets = [
   },
   {
     ratio: '3:4',
-    title: 'Portrait 3:4',
-    subtitle: 'Editorial card',
+    title: pick('Portrait 3:4', 'Potret 3:4'),
+    subtitle: pick('Editorial card', 'Kartu editorial'),
     badge: '3:4',
     boxW: 26,
     boxH: 34,
@@ -578,8 +609,8 @@ const bannerWidgets = [
   },
   {
     ratio: '4:5',
-    title: 'Social 4:5',
-    subtitle: 'Instagram portrait',
+    title: pick('Social 4:5', 'Sosial 4:5'),
+    subtitle: pick('Instagram portrait', 'Potret Instagram'),
     badge: '4:5',
     boxW: 28,
     boxH: 34,
@@ -591,8 +622,8 @@ const bannerWidgets = [
   },
   {
     ratio: '4:3',
-    title: 'Classic 4:3',
-    subtitle: 'Wide editorial',
+    title: pick('Classic 4:3', 'Klasik 4:3'),
+    subtitle: pick('Wide editorial', 'Editorial lebar'),
     badge: '4:3',
     boxW: 36,
     boxH: 27,
@@ -604,8 +635,8 @@ const bannerWidgets = [
   },
   {
     ratio: '16:9',
-    title: 'Widescreen 16:9',
-    subtitle: 'Cinema header',
+    title: pick('Widescreen 16:9', 'Layar Lebar 16:9'),
+    subtitle: pick('Cinema header', 'Banner lebar'),
     badge: '16:9',
     boxW: 44,
     boxH: 25,
@@ -617,8 +648,8 @@ const bannerWidgets = [
   },
   {
     ratio: '9:16',
-    title: 'Story 9:16',
-    subtitle: 'Vertical reel',
+    title: pick('Story 9:16', 'Story 9:16'),
+    subtitle: pick('Vertical reel', 'Format vertikal'),
     badge: '9:16',
     boxW: 21,
     boxH: 36,
@@ -630,8 +661,8 @@ const bannerWidgets = [
   },
   {
     ratio: '1:1',
-    title: 'Square 1:1',
-    subtitle: 'Balanced tile',
+    title: pick('Square 1:1', 'Persegi 1:1'),
+    subtitle: pick('Balanced tile', 'Kotak seimbang'),
     badge: '1:1',
     boxW: 32,
     boxH: 32,
@@ -641,13 +672,13 @@ const bannerWidgets = [
       customProps: { ratio: '1:1', isSolidSpace: true, subtitle: '1:1 ASPECT RATIO' }
     }
   }
-];
+]);
 
-const textWidgets = [
+const textWidgets = computed(() => [
   {
     id: 'headline',
-    title: 'Headline',
-    subtitle: 'Bold display header',
+    title: pick('Headline', 'Judul Utama'),
+    subtitle: pick('Bold display header', 'Judul besar & tegas'),
     previewGlyph: 'H1',
     previewClass: 'text-[16px] font-medium',
     dragPayload: { type: 'TextBanner' as WidgetType, label: 'Headline Text', customProps: { typographyStyle: 'headline-1', textAlign: 'left', variant: 'editorial' } },
@@ -655,8 +686,8 @@ const textWidgets = [
   },
   {
     id: 'title-body',
-    title: 'Title + Body',
-    subtitle: 'Section with copy',
+    title: pick('Title + Body', 'Judul + Paragraf'),
+    subtitle: pick('Section with copy', 'Bagian dengan teks'),
     previewGlyph: 'Aa',
     previewClass: 'text-[15px] font-medium',
     dragPayload: { type: 'TextBanner' as WidgetType, label: 'Title + Body', customProps: { typographyStyle: 'heading-3', hasBody: true, variant: 'title-body' } },
@@ -664,111 +695,127 @@ const textWidgets = [
   },
   {
     id: 'title',
-    title: 'Centered Title',
-    subtitle: 'Hero announcement',
-    previewGlyph: 'TITLE',
+    title: pick('Centered Title', 'Judul Tengah'),
+    subtitle: pick('Hero announcement', 'Pengumuman utama'),
+    previewGlyph: pick('TITLE', 'JUDUL'),
     previewClass: 'text-[11px] font-medium tracking-[0.08em]',
     dragPayload: { type: 'TextBanner' as WidgetType, label: 'Centered Title', customProps: { typographyStyle: 'headline-1', textAlign: 'center', variant: 'editorial' } },
     onClick: () => addTextWidget('title')
   },
   {
     id: 'body',
-    title: 'Body Copy',
-    subtitle: 'Details & terms',
+    title: pick('Body Text', 'Paragraf'),
+    subtitle: pick('Details & terms', 'Detail & ketentuan'),
     previewGlyph: '¶',
     previewClass: 'text-[15px] font-normal',
     dragPayload: { type: 'TextBanner' as WidgetType, label: 'Body Text', customProps: { typographyStyle: 'body-text', textAlign: 'left', variant: 'editorial' } },
     onClick: () => addTextWidget('body')
   }
-];
+]);
 
-const formWidgets = [
+const formWidgets = computed(() => [
   {
     id: 'registration',
-    title: 'Registration',
-    subtitle: 'Full RSVP fields',
+    title: pick('Registration', 'Registrasi'),
+    subtitle: pick('Full RSVP fields', 'Kolom RSVP lengkap'),
     icon: ClipboardList,
     dragPayload: { type: 'RegistrationForm' as WidgetType, label: 'Registration Form' },
     onClick: () => addRegistrationFormWidget('registration')
   },
   {
     id: 'contact',
-    title: 'RSVP & Contact',
-    subtitle: 'Name, email & WA',
+    title: pick('RSVP & Contact', 'RSVP & Kontak'),
+    subtitle: pick('Name, email & WhatsApp', 'Nama, email & WhatsApp'),
     icon: User,
     dragPayload: { type: 'RegistrationForm' as WidgetType, label: 'RSVP & Contact' },
     onClick: () => addRegistrationFormWidget('contact')
   },
   {
     id: 'waitlist',
-    title: 'Waitlist',
-    subtitle: 'Compact 3-field',
+    title: pick('Waitlist', 'Daftar Tunggu'),
+    subtitle: pick('Quick 3-field form', 'Ringkas 3 kolom'),
     icon: Clock,
     dragPayload: { type: 'RegistrationForm' as WidgetType, label: 'Waitlist Form' },
     onClick: () => addRegistrationFormWidget('waitlist')
   },
   {
+    id: 'raffle',
+    title: pick('Raffle Entry', 'Formulir Undian'),
+    subtitle: pick('Size picker & guest fields', 'Pilihan ukuran & data peserta'),
+    icon: Ticket,
+    dragPayload: { type: 'RaffleForm' as WidgetType, label: 'Raffle Entry' },
+    onClick: () => editorStore.addWidget('RaffleForm')
+  },
+  {
     id: 'document',
-    title: 'File Upload',
-    subtitle: 'Receipt / ID proof',
+    title: pick('File Upload', 'Unggah Dokumen'),
+    subtitle: pick('Receipt or ID proof', 'Bukti bayar atau KTP'),
     icon: FileUp,
     dragPayload: { type: 'DocumentUpload' as WidgetType, label: 'Document Upload' },
     onClick: () => addDocumentUploadWidget()
+  },
+  {
+    id: 'verification',
+    title: pick('Invite Check', 'Cek Undangan'),
+    subtitle: pick('Verify guest list', 'Verifikasi daftar tamu'),
+    icon: ShieldCheck,
+    dragPayload: { type: 'AccessVerification' as WidgetType, label: 'Guest Verification' },
+    onClick: () => editorStore.addWidget('AccessVerification')
   }
-];
+]);
 
-const choiceWidgets = [
-  { choiceName: 'Detailed Cards', title: 'Detailed Cards', subtitle: 'Dates & quota info', icon: CheckSquare },
-  { choiceName: 'Simple Rows', title: 'Simple Rows', subtitle: 'Sizes & clean list', icon: Rows3 },
-  { choiceName: 'Horizontal Blocks', title: 'Side-by-Side', subtitle: 'Session pills', icon: Columns2 },
-  { choiceName: 'Image Matrix', title: 'Image Grid', subtitle: 'Visual selection', icon: LayoutGrid }
-];
+const choiceWidgets = computed(() => [
+  { choiceName: 'Detailed Cards', title: pick('Detailed Cards', 'Kartu Detail'), subtitle: pick('Dates & quota info', 'Info tanggal & kuota'), icon: CheckSquare },
+  { choiceName: 'Simple Rows', title: pick('Simple List', 'Daftar Simpel'), subtitle: pick('Sizes & clean list', 'Ukuran & pilihan rapi'), icon: Rows3 },
+  { choiceName: 'Horizontal Blocks', title: pick('Side-by-Side', 'Berdampingan'), subtitle: pick('Session pills', 'Pilihan sesi'), icon: Columns2 },
+  { choiceName: 'Image Matrix', title: pick('Image Grid', 'Grid Gambar'), subtitle: pick('Visual selection', 'Pilihan visual'), icon: LayoutGrid }
+]);
 
-const buttonWidgets = [
+const buttonWidgets = computed(() => [
   {
     id: 'solid',
-    title: 'Solid Button',
-    subtitle: 'Primary black CTA',
+    title: pick('Solid Button', 'Tombol Utama'),
+    subtitle: pick('Primary dark button', 'Tombol gelap utama'),
     dragPayload: { type: 'ActionButton' as WidgetType, label: 'Solid Button', customProps: { label: 'BUTTON CTA', variant: 'black', actionType: 'submit', height: 48 } },
     onClick: () => addActionButton('black')
   },
   {
     id: 'soft',
-    title: 'Soft Button',
-    subtitle: 'Secondary light CTA',
+    title: pick('Soft Button', 'Tombol Sekunder'),
+    subtitle: pick('Secondary light button', 'Tombol terang sekunder'),
     dragPayload: { type: 'ActionButton' as WidgetType, label: 'Soft Button', customProps: { label: 'BUTTON CTA', variant: 'white', actionType: 'submit', height: 48 } },
     onClick: () => addActionButton('white')
   },
   {
     id: 'dual',
-    title: 'Dual Buttons',
-    subtitle: 'Side-by-side actions',
+    title: pick('Dual Buttons', 'Tombol Ganda'),
+    subtitle: pick('Side-by-side actions', 'Dua aksi berdampingan'),
     dragPayload: { type: 'ActionButton' as WidgetType, label: 'Dual Buttons', customProps: { layoutMode: 'dual', label: 'AGREE', variant: 'black', secondaryLabel: 'DISAGREE', secondaryVariant: 'white', height: 48 } },
     onClick: () => addDualActionButton()
   }
-];
+]);
 
-const interactiveWidgets = [
+const interactiveWidgets = computed(() => [
   {
     id: 'epass',
-    title: 'Guest E-Pass',
-    subtitle: 'QR check-in summary',
+    title: pick('Guest Pass', 'Tiket QR'),
+    subtitle: pick('QR check-in summary', 'Ringkasan check-in QR'),
     icon: QrCode,
     dragPayload: { type: 'GuestEPass' as WidgetType, label: 'Guest E-Pass', customProps: getEPassDefaultProps() },
     onClick: () => addEPassWidget()
   },
   {
     id: 'queue',
-    title: 'Live Queue Pass',
-    subtitle: 'Live #042 ticket',
+    title: pick('Live Queue', 'Antrean Live'),
+    subtitle: pick('Live #042 ticket', 'Nomor antrean #042'),
     icon: ListChecks,
     dragPayload: { type: 'LiveQueuePass' as WidgetType, label: 'Live Queue Pass', customProps: getLiveQueuePassDefaultProps() },
     onClick: () => addLiveQueuePassWidget()
   },
   {
     id: 'ticket-pdf',
-    title: 'Ticket (PDF)',
-    subtitle: 'Downloadable pass',
+    title: pick('Ticket (PDF)', 'Tiket (PDF)'),
+    subtitle: pick('Downloadable pass', 'Tiket siap unduh'),
     icon: Ticket,
     dragPayload: { type: 'GuestEPass' as WidgetType, label: 'Ticket (PDF)', customProps: { isTicketCompanion: true } },
     onClick: () => {
@@ -777,53 +824,53 @@ const interactiveWidgets = [
   },
   {
     id: 'guest-email',
-    title: 'Guest Email',
-    subtitle: 'iOS inbox confirmation',
+    title: pick('Guest Email', 'Email Tamu'),
+    subtitle: pick('Confirmation email', 'Email konfirmasi'),
     icon: Mail,
     dragPayload: { type: 'GuestEPass' as WidgetType, label: 'Guest Email', customProps: { isEmailCompanion: true } },
     onClick: () => {
       editorStore.addEmailPage();
     }
   }
-];
+]);
 
 const filteredBanners = computed(() => {
   if (!hasSearch.value && activeCategory.value !== 'all' && activeCategory.value !== 'banners') return [];
-  return bannerWidgets.filter((b) => matchesQuery(b.title, b.subtitle, b.ratio, 'banner', 'image', 'photo', 'hero'));
+  return bannerWidgets.value.filter((b) => matchesQuery(b.title, b.subtitle, b.ratio, 'banner', 'image', 'gambar', 'foto', 'photo', 'hero'));
 });
 
 const filteredText = computed(() => {
   if (!hasSearch.value && activeCategory.value !== 'all' && activeCategory.value !== 'text') return [];
-  return textWidgets.filter((t) => matchesQuery(t.title, t.subtitle, 'text', 'typography', 'heading', 'copy'));
+  return textWidgets.value.filter((t) => matchesQuery(t.title, t.subtitle, 'text', 'teks', 'judul', 'paragraf', 'typography', 'heading', 'copy'));
 });
 
 const filteredForms = computed(() => {
   if (!hasSearch.value && activeCategory.value !== 'all' && activeCategory.value !== 'forms') return [];
-  return formWidgets.filter((f) => matchesQuery(f.title, f.subtitle, 'form', 'rsvp', 'upload', 'document'));
+  return formWidgets.value.filter((f) => matchesQuery(f.title, f.subtitle, 'form', 'formulir', 'rsvp', 'upload', 'unggah', 'dokumen', 'document', 'invite', 'undangan'));
 });
 
 const filteredQuickFields = computed(() => {
   if (!hasSearch.value && activeCategory.value !== 'all' && activeCategory.value !== 'forms') return [];
   if (hasSearch.value) {
-    const all = Object.values(allQuickFieldsByTab).flat();
-    return all.filter((f) => matchesQuery(f.name, 'field', 'input'));
+    const all = Object.values(allQuickFieldsByTab.value).flat();
+    return all.filter((f) => matchesQuery(f.name, f.label, 'field', 'kolom', 'input'));
   }
-  return allQuickFieldsByTab[selectedFormTab.value] || [];
+  return allQuickFieldsByTab.value[selectedFormTab.value] || [];
 });
 
 const filteredChoices = computed(() => {
   if (!hasSearch.value && activeCategory.value !== 'all' && activeCategory.value !== 'choices') return [];
-  return choiceWidgets.filter((c) => matchesQuery(c.title, c.subtitle, c.choiceName, 'choice', 'option', 'poll', 'select'));
+  return choiceWidgets.value.filter((c) => matchesQuery(c.title, c.subtitle, c.choiceName, 'choice', 'pilihan', 'option', 'opsi', 'poll', 'select'));
 });
 
 const filteredButtons = computed(() => {
   if (!hasSearch.value && activeCategory.value !== 'all' && activeCategory.value !== 'actions') return [];
-  return buttonWidgets.filter((b) => matchesQuery(b.title, b.subtitle, 'button', 'cta', 'action', 'link'));
+  return buttonWidgets.value.filter((b) => matchesQuery(b.title, b.subtitle, 'button', 'tombol', 'cta', 'action', 'link'));
 });
 
 const filteredInteractive = computed(() => {
   if (!hasSearch.value && activeCategory.value !== 'all' && activeCategory.value !== 'interactive') return [];
-  return interactiveWidgets.filter((i) => matchesQuery(i.title, i.subtitle, 'pass', 'epass', 'qr', 'queue', 'ticket', 'email', 'mail', 'inbox', 'confirmation'));
+  return interactiveWidgets.value.filter((i) => matchesQuery(i.title, i.subtitle, 'pass', 'epass', 'qr', 'queue', 'antrean', 'ticket', 'tiket', 'pdf', 'email', 'mail', 'inbox', 'confirmation', 'konfirmasi'));
 });
 
 const hasAnySearchMatch = computed(() => {
@@ -838,12 +885,29 @@ const hasAnySearchMatch = computed(() => {
   );
 });
 
+function isBlockLocked(type: WidgetType, isCompanionPageAction = false): boolean {
+  if (isCompanionPageAction) return false;
+  if (!editorStore.isCurrentPageVerificationOnly && type !== 'AccessVerification') return false;
+  return !editorStore.canAddWidget(type).allowed;
+}
+
+function blockLockedReason(type: WidgetType): string {
+  return editorStore.canAddWidget(type).reason || '';
+}
+
 function openRequestWidget() {
   emit('close');
   editorStore.isRequestWidgetModalOpen = true;
 }
 
 function handleDragStart(event: DragEvent, item: { type: WidgetType; label?: string; customProps?: Record<string, any> }) {
+  const isCompanion = Boolean(item.customProps?.isTicketCompanion || item.customProps?.isEmailCompanion);
+  if (!isCompanion && isBlockLocked(item.type)) {
+    event.preventDefault();
+    const reason = blockLockedReason(item.type);
+    if (reason) editorStore.showToast(reason);
+    return;
+  }
   if (event.dataTransfer) {
     event.dataTransfer.effectAllowed = 'copyMove';
     event.dataTransfer.setData('application/json', JSON.stringify(item));
@@ -902,7 +966,7 @@ function addTextWidget(variant: 'headline' | 'body' | 'title' | 'title-body' = '
   if (widget) {
     editorStore.openTextSidebar();
   }
-  editorStore.showToast('Text block added to page');
+  editorStore.showToast(pick('Text block added to page', 'Blok teks ditambahkan ke halaman'));
 }
 
 function addRegistrationFormWidget(templateType: 'registration' | 'contact' | 'waitlist' = 'registration') {
@@ -964,7 +1028,7 @@ function getChoiceDefaultProps(choiceName: string) {
         allowMultiple: true,
         required: false,
         showSlotsCapacity: true,
-        globalSlotsCapacity: 25,
+        globalSlotsCapacity: '',
         selectedValues: [],
         options: [
           {
@@ -991,7 +1055,7 @@ function getChoiceDefaultProps(choiceName: string) {
         allowMultiple: true,
         required: false,
         showSlotsCapacity: true,
-        globalSlotsCapacity: 25,
+        globalSlotsCapacity: '',
         selectedValues: [],
         options: [
           { id: 'opt_1', label: 'S' },
@@ -1115,10 +1179,12 @@ function addFormField(fieldName: string) {
 }
 
 function addActionButton(variant: 'black' | 'white' = 'black') {
+  const isVerificationPage = editorStore.isCurrentPageVerificationOnly;
   editorStore.addWidget('ActionButton', undefined, {
-    label: 'BUTTON CTA',
+    label: isVerificationPage ? 'VERIFY & CONTINUE' : 'BUTTON CTA',
     variant,
     actionType: 'submit',
+    positionMode: isVerificationPage ? 'sticky-bottom' : 'in-flow',
     url: '',
     height: 48
   });

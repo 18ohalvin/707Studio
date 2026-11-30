@@ -12,14 +12,14 @@
     <!-- Compact Pixelmator Single-Row Header -->
     <div class="flex items-center justify-between gap-2 px-[16px] pt-[14px] pb-[11px] shrink-0 w-full border-b-[0.5px] border-[#f0f0f0]">
       <p class="font-sans font-medium text-[14px] leading-[18px] tracking-[-0.012em] text-black whitespace-nowrap">
-        Media &amp; Banner
+        {{ pick('Banner Image', 'Banner Gambar') }}
       </p>
       <button
         type="button"
         @click="$emit('close')"
         class="editor-drawer-close apple-press"
-        title="Close"
-        aria-label="Close"
+        :title="pick('Close', 'Tutup')"
+        :aria-label="pick('Close', 'Tutup')"
       >
         <X class="w-[13.5px] h-[13.5px] stroke-[2]" />
       </button>
@@ -28,7 +28,7 @@
     <!-- Single Scrollable Apple Disclosure Body (Zero Tabs) -->
     <div class="flex-1 overflow-y-auto w-full pb-[24px] no-scrollbar flex flex-col">
       <!-- 1. Media & Brand Logo (Open by default) -->
-      <InspectorSection title="Media & Brand Logo" :default-open="true">
+      <InspectorSection :title="pick('Banner & Brand Logo', 'Banner & Logo Brand')" :default-open="true">
       <!-- Upload or Drag Media Section -->
       <div class="content-stretch flex flex-col items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
         <input 
@@ -53,16 +53,16 @@
             <img 
               :src="sizedUrl(currentImageUrl, 640)" 
               class="size-full object-cover absolute inset-0" 
-              alt="Uploaded Media" 
+              :alt="pick('Uploaded banner', 'Banner yang diupload')" 
               @error="handleUploadThumbError"
             />
             <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex flex-col items-center justify-center transition-opacity text-white gap-1.5 p-2 text-center">
-              <span class="font-707 font-medium text-[12px]">Click or drop to replace</span>
+              <span class="font-707 font-medium text-[12px]">{{ pick('Click or drop to replace', 'Klik atau tarik gambar untuk ganti') }}</span>
               <button 
                 @click.stop="removeUploadedMedia"
                 class="apple-glass-btn px-2.5 py-1 rounded-full text-[11px] font-707 text-black shadow-sm"
               >
-                Reset to space block
+                {{ pick('Clear image', 'Hapus gambar') }}
               </button>
             </div>
           </template>
@@ -78,9 +78,9 @@
                 @click.stop="openMediaGallery"
                 class="font-medium underline hover:opacity-75 cursor-pointer"
               >
-                Select From Media Gallery
+                {{ pick('Choose from gallery', 'Pilih dari galeri') }}
               </button>
-              <span> or Drag</span>
+              <span>{{ pick(' or drop a file', ' atau tarik file ke sini') }}</span>
             </p>
           </template>
         </div>
@@ -89,7 +89,7 @@
       <!-- Ratio Presets -->
       <div class="content-stretch flex flex-col gap-[14px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
         <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-          Aspect Ratio
+          {{ pick('Banner Size', 'Ukuran Banner') }}
         </p>
         <div class="flex flex-nowrap overflow-x-auto gap-[8px] items-center -mx-[24px] px-[24px] w-[calc(100%+48px)] pb-1 no-scrollbar">
           <button 
@@ -109,10 +109,10 @@
             type="button"
             @click="editorStore.openCropStudio"
             class="apple-glass-btn-dark w-full flex items-center justify-center gap-2 h-[38px] rounded-full transition-all font-707 text-[12px] font-medium cursor-pointer"
-            title="Crop image"
+            :title="pick('Crop image', 'Potong gambar')"
           >
             <Crop class="size-3.5" />
-            <span>Crop</span>
+            <span>{{ pick('Crop Image', 'Potong Gambar') }}</span>
           </button>
           <button
             v-if="isCustomPositionOrZoom"
@@ -120,7 +120,7 @@
             @click="resetImagePositionAndZoom"
             class="self-center font-707 text-[11px] text-neutral-500 hover:text-black transition-colors underline cursor-pointer"
           >
-            Reset Framing
+            {{ pick('Reset framing', 'Reset posisi') }}
           </button>
         </div>
       </div>
@@ -129,9 +129,9 @@
       <div class="content-stretch flex flex-col gap-[8px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0] relative">
         <div class="flex items-center gap-1.5">
           <p class="font-707 font-medium text-[13px] leading-[18px] text-black whitespace-nowrap">
-            Media Fit
+            {{ pick('Image Fit', 'Posisi Gambar') }}
           </p>
-          <InfoHint text="Cover fills the banner box cleanly; Contain keeps the whole image visible." />
+          <InfoHint :text="pick('Fill covers the banner cleanly; Fit keeps the whole image visible.', 'Isi penuh menutup banner rapi; Tampilkan utuh menjaga seluruh gambar tetap terlihat.')" />
         </div>
         <div class="relative w-full" ref="mediaFitBtnRef">
           <button
@@ -139,7 +139,7 @@
             @click="isMediaFitDropdownOpen = !isMediaFitDropdownOpen"
             class="apple-glass-btn flex h-[38px] items-center justify-between px-[14px] py-[6px] rounded-[8px] w-full cursor-pointer text-left"
           >
-            <span class="font-707 text-[13px] text-black truncate">{{ selectedMediaFit }}</span>
+            <span class="font-707 text-[13px] text-black truncate">{{ formatMediaFitLabel(selectedMediaFit) }}</span>
             <ChevronDown 
               class="size-[15px] text-black transition-transform duration-200 shrink-0 ml-2" 
               :class="isMediaFitDropdownOpen ? 'rotate-180' : ''"
@@ -162,7 +162,7 @@
                 class="flex items-center justify-between px-[14px] py-[8px] text-left hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
                 :class="selectedMediaFit === fit ? 'font-medium bg-black/5 dark:bg-white/10' : 'opacity-80'"
               >
-                <span class="font-sans text-[12.5px]">{{ fit }}</span>
+                <span class="font-sans text-[12.5px]">{{ formatMediaFitLabel(fit) }}</span>
                 <Check v-if="selectedMediaFit === fit" class="size-[14px] shrink-0" />
               </button>
             </div>
@@ -179,10 +179,10 @@
               class="font-707 font-medium text-[13px] leading-[18px]"
               :class="isTopPosition ? 'text-black' : 'text-neutral-400'"
             >
-              Add Brand Logo
+              {{ pick('Show Brand Logo', 'Tampilkan Logo Brand') }}
             </p>
             <p v-if="!isTopPosition" class="text-[10px] font-707 text-neutral-400">
-              Available only for top banner
+              {{ pick('Only available on the top banner', 'Hanya tersedia di banner paling atas') }}
             </p>
           </div>
 
@@ -198,7 +198,7 @@
               !isTopPosition ? 'opacity-40 !cursor-not-allowed' : '',
               (isTopPosition && isBrandLogoEnabled) ? 'is-on' : ''
             ]"
-            :title="isTopPosition ? 'Toggle Brand Logo' : 'Brand logo is only available when banner is positioned at the top of the canvas'"
+            :title="isTopPosition ? pick('Toggle brand logo', 'Aktifkan/matikan logo brand') : pick('Logo is only available on the top banner', 'Logo hanya tersedia di banner paling atas')"
           >
             <span
               aria-hidden="true"
@@ -225,11 +225,11 @@
             >
               <div class="flex items-center gap-3">
                 <div class="h-[52px] min-w-[52px] max-w-[150px] flex items-center justify-center bg-neutral-50 px-2 rounded border border-neutral-200">
-                  <img :src="sizedUrl(brandLogoUrl, 640)" alt="Brand Logo" class="max-h-[48px] w-auto max-w-full object-contain" />
+                  <img :src="sizedUrl(brandLogoUrl, 640)" :alt="pick('Brand Logo', 'Logo Brand')" class="max-h-[48px] w-auto max-w-full object-contain" />
                 </div>
                 <div class="flex flex-col">
-                  <span class="text-[12px] font-707 font-medium text-black truncate max-w-[130px]">Brand Logo</span>
-                  <span class="text-[10px] font-707 text-neutral-400">Height: {{ brandLogoHeight }}px • Top: {{ brandLogoVerticalPosition }}px</span>
+                  <span class="text-[12px] font-707 font-medium text-black truncate max-w-[130px]">{{ pick('Brand Logo', 'Logo Brand') }}</span>
+                  <span class="text-[10px] font-707 text-neutral-400">{{ pick('Height: {h}px · Top: {top}px', 'Tinggi: {h}px · Atas: {top}px', { h: brandLogoHeight, top: brandLogoVerticalPosition }) }}</span>
                 </div>
               </div>
               <div class="flex items-center gap-1.5">
@@ -237,15 +237,15 @@
                   type="button"
                   @click="openMediaGalleryForLogo"
                   class="apple-glass-btn text-[11px] font-707 px-2.5 py-1 rounded-[6px] cursor-pointer"
-                  title="Change Logo"
+                  :title="pick('Change logo', 'Ganti logo')"
                 >
-                  Change
+                  {{ pick('Change', 'Ganti') }}
                 </button>
                 <button 
                   type="button"
                   @click="removeBrandLogo" 
                   class="apple-glass-icon-btn size-7 rounded-[6px] flex items-center justify-center text-neutral-500 hover:text-red-600 cursor-pointer"
-                  title="Remove Logo"
+                  :title="pick('Remove logo', 'Hapus logo')"
                 >
                   <Trash2 class="w-3.5 h-3.5" />
                 </button>
@@ -276,16 +276,16 @@
                   @click.stop="openMediaGalleryForLogo"
                   class="font-medium text-black underline hover:text-neutral-700 cursor-pointer"
                 >
-                  Select From Media Gallery
+                  {{ pick('Choose from gallery', 'Pilih dari galeri') }}
                 </button>
-                <span> or Drag</span>
+                <span>{{ pick(' or drop a file', ' atau tarik file ke sini') }}</span>
               </p>
             </div>
 
             <!-- Logo Height Slider -->
             <div v-if="brandLogoUrl" class="flex flex-col gap-[8px] w-full">
               <div class="flex items-center justify-between w-full">
-                <p class="font-707 font-medium text-[13px] leading-[18px] text-black">Logo Height</p>
+                <p class="font-707 font-medium text-[13px] leading-[18px] text-black">{{ pick('Logo Size', 'Ukuran Logo') }}</p>
                 <div class="flex items-center gap-1.5">
                   <div class="border-[0.5px] border-[#aaa] focus-within:border-black flex h-[28px] items-center px-2 rounded-[6px] bg-white transition-colors">
                     <input
@@ -295,7 +295,7 @@
                       :value="brandLogoHeight"
                       @change="brandLogoHeight = clampLogoHeight(($event.target as HTMLInputElement).value)"
                       class="w-[44px] text-[12px] font-707 text-black text-right outline-none tabular-nums bg-transparent"
-                      aria-label="Logo height in pixels"
+                      :aria-label="pick('Logo height in pixels', 'Tinggi logo dalam piksel')"
                     />
                     <span class="text-[11px] font-707 text-neutral-400 ml-0.5">px</span>
                   </div>
@@ -304,9 +304,9 @@
                     type="button"
                     @click="brandLogoHeight = LOGO_HEIGHT.default"
                     class="h-[28px] px-2 rounded-[6px] text-[11px] font-707 text-neutral-600 hover:text-black hover:bg-black/5 cursor-pointer"
-                    title="Back to the default height"
+                    :title="pick('Reset to default size', 'Kembalikan ke ukuran awal')"
                   >
-                    Reset
+                    {{ pick('Reset', 'Reset') }}
                   </button>
                 </div>
               </div>
@@ -315,7 +315,7 @@
                 :min="LOGO_HEIGHT.min"
                 :max="LOGO_HEIGHT.max"
                 :step="1"
-                aria-label="Logo height"
+                :aria-label="pick('Logo height', 'Tinggi logo')"
               />
               <div class="flex justify-between text-[10px] font-707 text-neutral-400 tabular-nums">
                 <span>{{ LOGO_HEIGHT.min }}px</span>
@@ -326,7 +326,7 @@
             <!-- Logo Vertical Position Slider -->
             <div v-if="brandLogoUrl" class="flex flex-col gap-[8px] w-full">
               <div class="flex items-center justify-between w-full">
-                <p class="font-707 font-medium text-[13px] leading-[18px] text-black">Vertical Position</p>
+                <p class="font-707 font-medium text-[13px] leading-[18px] text-black">{{ pick('Top Spacing', 'Jarak dari Atas') }}</p>
                 <div class="flex items-center gap-1.5">
                   <div class="border-[0.5px] border-[#aaa] focus-within:border-black flex h-[28px] items-center px-2 rounded-[6px] bg-white transition-colors">
                     <input
@@ -336,7 +336,7 @@
                       :value="brandLogoVerticalPosition"
                       @change="brandLogoVerticalPosition = clampLogoVerticalPosition(($event.target as HTMLInputElement).value)"
                       class="w-[44px] text-[12px] font-707 text-black text-right outline-none tabular-nums bg-transparent"
-                      aria-label="Logo vertical position in pixels"
+                      :aria-label="pick('Logo top spacing in pixels', 'Jarak atas logo dalam piksel')"
                     />
                     <span class="text-[11px] font-707 text-neutral-400 ml-0.5">px</span>
                   </div>
@@ -345,9 +345,9 @@
                     type="button"
                     @click="brandLogoVerticalPosition = LOGO_VERTICAL_POSITION.default"
                     class="h-[28px] px-2 rounded-[6px] text-[11px] font-707 text-neutral-600 hover:text-black hover:bg-black/5 cursor-pointer"
-                    title="Back to default position (16px)"
+                    :title="pick('Reset to default spacing (16px)', 'Kembalikan ke jarak awal (16px)')"
                   >
-                    Reset
+                    {{ pick('Reset', 'Reset') }}
                   </button>
                 </div>
               </div>
@@ -356,10 +356,10 @@
                 :min="LOGO_VERTICAL_POSITION.min"
                 :max="LOGO_VERTICAL_POSITION.max"
                 :step="1"
-                aria-label="Logo vertical position"
+                :aria-label="pick('Logo top spacing', 'Jarak atas logo')"
               />
               <div class="flex justify-between text-[10px] font-707 text-neutral-400 tabular-nums">
-                <span>{{ LOGO_VERTICAL_POSITION.min }}px (Top)</span>
+                <span>{{ pick('{min}px (Top)', '{min}px (Atas)', { min: LOGO_VERTICAL_POSITION.min }) }}</span>
                 <span>{{ LOGO_VERTICAL_POSITION.max }}px</span>
               </div>
             </div>
@@ -367,7 +367,7 @@
             <!-- Logo Alignment (Left, Center, Right) -->
             <div class="flex items-center justify-between w-full">
               <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-                Logo Alignment
+                {{ pick('Logo Position', 'Posisi Logo') }}
               </p>
               <div class="flex gap-[6px] items-center">
                 <button 
@@ -375,9 +375,9 @@
                   :key="align"
                   @click="brandLogoAlign = align"
                   :class="brandLogoAlign === align ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
-                  class="w-[64px] h-[32px] rounded-[6px] flex items-center justify-center font-707 text-[12px] capitalize cursor-pointer"
+                  class="w-[64px] h-[32px] rounded-[6px] flex items-center justify-center font-707 text-[12px] cursor-pointer"
                 >
-                  {{ align }}
+                  {{ formatAlignLabel(align) }}
                 </button>
               </div>
             </div>
@@ -387,12 +387,12 @@
       </InspectorSection>
 
       <!-- 2. Text & Overlay Scrim -->
-      <InspectorSection title="Text & Overlay" :summary="isBannerTextEnabled ? 'On' : 'Off'">
+      <InspectorSection :title="pick('Text & Overlay', 'Teks & Lapisan Gelap')" :summary="isBannerTextEnabled ? pick('On', 'Aktif') : pick('Off', 'Mati')">
       <!-- Add Banner Text Section with Apple Style Toggle Switch -->
       <div class="content-stretch flex flex-col gap-[14px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
         <div class="flex items-center justify-between w-full">
           <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-            Add Banner Text
+            {{ pick('Show Banner Text', 'Tampilkan Teks Banner') }}
           </p>
 
           <!-- Apple Liquid Glass Toggle Switch -->
@@ -403,7 +403,7 @@
             @click="toggleBannerText"
             class="apple-glass-switch h-[22px] w-[40px] focus:outline-none"
             :class="{ 'is-on': isBannerTextEnabled }"
-            title="Toggle Banner Text Presets"
+            :title="pick('Toggle banner text', 'Aktifkan/matikan teks banner')"
           >
             <span
               aria-hidden="true"
@@ -424,27 +424,35 @@
         >
           <div v-if="isBannerTextEnabled" class="flex flex-col gap-[12px] w-full pt-1">
             <!-- Headline -->
-            <div class="border border-[#aaa] focus-within:border-black border-solid flex min-h-[38px] h-auto items-center px-[14px] py-[6px] rounded-[8px] w-full bg-white transition-all">
+            <div class="relative border border-[#aaa] focus-within:border-black border-solid flex min-h-[38px] h-auto items-start px-[14px] py-[6px] rounded-[8px] w-full bg-white transition-all">
               <textarea 
                 ref="headlineRef"
                 v-model="headline"
                 rows="1"
                 @input="handleHeadlineInput"
-                placeholder="Headline"
-                class="w-full text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 resize-none bg-transparent leading-[20px] overflow-hidden p-0 m-0"
+                :placeholder="pick('Heading', 'Judul')"
+                class="w-full pr-[30px] text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 resize-none bg-transparent leading-[20px] overflow-hidden p-0 m-0"
+              />
+              <AiRefineButton
+                :text="headline"
+                field-role="cover headline"
+                widget-type="HeroDrop"
+                :sibling-context="subheadline"
+                :multiline="true"
+                @apply="headline = $event"
               />
             </div>
 
             <!-- Head Title Font Style Option (H1 Display / H2 Heading / H3 Sub-heading) -->
             <div class="flex items-center justify-between w-full pt-0.5">
-              <span class="font-707 text-[12px] text-neutral-500">Title Font Style</span>
+              <span class="font-707 text-[12px] text-neutral-500">{{ pick('Heading Size', 'Ukuran Judul') }}</span>
               <div class="flex gap-[6px] items-center">
                 <button 
                   type="button"
                   @click="setHeadlineStyle('h1')"
                   :class="currentHeadlineStyle === 'h1' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
                   class="w-[44px] h-[30px] rounded-[6px] flex items-center justify-center font-707 text-[11.5px] cursor-pointer transition-all"
-                  title="H1 Display Headline (32px)"
+                  :title="pick('Large heading (32px)', 'Judul besar (32px)')"
                 >
                   H1
                 </button>
@@ -453,7 +461,7 @@
                   @click="setHeadlineStyle('h2')"
                   :class="currentHeadlineStyle === 'h2' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
                   class="w-[44px] h-[30px] rounded-[6px] flex items-center justify-center font-707 text-[11.5px] cursor-pointer transition-all"
-                  title="H2 Section Header (22px)"
+                  :title="pick('Medium heading (22px)', 'Judul sedang (22px)')"
                 >
                   H2
                 </button>
@@ -462,7 +470,7 @@
                   @click="setHeadlineStyle('h3')"
                   :class="currentHeadlineStyle === 'h3' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
                   class="w-[44px] h-[30px] rounded-[6px] flex items-center justify-center font-707 text-[11.5px] cursor-pointer transition-all"
-                  title="H3 Sub-section Heading (18px)"
+                  :title="pick('Small heading (18px)', 'Judul kecil (18px)')"
                 >
                   H3
                 </button>
@@ -470,14 +478,22 @@
             </div>
 
             <!-- Subheadline -->
-            <div class="border border-[#aaa] focus-within:border-black border-solid flex min-h-[38px] h-auto items-center px-[14px] py-[6px] rounded-[8px] w-full bg-white transition-all">
+            <div class="relative border border-[#aaa] focus-within:border-black border-solid flex min-h-[38px] h-auto items-start px-[14px] py-[6px] rounded-[8px] w-full bg-white transition-all">
               <textarea 
                 ref="subheadlineRef"
                 v-model="subheadline"
                 rows="1"
                 @input="handleSubheadlineInput"
-                placeholder="Sub Headline"
-                class="w-full text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 resize-none bg-transparent leading-[20px] overflow-hidden p-0 m-0"
+                :placeholder="pick('Subheading', 'Subjudul')"
+                class="w-full pr-[30px] text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 resize-none bg-transparent leading-[20px] overflow-hidden p-0 m-0"
+              />
+              <AiRefineButton
+                :text="subheadline"
+                field-role="cover subtitle"
+                widget-type="HeroDrop"
+                :sibling-context="headline"
+                :multiline="true"
+                @apply="subheadline = $event"
               />
             </div>
 
@@ -489,25 +505,25 @@
                 class="apple-glass-btn font-707 text-[12px] flex items-center gap-1.5 py-1.5 px-3 rounded-lg cursor-pointer"
               >
                 <Plus class="w-3.5 h-3.5 text-neutral-500" />
-                <span>Add Badge</span>
+                <span>{{ pick('Add Tag', 'Tambah Label') }}</span>
               </button>
             </div>
             <div v-else class="flex flex-col gap-1.5 w-full">
               <div class="flex items-center justify-between">
-                <span class="font-707 text-[11px] font-medium text-neutral-600">Badge</span>
+                <span class="font-707 text-[11px] font-medium text-neutral-600">{{ pick('Tag', 'Label') }}</span>
                 <button 
                   type="button" 
                   @click="removeBadge" 
                   class="apple-glass-btn font-707 text-[11px] px-2 py-0.5 rounded-[4px] text-neutral-500 hover:text-red-500 cursor-pointer"
                 >
-                  Remove
+                  {{ pick('Remove', 'Hapus') }}
                 </button>
               </div>
               <div class="border border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
                 <input 
                   ref="badgeInputRef"
                   v-model="badge"
-                  placeholder="e.g. ONLINE EXCLUSIVE, SPECIAL RELEASE"
+                  :placeholder="pick('e.g. EXCLUSIVE, NEW DROP', 'mis. EKSKLUSIF, RILIS BARU')"
                   class="w-full text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400"
                 />
               </div>
@@ -516,7 +532,7 @@
             <!-- Text Position -->
             <div class="flex items-center justify-between w-full pt-1">
               <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-                Text Position
+                {{ pick('Text Position', 'Posisi Teks') }}
               </p>
               <div class="flex gap-[6px] items-center">
                 <button 
@@ -534,14 +550,14 @@
             <!-- Text Alignment -->
             <div class="flex items-center justify-between w-full pt-1">
               <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-                Text Alignment
+                {{ pick('Text Align', 'Rata Teks') }}
               </p>
               <div class="flex gap-[6px] items-center">
                 <button 
                   @click="textAlign = 'left'"
                   :class="textAlign === 'left' ? 'apple-glass-btn-dark' : 'apple-glass-btn'"
                   class="rounded-[6px] size-[32px] flex items-center justify-center cursor-pointer"
-                  title="Align Left"
+                  :title="pick('Align left', 'Rata kiri')"
                 >
                   <AlignLeft class="size-3.5" />
                 </button>
@@ -549,7 +565,7 @@
                   @click="textAlign = 'center'"
                   :class="textAlign === 'center' ? 'apple-glass-btn-dark' : 'apple-glass-btn'"
                   class="rounded-[6px] size-[32px] flex items-center justify-center cursor-pointer"
-                  title="Align Center"
+                  :title="pick('Align center', 'Rata tengah')"
                 >
                   <AlignCenter class="size-3.5" />
                 </button>
@@ -557,7 +573,7 @@
                   @click="textAlign = 'right'"
                   :class="textAlign === 'right' ? 'apple-glass-btn-dark' : 'apple-glass-btn'"
                   class="rounded-[6px] size-[32px] flex items-center justify-center cursor-pointer"
-                  title="Align Right"
+                  :title="pick('Align right', 'Rata kanan')"
                 >
                   <AlignRight class="size-3.5" />
                 </button>
@@ -572,10 +588,10 @@
         <div class="flex items-center justify-between w-full">
           <div>
             <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-              Image Overlay
+              {{ pick('Dark Overlay', 'Lapisan Gelap') }}
             </p>
             <p v-if="textPosition === 'center'" class="font-707 text-[10px] text-neutral-400 mt-0.5">
-              Auto-disabled for center text position
+              {{ pick('Turned off automatically when text is centered', 'Otomatis nonaktif saat teks di tengah') }}
             </p>
           </div>
 
@@ -590,7 +606,7 @@
               textPosition === 'center' ? 'opacity-40 !cursor-not-allowed' : '',
               (isOverlayEnabled && textPosition !== 'center') ? 'is-on' : ''
             ]"
-            :title="textPosition === 'center' ? 'Image Overlay is disabled when Center text position is active' : 'Toggle Image Overlay'"
+            :title="textPosition === 'center' ? pick('Dark overlay is off when text is centered', 'Lapisan gelap nonaktif saat teks di tengah') : pick('Toggle dark overlay', 'Aktifkan/matikan lapisan gelap')"
           >
             <span
               aria-hidden="true"
@@ -611,7 +627,7 @@
         >
           <div v-if="isOverlayEnabled" class="flex flex-col gap-[10px] w-full pt-1">
             <div class="flex items-center justify-between w-full">
-              <span class="font-707 text-[12px] text-neutral-500">Opacity</span>
+              <span class="font-707 text-[12px] text-neutral-500">{{ pick('Darkness', 'Kepekatan') }}</span>
               <span class="font-707 text-[12px] font-medium text-black bg-neutral-100 px-2 py-0.5 rounded-[4px]">{{ overlayOpacity }}%</span>
             </div>
             <div class="flex items-center w-full">
@@ -620,7 +636,7 @@
                 :min="0"
                 :max="100"
                 :step="1"
-                aria-label="Overlay opacity"
+                :aria-label="pick('Overlay darkness', 'Kepekatan lapisan gelap')"
               />
             </div>
           </div>
@@ -629,7 +645,7 @@
       </InspectorSection>
 
       <!-- 3. Action Button CTA -->
-      <InspectorSection title="Action Button" :summary="isCtaEnabled ? 'On' : 'Off'">
+      <InspectorSection :title="pick('Action Button', 'Tombol Aksi')" :summary="isCtaEnabled ? pick('On', 'Aktif') : pick('Off', 'Mati')">
       <div
         class="content-stretch flex flex-col gap-[12px] items-start p-[24px] shrink-0 w-full"
         :class="isCtaEnabled ? 'pb-[18px] border-b border-[#f0f0f0]' : ''"
@@ -638,9 +654,9 @@
         <div class="flex items-center justify-between w-full">
           <div class="flex items-center gap-1.5">
             <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-              Add CTA Button
+              {{ pick('Show Action Button', 'Tampilkan Tombol') }}
             </p>
-            <InfoHint text="Enable one button or dual buttons (e.g. Yes / No) directly on or pinned under this banner." />
+            <InfoHint :text="pick('Add one or two buttons (like Yes / No) on or under this banner.', 'Tambahkan satu atau dua tombol (mis. Ya / Tidak) di atas atau di bawah banner ini.')" />
           </div>
 
           <!-- Apple Liquid Glass Toggle Switch -->
@@ -651,7 +667,7 @@
             @click="toggleCta"
             class="apple-glass-switch h-[22px] w-[40px] focus:outline-none"
             :class="{ 'is-on': isCtaEnabled }"
-            title="Toggle CTA Button"
+            :title="pick('Toggle action button', 'Aktifkan/matikan tombol aksi')"
           >
             <span
               aria-hidden="true"
@@ -692,7 +708,9 @@ import { useModalPopover } from '../common/modalPopover.ts';
 import InfoHint from '../common/InfoHint.vue';
 import CtaButtonConfigSections from './CtaButtonConfigSections.vue';
 import InspectorSection from './InspectorSection.vue';
+import AiRefineButton from './AiRefineButton.vue';
 import type { WidgetItem } from '../../types/editor.ts';
+import { useI18n } from '../../i18n/index.ts';
 
 const props = defineProps<{
   isOpen: boolean;
@@ -703,6 +721,7 @@ defineEmits<{
 }>();
 
 const editorStore = useEditorStore();
+const { pick } = useI18n();
 
 const fileInputRef = ref<HTMLInputElement | null>(null);
 const logoInputRef = ref<HTMLInputElement | null>(null);
@@ -784,13 +803,26 @@ const availableRatios = computed(() =>
 const selectedRatio = ref(editorStore.selectedMediaRatio || 'Full screen landing page');
 
 function formatRatioLabel(ratio: string): string {
-  if (ratio === 'Full screen landing page') return 'Full Screen (Scrollable)';
-  if (ratio === 'Dynamic Fit') return 'Dynamic Fit (1-Screen)';
+  if (ratio === 'Full screen landing page') return pick('Full Screen', 'Layar Penuh');
+  if (ratio === 'Dynamic Fit') return pick('Fit Screen', 'Pas Layar');
   return ratio;
 }
 
 const mediaFitOptions = ['Fill the screen', 'Fit to screen', 'Center'] as const;
 const selectedMediaFit = ref<'Fill the screen' | 'Fit to screen' | 'Center'>('Fill the screen');
+
+function formatMediaFitLabel(fit: string): string {
+  if (fit === 'Fill the screen') return pick('Fill banner', 'Isi penuh');
+  if (fit === 'Fit to screen') return pick('Fit whole image', 'Tampilkan utuh');
+  if (fit === 'Center') return pick('Center', 'Tengah');
+  return fit;
+}
+
+function formatAlignLabel(align: 'left' | 'center' | 'right'): string {
+  if (align === 'left') return pick('Left', 'Kiri');
+  if (align === 'center') return pick('Center', 'Tengah');
+  return pick('Right', 'Kanan');
+}
 const isMediaFitDropdownOpen = ref(false);
 const mediaFitBtnRef = ref<HTMLElement | null>(null);
 const { style: mediaFitPopoverStyle, menuRef: mediaFitMenuRef } = useModalPopover(mediaFitBtnRef, isMediaFitDropdownOpen, { align: 'right', width: 240 });
@@ -854,11 +886,11 @@ function openMediaGalleryForLogo() {
   editorStore.openMediaGallery('brandLogo');
 }
 
-const textPositions = [
-  { label: 'Bottom', value: 'bottom' },
-  { label: 'Center', value: 'center' },
-  { label: 'Top', value: 'top' },
-] as const;
+const textPositions = computed(() => [
+  { label: pick('Bottom', 'Bawah'), value: 'bottom' as const },
+  { label: pick('Center', 'Tengah'), value: 'center' as const },
+  { label: pick('Top', 'Atas'), value: 'top' as const },
+]);
 
 // Brand Logo state (Only active when banner is at the top of the canvas, index 0)
 const isTopPosition = computed(() => {

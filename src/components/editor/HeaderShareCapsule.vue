@@ -26,7 +26,7 @@
         <button
           type="button"
           class="share-join-island-btn"
-          :aria-label="`${joiningPeerShortName} joined`"
+          :aria-label="pick('{name} joined', '{name} baru bergabung', { name: joiningPeerShortName })"
           @click.stop="handlePeerClick(joiningPeer)"
         >
           <span
@@ -35,7 +35,7 @@
           >
             {{ joiningPeer.initials }}
           </span>
-          <span class="share-join-text">{{ joiningPeerShortName }} joined</span>
+          <span class="share-join-text">{{ pick('{name} joined', '{name} bergabung', { name: joiningPeerShortName }) }}</span>
         </button>
       </div>
 
@@ -44,7 +44,7 @@
         v-else-if="hasPresence"
         ref="innerMeasureRef"
         class="presence-avatar-stack"
-        aria-label="Active collaborators"
+        :aria-label="pick('Active collaborators', 'Kolaborator aktif')"
       >
         <button
           v-for="peer in visiblePeers"
@@ -57,7 +57,7 @@
             'is-superadmin': peer.role === 'superadmin'
           }"
           :style="{ background: peer.color || '#525252' }"
-          :aria-label="`${peer.name} · Active now`"
+          :aria-label="pick('{name} · Active now', '{name} · Aktif sekarang', { name: peer.name })"
           @mouseenter="hoveredPeer = peer"
           @focus="hoveredPeer = peer"
           @blur="hoveredPeer = null"
@@ -122,15 +122,15 @@
             class="text-[9px] px-1.5 py-0.5 rounded-full uppercase font-medium"
             :class="isDark ? 'bg-white/15 text-white/90' : 'bg-black/[0.08] text-black/80'"
           >
-            Viewer
+            {{ pick('Viewer', 'Hanya lihat') }}
           </span>
         </div>
         <div class="text-[10.5px] opacity-60 font-normal">
-          {{ hoveredPeer.activePageTitle || `Page ${hoveredPeer.activePageIndex + 1}` }}
-          <span v-if="hoveredPeer.selectedWidgetType"> · {{ hoveredPeer.selectedWidgetType }}</span>
+          {{ hoveredPeer.activePageTitle || pick('Page {n}', 'Halaman {n}', { n: hoveredPeer.activePageIndex + 1 }) }}
+          <span v-if="hoveredPeer.selectedWidgetType"> · {{ formatWidgetType(hoveredPeer.selectedWidgetType) }}</span>
         </div>
         <div class="text-[9.5px] text-moss-500 font-medium tracking-wide uppercase pt-0.5 text-right">
-          {{ presenceStore.followingUserId === hoveredPeer.userId ? '● Following (click to stop)' : 'Click to follow' }}
+          {{ presenceStore.followingUserId === hoveredPeer.userId ? pick('● Following (click to stop)', '● Mengikuti (klik untuk berhenti)') : pick('Click to follow', 'Klik untuk ikuti') }}
         </div>
       </div>
     </Transition>
@@ -140,6 +140,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick, onUnmounted } from 'vue';
 import { usePresenceStore } from '../../stores/presenceStore.ts';
+import { useI18n } from '../../i18n/index.ts';
 import type { PresenceUser } from '../../types/presence.ts';
 
 const props = defineProps<{
@@ -152,6 +153,7 @@ const emit = defineEmits<{
 }>();
 
 const presenceStore = usePresenceStore();
+const { pick } = useI18n();
 const isDark = computed(() => Boolean(props.dark));
 
 const MAX_VISIBLE_AVATARS = 4;
@@ -189,23 +191,58 @@ const joiningPeer = computed<PresenceUser | null>(() => {
 const showingJoinIsland = computed(() => Boolean(joiningPeer.value));
 
 const joiningPeerShortName = computed(() => {
-  const raw = joiningPeer.value?.name?.trim() || 'Teammate';
+  const raw = joiningPeer.value?.name?.trim() || pick('Teammate', 'Rekan tim');
   return raw;
 });
 
 const tooltipText = computed(() => {
   if (hasPresence.value) {
-    return `${activePeers.value.length} active · Invite`;
+    return pick('{count} active · Share', '{count} aktif · Bagikan', { count: activePeers.value.length });
   }
-  return 'Invite';
+  return pick('Share', 'Bagikan');
 });
 
 const ariaLabelText = computed(() => {
   if (hasPresence.value) {
-    return `Invite collaborators (${activePeers.value.length} active)`;
+    return pick('Share & invite ({count} active)', 'Bagikan & undang ({count} aktif)', { count: activePeers.value.length });
   }
-  return 'Invite collaborators';
+  return pick('Share & invite', 'Bagikan & undang');
 });
+
+function formatWidgetType(type?: string | null): string {
+  switch (type) {
+    case 'HeroDrop':
+      return pick('Image', 'Gambar');
+    case 'TextBanner':
+      return pick('Text', 'Teks');
+    case 'ActionButton':
+      return pick('Button', 'Tombol');
+    case 'MultipleChoice':
+      return pick('Choice', 'Pilihan');
+    case 'RegistrationForm':
+      return pick('Form', 'Formulir');
+    case 'DocumentUpload':
+      return pick('File Upload', 'Unggah Dokumen');
+    case 'AccessVerification':
+      return pick('Invite Check', 'Cek Undangan');
+    case 'ModalOverlay':
+      return pick('Pop-up', 'Pop-up');
+    case 'FieldInput':
+      return pick('Form Field', 'Kolom Formulir');
+    case 'GuestEPass':
+      return pick('Guest Pass', 'Tiket QR');
+    case 'LiveQueuePass':
+      return pick('Live Queue', 'Antrean Live');
+    case 'TicketField':
+      return pick('Ticket Info', 'Info Tiket');
+    case 'CountdownTimer':
+      return pick('Countdown', 'Hitung Mundur');
+    case 'LookbookCarousel':
+      return pick('Gallery', 'Galeri');
+    default:
+      return type || '';
+  }
+}
 
 function clearAnimationTimers() {
   if (expandCollapseTimer) {

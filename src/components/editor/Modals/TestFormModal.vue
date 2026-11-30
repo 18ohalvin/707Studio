@@ -81,19 +81,19 @@
               @click="switchPreviewToFunnel"
               class="font-sans text-[13px] font-medium text-[#4FA3EB] hover:text-white transition-colors cursor-pointer"
             >
-              Done
+              {{ pick('Done', 'Selesai') }}
             </button>
             <div class="flex flex-col items-center min-w-0 px-2">
               <span class="font-sans text-[12px] font-medium text-white truncate max-w-[200px]">
                 {{ ticketPdfFileName }}
               </span>
-              <span class="font-sans text-[9.5px] text-white/45">PDF Document · 1 of 1</span>
+              <span class="font-sans text-[9.5px] text-white/45">{{ pick('PDF Document · Page 1 of 1', 'Dokumen PDF · Halaman 1 dari 1') }}</span>
             </div>
             <button
               type="button"
               @click="downloadSampleTicketFromPreview"
               class="size-[28px] rounded-full flex items-center justify-center text-[#4FA3EB] hover:bg-white/10 transition-colors cursor-pointer"
-              title="Download Sample PDF"
+              :title="pick('Download Sample PDF', 'Unduh Contoh PDF')"
             >
               <Share class="w-[15px] h-[15px] stroke-[2]" />
             </button>
@@ -119,7 +119,7 @@
                 class="inline-flex items-center gap-1.5 text-[11.5px] font-sans font-medium text-[#4FA3EB] hover:text-white transition-colors cursor-pointer"
               >
                 <Download class="w-[14px] h-[14px]" />
-                <span>Save PDF</span>
+                <span>{{ pick('Save PDF', 'Simpan PDF') }}</span>
               </button>
               <span class="font-sans text-[10.5px] text-white/45 tabular-nums">90 × 160 mm</span>
             </div>
@@ -157,15 +157,17 @@
 
           <!-- Live Mobile Screen Viewport (Interactive & Realistic) -->
           <div class="flex-1 w-full h-full min-h-0 flex flex-col overflow-hidden relative bg-[#f5f5f5]">
-            <MobileArtboard 
-              :key="editorStore.currentPage?.id || editorStore.activePageIndex"
-              :page="editorStore.currentPage" 
-              :page-index="editorStore.activePageIndex"
-              :is-selected="false"
-              :is-preview-modal="true"
-              :is-live-page="false"
-              class="w-full h-full min-h-0 flex-1"
-            />
+            <Transition name="flow-page-transition" mode="out-in">
+              <MobileArtboard 
+                :key="editorStore.currentPage?.id || editorStore.activePageIndex"
+                :page="editorStore.currentPage" 
+                :page-index="editorStore.activePageIndex"
+                :is-selected="false"
+                :is-preview-modal="true"
+                :is-live-page="false"
+                class="w-full h-full min-h-0 flex-1"
+              />
+            </Transition>
           </div>
 
           <!-- iOS Home Bar Indicator (Bottom) -->
@@ -183,18 +185,18 @@
       class="fixed bottom-[18px] left-1/2 -translate-x-1/2 z-50 inline-flex items-center gap-1 p-[4px] rounded-full border backdrop-blur-2xl"
       :class="isDark
         ? 'bg-[#1c1c1e]/90 border-white/[0.14] shadow-[0_12px_36px_rgba(0,0,0,0.55)]'
-        : 'bg-white/92 border-black/[0.09] shadow-[0_10px_30px_rgba(0,0,0,0.10)]'"
+        : 'bg-white/[0.92] border-black/[0.09] shadow-[0_10px_30px_rgba(0,0,0,0.10)]'"
     >
       <button
         type="button"
         @click="switchPreviewToFunnel"
         class="h-[30px] px-3.5 rounded-full text-[11.5px] font-sans font-medium inline-flex items-center gap-1.5 transition-all cursor-pointer"
         :class="!isTicketPreview && !isEmailPreview
-          ? (isDark ? 'bg-white text-[#111111] shadow-xs' : 'bg-[#111111] text-white shadow-xs')
+          ? (isDark ? 'bg-white text-[#111111] shadow-sm' : 'bg-[#111111] text-white shadow-sm')
           : (isDark ? 'text-white/65 hover:text-white' : 'text-neutral-600 hover:text-black')"
       >
         <Smartphone class="w-3.5 h-3.5" />
-        <span>Web Flow</span>
+        <span>{{ pick('Web Flow', 'Alur Web') }}</span>
       </button>
 
       <button
@@ -203,11 +205,11 @@
         @click="switchPreviewToTicket"
         class="h-[30px] px-3.5 rounded-full text-[11.5px] font-sans font-medium inline-flex items-center gap-1.5 transition-all cursor-pointer"
         :class="isTicketPreview
-          ? (isDark ? 'bg-white text-[#111111] shadow-xs' : 'bg-[#111111] text-white shadow-xs')
+          ? (isDark ? 'bg-white text-[#111111] shadow-sm' : 'bg-[#111111] text-white shadow-sm')
           : (isDark ? 'text-white/65 hover:text-white' : 'text-neutral-600 hover:text-black')"
       >
         <Ticket class="w-3.5 h-3.5" />
-        <span>Ticket PDF</span>
+        <span>{{ pick('Ticket PDF', 'Tiket PDF') }}</span>
       </button>
 
       <button
@@ -216,11 +218,11 @@
         @click="switchPreviewToEmail"
         class="h-[30px] px-3.5 rounded-full text-[11.5px] font-sans font-medium inline-flex items-center gap-1.5 transition-all cursor-pointer"
         :class="isEmailPreview
-          ? (isDark ? 'bg-white text-[#111111] shadow-xs' : 'bg-[#111111] text-white shadow-xs')
+          ? (isDark ? 'bg-white text-[#111111] shadow-sm' : 'bg-[#111111] text-white shadow-sm')
           : (isDark ? 'text-white/65 hover:text-white' : 'text-neutral-600 hover:text-black')"
       >
         <Mail class="w-3.5 h-3.5" />
-        <span>Email</span>
+        <span>{{ pick('Email', 'Email') }}</span>
       </button>
     </div>
   </div>
@@ -230,6 +232,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useEditorStore } from '../../../stores/editorStore.ts';
 import { useThemeStore } from '../../../stores/themeStore.ts';
+import { useI18n } from '../../../i18n/index.ts';
 import { Wifi, Smartphone, Ticket, Mail, Share, Download } from 'lucide-vue-next';
 import MobileArtboard from '../MobileArtboard.vue';
 import EmailArtboard from '../EmailArtboard.vue';
@@ -239,6 +242,7 @@ import { renderTicketPdf } from '../ticket/ticketPdf.ts';
 
 const editorStore = useEditorStore();
 const themeStore = useThemeStore();
+const { pick } = useI18n();
 const isDark = computed(() => themeStore.isDark);
 
 const isEmailPreview = computed(() => editorStore.currentPage?.kind === 'email');
@@ -327,3 +331,22 @@ onUnmounted(() => {
   window.removeEventListener('resize', handleResize);
 });
 </script>
+
+<style scoped>
+.flow-page-transition-enter-active {
+  transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1), transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+.flow-page-transition-leave-active {
+  transition: opacity 0.2s cubic-bezier(0.32, 0, 0.67, 0), transform 0.2s cubic-bezier(0.32, 0, 0.67, 0);
+  will-change: opacity, transform;
+}
+.flow-page-transition-enter-from {
+  opacity: 0;
+  transform: translateY(14px);
+}
+.flow-page-transition-leave-to {
+  opacity: 0;
+  transform: scale(0.992);
+}
+</style>

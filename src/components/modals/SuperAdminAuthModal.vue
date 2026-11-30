@@ -19,10 +19,10 @@
             </div>
             <div>
               <h3 class="font-medium text-[15px] tracking-[-0.015em]" :class="isDark ? 'text-white' : 'text-[#111111]'">
-                Superadmin Verification
+                {{ pick('Admin Verification', 'Verifikasi Admin') }}
               </h3>
               <p class="text-[11.5px] font-normal" :class="isDark ? 'text-white/50' : 'text-black/48'">
-                707 System Management &amp; Approvals
+                {{ pick('707 Studio Settings & Approvals', 'Pengaturan & Persetujuan 707 Studio') }}
               </p>
             </div>
           </div>
@@ -31,14 +31,14 @@
             @click="emit('close')" 
             class="editor-drawer-close"
             :class="isDark ? 'is-dark' : ''"
-            title="Close"
+            :title="pick('Close', 'Tutup')"
           >
             <X class="w-3.5 h-3.5" />
           </button>
         </div>
 
         <p class="text-[12.5px] font-normal leading-relaxed" :class="isDark ? 'text-white/65' : 'text-black/62'">
-          The settings dashboard is restricted to <strong class="font-medium" :class="isDark ? 'text-white' : 'text-black'">Superadmin</strong> accounts. Enter your passkey to manage multi-user access, approvals, and brand systems.
+          {{ pick('Settings access is limited to ', 'Halaman pengaturan hanya bisa diakses oleh akun ') }}<strong class="font-medium" :class="isDark ? 'text-white' : 'text-black'">Superadmin</strong>{{ pick(' accounts. Enter your passkey to manage team access, approvals, and brands.', '. Masukkan passkey kamu untuk kelola akses tim, persetujuan, dan brand.') }}
         </p>
 
         <form @submit.prevent="handleVerify" class="flex flex-col gap-3.5">
@@ -47,13 +47,13 @@
               class="text-[11px] font-medium tracking-[0.06em] uppercase"
               :class="isDark ? 'text-white/55' : 'text-black/55'"
             >
-              Superadmin Passkey
+              {{ pick('Admin Passkey', 'Passkey Admin') }}
             </label>
             <input 
               ref="passkeyInput"
               v-model="passkey"
               type="password"
-              placeholder="Enter superadmin passkey"
+              :placeholder="pick('Enter admin passkey', 'Masukkan passkey admin')"
               class="w-full h-[40px] px-3.5 rounded-[12px] border-[0.5px] text-[13px] font-sans outline-none transition-all"
               :class="isDark
                 ? 'bg-white/[0.07] border-white/14 focus:border-white/35 text-white placeholder:text-white/35'
@@ -73,14 +73,14 @@
               @click="emit('close')"
               class="apple-glass-btn px-4 h-[36px] rounded-full text-[12.5px] font-medium cursor-pointer transition-all"
             >
-              Cancel
+              {{ pick('Cancel', 'Batal') }}
             </button>
             <button 
               type="submit"
               class="apple-glass-btn-dark px-5 h-[36px] rounded-full text-[12.5px] font-medium cursor-pointer transition-all flex items-center justify-center gap-2"
             >
               <Key class="w-3.5 h-3.5" />
-              <span>Unlock Settings</span>
+              <span>{{ pick('Unlock Settings', 'Buka Pengaturan') }}</span>
             </button>
           </div>
         </form>
@@ -94,8 +94,10 @@ import { ref, computed, watch, nextTick } from 'vue';
 import { ShieldCheck, AlertCircle, Key, X } from 'lucide-vue-next';
 import { useAuthStore } from '../../stores/authStore.ts';
 import { useThemeStore } from '../../stores/themeStore.ts';
+import { useI18n } from '../../i18n/index.ts';
 
 const themeStore = useThemeStore();
+const { pick } = useI18n();
 const isDark = computed(() => themeStore.isDark);
 
 const props = defineProps<{
@@ -127,7 +129,7 @@ watch(
 
 async function handleVerify() {
   if (!passkey.value) {
-    errorMessage.value = 'Please enter the passkey.';
+    errorMessage.value = pick('Please enter your passkey first.', 'Masukkan passkey dulu ya.');
     return;
   }
 
@@ -136,7 +138,7 @@ async function handleVerify() {
     emit('verified');
     emit('close');
   } else {
-    errorMessage.value = 'Invalid superadmin passkey.';
+    errorMessage.value = pick('That passkey didn’t match. Please try again.', 'Passkey tidak cocok. Coba lagi ya.');
     passkey.value = '';
   }
 }

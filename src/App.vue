@@ -27,6 +27,7 @@ import { useAuthStore } from './stores/authStore.ts';
 import { useBrandStore } from './stores/brandStore.ts';
 import { useEditorStore } from './stores/editorStore.ts';
 import { applyDocumentTheme, useThemeStore } from './stores/themeStore.ts';
+import { useLocaleStore } from './stores/localeStore.ts';
 
 const route = useRoute();
 const router = useRouter();
@@ -34,10 +35,11 @@ const authStore = useAuthStore();
 const brandStore = useBrandStore();
 const editorStore = useEditorStore();
 const themeStore = useThemeStore();
+const localeStore = useLocaleStore();
 themeStore.initTheme();
 
 const isPublicDrop = computed(() => {
-  return route.name === 'PublicDrop' || (Boolean(route.meta?.public) && route.name !== 'Login' && route.name !== 'AboutStudio');
+  return route.name === 'PublicDrop' || (Boolean(route.meta?.public) && route.name !== 'Login' && route.name !== 'AboutStudio' && route.name !== 'ReleaseNotes');
 });
 
 const isDevMode = computed(() => {
@@ -78,7 +80,13 @@ function handleSessionExpired() {
   if (!authStore.isAuthenticated) return;
   authStore.signOut();
   if (isPublicDrop.value) return;
-  editorStore.showToast('Your session expired — sign in again. Unsaved edits are kept on this device.', 6000);
+  editorStore.showToast(
+    localeStore.pick(
+      'Your session expired — please sign in again. Unsaved changes are still safe on this device.',
+      'Sesi kamu habis — silakan masuk lagi. Perubahan yang belum tersimpan tetap aman di perangkat ini.'
+    ),
+    6000
+  );
   router.push({ path: '/', query: { signin: '1', redirect: route.fullPath } });
 }
 

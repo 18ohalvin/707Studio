@@ -24,7 +24,7 @@
               class="text-[13px] font-medium leading-[18px] tracking-[-0.01em] whitespace-nowrap shrink-0"
               :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'"
             >
-              Notifications
+              {{ pick('Notifications', 'Notifikasi') }}
             </span>
 
             <div class="inline-flex items-center gap-[6px] shrink-0">
@@ -42,10 +42,10 @@
                   @click="activeFilter = 'all'"
                   class="min-h-[22px] px-[8px] rounded-full border-0 text-[11px] font-medium whitespace-nowrap cursor-pointer transition-all"
                   :class="activeFilter === 'all'
-                    ? (isDark ? 'bg-[#2c2c2e] text-white' : 'bg-white text-[#111111] shadow-[0_1px_3px_rgba(0,0,0,0.10)]')
+                    ? (isDark ? 'bg-white text-[#111111]' : 'bg-white text-[#111111] shadow-[0_1px_3px_rgba(0,0,0,0.10)]')
                     : (isDark ? 'bg-transparent text-[#a1a1aa] hover:text-white' : 'bg-transparent text-[#666666] hover:text-[#111111]')"
                 >
-                  All
+                  {{ pick('All', 'Semua') }}
                 </button>
                 <button
                   type="button"
@@ -54,10 +54,10 @@
                   @click="activeFilter = 'unread'"
                   class="min-h-[22px] px-[8px] rounded-full border-0 text-[11px] font-medium whitespace-nowrap cursor-pointer transition-all inline-flex items-center gap-1"
                   :class="activeFilter === 'unread'
-                    ? (isDark ? 'bg-[#2c2c2e] text-white' : 'bg-white text-[#111111] shadow-[0_1px_3px_rgba(0,0,0,0.10)]')
+                    ? (isDark ? 'bg-white text-[#111111]' : 'bg-white text-[#111111] shadow-[0_1px_3px_rgba(0,0,0,0.10)]')
                     : (isDark ? 'bg-transparent text-[#a1a1aa] hover:text-white' : 'bg-transparent text-[#666666] hover:text-[#111111]')"
                 >
-                  <span>Unread</span>
+                  <span>{{ pick('Unread', 'Belum dibaca') }}</span>
                   <span
                     v-if="unreadCount > 0"
                     class="size-[5px] rounded-full shrink-0"
@@ -72,10 +72,10 @@
                   @click="activeFilter = 'pending'"
                   class="min-h-[22px] px-[8px] rounded-full border-0 text-[11px] font-medium whitespace-nowrap cursor-pointer transition-all inline-flex items-center gap-1"
                   :class="activeFilter === 'pending'
-                    ? (isDark ? 'bg-[#2c2c2e] text-white' : 'bg-white text-[#111111] shadow-[0_1px_3px_rgba(0,0,0,0.10)]')
+                    ? (isDark ? 'bg-white text-[#111111]' : 'bg-white text-[#111111] shadow-[0_1px_3px_rgba(0,0,0,0.10)]')
                     : (isDark ? 'bg-transparent text-[#a1a1aa] hover:text-white' : 'bg-transparent text-[#666666] hover:text-[#111111]')"
                 >
-                  <span>Reviews</span>
+                  <span>{{ pick('Reviews', 'Tinjauan') }}</span>
                   <span v-if="pendingCount > 0" class="size-[5px] rounded-full bg-bronze-500 shrink-0" />
                 </button>
               </div>
@@ -87,9 +87,9 @@
                 @click="markAllSeen"
                 class="border-0 bg-transparent text-[11px] font-medium whitespace-nowrap shrink-0 px-[6px] py-[4px] rounded-[6px] cursor-pointer transition-colors"
                 :class="isDark ? 'text-[#60a5fa] hover:bg-[#60a5fa]/10' : 'text-[#0D72CB] hover:bg-[#0D72CB]/[0.08]'"
-                title="Mark all notifications as read"
+                :title="pick('Mark all as read', 'Tandai semua sudah dibaca')"
               >
-                Mark read
+                {{ pick('Mark read', 'Tandai dibaca') }}
               </button>
             </div>
           </div>
@@ -114,15 +114,15 @@
                 class="text-[12.5px] font-normal"
                 :class="isDark ? 'text-[#9ca3af]' : 'text-[#737373]'"
               >
-                {{ activeFilter === 'unread' ? 'All caught up' : (activeFilter === 'pending' ? 'No pending reviews' : 'All caught up') }}
+                {{ activeFilter === 'pending' ? pick('No pending reviews', 'Belum ada tinjauan') : pick('All caught up', 'Semua sudah terbaca') }}
               </span>
               <span
                 class="text-[11px] max-w-[240px] leading-[15px]"
                 :class="isDark ? 'text-[#6b7280]' : 'text-[#a3a3a3]'"
               >
                 {{ authStore.isSuperAdmin
-                  ? 'Campaign submissions, reviews, and live updates appear here.'
-                  : 'Campaign approvals and live drop updates appear here.'
+                  ? pick('Campaign submissions, reviews, and live updates appear here.', 'Pengajuan campaign, tinjauan, dan pembaruan akan muncul di sini.')
+                  : pick('Approvals and updates for your campaigns appear here.', 'Persetujuan dan pembaruan campaign kamu akan muncul di sini.')
                 }}
               </span>
             </div>
@@ -189,7 +189,7 @@
                       class="h-[22px] px-[9px] rounded-full text-[10.5px] font-medium inline-flex items-center justify-center transition-colors apple-press"
                       :class="isDark ? 'bg-white text-black hover:bg-neutral-200' : 'bg-[#111111] text-white hover:bg-neutral-800'"
                     >
-                      Review
+                      {{ pick('Review', 'Tinjau') }}
                     </span>
                     <button
                       v-else-if="item.live_path"
@@ -199,11 +199,11 @@
                       :class="isDark
                         ? 'bg-white/[0.08] hover:bg-white/[0.15] border-white/15 text-[#f5f5f5]'
                         : 'bg-white hover:bg-[#f5f5f5] border-black/10 text-[#404040]'"
-                      :title="`Copy live link: ${absoluteLink(item.live_path)}`"
+                      :title="pick('Copy link: {url}', 'Salin tautan: {url}', { url: absoluteLink(item.live_path) })"
                     >
                       <Check v-if="copiedKey === item.id" class="w-3 h-3 text-moss-500" />
                       <LinkIcon v-else class="w-3 h-3" :class="isDark ? 'text-[#9ca3af]' : 'text-[#737373]'" />
-                      <span>{{ copiedKey === item.id ? 'Copied' : 'Link' }}</span>
+                      <span>{{ copiedKey === item.id ? pick('Copied', 'Disalin') : pick('Link', 'Tautan') }}</span>
                     </button>
                   </div>
                 </div>
@@ -243,7 +243,7 @@
               class="text-[10.5px]"
               :class="isDark ? 'text-[#6b7280]' : 'text-[#a3a3a3]'"
             >
-              {{ usingDevMock ? 'Local preview notifications' : `${activeItems.length} notifications` }}
+              {{ usingDevMock ? pick('Preview notifications', 'Notifikasi pratinjau') : pick('{n} notifications', '{n} notifikasi', { n: activeItems.length }) }}
             </span>
             <button
               type="button"
@@ -251,7 +251,7 @@
               class="border-0 bg-transparent p-0 text-[10.5px] font-medium cursor-pointer transition-colors"
               :class="isDark ? 'text-[#9ca3af] hover:text-white' : 'text-[#737373] hover:text-[#111111]'"
             >
-              Clear all
+              {{ pick('Clear all', 'Hapus semua') }}
             </button>
           </div>
         </div>
@@ -271,6 +271,9 @@ import { useEditorStore } from '../../stores/editorStore.ts';
 import { useThemeStore } from '../../stores/themeStore.ts';
 import { useCopiedFlag, absoluteLink } from '../../services/campaignLink.ts';
 import { apiJson } from '../../services/apiClient.ts';
+import { useI18n } from '../../i18n/index.ts';
+
+const { pick, isId } = useI18n();
 
 interface NotificationItem {
   id: string;
@@ -507,21 +510,27 @@ async function load() {
 
 function describe(item: NotificationItem): string {
   if (item.kind === 'mention') {
-    const who = item.created_by || 'Teammate';
-    return item.widget_label ? `${who} mentioned you on ${item.widget_label}` : `${who} mentioned you in a comment`;
+    const who = item.created_by || pick('Teammate', 'Rekan tim');
+    return item.widget_label
+      ? pick('{who} mentioned you on {label}', '{who} menyebut kamu di {label}', { who, label: item.widget_label })
+      : pick('{who} mentioned you in a comment', '{who} menyebut kamu di komentar', { who });
   }
-  if (item.kind === 'submitted') return item.is_update ? 'Update submitted for review' : 'Submitted for review';
-  if (item.kind === 'published') return `Published live v${item.live_version}`;
-  return 'Changes requested';
+  if (item.kind === 'submitted') {
+    return item.is_update
+      ? pick('Update sent for review', 'Pembaruan dikirim untuk ditinjau')
+      : pick('Sent for review', 'Dikirim untuk ditinjau');
+  }
+  if (item.kind === 'published') return pick('Published v{v}', 'Tayang v{v}', { v: item.live_version || 1 });
+  return pick('Changes requested', 'Perlu revisi');
 }
 
 function formatWhen(iso: string): string {
   const d = new Date(iso);
   const mins = Math.round((Date.now() - d.getTime()) / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m`;
-  if (mins < 60 * 24) return `${Math.round(mins / 60)}h`;
-  return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+  if (mins < 1) return pick('just now', 'baru saja');
+  if (mins < 60) return pick('{n}m', '{n} mnt', { n: mins });
+  if (mins < 60 * 24) return pick('{n}h', '{n} jam', { n: Math.round(mins / 60) });
+  return d.toLocaleDateString(isId.value ? 'id-ID' : 'en-GB', { day: '2-digit', month: 'short' });
 }
 
 function toggle() {

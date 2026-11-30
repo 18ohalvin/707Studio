@@ -135,21 +135,125 @@ export function picksFromLabels(labels: unknown, defs: Iterable<SlotDef>): SlotP
   return normalizePicks(picks);
 }
 
+export interface CapacityPolicy {
+  enabled?: boolean;
+  whenFull?: 'stop' | 'waitlist';
+  waitlistCap?: number;
+  countUnit?: 'entries' | 'pax';
+}
+
+/**
+ * Applies the campaign's Hub Rules capacity policy onto widget-derived slot definitions.
+ * When Hub Rules capacity is enabled, its `whenFull` setting ('stop' | 'waitlist') becomes
+ * the single source of truth for whether full options accept waitlist entries.
+ */
+export function applyCapacityPolicyToDefs(
+  defs: Map<string, SlotDef>,
+  policy?: CapacityPolicy | null
+): Map<string, SlotDef> {
+  if (!policy?.enabled) return defs;
+  const allowWaitlist = policy.whenFull === 'waitlist';
+  const next = new Map<string, SlotDef>();
+  for (const [key, def] of defs) {
+    next.set(key, { ...def, waitlist: allowWaitlist });
+  }
+  return next;
+}
+
+export interface DecidePlacesOptions {
+  /** Number of places this registration consumes (1 for entries, party_size for pax). */
+  incomingWeight?: number;
+  /** Current waitlisted load for a given option/pool, used when waitlistCap > 0. */
+  waitlistTakenOf?: (def: SlotDef) => number;
+  /** Optional waitlist cap (0 or omitted = unlimited). */
+  waitlistCap?: number;
+}
+
 /**
  * Whether a registration may take the places it asks for.
  *
- * Every limited option the guest picked must have a place left. If one does
- * not, the registration goes on the waitlist when the guest asked for that
- * and every full option allows it; otherwise it is turned away. A guest who
- * asked for the waitlist after a place has opened up simply gets the place.
+ * Every limited option the guest picked must have enough room left for `incomingWeight`.
+ * If one does not, the registration goes on the waitlist when the guest asked for that,
+ * every full option allows it, and the waitlist itself is not capped out; otherwise it
+ * is turned away. A guest who asked for the waitlist after a place has opened up simply
+ * gets the place.
  */
 export function decidePlaces(
   limited: SlotDef[],
   takenOf: (def: SlotDef) => number,
-  wantsWaitlist: boolean
-): { ok: true; waitlisted: boolean; full: SlotDef[] } | { ok: false; full: SlotDef[] } {
-  const full = limited.filter(def => def.capacity !== null && takenOf(def) >= def.capacity);
+  wantsWaitlist: boolean,
+  opts: DecidePlacesOptions = {}
+): { ok: true; waitlisted: boolean; full: SlotDef[] } | { ok: false; full: SlotDef[]; waitlistFull?: boolean } {
+  const weight = Math.max(1, Math.floor(Number(opts.incomingWeight) || 1));
+  const full = limited.filter(def => def.capacity !== null && takenOf(def) + weight > def.capacity);
   if (full.length === 0) return { ok: true, waitlisted: false, full };
-  if (wantsWaitlist && full.every(def => def.waitlist)) return { ok: true, waitlisted: true, full };
+  if (wantsWaitlist && full.every(def => def.waitlist)) {
+    const cap = Math.max(0, Math.floor(Number(opts.waitlistCap) || 0));
+    if (cap > 0 && opts.waitlistTakenOf) {
+      const wlExceeded = full.some(def => (opts.waitlistTakenOf!(def) + weight) > cap);
+      if (wlExceeded) return { ok: false, full, waitlistFull: true };
+    }
+    return { ok: true, waitlisted: true, full };
+  }
   return { ok: false, full };
+}
+
+export interface CampaignCapacityEvalInput {
+  capacity: number;
+  taken: number;
+  waitlistTaken: number;
+  incomingWeight?: number;
+  whenFull: 'stop' | 'waitlist';
+  waitlistCap?: number;
+}
+
+export type CampaignCapacityEvalResult =
+  | { ok: true; waitlisted: boolean }
+  | { ok: false; code: 'slots_full' | 'waitlist_full'; message: string };
+
+/** Evaluates campaign-wide (overall / per-day) capacity and waitlist caps deterministically. */
+export function evaluateCampaignCapacity(input: CampaignCapacityEvalInput): CampaignCapacityEvalResult {
+  const weight = Math.max(1, Math.floor(Number(input.incomingWeight) || 1));
+  if (input.taken + weight <= input.capacity) {
+    return { ok: true, waitlisted: false };
+  }
+  if (input.whenFull === 'waitlist') {
+    const cap = Math.max(0, Math.floor(Number(input.waitlistCap) || 0));
+    if (cap > 0 && input.waitlistTaken + weight > cap) {
+      return {
+        ok: false,
+        code: 'waitlist_full',
+        message: 'Registration and waitlist are both full for this event.'
+      };
+    }
+    return { ok: true, waitlisted: true };
+  }
+  return {
+    ok: false,
+    code: 'slots_full',
+    message: 'This campaign has reached its maximum registration capacity.'
+  };
+}
+
+/**
+ * Checks whether a waitlisted candidate can safely be promoted without overbooking
+ * any of their chosen limited options (and optional campaign cap).
+ */
+export function canPromoteWaitlistedCandidate(
+  candidatePicks: SlotPick[],
+  defs: Map<string, SlotDef>,
+  takenOf: (def: SlotDef) => number,
+  opts: { incomingWeight?: number; campaignCap?: { capacity: number; taken: number } | null } = {}
+): boolean {
+  const weight = Math.max(1, Math.floor(Number(opts.incomingWeight) || 1));
+  if (opts.campaignCap && opts.campaignCap.capacity > 0) {
+    if (opts.campaignCap.taken + weight > opts.campaignCap.capacity) return false;
+  }
+  for (const pick of candidatePicks) {
+    const def = defs.get(slotKey(pick.widget, pick.option));
+    if (!def) continue;
+    if (def.closed) return false;
+    if (def.capacity !== null && takenOf(def) + weight > def.capacity) return false;
+  }
+  return true;
 }

@@ -136,6 +136,9 @@ export function detectPageRole(page: ActivationPage, isEntry: boolean): PageRole
 
 function findPrimaryCtaWidgets(page: ActivationPage): WidgetItem[] {
   const widgets = page.widget_tree || [];
+  const verificationCtas = widgets.filter(w => w.type === 'AccessVerification' && !w.isHidden);
+  if (verificationCtas.length > 0) return verificationCtas;
+
   const actionButtons = widgets.filter(w => w.type === 'ActionButton' && !w.isHidden);
   if (actionButtons.length > 0) return actionButtons;
 
@@ -229,14 +232,17 @@ export function extractPagePorts(
   const ctaWidgets = findPrimaryCtaWidgets(page);
   for (const w of ctaWidgets) {
     const isHero = w.type === 'HeroDrop';
-    const isDual = w.props?.layoutMode === 'dual';
+    const isVerification = w.type === 'AccessVerification';
+    const isDual = !isVerification && w.props?.layoutMode === 'dual';
 
     // Primary button (Top branch when dual)
     const primaryLabel = cleanLabel(
-      isHero
-        ? (w.props?.buttonText ?? w.props?.ctaLabel ?? w.props?.label)
-        : (w.props?.label ?? w.props?.buttonText ?? w.props?.ctaLabel),
-      isDual ? 'YES' : 'CONTINUE'
+      isVerification
+        ? (w.props?.buttonLabel ?? w.props?.label ?? w.props?.buttonText ?? w.props?.ctaLabel)
+        : isHero
+          ? (w.props?.buttonText ?? w.props?.ctaLabel ?? w.props?.label)
+          : (w.props?.label ?? w.props?.buttonText ?? w.props?.ctaLabel),
+      isVerification ? 'VERIFY & CONTINUE' : (isDual ? 'YES' : 'CONTINUE')
     );
     const primaryAction = normalizeCtaAction(w.props?.actionType ?? w.props?.ctaActionType) || 'submit';
     const primaryTargetRaw = String(w.props?.targetPageId || w.props?.ctaTargetPageId || '').trim();

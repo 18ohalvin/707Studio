@@ -83,7 +83,7 @@
           <!-- Weekday Labels -->
           <div class="grid grid-cols-7 gap-[2px] mb-[4px]">
             <span
-              v-for="day in WEEKDAYS"
+              v-for="day in weekdayLabels"
               :key="day"
               class="h-[22px] flex items-center justify-center text-[10.5px] font-medium"
               :class="isDark ? 'text-[#71717a]' : 'text-[#8c8c8c]'"
@@ -126,13 +126,13 @@
               class="border-0 bg-transparent px-[6px] py-[2px] rounded-[6px] text-[11.5px] font-medium cursor-pointer transition-colors"
               :class="isDark ? 'text-[#60a5fa] hover:bg-[#60a5fa]/10' : 'text-[#0D72CB] hover:bg-[#0D72CB]/[0.08]'"
             >
-              Today
+              {{ pick('Today', 'Hari ini') }}
             </button>
             <span
               class="text-[11px] tabular-nums"
               :class="isDark ? 'text-[#9ca3af]' : 'text-[#737373]'"
             >
-              {{ modelValue || 'Pick a date' }}
+              {{ modelValue || pick('Pick a date', 'Pilih tanggal') }}
             </span>
           </div>
         </div>
@@ -144,8 +144,12 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { Calendar, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-vue-next';
+import { useI18n } from '../../i18n/index.ts';
 
-const WEEKDAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+const { pick, isId } = useI18n();
+const weekdayLabels = computed(() =>
+  isId.value ? ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'] : ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']
+);
 
 const props = withDefaults(defineProps<{
   modelValue: string;
@@ -221,7 +225,7 @@ watch(isOpen, (open) => {
 
 const monthLabel = computed(() => {
   const d = new Date(viewYear.value, viewMonth.value, 1);
-  return d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  return d.toLocaleDateString(isId.value ? 'id-ID' : 'en-US', { month: 'long', year: 'numeric' });
 });
 
 const calendarCells = computed(() => {

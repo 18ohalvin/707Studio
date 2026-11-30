@@ -15,7 +15,7 @@
         :class="isDark ? 'hub-modal-dark text-[#f3f4f6]' : 'hub-modal-light text-[#111111]'"
         role="dialog"
         aria-modal="true"
-        aria-label="My Activations"
+        :aria-label="pick('All Campaigns', 'Semua Campaign')"
         data-name="All Projects Hub Modal"
       >
         <!-- 1. Clean Dividerless Apple Header -->
@@ -26,7 +26,7 @@
                 class="text-[19px] font-medium leading-[24px] tracking-[-0.015em]"
                 :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'"
               >
-                My Activations
+                {{ pick('All Campaigns', 'Semua Campaign') }}
               </h2>
               <span
                 class="inline-flex items-center px-[8px] py-[2px] rounded-full text-[11px] font-normal tabular-nums"
@@ -39,7 +39,9 @@
               class="text-[12.5px] font-normal leading-[17px]"
               :class="isDark ? 'text-[#9ca3af]' : 'text-[#6e6e73]'"
             >
-              {{ authStore.isSuperAdmin ? 'Master ecosystem drops & brand campaigns' : `Managed campaigns for ${activeBrandName}` }}
+              {{ authStore.isSuperAdmin
+                ? pick('All brand campaigns across 707 Studio', 'Semua campaign brand di 707 Studio')
+                : pick('Campaigns for {brand}', 'Campaign untuk {brand}', { brand: activeBrandName }) }}
             </p>
           </div>
 
@@ -49,8 +51,8 @@
             @click="emit('close')"
             class="hub-close-btn apple-press"
             :class="isDark ? 'is-dark' : 'is-light'"
-            title="Close (Esc)"
-            aria-label="Close"
+            :title="pick('Close (Esc)', 'Tutup (Esc)')"
+            :aria-label="pick('Close', 'Tutup')"
           >
             <X class="w-[14px] h-[14px] stroke-[2]" />
           </button>
@@ -72,7 +74,7 @@
                 ref="searchInputRef"
                 v-model="searchQuery"
                 type="text"
-                placeholder="Search projects by name or slug…"
+                :placeholder="pick('Search campaigns by name or link…', 'Cari campaign dari nama atau link…')"
                 class="hub-search-input w-full h-[36px] pl-[34px] pr-[30px] rounded-full text-[12.5px] font-normal outline-none transition-all"
                 :class="isDark ? 'is-dark' : 'is-light'"
               />
@@ -82,7 +84,7 @@
                 @click="searchQuery = ''"
                 class="absolute right-[8px] top-1/2 -translate-y-1/2 size-[20px] rounded-full border-0 bg-transparent inline-flex items-center justify-center cursor-pointer transition-colors"
                 :class="isDark ? 'text-[#71717a] hover:text-white' : 'text-[#8c8c8c] hover:text-black'"
-                aria-label="Clear search"
+                :aria-label="pick('Clear search', 'Hapus pencarian')"
               >
                 <X class="w-3 h-3" />
               </button>
@@ -96,14 +98,14 @@
               :class="isDark ? 'is-dark' : 'is-light'"
             >
               <Plus class="w-[13px] h-[13px] stroke-[2.2]" />
-              <span>New Project</span>
+              <span>{{ pick('New Campaign', 'Buat Campaign') }}</span>
             </button>
           </div>
 
           <!-- Row 2: Status Pills (Left) + Sort Dropdown & Cards/List Toggle (Right) -->
           <div class="flex items-center justify-between gap-[10px] flex-wrap">
             <!-- Status Filter Pills -->
-            <div class="flex items-center gap-[6px] flex-wrap" role="tablist" aria-label="Filter projects by status">
+            <div class="flex items-center gap-[6px] flex-wrap" role="tablist" :aria-label="pick('Filter campaigns by status', 'Filter status campaign')">
               <button
                 v-for="tab in statusTabs"
                 :key="tab.value"
@@ -138,7 +140,7 @@
                   :class="isDark ? 'is-dark' : 'is-light'"
                   :aria-expanded="showSortMenu"
                   aria-haspopup="menu"
-                  title="Sort projects"
+                  :title="pick('Sort campaigns', 'Urutkan campaign')"
                 >
                   <ArrowUpDown class="w-[12.5px] h-[12.5px] shrink-0" />
                   <span>{{ currentSortLabel }}</span>
@@ -156,7 +158,7 @@
                     role="menu"
                   >
                     <button
-                      v-for="opt in SORT_OPTIONS"
+                      v-for="opt in sortOptions"
                       :key="opt.value"
                       type="button"
                       role="menuitem"
@@ -179,14 +181,14 @@
                 class="hub-mode-segmented"
                 :class="isDark ? 'is-dark' : 'is-light'"
                 role="group"
-                aria-label="View layout"
+                :aria-label="pick('View layout', 'Tampilan daftar')"
               >
                 <button
                   type="button"
                   @click="viewMode = 'grid'"
                   class="mode-seg-btn"
                   :class="[isDark ? 'is-dark' : 'is-light', viewMode === 'grid' ? 'is-active' : '']"
-                  title="Card Grid View"
+                  :title="pick('Card view', 'Tampilan kartu')"
                   :aria-pressed="viewMode === 'grid'"
                 >
                   <LayoutGrid class="w-[13.5px] h-[13.5px]" />
@@ -196,7 +198,7 @@
                   @click="viewMode = 'list'"
                   class="mode-seg-btn"
                   :class="[isDark ? 'is-dark' : 'is-light', viewMode === 'list' ? 'is-active' : '']"
-                  title="Compact List View (with hover preview)"
+                  :title="pick('List view with hover preview', 'Tampilan daftar dengan pratinjau')"
                   :aria-pressed="viewMode === 'list'"
                 >
                   <List class="w-[13.5px] h-[13.5px]" />
@@ -233,7 +235,7 @@
                   :src="sizedUrl(getProjectCover(project), 640)"
                   loading="lazy"
                   decoding="async"
-                  alt="Campaign cover"
+                  :alt="pick('Campaign cover', 'Sampul campaign')"
                   class="size-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
                 />
                 <div
@@ -242,7 +244,7 @@
                   :class="isDark ? 'text-[#52525b]' : 'text-[#a1a1aa]'"
                 >
                   <Layers class="w-6 h-6 stroke-[1.4]" />
-                  <span class="text-[10.5px] font-mono">{{ project.pages?.length || 1 }} Page Canvas</span>
+                  <span class="text-[10.5px] font-mono">{{ formatPageCount(project.pages?.length || 1) }}</span>
                 </div>
 
                 <!-- Top-Left Brand Pill -->
@@ -299,7 +301,7 @@
                     @click="copy(project.id, liveLinkFor(project))"
                     class="hub-icon-btn"
                     :class="isDark ? 'is-dark' : 'is-light'"
-                    :title="copiedKey === project.id ? 'Copied' : `Copy live link: ${liveLinkFor(project)}`"
+                    :title="copiedKey === project.id ? pick('Copied', 'Tersalin') : pick('Copy live link: {url}', 'Salin link aktif: {url}', { url: liveLinkFor(project) })"
                   >
                     <Check v-if="copiedKey === project.id" class="w-[13px] h-[13px] text-moss-500" />
                     <LinkIcon v-else class="w-[13px] h-[13px]" />
@@ -309,7 +311,7 @@
                     @click="handleDuplicate(project)"
                     class="hub-icon-btn"
                     :class="isDark ? 'is-dark' : 'is-light'"
-                    title="Duplicate project"
+                    :title="pick('Duplicate campaign', 'Duplikat campaign')"
                   >
                     <Copy class="w-[13px] h-[13px]" />
                   </button>
@@ -318,7 +320,7 @@
                     @click="handleDelete(project)"
                     class="hub-icon-btn is-danger"
                     :class="isDark ? 'is-dark' : 'is-light'"
-                    title="Delete project"
+                    :title="pick('Delete campaign', 'Hapus campaign')"
                   >
                     <Trash2 class="w-[13px] h-[13px]" />
                   </button>
@@ -328,7 +330,7 @@
                     class="hub-open-pill ml-[3px]"
                     :class="isDark ? 'is-dark' : 'is-light'"
                   >
-                    Open
+                    {{ pick('Open', 'Buka') }}
                   </button>
                 </div>
               </div>
@@ -365,7 +367,7 @@
                       :src="sizedUrl(getProjectCover(project), 320)"
                       loading="lazy"
                       decoding="async"
-                      alt="Thumbnail"
+                      :alt="pick('Preview', 'Pratinjau')"
                       class="size-full object-cover"
                     />
                     <Layers v-else class="w-[15px] h-[15px] stroke-[1.5]" :class="isDark ? 'text-[#52525b]' : 'text-[#a1a1aa]'" />
@@ -427,7 +429,7 @@
                     @click="copy(project.id, liveLinkFor(project))"
                     class="hub-icon-btn"
                     :class="isDark ? 'is-dark' : 'is-light'"
-                    :title="copiedKey === project.id ? 'Copied' : `Copy live link: ${liveLinkFor(project)}`"
+                    :title="copiedKey === project.id ? pick('Copied', 'Tersalin') : pick('Copy live link: {url}', 'Salin link aktif: {url}', { url: liveLinkFor(project) })"
                   >
                     <Check v-if="copiedKey === project.id" class="w-[13px] h-[13px] text-moss-500" />
                     <LinkIcon v-else class="w-[13px] h-[13px]" />
@@ -437,7 +439,7 @@
                     @click="handleDuplicate(project)"
                     class="hub-icon-btn"
                     :class="isDark ? 'is-dark' : 'is-light'"
-                    title="Duplicate project"
+                    :title="pick('Duplicate campaign', 'Duplikat campaign')"
                   >
                     <Copy class="w-[13px] h-[13px]" />
                   </button>
@@ -446,7 +448,7 @@
                     @click="handleDelete(project)"
                     class="hub-icon-btn is-danger"
                     :class="isDark ? 'is-dark' : 'is-light'"
-                    title="Delete project"
+                    :title="pick('Delete campaign', 'Hapus campaign')"
                   >
                     <Trash2 class="w-[13px] h-[13px]" />
                   </button>
@@ -456,7 +458,7 @@
                     class="hub-open-pill ml-[3px]"
                     :class="isDark ? 'is-dark' : 'is-light'"
                   >
-                    Open
+                    {{ pick('Open', 'Buka') }}
                   </button>
                 </div>
               </div>
@@ -478,13 +480,15 @@
               class="text-[14.5px] font-medium mb-1"
               :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'"
             >
-              No projects found
+              {{ pick('No campaigns found', 'Belum ada campaign') }}
             </h3>
             <p
               class="text-[12px] max-w-[300px] mb-5 leading-[18px]"
               :class="isDark ? 'text-[#9ca3af]' : 'text-[#6e6e73]'"
             >
-              {{ searchQuery ? `No matches for "${searchQuery}". Try another keyword or filter.` : 'No campaigns created yet for this brand workspace.' }}
+              {{ searchQuery
+                ? pick('No results for "{q}". Try another keyword or filter.', 'Nggak ketemu hasil untuk "{q}". Coba kata kunci atau filter lain.', { q: searchQuery })
+                : pick('No campaigns here yet. Ready to build your first one?', 'Belum ada campaign di workspace ini. Yuk bikin yang pertama!') }}
             </p>
             <button
               type="button"
@@ -493,7 +497,7 @@
               :class="isDark ? 'is-dark' : 'is-light'"
             >
               <Plus class="w-[13.5px] h-[13.5px] stroke-[2]" />
-              <span>Create First Project</span>
+              <span>{{ pick('Create New Campaign', 'Buat Campaign Baru') }}</span>
             </button>
           </div>
         </div>
@@ -528,7 +532,7 @@
                 :class="isDark ? 'text-[#52525b]' : 'text-[#a1a1aa]'"
               >
                 <Layers class="w-6 h-6 stroke-[1.4]" />
-                <span class="text-[10px] font-mono">{{ hoveredProject.pages?.length || 1 }} Page Canvas</span>
+                <span class="text-[10px] font-mono">{{ formatPageCount(hoveredProject.pages?.length || 1) }}</span>
               </div>
 
               <span
@@ -551,7 +555,7 @@
                 class="text-[10px] font-mono uppercase shrink-0"
                 :class="isDark ? 'text-[#a3a3a3]' : 'text-[#737373]'"
               >
-                {{ hoveredProject.pages?.length || 1 }}p
+                {{ pick('{n}p', '{n} hal', { n: hoveredProject.pages?.length || 1 }) }}
               </span>
             </div>
           </template>
@@ -586,17 +590,11 @@ import { useEditorStore } from '../../stores/editorStore.ts';
 import { useAuthStore } from '../../stores/authStore.ts';
 import { useBrandStore } from '../../stores/brandStore.ts';
 import { useThemeStore } from '../../stores/themeStore.ts';
+import { useI18n } from '../../i18n/index.ts';
 import type { ProjectItem } from '../../types/editor.ts';
 
 type StatusFilter = 'all' | 'approved' | 'pending_review' | 'draft';
 type SortKey = 'recent' | 'name' | 'live' | 'oldest';
-
-const SORT_OPTIONS: Array<{ value: SortKey; label: string; short: string }> = [
-  { value: 'recent', label: 'Recently updated', short: 'Recent' },
-  { value: 'name', label: 'Alphabetical (A–Z)', short: 'A–Z' },
-  { value: 'live', label: 'Live first', short: 'Live' },
-  { value: 'oldest', label: 'Oldest first', short: 'Oldest' }
-];
 
 const props = withDefaults(defineProps<{
   isOpen: boolean;
@@ -617,6 +615,20 @@ const authStore = useAuthStore();
 const brandStore = useBrandStore();
 const themeStore = useThemeStore();
 const { copiedKey, copy } = useCopiedFlag();
+const { pick } = useI18n();
+
+const sortOptions = computed<Array<{ value: SortKey; label: string; short: string }>>(() => [
+  { value: 'recent', label: pick('Recently updated', 'Terakhir diubah'), short: pick('Recent', 'Terbaru') },
+  { value: 'name', label: pick('Name (A–Z)', 'Nama (A–Z)'), short: 'A–Z' },
+  { value: 'live', label: pick('Live first', 'Yang aktif dulu'), short: pick('Live', 'Aktif') },
+  { value: 'oldest', label: pick('Oldest first', 'Paling lama dulu'), short: pick('Oldest', 'Terlama') }
+]);
+
+function formatPageCount(count: number): string {
+  return count === 1
+    ? pick('1 Page', '1 Halaman')
+    : pick('{n} Pages', '{n} Halaman', { n: count });
+}
 
 const isDark = computed(() => {
   if (typeof props.dark === 'boolean') return props.dark;
@@ -718,14 +730,14 @@ const reviewCount = computed(() => baseProjects.value.filter(p => p.status === '
 const draftCount = computed(() => baseProjects.value.filter(p => p.status === 'draft' || !p.status).length);
 
 const statusTabs = computed<Array<{ value: StatusFilter; label: string; count: number; dotClass?: string }>>(() => [
-  { value: 'all', label: 'All', count: allCount.value },
-  { value: 'approved', label: 'Live', count: liveCount.value, dotClass: 'bg-moss-500' },
-  { value: 'pending_review', label: 'Review', count: reviewCount.value, dotClass: 'bg-bronze-500' },
-  { value: 'draft', label: 'Drafts', count: draftCount.value }
+  { value: 'all', label: pick('All', 'Semua'), count: allCount.value },
+  { value: 'approved', label: pick('Live', 'Aktif'), count: liveCount.value, dotClass: 'bg-moss-500' },
+  { value: 'pending_review', label: pick('In Review', 'Ditinjau'), count: reviewCount.value, dotClass: 'bg-bronze-500' },
+  { value: 'draft', label: pick('Drafts', 'Draft'), count: draftCount.value }
 ]);
 
 const currentSortLabel = computed(() => {
-  return SORT_OPTIONS.find(o => o.value === sortBy.value)?.short || 'Recent';
+  return sortOptions.value.find(o => o.value === sortBy.value)?.short || pick('Recent', 'Terbaru');
 });
 
 function selectSort(val: SortKey) {
@@ -827,11 +839,11 @@ function formatStatusLabel(status?: string): string {
   switch (status) {
     case 'approved':
     case 'published':
-      return 'Live';
+      return pick('Live', 'Aktif');
     case 'pending_review':
-      return 'In Review';
+      return pick('In Review', 'Ditinjau');
     default:
-      return 'Draft';
+      return pick('Draft', 'Draft');
   }
 }
 
@@ -853,15 +865,33 @@ async function handleDuplicate(project: ProjectItem) {
   hideHoverPreview();
   const duplicated = await editorStore.duplicateProject(project.id);
   if (duplicated) {
-    editorStore.showToast(`Duplicated "${project.title}" with all campaign pages.`);
+    editorStore.showToast(
+      pick(
+        'Duplicated "{title}" with all pages.',
+        '"{title}" berhasil diduplikat beserta semua halamannya.',
+        { title: project.title }
+      )
+    );
   }
 }
 
 async function handleDelete(project: ProjectItem) {
   hideHoverPreview();
-  if (await glassConfirm({ title: 'Delete project?', message: `"${project.title}" is permanently deleted for everyone.`, confirmLabel: 'Delete', danger: true })) {
+  if (
+    await glassConfirm({
+      title: pick('Delete campaign?', 'Hapus campaign ini?'),
+      message: pick(
+        '"{title}" will be permanently deleted for everyone on the team.',
+        '"{title}" bakal dihapus permanen untuk semua anggota tim.',
+        { title: project.title }
+      ),
+      confirmLabel: pick('Delete', 'Hapus'),
+      cancelLabel: pick('Cancel', 'Batal'),
+      danger: true
+    })
+  ) {
     await editorStore.deleteProject(project.id);
-    editorStore.showToast(`Deleted "${project.title}".`);
+    editorStore.showToast(pick('Deleted "{title}".', '"{title}" sudah dihapus.', { title: project.title }));
   }
 }
 

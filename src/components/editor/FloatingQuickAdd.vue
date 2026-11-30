@@ -8,7 +8,7 @@
     <!-- 1. Plus / Add Block Button (Editors & Owners Only) -->
     <div v-if="!editorStore.isReadOnlyViewer" class="flex items-center justify-center relative rounded-full shrink-0 size-[40px] apple-dock-item">
       <span v-if="!isLevel2Active" class="dock-tooltip" :class="isDark ? 'is-dark' : ''">
-        Add widgets &amp; blocks
+        {{ pick('Add Block', 'Tambah Blok') }}
       </span>
 
       <button 
@@ -16,11 +16,11 @@
         @click="editorStore.toggleWidgetSidebar()"
         :class="dockBtnClass(editorStore.isWidgetSidebarOpen)"
         class="flex items-center justify-center overflow-clip p-[8px] relative rounded-full shrink-0 size-[40px] apple-press cursor-pointer transition-all duration-200"
-        aria-label="Add widgets & blocks"
+        :aria-label="pick('Add Block', 'Tambah Blok')"
       >
         <div class="relative shrink-0 size-[18px] transition-transform duration-200">
           <img 
-            alt="Add" 
+            :alt="pick('Add', 'Tambah')" 
             class="absolute block inset-0 max-w-none size-full transition-all duration-200" 
             :class="[
               dockIconFilter(editorStore.isWidgetSidebarOpen),
@@ -35,7 +35,7 @@
     <!-- 2. Media Gallery Tool Button (Editors & Owners Only) -->
     <div v-if="!editorStore.isReadOnlyViewer" class="flex items-center justify-center relative rounded-full shrink-0 size-[40px] apple-dock-item">
       <span v-if="!isLevel2Active" class="dock-tooltip" :class="isDark ? 'is-dark' : ''">
-        Media Gallery
+        {{ pick('Gallery', 'Galeri') }}
       </span>
 
       <button 
@@ -43,7 +43,7 @@
         @click="toggleMediaGallery"
         :class="dockBtnClass(editorStore.isMediaGalleryOpen)"
         class="flex items-center justify-center overflow-clip p-[8px] relative rounded-full shrink-0 size-[40px] apple-press cursor-pointer transition-all duration-200"
-        aria-label="Media Gallery"
+        :aria-label="pick('Gallery', 'Galeri')"
       >
         <div class="relative shrink-0 size-[18px] flex items-center justify-center">
           <ImageIcon class="w-[17px] h-[17px] stroke-[1.65]" />
@@ -54,7 +54,7 @@
     <!-- 3. Layers Tool Button (Editors & Owners Only) -->
     <div v-if="!editorStore.isReadOnlyViewer" class="flex items-center justify-center relative rounded-full shrink-0 size-[40px] apple-dock-item">
       <span v-if="!isLevel2Active" class="dock-tooltip" :class="isDark ? 'is-dark' : ''">
-        Pages &amp; layers
+        {{ pick('Pages & Layers', 'Halaman & Lapisan') }}
       </span>
 
       <button 
@@ -62,11 +62,11 @@
         @click="$emit('toggle-layers')"
         :class="dockBtnClass(editorStore.isLayersOpen)"
         class="flex items-center justify-center overflow-clip p-[8px] relative rounded-full shrink-0 size-[40px] apple-press cursor-pointer transition-all duration-200"
-        aria-label="View Pages and Layers"
+        :aria-label="pick('View Pages & Layers', 'Lihat Halaman & Lapisan')"
       >
         <div class="relative shrink-0 size-[18px] transition-transform duration-200">
           <img 
-            alt="Layers" 
+            :alt="pick('Layers', 'Lapisan')" 
             class="absolute block inset-0 max-w-none size-full transition-all duration-200" 
             :class="dockIconFilter(editorStore.isLayersOpen)"
             :src="FIGMA_ASSETS.layersIcon" 
@@ -81,7 +81,7 @@
       class="flex items-center justify-center relative rounded-full shrink-0 size-[40px] apple-dock-item"
     >
       <span v-if="!isLevel2Active" class="dock-tooltip" :class="isDark ? 'is-dark' : ''">
-        {{ editorStore.isCommentMode ? 'Exit Comment Mode (Esc)' : 'Comment on canvas (C)' }}
+        {{ editorStore.isCommentMode ? pick('Exit comments (Esc)', 'Tutup komentar (Esc)') : pick('Comment (C)', 'Komentar (C)') }}
       </span>
 
       <button
@@ -89,7 +89,7 @@
         @click="editorStore.toggleCommentMode()"
         :class="dockBtnClass(editorStore.isCommentMode || editorStore.isCommentsPanelOpen)"
         class="flex items-center justify-center relative rounded-full shrink-0 size-[40px] apple-press cursor-pointer transition-all duration-200"
-        aria-label="Toggle comment mode"
+        :aria-label="pick('Toggle comment mode', 'Aktifkan mode komentar')"
       >
         <MessageCircle class="w-[17px] h-[17px] stroke-[1.7]" />
         <span
@@ -111,7 +111,7 @@
         @click="editorStore.toggleFitOr100()"
         :class="dockBtnClass(false)"
         class="flex items-center justify-center overflow-clip p-[8px] relative rounded-full shrink-0 size-[40px] apple-press cursor-pointer transition-all duration-200"
-        :title="Math.abs(editorStore.zoomLevel - 100) < 5 ? 'Fit to Screen' : 'Zoom 100%'"
+        :title="Math.abs(editorStore.zoomLevel - 100) < 5 ? pick('Fit to screen', 'Paskan ke layar') : pick('Zoom 100%', 'Perbesar 100%')"
       >
         <Maximize2 v-if="Math.abs(editorStore.zoomLevel - 100) < 5" class="w-4 h-4" />
         <Minimize2 v-else class="w-4 h-4" />
@@ -124,6 +124,7 @@
 import { computed } from 'vue';
 import { useEditorStore } from '../../stores/editorStore.ts';
 import { useThemeStore } from '../../stores/themeStore.ts';
+import { useI18n } from '../../i18n/index.ts';
 import { FIGMA_ASSETS } from '../../constants/figmaAssets.ts';
 import { Image as ImageIcon, Maximize2, Minimize2, MessageCircle } from 'lucide-vue-next';
 
@@ -134,6 +135,7 @@ defineEmits<{
 
 const editorStore = useEditorStore();
 const themeStore = useThemeStore();
+const { pick } = useI18n();
 const isDark = computed(() => themeStore.isDark);
 
 const isLevel2Active = computed(() => editorStore.isAddMenuOpen);
