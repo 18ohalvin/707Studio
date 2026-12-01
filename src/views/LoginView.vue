@@ -1177,15 +1177,22 @@ onMounted(() => {
     if (qStep === 'onboarding_success') resetAndFocusOtp();
   }
 
-  // Opening Animation: fresh browser session only (skipped on ?from=signout or reduced motion; replayable via ?intro=1)
+  // Opening Animation: only if the user has never seen the 2.0 intro yet (skipped on ?from=signout or reduced motion; replayable via ?intro=1)
   const prefersReduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const fromSignOut = route.query.from === 'signout';
   const forceIntro = route.query.intro === '1';
-  let introPlayed = false;
-  try { introPlayed = sessionStorage.getItem('707_studio_intro_played') === '1'; } catch { /* ignore */ }
+  let introAlreadySeen = false;
+  try {
+    introAlreadySeen =
+      sessionStorage.getItem('707_studio_intro_played') === '1' ||
+      localStorage.getItem('707_studio_2_0_launch_seen') === '1';
+  } catch { /* ignore */ }
 
-  if (!prefersReduced && !fromSignOut && (forceIntro || !introPlayed)) {
-    try { sessionStorage.setItem('707_studio_intro_played', '1'); } catch { /* ignore */ }
+  if (!prefersReduced && !fromSignOut && (forceIntro || !introAlreadySeen)) {
+    try {
+      sessionStorage.setItem('707_studio_intro_played', '1');
+      localStorage.setItem('707_studio_2_0_launch_seen', '1');
+    } catch { /* ignore */ }
     runIntroSequence();
   } else {
     pulseAmbience(680);

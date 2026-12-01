@@ -236,6 +236,7 @@ import ContactTeamModal from '../components/modals/ContactTeamModal.vue';
 import FirstTimeSetupModal, { STUDIO_SETUP_SEEN_KEY } from '../components/modals/FirstTimeSetupModal.vue';
 
 const STUDIO_2_0_LAUNCH_SEEN_KEY = '707_studio_2_0_launch_seen';
+const STUDIO_INTRO_SESSION_KEY = '707_studio_intro_played';
 
 const router = useRouter();
 const route = useRoute();
@@ -601,6 +602,7 @@ function handleFirstTimeSetupComplete() {
 function handleLaunchIntroDone() {
   showLaunchIntro.value = false;
   try {
+    sessionStorage.setItem(STUDIO_INTRO_SESSION_KEY, '1');
     localStorage.setItem(STUDIO_2_0_LAUNCH_SEEN_KEY, '1');
     localStorage.setItem(STUDIO_SETUP_SEEN_KEY, '1');
   } catch {
@@ -620,9 +622,12 @@ onMounted(() => {
     return;
   }
 
+  const prefersReduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   let hasSeenLaunch20 = false;
+  let introPlayedSession = false;
   try {
     hasSeenLaunch20 = localStorage.getItem(STUDIO_2_0_LAUNCH_SEEN_KEY) === '1';
+    introPlayedSession = sessionStorage.getItem(STUDIO_INTRO_SESSION_KEY) === '1';
   } catch {
     hasSeenLaunch20 = true;
   }
@@ -633,10 +638,25 @@ onMounted(() => {
     route.query.projects === '1' ||
     route.query.personalize !== undefined;
 
-  if (forceReplayIntro || (!hasSeenLaunch20 && !hasExplicitActionQuery)) {
+  if (forceReplayIntro || (!prefersReduced && !hasSeenLaunch20 && !introPlayedSession && !hasExplicitActionQuery)) {
+    try {
+      sessionStorage.setItem(STUDIO_INTRO_SESSION_KEY, '1');
+      localStorage.setItem(STUDIO_2_0_LAUNCH_SEEN_KEY, '1');
+    } catch {
+      // ignore storage failures
+    }
     showLaunchIntro.value = true;
   } else {
-    if (route.query.whatsnew === '1') {
+    if (prefersReduced && !hasSeenLaunch20 && !hasExplicitActionQuery) {
+      try {
+        sessionStorage.setItem(STUDIO_INTRO_SESSION_KEY, '1');
+        localStorage.setItem(STUDIO_2_0_LAUNCH_SEEN_KEY, '1');
+        localStorage.setItem(STUDIO_SETUP_SEEN_KEY, '1');
+      } catch {
+        // ignore storage failures
+      }
+      showWhatsNewModal.value = true;
+    } else if (route.query.whatsnew === '1') {
       showWhatsNewModal.value = true;
       router.replace({ query: { ...route.query, whatsnew: undefined } });
     }
@@ -644,7 +664,6 @@ onMounted(() => {
   }
 
   // Start living ambient mist engine unless reduced motion is preferred
-  const prefersReduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   if (!prefersReduced) {
     ambRafId = requestAnimationFrame(tickAmbient);
   }
