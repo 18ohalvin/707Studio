@@ -43,6 +43,7 @@ function clientUser(r: any) {
  * signed-in brand editor could create a superadmin account.
  */
 const SELF_EDITABLE = new Set(['name', 'email', 'phone', 'password', 'avatarUrl']);
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 usersRouter.use((req: Request, res: Response, next) => {
   if (req.method === 'GET') return next();
@@ -54,6 +55,11 @@ usersRouter.use((req: Request, res: Response, next) => {
     const isSelf = decodeURIComponent(target) === claims.sub || decodeURIComponent(target).toLowerCase() === claims.email.toLowerCase();
     if (isSelf) {
       req.body = Object.fromEntries(Object.entries(req.body || {}).filter(([k]) => SELF_EDITABLE.has(k)));
+      // The email doubles as an address for this route, so it has to be one: an editor who set theirs to the
+      // superadmin's account id could otherwise reset the superadmin's password.
+      if (req.body.email !== undefined && !(typeof req.body.email === 'string' && EMAIL.test(req.body.email.trim()))) {
+        return res.status(400).json({ success: false, error: 'Please enter a valid email address.' });
+      }
       return next();
     }
   }
@@ -175,7 +181,10 @@ usersRouter.post('/', async (req: Request, res: Response) => {
 
 // PUT /api/users/:id - Update user / reset password
 usersRouter.put('/:id', async (req: Request, res: Response) => {
-  const { id } = req.params;
+  // Anyone but the superadmin writes to the signed-in account only, whatever else the address in the URL matches.
+  const claims = getClaims(res);
+  const boss = isSuperAdminClaims(claims);
+  const id = boss ? String(req.params.id) : claims.sub;
   const updates = req.body;
   forgetAccountCache(String(id));
 
@@ -221,7 +230,7 @@ usersRouter.put('/:id', async (req: Request, res: Response) => {
         const values = fields.map(f => dbUpdates[f]);
         values.push(id);
         const result = await pool.query(
-          `UPDATE users SET ${setClause} WHERE id = $${values.length} OR email = $${values.length} RETURNING *`,
+          `UPDATE users SET ${setClause} WHERE id = $${values.length}${boss ? ` OR email = $${values.length}` : ''} RETURNING *`,
           values
         );
         if (result.rows.length > 0) {
