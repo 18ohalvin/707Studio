@@ -1467,6 +1467,41 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
       error: 'This WhatsApp number is already registered for this event.'
     });
 
+  // 1-pass-per-invited-guest guarantee: if this invited guest already claimed a pass,
+  // return their exact original QR pass instead of creating a duplicate registration.
+  if (matchedAllowlistEntry?.submission_id && req.body?.requeue !== true) {
+    if (store === 'db') {
+      const claimedRes = await pool.query(
+        `SELECT * FROM submissions WHERE id = $1 AND page_id = $2 AND status <> 'declined' LIMIT 1`,
+        [matchedAllowlistEntry.submission_id, pageId]
+      );
+      if (claimedRes.rows[0] && claimedRes.rows[0].queue_status !== 'expired') {
+        return res.status(200).json({
+          success: true,
+          data: publicEntry(claimedRes.rows[0]),
+          duplicate: true,
+          message: 'Pass retrieved for verified invited guest'
+        });
+      }
+    } else {
+      refreshMemory();
+      const claimedRow = inMemorySubmissions.find(
+        r => String(r.id) === String(matchedAllowlistEntry!.submission_id) &&
+          String(r.page_id) === pageId &&
+          r.status !== 'declined' &&
+          r.queue_status !== 'expired'
+      );
+      if (claimedRow) {
+        return res.status(200).json({
+          success: true,
+          data: publicEntry(claimedRow),
+          duplicate: true,
+          message: 'Pass retrieved for verified invited guest'
+        });
+      }
+    }
+  }
+
   if (store === 'db') {
     const isRequeue = req.body?.requeue === true;
     const existing = dupEnabled && (dupMatchBy === 'email' || dupMatchBy === 'both')
