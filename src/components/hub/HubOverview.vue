@@ -8,7 +8,7 @@
       <div class="size-11 rounded-full bg-black/5 flex items-center justify-center"><Users class="w-5 h-5 text-neutral-500" /></div>
       <p class="text-[15px] font-medium">{{ pick('No guests yet', 'Belum ada tamu') }}</p>
       <p class="text-[12.5px] text-neutral-500 max-w-[420px]">
-        {{ pick('Guests will show up here as soon as someone submits your live form. Publish a campaign and share the link to get started.', 'Data tamu akan langsung muncul di sini begitu ada yang isi form. Publish campaign dan bagikan link-nya untuk mulai menerima tamu.') }}
+        {{ pick('Guests appear here once people sign up. Publish and share your link to start.', 'Daftar tamu muncul di sini setelah ada yang mendaftar. Tayangkan dan bagikan link acara untuk mulai.') }}
       </p>
     </div>
 
@@ -119,7 +119,7 @@ function localizedStatusLabel(status?: string): string {
   switch (normalizeStatus(status)) {
     case 'pending': return pick('Pending', 'Menunggu');
     case 'confirmed': return pick('Confirmed', 'Terkonfirmasi');
-    case 'waitlisted': return pick('Waitlisted', 'Waitlist');
+    case 'waitlisted': return pick('Waitlisted', 'Daftar Tunggu');
     case 'winner': return pick('Winner', 'Pemenang');
     case 'declined': return pick('Declined', 'Ditolak');
     default: return pick('Registered', 'Terdaftar');
@@ -166,13 +166,13 @@ const tiles = computed(() => {
       key: 'confirmed',
       label: pick('Confirmed', 'Terkonfirmasi'),
       value: countByStatus('confirmed'),
-      hint: pick('{count} waitlisted', '{count} masuk waitlist', { count: countByStatus('waitlisted') })
+      hint: pick('{count} waitlisted', '{count} di daftar tunggu', { count: countByStatus('waitlisted') })
     },
     {
       key: 'winners',
       label: pick('Winners', 'Pemenang'),
       value: countByStatus('winner'),
-      hint: pick('from raffle draws', 'dari undian raffle')
+      hint: pick('from raffle draws', 'dari undian')
     }
   ];
 });
@@ -197,19 +197,19 @@ const actions = computed(() => [
   {
     tab: 'scanner' as TabId,
     label: pick('Door Scanner', 'Scanner Pintu'),
-    hint: pick('Scan QR or look up guest Access ID', 'Scan QR atau cari Access ID tamu'),
+    hint: pick('Scan QR or look up Pass Code', 'Scan QR atau cari Kode Tiket tamu'),
     icon: ScanLine
   },
   {
     tab: 'raffle' as TabId,
-    label: pick('Raffle Draw', 'Undian Raffle'),
-    hint: pick('Pick winners fairly from eligible guests', 'Pilih pemenang secara adil dari tamu yang memenuhi syarat'),
+    label: pick('Raffle Draw', 'Undian'),
+    hint: pick('Pick winners fairly from eligible guests', 'Pilih pemenang secara adil dari peserta undian'),
     icon: Gift
   },
   {
     tab: 'guests' as TabId,
     label: pick('Guest List', 'Daftar Tamu'),
-    hint: pick('Search guests, update status, or export CSV', 'Cari tamu, ubah status, atau ekspor CSV'),
+    hint: pick('Search guests, update status, or download CSV', 'Cari tamu, ubah status, atau unduh CSV'),
     icon: Table2
   }
 ]);

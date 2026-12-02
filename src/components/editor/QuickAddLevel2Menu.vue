@@ -41,25 +41,7 @@
       :class="isDark ? 'bg-white/[0.14]' : 'bg-black/[0.10]'"
     />
 
-    <!-- 3. Use Template Button (Coming Soon) -->
-    <div 
-      class="flex gap-[6px] h-[34px] items-center justify-center px-[11px] rounded-full shrink-0 opacity-50 cursor-not-allowed select-none"
-      :class="isDark ? 'text-white/60' : 'text-neutral-500'"
-      :title="pick('Templates are coming soon', 'Koleksi template segera hadir')"
-    >
-      <LayoutTemplate class="w-[14px] h-[14px] stroke-[1.6] shrink-0" />
-      <span class="text-[12px] leading-[16px] font-medium whitespace-nowrap">
-        {{ pick('Use Template', 'Pakai Template') }}
-      </span>
-      <span
-        class="text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded-full font-medium"
-        :class="isDark ? 'bg-white/10 text-white/70' : 'bg-black/[0.06] text-neutral-600'"
-      >
-        {{ pick('Soon', 'Segera') }}
-      </span>
-    </div>
-
-    <!-- 4. Request New Block Button -->
+    <!-- 3. Request New Block Button -->
     <button 
       type="button"
       @click="$emit('select-request-widget')"
@@ -78,7 +60,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { LayoutGrid, Image as ImageIcon, LayoutTemplate, Sparkles } from 'lucide-vue-next';
+import { LayoutGrid, Image as ImageIcon, Sparkles } from 'lucide-vue-next';
 import { useThemeStore } from '../../stores/themeStore.ts';
 import { useI18n } from '../../i18n/index.ts';
 

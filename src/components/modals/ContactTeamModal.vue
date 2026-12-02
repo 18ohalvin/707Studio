@@ -327,7 +327,7 @@ const { pick } = useI18n();
 
 const isDark = computed(() => {
   if (typeof props.dark === 'boolean') return props.dark;
-  return themeStore.isDark || route.path.startsWith('/dev') || (authStore.isSuperAdmin && route.path !== '/');
+  return themeStore.isDark;
 });
 
 const activeTab = ref<'channels' | 'dispatch'>('channels');

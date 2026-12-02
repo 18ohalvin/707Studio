@@ -8,11 +8,11 @@
     </div>
     <h1 class="text-2xl font-bold tracking-tight text-white mb-2">707 Design Studio</h1>
     <p class="text-sm text-neutral-400 max-w-sm mb-6 leading-relaxed">
-      {{ pick('Please open 707 Design Studio on a laptop or desktop screen (at least 1024px wide) for the best editing experience.', 'Buka 707 Design Studio di laptop atau komputer (lebar minimal 1024px) supaya lebih nyaman mengedit.') }}
+      {{ pick('Please open 707 Design Studio on a laptop or desktop computer for the best editing experience.', 'Buka 707 Design Studio di laptop atau komputer agar lebih nyaman saat mengedit.') }}
     </p>
     <div class="p-4 rounded-xl bg-[#212121] border border-white/10 text-xs text-neutral-400 max-w-xs text-left">
-      <div class="font-semibold text-neutral-200 mb-1">{{ pick('Your Screen Width:', 'Lebar Layarmu:') }}</div>
-      <div class="font-mono text-white">{{ windowWidth }}px ({{ pick('needs 1024px+', 'butuh 1024px+') }})</div>
+      <div class="font-semibold text-neutral-200 mb-1">{{ pick('Checking in guests at the door?', 'Mau scan tamu di pintu masuk?') }}</div>
+      <div class="text-neutral-300 leading-relaxed">{{ pick('Use Campaign Hub or Door Scanner on your phone anytime.', 'Gunakan Campaign Hub atau Scanner Pintu langsung dari HP.') }}</div>
     </div>
     <button 
       type="button" 

@@ -318,7 +318,7 @@
             </div>
             <p class="text-[13.5px] font-medium" :class="isDark ? 'text-white' : 'text-black'">{{ pick('Ready to Draw', 'Siap Mengundi') }}</p>
             <p class="text-[12px] font-light max-w-[340px] leading-relaxed" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">
-              {{ pick('Choose your guest filter and winner count on the left, then hit Draw. You can pick again as many times as you like before saving.', 'Pilih filter peserta dan jumlah pemenang di sebelah kiri, lalu klik Pilih Pemenang. Kamu bisa undi ulang sepuasnya sebelum menyimpan.') }}
+              {{ pick('Pick who is eligible and how many winners on the left. Nothing is saved until you confirm.', 'Pilih peserta dan jumlah pemenang di kiri. Hasil belum disimpan sebelum kamu konfirmasi.') }}
             </p>
           </div>
         </div>
@@ -350,7 +350,7 @@
               :class="isDark ? 'border-white/15 hover:bg-white/10 text-neutral-300' : 'border-black/15 hover:bg-black/5 text-neutral-700'"
             >
               <Download class="w-3.5 h-3.5" />
-              <span>{{ pick('Export CSV', 'Ekspor CSV') }}</span>
+              <span>{{ pick('Download CSV', 'Unduh CSV') }}</span>
             </button>
           </div>
 

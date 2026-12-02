@@ -440,7 +440,7 @@
                 class="h-[34px] rounded-[8px] text-[12px] font-medium capitalize border transition-all cursor-pointer"
                 :class="gatewayPreset === p ? (isDark ? 'bg-white text-black border-white shadow-xs' : 'bg-black text-white border-black shadow-xs') : (isDark ? 'bg-white/5 text-neutral-300 border-white/10 hover:bg-white/10' : 'bg-neutral-50 text-neutral-600 border-black/10 hover:bg-neutral-100')"
               >
-                {{ p }}
+                {{ p === 'custom' ? pick('Custom', 'Lainnya') : p }}
               </button>
             </div>
           </div>
@@ -457,7 +457,12 @@
           </div>
 
           <div class="flex flex-col gap-1.5">
-            <label class="text-[12px] font-medium" :class="isDark ? 'text-neutral-300' : 'text-neutral-600'">{{ pick('Endpoint URL', 'URL Layanan') }}</label>
+            <label class="text-[12px] font-medium inline-flex items-center gap-1.5" :class="isDark ? 'text-neutral-300' : 'text-neutral-600'">
+              <span>{{ pick('Service URL', 'Alamat URL Layanan') }}</span>
+              <InfoHint
+                :text="pick('Find this link in your WhatsApp provider dashboard (filled in automatically for Fonnte and Wablas).', 'Ambil alamat ini dari dasbor layanan WhatsApp kamu (otomatis terisi untuk Fonnte & Wablas).')"
+              />
+            </label>
             <input
               v-model="linkGatewayUrl"
               type="text"
@@ -467,11 +472,16 @@
           </div>
 
           <div class="flex flex-col gap-1.5">
-            <label class="text-[12px] font-medium" :class="isDark ? 'text-neutral-300' : 'text-neutral-600'">{{ pick('API Key / Token', 'API Key / Token') }}</label>
+            <label class="text-[12px] font-medium inline-flex items-center gap-1.5" :class="isDark ? 'text-neutral-300' : 'text-neutral-600'">
+              <span>{{ pick('Provider Access Key', 'Kunci Akses / Token') }}</span>
+              <InfoHint
+                :text="pick('Copy the secret key from your Fonnte, Wablas, or Meta account settings.', 'Salin kunci akses dari pengaturan akun Fonnte, Wablas, atau Meta kamu.')"
+              />
+            </label>
             <input
               v-model="linkApiToken"
               type="password"
-              :placeholder="pick('Paste your token', 'Tempel token kamu')"
+              :placeholder="pick('Paste key from provider', 'Tempel kunci akses dari penyedia')"
               class="w-full h-[40px] px-3.5 rounded-[10px] border text-[13px] outline-none transition-all font-sans"
               :class="isDark ? 'bg-white/[0.06] border-transparent text-white placeholder:text-neutral-500 focus:border-[#0D72CB]/60 focus:bg-white/[0.1]' : 'bg-neutral-50 border-black/15 text-black placeholder:text-neutral-400 focus:border-black focus:bg-white'"
             />
@@ -665,13 +675,13 @@
                   class="px-2 py-0.5 rounded-[4px] text-[10px] uppercase font-sans"
                   :class="isDark ? 'bg-white/10 text-neutral-300' : 'bg-black/5 text-neutral-600'"
                 >
-                  {{ log.event || 'alert' }}
+                  {{ formatLogEvent(log.event) }}
                 </span>
               </div>
               <div class="flex items-center gap-3 text-neutral-400 text-[11px] font-sans">
                 <span>{{ formatLogTime(log.timestamp) }}</span>
                 <span :class="log.status === 'delivered' || log.status === 'sent' ? (isDark ? 'text-moss-400 font-medium' : 'text-moss-700 font-medium') : (isDark ? 'text-red-400 font-medium' : 'text-oxblood-600 font-medium')">
-                  {{ log.status }}
+                  {{ formatLogStatus(log.status) }}
                 </span>
               </div>
             </div>
@@ -701,6 +711,7 @@ import { ref, reactive, computed, watch, onMounted, onUnmounted } from 'vue';
 import { useEditorStore } from '../../stores/editorStore.ts';
 import { useBrandStore } from '../../stores/brandStore.ts';
 import { useThemeStore } from '../../stores/themeStore.ts';
+import InfoHint from '../common/InfoHint.vue';
 import {
   RefreshCw,
   Check,
@@ -1519,6 +1530,30 @@ async function refreshLogs() {
     console.error('Failed to load WA logs:', err);
   } finally {
     isLoadingLogs.value = false;
+  }
+}
+
+function formatLogEvent(event?: string): string {
+  switch (String(event || 'alert').toLowerCase()) {
+    case 'alert': return pick('Alert', 'Info');
+    case 'approaching': return pick('Almost Ready', 'Hampir Giliran');
+    case 'ready': return pick('Your Turn', 'Giliran Masuk');
+    case 'expired': return pick('Missed Turn', 'Giliran Terlewat');
+    case 'pass': return pick('QR Pass', 'Tiket QR');
+    case 'reminder': return pick('Reminder', 'Pengingat');
+    case 'test': return pick('Test', 'Uji Coba');
+    default: return event || pick('Message', 'Pesan');
+  }
+}
+
+function formatLogStatus(status?: string): string {
+  switch (String(status || '').toLowerCase()) {
+    case 'delivered':
+    case 'sent': return pick('Sent', 'Terkirim');
+    case 'failed': return pick('Failed', 'Gagal');
+    case 'queued':
+    case 'pending': return pick('Sending', 'Mengirim');
+    default: return status || '';
   }
 }
 

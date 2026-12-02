@@ -202,6 +202,7 @@ usersRouter.put('/:id', async (req: Request, res: Response) => {
       if (updates.name !== undefined) dbUpdates.name = updates.name;
       if (updates.email !== undefined) dbUpdates.email = updates.email.trim().toLowerCase();
       if (updates.phone !== undefined) dbUpdates.phone = updates.phone;
+      if (updates.avatarUrl !== undefined) dbUpdates.avatar_url = updates.avatarUrl;
       if (updates.password !== undefined) dbUpdates.password = updates.password ? hashPassword(updates.password) : '';
       if (updates.role !== undefined) dbUpdates.role = updates.role;
       if (updates.assignedBrands !== undefined) dbUpdates.assigned_brands = JSON.stringify(updates.assignedBrands);

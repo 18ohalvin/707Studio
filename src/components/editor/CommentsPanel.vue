@@ -50,7 +50,7 @@
               ? (isDark ? 'bg-white text-[#111111]' : 'bg-[#111111] text-white')
               : (isDark ? 'text-white/55 hover:text-white' : 'text-black/55 hover:text-black')"
           >
-            {{ pick('Open ({n})', 'Terbuka ({n})', { n: openThreads.length }) }}
+            {{ pick('Open ({n})', 'Aktif ({n})', { n: openThreads.length }) }}
           </button>
           <button
             type="button"
@@ -65,7 +65,7 @@
         </div>
 
         <div class="flex items-center justify-between gap-2">
-          <span class="text-[12px] opacity-75">{{ pick('Show pins on canvas', 'Tampilkan pin di kanvas') }}</span>
+          <span class="text-[12px] opacity-75">{{ pick('Show pins on page', 'Tampilkan pin di halaman') }}</span>
           <button
             type="button"
             role="switch"
@@ -99,10 +99,16 @@
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-2 min-w-0">
               <span
-                class="size-[22px] rounded-full flex items-center justify-center text-[9.5px] font-semibold text-white shrink-0"
+                class="size-[22px] rounded-full overflow-hidden flex items-center justify-center text-[9.5px] font-semibold text-white shrink-0"
                 :style="{ backgroundColor: thread.authorColor || '#0D72CB' }"
               >
-                {{ thread.authorInitials }}
+                <img
+                  v-if="authorAvatar(thread.authorId, thread.authorEmail)"
+                  :src="authorAvatar(thread.authorId, thread.authorEmail)"
+                  :alt="thread.authorName"
+                  class="w-full h-full object-cover"
+                />
+                <template v-else>{{ thread.authorInitials }}</template>
               </span>
               <span class="text-[12px] font-medium truncate">{{ thread.authorName }}</span>
             </div>
@@ -143,14 +149,14 @@
         >
           <MessageCircle class="w-7 h-7 stroke-[1.4]" />
           <p class="text-[12.5px] font-medium">
-            {{ filter === 'open' ? pick('No open comments yet', 'Belum ada komentar terbuka') : pick('No resolved comments yet', 'Belum ada komentar selesai') }}
+            {{ filter === 'open' ? pick('No open comments yet', 'Belum ada komentar aktif') : pick('No resolved comments yet', 'Belum ada komentar selesai') }}
           </p>
           <p class="text-[11px] leading-relaxed opacity-75">
             <template v-if="isId">
               Klik bagian mana saja di halaman untuk meninggalkan catatan, atau ketik <span class="font-medium">@Superadmin</span> untuk menghubungi tim 707.
             </template>
             <template v-else>
-              Click any part of the page to leave a note, or type <span class="font-medium">@Superadmin</span> to ping the 707 team.
+              Click any part of the page to leave a note, or type <span class="font-medium">@Superadmin</span> to notify the 707 team.
             </template>
           </p>
           <button
@@ -173,13 +179,31 @@ import { MessageCircle, X } from 'lucide-vue-next';
 import { useEditorStore } from '../../stores/editorStore.ts';
 import { useThemeStore } from '../../stores/themeStore.ts';
 import { useI18n } from '../../i18n/index.ts';
+import { useAuthStore } from '../../stores/authStore.ts';
 import { splitMentionSegments } from '../../utils/commentMentions.ts';
 import type { CanvasCommentThread } from '../../types/editor.ts';
 
 const editorStore = useEditorStore();
 const themeStore = useThemeStore();
+const authStore = useAuthStore();
 const { pick, isId } = useI18n();
 const isDark = computed(() => themeStore.isDark);
+
+function authorAvatar(authorId?: string, authorEmail?: string): string {
+  const email = (authorEmail || '').toLowerCase();
+  if (authStore.currentUser) {
+    if (
+      (authorId && authStore.currentUser.id === authorId) ||
+      (email && authStore.currentUser.email?.toLowerCase() === email)
+    ) {
+      if (authStore.currentUser.avatarUrl) return authStore.currentUser.avatarUrl;
+    }
+  }
+  const matched = authStore.users.find(
+    u => (authorId && u.id === authorId) || (email && u.email?.toLowerCase() === email)
+  );
+  return matched?.avatarUrl || '';
+}
 
 const knownHandles = computed<string[]>(() => {
   const proj = editorStore.currentProject;

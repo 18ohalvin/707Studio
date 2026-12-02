@@ -368,10 +368,10 @@ const { style: targetPopoverStyle, menuRef: targetMenuRef } = useModalPopover(
 );
 
 const headingSizeOptions = [
-  { id: 'heading-1', label: 'H1' },
-  { id: 'heading-2', label: 'H2' },
-  { id: 'heading-3', label: 'H3' },
-  { id: 'heading-4', label: 'H4' }
+  { id: 'heading-1', label: 'XL' },
+  { id: 'heading-2', label: 'L' },
+  { id: 'heading-3', label: 'M' },
+  { id: 'heading-4', label: 'S' }
 ];
 
 const widget = computed(() => {

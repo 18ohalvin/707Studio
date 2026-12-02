@@ -23,8 +23,8 @@ export const CAMPAIGN_GOAL_PRESETS: CampaignGoalPreset[] = [
     id: 'invite_only',
     label: 'VIP / Invite-Only',
     shortLabel: 'Invite-Only',
-    tagline: 'Verify WhatsApp, email, or name against your uploaded Invited List before unlocking the form.',
-    stepsPreview: ['Cover', 'Verify Gate', 'RSVP Form', 'E-Pass'],
+    tagline: 'Check WhatsApp, email, or name against your uploaded guest list before unlocking the form.',
+    stepsPreview: ['Cover', 'Invite Check', 'RSVP Form', 'E-Pass'],
     hasStarterFlow: true
   },
   {
@@ -55,22 +55,63 @@ export const CAMPAIGN_GOAL_PRESETS: CampaignGoalPreset[] = [
     id: 'announcement',
     label: 'Announcement / Link',
     shortLabel: 'Announcement',
-    tagline: 'Single-page poster, drop countdown, or redirect to an external link.',
-    stepsPreview: ['Poster + CTA'],
+    tagline: 'Single-page poster, countdown, or button linking to a web page.',
+    stepsPreview: ['Poster + Button'],
     hasStarterFlow: true
   },
   {
     id: 'auto',
     label: 'Blank Canvas',
-    shortLabel: 'Auto-Detect',
-    tagline: 'Start completely freeform — smart review adapts to what you build.',
+    shortLabel: 'Blank Canvas',
+    tagline: 'Start freeform — launch checks adapt automatically to what you build.',
     stepsPreview: ['Blank Page'],
     hasStarterFlow: false
   }
 ];
 
-export function getCampaignGoalPreset(goal?: CampaignGoal): CampaignGoalPreset {
-  return CAMPAIGN_GOAL_PRESETS.find(p => p.id === goal) || CAMPAIGN_GOAL_PRESETS[CAMPAIGN_GOAL_PRESETS.length - 1];
+const GOAL_ID_OVERRIDES: Record<CampaignGoal, { label: string; shortLabel: string; tagline: string }> = {
+  ticketing: {
+    label: 'Tiket Acara / RSVP',
+    shortLabel: 'Tiket',
+    tagline: 'Daftarkan tamu, terbitkan tiket QR, dan PDF siap unduh.'
+  },
+  invite_only: {
+    label: 'VIP / Khusus Undangan',
+    shortLabel: 'Undangan',
+    tagline: 'Cek WhatsApp, email, atau nama dari daftar undangan sebelum membuka formulir.'
+  },
+  queue: {
+    label: 'Antrean Live / Toko',
+    shortLabel: 'Antrean Live',
+    tagline: 'Catat data tamu dan berikan nomor antrean langsung.'
+  },
+  raffle: {
+    label: 'Undian / Rilis Produk',
+    shortLabel: 'Undian',
+    tagline: 'Kumpulkan pilihan ukuran dan data peserta undian.'
+  },
+  form: {
+    label: 'Formulir / Survei',
+    shortLabel: 'Formulir',
+    tagline: 'Kumpulkan data, pilihan, atau dokumen dengan halaman terima kasih.'
+  },
+  announcement: {
+    label: 'Pengumuman / Link',
+    shortLabel: 'Pengumuman',
+    tagline: 'Poster satu halaman, hitung mundur, atau tombol ke link luar.'
+  },
+  auto: {
+    label: 'Kanvas Kosong',
+    shortLabel: 'Kanvas Kosong',
+    tagline: 'Mulai bebas — pengecekan otomatis menyesuaikan isi halamanmu.'
+  }
+};
+
+export function getCampaignGoalPreset(goal?: CampaignGoal, isId = false): CampaignGoalPreset {
+  const base = CAMPAIGN_GOAL_PRESETS.find(p => p.id === goal) || CAMPAIGN_GOAL_PRESETS[CAMPAIGN_GOAL_PRESETS.length - 1];
+  if (!isId) return base;
+  const ov = GOAL_ID_OVERRIDES[base.id];
+  return ov ? { ...base, ...ov } : base;
 }
 
 /**

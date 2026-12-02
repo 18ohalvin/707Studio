@@ -16,7 +16,7 @@
           <div class="min-w-0">
             <div class="flex items-center gap-1.5 text-[11px] font-medium" :class="isDark ? 'text-neutral-400' : 'text-[#6e6e73]'">
               <ShieldCheck class="w-3.5 h-3.5" :class="isDark ? 'text-[#4FA3EB]' : 'text-[#0D72CB]'" />
-              <span>{{ pick('Door Staff', 'Tim Pintu') }}</span>
+              <span>{{ pick('Door Staff', 'Staf Pintu') }}</span>
             </div>
             <p class="text-[18px] font-medium tracking-[-0.015em] leading-tight truncate mt-0.5" :class="isDark ? 'text-white' : 'text-[#111111]'">{{ projectTitle }}</p>
           </div>
@@ -62,7 +62,7 @@
               :class="[isDark ? 'is-dark' : '', activeTab === 'create' ? 'is-active' : '']"
             >
               <Plus class="w-3.5 h-3.5" />
-              <span>{{ pick('Add Staff', 'Tambah Staff') }}</span>
+              <span>{{ pick('Add Staff', 'Tambah Staf') }}</span>
             </button>
           </div>
         </div>
@@ -86,7 +86,7 @@
                   <span class="text-[13.5px] font-medium text-white truncate">{{ credentials.deviceLabel || credentials.username }}</span>
                 </div>
                 <p class="text-[12px] text-neutral-300 mt-0.5">
-                  {{ pick('Staff:', 'Staff:') }} <strong class="text-white font-medium">{{ credentials.username }}</strong>
+                  {{ pick('Staff:', 'Staf:') }} <strong class="text-white font-medium">{{ credentials.username }}</strong>
                   <span class="mx-1 text-white/40">·</span>
                   <span class="text-moss-300">
                     {{ credentials.stationMode === 'in' ? pick('Entrance Only', 'Pintu Masuk Saja') : credentials.stationMode === 'out' ? pick('Exit Only', 'Pintu Keluar Saja') : pick('Entrance & Exit', 'Masuk & Keluar') }}
@@ -144,7 +144,7 @@
                   :class="isDark ? 'text-white' : 'text-black'"
                 >
                   <Plus class="w-3 h-3" />
-                  <span>{{ pick('Add Staff', 'Tambah Staff') }}</span>
+                  <span>{{ pick('Add Staff', 'Tambah Staf') }}</span>
                 </button>
               </div>
             </div>
@@ -172,7 +172,7 @@
                 :class="isDark ? 'is-dark' : ''"
               >
                 <Plus class="w-3.5 h-3.5" />
-                <span>{{ pick('Add First Staff', 'Tambah Staff Pertama') }}</span>
+                <span>{{ pick('Add First Staff', 'Tambah Staf Pertama') }}</span>
               </button>
             </div>
 
@@ -198,12 +198,12 @@
                       </span>
                     </div>
 
-                    <!-- Staff Name (or Inline Edit) -->
+                    <!-- Staf Name (or Inline Edit) -->
                     <div v-if="editingPicId === a.id" class="flex items-center gap-1 mt-1.5" @click.stop>
                       <input
                         v-model="editPicName"
                         type="text"
-                        :placeholder="pick('Staff name', 'Nama staff')"
+                        :placeholder="pick('Staff name', 'Nama staf')"
                         class="h-[26px] px-2 rounded-[5px] border text-[11.5px] outline-none w-full"
                         :class="isDark ? 'border-white/20 bg-white/[0.08] text-white focus:border-white' : 'border-black/25 bg-white text-black focus:border-black'"
                         @keydown.enter="savePic(a)"
@@ -223,7 +223,7 @@
                       >✕</button>
                     </div>
                     <p v-else class="text-[12px] text-neutral-400 mt-1 flex items-center gap-1.5 truncate">
-                      <span>{{ pick('Staff:', 'Staff:') }}</span>
+                      <span>{{ pick('Staff:', 'Staf:') }}</span>
                       <strong class="font-medium truncate" :class="isDark ? 'text-white' : 'text-neutral-900'">{{ a.username }}</strong>
                     </p>
                   </div>
@@ -261,7 +261,7 @@
                           :class="isDark ? 'hover:bg-white/10 text-neutral-200' : 'hover:bg-neutral-100 text-neutral-700 hover:text-black'"
                         >
                           <Edit3 class="w-3.5 h-3.5 text-neutral-400" />
-                          <span>{{ pick('Edit Staff Name', 'Ubah Nama Staff') }}</span>
+                          <span>{{ pick('Edit Staff Name', 'Ubah Nama Staf') }}</span>
                         </button>
 
                         <div class="h-px my-0.5" :class="isDark ? 'bg-white/10' : 'bg-black/5'" />
@@ -364,7 +364,7 @@
                     :title="pick('Generate a new access code for this device', 'Buat kode akses baru untuk perangkat ini')"
                   >
                     <KeyRound class="w-3 h-3 text-neutral-400" />
-                    <span>{{ pick('Access Code', 'Kode Akses') }}</span>
+                    <span>{{ pick('New Code', 'Kode Baru') }}</span>
                   </button>
                 </div>
               </div>
@@ -374,15 +374,18 @@
           <!-- TAB 2: ADD STAFF & SCANNER LOGIN (Compact Sleek Form) -->
           <form v-else-if="activeTab === 'create'" class="flex flex-col gap-3.5 py-1" @submit.prevent="create">
             <div>
-              <p class="text-[13.5px] font-medium" :class="isDark ? 'text-white' : 'text-black'">{{ pick('Add Door Staff', 'Tambah Tim Pintu') }}</p>
+              <p class="text-[13.5px] font-medium" :class="isDark ? 'text-white' : 'text-black'">{{ pick('Add Door Staff', 'Tambah Staf Pintu') }}</p>
               <p class="text-[11.5px] mt-0.5" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Set up a scanner login for a tablet and pick which gate it covers.', 'Buat akses scanner untuk tablet dan pilih mode pintu yang dijaga.') }}</p>
             </div>
 
-            <!-- Row 1: Device Selection (Tab / iPad) + Staff Name in a single line -->
+            <!-- Row 1: Device Selection (Tab / iPad) + Staf Name in a single line -->
             <div class="flex items-end gap-3">
               <!-- Device Selection Pill -->
               <div class="shrink-0 flex flex-col gap-1.5">
-                <label class="text-[11px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-400'">{{ pick('Device', 'Perangkat') }}</label>
+                <label class="text-[11px] uppercase tracking-normal font-medium inline-flex items-center gap-1" :class="isDark ? 'text-neutral-400' : 'text-neutral-400'">
+                  <span>{{ pick('Device', 'Perangkat') }}</span>
+                  <InfoHint :text="pick('Just a label to help your team tell scanner tablets apart.', 'Sekadar label agar tim mudah membedakan tablet scanner.')" />
+                </label>
                 <div
                   class="inline-flex p-0.5 rounded-[8px] border h-[38px] items-center"
                   :class="isDark ? 'bg-white/[0.04] border-white/10' : 'bg-neutral-100 border-black/5'"
@@ -408,9 +411,9 @@
                 </div>
               </div>
 
-              <!-- Staff Name Input Box -->
+              <!-- Staf Name Input Box -->
               <div class="flex-1 min-w-0 flex flex-col gap-1.5">
-                <label class="text-[11px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-400'">{{ pick('Staff Name *', 'Nama Staff *') }}</label>
+                <label class="text-[11px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-400'">{{ pick('Staff Name *', 'Nama Staf *') }}</label>
                 <input
                   v-model="username"
                   type="text"
@@ -626,6 +629,7 @@ import {
 import { apiFetch } from '../../services/apiClient.ts';
 import { useAuthStore } from '../../stores/authStore.ts';
 import { useI18n } from '../../i18n/index.ts';
+import InfoHint from '../common/InfoHint.vue';
 
 const { pick, isId } = useI18n();
 
@@ -924,7 +928,7 @@ async function savePic(a: GateAccount) {
   busy.value = true;
   try {
     const trimmed = editPicName.value.trim();
-    await patch(a, { username: trimmed }, pick('Staff updated to {name}.', 'Nama staff diubah jadi {name}.', { name: trimmed }));
+    await patch(a, { username: trimmed }, pick('Staff updated to {name}.', 'Nama staf diubah menjadi {name}.', { name: trimmed }));
     editingPicId.value = null;
   } finally {
     busy.value = false;
@@ -1016,7 +1020,7 @@ async function copyCredentials() {
   const lines = [
     pick('707 Door Scanner — {title}', '707 Door Scanner — {title}', { title: props.projectTitle }),
     pick('Device: {device}', 'Perangkat: {device}', { device: credentials.value.deviceLabel || credentials.value.username }),
-    pick('Staff: {staff}', 'Staff: {staff}', { staff: credentials.value.username }),
+    pick('Staff: {staff}', 'Staf: {staff}', { staff: credentials.value.username }),
     pick('Gate Mode: {role}', 'Mode Pintu: {role}', { role: roleText }),
     pick('Access Code: {code}', 'Kode Akses: {code}', { code: credentials.value.password }),
     pick('Login Link: {url}', 'Link Login: {url}', { url: loginUrl.value })

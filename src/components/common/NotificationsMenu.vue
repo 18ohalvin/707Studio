@@ -199,11 +199,11 @@
                       :class="isDark
                         ? 'bg-white/[0.08] hover:bg-white/[0.15] border-white/15 text-[#f5f5f5]'
                         : 'bg-white hover:bg-[#f5f5f5] border-black/10 text-[#404040]'"
-                      :title="pick('Copy link: {url}', 'Salin tautan: {url}', { url: absoluteLink(item.live_path) })"
+                      :title="pick('Copy link: {url}', 'Salin link: {url}', { url: absoluteLink(item.live_path) })"
                     >
                       <Check v-if="copiedKey === item.id" class="w-3 h-3 text-moss-500" />
                       <LinkIcon v-else class="w-3 h-3" :class="isDark ? 'text-[#9ca3af]' : 'text-[#737373]'" />
-                      <span>{{ copiedKey === item.id ? pick('Copied', 'Disalin') : pick('Link', 'Tautan') }}</span>
+                      <span>{{ copiedKey === item.id ? pick('Copied', 'Disalin') : pick('Copy Link', 'Salin Link') }}</span>
                     </button>
                   </div>
                 </div>
@@ -224,8 +224,8 @@
                   @click.stop="dismissNotification(item.id)"
                   class="size-[18px] rounded-full bg-transparent opacity-0 group-hover:opacity-100 transition-all flex items-center justify-center cursor-pointer border-0 outline-none mt-1"
                   :class="isDark ? 'text-[#9ca3af] hover:bg-white/15 hover:text-white' : 'text-[#a3a3a3] hover:bg-black/10 hover:text-black'"
-                  title="Dismiss notification"
-                  aria-label="Dismiss notification"
+                  :title="pick('Dismiss notification', 'Tutup notifikasi')"
+                  :aria-label="pick('Dismiss notification', 'Tutup notifikasi')"
                 >
                   <X class="w-3 h-3" />
                 </button>
@@ -310,7 +310,7 @@ const themeStore = useThemeStore();
 
 const isDark = computed(() => {
   if (typeof props.dark === 'boolean') return props.dark;
-  return themeStore.isDark || route.path.startsWith('/dev') || route.path.startsWith('/settings');
+  return themeStore.isDark;
 });
 
 const rawItems = ref<NotificationItem[]>([]);
@@ -503,7 +503,7 @@ async function load() {
       usingDevMock.value = true;
       error.value = '';
     } else {
-      error.value = err?.status === 401 ? '' : 'Could not load notifications.';
+      error.value = err?.status === 401 ? '' : pick('Could not load notifications.', 'Gagal memuat notifikasi.');
     }
   }
 }

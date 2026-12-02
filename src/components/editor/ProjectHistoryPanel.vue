@@ -15,7 +15,15 @@
       :class="isDark ? 'border-white/[0.09]' : 'border-black/[0.07]'"
     >
       <div class="flex items-center justify-between">
-        <p class="text-[13px] font-medium">{{ pick('Version History', 'Riwayat Versi') }}</p>
+        <div class="flex items-center gap-2">
+          <p class="text-[13px] font-medium">{{ pick('Version History', 'Riwayat Versi') }}</p>
+          <span
+            class="px-2 py-[1px] rounded-full text-[10.5px] font-medium tabular-nums"
+            :class="isDark ? 'bg-[#0D72CB]/20 text-[#7CC0F7]' : 'bg-[#0D72CB]/10 text-[#0D72CB]'"
+          >
+            {{ currentBuildVersion }}
+          </span>
+        </div>
         <button
           type="button"
           @click="emit('close')"
@@ -27,17 +35,18 @@
         </button>
       </div>
       <p class="text-[11.5px] leading-[16px]" :class="isDark ? 'text-[#a3a3a3]' : 'text-[#525252]'">
-        <template v-if="liveVersion > 0">
+        <template v-if="isCurrentlyLive">
           <template v-if="isId">
-            Pengunjung sedang melihat <span class="font-medium" :class="isDark ? 'text-white' : 'text-black'">versi tayang v{{ liveVersion }}</span><template v-if="project?.published_at">, tayang {{ formatWhen(project.published_at) }}</template>.<template v-if="project?.has_unpublished_changes"> Perubahan terakhirmu belum ikut tayang.</template>
+            Pengunjung sedang melihat <span class="font-medium" :class="isDark ? 'text-white' : 'text-black'">versi {{ liveBuildVersion }}</span><template v-if="project?.published_at">, tayang {{ formatWhen(project.published_at) }}</template>.<template v-if="project?.has_unpublished_changes"> Perubahan terakhirmu ({{ currentBuildVersion }}) belum ikut tayang.</template>
           </template>
           <template v-else>
-            Visitors currently see <span class="font-medium" :class="isDark ? 'text-white' : 'text-black'">live v{{ liveVersion }}</span><template v-if="project?.published_at">, published {{ formatWhen(project.published_at) }}</template>.<template v-if="project?.has_unpublished_changes"> Your latest edits aren't live yet.</template>
+            Visitors currently see <span class="font-medium" :class="isDark ? 'text-white' : 'text-black'">live {{ liveBuildVersion }}</span><template v-if="project?.published_at">, published {{ formatWhen(project.published_at) }}</template>.<template v-if="project?.has_unpublished_changes"> Your latest edits ({{ currentBuildVersion }}) aren't live yet.</template>
           </template>
         </template>
-        <template v-else>{{ pick('Not live yet — only you and the 707 admin can open this link.', 'Belum tayang — baru kamu dan admin 707 yang bisa buka tautan ini.') }}</template>
+        <template v-else-if="liveVersion > 0">{{ pick('Currently offline ({v}) — public link is paused, guest data stays safe.', 'Sedang nonaktif ({v}) — link publik ditutup, data tamu tetap aman.', { v: currentBuildVersion }) }}</template>
+        <template v-else>{{ pick('Not live yet ({v}) — only you and the 707 admin can open this link.', 'Belum tayang ({v}) — baru kamu dan admin 707 yang bisa buka tautan ini.', { v: currentBuildVersion }) }}</template>
       </p>
-      <div v-if="liveVersion > 0" class="flex items-center gap-2 pt-1">
+      <div v-if="isCurrentlyLive" class="flex flex-wrap items-center gap-2 pt-1">
         <a
           :href="liveUrl"
           target="_blank"
@@ -48,7 +57,17 @@
           <ExternalLink class="w-3 h-3" /> {{ pick('View live page', 'Lihat halaman tayang') }}
         </a>
         <button
-          v-if="project?.has_unpublished_changes"
+          v-if="!editorStore.isReadOnlyViewer"
+          type="button"
+          :disabled="busy"
+          @click="unpublish"
+          class="h-[28px] px-2.5 rounded-full border-[0.5px] text-[11.5px] font-medium cursor-pointer disabled:opacity-50 flex items-center gap-1.5 transition-colors"
+          :class="isDark ? 'border-white/[0.16] hover:bg-white/[0.08] text-white/80' : 'border-black/[0.14] hover:bg-black/[0.05] text-[#525252]'"
+        >
+          <EyeOff class="w-3 h-3" /> {{ pick('Take offline', 'Nonaktifkan') }}
+        </button>
+        <button
+          v-if="project?.has_unpublished_changes && !editorStore.isReadOnlyViewer"
           type="button"
           :disabled="busy"
           @click="discard"
@@ -85,8 +104,14 @@
           <component :is="kindStyle(entry.kind).icon" class="w-3.5 h-3.5" />
         </div>
         <div class="flex flex-col min-w-0 flex-1">
-          <p class="text-[12.5px] leading-[17px]">
-            <span class="font-medium">#{{ entry.revision }} {{ kindLabel(entry) }}</span>
+          <p class="text-[12.5px] leading-[17px] flex items-center gap-1.5 flex-wrap">
+            <span class="font-medium">{{ kindLabel(entry) }}</span>
+            <span
+              class="px-1.5 py-[0.5px] rounded-full text-[10px] font-medium tabular-nums"
+              :class="isDark ? 'bg-white/[0.08] text-white/75' : 'bg-black/[0.05] text-neutral-600'"
+            >
+              {{ formatHistoryBuildVersion(entry) }}
+            </span>
           </p>
           <p class="text-[11px] truncate" :class="isDark ? 'text-[#a3a3a3]' : 'text-neutral-500'">{{ entry.created_by || pick('Someone', 'Seseorang') }} · {{ formatWhen(entry.created_at) }}</p>
           <p v-if="entry.note" class="text-[11px] mt-0.5 whitespace-pre-line" :class="isDark ? 'text-[#d4d4d8]' : 'text-neutral-700'">“{{ entry.note }}”</p>
@@ -111,10 +136,11 @@
 import { glassConfirm } from '../../services/glassDialog.ts';
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useAnchoredPopover, type PopoverPlacement } from '../common/anchoredPopover.ts';
-import { X, ExternalLink, Undo2, Send, Rocket, CornerUpLeft, Trash2, History } from 'lucide-vue-next';
+import { X, ExternalLink, Undo2, Send, Rocket, CornerUpLeft, Trash2, History, EyeOff } from 'lucide-vue-next';
 import { useEditorStore } from '../../stores/editorStore.ts';
 import { useThemeStore } from '../../stores/themeStore.ts';
 import { useI18n } from '../../i18n/index.ts';
+import { formatBuildVersion, formatHistoryBuildVersion, formatLiveBuildVersion } from '../../utils/buildVersion.ts';
 import type { ProjectHistoryEntry } from '../../types/editor.ts';
 
 const props = withDefaults(defineProps<{
@@ -149,6 +175,9 @@ const error = ref('');
 
 const project = computed(() => editorStore.userProjects.find(p => p.id === editorStore.currentProjectId) || null);
 const liveVersion = computed(() => Number(project.value?.live_version || 0));
+const isCurrentlyLive = computed(() => ['approved', 'published'].includes(String(project.value?.status || '')));
+const currentBuildVersion = computed(() => formatBuildVersion(project.value));
+const liveBuildVersion = computed(() => formatLiveBuildVersion(project.value) || 'v1.0');
 const liveUrl = computed(() => (project.value ? `/${project.value.brand_slug}/${project.value.slug}` : '/'));
 
 async function load() {
@@ -166,12 +195,13 @@ async function load() {
 
 function kindLabel(entry: ProjectHistoryEntry): string {
   switch (entry.kind) {
-    case 'published': return pick('Published as live v{v}', 'Tayang sebagai v{v}', { v: entry.live_version ?? 0 });
+    case 'published': return pick('Published live', 'Ditayangkan');
     case 'submitted': return Number(entry.live_version || 0) > 0
-      ? pick('Update sent for review', 'Pembaruan dikirim untuk ditinjau')
-      : pick('Sent for review', 'Dikirim untuk ditinjau');
+      ? pick('Update sent for review', 'Pembaruan diajukan untuk review')
+      : pick('Sent for review', 'Diajukan untuk review');
     case 'declined': return pick('Changes requested', 'Perlu revisi');
     case 'discarded': return pick('Draft edits discarded', 'Perubahan draf dibatalkan');
+    case 'unpublished': return pick('Taken offline', 'Dinonaktifkan');
     case 'restored': return entry.note || pick('Earlier version restored', 'Versi sebelumnya dipulihkan');
     default: return entry.kind;
   }
@@ -184,6 +214,7 @@ function kindStyle(kind: ProjectHistoryEntry['kind']) {
       case 'submitted': return { icon: Send, dot: 'bg-amber-500/20 text-amber-300' };
       case 'declined': return { icon: CornerUpLeft, dot: 'bg-red-500/20 text-red-300' };
       case 'discarded': return { icon: Trash2, dot: 'bg-white/10 text-white/70' };
+      case 'unpublished': return { icon: EyeOff, dot: 'bg-white/10 text-white/70' };
       default: return { icon: History, dot: 'bg-white/10 text-white/70' };
     }
   }
@@ -192,6 +223,7 @@ function kindStyle(kind: ProjectHistoryEntry['kind']) {
     case 'submitted': return { icon: Send, dot: 'bg-amber-100 text-amber-800' };
     case 'declined': return { icon: CornerUpLeft, dot: 'bg-red-50 text-red-700' };
     case 'discarded': return { icon: Trash2, dot: 'bg-neutral-100 text-neutral-600' };
+    case 'unpublished': return { icon: EyeOff, dot: 'bg-neutral-100 text-neutral-600' };
     default: return { icon: History, dot: 'bg-neutral-100 text-neutral-600' };
   }
 }
@@ -240,6 +272,27 @@ async function discard() {
     res.ok
       ? pick('Reverted to the live version.', 'Kembali ke versi yang sedang tayang.')
       : pick('Could not discard: {err}', 'Gagal membatalkan: {err}', { err: res.error || '' })
+  );
+  if (res.ok) load();
+}
+
+async function unpublish() {
+  if (!(await glassConfirm({
+    title: pick('Take campaign offline?', 'Nonaktifkan kampanye?'),
+    message: pick(
+      'The public link will stop accepting visitors, while all guest lists, check-ins, and version history stay safe. You can republish anytime.',
+      'Link publik akan berhenti dibuka pengunjung, sedangkan semua daftar tamu, check-in, dan riwayat tetap aman. Kamu bisa tayangkan lagi kapan saja.'
+    ),
+    confirmLabel: pick('Take Offline', 'Nonaktifkan'),
+    danger: true
+  }))) return;
+  busy.value = true;
+  const res = await editorStore.transitionProject(editorStore.currentProjectId, 'unpublish');
+  busy.value = false;
+  editorStore.showToast(
+    res.ok
+      ? pick('Campaign taken offline.', 'Kampanye dinonaktifkan.')
+      : pick('Could not take offline: {err}', 'Gagal menonaktifkan: {err}', { err: res.error || '' })
   );
   if (res.ok) load();
 }

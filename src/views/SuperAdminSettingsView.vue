@@ -1,54 +1,129 @@
 <template>
-  <div class="h-screen w-screen overflow-hidden flex flex-col justify-between bg-[#0a0a0a] text-white font-sans relative select-none hub-root dark-dev-portal" data-name="707 Dev Portal">
+  <div
+    class="dev-shell h-screen w-screen overflow-hidden flex flex-col justify-between font-sans relative select-none hub-root transition-colors duration-300"
+    :class="isDark ? 'is-dark bg-[#08080a] text-white' : 'is-light bg-[#eceef2] text-[#0b1220]'"
+    data-name="707 Dev Portal"
+  >
     
-    <!-- 1. Main Header strictly matching user mode tokens with subroute indicator (Inverted Obsidian Dark) -->
+    <!-- 1. Main Header: Landing Minimal Header on /dev Home, Exact CampaignHub 2.0 Header on Subroutes -->
     <header 
-      class="w-full h-[48px] px-[24px] py-[8px] flex items-center justify-between shrink-0 z-40 transition-colors"
-      :class="currentTab ? 'sticky top-0 bg-[#0a0a0a]/90 backdrop-blur-md border-b border-white/[0.08]' : 'absolute top-0 left-0 right-0 bg-transparent border-b-transparent'"
+      class="w-full h-[48px] px-[24px] flex items-center justify-between shrink-0 z-40 transition-colors duration-200 select-none"
+      :class="currentTab
+        ? (isDark
+          ? 'sticky top-0 bg-[#181818]/90 text-[#f5f5f5] backdrop-blur-xl'
+          : 'sticky top-0 bg-[#F2F2F2]/90 text-[#111111] backdrop-blur-xl')
+        : 'absolute top-0 left-0 right-0 bg-transparent'"
       data-name="Header"
     >
-      <!-- Left: 707 Logo (Inverted White) + Dev Badge only -->
-      <div class="flex items-center gap-[10px] h-[20px]" data-name="Logo">
+      <!-- Left: CampaignHub-style Back + Section Title + Status/Sync Pill on Subroutes; Logo + Dev Badge on /dev Home -->
+      <div v-if="currentTab" class="flex items-center gap-[8px] sm:gap-[10px] min-w-0 flex-1 mr-3">
+        <button
+          type="button"
+          @click="router.push('/dev')"
+          class="size-[28px] -ml-1 rounded-full flex items-center justify-center transition-colors cursor-pointer shrink-0 apple-press border-0 bg-transparent"
+          :class="isDark ? 'text-[#a3a3a3] hover:text-white hover:bg-white/[0.09]' : 'text-[#525252] hover:text-[#111111] hover:bg-black/[0.06]'"
+          :title="pick('Back to Admin Home (ESC)', 'Kembali ke Beranda Admin (ESC)')"
+        >
+          <ChevronLeft class="w-4 h-4 stroke-[1.75]" />
+        </button>
+
+        <span
+          class="font-sans text-[13.5px] font-normal tracking-[-0.015em] truncate max-w-[160px] sm:max-w-[300px]"
+          :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'"
+        >
+          {{ isGovernanceTab ? pick('Brands & Access', 'Brand & Akses') : subrouteMeta.title }}
+        </span>
+
+        <span
+          class="text-[11px] shrink-0"
+          :class="isDark ? 'text-white/25' : 'text-black/20'"
+          aria-hidden="true"
+        >·</span>
+
+        <!-- Unified Status & Sync Pill (Exact CampaignHubView Liquid Glass Token) -->
+        <button
+          type="button"
+          @click="handleRefreshDevData"
+          class="editor-glass-btn inline-flex items-center gap-1.5 h-[26px] px-2.5 rounded-full text-[11.5px] font-medium cursor-pointer apple-press shrink-0 group"
+          :class="isDark ? 'is-dark' : ''"
+          :title="pick('Click to refresh live data', 'Klik untuk muat ulang data')"
+        >
+          <span
+            class="size-[5.5px] rounded-full shrink-0"
+            :class="subrouteStatusPill.dotClass"
+          />
+          <span class="tabular-nums whitespace-nowrap">{{ subrouteStatusPill.label }}</span>
+          <RefreshCw
+            class="w-3 h-3 shrink-0 transition-opacity"
+            :class="isRefreshingDev ? 'animate-spin opacity-100' : 'opacity-50 group-hover:opacity-100'"
+          />
+        </button>
+      </div>
+
+      <div v-else class="flex items-center gap-[10px] h-[20px]" data-name="Logo">
         <router-link to="/dev" class="h-[18px] relative shrink-0 flex items-center cursor-pointer hover:opacity-85 transition-opacity" title="707 Design Studio">
           <img 
             :src="FIGMA_ASSETS.logoDesignStudio" 
             alt="707 Design Studio" 
-            class="h-[18px] w-auto object-contain pointer-events-none brightness-0 invert" 
+            class="h-[18px] w-auto object-contain pointer-events-none transition-[filter] duration-200"
+            :class="isDark ? 'brightness-0 invert' : ''"
           />
         </router-link>
-        <span class="inline-flex items-center px-1.5 py-[2px] rounded-[5px] bg-white/[0.08] border border-white/15 text-[10px] font-medium text-white/90 leading-none whitespace-nowrap select-none">
-          Dev
+        <span
+          class="inline-flex items-center px-[6px] py-[2px] rounded-[5px] text-[10px] font-mono font-medium leading-none whitespace-nowrap select-none transition-colors"
+          :class="isDark
+            ? 'bg-white/[0.09] border border-white/[0.14] text-white/90'
+            : 'bg-black/[0.06] border border-black/[0.09] text-[#333333]'"
+        >
+          {{ pick('Admin', 'Admin') }}
         </span>
-
-        <!-- Return to Dev Home Breadcrumb Button (when inside subroute) -->
-        <template v-if="currentTab">
-          <span class="text-neutral-600">/</span>
-          <router-link 
-            to="/dev" 
-            class="inline-flex items-center gap-1 text-[11px] text-neutral-400 hover:text-white transition-colors px-1.5 py-0.5 rounded hover:bg-white/10"
-            :title="pick('Back to Admin Home (ESC)', 'Kembali ke Beranda Admin (ESC)')"
-          >
-            <ChevronLeft class="w-3.5 h-3.5 stroke-[2]" />
-            <span>{{ pick('Home', 'Beranda') }}</span>
-          </router-link>
-        </template>
       </div>
 
-      <!-- Right: Notifications & Profile Icon (Inverted) -->
-      <div class="flex items-center gap-[24px]" data-name="Icons Container">
-        <!-- Bell Notification Icon with Inverted White Bell -->
-        <NotificationsMenu v-if="authStore.isAuthenticated" :dark="true" class="[&_button]:text-white [&_svg]:text-white [&_span]:ring-[#0a0a0a]" />
+      <!-- Right: Contextual Glass Action (on Subroutes) + Notifications & Profile Icon (Exact CampaignHub Spacing) -->
+      <div
+        class="flex items-center shrink-0"
+        :class="currentTab ? 'gap-[10px] sm:gap-[14px]' : 'gap-[24px]'"
+        data-name="Icons Container"
+      >
+        <button
+          v-if="currentTab"
+          type="button"
+          @click="showSetupModal = true"
+          class="editor-glass-btn hidden sm:inline-flex items-center justify-center gap-1.5 h-[30px] px-[12px] sm:px-[14px] rounded-full text-[12px] font-medium cursor-pointer apple-press"
+          :class="isDark ? 'is-dark' : ''"
+        >
+          <Plus class="w-3.5 h-3.5 opacity-75" />
+          <span class="whitespace-nowrap">{{ pick('New Project', 'Proyek Baru') }}</span>
+        </button>
 
-        <!-- Minimal Profile / User Icon -->
+        <!-- Bell Notification Icon -->
+        <NotificationsMenu v-if="authStore.isAuthenticated" :dark="isDark" />
+
+        <!-- Minimal Profile / User Icon (Exact 22px Monogram matching CampaignHubView) -->
         <div class="relative flex items-center">
           <button 
             @click="showUserProfileModal = !showUserProfileModal"
-            class="relative size-[24px] flex items-center justify-center apple-press cursor-pointer hover:opacity-80 transition-opacity border-0 border-none outline-none bg-transparent shadow-none p-0 shrink-0 text-white group"
+            class="relative size-[24px] flex items-center justify-center apple-press cursor-pointer hover:opacity-80 transition-opacity border-0 border-none outline-none bg-transparent shadow-none p-0 shrink-0 group"
+            :class="isDark ? 'text-white' : 'text-[#111111]'"
             :title="pick('Admin Profile', 'Profil Admin')"
           >
-            <div class="relative size-[22px] rounded-full bg-white text-black flex items-center justify-center font-707 text-[10px] font-semibold tracking-tight shadow-xs select-none transition-transform duration-200 group-hover:scale-105">
-              {{ userInitials }}
-              <span class="absolute -bottom-0.5 -right-0.5 size-[6px] rounded-full bg-moss-500 border border-[#0a0a0a]" />
+            <div
+              class="relative size-[22px] rounded-full flex items-center justify-center font-sans text-[10px] font-medium tracking-[-0.02em] shadow-[0_1px_2px_rgba(0,0,0,0.08)] select-none transition-transform duration-200 group-hover:scale-105"
+              :class="isDark ? 'bg-white text-black' : 'bg-black text-white'"
+            >
+              <img
+                v-if="authStore.currentUser?.avatarUrl"
+                :src="authStore.currentUser.avatarUrl"
+                alt=""
+                class="w-full h-full rounded-full object-cover"
+              />
+              <template v-else>{{ userInitials }}</template>
+              <span
+                class="absolute -bottom-[2px] -right-[2px] size-[6px] rounded-full bg-moss-500 border"
+                :class="currentTab
+                  ? (isDark ? 'border-[#181818]' : 'border-[#F2F2F2]')
+                  : (isDark ? 'border-[#08080a]' : 'border-[#eceef2]')"
+              />
             </div>
           </button>
 
@@ -56,7 +131,7 @@
           <UserProfileModal
             v-if="authStore.isAuthenticated"
             :is-open="showUserProfileModal"
-            :dark="true"
+            :dark="isDark"
             @close="showUserProfileModal = false"
             @open-analytics="handleAnalytics"
             @open-settings="showUserProfileModal = false"
@@ -68,297 +143,262 @@
       </div>
     </header>
 
-    <!-- 2. Centered Main Content Hub (Shown when on /dev home: Smoked Glass) -->
+    <!-- 2. Superadmin Command Home: Full-Screen Open Swiss Editorial + Pure 707 Blue Aura (Global px-[24px] Padding) -->
     <main 
       v-if="!currentTab"
-      class="relative flex-1 w-full h-full overflow-hidden flex flex-col items-center select-none"
+      class="relative flex-1 w-full h-full overflow-hidden flex flex-col justify-between px-[24px] pt-[112px] pb-[128px] select-none"
       data-name="Main Content Container"
     >
-      <!-- Grouped Headline + Categories Shortcut Section: Centered at 50vh -->
-      <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center w-full max-w-[800px] px-4 pointer-events-auto">
-        <section class="flex flex-col items-center gap-[28px] md:gap-[32px] w-full shrink-0" data-name="Intro Container">
-          
-          <!-- Smart Dynamic Editorial Dev Headline (Crisp White) -->
-          <h1 class="font-707 text-[28px] md:text-[30px] font-normal text-white text-center tracking-[-0.56px] leading-[36px] max-w-[780px] [text-wrap:balance] transition-all duration-300">
-            {{ adaptiveDevGreeting }}
-          </h1>
-
-          <!-- 4 Aligned Icons Container (Exact user mode gap & button tokens, default container hidden) -->
-          <div class="flex gap-[32px] md:gap-[40px] items-start justify-center px-[16px] py-[8px] w-full" data-name="Buttons Container">
-            
-            <!-- 1. Review Gate -->
-            <div class="flex flex-col gap-[10px] items-center justify-center w-[96px]" data-name="Button Container">
-              <div class="relative size-[88px]">
-                <button 
-                  @click="router.push('/dev/review')"
-                  class="category-menu-btn apple-glass-btn flex items-center justify-center p-[8px] rounded-[12px] size-full apple-press cursor-pointer transition-all duration-200 group bg-transparent hover:bg-white/[0.08] active:bg-white/[0.14]"
-                  :title="pick('Review Queue: Pending Submissions', 'Antrean Review: Pengajuan Menunggu')"
-                >
-                  <div class="size-[32px] relative shrink-0 flex items-center justify-center text-white/80 group-hover:text-white transition-colors">
-                    <Layers class="size-full stroke-[1.4] transition-transform duration-200 group-hover:scale-105" />
-                  </div>
-                </button>
-
-                <!-- Pending count badge -->
-                <span 
-                  v-if="pendingProjects.length > 0"
-                  class="absolute -top-1.5 -right-1.5 bg-white text-black font-707 text-[8.5px] tracking-wider uppercase px-1.5 py-0.5 rounded-[4px] pointer-events-none shadow-xs font-semibold"
-                >
-                  {{ pick('{n} New', '{n} Baru', { n: pendingProjects.length }) }}
-                </span>
-              </div>
-              <p class="font-707 text-[13px] md:text-[14px] text-white/80 group-hover:text-white text-center leading-[18px] font-normal transition-colors">
-                {{ pick('Review Queue', 'Antrean Review') }}
-              </p>
-            </div>
-
-            <!-- 2. Brand Houses -->
-            <div class="flex flex-col gap-[10px] items-center justify-center w-[96px]" data-name="Button Container">
-              <button 
-                @click="router.push('/dev/brands')"
-                class="category-menu-btn apple-glass-btn flex items-center justify-center p-[8px] rounded-[12px] size-[88px] apple-press cursor-pointer transition-all duration-200 group bg-transparent hover:bg-white/[0.08] active:bg-white/[0.14]"
-                :title="pick('Brand Directory', 'Daftar Brand')"
-              >
-                <div class="size-[32px] relative shrink-0 flex items-center justify-center text-white/80 group-hover:text-white transition-colors">
-                  <Building2 class="size-full stroke-[1.4] transition-transform duration-200 group-hover:scale-105" />
-                </div>
-              </button>
-              <p class="font-707 text-[13px] md:text-[14px] text-white/80 group-hover:text-white text-center leading-[18px] font-normal transition-colors">
-                {{ pick('Brands', 'Daftar Brand') }}
-              </p>
-            </div>
-
-            <!-- 3. Foundry Blueprints -->
-            <div class="flex flex-col gap-[10px] items-center justify-center w-[96px]" data-name="Button Container">
-              <button 
-                @click="router.push('/dev/foundry')"
-                class="category-menu-btn apple-glass-btn flex items-center justify-center p-[8px] rounded-[12px] size-[88px] apple-press cursor-pointer transition-all duration-200 group bg-transparent hover:bg-white/[0.08] active:bg-white/[0.14]"
-                :title="pick('Templates & Layouts', 'Template & Layout')"
-              >
-                <div class="size-[32px] relative shrink-0 flex items-center justify-center text-white/80 group-hover:text-white transition-colors">
-                  <Boxes class="size-full stroke-[1.4] transition-transform duration-200 group-hover:scale-105" />
-                </div>
-              </button>
-              <p class="font-707 text-[13px] md:text-[14px] text-white/80 group-hover:text-white text-center leading-[18px] font-normal transition-colors">
-                {{ pick('Templates', 'Template') }}
-              </p>
-            </div>
-
-            <!-- 4. Team Roster -->
-            <div class="flex flex-col gap-[10px] items-center justify-center w-[96px]" data-name="Button Container">
-              <button 
-                @click="router.push('/dev/roster')"
-                class="relative category-menu-btn apple-glass-btn flex items-center justify-center p-[8px] rounded-[12px] size-[88px] apple-press cursor-pointer transition-all duration-200 group bg-transparent hover:bg-white/[0.08] active:bg-white/[0.14]"
-                :title="pick('Team & Access', 'Tim & Akses')"
-              >
-                <div class="size-[32px] relative shrink-0 flex items-center justify-center text-white/80 group-hover:text-white transition-colors">
-                  <Users class="size-full stroke-[1.4] transition-transform duration-200 group-hover:scale-105" />
-                </div>
-                <span 
-                  v-if="pendingUsers.length > 0"
-                  class="absolute -top-1.5 -right-1.5 bg-white text-black font-707 text-[8.5px] tracking-wider uppercase px-1.5 py-0.5 rounded-[4px] pointer-events-none shadow-xs font-semibold"
-                >
-                  {{ pick('{n} New', '{n} Baru', { n: pendingUsers.length }) }}
-                </span>
-              </button>
-              <p class="font-707 text-[13px] md:text-[14px] text-white/80 group-hover:text-white text-center leading-[18px] font-normal transition-colors">
-                {{ pick('Team Roster', 'Tim & Akses') }}
-              </p>
-            </div>
-
-          </div>
-        </section>
+      <!-- Full-Bleed Soft Living 707 Blue Aura (Continuous Smooth Ambient Motion) -->
+      <div class="dev-aura-stage" aria-hidden="true">
+        <div class="dev-aura-blob dev-aura-cobalt" />
+        <div class="dev-aura-blob dev-aura-cyan" />
+        <div class="dev-aura-blob dev-aura-sapphire" />
       </div>
+      <div class="dev-aura-veil" aria-hidden="true" />
+      <div class="dev-aura-grain" aria-hidden="true" />
+
+      <!-- Row 1: Upper-Left Dynamic Editorial Display Headline (64px below 48px Header, always 2 Medium lines) -->
+      <div class="relative z-10 flex flex-col items-start max-w-[920px]">
+        <h1 class="dev-hero-title font-707 text-[40px] sm:text-[54px] md:text-[64px] lg:text-[72px] font-medium tracking-[-0.042em] leading-[1.02]">
+          <span class="block">{{ adaptiveDevGreeting.line1 }}</span>
+          <span class="block">{{ adaptiveDevGreeting.line2 }}</span>
+        </h1>
+
+        <div class="mt-4 sm:mt-5 flex items-center gap-2.5">
+          <p class="text-[14.5px] sm:text-[16px] font-normal leading-[1.45] tracking-[-0.01em] dev-ink-secondary">
+            {{ pick('Studio Control', 'Kontrol Studio') }}
+          </p>
+          <button
+            type="button"
+            @click="showWhatsNewModal = true"
+            class="inline-flex items-center px-[7px] py-[2.5px] rounded-[5px] text-[10.5px] font-sans font-medium leading-none whitespace-nowrap cursor-pointer transition-colors apple-press"
+            :class="isDark
+              ? 'bg-white/[0.10] hover:bg-white/[0.16] border border-white/[0.14] text-white/85'
+              : 'bg-black/[0.06] hover:bg-black/[0.11] border border-black/[0.09] text-[#222222]'"
+            :title="pick('What\'s new in Design Studio 2.0', 'Yang baru di Design Studio 2.0')"
+          >
+            2.0
+          </button>
+        </div>
+
+        <!-- Primary Hero Action (Largest 48px Apple Liquid Glass Pill + Animated 707 Blue Outline Sheen) + Triage Links -->
+        <div class="mt-7 flex flex-wrap items-center gap-5">
+          <button
+            type="button"
+            @click="showSetupModal = true"
+            class="dev-hero-glass-btn relative inline-flex items-center justify-center gap-2 h-[48px] px-6 rounded-full text-[14px] font-medium tracking-[-0.015em] cursor-pointer outline-none select-none"
+          >
+            <span class="dev-glass-rim" aria-hidden="true" />
+            <span class="dev-hero-sheen-track" aria-hidden="true">
+              <FocusBlueSheenBorder
+                :active="true"
+                :radius="999"
+                :loop="true"
+                :loop-duration-ms="3200"
+                :stroke-width="1.85"
+              />
+            </span>
+            <Plus class="relative z-10 w-4 h-4 stroke-[2]" />
+            <span class="relative z-10">{{ pick('New Project', 'Proyek Baru') }}</span>
+          </button>
+
+          <button
+            v-if="pendingProjects.length > 0"
+            type="button"
+            @click="router.push('/dev/review')"
+            class="dev-triage-link group inline-flex items-center gap-2 text-[12.5px] font-medium cursor-pointer bg-transparent border-0 p-0 transition-opacity"
+          >
+            <span class="size-[6px] rounded-full bg-[#0D72CB] shadow-[0_0_8px_rgba(13,114,203,0.6)]" />
+            <span>
+              {{
+                pendingProjects.length === 1
+                  ? pick('1 campaign awaiting review', '1 kampanye menunggu review')
+                  : pick('{n} campaigns awaiting review', '{n} kampanye menunggu review', { n: pendingProjects.length })
+              }}
+            </span>
+            <ArrowRight class="w-3.5 h-3.5 stroke-[1.9] transition-transform duration-200 group-hover:translate-x-[3px]" />
+          </button>
+
+          <button
+            v-if="pendingUsers.length > 0"
+            type="button"
+            @click="router.push('/dev/requests')"
+            class="dev-triage-link group inline-flex items-center gap-2 text-[12.5px] font-medium cursor-pointer bg-transparent border-0 p-0 transition-opacity"
+          >
+            <span class="size-[6px] rounded-full bg-sky-400" />
+            <span>
+              {{
+                pendingUsers.length === 1
+                  ? pick('1 access request', '1 permintaan akses')
+                  : pick('{n} access requests', '{n} permintaan akses', { n: pendingUsers.length })
+              }}
+            </span>
+            <ArrowRight class="w-3.5 h-3.5 stroke-[1.9] transition-transform duration-200 group-hover:translate-x-[3px]" />
+          </button>
+        </div>
+      </div>
+
+      <!-- Row 2: Bottom Full-Width Open Swiss Grid with Apple Liquid Glass Menu Cards -->
+      <nav
+        aria-label="Dev Portal Navigation"
+        class="relative z-10 w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(84px,0.55fr)_repeat(4,minmax(0,1fr))] gap-4 xl:gap-5 items-stretch pt-4"
+      >
+        <!-- Iconic Swiss Asterisk Anchor Column -->
+        <div class="hidden lg:flex flex-col justify-between py-2 pr-3" aria-hidden="true">
+          <svg
+            viewBox="0 0 36 36"
+            fill="none"
+            class="size-[36px] dev-asterisk transition-transform duration-500 ease-out"
+            :style="asteriskStyle"
+          >
+            <g stroke="currentColor" stroke-width="5.2" stroke-linecap="butt">
+              <line x1="18" y1="3" x2="18" y2="33" />
+              <line x1="5" y1="10.5" x2="31" y2="25.5" />
+              <line x1="31" y1="10.5" x2="5" y2="25.5" />
+            </g>
+          </svg>
+          <div class="flex flex-col gap-2.5">
+            <div class="h-[1px] w-full dev-hairline" />
+            <span class="text-[11px] font-mono tracking-[0.04em] dev-ink-meta">2026</span>
+          </div>
+        </div>
+
+        <!-- 4 Apple Liquid Glass Menu Cards -->
+        <button
+          v-for="(item, idx) in devMenuItems"
+          :key="item.id"
+          type="button"
+          class="dev-nav-col dev-liquid-card group relative text-left flex flex-col justify-between gap-7 sm:gap-9 rounded-[24px] p-5 sm:p-6 overflow-hidden cursor-pointer outline-none"
+          @click="handleDevMenuAction(item.id)"
+          @mouseenter="hoveredNavIdx = idx"
+          @mouseleave="hoveredNavIdx = null"
+          @focus="hoveredNavIdx = idx"
+          @blur="hoveredNavIdx = null"
+        >
+          <!-- Optical Diagonal Specular Rim (Apple Liquid Glass) -->
+          <span class="dev-glass-rim" aria-hidden="true" />
+
+          <!-- Card Top: Title + Live Count Pill -->
+          <div class="relative z-10 flex flex-col gap-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[15px] sm:text-[16px] font-medium tracking-[-0.018em] leading-[1.25] dev-ink-primary">
+                {{ item.title }}
+              </span>
+              <span
+                class="inline-flex items-center justify-center min-w-[22px] h-[20px] px-1.5 rounded-full text-[10.5px] font-medium tabular-nums leading-none shrink-0 transition-colors"
+                :class="item.alert
+                  ? 'bg-[#0D72CB] text-white shadow-[0_2px_10px_rgba(13,114,203,0.45)]'
+                  : 'dev-count-pill'"
+              >
+                {{ item.badge }}
+              </span>
+            </div>
+            <p class="text-[12.5px] sm:text-[13px] leading-[1.45] dev-ink-secondary">
+              {{ item.subtitle }}
+            </p>
+          </div>
+
+          <!-- Card Bottom Baseline: Micro Label + Glide Arrow (Divider-Free) -->
+          <div class="relative z-10 flex items-center justify-between gap-2 text-[11px] sm:text-[11.5px] dev-ink-meta transition-colors">
+            <span class="truncate">{{ item.footerMeta }}</span>
+            <ArrowRight class="w-3.5 h-3.5 stroke-[1.75] shrink-0 transition-transform duration-300 group-hover:translate-x-[4px]" />
+          </div>
+        </button>
+      </nav>
     </main>
 
-    <!-- 3. Full-Page Sub-Route Workspaces (Option 2: Following Global Padding w-full px-[24px]) -->
+    <!-- 3. Full-Page Sub-Route Workspaces (Exact CampaignHub 2.0 Global 24px Padding & Fit-to-Screen Lock) -->
     <main 
       v-else
-      class="flex-1 w-full overflow-y-auto select-none px-[24px] py-[20px] md:py-[24px]"
+      class="dev-subroute-main flex-1 w-full select-none px-[24px] pt-[12px] md:pt-[14px] relative font-sans font-normal tracking-normal"
+      :class="[
+        isDark ? 'dev-subroute-dark' : 'dev-subroute-light-native',
+        'overflow-y-auto md:overflow-hidden flex flex-col pb-[20px]'
+      ]"
       data-name="Subroute Workspace Container"
     >
-      <div class="w-full flex flex-col gap-6">
+      <div class="w-full flex flex-col flex-1 min-h-0 gap-4">
         
-        <!-- Header Banner -->
-        <div class="flex flex-col gap-1 pb-4 border-b border-white/[0.08]">
-          <div class="flex items-center gap-2">
-            <h2 class="text-[22px] font-medium text-white font-707 tracking-tight">
+        <!-- Frameless Page Header Row for Governance Tabs (ReviewQueueWorkbench renders its own exact CampaignHub header row) -->
+        <div
+          v-if="currentTab !== 'review'"
+          class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pt-1"
+        >
+          <div class="min-w-0">
+            <h2
+              class="text-[20px] font-medium tracking-[-0.02em] leading-tight"
+              :class="isDark ? 'text-white' : 'text-[#111111]'"
+            >
               {{ subrouteMeta.title }}
             </h2>
-            <span 
-              v-if="subrouteMeta.count !== undefined" 
-              class="px-2 py-0.5 rounded-[5px] bg-white/[0.08] text-[11px] text-white/90 font-medium border border-white/10"
+            <p
+              class="text-[12px] mt-1 truncate"
+              :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'"
             >
-              {{ subrouteMeta.count }}
-            </span>
-          </div>
-          <p class="text-[13px] text-neutral-400 font-light">
-            {{ subrouteMeta.description }}
-          </p>
-        </div>
-
-        <!-- SUBROUTE 1: REVIEW GATE -->
-        <div v-if="currentTab === 'review'" class="flex flex-col gap-6">
-          <div v-if="pendingProjects.length === 0" class="py-20 text-center flex flex-col items-center justify-center gap-3 bg-transparent rounded-[16px] border border-white/[0.08]">
-            <div class="size-12 rounded-full bg-moss-950/60 text-moss-300 flex items-center justify-center border border-moss-700/50">
-              <CheckCircle2 class="size-6 stroke-[1.6]" />
-            </div>
-            <div class="flex flex-col gap-1 items-center">
-              <h3 class="text-[17px] font-medium text-white">{{ pick('All caught up — nothing waiting for review', 'Semua beres — belum ada yang perlu direview') }}</h3>
-              <p class="text-[13px] text-neutral-400 max-w-[420px]">
-                {{ pick('No campaigns are waiting for approval right now. New submissions from brands will show up here.', 'Belum ada kampanye yang nunggu persetujuan. Pengajuan baru dari tim brand bakal langsung muncul di sini.') }}
-              </p>
-            </div>
+              {{ subrouteMeta.description }}
+            </p>
           </div>
 
-          <div v-else class="grid grid-cols-1 gap-4">
-            <div 
-              v-for="p in pendingProjects" 
-              :key="p.id"
-              class="p-6 bg-transparent rounded-[16px] border border-white/[0.08] hover:border-white/20 hover:bg-white/[0.02] transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-6"
+          <!-- Instant Governance Tab Switcher (Exact CampaignHub Segmented Track) -->
+          <nav
+            v-if="isGovernanceTab"
+            class="studio-segmented-track self-start sm:self-auto shrink-0"
+            :class="isDark ? 'is-dark' : ''"
+            role="tablist"
+            aria-label="Governance sections"
+          >
+            <button
+              v-for="tab in governanceTabs"
+              :key="tab.id"
+              type="button"
+              role="tab"
+              :aria-selected="currentTab === tab.id"
+              @click="router.push(tab.route)"
+              class="studio-segmented-tab h-[30px] px-3.5 text-[12px] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              :class="[isDark ? 'is-dark' : '', currentTab === tab.id ? 'is-active' : '']"
             >
-              <div class="flex flex-col gap-2 min-w-0">
-                <div class="flex items-center gap-2">
-                  <span class="text-[10px] uppercase px-2 py-0.5 rounded bg-white text-black font-semibold">
-                    {{ p.brand_slug || 'atmos' }}
-                  </span>
-                  <span class="text-[10.5px] text-amber-300 bg-amber-950/60 border border-amber-800/60 px-2 py-0.5 rounded">
-                    {{ p.pending_update_at ? pick('Live Update', 'Update Halaman Tayang') : pick('New Launch', 'Peluncuran Baru') }}
-                  </span>
-                  <span class="text-[11px] text-neutral-400">
-                    {{ pick('Submitted {date}', 'Diajukan {date}', { date: formatDate(p.pending_update_at || p.updated_at) }) }}
-                  </span>
-                </div>
-
-                <h3 class="text-[20px] font-medium text-white truncate">{{ p.title }}</h3>
-                
-                <span class="text-[12px] text-neutral-400">
-                  {{ pick('Public Link:', 'Link Publik:') }} <code class="px-1.5 py-0.5 rounded bg-white/[0.08] text-white/90">/{{ p.brand_slug || 'atmos' }}/{{ p.slug }}</code>
-                </span>
-              </div>
-
-              <div class="flex items-center gap-2.5 shrink-0">
-                <button
-                  type="button"
-                  @click="handleInspectProject(p)"
-                  class="h-[36px] px-4 rounded-[8px] border border-white/15 bg-white/[0.05] hover:bg-white/[0.1] text-[11.5px] uppercase tracking-wider text-white transition-colors cursor-pointer flex items-center gap-1.5"
-                >
-                  <ExternalLink class="w-3.5 h-3.5" />
-                  <span>{{ pick('Inspect', 'Periksa') }}</span>
-                </button>
-                <button
-                  type="button"
-                  @click="handleApproveProject(p.id)"
-                  class="h-[36px] px-5 rounded-[8px] bg-white text-black hover:bg-neutral-200 text-[11.5px] uppercase tracking-wider transition-colors cursor-pointer border-none flex items-center gap-1.5 shadow-xs font-semibold"
-                >
-                  <CheckCircle2 class="w-3.5 h-3.5" />
-                  <span>{{ pick('Approve & Publish', 'Setujui & Tayangkan') }}</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- SUBROUTE 2: BRAND HOUSES -->
-        <div v-if="currentTab === 'brands'" class="flex flex-col gap-6">
-          <!-- Search & Action Toolbar -->
-          <div class="flex items-center justify-between gap-4">
-            <div class="relative w-full max-w-[340px]">
-              <Search class="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-neutral-400" />
-              <input 
-                v-model="brandSearchQuery"
-                type="text" 
-                :placeholder="pick('Search brands...', 'Cari brand...')" 
-                class="w-full h-[36px] pl-9 pr-3 rounded-[8px] border border-white/10 bg-[#141414] text-[13px] text-white placeholder:text-neutral-500 focus:outline-none focus:border-white/30 transition-colors"
+              <span>{{ tab.label }}</span>
+              <span
+                v-if="tab.alert"
+                class="size-[5.5px] rounded-full bg-[#0D72CB]"
               />
-            </div>
-
-            <button 
-              type="button" 
-              @click="showAddBrandModal = true" 
-              class="h-[36px] px-3.5 rounded-[8px] bg-white text-black hover:bg-neutral-200 text-[11px] uppercase tracking-wider transition-colors cursor-pointer border-none flex items-center gap-1.5 apple-press shadow-xs font-semibold shrink-0"
-            >
-              <Plus class="w-3.5 h-3.5 stroke-[2.5]" />
-              <span>{{ pick('New Brand', 'Brand Baru') }}</span>
+              <span v-else class="text-[10.5px] opacity-65 tabular-nums">{{ tab.count }}</span>
             </button>
-          </div>
-
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-            <div 
-              v-for="brand in filteredBrands" 
-              :key="brand.id"
-              class="bg-[#141414] rounded-[16px] border border-white/10 hover:border-white/20 p-5 flex flex-col justify-between gap-5 shadow-xs hover:shadow-md transition-all"
-            >
-              <div class="flex flex-col gap-3.5">
-                <div class="flex items-center justify-between">
-                  <div class="flex items-center gap-3">
-                    <div class="size-10 rounded-[10px] bg-white text-black flex items-center justify-center font-707 text-[14px] font-semibold uppercase tracking-tight">
-                      {{ brand.name.slice(0, 2) }}
-                    </div>
-                    <div class="flex flex-col">
-                      <h3 class="text-[17px] font-medium text-white leading-tight">{{ brand.name }}</h3>
-                      <span class="text-[11.5px] text-neutral-400">/{{ brand.slug }}</span>
-                    </div>
-                  </div>
-                  
-                  <span class="px-2 py-0.5 rounded-[5px] bg-white/[0.08] border border-white/10 text-[11px] text-neutral-300 font-medium">
-                    {{ getBrandDropCount(brand) === 1 ? pick('1 Campaign', '1 Kampanye') : pick('{n} Campaigns', '{n} Kampanye', { n: getBrandDropCount(brand) }) }}
-                  </span>
-                </div>
-
-                <div class="flex items-center flex-wrap gap-1.5 text-[11px]">
-                  <span class="text-neutral-500">{{ pick('Team:', 'Tim:') }}</span>
-                  <span 
-                    v-for="pic in getBrandPics(brand)" 
-                    :key="pic.id" 
-                    class="px-2 py-0.5 rounded bg-white/[0.06] text-neutral-300 border border-white/5"
-                  >
-                    {{ pic.name }}
-                  </span>
-                  <span v-if="getBrandPics(brand).length === 0" class="text-neutral-500 italic">{{ pick('No one assigned', 'Belum ada PIC') }}</span>
-                </div>
-
-                <div v-if="getBrandProjects(brand).length > 0" class="flex flex-col divide-y divide-white/[0.05] border-t border-white/[0.08] pt-2">
-                  <div 
-                    v-for="p in getBrandProjects(brand).slice(0, 3)" 
-                    :key="p.id"
-                    class="py-1.5 flex items-center justify-between text-[12px]"
-                  >
-                    <span class="truncate max-w-[180px] text-neutral-300">{{ p.title }}</span>
-                    <span 
-                      class="text-[9.5px] px-1.5 py-0.2 rounded border uppercase font-medium"
-                      :class="isLiveProject(p) ? 'bg-moss-950/60 text-moss-300 border-moss-700/50' : 'bg-white/[0.06] text-neutral-400 border-white/10'"
-                    >
-                      {{ formatProjectStatus(p) }}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div class="flex items-center justify-between pt-3.5 border-t border-white/[0.08]">
-                <button
-                  type="button"
-                  @click="openBrandDetailsModal(brand)"
-                  class="h-[32px] px-3 rounded-[8px] border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] text-[11.5px] uppercase tracking-wider text-neutral-300 hover:text-white transition-colors cursor-pointer flex items-center gap-1.5"
-                  :title="pick('Edit brand name and link', 'Ubah nama dan link brand')"
-                >
-                  <Settings class="w-3.5 h-3.5 text-neutral-400" />
-                  <span>{{ pick('Settings', 'Pengaturan') }}</span>
-                </button>
-
-                <button
-                  type="button"
-                  @click="handleAddPicForBrand(brand)"
-                  class="h-[32px] px-3.5 rounded-[8px] bg-white text-black hover:bg-neutral-200 text-[11.5px] uppercase tracking-wider font-semibold transition-colors cursor-pointer border-none flex items-center gap-1.5 apple-press shadow-xs"
-                  :title="pick('Assign a team member as PIC for {name}', 'Tugaskan anggota tim jadi PIC untuk {name}', { name: brand.name })"
-                >
-                  <UserPlus class="w-3.5 h-3.5 stroke-[2]" />
-                  <span>{{ pick('+ Add PIC', '+ Tambah PIC') }}</span>
-                </button>
-              </div>
-            </div>
-          </div>
+          </nav>
         </div>
+
+        <!-- SUBROUTE 1: REVIEW WORKBENCH (100% Campaign Hub 2.0 Style + Split-Pane Live Preview & Audit) -->
+        <ReviewQueueWorkbench
+          v-if="currentTab === 'review'"
+          :dark="isDark"
+          :projects="editorStore.projects"
+          :brands="brandStore.brands"
+          @inspect="handleInspectProject"
+        />
+
+        <!-- SUBROUTE 2: BRAND WORKSPACES (100% Campaign Hub 2.0 + Rules Master–Detail Layout) -->
+        <BrandsWorkbench
+          v-if="currentTab === 'brands'"
+          :dark="isDark"
+          :brands="brandStore.brands"
+          :projects="editorStore.projects"
+          :users="authStore.users"
+          :pending-requests-count="pendingUsers.length"
+          @add-brand="showAddBrandModal = true"
+          @open-team="handleAddPicForBrand"
+          @open-campaigns="openBrandProjectsModal"
+          @open-requests="router.push('/dev/requests')"
+        />
+
+        <!-- SUBROUTE 3: USER REQUESTS (100% Campaign Hub 2.0 + Rules Master–Detail Layout) -->
+        <UserRequestsWorkbench
+          v-else-if="currentTab === 'requests'"
+          :dark="isDark"
+          :users="authStore.users"
+          :brands="brandStore.brands"
+          @reset-password="openPasswordModal"
+        />
 
         <!-- SUBROUTE 3: FOUNDRY -->
         <div v-else-if="currentTab === 'foundry'" class="flex flex-col gap-6">
@@ -957,7 +997,7 @@
               @click="handleClearMediaConfirm" 
               class="hover:text-red-400 transition-colors cursor-pointer bg-transparent border-none p-0 text-[11px] text-neutral-500"
             >
-              {{ pick('Clear Media Storage', 'Bersihkan Penyimpanan Media') }}
+              {{ pick('Delete All Uploaded Images', 'Hapus Semua Gambar') }}
             </button>
           </div>
         </div>
@@ -969,7 +1009,7 @@
     <!-- ALL MODALS (Standardized 707 Tokens)                     -->
     <!-- ======================================================== -->
 
-    <!-- Modal 1: Add Brand -->
+    <!-- Modal 1: Add Brand (Native Light & Dark Liquid Glass Token Parity) -->
     <Teleport to="body">
       <Transition name="hub-fade">
         <div 
@@ -977,54 +1017,89 @@
           class="fixed inset-0 z-50 studio-glass-scrim flex items-center justify-center p-4 font-sans tracking-normal select-none"
           @click.self="showAddBrandModal = false"
         >
-          <div class="studio-glass-modal is-dark w-full max-w-[440px] overflow-hidden flex flex-col animate-apple-pop text-white">
-            <div class="px-5 py-3.5 border-b border-white/10 flex items-center justify-between">
-              <h3 class="text-[15px] font-medium text-white">{{ pick('New Brand', 'Brand Baru') }}</h3>
+          <div
+            class="studio-glass-modal w-full max-w-[440px] overflow-hidden flex flex-col animate-apple-pop"
+            :class="isDark ? 'is-dark text-white' : 'text-[#111111]'"
+          >
+            <div
+              class="px-5 py-4 border-b-[0.5px] flex items-center justify-between"
+              :class="isDark ? 'border-white/[0.08]' : 'border-black/[0.07]'"
+            >
+              <div>
+                <h3 class="text-[15.5px] font-medium tracking-[-0.015em]">{{ pick('New Brand', 'Brand Baru') }}</h3>
+                <p class="text-[11.5px] mt-0.5" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">
+                  {{ pick('Add a brand with its own public event link.', 'Tambahkan brand dengan link acaranya sendiri.') }}
+                </p>
+              </div>
               <button 
                 type="button" 
                 @click="showAddBrandModal = false" 
-                class="size-7 rounded-[6px] hover:bg-white/10 flex items-center justify-center text-neutral-400 hover:text-white cursor-pointer border-none bg-transparent"
+                class="size-7 rounded-full flex items-center justify-center cursor-pointer border-0 transition-colors"
+                :class="isDark ? 'bg-white/[0.08] hover:bg-white/[0.15] text-white' : 'bg-black/[0.05] hover:bg-black/[0.10] text-[#111111]'"
               >
-                <X class="w-4 h-4" />
+                <X class="w-3.5 h-3.5" />
               </button>
             </div>
 
             <form @submit.prevent="handleAddBrandSubmit" class="p-5 flex flex-col gap-4">
-              <div class="flex flex-col gap-1">
-                <label class="text-[11px] uppercase tracking-normal text-neutral-400 font-medium">{{ pick('Brand Name', 'Nama Brand') }}</label>
+              <div class="flex flex-col gap-1.5">
+                <label class="text-[11.5px] font-medium" :class="isDark ? 'text-white/65' : 'text-[#525252]'">
+                  {{ pick('Brand Name', 'Nama Brand') }}
+                </label>
                 <input 
                   v-model="newBrandName" 
                   type="text" 
                   required 
                   :placeholder="pick('e.g. atmos Indonesia', 'mis. atmos Indonesia')" 
-                  class="w-full h-[36px] px-3 rounded-[8px] bg-white/[0.05] border border-white/15 text-[12.5px] font-sans font-light text-white outline-none focus:border-white/40 focus:bg-white/[0.08] transition-all placeholder:text-neutral-500"
+                  class="w-full h-[38px] px-3 rounded-[10px] border-[0.5px] text-[12.5px] font-sans outline-none transition-colors"
+                  :class="isDark
+                    ? 'bg-white/[0.06] border-transparent text-[#F5F5F5] placeholder:text-white/35 focus:bg-white/[0.09] focus:border-[#0D72CB]/60'
+                    : 'bg-white border-black/[0.10] text-[#111111] placeholder:text-black/35 focus:border-[#0D72CB]'"
                 />
               </div>
 
-              <div class="flex flex-col gap-1">
-                <label class="text-[11px] uppercase tracking-normal text-neutral-400 font-medium">{{ pick('Link Path', 'Path Link') }}</label>
-                <div class="flex items-center gap-1.5">
-                  <span class="text-[12px] text-neutral-500">events.707.co.id/</span>
+              <div class="flex flex-col gap-1.5">
+                <label class="text-[11.5px] font-medium inline-flex items-center gap-1" :class="isDark ? 'text-white/65' : 'text-[#525252]'">
+                  <span>{{ pick('Brand Link', 'Link Brand') }}</span>
+                  <InfoHint
+                    :text="pick('Shown at the start of every live event link for this brand, e.g. events.707.co.id/atmos.', 'Muncul di awal setiap link acara publik brand ini, mis. events.707.co.id/atmos.')"
+                  />
+                </label>
+                <div
+                  class="flex items-center h-[38px] rounded-[10px] border-[0.5px] overflow-hidden transition-colors"
+                  :class="isDark
+                    ? 'bg-white/[0.06] border-transparent focus-within:bg-white/[0.09] focus-within:border-[#0D72CB]/60'
+                    : 'bg-white border-black/[0.10] focus-within:border-[#0D72CB]'"
+                >
+                  <span
+                    class="px-3 text-[11.5px] font-mono select-none shrink-0 border-r-[0.5px] h-full inline-flex items-center"
+                    :class="isDark ? 'text-white/40 border-white/[0.08]' : 'text-black/40 border-black/[0.06] bg-black/[0.02]'"
+                  >
+                    events.707.co.id/
+                  </span>
                   <input 
                     v-model="newBrandSlug" 
                     type="text" 
                     placeholder="atmos" 
-                    class="flex-1 h-[36px] px-3 rounded-[8px] bg-white/[0.05] border border-white/15 text-[12.5px] text-white outline-none focus:border-white/40 focus:bg-white/[0.08] transition-all placeholder:text-neutral-500"
+                    class="flex-1 min-w-0 h-full px-3 bg-transparent border-0 outline-none text-[12.5px] font-mono"
+                    :class="isDark ? 'text-[#F5F5F5] placeholder:text-white/35' : 'text-[#111111] placeholder:text-black/35'"
                   />
                 </div>
               </div>
 
-              <div class="pt-2 flex justify-end gap-2">
+              <div class="pt-1 flex justify-end gap-2">
                 <button 
                   type="button" 
                   @click="showAddBrandModal = false" 
-                  class="px-3.5 h-[32px] rounded-[8px] border border-white/15 bg-white/[0.05] hover:bg-white/[0.1] text-[12px] font-medium text-neutral-300 hover:text-white transition-colors cursor-pointer"
+                  class="editor-glass-btn h-[36px] px-4 rounded-full text-[12.5px] font-medium cursor-pointer apple-press"
+                  :class="isDark ? 'is-dark' : ''"
                 >
                   {{ pick('Cancel', 'Batal') }}
                 </button>
                 <button 
                   type="submit" 
-                  class="px-4 h-[32px] rounded-[8px] bg-white text-black hover:bg-neutral-200 text-[12px] font-semibold transition-colors cursor-pointer border-none apple-press"
+                  class="h-[36px] px-5 rounded-full text-[12.5px] font-medium cursor-pointer border-0 transition-all apple-press"
+                  :class="isDark ? 'bg-white text-[#111111] hover:bg-neutral-200' : 'editor-primary-btn'"
                 >
                   {{ pick('Create Brand', 'Buat Brand') }}
                 </button>
@@ -1106,8 +1181,7 @@
       </Transition>
     </Teleport>
 
-    <!-- Modal 3: Add User -->
-    <!-- Assign Brand PIC from the Team Roster -->
+    <!-- Brand Team & Access Modal (View Brand Members · Invite ONLY Existing Registered Users) -->
     <Teleport to="body">
       <Transition name="hub-fade">
         <div 
@@ -1115,85 +1189,267 @@
           class="fixed inset-0 z-50 studio-glass-scrim flex items-center justify-center p-4 font-sans tracking-normal select-none"
           @click.self="showAssignPicModal = false"
         >
-          <div class="studio-glass-modal is-dark w-full max-w-[480px] max-h-[85vh] overflow-hidden flex flex-col animate-apple-pop text-white" data-name="Assign Brand PIC">
-            <div class="px-5 py-3.5 border-b border-white/10 flex items-center justify-between shrink-0">
-              <div class="flex flex-col">
-                <h3 class="text-[15px] font-medium text-white">{{ pick('Assign PIC', 'Tugaskan PIC') }}</h3>
-                <span class="text-[11px] text-moss-300">{{ pick('{brand} · from Team Roster', '{brand} · dari Daftar Tim', { brand: assignPicBrand.name }) }}</span>
-              </div>
-              <button 
-                type="button" 
-                @click="showAssignPicModal = false" 
-                class="size-7 rounded-[6px] hover:bg-white/10 flex items-center justify-center text-neutral-400 hover:text-white cursor-pointer border-none bg-transparent"
-              >
-                <X class="w-4 h-4" />
-              </button>
-            </div>
-
-            <div class="px-5 pt-4 pb-2 shrink-0">
-              <div class="relative">
-                <Search class="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-neutral-500" />
-                <input 
-                  v-model="assignPicSearch" 
-                  type="text" 
-                  :placeholder="pick('Search team members...', 'Cari anggota tim...')" 
-                  class="w-full h-[36px] pl-9 pr-3 rounded-[8px] bg-white/[0.05] border border-white/15 text-[12.5px] text-white outline-none focus:border-white/40 placeholder:text-neutral-500"
-                />
-              </div>
-            </div>
-
-            <div class="flex-1 min-h-0 overflow-y-auto px-5 pb-3 flex flex-col gap-1.5">
-              <div v-if="assignablePicCandidates.length === 0" class="py-10 text-center text-[12px] text-neutral-400">
-                {{ assignPicSearch.trim()
-                  ? pick('No team member matches your search.', 'Tidak ada anggota tim yang cocok.')
-                  : pick('No active team members yet. Invite someone or approve a pending request in Team Roster.', 'Belum ada anggota tim aktif. Undang anggota baru atau setujui permintaan di Tim & Akses.') }}
-              </div>
-              <div
-                v-for="u in assignablePicCandidates"
-                :key="u.id"
-                class="flex items-center gap-3 p-2.5 rounded-[8px] border"
-                :class="isPicOfBrand(u, assignPicBrand) ? 'border-white/25 bg-white/[0.06]' : 'border-white/10 bg-transparent'"
-              >
-                <div class="size-8 rounded-full bg-white/10 flex items-center justify-center text-[11px] text-white shrink-0 uppercase">
-                  {{ (u.name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('') }}
-                </div>
-                <div class="flex-1 min-w-0">
-                  <div class="text-[13px] text-white truncate">{{ u.name }}</div>
-                  <div class="text-[11px] text-neutral-400 truncate">
-                    {{ u.email }} · {{ u.role === 'superadmin' ? pick('Superadmin', 'Superadmin') : pick('Brand PIC', 'PIC Brand') }}
-                  </div>
-                  <div v-if="otherBrandsOf(u, assignPicBrand).length" class="text-[10.5px] text-neutral-500 truncate">
-                    {{ pick('Also: {brands}', 'Juga di: {brands}', { brands: otherBrandsOf(u, assignPicBrand).map(formatBrandName).join(', ') }) }}
-                  </div>
-                </div>
-                <span v-if="hasGlobalAccess(u)" class="text-[10.5px] uppercase tracking-wider text-neutral-400 shrink-0" :title="pick('Already has access to every brand. Change this in Team Roster.', 'Sudah punya akses ke semua brand. Ubah di Tim & Akses.')">
-                  {{ pick('All Brands', 'Semua Brand') }}
-                </span>
+          <div
+            class="studio-glass-modal w-full max-w-[540px] max-h-[85vh] overflow-hidden flex flex-col animate-apple-pop"
+            :class="isDark ? 'is-dark text-white' : 'text-[#111111]'"
+            data-name="Brand Team & Access"
+          >
+            <!-- Modal Header -->
+            <div
+              class="px-5 py-4 border-b-[0.5px] flex items-center justify-between gap-3 shrink-0"
+              :class="isDark ? 'border-white/[0.08]' : 'border-black/[0.07]'"
+            >
+              <div class="flex items-center gap-2.5 min-w-0">
                 <button
-                  v-else
+                  v-if="brandTeamModalMode === 'invite'"
                   type="button"
-                  :disabled="assignPicBusyId === u.id"
-                  @click="togglePicAssignment(u, assignPicBrand)"
-                  class="h-[30px] px-3 rounded-[8px] text-[11px] uppercase tracking-wider cursor-pointer shrink-0 disabled:opacity-40 transition-colors"
-                  :class="isPicOfBrand(u, assignPicBrand) ? 'bg-transparent text-neutral-300 border border-white/20 hover:border-white/40 hover:text-white' : 'bg-white text-black border-none hover:bg-neutral-200 font-semibold'"
+                  @click="brandTeamModalMode = 'members'; existingMemberSearch = ''"
+                  class="size-7 rounded-full flex items-center justify-center cursor-pointer border-0 transition-colors shrink-0"
+                  :class="isDark ? 'bg-white/[0.08] hover:bg-white/[0.15] text-white' : 'bg-black/[0.05] hover:bg-black/[0.10] text-[#111111]'"
+                  :title="pick('Back to team', 'Kembali ke tim')"
                 >
-                  {{ isPicOfBrand(u, assignPicBrand) ? pick('Remove', 'Hapus') : pick('Assign', 'Tugaskan') }}
+                  <ChevronLeft class="w-4 h-4" />
+                </button>
+                <div class="flex flex-col min-w-0">
+                  <h3 class="text-[15.5px] font-medium tracking-[-0.015em] truncate">
+                    {{ brandTeamModalMode === 'invite'
+                      ? pick('Invite to {brand}', 'Undang ke {brand}', { brand: assignPicBrand.name })
+                      : pick('{brand} · Assigned Team', '{brand} · Tim Terdaftar', { brand: assignPicBrand.name }) }}
+                  </h3>
+                  <span class="text-[11.5px] mt-0.5 truncate" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">
+                    {{ brandTeamModalMode === 'invite'
+                      ? pick('Select an existing registered Studio user from any brand.', 'Pilih pengguna Studio yang sudah terdaftar dari brand mana saja.')
+                      : pick('Manage members assigned to this brand workspace.', 'Kelola anggota yang ditugaskan di workspace brand ini.') }}
+                  </span>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button
+                  v-if="brandTeamModalMode === 'members'"
+                  type="button"
+                  @click="brandTeamModalMode = 'invite'; existingMemberSearch = ''"
+                  class="editor-glass-btn h-[30px] px-3 rounded-full text-[11.5px] font-medium inline-flex items-center gap-1 cursor-pointer apple-press"
+                  :class="isDark ? 'is-dark' : ''"
+                >
+                  <Plus class="w-3.5 h-3.5" />
+                  <span>{{ pick('Invite', 'Undang') }}</span>
+                </button>
+                <button 
+                  type="button" 
+                  @click="showAssignPicModal = false" 
+                  class="size-7 rounded-full flex items-center justify-center cursor-pointer border-0 transition-colors"
+                  :class="isDark ? 'bg-white/[0.08] hover:bg-white/[0.15] text-white' : 'bg-black/[0.05] hover:bg-black/[0.10] text-[#111111]'"
+                >
+                  <X class="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>
 
-            <div class="px-5 py-3 border-t border-white/10 flex items-center justify-between gap-2 shrink-0">
+            <!-- VIEW A: ASSIGNED MEMBERS FOR THIS BRAND -->
+            <template v-if="brandTeamModalMode === 'members'">
+              <div v-if="brandAssignedMembers.length > 0 || assignPicSearch.trim()" class="px-5 pt-4 pb-2.5 shrink-0">
+                <div
+                  class="editor-glass-btn relative flex items-center h-[34px] rounded-full px-3 w-full gap-1.5"
+                  :class="isDark ? 'is-dark' : ''"
+                >
+                  <Search class="size-3.5 shrink-0 opacity-50" />
+                  <input 
+                    v-model="assignPicSearch" 
+                    type="text" 
+                    :placeholder="pick('Search members in {brand}…', 'Cari anggota di {brand}…', { brand: assignPicBrand.name })" 
+                    class="w-full bg-transparent border-0 outline-none text-[12px]"
+                    :class="isDark ? 'text-[#f5f5f5] placeholder:text-white/40' : 'text-[#111111] placeholder:text-neutral-400'"
+                  />
+                </div>
+              </div>
+
+              <div class="flex-1 min-h-0 overflow-y-auto px-5 py-3 flex flex-col gap-2">
+                <div
+                  v-if="brandAssignedMembers.length === 0"
+                  class="py-10 px-4 text-center flex flex-col items-center justify-center gap-3"
+                >
+                  <div
+                    class="size-10 rounded-full flex items-center justify-center border-[0.5px]"
+                    :class="isDark ? 'bg-white/[0.06] border-white/[0.10] text-white/60' : 'bg-black/[0.04] border-black/[0.07] text-[#6e6e73]'"
+                  >
+                    <Users class="w-4 h-4 stroke-[1.75]" />
+                  </div>
+                  <div class="flex flex-col gap-1 items-center">
+                    <p class="text-[13.5px] font-medium">
+                      {{ assignPicSearch.trim()
+                        ? pick('No matching member in {brand}', 'Tidak ada anggota cocok di {brand}', { brand: assignPicBrand.name })
+                        : pick('No team assigned to {brand} yet', 'Belum ada tim di {brand}', { brand: assignPicBrand.name }) }}
+                    </p>
+                    <p class="text-[12px] max-w-[320px] leading-[1.45]" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">
+                      {{ assignPicSearch.trim()
+                        ? pick('Try a different name or email.', 'Coba nama atau email lain.')
+                        : pick('Invite an existing registered Studio user to give them access to {brand}.', 'Undang pengguna Studio yang sudah terdaftar untuk memberi mereka akses ke {brand}.', { brand: assignPicBrand.name }) }}
+                    </p>
+                  </div>
+                  <button
+                    v-if="!assignPicSearch.trim()"
+                    type="button"
+                    @click="brandTeamModalMode = 'invite'; existingMemberSearch = ''"
+                    class="h-[34px] px-4 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer border-0 apple-press mt-0.5"
+                    :class="isDark ? 'bg-white text-[#111111] hover:bg-neutral-200' : 'editor-primary-btn'"
+                  >
+                    <Plus class="w-3.5 h-3.5" />
+                    <span>{{ pick('Invite Existing User', 'Undang Pengguna Terdaftar') }}</span>
+                  </button>
+                </div>
+
+                <div
+                  v-for="u in brandAssignedMembers"
+                  :key="u.id"
+                  class="flex items-center gap-3 px-3.5 py-2.5 rounded-[12px] border-[0.5px] transition-colors"
+                  :class="isDark ? 'border-white/[0.08] bg-white/[0.035]' : 'border-black/[0.07] bg-white'"
+                >
+                  <div
+                    class="size-8 rounded-full overflow-hidden flex items-center justify-center text-[11px] font-semibold shrink-0 uppercase"
+                    :class="isDark ? 'bg-white/[0.10] text-white' : 'bg-black/[0.06] text-[#111111]'"
+                  >
+                    <img v-if="u.avatarUrl" :src="u.avatarUrl" :alt="u.name" class="w-full h-full object-cover" />
+                    <template v-else>{{ (u.name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('') }}</template>
+                  </div>
+                  <div class="flex-1 min-w-0">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                      <span class="text-[12.5px] font-medium truncate">{{ u.name }}</span>
+                      <span
+                        class="px-1.5 py-[0.5px] rounded-full text-[9.5px] font-medium shrink-0"
+                        :class="hasGlobalAccess(u)
+                          ? (isDark ? 'bg-[#0D72CB]/[0.20] text-[#7CC0F7]' : 'bg-[#0D72CB]/10 text-[#0D72CB]')
+                          : (isDark ? 'bg-white/[0.07] text-white/65' : 'bg-black/[0.045] text-[#525252]')"
+                      >
+                        {{ u.role === 'superadmin' ? pick('Superadmin', 'Superadmin') : hasGlobalAccess(u) ? pick('All Brands', 'Semua Brand') : pick('Brand Team', 'Tim Brand') }}
+                      </span>
+                    </div>
+                    <div class="text-[11px] truncate" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">
+                      {{ u.email }}
+                      <template v-if="otherBrandsOf(u, assignPicBrand).length">
+                        · {{ pick('Also in: {brands}', 'Juga di: {brands}', { brands: otherBrandsOf(u, assignPicBrand).map(formatBrandName).join(', ') }) }}
+                      </template>
+                    </div>
+                    <div class="flex items-center gap-2 mt-1 text-[10.5px]" :class="isDark ? 'text-white/40' : 'text-[#6e6e73]'">
+                      <button
+                        type="button"
+                        @click="showAssignPicModal = false; openEditUserModal(u)"
+                        class="bg-transparent border-0 p-0 cursor-pointer transition-colors hover:underline"
+                        :class="isDark ? 'hover:text-white' : 'hover:text-[#111111]'"
+                      >
+                        {{ pick('Edit', 'Edit') }}
+                      </button>
+                      <span class="opacity-35">·</span>
+                      <button
+                        type="button"
+                        @click="showAssignPicModal = false; openPasswordModal(u)"
+                        class="bg-transparent border-0 p-0 cursor-pointer transition-colors hover:underline"
+                        :class="isDark ? 'hover:text-white' : 'hover:text-[#111111]'"
+                      >
+                        {{ pick('Reset Password', 'Reset Kata Sandi') }}
+                      </button>
+                    </div>
+                  </div>
+                  <button
+                    v-if="!hasGlobalAccess(u)"
+                    type="button"
+                    :disabled="assignPicBusyId === u.id"
+                    @click="togglePicAssignment(u, assignPicBrand)"
+                    class="editor-glass-btn h-[28px] px-3 rounded-full text-[11.5px] font-medium cursor-pointer shrink-0 disabled:opacity-40 transition-all apple-press"
+                    :class="isDark ? 'is-dark' : ''"
+                  >
+                    {{ pick('Remove', 'Hapus') }}
+                  </button>
+                </div>
+              </div>
+            </template>
+
+            <!-- VIEW B: INVITE EXISTING REGISTERED USER (ALL BRANDS — ZERO REGISTRATION FORM) -->
+            <template v-else>
+              <div class="px-5 pt-4 pb-2.5 shrink-0">
+                <div
+                  class="editor-glass-btn relative flex items-center h-[34px] rounded-full px-3 w-full gap-1.5"
+                  :class="isDark ? 'is-dark' : ''"
+                >
+                  <Search class="size-3.5 shrink-0 opacity-50" />
+                  <input 
+                    v-model="existingMemberSearch" 
+                    type="text" 
+                    :placeholder="pick('Search existing Studio users by name or email…', 'Cari pengguna Studio dari nama atau email…')" 
+                    class="w-full bg-transparent border-0 outline-none text-[12px]"
+                    :class="isDark ? 'text-[#f5f5f5] placeholder:text-white/40' : 'text-[#111111] placeholder:text-neutral-400'"
+                  />
+                </div>
+              </div>
+
+              <div class="flex-1 min-h-0 overflow-y-auto px-5 pb-3 flex flex-col gap-2">
+                <div
+                  v-if="unassignedExistingCandidates.length === 0"
+                  class="py-10 px-4 text-center flex flex-col items-center justify-center gap-2"
+                >
+                  <p class="text-[13px] font-medium">
+                    {{ existingMemberSearch.trim()
+                      ? pick('No matching user found', 'Tidak ada pengguna yang cocok')
+                      : pick('Every active Studio user is already in {brand}', 'Semua pengguna aktif Studio sudah ada di {brand}', { brand: assignPicBrand.name }) }}
+                  </p>
+                  <p class="text-[11.5px] max-w-[330px] leading-[1.45]" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">
+                    {{ pick('New teammates sign up on the login screen and can be approved in Brands & Access → User Requests.', 'Anggota baru mendaftar lewat halaman login dan dapat disetujui di Brand & Akses → Permintaan Akun.') }}
+                  </p>
+                </div>
+
+                <div
+                  v-for="u in unassignedExistingCandidates"
+                  :key="u.id"
+                  class="flex items-center gap-3 px-3.5 py-2.5 rounded-[12px] border-[0.5px] transition-colors"
+                  :class="isDark ? 'border-white/[0.08] bg-white/[0.035]' : 'border-black/[0.07] bg-white'"
+                >
+                  <div
+                    class="size-8 rounded-full overflow-hidden flex items-center justify-center text-[11px] font-semibold shrink-0 uppercase"
+                    :class="isDark ? 'bg-white/[0.10] text-white' : 'bg-black/[0.06] text-[#111111]'"
+                  >
+                    <img v-if="u.avatarUrl" :src="u.avatarUrl" :alt="u.name" class="w-full h-full object-cover" />
+                    <template v-else>{{ (u.name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('') }}</template>
+                  </div>
+                  <div class="flex-1 min-w-0">
+                    <div class="text-[12.5px] font-medium truncate">{{ u.name }}</div>
+                    <div class="text-[11px] truncate" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">
+                      {{ u.email }}
+                      <template v-if="otherBrandsOf(u, assignPicBrand).length">
+                        · {{ otherBrandsOf(u, assignPicBrand).map(formatBrandName).join(', ') }}
+                      </template>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    :disabled="assignPicBusyId === u.id"
+                    @click="togglePicAssignment(u, assignPicBrand)"
+                    class="h-[28px] px-3.5 rounded-full text-[11.5px] font-medium cursor-pointer border-0 shrink-0 disabled:opacity-40 transition-all apple-press"
+                    :class="isDark ? 'bg-white text-[#111111] hover:bg-neutral-200' : 'editor-primary-btn'"
+                  >
+                    {{ pick('Invite', 'Undang') }}
+                  </button>
+                </div>
+              </div>
+            </template>
+
+            <div
+              class="px-5 py-3.5 border-t-[0.5px] flex items-center justify-between gap-2 shrink-0"
+              :class="isDark ? 'border-white/[0.08]' : 'border-black/[0.07]'"
+            >
               <button
+                v-if="brandTeamModalMode === 'invite'"
                 type="button"
-                @click="openInviteForBrand(assignPicBrand)"
-                class="text-[11.5px] text-neutral-400 hover:text-white bg-transparent border-none cursor-pointer p-0"
+                @click="showAssignPicModal = false; router.push('/dev/requests')"
+                class="text-[11.5px] font-medium bg-transparent border-0 cursor-pointer p-0 transition-colors"
+                :class="isDark ? 'text-[#7CC0F7] hover:text-white' : 'text-[#0D72CB] hover:underline'"
               >
-                {{ pick('Not on the list? Invite new member', 'Belum ada di daftar? Undang anggota baru') }}
+                {{ pick('Pending registrations → User Requests', 'Pendaftar baru → Permintaan Akun') }}
               </button>
+              <span v-else />
               <button 
                 type="button" 
                 @click="showAssignPicModal = false" 
-                class="px-3.5 h-[32px] rounded-[8px] bg-white text-black hover:bg-neutral-200 text-[12px] font-medium cursor-pointer border-none"
+                class="h-[34px] px-4 rounded-full text-[12px] font-medium cursor-pointer border-0 apple-press"
+                :class="isDark ? 'bg-white text-[#111111] hover:bg-neutral-200' : 'editor-primary-btn'"
               >
                 {{ pick('Done', 'Selesai') }}
               </button>
@@ -1203,6 +1459,7 @@
       </Transition>
     </Teleport>
 
+    <!-- Modal 3: Invite Team Member (Native Light & Dark Liquid Glass + Optional Add Existing Tab) -->
     <Teleport to="body">
       <Transition name="hub-fade">
         <div 
@@ -1210,62 +1467,105 @@
           class="fixed inset-0 z-50 studio-glass-scrim flex items-center justify-center p-4 font-sans tracking-normal select-none"
           @click.self="showAddUserModal = false"
         >
-          <div class="studio-glass-modal is-dark w-full max-w-[440px] overflow-hidden flex flex-col animate-apple-pop text-white">
-            <div class="px-5 py-3.5 border-b border-white/10 flex items-center justify-between">
-              <div class="flex flex-col">
-                <h3 class="text-[15px] font-medium text-white">{{ pick('Invite Team Member', 'Undang Anggota Tim') }}</h3>
-                <span v-if="!newUserBrands.includes('all') && newUserBrands.length > 0" class="text-[11px] text-moss-300">
-                  {{ pick('Assigning to {brands}', 'Ditugaskan ke {brands}', { brands: newUserBrands.map(b => formatBrandName(b)).join(', ') }) }}
+          <div
+            class="studio-glass-modal w-full max-w-[460px] max-h-[85vh] overflow-hidden flex flex-col animate-apple-pop"
+            :class="isDark ? 'is-dark text-white' : 'text-[#111111]'"
+          >
+            <div
+              class="px-5 py-4 border-b-[0.5px] flex items-center justify-between gap-3 shrink-0"
+              :class="isDark ? 'border-white/[0.08]' : 'border-black/[0.07]'"
+            >
+              <div class="flex flex-col min-w-0">
+                <h3 class="text-[15.5px] font-medium tracking-[-0.015em]">{{ pick('Invite Team Member', 'Undang Anggota Tim') }}</h3>
+                <span
+                  v-if="!newUserBrands.includes('all') && newUserBrands.length > 0"
+                  class="text-[11.5px] mt-0.5 truncate"
+                  :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'"
+                >
+                  {{ pick('For {brands}', 'Untuk {brands}', { brands: newUserBrands.map(b => formatBrandName(b)).join(', ') }) }}
                 </span>
               </div>
               <button 
                 type="button" 
                 @click="showAddUserModal = false" 
-                class="size-7 rounded-[6px] hover:bg-white/10 flex items-center justify-center text-neutral-400 hover:text-white cursor-pointer border-none bg-transparent"
+                class="size-7 rounded-full flex items-center justify-center cursor-pointer border-0 transition-colors shrink-0"
+                :class="isDark ? 'bg-white/[0.08] hover:bg-white/[0.15] text-white' : 'bg-black/[0.05] hover:bg-black/[0.10] text-[#111111]'"
               >
-                <X class="w-4 h-4" />
+                <X class="w-3.5 h-3.5" />
               </button>
             </div>
 
-            <form @submit.prevent="handleAddUserSubmit" class="p-5 flex flex-col gap-4">
-              <div class="flex flex-col gap-1">
-                <label class="text-[11px] uppercase tracking-normal text-neutral-400 font-medium">{{ pick('Full Name', 'Nama Lengkap') }}</label>
+            <!-- Optional Mode Switcher when cross-assigning an existing member to a brand is possible -->
+            <div v-if="assignPicBrand && unassignedExistingCandidates.length > 0" class="px-5 pt-4 pb-0 shrink-0">
+              <nav class="studio-segmented-track w-full grid grid-cols-2" :class="isDark ? 'is-dark' : ''">
+                <button
+                  type="button"
+                  @click="inviteModalMode = 'new'"
+                  class="studio-segmented-tab h-[28px] text-[12px] cursor-pointer"
+                  :class="[isDark ? 'is-dark' : '', inviteModalMode === 'new' ? 'is-active' : '']"
+                >
+                  {{ pick('Invite New', 'Undang Baru') }}
+                </button>
+                <button
+                  type="button"
+                  @click="inviteModalMode = 'existing'"
+                  class="studio-segmented-tab h-[28px] text-[12px] cursor-pointer"
+                  :class="[isDark ? 'is-dark' : '', inviteModalMode === 'existing' ? 'is-active' : '']"
+                >
+                  {{ pick('Add Existing', 'Tambah dari Tim') }}
+                </button>
+              </nav>
+            </div>
+
+            <!-- Mode A: Invite New Member -->
+            <form v-if="inviteModalMode === 'new' || !assignPicBrand" @submit.prevent="handleAddUserSubmit" class="p-5 flex flex-col gap-4 overflow-y-auto">
+              <div class="flex flex-col gap-1.5">
+                <label class="text-[11.5px] font-medium" :class="isDark ? 'text-white/65' : 'text-[#525252]'">{{ pick('Full Name', 'Nama Lengkap') }}</label>
                 <input 
                   v-model="newUserName" 
                   type="text" 
                   required 
                   :placeholder="pick('e.g. Sarah Jenkins', 'mis. Sarah Wijaya')" 
-                  class="w-full h-[36px] px-3 rounded-[8px] bg-white/[0.05] border border-white/15 text-[12.5px] font-sans font-light text-white outline-none focus:border-white/40 focus:bg-white/[0.08] transition-all placeholder:text-neutral-500"
+                  class="w-full h-[38px] px-3 rounded-[10px] border-[0.5px] text-[12.5px] font-sans outline-none transition-colors"
+                  :class="isDark
+                    ? 'bg-white/[0.06] border-transparent text-[#F5F5F5] placeholder:text-white/35 focus:bg-white/[0.09] focus:border-[#0D72CB]/60'
+                    : 'bg-white border-black/[0.10] text-[#111111] placeholder:text-black/35 focus:border-[#0D72CB]'"
                 />
               </div>
 
-              <div class="flex flex-col gap-1">
-                <label class="text-[11px] uppercase tracking-normal text-neutral-400 font-medium">{{ pick('Work Email', 'Email Kerja') }}</label>
+              <div class="flex flex-col gap-1.5">
+                <label class="text-[11.5px] font-medium" :class="isDark ? 'text-white/65' : 'text-[#525252]'">{{ pick('Work Email', 'Email Kerja') }}</label>
                 <input 
                   v-model="newUserEmail" 
                   type="email" 
                   required 
-                  placeholder="sarah@atmos.co.id" 
-                  class="w-full h-[36px] px-3 rounded-[8px] bg-white/[0.05] border border-white/15 text-[12.5px] font-sans font-light text-white outline-none focus:border-white/40 focus:bg-white/[0.08] transition-all placeholder:text-neutral-500"
+                  placeholder="sarah@707.co.id" 
+                  class="w-full h-[38px] px-3 rounded-[10px] border-[0.5px] text-[12.5px] font-sans outline-none transition-colors"
+                  :class="isDark
+                    ? 'bg-white/[0.06] border-transparent text-[#F5F5F5] placeholder:text-white/35 focus:bg-white/[0.09] focus:border-[#0D72CB]/60'
+                    : 'bg-white border-black/[0.10] text-[#111111] placeholder:text-black/35 focus:border-[#0D72CB]'"
                 />
               </div>
 
               <div class="flex flex-col gap-3">
-                <div class="flex flex-col gap-1">
-                  <label class="text-[11px] uppercase tracking-normal text-neutral-400 font-medium">{{ pick('Role', 'Peran') }}</label>
+                <div class="flex flex-col gap-1.5">
+                  <label class="text-[11.5px] font-medium" :class="isDark ? 'text-white/65' : 'text-[#525252]'">{{ pick('Role', 'Peran') }}</label>
                   <select 
                     v-model="newUserRole" 
-                    class="w-full h-[38px] px-3.5 rounded-[11px] bg-white/[0.06] border-[0.5px] border-white/14 text-[12.5px] font-sans text-white outline-none focus:border-white/38 transition-all"
+                    class="w-full h-[38px] px-3 rounded-[10px] border-[0.5px] text-[12.5px] font-sans outline-none transition-colors"
+                    :class="isDark
+                      ? 'bg-white/[0.06] border-transparent text-[#F5F5F5] focus:border-[#0D72CB]/60'
+                      : 'bg-white border-black/[0.10] text-[#111111] focus:border-[#0D72CB]'"
                   >
-                    <option value="editor" class="bg-[#1a1a1a]">{{ pick('Brand PIC (Editor)', 'PIC Brand (Editor)') }}</option>
-                    <option value="superadmin" class="bg-[#1a1a1a]">{{ pick('Superadmin', 'Superadmin') }}</option>
+                    <option value="editor">{{ pick('Brand PIC (Editor)', 'PIC Brand (Editor)') }}</option>
+                    <option value="superadmin">{{ pick('Superadmin', 'Superadmin') }}</option>
                   </select>
                 </div>
 
                 <div class="flex flex-col gap-1.5">
                   <div class="flex items-center justify-between">
-                    <label class="text-[11px] uppercase tracking-normal text-neutral-400 font-medium">{{ pick('Brand Access', 'Akses Brand') }}</label>
-                    <span class="text-[10.5px] text-white/45 font-mono">
+                    <label class="text-[11.5px] font-medium" :class="isDark ? 'text-white/65' : 'text-[#525252]'">{{ pick('Brand Access', 'Akses Brand') }}</label>
+                    <span class="text-[10.5px] tabular-nums" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">
                       {{ newUserBrands.includes('all') ? pick('All brands', 'Semua brand') : pick('{n} selected', '{n} dipilih', { n: newUserBrands.length }) }}
                     </span>
                   </div>
@@ -1273,10 +1573,10 @@
                     <button
                       type="button"
                       @click="toggleBrandSelection(newUserBrands, 'all')"
-                      class="h-[28px] px-2.5 rounded-full text-[11.5px] font-medium transition-all cursor-pointer border-[0.5px]"
+                      class="h-[28px] px-3 rounded-full text-[11.5px] font-medium transition-all cursor-pointer border-[0.5px]"
                       :class="newUserBrands.includes('all')
-                        ? 'bg-white text-[#111111] border-white'
-                        : 'bg-white/[0.06] text-white/75 border-white/14 hover:bg-white/[0.12] hover:text-white'"
+                        ? 'bg-[#0D72CB] text-white border-[#0D72CB]'
+                        : (isDark ? 'bg-white/[0.06] text-white/75 border-white/[0.12] hover:bg-white/[0.12]' : 'bg-black/[0.04] text-[#525252] border-black/[0.08] hover:bg-black/[0.08]')"
                     >
                       {{ pick('All Brands', 'Semua Brand') }}
                     </button>
@@ -1285,42 +1585,89 @@
                       :key="b.id"
                       type="button"
                       @click="toggleBrandSelection(newUserBrands, b.slug)"
-                      class="h-[28px] px-2.5 rounded-full text-[11.5px] font-medium transition-all cursor-pointer border-[0.5px]"
+                      class="h-[28px] px-3 rounded-full text-[11.5px] font-medium transition-all cursor-pointer border-[0.5px]"
                       :class="!newUserBrands.includes('all') && newUserBrands.includes(b.slug)
-                        ? 'bg-white text-[#111111] border-white'
-                        : 'bg-white/[0.06] text-white/75 border-white/14 hover:bg-white/[0.12] hover:text-white'"
+                        ? 'bg-[#0D72CB] text-white border-[#0D72CB]'
+                        : (isDark ? 'bg-white/[0.06] text-white/75 border-white/[0.12] hover:bg-white/[0.12]' : 'bg-black/[0.04] text-[#525252] border-black/[0.08] hover:bg-black/[0.08]')"
                     >
                       {{ b.name }}
                     </button>
                   </div>
-                  <p class="text-[10.5px] text-white/42 leading-relaxed">
-                    {{ pick('Members can only work on campaigns in their assigned brands. Pick more than one if they handle multiple brands.', 'Anggota hanya bisa buka kampanye di brand yang dipilih. Pilih lebih dari satu kalau mereka pegang beberapa brand.') }}
+                  <p class="text-[11px] leading-relaxed" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">
+                    {{ pick('Members can only work on campaigns in their assigned brands.', 'Anggota hanya bisa buka kampanye di brand yang dipilih.') }}
                   </p>
                 </div>
               </div>
 
-              <div class="pt-2 flex justify-end gap-2">
+              <div class="pt-1 flex justify-end gap-2">
                 <button 
                   type="button" 
                   @click="showAddUserModal = false" 
-                  class="px-4 h-[34px] rounded-full border-[0.5px] border-white/15 bg-white/[0.06] hover:bg-white/[0.12] text-[12px] font-medium text-neutral-300 hover:text-white transition-colors cursor-pointer"
+                  class="editor-glass-btn h-[36px] px-4 rounded-full text-[12.5px] font-medium cursor-pointer apple-press"
+                  :class="isDark ? 'is-dark' : ''"
                 >
                   {{ pick('Cancel', 'Batal') }}
                 </button>
                 <button 
                   type="submit" 
-                  class="px-4 h-[34px] rounded-full bg-white text-[#111111] hover:bg-neutral-200 text-[12px] font-medium transition-colors cursor-pointer border-none apple-press"
+                  class="h-[36px] px-5 rounded-full text-[12.5px] font-medium cursor-pointer border-0 transition-all apple-press"
+                  :class="isDark ? 'bg-white text-[#111111] hover:bg-neutral-200' : 'editor-primary-btn'"
                 >
                   {{ pick('Invite Member', 'Undang Anggota') }}
                 </button>
               </div>
             </form>
+
+            <!-- Mode B: Add Existing Studio Member to This Brand -->
+            <div v-else class="p-5 flex flex-col gap-3 flex-1 min-h-0 overflow-hidden">
+              <div
+                class="editor-glass-btn relative flex items-center h-[34px] rounded-full px-3 w-full gap-1.5 shrink-0"
+                :class="isDark ? 'is-dark' : ''"
+              >
+                <Search class="size-3.5 shrink-0 opacity-50" />
+                <input
+                  v-model="existingMemberSearch"
+                  type="text"
+                  :placeholder="pick('Search existing Studio members…', 'Cari anggota Studio yang sudah ada…')"
+                  class="w-full bg-transparent border-0 outline-none text-[12px]"
+                  :class="isDark ? 'text-[#f5f5f5] placeholder:text-white/40' : 'text-[#111111] placeholder:text-neutral-400'"
+                />
+              </div>
+
+              <div class="flex-1 min-h-0 overflow-y-auto flex flex-col gap-2">
+                <div
+                  v-for="u in unassignedExistingCandidates"
+                  :key="u.id"
+                  class="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-[12px] border-[0.5px]"
+                  :class="isDark ? 'border-white/[0.08] bg-white/[0.035]' : 'border-black/[0.07] bg-white'"
+                >
+                  <div class="min-w-0">
+                    <div class="text-[12.5px] font-medium truncate">{{ u.name }}</div>
+                    <div class="text-[11px] truncate" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">
+                      {{ u.email }}
+                      <template v-if="otherBrandsOf(u, assignPicBrand).length">
+                        · {{ otherBrandsOf(u, assignPicBrand).map(formatBrandName).join(', ') }}
+                      </template>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    :disabled="assignPicBusyId === u.id"
+                    @click="togglePicAssignment(u, assignPicBrand)"
+                    class="h-[28px] px-3 rounded-full text-[11.5px] font-medium cursor-pointer border-0 shrink-0 disabled:opacity-40 apple-press"
+                    :class="isDark ? 'bg-white text-[#111111] hover:bg-neutral-200' : 'editor-primary-btn'"
+                  >
+                    {{ pick('Add', 'Tambahkan') }}
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </Transition>
     </Teleport>
 
-    <!-- Modal 4: Edit User -->
+    <!-- Modal 4: Edit User (Native Light & Dark Liquid Glass) -->
     <Teleport to="body">
       <Transition name="hub-fade">
         <div 
@@ -1328,56 +1675,72 @@
           class="fixed inset-0 z-50 studio-glass-scrim flex items-center justify-center p-4 font-sans tracking-normal select-none"
           @click.self="showEditUserModal = false"
         >
-          <div class="studio-glass-modal is-dark w-full max-w-[460px] overflow-hidden flex flex-col animate-apple-pop text-white">
-            <div class="px-6 py-4 border-b-[0.5px] border-white/10 flex items-center justify-between">
-              <h3 class="text-[15px] font-medium text-white">{{ pick('Edit Member', 'Edit Anggota') }}</h3>
+          <div
+            class="studio-glass-modal w-full max-w-[460px] overflow-hidden flex flex-col animate-apple-pop"
+            :class="isDark ? 'is-dark text-white' : 'text-[#111111]'"
+          >
+            <div
+              class="px-5 py-4 border-b-[0.5px] flex items-center justify-between"
+              :class="isDark ? 'border-white/[0.08]' : 'border-black/[0.07]'"
+            >
+              <h3 class="text-[15.5px] font-medium tracking-[-0.015em]">{{ pick('Edit Member', 'Edit Anggota') }}</h3>
               <button 
                 type="button" 
                 @click="showEditUserModal = false" 
-                class="editor-drawer-close is-dark"
+                class="size-7 rounded-full flex items-center justify-center cursor-pointer border-0 transition-colors"
+                :class="isDark ? 'bg-white/[0.08] hover:bg-white/[0.15] text-white' : 'bg-black/[0.05] hover:bg-black/[0.10] text-[#111111]'"
               >
                 <X class="w-3.5 h-3.5" />
               </button>
             </div>
 
-            <form @submit.prevent="handleEditUserSubmit" class="p-6 flex flex-col gap-4">
-              <div class="flex flex-col gap-1">
-                <label class="text-[11px] uppercase tracking-normal text-neutral-400 font-medium">{{ pick('Full Name', 'Nama Lengkap') }}</label>
+            <form @submit.prevent="handleEditUserSubmit" class="p-5 flex flex-col gap-4">
+              <div class="flex flex-col gap-1.5">
+                <label class="text-[11.5px] font-medium" :class="isDark ? 'text-white/65' : 'text-[#525252]'">{{ pick('Full Name', 'Nama Lengkap') }}</label>
                 <input 
                   v-model="editUserName" 
                   type="text" 
                   required 
-                  class="w-full h-[38px] px-3.5 rounded-[11px] bg-white/[0.06] border-[0.5px] border-white/14 text-[12.5px] font-sans text-white outline-none focus:border-white/38 focus:bg-white/[0.09] transition-all"
+                  class="w-full h-[38px] px-3 rounded-[10px] border-[0.5px] text-[12.5px] font-sans outline-none transition-colors"
+                  :class="isDark
+                    ? 'bg-white/[0.06] border-transparent text-[#F5F5F5] focus:bg-white/[0.09] focus:border-[#0D72CB]/60'
+                    : 'bg-white border-black/[0.10] text-[#111111] focus:border-[#0D72CB]'"
                 />
               </div>
 
-              <div class="flex flex-col gap-1">
-                <label class="text-[11px] uppercase tracking-normal text-neutral-400 font-medium">{{ pick('Work Email', 'Email Kerja') }}</label>
+              <div class="flex flex-col gap-1.5">
+                <label class="text-[11.5px] font-medium" :class="isDark ? 'text-white/65' : 'text-[#525252]'">{{ pick('Work Email', 'Email Kerja') }}</label>
                 <input 
                   v-model="editUserEmail" 
                   type="email" 
                   required 
-                  class="w-full h-[38px] px-3.5 rounded-[11px] bg-white/[0.06] border-[0.5px] border-white/14 text-[12.5px] font-sans text-white outline-none focus:border-white/38 focus:bg-white/[0.09] transition-all"
+                  class="w-full h-[38px] px-3 rounded-[10px] border-[0.5px] text-[12.5px] font-sans outline-none transition-colors"
+                  :class="isDark
+                    ? 'bg-white/[0.06] border-transparent text-[#F5F5F5] focus:bg-white/[0.09] focus:border-[#0D72CB]/60'
+                    : 'bg-white border-black/[0.10] text-[#111111] focus:border-[#0D72CB]'"
                 />
               </div>
 
               <div class="flex flex-col gap-3">
-                <div class="flex flex-col gap-1">
-                  <label class="text-[11px] uppercase tracking-normal text-neutral-400 font-medium">{{ pick('Role', 'Peran') }}</label>
+                <div class="flex flex-col gap-1.5">
+                  <label class="text-[11.5px] font-medium" :class="isDark ? 'text-white/65' : 'text-[#525252]'">{{ pick('Role', 'Peran') }}</label>
                   <select 
                     v-model="editUserRole" 
-                    class="w-full h-[38px] px-3.5 rounded-[11px] bg-white/[0.06] border-[0.5px] border-white/14 text-[12.5px] font-sans text-white outline-none focus:border-white/38 transition-all"
+                    class="w-full h-[38px] px-3 rounded-[10px] border-[0.5px] text-[12.5px] font-sans outline-none transition-colors"
+                    :class="isDark
+                      ? 'bg-white/[0.06] border-transparent text-[#F5F5F5] focus:border-[#0D72CB]/60'
+                      : 'bg-white border-black/[0.10] text-[#111111] focus:border-[#0D72CB]'"
                   >
-                    <option value="editor" class="bg-[#1a1a1a]">{{ pick('Brand PIC (Editor)', 'PIC Brand (Editor)') }}</option>
-                    <option value="superadmin" class="bg-[#1a1a1a]">{{ pick('Superadmin', 'Superadmin') }}</option>
-                    <option value="gate" class="bg-[#1a1a1a]">{{ pick('Door PIC (Check-in Staff)', 'PIC Pintu (Petugas Check-in)') }}</option>
+                    <option value="editor">{{ pick('Brand Team (Editor)', 'Tim Brand (Editor)') }}</option>
+                    <option value="superadmin">{{ pick('Superadmin', 'Superadmin') }}</option>
+                    <option value="gate">{{ pick('Door Staff (Check-in)', 'Staf Pintu (Check-in)') }}</option>
                   </select>
                 </div>
 
                 <div v-if="editUserRole !== 'gate'" class="flex flex-col gap-1.5">
                   <div class="flex items-center justify-between">
-                    <label class="text-[11px] uppercase tracking-normal text-neutral-400 font-medium">{{ pick('Brand Access', 'Akses Brand') }}</label>
-                    <span class="text-[10.5px] text-white/45 font-mono">
+                    <label class="text-[11.5px] font-medium" :class="isDark ? 'text-white/65' : 'text-[#525252]'">{{ pick('Brand Access', 'Akses Brand') }}</label>
+                    <span class="text-[10.5px] tabular-nums" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">
                       {{ editUserBrands.includes('all') ? pick('All brands', 'Semua brand') : pick('{n} selected', '{n} dipilih', { n: editUserBrands.length }) }}
                     </span>
                   </div>
@@ -1385,10 +1748,10 @@
                     <button
                       type="button"
                       @click="toggleBrandSelection(editUserBrands, 'all')"
-                      class="h-[28px] px-2.5 rounded-full text-[11.5px] font-medium transition-all cursor-pointer border-[0.5px]"
+                      class="h-[28px] px-3 rounded-full text-[11.5px] font-medium transition-all cursor-pointer border-[0.5px]"
                       :class="editUserBrands.includes('all')
-                        ? 'bg-white text-[#111111] border-white'
-                        : 'bg-white/[0.06] text-white/75 border-white/14 hover:bg-white/[0.12] hover:text-white'"
+                        ? 'bg-[#0D72CB] text-white border-[#0D72CB]'
+                        : (isDark ? 'bg-white/[0.06] text-white/75 border-white/[0.12] hover:bg-white/[0.12]' : 'bg-black/[0.04] text-[#525252] border-black/[0.08] hover:bg-black/[0.08]')"
                     >
                       {{ pick('All Brands', 'Semua Brand') }}
                     </button>
@@ -1397,31 +1760,30 @@
                       :key="b.id"
                       type="button"
                       @click="toggleBrandSelection(editUserBrands, b.slug)"
-                      class="h-[28px] px-2.5 rounded-full text-[11.5px] font-medium transition-all cursor-pointer border-[0.5px]"
+                      class="h-[28px] px-3 rounded-full text-[11.5px] font-medium transition-all cursor-pointer border-[0.5px]"
                       :class="!editUserBrands.includes('all') && editUserBrands.includes(b.slug)
-                        ? 'bg-white text-[#111111] border-white'
-                        : 'bg-white/[0.06] text-white/75 border-white/14 hover:bg-white/[0.12] hover:text-white'"
+                        ? 'bg-[#0D72CB] text-white border-[#0D72CB]'
+                        : (isDark ? 'bg-white/[0.06] text-white/75 border-white/[0.12] hover:bg-white/[0.12]' : 'bg-black/[0.04] text-[#525252] border-black/[0.08] hover:bg-black/[0.08]')"
                     >
                       {{ b.name }}
                     </button>
                   </div>
-                  <p class="text-[10.5px] text-white/42 leading-relaxed">
-                    {{ pick('Select multiple brands if this member collaborates across more than one brand.', 'Pilih beberapa brand kalau anggota ini ikut bantu di lebih dari satu brand.') }}
-                  </p>
                 </div>
               </div>
 
-              <div class="pt-2 flex justify-end gap-2">
+              <div class="pt-1 flex justify-end gap-2">
                 <button 
                   type="button" 
                   @click="showEditUserModal = false" 
-                  class="px-4 h-[34px] rounded-full border-[0.5px] border-white/15 bg-white/[0.06] hover:bg-white/[0.12] text-[12px] font-medium text-neutral-300 hover:text-white transition-colors cursor-pointer"
+                  class="editor-glass-btn h-[36px] px-4 rounded-full text-[12.5px] font-medium cursor-pointer apple-press"
+                  :class="isDark ? 'is-dark' : ''"
                 >
                   {{ pick('Cancel', 'Batal') }}
                 </button>
                 <button 
                   type="submit" 
-                  class="px-4 h-[34px] rounded-full bg-white text-[#111111] hover:bg-neutral-200 text-[12px] font-medium transition-colors cursor-pointer border-none apple-press"
+                  class="h-[36px] px-5 rounded-full text-[12.5px] font-medium cursor-pointer border-0 transition-all apple-press"
+                  :class="isDark ? 'bg-white text-[#111111] hover:bg-neutral-200' : 'editor-primary-btn'"
                 >
                   {{ pick('Save Changes', 'Simpan Perubahan') }}
                 </button>
@@ -1440,52 +1802,65 @@
           class="fixed inset-0 z-50 studio-glass-scrim flex items-center justify-center p-4 font-sans tracking-normal select-none"
           @click.self="showPasswordModal = false"
         >
-          <div class="studio-glass-modal is-dark w-full max-w-[400px] overflow-hidden flex flex-col animate-apple-pop text-white">
-            <div class="px-5 py-3.5 border-b border-white/10 flex items-center justify-between">
-              <h3 class="text-[15px] font-medium text-white">{{ pick('Reset Passkey', 'Reset Passkey') }}</h3>
+          <div
+            class="studio-glass-modal w-full max-w-[400px] overflow-hidden flex flex-col animate-apple-pop"
+            :class="isDark ? 'is-dark text-white' : 'text-[#111111]'"
+          >
+            <div
+              class="px-5 py-3.5 border-b-[0.5px] flex items-center justify-between"
+              :class="isDark ? 'border-white/[0.08]' : 'border-black/[0.07]'"
+            >
+              <h3 class="text-[15px] font-medium">{{ pick('Reset Password', 'Reset Kata Sandi') }}</h3>
               <button 
                 type="button" 
                 @click="showPasswordModal = false" 
-                class="size-7 rounded-[6px] hover:bg-white/10 flex items-center justify-center text-neutral-400 hover:text-white cursor-pointer border-none bg-transparent"
+                class="size-7 rounded-full flex items-center justify-center cursor-pointer border-0 transition-colors"
+                :class="isDark ? 'bg-white/[0.08] hover:bg-white/[0.15] text-white' : 'bg-black/[0.05] hover:bg-black/[0.10] text-[#111111]'"
               >
-                <X class="w-4 h-4" />
+                <X class="w-3.5 h-3.5" />
               </button>
             </div>
 
             <div class="p-5 flex flex-col gap-4">
-              <p class="text-[12px] text-neutral-400">
-                {{ pick('New temporary passkey for', 'Passkey sementara baru untuk') }} <b class="text-white font-medium">{{ targetUserForPassword.name }}</b>:
+              <p class="text-[12px]" :class="isDark ? 'text-white/55' : 'text-[#6e6e73]'">
+                {{ pick('New temporary password for', 'Kata sandi sementara baru untuk') }} <b class="font-medium" :class="isDark ? 'text-white' : 'text-[#111111]'">{{ targetUserForPassword.name }}</b>:
               </p>
 
               <div class="flex items-center gap-2">
                 <input 
                   v-model="updatedPasswordValue" 
                   type="text" 
-                  class="flex-1 h-[36px] px-3 rounded-[8px] bg-white/[0.05] border border-white/15 text-[13px] text-white outline-none focus:border-white/40 focus:bg-white/[0.08]"
+                  class="flex-1 h-[36px] px-3 rounded-[10px] border-[0.5px] text-[13px] font-mono outline-none transition-colors"
+                  :class="isDark
+                    ? 'bg-white/[0.06] border-transparent text-white focus:bg-white/[0.09] focus:border-[#0D72CB]/60'
+                    : 'bg-white border-black/[0.10] text-[#111111] focus:border-[#0D72CB]'"
                 />
                 <button 
                   type="button" 
                   @click="copyResetPassword" 
-                  class="h-[36px] px-3 rounded-[8px] border border-white/15 bg-white/[0.05] hover:bg-white/[0.1] text-[12px] font-medium text-neutral-200 transition-colors cursor-pointer"
+                  class="editor-glass-btn h-[36px] px-3.5 rounded-full text-[12px] font-medium cursor-pointer apple-press shrink-0"
+                  :class="isDark ? 'is-dark' : ''"
                 >
                   {{ pick('Copy', 'Salin') }}
                 </button>
               </div>
 
-              <div class="pt-2 flex justify-end gap-2">
+              <div class="pt-1 flex justify-end gap-2">
                 <button 
                   type="button" 
                   @click="showPasswordModal = false" 
-                  class="px-3.5 h-[32px] rounded-[8px] border border-white/15 bg-white/[0.05] hover:bg-white/[0.1] text-[12px] font-medium text-neutral-300 hover:text-white transition-colors cursor-pointer"
+                  class="editor-glass-btn h-[36px] px-4 rounded-full text-[12.5px] font-medium cursor-pointer apple-press"
+                  :class="isDark ? 'is-dark' : ''"
                 >
                   {{ pick('Cancel', 'Batal') }}
                 </button>
                 <button 
                   type="button" 
                   @click="handlePasswordUpdateSubmit" 
-                  class="px-4 h-[32px] rounded-[8px] bg-white text-black hover:bg-neutral-200 text-[12px] font-semibold transition-colors cursor-pointer border-none apple-press"
+                  class="h-[36px] px-5 rounded-full text-[12.5px] font-medium cursor-pointer border-0 transition-all apple-press"
+                  :class="isDark ? 'bg-white text-[#111111] hover:bg-neutral-200' : 'editor-primary-btn'"
                 >
-                  {{ pick('Save Passkey', 'Simpan Passkey') }}
+                  {{ pick('Save Password', 'Simpan Kata Sandi') }}
                 </button>
               </div>
             </div>
@@ -1678,9 +2053,38 @@
     <!-- Modal 9: What's New Modal -->
     <WhatsNewModal 
       :is-open="showWhatsNewModal" 
-      :dark="true"
+      :dark="isDark"
       @close="showWhatsNewModal = false" 
     />
+
+    <!-- Modal 10: Setup New Project Wizard (Superadmin can pick any brand) -->
+    <SetupProjectModal
+      :is-open="showSetupModal"
+      :dark="isDark"
+      @close="showSetupModal = false"
+    />
+
+    <!-- Modal 11: All Projects Hub across all brands (or filtered to a specific brand) -->
+    <AllProjectsModal
+      :is-open="showAllProjectsModal"
+      :dark="isDark"
+      :brand-filter="projectsModalBrandFilter"
+      @close="showAllProjectsModal = false; projectsModalBrandFilter = null"
+      @open-setup-modal="openSetupFromProjects"
+    />
+
+    <!-- Studio Liquid Glass Toast (Exact Campaign Hub Parity) -->
+    <Transition name="fade">
+      <div
+        v-if="editorStore.activeToastMessage"
+        class="fixed bottom-[24px] left-1/2 -translate-x-1/2 z-[90] backdrop-blur-2xl border-[0.5px] rounded-full px-4 py-2.5 shadow-[0_14px_40px_rgba(0,0,0,0.18)] flex items-center gap-2.5 select-none max-w-[92vw]"
+        :class="isDark ? 'bg-[#212121]/95 border-white/[0.12] text-white' : 'bg-white/95 border-black/[0.09] text-[#111111]'"
+        role="status"
+      >
+        <div class="size-2 rounded-full bg-[#0D72CB] shrink-0" />
+        <p class="font-sans text-[12px] font-medium">{{ editorStore.activeToastMessage }}</p>
+      </div>
+    </Transition>
   </div>
 </template>
 
@@ -1689,18 +2093,26 @@ import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { 
   Plus, X, ExternalLink, ChevronRight, ChevronLeft, Layers, Building2, Boxes, Users, CheckCircle2, Search,
-  Settings, ShieldCheck, ScanLine, LayoutGrid, ListFilter, UserPlus
+  Settings, ShieldCheck, ScanLine, LayoutGrid, ListFilter, UserPlus, ArrowRight, RefreshCw
 } from 'lucide-vue-next';
 
 import { useAuthStore, type UserAccount, type UserRole } from '../stores/authStore.ts';
 import { useBrandStore } from '../stores/brandStore.ts';
 import { useEditorStore } from '../stores/editorStore.ts';
+import { useThemeStore } from '../stores/themeStore.ts';
 import { useI18n } from '../i18n/index.ts';
 import { FIGMA_ASSETS } from '../constants/figmaAssets.ts';
+import InfoHint from '../components/common/InfoHint.vue';
 import { glassConfirm, glassPrompt } from '../services/glassDialog.ts';
 import NotificationsMenu from '../components/common/NotificationsMenu.vue';
+import FocusBlueSheenBorder from '../components/common/FocusBlueSheenBorder.vue';
 import UserProfileModal from '../components/modals/UserProfileModal.vue';
 import WhatsNewModal from '../components/modals/WhatsNewModal.vue';
+import SetupProjectModal from '../components/modals/SetupProjectModal.vue';
+import AllProjectsModal from '../components/modals/AllProjectsModal.vue';
+import ReviewQueueWorkbench from '../components/dev/ReviewQueueWorkbench.vue';
+import BrandsWorkbench from '../components/dev/BrandsWorkbench.vue';
+import UserRequestsWorkbench from '../components/dev/UserRequestsWorkbench.vue';
 import type { Brand, GlobalTemplate, ProjectItem } from '../types/editor.ts';
 
 const router = useRouter();
@@ -1708,10 +2120,179 @@ const route = useRoute();
 const authStore = useAuthStore();
 const brandStore = useBrandStore();
 const editorStore = useEditorStore();
+const themeStore = useThemeStore();
 const { pick, isId } = useI18n();
+const isDark = computed(() => themeStore.isDark);
 
 const showUserProfileModal = ref(false);
 const showWhatsNewModal = ref(false);
+const showSetupModal = ref(false);
+const showAllProjectsModal = ref(false);
+const isRefreshingDev = ref(false);
+
+async function handleRefreshDevData() {
+  if (isRefreshingDev.value) return;
+  isRefreshingDev.value = true;
+  try {
+    await Promise.all([
+      editorStore.loadProjects(),
+      brandStore.loadBrands(),
+      brandStore.loadTemplates(),
+      authStore.loadUsers()
+    ]);
+    editorStore.showToast(pick('Studio data refreshed.', 'Data Studio diperbarui.'));
+  } finally {
+    isRefreshingDev.value = false;
+  }
+}
+
+const subrouteStatusPill = computed(() => {
+  void isId.value;
+  if (currentTab.value === 'review') {
+    const n = pendingProjects.value.length;
+    return n > 0
+      ? {
+          label: n === 1 ? pick('1 waiting', '1 menunggu') : pick('{n} waiting', '{n} menunggu', { n }),
+          dotClass: 'bg-[#0D72CB]'
+        }
+      : {
+          label: pick('All clear', 'Semua beres'),
+          dotClass: 'bg-moss-500'
+        };
+  }
+  if (currentTab.value === 'requests') {
+    const reqs = pendingUsers.value.length;
+    return reqs > 0
+      ? {
+          label: pick('{n} pending', '{n} menunggu', { n: reqs }),
+          dotClass: 'bg-[#0D72CB]'
+        }
+      : {
+          label: pick('All clear', 'Semua beres'),
+          dotClass: 'bg-moss-500'
+        };
+  }
+  return {
+    label: pick('{n} brands', '{n} brand', { n: brandStore.brands.length }),
+    dotClass: 'bg-moss-500'
+  };
+});
+
+function openSetupFromProjects() {
+  showAllProjectsModal.value = false;
+  showSetupModal.value = true;
+}
+
+// ----------------------------------------------------
+// Swiss Asterisk Hover State & Option 1 Superadmin Cards
+// ----------------------------------------------------
+const hoveredNavIdx = ref<number | null>(null);
+
+const asteriskStyle = computed(() => ({
+  transform: hoveredNavIdx.value !== null ? `rotate(${(hoveredNavIdx.value + 1) * 30}deg)` : 'rotate(0deg)'
+}));
+
+type DevMenuId = 'review' | 'projects' | 'hub' | 'governance';
+
+const liveProjectsCount = computed(() => editorStore.projects.filter(isLiveProject).length);
+
+const devMenuItems = computed(() => {
+  void isId.value;
+  const pReviews = pendingProjects.value.length;
+  const totalProjects = editorStore.projects.length;
+  const liveCount = liveProjectsCount.value;
+  const bCount = brandStore.brands.length;
+  const uCount = teamUsers.value.length;
+  const pUsers = pendingUsers.value.length;
+
+  return [
+    {
+      id: 'review' as DevMenuId,
+      title: pick('Review Queue', 'Daftar Review'),
+      badge: pReviews > 0 ? pick('{n} New', '{n} Baru', { n: pReviews }) : '0',
+      alert: pReviews > 0,
+      subtitle: pick('Pending launches & live page updates', 'Pengajuan tayang & update halaman'),
+      footerMeta: pReviews > 0
+        ? pick('{n} waiting', '{n} menunggu', { n: pReviews })
+        : pick('01 · All clear', '01 · Semua beres')
+    },
+    {
+      id: 'projects' as DevMenuId,
+      title: pick('All Campaigns', 'Semua Kampanye'),
+      badge: String(totalProjects),
+      alert: false,
+      subtitle: pick('Every draft & live page across all brands', 'Semua draf & halaman tayang lintas brand'),
+      footerMeta: pick('02 · {n} live', '02 · {n} tayang', { n: liveCount })
+    },
+    {
+      id: 'hub' as DevMenuId,
+      title: pick('Campaign Hub', 'Campaign Hub'),
+      badge: String(liveCount),
+      alert: false,
+      subtitle: pick('Guest lists, raffles, tickets & door scanner', 'Daftar tamu, undian, tiket & scanner pintu'),
+      footerMeta: pick('03 · Guests & check-in', '03 · Tamu & check-in')
+    },
+    {
+      id: 'governance' as DevMenuId,
+      title: pick('Brands & Access', 'Brand & Akses'),
+      badge: pUsers > 0 ? pick('{n} Pending', '{n} Menunggu', { n: pUsers }) : String(bCount),
+      alert: pUsers > 0,
+      subtitle: pick('Manage brands & user access requests', 'Kelola brand & permintaan akses baru'),
+      footerMeta: pUsers > 0
+        ? pick('{n} pending', '{n} menunggu', { n: pUsers })
+        : pick('04 · {b} brands · {u} active', '04 · {b} brand · {u} aktif', { b: bCount, u: uCount })
+    }
+  ];
+});
+
+const projectsModalBrandFilter = ref<{ id?: string; slug: string; name: string } | null>(null);
+
+function openBrandProjectsModal(brand: Brand) {
+  projectsModalBrandFilter.value = { id: brand.id, slug: brand.slug, name: brand.name };
+  showAllProjectsModal.value = true;
+}
+
+function handleDevMenuAction(id: DevMenuId) {
+  switch (id) {
+    case 'review':
+      router.push('/dev/review');
+      break;
+    case 'projects':
+      projectsModalBrandFilter.value = null;
+      showAllProjectsModal.value = true;
+      break;
+    case 'hub':
+      router.push('/hub');
+      break;
+    case 'governance':
+      router.push(pendingUsers.value.length > 0 ? '/dev/requests' : '/dev/brands');
+      break;
+  }
+}
+
+const isGovernanceTab = computed(() => {
+  return currentTab.value === 'brands' || currentTab.value === 'requests';
+});
+
+const governanceTabs = computed(() => {
+  void isId.value;
+  return [
+    {
+      id: 'brands' as DevSubroute,
+      route: '/dev/brands',
+      label: pick('Brands', 'Brand'),
+      count: brandStore.brands.length,
+      alert: false
+    },
+    {
+      id: 'requests' as DevSubroute,
+      route: '/dev/requests',
+      label: pick('User Requests', 'Permintaan Akun'),
+      count: pendingUsers.value.length,
+      alert: pendingUsers.value.length > 0
+    }
+  ];
+});
 
 function formatCategoryLabel(cat: string): string {
   switch (cat) {
@@ -1729,11 +2310,13 @@ function formatCategoryLabel(cat: string): string {
 // ----------------------------------------------------
 // Sub-Route State & Metadata (Option 2: Dedicated Full Viewports)
 // ----------------------------------------------------
-type DevSubroute = 'review' | 'brands' | 'foundry' | 'roster';
+type DevSubroute = 'review' | 'brands' | 'requests' | 'foundry' | 'roster';
 
 const currentTab = computed<DevSubroute | null>(() => {
   const tab = (route.params.tab as string) || '';
-  return ['review', 'brands', 'foundry', 'roster'].includes(tab) ? (tab as DevSubroute) : null;
+  if (tab === 'roster') return 'requests';
+  if (tab === 'foundry') return 'brands';
+  return ['review', 'brands', 'requests'].includes(tab) ? (tab as DevSubroute) : null;
 });
 
 const subrouteMeta = computed(() => {
@@ -1741,38 +2324,29 @@ const subrouteMeta = computed(() => {
   switch (currentTab.value) {
     case 'review':
       return {
-        title: pick('Review Queue', 'Antrean Review'),
+        title: pick('Review Queue', 'Daftar Review'),
         count: pendingProjects.value.length,
         description: pick(
           'New brand campaigns and live updates waiting for your approval.',
           'Kampanye brand baru dan update halaman tayang yang menunggu persetujuan kamu.'
         )
       };
+    case 'requests':
+      return {
+        title: pick('Brands & Access', 'Brand & Akses'),
+        count: pendingUsers.value.length,
+        description: pick(
+          'Approve new account requests and manage Studio access.',
+          'Setujui permintaan akun baru dan kelola akses Studio.'
+        )
+      };
     case 'brands':
       return {
-        title: pick('Brands', 'Daftar Brand'),
+        title: pick('Brands & Access', 'Brand & Akses'),
         count: brandStore.brands.length,
         description: pick(
-          'Manage brand workspaces, assigned PICs, and active campaigns.',
-          'Kelola workspace brand, PIC yang ditugaskan, dan kampanye yang sedang berjalan.'
-        )
-      };
-    case 'foundry':
-      return {
-        title: pick('Templates', 'Template'),
-        count: brandStore.templates.length,
-        description: pick(
-          'Shared starter layouts and presets for brand teams.',
-          'Template layout dan preset bersama yang bisa dipakai tim brand.'
-        )
-      };
-    case 'roster':
-      return {
-        title: pick('Team & Access', 'Tim & Akses'),
-        count: teamUsers.value.length,
-        description: pick(
-          'Manage team accounts, roles, and which brands each person can open.',
-          'Kelola akun tim, peran, dan akses brand untuk setiap anggota.'
+          'Manage brands, public links, and team access.',
+          'Kelola brand, link publik, dan akses tim.'
         )
       };
     default:
@@ -1781,9 +2355,9 @@ const subrouteMeta = computed(() => {
 });
 
 // ----------------------------------------------------
-// Smart Dynamic Dev Welcome Message (Combined A + B + C Package)
+// Smart Dynamic Dev Welcome Message (Always 2-Line Editorial Stack)
 // ----------------------------------------------------
-const adaptiveDevGreeting = computed(() => {
+const adaptiveDevGreeting = computed<{ line1: string; line2: string }>(() => {
   void isId.value;
   const now = new Date();
   const hour = now.getHours();
@@ -1797,42 +2371,90 @@ const adaptiveDevGreeting = computed(() => {
   if (pendingCount > 0) {
     if (firstName && seed === 0) {
       return pendingCount === 1
-        ? pick('1 campaign is waiting for review, {name}.', 'Ada 1 kampanye yang nunggu review kamu, {name}.', { name: firstName })
-        : pick('{n} campaigns are waiting for review, {name}.', 'Ada {n} kampanye yang nunggu review kamu, {name}.', { n: pendingCount, name: firstName });
+        ? {
+            line1: pick('1 campaign waiting', '1 kampanye menunggu'),
+            line2: pick('for your review, {name}.', 'review kamu, {name}.', { name: firstName })
+          }
+        : {
+            line1: pick('{n} campaigns waiting', '{n} kampanye menunggu', { n: pendingCount }),
+            line2: pick('for your review, {name}.', 'review kamu, {name}.', { name: firstName })
+          };
     }
     if (seed === 1) {
       return pendingCount === 1
-        ? pick('Review queue has 1 campaign ready to check.', 'Ada 1 kampanye di antrean review yang siap dicek.')
-        : pick('Review queue has {n} campaigns ready to check.', 'Ada {n} kampanye di antrean review yang siap dicek.', { n: pendingCount });
+        ? {
+            line1: pick('1 campaign ready', '1 kampanye siap'),
+            line2: pick('in the review queue.', 'di antrean review.')
+          }
+        : {
+            line1: pick('{n} campaigns ready', '{n} kampanye siap', { n: pendingCount }),
+            line2: pick('in the review queue.', 'di antrean review.')
+          };
     }
     return pendingCount === 1
-      ? pick('1 campaign is ready for approval.', '1 kampanye siap disetujui.')
-      : pick('{n} campaigns are ready for approval.', '{n} kampanye siap disetujui.', { n: pendingCount });
+      ? {
+          line1: pick('1 campaign ready', '1 kampanye siap'),
+          line2: pick('for your approval.', 'untuk disetujui.')
+        }
+      : {
+          line1: pick('{n} campaigns ready', '{n} kampanye siap', { n: pendingCount }),
+          line2: pick('for your approval.', 'untuk disetujui.')
+        };
   }
 
   // 2. High Footfall / Live Drops Running in the Wild
   if (liveDropsCount > 0 && seed === 2) {
     if (firstName) {
       return liveDropsCount === 1
-        ? pick('1 campaign is live across {brands} brands, {name}.', '1 kampanye lagi tayang di {brands} brand, {name}.', { brands: brandCount, name: firstName })
-        : pick('{n} campaigns are live across {brands} brands, {name}.', '{n} kampanye lagi tayang di {brands} brand, {name}.', { n: liveDropsCount, brands: brandCount, name: firstName });
+        ? {
+            line1: pick('1 campaign is live', '1 kampanye tayang'),
+            line2: pick('across {brands} brands, {name}.', 'di {brands} brand, {name}.', { brands: brandCount, name: firstName })
+          }
+        : {
+            line1: pick('{n} campaigns are live', '{n} kampanye tayang', { n: liveDropsCount }),
+            line2: pick('across {brands} brands, {name}.', 'di {brands} brand, {name}.', { brands: brandCount, name: firstName })
+          };
     }
     return liveDropsCount === 1
-      ? pick('1 live campaign running right now.', '1 kampanye lagi tayang sekarang.')
-      : pick('{n} live campaigns running right now.', '{n} kampanye lagi tayang sekarang.', { n: liveDropsCount });
+      ? {
+          line1: pick('1 live campaign', '1 kampanye tayang'),
+          line2: pick('running right now.', 'sedang berjalan.')
+        }
+      : {
+          line1: pick('{n} live campaigns', '{n} kampanye tayang', { n: liveDropsCount }),
+          line2: pick('running right now.', 'sedang berjalan.')
+        };
   }
 
-  // 3. Time-of-Day + Monogram Persona Atmospheric (Luxury Editorial)
+  // 3. Time-of-Day + Monogram Persona Atmospheric (Always 2 balanced lines)
   // Morning: 05:00 - 11:59
   if (hour >= 5 && hour < 12) {
     const morning = firstName ? [
-      pick('Good morning, {name}.', 'Selamat pagi, {name}.', { name: firstName }),
-      pick('Fresh morning in the Studio, {name}.', 'Pagi yang segar di Studio, {name}.', { name: firstName }),
-      pick('All brands are in good shape, {name}.', 'Semua brand aman terkendali, {name}.', { name: firstName })
+      {
+        line1: pick('Good morning,', 'Selamat pagi,'),
+        line2: `${firstName}.`
+      },
+      {
+        line1: pick('Fresh morning', 'Pagi yang segar'),
+        line2: pick('in the Studio, {name}.', 'di Studio, {name}.', { name: firstName })
+      },
+      {
+        line1: pick('All brands are', 'Semua brand'),
+        line2: pick('in good shape, {name}.', 'aman terkendali, {name}.', { name: firstName })
+      }
     ] : [
-      pick('Good morning.', 'Selamat pagi.'),
-      pick('All brands are in good shape.', 'Semua brand aman terkendali.'),
-      pick('Everything’s ready for today.', 'Semuanya sudah siap buat hari ini.')
+      {
+        line1: pick('Good morning.', 'Selamat pagi.'),
+        line2: pick('Studio is ready.', 'Studio sudah siap.')
+      },
+      {
+        line1: pick('All brands are', 'Semua brand'),
+        line2: pick('in good shape.', 'aman terkendali.')
+      },
+      {
+        line1: pick('Everything’s ready', 'Semuanya siap'),
+        line2: pick('for today.', 'untuk hari ini.')
+      }
     ];
     return morning[seed % morning.length];
   }
@@ -1840,13 +2462,31 @@ const adaptiveDevGreeting = computed(() => {
   // Afternoon: 12:00 - 17:59
   if (hour >= 12 && hour < 18) {
     const afternoon = firstName ? [
-      pick('Good afternoon, {name}.', 'Selamat siang, {name}.', { name: firstName }),
-      pick('Studio overview is ready, {name}.', 'Ringkasan Studio siap dicek, {name}.', { name: firstName }),
-      pick('Everything’s running smoothly across all brands, {name}.', 'Semua brand jalan lancar hari ini, {name}.', { name: firstName })
+      {
+        line1: pick('Good afternoon,', 'Selamat siang,'),
+        line2: `${firstName}.`
+      },
+      {
+        line1: pick('Studio overview', 'Ringkasan Studio'),
+        line2: pick('is ready, {name}.', 'siap dicek, {name}.', { name: firstName })
+      },
+      {
+        line1: pick('Everything’s running', 'Semua brand jalan'),
+        line2: pick('smoothly, {name}.', 'lancar, {name}.', { name: firstName })
+      }
     ] : [
-      pick('Everything’s running smoothly across all brands.', 'Semua brand jalan lancar hari ini.'),
-      pick('Good afternoon.', 'Selamat siang.'),
-      pick('Studio overview is ready.', 'Ringkasan Studio siap dicek.')
+      {
+        line1: pick('Everything’s running', 'Semua brand jalan'),
+        line2: pick('smoothly today.', 'lancar hari ini.')
+      },
+      {
+        line1: pick('Good afternoon.', 'Selamat siang.'),
+        line2: pick('All brands steady.', 'Semua brand aman.')
+      },
+      {
+        line1: pick('Studio overview', 'Ringkasan Studio'),
+        line2: pick('is ready to check.', 'siap dicek.')
+      }
     ];
     return afternoon[seed % afternoon.length];
   }
@@ -1854,26 +2494,62 @@ const adaptiveDevGreeting = computed(() => {
   // Evening: 18:00 - 22:59
   if (hour >= 18 && hour < 23) {
     const evening = firstName ? [
-      pick('Good evening, {name}.', 'Selamat malam, {name}.', { name: firstName }),
-      pick('Evening check-in across all brands, {name}.', 'Cek sore-malam buat semua brand, {name}.', { name: firstName }),
-      pick('Wrapping up today’s events, {name}.', 'Beresin event hari ini, {name}.', { name: firstName })
+      {
+        line1: pick('Good evening,', 'Selamat malam,'),
+        line2: `${firstName}.`
+      },
+      {
+        line1: pick('Evening check-in', 'Cek sore-malam'),
+        line2: pick('across all brands, {name}.', 'semua brand, {name}.', { name: firstName })
+      },
+      {
+        line1: pick('Wrapping up', 'Beresin event'),
+        line2: pick('today’s events, {name}.', 'hari ini, {name}.', { name: firstName })
+      }
     ] : [
-      pick('Good evening.', 'Selamat malam.'),
-      pick('Evening check-in across all brands.', 'Cek malam buat semua brand.'),
-      pick('All brands accounted for.', 'Semua brand aman terkendali.')
+      {
+        line1: pick('Good evening.', 'Selamat malam.'),
+        line2: pick('All brands steady.', 'Semua brand aman.')
+      },
+      {
+        line1: pick('Evening check-in', 'Cek malam'),
+        line2: pick('across all brands.', 'buat semua brand.')
+      },
+      {
+        line1: pick('All brands', 'Semua brand'),
+        line2: pick('accounted for.', 'aman terkendali.')
+      }
     ];
     return evening[seed % evening.length];
   }
 
   // Late Night: 23:00 - 04:59
   const night = firstName ? [
-    pick('Working late tonight, {name}?', 'Masih lembur malam ini, {name}?', { name: firstName }),
-    pick('Quiet late-night hours in the Studio, {name}.', 'Suasana tenang tengah malam di Studio, {name}.', { name: firstName }),
-    pick('All brands are steady tonight, {name}.', 'Semua brand aman malam ini, {name}.', { name: firstName })
+    {
+      line1: pick('Working late', 'Masih lembur'),
+      line2: pick('tonight, {name}?', 'malam ini, {name}?', { name: firstName })
+    },
+    {
+      line1: pick('Quiet hours', 'Suasana tenang'),
+      line2: pick('in the Studio, {name}.', 'di Studio, {name}.', { name: firstName })
+    },
+    {
+      line1: pick('All brands are', 'Semua brand aman'),
+      line2: pick('steady tonight, {name}.', 'malam ini, {name}.', { name: firstName })
+    }
   ] : [
-    pick('Late-night check-in.', 'Cek tengah malam.'),
-    pick('Quiet hours in the Studio.', 'Suasana tenang di Studio.'),
-    pick('All brands are steady tonight.', 'Semua brand aman malam ini.')
+    {
+      line1: pick('Late-night', 'Cek tengah'),
+      line2: pick('check-in.', 'malam.')
+    },
+    {
+      line1: pick('Quiet hours', 'Suasana tenang'),
+      line2: pick('in the Studio.', 'di Studio.')
+    },
+    {
+      line1: pick('All brands are', 'Semua brand'),
+      line2: pick('steady tonight.', 'aman malam ini.')
+    }
   ];
   return night[seed % night.length];
 });
@@ -1954,7 +2630,7 @@ const userInitials = computed(() => {
 
 function handleOpenProjects() {
   showUserProfileModal.value = false;
-  router.push('/hub');
+  showAllProjectsModal.value = true;
 }
 
 function handleOpenWhatsNew() {
@@ -1971,7 +2647,7 @@ function handleSignOut() {
   showUserProfileModal.value = false;
   authStore.signOut();
   brandStore.setActiveBrand(null);
-  router.push('/login');
+  router.push({ path: '/login', query: { from: 'signout' } });
 }
 
 // Pending Review projects
@@ -2068,20 +2744,50 @@ async function handleDeclinePending(user: UserAccount) {
   }
 }
 
-// ESC navigation listener
+// ESC & 1-4 quick navigation listener
 function handleGlobalKeydown(e: KeyboardEvent) {
+  const anyModalOpen = Boolean(
+    showAssignPicModal.value ||
+    showAddBrandModal.value ||
+    showBrandDetailsModal.value ||
+    showAddUserModal.value ||
+    showEditUserModal.value ||
+    showPasswordModal.value ||
+    showBuildTemplateModal.value ||
+    showEditTemplateModal.value ||
+    showUserProfileModal.value ||
+    showWhatsNewModal.value ||
+    showSetupModal.value ||
+    showAllProjectsModal.value
+  );
+
   if (e.key === 'Escape') {
     if (showAssignPicModal.value) {
       showAssignPicModal.value = false;
       return;
     }
-    if (showAddBrandModal.value || showBrandDetailsModal.value || showAddUserModal.value || 
-        showEditUserModal.value || showPasswordModal.value || showBuildTemplateModal.value || 
-        showEditTemplateModal.value || showUserProfileModal.value || showWhatsNewModal.value) {
-      return;
-    }
+    if (anyModalOpen) return;
     if (currentTab.value) {
       router.push('/dev');
+    }
+    return;
+  }
+
+  // On /dev home: press 1-4 to jump directly into Review Queue, All Projects, Campaign Hub, or Governance
+  if (!currentTab.value && !anyModalOpen && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    const target = e.target as HTMLElement | null;
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) {
+      return;
+    }
+    const shortcuts: Record<string, DevMenuId> = {
+      '1': 'review',
+      '2': 'projects',
+      '3': 'hub',
+      '4': 'governance'
+    };
+    if (shortcuts[e.key]) {
+      e.preventDefault();
+      handleDevMenuAction(shortcuts[e.key]);
     }
   }
 }
@@ -2101,19 +2807,27 @@ onUnmounted(() => {
 
 // Brand House → "+ Add PIC": pick existing people from the Team Roster.
 const showAssignPicModal = ref(false);
+const brandTeamModalMode = ref<'members' | 'invite'>('members');
 const assignPicBrand = ref<Brand | null>(null);
 const assignPicSearch = ref('');
 const assignPicBusyId = ref('');
 
 function handleAddPicForBrand(brand: Brand) {
   assignPicBrand.value = brand;
+  brandTeamModalMode.value = 'members';
   assignPicSearch.value = '';
+  existingMemberSearch.value = '';
   showAssignPicModal.value = true;
 }
+
+const inviteModalMode = ref<'new' | 'existing'>('new');
+const existingMemberSearch = ref('');
 
 /** Fallback for someone who is not on the roster yet: the invite form, with this brand preselected. */
 function openInviteForBrand(brand: Brand) {
   showAssignPicModal.value = false;
+  inviteModalMode.value = 'new';
+  existingMemberSearch.value = '';
   newUserName.value = '';
   newUserEmail.value = '';
   newUserRole.value = 'editor';
@@ -2134,18 +2848,29 @@ function otherBrandsOf(u: UserAccount, brand: Brand): string[] {
   return (u.assignedBrands || []).filter(b => b !== 'all' && b !== brand.slug && b !== brand.id);
 }
 
-/** Active roster members who can manage a brand: Brand PICs and Superadmins (door staff are tied to one campaign). */
-const assignablePicCandidates = computed(() => {
+/** ONLY members who actually belong to this brand (brand-specific PICs + global admins). */
+const brandAssignedMembers = computed(() => {
   const brand = assignPicBrand.value;
   if (!brand) return [];
   const q = assignPicSearch.value.trim().toLowerCase();
   return teamUsers.value
-    .filter(u => u.role !== 'gate')
+    .filter(u => u.role !== 'gate' && (isPicOfBrand(u, brand) || hasGlobalAccess(u)))
     .filter(u => !q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q))
     .sort((a, b) => {
-      const rank = (u: UserAccount) => (isPicOfBrand(u, brand) ? 0 : hasGlobalAccess(u) ? 2 : 1);
+      const rank = (u: UserAccount) => (isPicOfBrand(u, brand) ? 0 : 1);
       return rank(a) - rank(b) || a.name.localeCompare(b.name);
     });
+});
+
+/** Existing active Studio members NOT yet assigned to this brand (only surfaced inside Invite → Add Existing). */
+const unassignedExistingCandidates = computed(() => {
+  const brand = assignPicBrand.value;
+  if (!brand) return [];
+  const q = existingMemberSearch.value.trim().toLowerCase();
+  return teamUsers.value
+    .filter(u => u.role !== 'gate' && !isPicOfBrand(u, brand) && !hasGlobalAccess(u))
+    .filter(u => !q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q))
+    .sort((a, b) => a.name.localeCompare(b.name));
 });
 
 async function togglePicAssignment(user: UserAccount, brand: Brand) {
@@ -2335,7 +3060,7 @@ async function handleAddUserSubmit() {
     newUserEmail.value = '';
     newUserBrands.value = [brandStore.brands[0]?.slug || 'atmos'];
     if (!currentTab.value) {
-      router.push('/dev/roster');
+      router.push('/dev/brands');
     }
   } catch (err: any) {
     editorStore.showToast(err?.message || pick('Couldn’t create account.', 'Gagal membuat akun.'));
@@ -2411,16 +3136,16 @@ async function handlePasswordUpdateSubmit() {
   if (!targetUserForPassword.value || !updatedPasswordValue.value) return;
   try {
     await authStore.updateUserPassword(targetUserForPassword.value.id, updatedPasswordValue.value);
-    editorStore.showToast(pick('Passkey updated.', 'Passkey diperbarui.'));
+    editorStore.showToast(pick('Password updated.', 'Kata sandi diperbarui.'));
     showPasswordModal.value = false;
   } catch (err: any) {
-    editorStore.showToast(err?.message || pick('Couldn’t reset passkey.', 'Gagal mereset passkey.'));
+    editorStore.showToast(err?.message || pick('Couldn’t reset password.', 'Gagal mereset kata sandi.'));
   }
 }
 
 function copyResetPassword() {
   navigator.clipboard.writeText(updatedPasswordValue.value);
-  editorStore.showToast(pick('Passkey copied.', 'Passkey berhasil disalin.'));
+  editorStore.showToast(pick('Password copied.', 'Kata sandi disalin.'));
 }
 
 // Templates
@@ -2508,20 +3233,20 @@ function handleEditInStudio(tpl: GlobalTemplate) {
 
 async function handleClearMediaConfirm() {
   if (await glassConfirm({
-    title: pick('Clear all media files?', 'Hapus semua file media?'),
-    message: pick('Every uploaded image across all brand libraries will be permanently deleted.', 'Semua gambar yang diunggah di seluruh perpustakaan brand akan dihapus permanen.'),
-    confirmLabel: pick('Clear All', 'Hapus Semua'),
+    title: pick('Delete all uploaded images?', 'Hapus semua gambar?'),
+    message: pick('Every uploaded image across all brands will be permanently deleted.', 'Semua gambar yang diunggah di seluruh brand akan dihapus permanen.'),
+    confirmLabel: pick('Delete All', 'Hapus Semua'),
     danger: true
   })) {
     try {
       const res = await fetch('/api/media', { method: 'DELETE' });
       if (res.ok) {
-        editorStore.showToast(pick('All media files cleared.', 'Semua file media berhasil dibersihkan.'));
+        editorStore.showToast(pick('All uploaded images deleted.', 'Semua gambar berhasil dihapus.'));
       } else {
-        editorStore.showToast(pick('Couldn’t clear media files.', 'Gagal membersihkan file media.'));
+        editorStore.showToast(pick('Couldn’t delete images.', 'Gagal menghapus gambar.'));
       }
     } catch {
-      editorStore.showToast(pick('Couldn’t clear media files.', 'Gagal membersihkan file media.'));
+      editorStore.showToast(pick('Couldn’t delete images.', 'Gagal menghapus gambar.'));
     }
   }
 }
@@ -2535,22 +3260,512 @@ function formatDate(iso?: string): string {
 </script>
 
 <style scoped>
-/* Default state: container is completely hidden (no background, no border, no shadow) */
-.category-menu-btn {
-  background-color: transparent !important;
-  border: 0.5px solid transparent !important;
-  box-shadow: none !important;
+/* =========================================================================
+   707 DEV COMMAND MONOLITH — LIVING SYSTEMS + 707 SIGNATURE AURA
+   Adaptive Light Mode (airy frosted glass) & Dark Mode (smoked obsidian)
+   ========================================================================= */
+
+.dev-aura-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
 }
 
-/* Hover state: smoked glass container reveals smoothly */
-.category-menu-btn:hover:not(.category-menu-btn-disabled) {
-  background-color: rgba(255, 255, 255, 0.08) !important;
-  border-color: rgba(255, 255, 255, 0.14) !important;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4) !important;
+.dev-aura-blob {
+  position: absolute;
+  border-radius: 9999px;
+  will-change: transform, opacity;
 }
 
-.category-menu-btn:active:not(.category-menu-btn-disabled) {
-  background-color: rgba(255, 255, 255, 0.14) !important;
+/* 1. Top-right soft 707 Cobalt wave (continuous calm orbital motion) */
+.dev-aura-cobalt {
+  width: min(66vw, 800px);
+  height: min(66vw, 800px);
+  top: -18%;
+  right: 0%;
+  filter: blur(108px);
+  -webkit-filter: blur(108px);
+  animation: devAuraFlowA 16s ease-in-out infinite;
+}
+
+.dev-shell.is-light .dev-aura-cobalt {
+  background: radial-gradient(circle at 46% 48%, rgba(13, 114, 203, 0.28) 0%, rgba(14, 165, 233, 0.14) 48%, rgba(56, 189, 248, 0) 74%);
+}
+
+.dev-shell.is-dark .dev-aura-cobalt {
+  background: radial-gradient(circle at 46% 48%, rgba(13, 114, 203, 0.28) 0%, rgba(30, 136, 229, 0.13) 48%, rgba(13, 114, 203, 0) 74%);
+}
+
+/* 2. Mid-right / lower-center Sky-Azure wave (continuous smooth horizontal + vertical tide) */
+.dev-aura-cyan {
+  width: min(56vw, 680px);
+  height: min(58vw, 700px);
+  bottom: -22%;
+  left: 38%;
+  filter: blur(108px);
+  -webkit-filter: blur(108px);
+  animation: devAuraFlowB 19s ease-in-out infinite;
+}
+
+.dev-shell.is-light .dev-aura-cyan {
+  background: radial-gradient(ellipse at 50% 44%, rgba(56, 189, 248, 0.24) 0%, rgba(14, 165, 233, 0.12) 46%, rgba(13, 114, 203, 0) 76%);
+}
+
+.dev-shell.is-dark .dev-aura-cyan {
+  background: radial-gradient(ellipse at 50% 44%, rgba(56, 189, 248, 0.20) 0%, rgba(14, 165, 233, 0.11) 46%, rgba(13, 114, 203, 0) 76%);
+}
+
+/* 3. Lower-left gentle 707 Ocean-Blue drift (continuous counter-phase wave) */
+.dev-aura-sapphire {
+  width: min(48vw, 600px);
+  height: min(50vw, 620px);
+  bottom: -22%;
+  left: -4%;
+  filter: blur(112px);
+  -webkit-filter: blur(112px);
+  animation: devAuraFlowC 22s ease-in-out infinite;
+}
+
+.dev-shell.is-light .dev-aura-sapphire {
+  background: radial-gradient(circle at 52% 48%, rgba(13, 114, 203, 0.18) 0%, rgba(2, 132, 199, 0.09) 46%, rgba(14, 165, 233, 0) 75%);
+}
+
+.dev-shell.is-dark .dev-aura-sapphire {
+  background: radial-gradient(circle at 52% 48%, rgba(13, 114, 203, 0.20) 0%, rgba(2, 132, 199, 0.10) 46%, rgba(3, 105, 161, 0) 76%);
+}
+
+@keyframes devAuraFlowA {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  33% { transform: translate3d(-6vw, 4vh, 0) scale(1.06); }
+  66% { transform: translate3d(-2vw, 9vh, 0) scale(0.96); }
+}
+
+@keyframes devAuraFlowB {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  35% { transform: translate3d(7vw, -6vh, 0) scale(1.07); }
+  70% { transform: translate3d(-5vw, -3vh, 0) scale(0.95); }
+}
+
+@keyframes devAuraFlowC {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  40% { transform: translate3d(8vw, -5vh, 0) scale(1.08); }
+  75% { transform: translate3d(3vw, 2vh, 0) scale(0.96); }
+}
+
+/* Subtle full-screen atmospheric frosting veil (preserves crisp Swiss ink legibility without any container box) */
+.dev-aura-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  transition: background 0.35s ease;
+}
+
+.dev-shell.is-light .dev-aura-veil {
+  background: radial-gradient(
+    ellipse 86% 78% at 24% 38%,
+    rgba(244, 246, 250, 0.56) 0%,
+    rgba(240, 244, 250, 0.28) 54%,
+    rgba(236, 238, 242, 0.14) 100%
+  );
+  backdrop-filter: blur(26px) saturate(145%);
+  -webkit-backdrop-filter: blur(26px) saturate(145%);
+}
+
+.dev-shell.is-dark .dev-aura-veil {
+  background: radial-gradient(
+    ellipse 86% 78% at 28% 42%,
+    rgba(8, 8, 12, 0.34) 0%,
+    rgba(6, 8, 14, 0.52) 60%,
+    rgba(4, 4, 8, 0.78) 100%
+  );
+  backdrop-filter: blur(28px) saturate(140%);
+  -webkit-backdrop-filter: blur(28px) saturate(140%);
+}
+
+/* Anti-banding print-grade film grain */
+.dev-aura-grain {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  background-size: 200px 200px;
+}
+
+.dev-shell.is-light .dev-aura-grain {
+  mix-blend-mode: soft-light;
+  opacity: 0.34;
+}
+
+.dev-shell.is-dark .dev-aura-grain {
+  mix-blend-mode: normal;
+  opacity: 0.045;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dev-aura-blob {
+    animation: none !important;
+    transition: opacity 0.2s ease !important;
+  }
+}
+
+/* Ink & Hairline Tokens (Container-Free Full-Screen Swiss Canvas) */
+.dev-hero-title {
+  font-weight: 500;
+}
+
+.dev-shell.is-light .dev-hero-title,
+.dev-shell.is-light .dev-ink-primary,
+.dev-shell.is-light .dev-asterisk {
+  color: rgba(11, 18, 32, 0.94);
+}
+
+.dev-shell.is-light .dev-ink-secondary {
+  color: rgba(11, 18, 32, 0.68);
+}
+
+.dev-shell.is-light .dev-ink-meta {
+  color: rgba(11, 18, 32, 0.54);
+}
+
+.dev-shell.is-light .dev-hairline {
+  background-color: rgba(11, 18, 32, 0.18);
+}
+
+.dev-shell.is-light .dev-hairline-active {
+  background-color: rgba(11, 18, 32, 0.85);
+}
+
+.dev-shell.is-dark .dev-hero-title,
+.dev-shell.is-dark .dev-ink-primary,
+.dev-shell.is-dark .dev-asterisk {
+  color: rgba(255, 255, 255, 0.96);
+}
+
+.dev-shell.is-dark .dev-ink-secondary {
+  color: rgba(255, 255, 255, 0.68);
+}
+
+.dev-shell.is-dark .dev-ink-meta {
+  color: rgba(255, 255, 255, 0.50);
+}
+
+.dev-shell.is-dark .dev-hairline {
+  background-color: rgba(255, 255, 255, 0.20);
+}
+
+.dev-shell.is-dark .dev-hairline-active {
+  background-color: rgba(255, 255, 255, 0.92);
+}
+
+/* Contextual Triage Link (Container-Free) */
+.dev-shell.is-light .dev-triage-link {
+  color: rgba(11, 18, 32, 0.86);
+}
+
+.dev-shell.is-light .dev-triage-link:hover {
+  color: #0D72CB;
+}
+
+.dev-shell.is-dark .dev-triage-link {
+  color: rgba(255, 255, 255, 0.90);
+}
+
+.dev-shell.is-dark .dev-triage-link:hover {
+  color: #38BDF8;
+}
+
+/* Hero 48px Apple Liquid Glass CTA Button (+ New Project) */
+.dev-hero-glass-btn {
+  border: 0;
+  backdrop-filter: blur(28px) saturate(185%);
+  -webkit-backdrop-filter: blur(28px) saturate(185%);
+  transition:
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.28s ease,
+    box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Centers the 1.85px FocusBlueSheenBorder stroke dead-on the pill perimeter (stroke-align: center) */
+.dev-hero-sheen-track {
+  position: absolute;
+  inset: -0.925px;
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 20;
+}
+
+.dev-shell.is-light .dev-hero-glass-btn {
+  color: rgba(11, 18, 32, 0.94);
+  background: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.62) 0%,
+    rgba(255, 255, 255, 0.34) 55%,
+    rgba(255, 255, 255, 0.22) 100%
+  );
+  box-shadow:
+    inset 0 0 0 0.75px rgba(255, 255, 255, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 12px 28px -12px rgba(13, 114, 203, 0.22),
+    0 4px 12px -4px rgba(15, 23, 42, 0.08);
+}
+
+.dev-shell.is-light .dev-hero-glass-btn:hover,
+.dev-shell.is-light .dev-hero-glass-btn:focus-visible {
+  transform: translateY(-1.5px);
+  background: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.80) 0%,
+    rgba(255, 255, 255, 0.50) 55%,
+    rgba(255, 255, 255, 0.36) 100%
+  );
+  box-shadow:
+    inset 0 0 0 0.75px rgba(255, 255, 255, 0.92),
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 16px 36px -12px rgba(13, 114, 203, 0.30),
+    0 6px 16px -6px rgba(15, 23, 42, 0.10);
+}
+
+.dev-shell.is-dark .dev-hero-glass-btn {
+  color: rgba(255, 255, 255, 0.96);
+  background: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.12) 0%,
+    rgba(255, 255, 255, 0.055) 55%,
+    rgba(255, 255, 255, 0.025) 100%
+  );
+  box-shadow:
+    inset 0 0 0 0.75px rgba(255, 255, 255, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.30),
+    0 14px 32px -12px rgba(0, 0, 0, 0.65),
+    0 4px 16px -4px rgba(13, 114, 203, 0.22);
+}
+
+.dev-shell.is-dark .dev-hero-glass-btn:hover,
+.dev-shell.is-dark .dev-hero-glass-btn:focus-visible {
+  transform: translateY(-1.5px);
+  background: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.18) 0%,
+    rgba(255, 255, 255, 0.09) 55%,
+    rgba(255, 255, 255, 0.045) 100%
+  );
+  box-shadow:
+    inset 0 0 0 0.75px rgba(255, 255, 255, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    0 18px 40px -12px rgba(0, 0, 0, 0.76),
+    0 6px 22px -4px rgba(13, 114, 203, 0.32);
+}
+
+.dev-hero-glass-btn:active {
+  transform: translateY(0) scale(0.98) !important;
+}
+
+/* Apple Liquid Glass Menu Cards (Softly blended into the 707 Blue Aura, gentle lift on hover) */
+.dev-liquid-card {
+  backdrop-filter: blur(32px) saturate(160%);
+  -webkit-backdrop-filter: blur(32px) saturate(160%);
+  transition:
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.3s ease,
+    box-shadow 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.28s ease;
+}
+
+.dev-shell.is-light .dev-liquid-card {
+  background: linear-gradient(
+    158deg,
+    rgba(255, 255, 255, 0.34) 0%,
+    rgba(255, 255, 255, 0.16) 52%,
+    rgba(255, 255, 255, 0.08) 100%
+  );
+  border: 0.75px solid rgba(255, 255, 255, 0.46);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.68),
+    0 12px 32px -20px rgba(13, 114, 203, 0.14);
+}
+
+.dev-shell.is-light .dev-liquid-card:hover,
+.dev-shell.is-light .dev-liquid-card:focus-visible {
+  transform: translateY(-2px);
+  background: linear-gradient(
+    158deg,
+    rgba(255, 255, 255, 0.54) 0%,
+    rgba(255, 255, 255, 0.28) 52%,
+    rgba(255, 255, 255, 0.16) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.72);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.88),
+    0 18px 44px -20px rgba(13, 114, 203, 0.22);
+}
+
+.dev-shell.is-dark .dev-liquid-card {
+  background: linear-gradient(
+    158deg,
+    rgba(255, 255, 255, 0.055) 0%,
+    rgba(255, 255, 255, 0.025) 52%,
+    rgba(255, 255, 255, 0.010) 100%
+  );
+  border: 0.75px solid rgba(255, 255, 255, 0.10);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 16px 38px -20px rgba(0, 0, 0, 0.48);
+}
+
+.dev-shell.is-dark .dev-liquid-card:hover,
+.dev-shell.is-dark .dev-liquid-card:focus-visible {
+  transform: translateY(-2px);
+  background: linear-gradient(
+    158deg,
+    rgba(255, 255, 255, 0.10) 0%,
+    rgba(255, 255, 255, 0.048) 52%,
+    rgba(255, 255, 255, 0.022) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.19);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 22px 48px -18px rgba(0, 0, 0, 0.62),
+    0 6px 20px -8px rgba(13, 114, 203, 0.18);
+}
+
+.dev-liquid-card:active {
+  transform: translateY(0) scale(0.988) !important;
+}
+
+/* Hairline Optical Specular Rim (Subtle & blended at rest) */
+.dev-glass-rim {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  z-index: 2;
+  background: linear-gradient(
+    138deg,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(255, 255, 255, 0.10) 32%,
+    rgba(255, 255, 255, 0.01) 56%,
+    rgba(255, 255, 255, 0.24) 100%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0.42;
+  transition: opacity 0.28s ease;
+}
+
+.dev-shell.is-dark .dev-glass-rim {
+  background: linear-gradient(
+    138deg,
+    rgba(255, 255, 255, 0.36) 0%,
+    rgba(255, 255, 255, 0.09) 28%,
+    rgba(255, 255, 255, 0.01) 56%,
+    rgba(255, 255, 255, 0.14) 100%
+  );
+  opacity: 0.45;
+}
+
+.dev-liquid-card:hover .dev-glass-rim {
+  opacity: 0.78;
+}
+
+.dev-shell.is-light .dev-nav-col:hover .dev-ink-meta,
+.dev-shell.is-light .dev-nav-col:focus-visible .dev-ink-meta {
+  color: rgba(11, 18, 32, 0.92);
+}
+
+.dev-shell.is-dark .dev-nav-col:hover .dev-ink-meta,
+.dev-shell.is-dark .dev-nav-col:focus-visible .dev-ink-meta {
+  color: rgba(255, 255, 255, 0.94);
+}
+
+.dev-shell.is-light .dev-count-pill {
+  background: rgba(11, 18, 32, 0.075);
+  color: rgba(11, 18, 32, 0.74);
+}
+
+.dev-shell.is-dark .dev-count-pill {
+  background: rgba(255, 255, 255, 0.11);
+  color: rgba(255, 255, 255, 0.82);
+}
+
+/* Exact CampaignHub 2.0 Neutral Canvas inside subroutes (#181818 dark / #F2F2F2 light) */
+.dev-subroute-dark {
+  background: #181818;
+  color: #f5f5f5;
+}
+
+.dev-subroute-light,
+.dev-subroute-light-native {
+  background: #F2F2F2;
+  color: #111111;
+}
+
+/* Clean Light Mode Token Adapter for /dev subroutes */
+.dev-subroute-light :deep(.text-white),
+.dev-subroute-light :deep(.text-white\/90),
+.dev-subroute-light :deep(.text-white\/80),
+.dev-subroute-light :deep(.text-white\/75) {
+  color: #111111 !important;
+}
+
+.dev-subroute-light :deep(.text-neutral-200),
+.dev-subroute-light :deep(.text-neutral-300) {
+  color: #333333 !important;
+}
+
+.dev-subroute-light :deep(.text-neutral-400),
+.dev-subroute-light :deep(.text-neutral-500),
+.dev-subroute-light :deep(.text-white\/45),
+.dev-subroute-light :deep(.text-white\/42) {
+  color: #5c5c62 !important;
+}
+
+.dev-subroute-light :deep(.bg-\[\#141414\]),
+.dev-subroute-light :deep(.bg-\[\#1a1a1a\]),
+.dev-subroute-light :deep(.bg-\[\#121212\]),
+.dev-subroute-light :deep(.bg-\[\#0a0a0a\]) {
+  background-color: #ffffff !important;
+}
+
+.dev-subroute-light :deep([class*="bg-white/["]) {
+  background-color: rgba(17, 17, 17, 0.045) !important;
+}
+
+.dev-subroute-light :deep([class*="hover:bg-white/["]:hover) {
+  background-color: rgba(17, 17, 17, 0.085) !important;
+}
+
+.dev-subroute-light :deep([class*="border-white/["]),
+.dev-subroute-light :deep(.border-white\/10),
+.dev-subroute-light :deep(.border-white\/15),
+.dev-subroute-light :deep(.border-white\/20) {
+  border-color: rgba(17, 17, 17, 0.10) !important;
+}
+
+.dev-subroute-light :deep(.bg-white.text-black) {
+  background-color: #111111 !important;
+  color: #ffffff !important;
+}
+
+.dev-subroute-light :deep(.bg-white.text-black:hover) {
+  background-color: #262626 !important;
+}
+
+.dev-subroute-light :deep(.bg-amber-950\/60) {
+  background-color: rgba(245, 158, 11, 0.14) !important;
+  border-color: rgba(217, 119, 6, 0.30) !important;
+  color: #92400e !important;
+}
+
+.dev-subroute-light :deep(.bg-moss-950\/60) {
+  background-color: rgba(34, 197, 94, 0.12) !important;
+  border-color: rgba(22, 163, 74, 0.28) !important;
+  color: #166534 !important;
 }
 
 @keyframes slideLeft {

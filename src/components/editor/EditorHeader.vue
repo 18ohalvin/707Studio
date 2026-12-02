@@ -136,7 +136,7 @@
             :value="preset.id"
             :class="isDark ? 'bg-[#1a1a1c] text-white' : 'bg-white text-black'"
           >
-            {{ preset.id === 'auto' ? pick('Blank Canvas', 'Kanvas Kosong') : preset.shortLabel }}
+            {{ getCampaignGoalPreset(preset.id, isId).shortLabel }}
           </option>
         </select>
         <ChevronDown
@@ -378,7 +378,13 @@
             class="relative size-[22px] rounded-full flex items-center justify-center font-sans text-[10px] font-medium tracking-[-0.02em] shadow-[0_1px_2px_rgba(0,0,0,0.08)] select-none transition-transform duration-200 group-hover:scale-105"
             :class="isDark ? 'bg-white text-black' : 'bg-black text-white'"
           >
-            {{ userInitials }}
+            <img
+              v-if="authStore.currentUser?.avatarUrl"
+              :src="authStore.currentUser.avatarUrl"
+              alt=""
+              class="w-full h-full rounded-full object-cover"
+            />
+            <template v-else>{{ userInitials }}</template>
             <span
               class="absolute -bottom-[2px] -right-[2px] size-[6px] rounded-full bg-moss-500 border"
               :class="isDark ? 'border-[#181818]' : 'border-[#f2f2f2]'"
@@ -687,6 +693,7 @@ import { usePresenceStore } from '../../stores/presenceStore.ts';
 import { useThemeStore } from '../../stores/themeStore.ts';
 import { Edit3, User, Check, Copy, ChevronLeft, ChevronDown, Eye, CheckCircle2, ShieldAlert, AlertTriangle, ArrowLeft, Play, X, SlidersHorizontal, Sparkles, Loader2, RotateCw } from 'lucide-vue-next';
 import { CAMPAIGN_GOAL_PRESETS, getCampaignGoalPreset } from '../../utils/campaignGoals.ts';
+import { formatBuildVersion, formatLiveBuildVersion, formatNextPublishVersion } from '../../utils/buildVersion.ts';
 import type { CampaignGoal } from '../../types/editor.ts';
 import NotificationsMenu from '../common/NotificationsMenu.vue';
 import FocusBlueSheenBorder from '../common/FocusBlueSheenBorder.vue';
@@ -702,7 +709,7 @@ import {
   type CopySuggestion
 } from '../../utils/copyReview.ts';
 
-const { pick } = useI18n();
+const { pick, isId } = useI18n();
 
 const router = useRouter();
 const editorStore = useEditorStore();
@@ -991,15 +998,16 @@ function applyAllCopySuggestions() {
   editorStore.focusedCopyTarget = null;
   lastCheckedCopyHash.value = hashCopyItems(extractCampaignCopyItems(editorStore.pages));
   if (applied > 0) {
-    editorStore.showToast(pick('Applied {n} copy refinements.', '{n} perbaikan teks diterapkan.', { n: applied }));
+    editorStore.showToast(pick('Applied {n} text suggestions.', '{n} saran perbaikan teks diterapkan.', { n: applied }));
   }
 }
 
 const goalPillLabel = computed(() => {
+  void isId.value;
   const report = editorStore.campaignAuditReport;
-  const preset = getCampaignGoalPreset(report.effectiveGoal);
+  const preset = getCampaignGoalPreset(report.effectiveGoal, isId.value);
   if (report.explicitGoal === 'auto') {
-    return report.isGoalInferred ? preset.shortLabel : 'Blank Canvas';
+    return report.isGoalInferred ? preset.shortLabel : pick('Blank Canvas', 'Kanvas Kosong');
   }
   return preset.shortLabel;
 });
@@ -1057,21 +1065,24 @@ const isLive = computed(() => Number(project.value?.live_version || 0) > 0 || ['
 const hasChanges = computed(() => Boolean(project.value?.has_unpublished_changes));
 const isPending = computed(() => Boolean(project.value?.pending_update_at) || project.value?.status === 'pending_review');
 const liveVersion = computed(() => Number(project.value?.live_version || 0));
+const buildVersionLabel = computed(() => formatBuildVersion(project.value));
+const liveVersionLabel = computed(() => formatLiveBuildVersion(project.value));
+const nextPublishVersionLabel = computed(() => formatNextPublishVersion(project.value));
 
 const publishBadge = computed(() => {
   if (!isLive.value) {
     return isPending.value
-      ? { label: pick('In review', 'Ditinjau'), dot: 'bg-[#0D72CB]', class: 'border-[#0D72CB]/30 bg-[#0D72CB]/10 text-[#0D72CB]', title: pick('Waiting for approval to go live', 'Menunggu persetujuan untuk tayang') }
-      : { label: pick('Draft', 'Draft'), dot: 'bg-neutral-400', class: 'border-black/10 bg-white/60 text-neutral-700', title: pick('Not live yet — only your team can see this', 'Belum tayang — hanya timmu yang bisa melihat ini') };
+      ? { label: pick('In review · {v}', 'Ditinjau · {v}', { v: buildVersionLabel.value }), dot: 'bg-[#0D72CB]', class: 'border-[#0D72CB]/30 bg-[#0D72CB]/10 text-[#0D72CB]', title: pick('Waiting for approval to go live', 'Menunggu persetujuan untuk tayang') }
+      : { label: pick('Draft · {v}', 'Draft · {v}', { v: buildVersionLabel.value }), dot: 'bg-neutral-400', class: 'border-black/10 bg-white/60 text-neutral-700', title: pick('Not live yet — only your team can see this', 'Belum tayang — hanya timmu yang bisa melihat ini') };
   }
-  const version = liveVersion.value ? ` v${liveVersion.value}` : '';
+  const liveVer = liveVersionLabel.value ? ` ${liveVersionLabel.value}` : '';
   if (isPending.value) {
-    return { label: pick('Live{v} · update in review', 'Aktif{v} · pembaruan ditinjau', { v: version }), dot: 'bg-[#0D72CB]', class: 'border-[#0D72CB]/30 bg-[#0D72CB]/10 text-[#0D72CB]', title: pick('Guests still see the live version until this update goes live', 'Tamu masih melihat versi aktif sampai pembaruan tayang') };
+    return { label: pick('Live{v} · update in review ({next})', 'Aktif{v} · pembaruan ditinjau ({next})', { v: liveVer, next: buildVersionLabel.value }), dot: 'bg-[#0D72CB]', class: 'border-[#0D72CB]/30 bg-[#0D72CB]/10 text-[#0D72CB]', title: pick('Guests still see the live version until this update goes live', 'Tamu masih melihat versi aktif sampai pembaruan tayang') };
   }
   if (hasChanges.value) {
-    return { label: pick('Live{v} · edits not live yet', 'Aktif{v} · ada perubahan baru', { v: version }), dot: 'bg-amber-500', class: 'border-moss-300 bg-moss-50 text-moss-900', title: pick('Submit or publish to push your latest edits live', 'Kirim atau terbitkan agar perubahan terbarumu langsung tayang') };
+    return { label: pick('Live{v} · edits ({next})', 'Aktif{v} · perubahan ({next})', { v: liveVer, next: buildVersionLabel.value }), dot: 'bg-amber-500', class: 'border-moss-300 bg-moss-50 text-moss-900', title: pick('Submit or publish to push your latest edits live', 'Kirim atau terbitkan agar perubahan terbarumu langsung tayang') };
   }
-  return { label: pick('Live{v}', 'Aktif{v}', { v: version }), dot: 'bg-moss-500', class: 'border-moss-300 bg-moss-50 text-moss-900', title: pick('Guests see exactly what is in the editor', 'Tamu melihat versi yang sama persis dengan di editor') };
+  return { label: pick('Live{v}', 'Aktif{v}', { v: liveVer }), dot: 'bg-moss-500', class: 'border-moss-300 bg-moss-50 text-moss-900', title: pick('Guests see exactly what is in the editor', 'Tamu melihat versi yang sama persis dengan di editor') };
 });
 
 const primaryCta = computed(() => {
@@ -1085,7 +1096,7 @@ const primaryCta = computed(() => {
   }
   if (authStore.isSuperAdmin) {
     if (!isLive.value) return { state: 'publish', label: pick('Approve & Publish', 'Setujui & Tayangkan'), disabled: false, title: pick('Make this campaign live right away', 'Tayangkan campaign ini sekarang') };
-    if (hasChanges.value) return { state: 'publish', label: pick('Publish Update{v}', 'Tayangkan Update{v}', { v: liveVersion.value ? ` (v${liveVersion.value + 1})` : '' }), disabled: false, title: pick('Update the live page with your latest edits', 'Perbarui halaman tayang dengan editan terbarumu') };
+    if (hasChanges.value) return { state: 'publish', label: pick('Publish Update ({v})', 'Tayangkan Update ({v})', { v: nextPublishVersionLabel.value }), disabled: false, title: pick('Update the live page with your latest edits', 'Perbarui halaman tayang dengan editan terbarumu') };
     return { state: 'live', label: pick('Live', 'Aktif'), disabled: false, title: pick('Click to copy sign-up link', 'Klik untuk salin tautan pendaftaran') };
   }
   if (!isLive.value) {
@@ -1101,7 +1112,7 @@ const primaryCta = computed(() => {
 const reviewGateConfirmLabel = computed(() => {
   if (authStore.isSuperAdmin) {
     if (!isLive.value) return pick('Approve & Publish', 'Setujui & Tayangkan');
-    return pick('Publish Update{v}', 'Tayangkan Update{v}', { v: liveVersion.value ? ` (v${liveVersion.value + 1})` : '' });
+    return pick('Publish Update ({v})', 'Tayangkan Update ({v})', { v: nextPublishVersionLabel.value });
   }
   return isLive.value ? pick('Submit Update', 'Kirim Update') : pick('Submit for Review', 'Kirim untuk Ditinjau');
 });
@@ -1253,7 +1264,7 @@ async function handleSignOut() {
   await logout();
   authStore.signOut();
   showUserProfileModal.value = false;
-  router.push('/');
+  router.push({ path: '/login', query: { from: 'signout' } });
 }
 
 const saveStatusText = computed(() => {

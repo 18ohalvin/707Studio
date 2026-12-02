@@ -96,7 +96,13 @@
               class="relative size-[22px] rounded-full flex items-center justify-center font-sans text-[10px] font-medium tracking-[-0.02em] shadow-[0_1px_2px_rgba(0,0,0,0.08)] select-none transition-transform duration-200 group-hover:scale-105"
               :class="isDark ? 'bg-white text-black' : 'bg-black text-white'"
             >
-              {{ userInitials }}
+              <img
+                v-if="authStore.currentUser?.avatarUrl"
+                :src="authStore.currentUser.avatarUrl"
+                alt=""
+                class="w-full h-full rounded-full object-cover"
+              />
+              <template v-else>{{ userInitials }}</template>
               <span
                 class="absolute -bottom-[2px] -right-[2px] size-[6px] rounded-full bg-moss-500 border"
                 :class="isDark ? 'border-[#000000]' : 'border-white'"
@@ -714,7 +720,7 @@ function handleSignOut() {
   showUserProfileModal.value = false;
   authStore.signOut();
   brandStore.setActiveBrand(null);
-  triggerToast(pick('Signed out of 707 Design Studio.', 'Kamu sudah keluar dari 707 Design Studio.'));
+  router.push({ path: '/login', query: { from: 'signout' } });
 }
 
 function requireAuth(action: () => void) {

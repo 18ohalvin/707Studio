@@ -18,7 +18,7 @@
             <div>
               <h3 class="text-[15.5px] font-medium tracking-[-0.015em]">{{ pick('Upload Invited List', 'Unggah Daftar Undangan') }}</h3>
               <p class="text-[11.5px] mt-0.5" :class="mutedClass">
-                {{ pick('Upload Excel (.xlsx, .xls) or CSV so only guests on your list can sign up.', 'Unggah Excel (.xlsx, .xls) atau CSV agar hanya tamu di daftarmu yang bisa mendaftar.') }}
+                {{ pick('Upload a spreadsheet so only invited guests can sign up.', 'Unggah file Excel atau CSV agar hanya tamu undangan yang bisa mendaftar.') }}
               </p>
             </div>
             <button
@@ -117,7 +117,7 @@
                   </select>
                 </div>
                 <div class="flex flex-col gap-1">
-                  <span class="text-[11px] font-medium" :class="mutedClass">{{ pick('Label / Note (optional)', 'Catatan (opsional)') }}</span>
+                  <span class="text-[11px] font-medium" :class="mutedClass">{{ pick('Note (optional)', 'Catatan (opsional)') }}</span>
                   <select v-model="parsed.mapping.note" :class="selectClass">
                     <option value="" class="text-black bg-white">— {{ pick('None', 'Kosong') }} —</option>
                     <option v-for="h in parsed.headers" :key="h" :value="h" class="text-black bg-white">{{ h }}</option>
@@ -146,7 +146,12 @@
 
               <!-- Append vs Replace -->
               <div v-if="existingCount > 0" class="flex items-center justify-between gap-3">
-                <span class="text-[12px]" :class="mutedClass">{{ pick('How to save', 'Cara simpan') }}</span>
+                <span class="text-[12px] inline-flex items-center gap-1.5" :class="mutedClass">
+                  <span>{{ pick('How to save', 'Cara simpan') }}</span>
+                  <InfoHint
+                    :text="pick('Add to List keeps your current guests and adds new ones. Replace All clears the old list first.', 'Tambahkan menyimpan daftar lama lalu menambah nama baru. Ganti Semua menghapus daftar lama dulu.')"
+                  />
+                </span>
                 <div class="studio-segmented-track w-fit" :class="isDark ? 'is-dark' : ''">
                   <button
                     type="button"
@@ -196,15 +201,15 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div class="flex flex-col gap-1">
                 <label class="text-[11px] font-medium" :class="mutedClass">{{ pick('Full Name', 'Nama Lengkap') }}</label>
-                <input v-model="single.full_name" type="text" placeholder="e.g. Sarah Jenkins" :class="inputClass" />
+                <input v-model="single.full_name" type="text" :placeholder="pick('e.g. Sarah Jenkins', 'mis. Budi Santoso')" :class="inputClass" />
               </div>
               <div class="flex flex-col gap-1">
                 <label class="text-[11px] font-medium" :class="mutedClass">{{ pick('WhatsApp Number', 'Nomor WhatsApp') }}</label>
-                <input v-model="single.phone" type="tel" placeholder="e.g. +62 812 3456 7890" :class="inputClass" />
+                <input v-model="single.phone" type="tel" :placeholder="pick('e.g. +62 812 3456 7890', 'mis. +62 812 3456 7890')" :class="inputClass" />
               </div>
               <div class="flex flex-col gap-1">
                 <label class="text-[11px] font-medium" :class="mutedClass">{{ pick('Email', 'Email') }}</label>
-                <input v-model="single.email" type="email" placeholder="sarah@brand.com" :class="inputClass" />
+                <input v-model="single.email" type="email" :placeholder="pick('sarah@brand.com', 'budi@contoh.com')" :class="inputClass" />
               </div>
               <div class="flex flex-col gap-1">
                 <label class="text-[11px] font-medium" :class="mutedClass">{{ pick('Note (optional)', 'Catatan (opsional)') }}</label>
@@ -242,6 +247,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue';
 import { FileSpreadsheet, Upload, X } from 'lucide-vue-next';
+import InfoHint from '../common/InfoHint.vue';
 import {
   parseAllowlistFile,
   applyColumnMapping,

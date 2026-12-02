@@ -38,8 +38,8 @@
           <!-- Theme Mode: Strictly Light & Dark -->
           <div class="flex flex-col gap-[6px] w-full">
             <div class="flex items-center gap-1.5">
-              <p class="font-707 font-medium text-[12px] leading-[16px] text-neutral-700">{{ pick('Preview Theme', 'Tema Preview') }}</p>
-              <InfoHint :text="pick('Preview Light or Dark here. Guest PDFs automatically match each guest’s device theme.', 'Preview tema Terang atau Gelap di sini. PDF tamu otomatis menyesuaikan tema perangkat mereka.')" />
+              <p class="font-707 font-medium text-[12px] leading-[16px] text-neutral-700">{{ pick('Preview Theme', 'Tema Pratinjau') }}</p>
+              <InfoHint :text="pick('Preview Light or Dark here. Guest PDFs automatically match each guest’s device theme.', 'Pratinjau tema Terang atau Gelap di sini. Tiket PDF tamu otomatis mengikuti tema perangkat mereka.')" />
             </div>
             <div class="grid grid-cols-2 gap-1.5 w-full">
               <button
@@ -61,9 +61,6 @@
                 <span>{{ pick('Dark', 'Gelap') }}</span>
               </button>
             </div>
-            <p class="font-707 text-[10.5px] leading-[14px] text-neutral-500">
-              {{ pick('Live guest tickets automatically match each guest’s device theme.', 'Tiket tamu otomatis menyesuaikan tema perangkat masing-masing.') }}
-            </p>
           </div>
 
           <!-- Pass Title -->

@@ -23,17 +23,27 @@
              PANEL 1: ROOT MENU (Compact Layer 1 — Supports Auth & Guest Mode)
              ================================================================ -->
         <div v-if="activePanel === 'root'" class="flex flex-col w-full">
-          <!-- Authenticated Borderless Account Identity Header (v2.5.0) -->
+          <!-- Authenticated Borderless Account Identity Header (Clicks open Profile Modal) -->
           <template v-if="authStore.isAuthenticated">
-            <div
-              class="flex items-center gap-[9px] px-[8px] py-[8px] rounded-[11px] w-full"
+            <button
+              type="button"
+              @click="openAccountModal()"
+              class="flex items-center gap-[9px] px-[8px] py-[8px] rounded-[11px] w-full text-left border-0 bg-transparent cursor-pointer transition-colors"
+              :class="isDark ? 'hover:bg-white/[0.08]' : 'hover:bg-black/[0.045]'"
+              :title="pick('Edit profile & photo', 'Edit profil & foto')"
               data-node-id="212:8896"
             >
               <div
                 class="relative size-[32px] rounded-full shrink-0 flex items-center justify-center text-[11.5px] font-medium tracking-[-0.015em]"
                 :class="isDark ? 'bg-[#f5f5f5] text-[#111111]' : 'bg-[#111111] text-white'"
               >
-                <ShieldCheck v-if="authStore.isSuperAdmin" class="w-4 h-4" />
+                <img
+                  v-if="authStore.currentUser?.avatarUrl"
+                  :src="authStore.currentUser.avatarUrl"
+                  :alt="displayName"
+                  class="w-full h-full rounded-full object-cover"
+                />
+                <ShieldCheck v-else-if="authStore.isSuperAdmin" class="w-4 h-4" />
                 <span v-else>{{ userInitials }}</span>
                 <span
                   class="absolute -bottom-[1px] -right-[1px] size-[7px] rounded-full bg-moss-500 border"
@@ -63,7 +73,8 @@
                   {{ userSubtitle }}
                 </span>
               </div>
-            </div>
+              <ChevronRight class="w-[13px] h-[13px] shrink-0" :class="chevThemeClass" />
+            </button>
 
             <div class="profile-divider" :class="dividerClass" />
 
@@ -245,7 +256,44 @@
               {{ t('account') }}
             </div>
 
-            <div class="profile-static-row">
+            <button
+              type="button"
+              @click="openAccountModal()"
+              class="profile-row"
+              :class="rowThemeClass"
+              role="menuitem"
+            >
+              <span class="profile-row-left">
+                <User class="profile-row-ico" :class="icoThemeClass" />
+                <span>{{ t('manageAccount') }}</span>
+              </span>
+              <ChevronRight class="w-[13px] h-[13px] shrink-0" :class="chevThemeClass" />
+            </button>
+
+            <button
+              v-if="switchableBrands.length > 1"
+              type="button"
+              @click="activePanel = 'brands'"
+              class="profile-row"
+              :class="rowThemeClass"
+              role="menuitem"
+            >
+              <span class="profile-row-left">
+                <Shield class="profile-row-ico" :class="icoThemeClass" />
+                <span>{{ t('workspace') }}</span>
+              </span>
+              <span class="inline-flex items-center gap-[4px] shrink-0 max-w-[120px]">
+                <span
+                  class="text-[11px] font-normal truncate"
+                  :class="isDark ? 'text-[#a3a3a3]' : 'text-[#737373]'"
+                >
+                  {{ activeBrandLabel }}
+                </span>
+                <ChevronRight class="w-[13px] h-[13px] shrink-0" :class="chevThemeClass" />
+              </span>
+            </button>
+
+            <div v-else class="profile-static-row">
               <span class="profile-row-left">
                 <Shield class="profile-row-ico" :class="icoThemeClass" />
                 <span :class="isDark ? 'text-[#e5e5e5]' : 'text-[#171717]'">{{ t('workspace') }}</span>
@@ -285,7 +333,7 @@
             {{ t('preferences') }}
           </div>
 
-          <!-- Theme Inline Segmented Control (Light | Dark) -->
+          <!-- Theme Inline Segmented Control (Light | Dark | Auto) -->
           <div class="profile-static-row">
             <span class="profile-row-left">
               <Sun v-if="!isDark" class="profile-row-ico" :class="icoThemeClass" />
@@ -300,9 +348,9 @@
             >
               <button
                 type="button"
-                @click="setStudioTheme('light')"
-                class="min-h-[22px] px-[8px] rounded-full border-0 text-[11px] font-medium cursor-pointer transition-all"
-                :class="!themeStore.isDark
+                @click="themeStore.setThemePref('light', true)"
+                class="min-h-[22px] px-[7px] rounded-full border-0 text-[10.5px] font-medium cursor-pointer transition-all"
+                :class="themeStore.themePref === 'light'
                   ? (isDark ? 'bg-white text-[#111111]' : 'bg-white text-[#111111] shadow-[0_1px_3px_rgba(0,0,0,0.10)]')
                   : (isDark ? 'bg-transparent text-[#a3a3a3] hover:text-white' : 'bg-transparent text-[#666666] hover:text-[#111111]')"
               >
@@ -310,13 +358,23 @@
               </button>
               <button
                 type="button"
-                @click="setStudioTheme('dark')"
-                class="min-h-[22px] px-[8px] rounded-full border-0 text-[11px] font-medium cursor-pointer transition-all"
-                :class="themeStore.isDark
+                @click="themeStore.setThemePref('dark', true)"
+                class="min-h-[22px] px-[7px] rounded-full border-0 text-[10.5px] font-medium cursor-pointer transition-all"
+                :class="themeStore.themePref === 'dark'
                   ? (isDark ? 'bg-white text-[#111111]' : 'bg-white text-[#111111] shadow-[0_1px_3px_rgba(0,0,0,0.10)]')
                   : (isDark ? 'bg-transparent text-[#a3a3a3] hover:text-white' : 'bg-transparent text-[#666666] hover:text-[#111111]')"
               >
                 {{ t('dark') }}
+              </button>
+              <button
+                type="button"
+                @click="themeStore.setThemePref('system', true)"
+                class="min-h-[22px] px-[7px] rounded-full border-0 text-[10.5px] font-medium cursor-pointer transition-all"
+                :class="themeStore.themePref === 'system'
+                  ? (isDark ? 'bg-white text-[#111111]' : 'bg-white text-[#111111] shadow-[0_1px_3px_rgba(0,0,0,0.10)]')
+                  : (isDark ? 'bg-transparent text-[#a3a3a3] hover:text-white' : 'bg-transparent text-[#666666] hover:text-[#111111]')"
+              >
+                {{ pick('Auto', 'Auto') }}
               </button>
             </span>
           </div>
@@ -354,6 +412,103 @@
                 ID
               </button>
             </span>
+          </div>
+
+          <!-- Default Campaigns List View (Grid | List — synced with First-Time Setup) -->
+          <div class="profile-static-row">
+            <span class="profile-row-left">
+              <LayoutGrid class="profile-row-ico" :class="icoThemeClass" />
+              <span :class="isDark ? 'text-[#e5e5e5]' : 'text-[#171717]'">{{ pick('Projects View', 'Tampilan Proyek') }}</span>
+            </span>
+            <span
+              class="inline-flex items-center p-[2px] rounded-full shrink-0"
+              :class="isDark ? 'bg-white/[0.10]' : 'bg-[#111111]/[0.06]'"
+              role="group"
+              :aria-label="pick('Projects View', 'Tampilan Proyek')"
+            >
+              <button
+                type="button"
+                @click="setProjectsViewPref('grid')"
+                class="min-h-[22px] px-[8px] rounded-full border-0 text-[10.5px] font-medium cursor-pointer transition-all"
+                :class="projectsViewPref === 'grid'
+                  ? (isDark ? 'bg-white text-[#111111]' : 'bg-white text-[#111111] shadow-[0_1px_3px_rgba(0,0,0,0.10)]')
+                  : (isDark ? 'bg-transparent text-[#a3a3a3] hover:text-white' : 'bg-transparent text-[#666666] hover:text-[#111111]')"
+              >
+                {{ pick('Grid', 'Kartu') }}
+              </button>
+              <button
+                type="button"
+                @click="setProjectsViewPref('list')"
+                class="min-h-[22px] px-[8px] rounded-full border-0 text-[10.5px] font-medium cursor-pointer transition-all"
+                :class="projectsViewPref === 'list'
+                  ? (isDark ? 'bg-white text-[#111111]' : 'bg-white text-[#111111] shadow-[0_1px_3px_rgba(0,0,0,0.10)]')
+                  : (isDark ? 'bg-transparent text-[#a3a3a3] hover:text-white' : 'bg-transparent text-[#666666] hover:text-[#111111]')"
+              >
+                {{ pick('List', 'Daftar') }}
+              </button>
+            </span>
+          </div>
+
+          <div class="profile-divider" :class="dividerClass" />
+
+          <!-- First-Time Setup Recall (Re-runs Permissions, Theme Preview & Layout Wizard) -->
+          <button
+            type="button"
+            @click="openFirstTimeSetupRecall"
+            class="profile-row"
+            :class="rowThemeClass"
+            role="menuitem"
+          >
+            <span class="profile-row-left">
+              <RotateCcw class="profile-row-ico" :class="icoThemeClass" />
+              <span>{{ pick('First-Time Setup', 'Pengaturan Awal') }}</span>
+            </span>
+            <ChevronRight class="w-[13px] h-[13px] shrink-0" :class="chevThemeClass" />
+          </button>
+        </div>
+
+        <!-- ================================================================
+             PANEL 2B: SWITCH BRAND (Multi-Brand Editors & Superadmin)
+             ================================================================ -->
+        <div v-else-if="activePanel === 'brands'" class="flex flex-col w-full">
+          <div class="profile-sub-header" :class="subHeaderBorderClass">
+            <button
+              type="button"
+              @click="activePanel = 'settings'"
+              class="inline-flex items-center gap-[5px] px-[5px] py-[4px] rounded-[8px] border-0 bg-transparent text-[12.5px] font-medium cursor-pointer transition-colors"
+              :class="isDark ? 'text-[#f5f5f5] hover:bg-white/[0.09]' : 'text-[#111111] hover:bg-[#1b1b1b]/[0.05]'"
+            >
+              <ChevronLeft class="w-[14px] h-[14px] stroke-[1.8]" />
+              <span>{{ t('switchWorkspace') }}</span>
+            </button>
+          </div>
+
+          <div class="flex flex-col gap-[1px] w-full max-h-[240px] overflow-y-auto">
+            <button
+              v-for="b in switchableBrands"
+              :key="b.id"
+              type="button"
+              @click="handleSelectBrand(b)"
+              class="profile-row"
+              :class="rowThemeClass"
+              role="menuitem"
+            >
+              <span class="profile-row-left min-w-0">
+                <span
+                  class="size-[18px] rounded-[5px] flex items-center justify-center text-[9px] font-semibold uppercase shrink-0"
+                  :class="brandStore.activeBrand?.slug === b.slug
+                    ? 'bg-[#0D72CB] text-white'
+                    : (isDark ? 'bg-white/[0.10] text-white/75' : 'bg-black/[0.06] text-[#525252]')"
+                >
+                  {{ b.name.slice(0, 2) }}
+                </span>
+                <span class="truncate">{{ b.name }}</span>
+              </span>
+              <Check
+                v-if="brandStore.activeBrand?.slug === b.slug"
+                class="w-[13px] h-[13px] text-[#0D72CB] shrink-0"
+              />
+            </button>
           </div>
         </div>
 
@@ -487,6 +642,20 @@
       </div>
     </div>
   </Transition>
+
+  <!-- Focused Manage Account Modal (Profile Photo, Name, Phone, Password) -->
+  <UserAccountModal
+    :is-open="showAccountModal"
+    :dark="isDark"
+    @close="showAccountModal = false"
+  />
+
+  <!-- Recalled First-Time Setup Wizard (Permissions, Look & Layout) -->
+  <FirstTimeSetupModal
+    :is-open="showFirstTimeSetup"
+    :initial-step="1"
+    @complete="handleFirstTimeSetupComplete"
+  />
 </template>
 
 <script setup lang="ts">
@@ -511,16 +680,25 @@ import {
   Globe,
   FileText,
   MessageSquare,
-  SlidersHorizontal
+  SlidersHorizontal,
+  LayoutGrid,
+  RotateCcw,
+  Check
 } from 'lucide-vue-next';
 import { useBrandStore } from '../../stores/brandStore.ts';
 import { useAuthStore } from '../../stores/authStore.ts';
-import { useThemeStore, type StudioTheme } from '../../stores/themeStore.ts';
+import { useEditorStore } from '../../stores/editorStore.ts';
+import { useThemeStore } from '../../stores/themeStore.ts';
 import { useI18n } from '../../i18n/index.ts';
 import { PROFILE_DICT } from '../../i18n/profile.ts';
 import { RELEASE_GROUPS, STUDIO_VERSION } from '../../data/releaseNotes.ts';
+import { glassConfirm } from '../../services/glassDialog.ts';
+import { logout } from '../../services/apiClient.ts';
+import UserAccountModal from './UserAccountModal.vue';
+import FirstTimeSetupModal, { STUDIO_PROJECTS_VIEW_KEY } from './FirstTimeSetupModal.vue';
+import type { Brand } from '../../types/editor.ts';
 
-type ProfilePanel = 'root' | 'settings' | 'help' | 'release-notes';
+type ProfilePanel = 'root' | 'settings' | 'brands' | 'help' | 'release-notes';
 
 const props = withDefaults(defineProps<{
   isOpen: boolean;
@@ -543,7 +721,26 @@ const route = useRoute();
 const router = useRouter();
 const brandStore = useBrandStore();
 const authStore = useAuthStore();
+const editorStore = useEditorStore();
 const themeStore = useThemeStore();
+
+const switchableBrands = computed<Brand[]>(() => {
+  if (!authStore.isAuthenticated) return [];
+  if (authStore.isSuperAdmin) return brandStore.brands;
+  const assigned = authStore.currentUser?.assignedBrands || [];
+  if (assigned.includes('all')) return brandStore.brands;
+  return brandStore.brands.filter(b => assigned.includes(b.slug) || assigned.includes(b.id));
+});
+
+const activeBrandLabel = computed(() =>
+  brandStore.activeBrand?.name || switchableBrands.value[0]?.name || t('allBrands')
+);
+
+function handleSelectBrand(brand: Brand) {
+  brandStore.setActiveBrand(brand);
+  editorStore.showToast(pick('Switched to {brand}.', 'Beralih ke {brand}.', { brand: brand.name }));
+  activePanel.value = 'settings';
+}
 const { lang, setLang, t, pick } = useI18n(PROFILE_DICT);
 
 const releaseNoteEntries = computed(() =>
@@ -555,10 +752,44 @@ const releaseNoteEntries = computed(() =>
 );
 
 const activePanel = ref<ProfilePanel>('root');
+const showAccountModal = ref(false);
+const showFirstTimeSetup = ref(false);
+const projectsViewPref = ref<'grid' | 'list'>('grid');
+
+function hydrateProjectsViewPref() {
+  try {
+    projectsViewPref.value = localStorage.getItem(STUDIO_PROJECTS_VIEW_KEY) === 'list' ? 'list' : 'grid';
+  } catch {
+    projectsViewPref.value = 'grid';
+  }
+}
+
+function setProjectsViewPref(view: 'grid' | 'list') {
+  projectsViewPref.value = view;
+  try {
+    localStorage.setItem(STUDIO_PROJECTS_VIEW_KEY, view);
+  } catch {}
+}
+
+function openAccountModal() {
+  showAccountModal.value = true;
+  emit('close');
+}
+
+function openFirstTimeSetupRecall() {
+  showFirstTimeSetup.value = true;
+  emit('close');
+}
+
+function handleFirstTimeSetupComplete() {
+  showFirstTimeSetup.value = false;
+  hydrateProjectsViewPref();
+}
 
 watch(() => props.isOpen, (open) => {
   if (open) {
     activePanel.value = 'root';
+    hydrateProjectsViewPref();
   }
 });
 
@@ -566,7 +797,7 @@ const isEditorRoute = computed(() => route.path.startsWith('/editor'));
 
 const isDark = computed(() => {
   if (typeof props.dark === 'boolean') return props.dark;
-  return themeStore.isDark || route.path.startsWith('/dev') || route.path.startsWith('/settings');
+  return themeStore.isDark;
 });
 
 const rowThemeClass = computed(() =>
@@ -592,20 +823,29 @@ const subHeaderBorderClass = computed(() =>
 );
 
 const displayName = computed(() => {
-  return authStore.currentUser?.name || (authStore.isSuperAdmin ? 'Superadmin' : (brandStore.activeBrand?.name || 'Brand Team'));
+  return authStore.currentUser?.name || (authStore.isSuperAdmin ? 'Superadmin' : (brandStore.activeBrand?.name || pick('Brand Team', 'Tim Brand')));
 });
 
 const roleLabel = computed(() => {
   if (authStore.isSuperAdmin) return 'Superadmin';
-  const role = String(authStore.currentUser?.role || 'Editor');
-  return role.charAt(0).toUpperCase() + role.slice(1);
+  const role = String(authStore.currentUser?.role || 'editor').toLowerCase();
+  if (role === 'gate') return pick('Door Staff', 'Staf Pintu');
+  if (role === 'viewer') return t('viewerRole');
+  return t('editorRole');
 });
 
 const brandScopeLabel = computed(() => {
-  if (authStore.isSuperAdmin) return 'All Brands';
+  if (authStore.isSuperAdmin) return t('allBrands');
   const brands = authStore.currentUser?.assignedBrands || [];
-  if (brands.includes('all')) return 'All Brands';
-  if (brands.length > 0) return brands.map(b => b.toUpperCase()).join(', ');
+  if (brands.includes('all')) return t('allBrands');
+  if (brands.length > 0) {
+    return brands
+      .map(slug => {
+        const match = brandStore.brands.find(b => b.slug === slug || b.id === slug);
+        return match?.name || slug;
+      })
+      .join(', ');
+  }
   return brandStore.activeBrand?.name || 'Studio';
 });
 
@@ -622,10 +862,6 @@ const userInitials = computed(() => {
   }
   return name.slice(0, 2).toUpperCase();
 });
-
-function setStudioTheme(next: StudioTheme) {
-  themeStore.setTheme(next);
-}
 
 function handleSignIn() {
   emit('close');
@@ -673,9 +909,31 @@ function handleContactSupport() {
   }
 }
 
-function handleSignOut() {
-  emit('sign-out');
+async function handleSignOut() {
   emit('close');
+  const who = authStore.currentUser?.email
+    ? `${displayName.value} (${authStore.currentUser.email})`
+    : displayName.value;
+  const hasUnsaved = isEditorRoute.value && (editorStore.isSaving || editorStore.saveFailed);
+  const confirmed = await glassConfirm({
+    title: pick('Sign out of 707 Design Studio?', 'Keluar dari 707 Design Studio?'),
+    message: hasUnsaved
+      ? pick(
+          'Your latest edits are still syncing. Wait a moment for them to save, or sign out now anyway.',
+          'Perubahan terakhirmu masih disinkronkan. Tunggu sebentar sampai tersimpan, atau keluar sekarang.'
+        )
+      : pick(
+          'You’re signed in as {who}. You’ll need to sign in again to access campaigns and Studio.',
+          'Kamu masuk sebagai {who}. Kamu perlu masuk lagi untuk membuka kampanye dan Studio.',
+          { who }
+        ),
+    confirmLabel: pick('Sign Out', 'Keluar'),
+    cancelLabel: pick('Cancel', 'Batal'),
+    danger: true
+  });
+  if (!confirmed) return;
+  await logout();
+  emit('sign-out');
 }
 
 function handleKeydown(e: KeyboardEvent) {

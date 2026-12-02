@@ -782,7 +782,7 @@ const { pick } = useI18n();
 
 const isDark = computed(() => {
   if (typeof props.dark === 'boolean') return props.dark;
-  return themeStore.isDark || route.path.startsWith('/dev') || (authStore.isSuperAdmin && route.path !== '/');
+  return themeStore.isDark;
 });
 
 const currentStep = ref(0);
@@ -813,53 +813,53 @@ const steps = computed(() => [
     badge: 'STUDIO 2.0',
     title: pick('Introducing 707\nDesign Studio 2.0', 'Memperkenalkan 707\nDesign Studio 2.0'),
     description: pick(
-      'Our biggest upgrade yet—bringing AI copy tools, visual flow checks, live collaboration, and Campaign Hub 2.0 into one faster workspace.',
-      'Pembaruan terbesar kami—menyatukan asisten teks AI, peta cek alur visual, kolaborasi langsung, dan Campaign Hub 2.0 di satu workspace yang lebih cepat.'
+      'AI writing help, visual page maps, live teamwork, and Campaign Hub 2.0—all in one faster Studio.',
+      'Asisten teks AI, peta alur halaman, kolaborasi langsung, dan Campaign Hub 2.0 dalam satu Studio yang lebih cepat.'
     )
   },
   {
     id: 'ai-copy',
-    badge: pick('AI COPY', 'AI TEKS'),
-    title: pick('AI Copy Check &\nInline Refine', 'Cek Teks AI &\nRapikan Langsung'),
+    badge: pick('AI TEXT', 'AI TEKS'),
+    title: pick('AI Text Check &\nQuick Rewrite', 'Cek Teks AI &\nRapikan Instan'),
     description: pick(
-      'Review & Submit scans every page and hidden pop-up for typos, tone, and English accuracy—plus every text field includes 3-option Refine.',
-      'Cek & Kirim memindai setiap halaman dan pop-up tersembunyi untuk typo, gaya bahasa, dan Bahasa Inggris—ditambah tombol Rapikan 3 opsi di setiap kotak teks.'
+      'Scan every page and pop-up for typos and tone, plus 3-option rewrite on any text field.',
+      'Cek typo dan gaya bahasa di setiap halaman dan pop-up, ditambah 3 saran perbaikan di setiap kotak teks.'
     )
   },
   {
     id: 'flow-check',
-    badge: pick('FLOW & CHECK', 'ALUR & CEK'),
-    title: pick('Visual Flow Map,\nSynced With Canvas', 'Peta Alur Visual,\nSinkron ke Kanvas'),
+    badge: pick('PAGE FLOW', 'ALUR HALAMAN'),
+    title: pick('Visual Page Map,\nAlways in Sync', 'Peta Alur Halaman,\nSelalu Terhubung'),
     description: pick(
-      'Inspect every button path, verification gate, and E-Pass step at a glance. Rewire routes inline, auto-sync canvas order, and test with Try Flow.',
-      'Pantau seluruh jalur tombol, gerbang verifikasi, dan E-Pass sekaligus. Ubah rute di tempat, sinkronkan urutan kanvas otomatis, dan uji lewat Coba Alur.'
+      'See how every page, button, and QR pass connects. Update links, reorder pages, and test the flow.',
+      'Lihat alur setiap halaman, tombol, dan tiket QR sekaligus. Ubah link, atur urutan, dan uji alurnya langsung.'
     )
   },
   {
     id: 'collab',
-    badge: pick('COLLABORATION', 'KOLABORASI'),
-    title: pick('Live Presence &\nCanvas Comments', 'Kolaborasi Langsung &\nKomentar Kanvas'),
+    badge: pick('TEAMWORK', 'KOLABORASI'),
+    title: pick('Live Presence &\nPage Comments', 'Kolaborasi Langsung &\nKomentar Halaman'),
     description: pick(
-      'Invite teammates as Editors or Viewers, see who is online in real time, follow their viewport, and pin feedback right onto the canvas.',
-      'Undang tim sebagai Editor atau Viewer, lihat siapa yang aktif secara langsung, ikuti layar mereka, dan tempelkan komentar langsung di atas kanvas.'
+      'Invite teammates to edit or view, see who’s online, follow their screen, and pin comments on any page.',
+      'Undang tim untuk mengedit atau melihat, pantau siapa yang aktif, ikuti layar mereka, dan tempel komentar langsung di halaman.'
     )
   },
   {
     id: 'hub-rules',
     badge: 'CAMPAIGN HUB',
-    title: pick('Modular Rules &\nWhatsApp Invite Check', 'Aturan Modular &\nCek Undangan WhatsApp'),
+    title: pick('Smart Event Rules &\nWhatsApp Invite Lists', 'Aturan Acara &\nDaftar Undangan WhatsApp'),
     description: pick(
-      'Control schedules, capacity, waitlists, and Instant Pause with live previews—and gate private events using Excel or CSV allowlists.',
-      'Atur jadwal, kuota, waitlist, dan Jeda Instan dengan pratinjau langsung—serta batasi acara privat memakai daftar undangan WhatsApp dari Excel atau CSV.'
+      'Set schedules, spot limits, waitlists, and Instant Pause—or limit private events to an Excel or CSV guest list.',
+      'Atur jadwal, kuota, daftar tunggu, dan Jeda Instan—atau batasi acara privat memakai daftar tamu dari Excel atau CSV.'
     )
   },
   {
     id: 'even-more',
     badge: pick('AND MORE', 'LAINNYA'),
-    title: pick('Built for Faster Drops,\nStart to Finish', 'Dirancang Lebih Cepat,\nDari Awal ke Akhir'),
+    title: pick('Built for Faster Events,\nStart to Finish', 'Lebih Cepat dari\nAwal Sampai Akhir'),
     description: pick(
-      'Custom Email & PDF Ticket artboards auto-sent on approval and Raffle wins, built-in Raffle Size Picker, Dark Mode, and EN | ID menus.',
-      'Desain Email & Tiket PDF otomatis terkirim saat persetujuan & undian, Pemilih Ukuran Raffle bawaan, Mode Gelap, dan menu EN | ID.'
+      'Custom Email & PDF Tickets sent automatically, built-in Raffle Size Picker, Dark Mode, and EN | ID.',
+      'Desain Email & Tiket PDF otomatis terkirim, Pemilih Ukuran Raffle bawaan, Mode Gelap, dan bahasa EN | ID.'
     )
   }
 ]);

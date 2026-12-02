@@ -12,7 +12,7 @@ import type { SessionClaims } from './auth.js';
  * content at that moment, so a project has a numbered build history.
  */
 
-export type HistoryKind = 'submitted' | 'published' | 'declined' | 'discarded' | 'restored';
+export type HistoryKind = 'submitted' | 'published' | 'declined' | 'discarded' | 'restored' | 'unpublished';
 
 export interface ProjectContent {
   title: string;
@@ -28,9 +28,17 @@ const parse = (v: any, fallback: any) => {
   try { return JSON.parse(v); } catch { return fallback; }
 };
 
+/** Format the human-readable v<live>.<draft> build version (e.g. v0.1, v1.0, v1.1, v2.0). */
+export function formatBuildVersion(liveVersion: number, draftVersion: number): string {
+  const major = Math.max(0, Math.floor(Number(liveVersion) || 0));
+  const minor = Math.max(0, Math.floor(Number(draftVersion) || 0));
+  return `v${major}.${minor}`;
+}
+
 /** A pages row (DB or file) in the shape the client uses, including versioning fields. */
 export function rowToProject(r: any) {
   const liveSnapshot = parse(r.live_snapshot, null);
+  const liveVersion = Number(r.live_version || 0);
   const project = {
     id: r.id,
     brand_id: r.brand_id || '1',
@@ -51,7 +59,9 @@ export function rowToProject(r: any) {
     comments: parse(r.comments, []),
     created_at: r.created_at,
     updated_at: r.updated_at,
-    live_version: Number(r.live_version || 0),
+    live_version: liveVersion,
+    draft_version: 1,
+    build_version: 'v0.1',
     published_at: r.published_at || null,
     published_by: r.published_by || '',
     pending_update_at: r.pending_update_at || null,
@@ -61,6 +71,22 @@ export function rowToProject(r: any) {
   // Both sides normalised the same way (a NULL description in a backfilled
   // snapshot is the same as '' in the working copy).
   project.has_unpublished_changes = Boolean(liveSnapshot) && canonical(contentOf(project)) !== canonical(contentOf(liveSnapshot));
+
+  const storedDraft =
+    r.draft_version !== undefined && r.draft_version !== null && !Number.isNaN(Number(r.draft_version))
+      ? Number(r.draft_version)
+      : null;
+
+  if (liveVersion === 0) {
+    project.draft_version = Math.max(1, storedDraft ?? 1);
+  } else if (!liveSnapshot && !['approved', 'published'].includes(String(project.status))) {
+    project.draft_version = Math.max(1, storedDraft ?? 1);
+  } else if (project.has_unpublished_changes || Boolean(project.pending_update_at)) {
+    project.draft_version = Math.max(1, storedDraft ?? 1);
+  } else {
+    project.draft_version = 0;
+  }
+  project.build_version = formatBuildVersion(liveVersion, project.draft_version);
   return project;
 }
 
@@ -140,13 +166,20 @@ async function nextRevision(pageId: string): Promise<number> {
   return rows.reduce((m, h) => Math.max(m, h.revision), 0) + 1;
 }
 
-export async function recordHistory(pageId: string, kind: HistoryKind, content: ProjectContent, claims: SessionClaims, opts: { liveVersion?: number; note?: string; actor?: string } = {}) {
+export async function recordHistory(
+  pageId: string,
+  kind: HistoryKind,
+  content: ProjectContent,
+  claims: SessionClaims,
+  opts: { liveVersion?: number; buildVersion?: string; note?: string; actor?: string } = {}
+) {
   const entry = {
     id: `hist-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
     page_id: pageId,
     revision: await nextRevision(pageId),
     kind,
     live_version: opts.liveVersion ?? null,
+    build_version: opts.buildVersion || null,
     snapshot: content,
     note: (opts.note || '').slice(0, 500),
     created_by: actorName(claims, opts.actor),
@@ -154,9 +187,9 @@ export async function recordHistory(pageId: string, kind: HistoryKind, content: 
   };
   if (getDbStatus().isConnected) {
     await pool.query(
-      `INSERT INTO project_history (id, page_id, revision, kind, live_version, snapshot, note, created_by, created_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-      [entry.id, entry.page_id, entry.revision, entry.kind, entry.live_version, JSON.stringify(entry.snapshot), entry.note, entry.created_by, entry.created_at]
+      `INSERT INTO project_history (id, page_id, revision, kind, live_version, build_version, snapshot, note, created_by, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      [entry.id, entry.page_id, entry.revision, entry.kind, entry.live_version, entry.build_version, JSON.stringify(entry.snapshot), entry.note, entry.created_by, entry.created_at]
     );
   } else {
     const all = readDataFile<any[]>('project_history.json', []);
@@ -170,7 +203,7 @@ export async function recordHistory(pageId: string, kind: HistoryKind, content: 
 export async function listHistory(pageId: string) {
   if (getDbStatus().isConnected) {
     const r = await pool.query(
-      'SELECT id, page_id, revision, kind, live_version, note, created_by, created_at FROM project_history WHERE page_id = $1 ORDER BY revision DESC LIMIT 200',
+      'SELECT id, page_id, revision, kind, live_version, build_version, note, created_by, created_at FROM project_history WHERE page_id = $1 ORDER BY revision DESC LIMIT 200',
       [pageId]
     );
     return r.rows;
@@ -199,7 +232,7 @@ export async function recentHistory(pageIds: string[] | null, kinds: HistoryKind
       where += ` AND page_id = ANY($${params.length})`;
     }
     const r = await pool.query(
-      `SELECT id, page_id, revision, kind, live_version, note, created_by, created_at FROM project_history WHERE ${where} ORDER BY created_at DESC LIMIT ${limit}`,
+      `SELECT id, page_id, revision, kind, live_version, build_version, note, created_by, created_at FROM project_history WHERE ${where} ORDER BY created_at DESC LIMIT ${limit}`,
       params
     );
     return r.rows;
@@ -219,57 +252,81 @@ export async function submitForReview(id: string, claims: SessionClaims, note?: 
   if (!row) return null;
   const project = rowToProject(row);
   const now = new Date().toISOString();
+  const nextDraftVersion = Math.max(1, project.draft_version || 1);
+  const buildVersion = formatBuildVersion(project.live_version, nextDraftVersion);
   const fields = isLive(project)
-    ? { pending_update_at: now }
-    : { status: 'pending_review', pending_update_at: now };
+    ? { pending_update_at: now, draft_version: nextDraftVersion }
+    : { status: 'pending_review', pending_update_at: now, draft_version: nextDraftVersion };
   const updated = await updateProjectRow(id, fields);
-  await recordHistory(id, 'submitted', contentOf(project), claims, { liveVersion: project.live_version, note, actor });
+  await recordHistory(id, 'submitted', contentOf(project), claims, {
+    liveVersion: project.live_version,
+    buildVersion,
+    note,
+    actor
+  });
   return rowToProject(updated);
 }
 
-/** Superadmin publishes the working copy: it becomes the new live version. */
+/** Superadmin publishes the working copy: it becomes the new live version (v<N>.0). */
 export async function publishProject(id: string, claims: SessionClaims, note?: string, actor?: string) {
   const row = await loadProjectRow(id);
   if (!row) return null;
   const project = rowToProject(row);
   const content = contentOf(project);
   const liveVersion = (project.live_version || 0) + 1;
+  const buildVersion = formatBuildVersion(liveVersion, 0);
   const now = new Date().toISOString();
   const updated = await updateProjectRow(id, {
     status: 'approved',
     live_snapshot: content,
     live_version: liveVersion,
+    draft_version: 0,
     published_at: now,
     published_by: actorName(claims, actor),
     pending_update_at: null
   });
-  await recordHistory(id, 'published', content, claims, { liveVersion, note, actor });
+  await recordHistory(id, 'published', content, claims, { liveVersion, buildVersion, note, actor });
   return rowToProject(updated);
 }
 
 /**
  * Superadmin sends a submission back. A never-published project returns to
  * draft; a live campaign stays live and its pending update is closed.
+ * Minor draft version increments so the next revision reads clearly (v0.1 → v0.2, v1.1 → v1.2).
  */
 export async function declineProject(id: string, claims: SessionClaims, note?: string, actor?: string) {
   const row = await loadProjectRow(id);
   if (!row) return null;
   const project = rowToProject(row);
-  const fields: Record<string, any> = { pending_update_at: null };
+  const declinedVersion = formatBuildVersion(project.live_version, Math.max(1, project.draft_version || 1));
+  const nextDraftVersion = Math.max(1, project.draft_version || 1) + 1;
+  const fields: Record<string, any> = {
+    pending_update_at: null,
+    draft_version: nextDraftVersion
+  };
   if (!project.live_snapshot) fields.status = 'draft';
   const updated = await updateProjectRow(id, fields);
-  await recordHistory(id, 'declined', contentOf(project), claims, { note, actor });
+  await recordHistory(id, 'declined', contentOf(project), claims, {
+    liveVersion: project.live_version,
+    buildVersion: declinedVersion,
+    note,
+    actor
+  });
   return rowToProject(updated);
 }
 
-/** Throw away unpublished edits: the working copy goes back to the live version. */
+/** Throw away unpublished edits: the working copy goes back to the live version (v<N>.0). */
 export async function discardChanges(id: string, claims: SessionClaims, actor?: string) {
   const row = await loadProjectRow(id);
   if (!row) return null;
   const project = rowToProject(row);
   if (!project.live_snapshot) return project;
   // Keep what is being thrown away in history, so a discard can be undone.
-  await recordHistory(id, 'discarded', contentOf(project), claims, { actor });
+  await recordHistory(id, 'discarded', contentOf(project), claims, {
+    liveVersion: project.live_version,
+    buildVersion: project.build_version,
+    actor
+  });
   const live = project.live_snapshot;
   const updated = await updateProjectRow(id, {
     title: live.title,
@@ -278,6 +335,7 @@ export async function discardChanges(id: string, claims: SessionClaims, actor?: 
     widget_tree: live.widget_tree,
     pages: live.pages,
     page_settings: live.page_settings,
+    draft_version: 0,
     pending_update_at: null,
     updated_at: new Date().toISOString()
   });
@@ -290,7 +348,12 @@ export async function restoreFromHistory(id: string, entryId: string, claims: Se
   if (!entry?.snapshot) return null;
   const row = await loadProjectRow(id);
   if (!row) return null;
+  const project = rowToProject(row);
   const snap = entry.snapshot as ProjectContent;
+  const nextDraftVersion = Math.max(1, (project.draft_version || 0) + 1);
+  const nextBuildVersion = formatBuildVersion(project.live_version, nextDraftVersion);
+  const sourceLabel = entry.build_version
+    || (entry.kind === 'published' && entry.live_version ? formatBuildVersion(entry.live_version, 0) : `build #${entry.revision}`);
   const updated = await updateProjectRow(id, {
     title: snap.title,
     slug: snap.slug,
@@ -298,8 +361,38 @@ export async function restoreFromHistory(id: string, entryId: string, claims: Se
     widget_tree: snap.widget_tree,
     pages: snap.pages,
     page_settings: snap.page_settings,
+    draft_version: nextDraftVersion,
     updated_at: new Date().toISOString()
   });
-  await recordHistory(id, 'restored', snap, claims, { note: `Restored from build #${entry.revision}`, actor });
+  await recordHistory(id, 'restored', snap, claims, {
+    liveVersion: project.live_version,
+    buildVersion: nextBuildVersion,
+    note: `Restored from ${sourceLabel}`,
+    actor
+  });
+  return rowToProject(updated);
+}
+
+/** Take a live campaign offline while keeping all guest records and version history intact. */
+export async function unpublishProject(id: string, claims: SessionClaims, note?: string, actor?: string) {
+  const row = await loadProjectRow(id);
+  if (!row) return null;
+  const project = rowToProject(row);
+  if (!isLive(project)) return project;
+  const nextDraftVersion = Math.max(1, project.draft_version || 1);
+  const buildVersion = formatBuildVersion(project.live_version, nextDraftVersion);
+  const updated = await updateProjectRow(id, {
+    status: 'draft',
+    live_snapshot: null,
+    pending_update_at: null,
+    draft_version: nextDraftVersion,
+    updated_at: new Date().toISOString()
+  });
+  await recordHistory(id, 'unpublished', contentOf(project), claims, {
+    liveVersion: project.live_version,
+    buildVersion,
+    note,
+    actor
+  });
   return rowToProject(updated);
 }

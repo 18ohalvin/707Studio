@@ -11,7 +11,7 @@
           />
         </router-link>
         <span class="inline-flex items-center px-1.5 py-[2px] rounded-[5px] bg-white/10 border-[0.5px] border-white/15 text-[10px] font-mono text-neutral-300 leading-none">
-          DEV
+          {{ pick('ADMIN', 'ADMIN') }}
         </span>
       </div>
 
@@ -39,16 +39,16 @@
             {{ pick('Superadmin', 'Superadmin') }}
           </h1>
           <p class="font-707 text-[12px] text-neutral-400 mt-0.5">
-            {{ pick('Enter the admin passkey to continue', 'Masukkan passkey admin untuk lanjut') }}
+            {{ pick('Enter the admin password to continue', 'Masukkan kata sandi admin untuk lanjut') }}
           </p>
         </div>
       </div>
 
-      <!-- Superadmin Passkey Form -->
+      <!-- Superadmin Password Form -->
       <form class="flex flex-col gap-4 relative z-10" @submit.prevent="handleSuperadminSubmit">
         <div class="flex flex-col gap-1.5">
           <label class="font-707 text-[10.5px] font-mono uppercase tracking-wider text-neutral-400">
-            {{ pick('Passkey', 'Passkey') }}
+            {{ pick('Admin Password', 'Kata Sandi Admin') }}
           </label>
           <div 
             :class="[
@@ -74,7 +74,7 @@
               @click="showPasskey = !showPasskey"
               class="absolute right-3 text-neutral-400 hover:text-white cursor-pointer bg-transparent border-none p-1"
               tabindex="-1"
-              :aria-label="showPasskey ? pick('Hide passkey', 'Sembunyikan passkey') : pick('Show passkey', 'Tampilkan passkey')"
+              :aria-label="showPasskey ? pick('Hide password', 'Sembunyikan kata sandi') : pick('Show password', 'Tampilkan kata sandi')"
             >
               <EyeOff v-if="showPasskey" class="w-4 h-4" />
               <Eye v-else class="w-4 h-4" />

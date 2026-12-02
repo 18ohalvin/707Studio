@@ -334,6 +334,10 @@ export interface ProjectItem {
   updated_at: string;
   /** Live version number; 0 = never published. Set by the server. */
   live_version?: number;
+  /** Draft/update minor revision; starts at 1 for unpublished drafts, resets to 0 on publish. */
+  draft_version?: number;
+  /** Human-readable build version (`v0.1`, `v1.0`, `v1.1`, `v2.0`). */
+  build_version?: string;
   published_at?: string | null;
   published_by?: string;
   /** Set while a submission waits for the superadmin. */
@@ -347,8 +351,9 @@ export interface ProjectHistoryEntry {
   id: string;
   page_id: string;
   revision: number;
-  kind: 'submitted' | 'published' | 'declined' | 'discarded' | 'restored';
+  kind: 'submitted' | 'published' | 'declined' | 'discarded' | 'restored' | 'unpublished';
   live_version?: number | null;
+  build_version?: string | null;
   note?: string;
   created_by?: string;
   created_at: string;

@@ -17,7 +17,7 @@
         class="w-full h-[48px] px-[24px] py-[8px] flex items-center justify-between shrink-0 sticky top-0 z-30 bg-transparent"
       >
         <div class="flex items-center gap-[10px] h-[20px]">
-          <router-link to="/" class="h-[18px] relative shrink-0 flex items-center cursor-pointer hover:opacity-85 transition-opacity" title="Back to 707 Home">
+          <router-link to="/" class="h-[18px] relative shrink-0 flex items-center cursor-pointer hover:opacity-85 transition-opacity" :title="pick('Back to 707 Home', 'Kembali ke Beranda 707')">
             <img
               :src="FIGMA_ASSETS.logoDesignStudio"
               alt="707 Design Studio"
@@ -30,7 +30,7 @@
             class="inline-flex items-center px-[6px] py-[2px] rounded-[5px] text-[10px] font-mono font-medium leading-none whitespace-nowrap select-none"
             :class="isDark ? 'bg-[#242424] text-[#b3b3b3]' : 'bg-[#ebebeb] text-[#666666]'"
           >
-            Dev
+            {{ pick('Admin', 'Admin') }}
           </span>
           <button
             v-else
@@ -38,7 +38,7 @@
             @click="showWhatsNewModal = true"
             class="inline-flex items-center px-[6px] py-[2px] rounded-[5px] border-0 text-[10px] font-sans font-medium leading-none whitespace-nowrap cursor-pointer transition-colors apple-press"
             :class="isDark ? 'bg-[#242424] hover:bg-[#2E2E2E] text-[#b3b3b3]' : 'bg-[#ebebeb] hover:bg-[#e0e0e0] text-[#666666]'"
-            title="What's New in Design Studio"
+            :title="pick('What\'s New in Design Studio', 'Yang Baru di Design Studio')"
           >
             2.0
           </button>
@@ -69,7 +69,13 @@
                 class="relative size-[22px] rounded-full flex items-center justify-center font-sans text-[10px] font-medium tracking-[-0.02em] shadow-[0_1px_2px_rgba(0,0,0,0.08)] select-none transition-transform duration-200 group-hover:scale-105"
                 :class="isDark ? 'bg-white text-black' : 'bg-black text-white'"
               >
-                {{ userInitials }}
+                <img
+                  v-if="authStore.currentUser?.avatarUrl"
+                  :src="authStore.currentUser.avatarUrl"
+                  alt=""
+                  class="w-full h-full rounded-full object-cover"
+                />
+                <template v-else>{{ userInitials }}</template>
                 <span
                   class="absolute -bottom-[2px] -right-[2px] size-[6px] rounded-full bg-moss-500 border"
                   :class="isDark ? 'border-[#181818]' : 'border-[#F2F2F2]'"
@@ -296,7 +302,13 @@
                 class="relative size-[22px] rounded-full flex items-center justify-center font-sans text-[10px] font-medium tracking-[-0.02em] shadow-[0_1px_2px_rgba(0,0,0,0.08)] select-none transition-transform duration-200 group-hover:scale-105"
                 :class="isDark ? 'bg-white text-black' : 'bg-black text-white'"
               >
-                {{ userInitials }}
+                <img
+                  v-if="authStore.currentUser?.avatarUrl"
+                  :src="authStore.currentUser.avatarUrl"
+                  alt=""
+                  class="w-full h-full rounded-full object-cover"
+                />
+                <template v-else>{{ userInitials }}</template>
                 <span
                   class="absolute -bottom-[2px] -right-[2px] size-[6px] rounded-full bg-moss-500 border"
                   :class="isDark ? 'border-[#181818]' : 'border-[#F2F2F2]'"
@@ -922,6 +934,7 @@ import WhatsNewModal from '../components/modals/WhatsNewModal.vue';
 import UserProfileModal from '../components/modals/UserProfileModal.vue';
 import AllProjectsModal from '../components/modals/AllProjectsModal.vue';
 import { FIGMA_ASSETS } from '../constants/figmaAssets.ts';
+import { formatBuildVersion } from '../utils/buildVersion.ts';
 import type { ProjectItem } from '../types/editor.ts';
 import { useCampaignGuests } from '../components/hub/useCampaignGuests.ts';
 import { useEditorStore } from '../stores/editorStore.ts';
@@ -1020,7 +1033,7 @@ function handleSignOut() {
   showUserProfileModal.value = false;
   authStore.signOut();
   brandStore.setActiveBrand(null);
-  router.push('/');
+  router.push({ path: '/login', query: { from: 'signout' } });
 }
 
 function handleSelectProjectFromModal(project: ProjectItem) {
@@ -1073,12 +1086,14 @@ const isCampaignDraft = computed(() =>
   Boolean(selectedProject.value) && !isCampaignLive.value && !isCampaignPending.value
 );
 
+const selectedBuildVersion = computed(() => formatBuildVersion(selectedProject.value));
+
 const mergedStatusLabel = computed(() => {
   if (loadError.value) return pick('Offline', 'Terputus');
   if (isLoading.value) return pick('Updating…', 'Memperbarui…');
-  if (isCampaignDraft.value) return pick('Draft', 'Draft');
-  if (isCampaignPending.value) return pick('In Review', 'Ditinjau');
-  return pick('Live · {time}', 'Aktif · {time}', { time: lastSyncedLabel.value });
+  if (isCampaignDraft.value) return pick('Draft · {v}', 'Draft · {v}', { v: selectedBuildVersion.value });
+  if (isCampaignPending.value) return pick('In Review · {v}', 'Ditinjau · {v}', { v: selectedBuildVersion.value });
+  return pick('Live {v} · {time}', 'Aktif {v} · {time}', { v: selectedBuildVersion.value, time: lastSyncedLabel.value });
 });
 
 const mergedStatusDotClass = computed(() => {

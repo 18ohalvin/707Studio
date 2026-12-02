@@ -79,7 +79,7 @@
                   class="text-[12px] font-medium leading-[16px]"
                   :class="isDark ? 'text-[#d4d4d8]' : 'text-[#404040]'"
                 >
-                  {{ pick('Brand workspace', 'Workspace brand') }}
+                  {{ pick('Brand', 'Brand') }}
                 </label>
                 <div class="relative w-full">
                   <select
@@ -124,7 +124,7 @@
                   class="text-[12px] font-medium leading-[16px]"
                   :class="isDark ? 'text-[#d4d4d8]' : 'text-[#404040]'"
                 >
-                  {{ pick('Campaign URL', 'URL Campaign') }}
+                  {{ pick('Campaign link', 'Link kampanye') }}
                 </label>
 
                 <div
@@ -395,16 +395,13 @@
               <div class="flex flex-col gap-[7px] w-full">
                 <div class="flex items-center justify-between">
                   <span
-                    class="text-[12px] font-medium leading-[16px]"
+                    class="text-[12px] font-medium leading-[16px] inline-flex items-center gap-1.5"
                     :class="isDark ? 'text-[#d4d4d8]' : 'text-[#404040]'"
                   >
-                    {{ pick('Back button behavior', 'Perilaku tombol kembali') }}
-                  </span>
-                  <span
-                    class="text-[11px] font-normal"
-                    :class="isDark ? 'text-[#71717a]' : 'text-[#8c8c8c]'"
-                  >
-                    {{ pick('Going to previous pages', 'Saat tamu tekan kembali') }}
+                    <span>{{ pick('Back button rule', 'Aturan tombol kembali') }}</span>
+                    <InfoHint
+                      :text="pick('Controls what happens if guests tap Back before submitting. Going back is always locked after submitting.', 'Mengatur aksi saat tamu menekan tombol kembali sebelum kirim formulir. Setelah terkirim, tombol kembali selalu terkunci.')"
+                    />
                   </span>
                 </div>
 
@@ -412,7 +409,7 @@
                   class="setup-seg-track relative grid grid-cols-3 p-[4px] rounded-[14px] w-full"
                   :class="isDark ? 'is-dark' : 'is-light'"
                   role="radiogroup"
-                  :aria-label="pick('Back button behavior', 'Perilaku tombol kembali')"
+                  :aria-label="pick('Back button rule', 'Aturan tombol kembali')"
                 >
                   <div
                     class="setup-seg-slider"
@@ -463,13 +460,13 @@
                   :class="isDark ? 'text-[#9ca3af]' : 'text-[#737373]'"
                 >
                   <template v-if="backNavigationMode === 'block'">
-                    {{ pick('Stops guests from swiping or tapping Back to earlier steps. Going back is always locked after submitting.', 'Mencegah tamu kembali ke halaman sebelumnya. Setelah kirim formulir, tombol kembali selalu terkunci.') }}
+                    {{ pick('Stops guests from going back to earlier steps.', 'Mencegah tamu kembali ke langkah sebelumnya.') }}
                   </template>
                   <template v-else-if="backNavigationMode === 'restart'">
-                    {{ pick('Tapping Back clears entered answers and returns the guest to Page 1. Going back is always locked after submitting.', 'Menekan kembali akan menghapus isian dan mengarahkan tamu ke Halaman 1. Setelah kirim formulir, tombol kembali selalu terkunci.') }}
+                    {{ pick('Clears entered answers and sends guests back to Page 1.', 'Menghapus isian dan mengarahkan tamu kembali ke Halaman 1.') }}
                   </template>
                   <template v-else>
-                    {{ pick('Guests can go back to edit answers before submitting. Going back locks automatically once submitted.', 'Tamu bisa kembali untuk ubah isian sebelum mengirim. Setelah terkirim, tombol kembali otomatis terkunci.') }}
+                    {{ pick('Guests can go back and edit answers before submitting.', 'Tamu bisa kembali untuk mengubah isian sebelum mengirim.') }}
                   </template>
                 </p>
               </div>
@@ -515,6 +512,7 @@ import { useBrandStore } from '../../../stores/brandStore.ts';
 import { useAuthStore } from '../../../stores/authStore.ts';
 import { useThemeStore } from '../../../stores/themeStore.ts';
 import { useI18n } from '../../../i18n/index.ts';
+import InfoHint from '../../common/InfoHint.vue';
 import type { BackNavigationMode, CampaignGoal, EventConfig, EventType } from '../../../types/editor.ts';
 import { CAMPAIGN_GOAL_PRESETS } from '../../../utils/campaignGoals.ts';
 import { auditCampaign } from '../../../utils/campaignAudit.ts';
@@ -531,7 +529,7 @@ const editorStore = useEditorStore();
 const brandStore = useBrandStore();
 const authStore = useAuthStore();
 const themeStore = useThemeStore();
-const { pick } = useI18n();
+const { pick, isId } = useI18n();
 const isDark = computed(() => themeStore.isDark);
 
 let router: ReturnType<typeof useRouter> | null = null;
@@ -577,7 +575,10 @@ function goalOptionLabel(id: CampaignGoal, fallbackLabel: string): string {
 }
 
 const goalPreviewHint = computed(() => {
-  const preview = auditCampaign(editorStore.pages, [], { goal: campaignGoal.value });
+  const preview = auditCampaign(editorStore.pages, [], {
+    goal: campaignGoal.value,
+    lang: isId.value ? 'id' : 'en'
+  });
   const goalBlockers = preview.blockers.filter(b =>
     [
       'goal_missing_epass',

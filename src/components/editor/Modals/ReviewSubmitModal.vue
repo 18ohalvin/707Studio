@@ -35,7 +35,7 @@
               :class="isDark ? 'text-[#9ca3af]' : 'text-[#6e6e73]'"
             >
               <template v-if="isUpdate">
-                {{ pick('Send your latest edits to the UI/UX team before updating live v{ver}.', 'Kirim perubahan terbarumu ke tim UI/UX sebelum memperbarui versi live v{ver}.', { ver: liveVersion }) }}
+                {{ pick('Send your latest edits ({next}) to the UI/UX team before updating live {ver}.', 'Kirim perubahan terbarumu ({next}) ke tim UI/UX sebelum memperbarui versi live {ver}.', { ver: liveVersionLabel, next: buildVersionLabel }) }}
               </template>
               <template v-else>
                 {{ pick('Send this campaign to the UI/UX team for a final check before going live.', 'Kirim campaign ini ke tim UI/UX untuk pengecekan akhir sebelum tayang.') }}
@@ -92,7 +92,7 @@
                 class="size-[5px] rounded-full shrink-0"
                 :class="isDark ? 'bg-[#60a5fa]' : 'bg-[#0D72CB]'"
               />
-              <span>{{ isUpdate ? pick('Live v{ver} → Review', 'Live v{ver} → Ditinjau', { ver: liveVersion }) : pick('Draft → Review', 'Draf → Ditinjau') }}</span>
+              <span>{{ isUpdate ? pick('Live {ver} → {next}', 'Live {ver} → {next}', { ver: liveVersionLabel, next: buildVersionLabel }) : pick('{ver} → Review', '{ver} → Ditinjau', { ver: buildVersionLabel }) }}</span>
             </span>
           </div>
 
@@ -108,7 +108,7 @@
                 class="text-[10.5px] font-medium uppercase tracking-[0.05em]"
                 :class="isDark ? 'text-[#9ca3af]' : 'text-[#737373]'"
               >
-                {{ isUpdate ? pick('Live URL', 'URL Live') : pick('Planned public URL', 'Rencana URL publik') }}
+                {{ isUpdate ? pick('Live link', 'Link tayang') : pick('Campaign link', 'Link kampanye') }}
               </span>
               <span
                 class="inline-flex items-center gap-[4px] text-[10.5px] font-normal"
@@ -142,10 +142,10 @@
               data-node-id="212:8961"
             >
               <template v-if="isUpdate">
-                {{ pick('Guests will keep seeing live v{ver} until the UI/UX team approves this update.', 'Tamu akan tetap melihat versi live v{ver} sampai tim UI/UX menyetujui pembaruan ini.', { ver: liveVersion }) }}
+                {{ pick('Guests will keep seeing live {ver} until the 707 team approves this update.', 'Tamu tetap melihat versi tayang {ver} sampai tim 707 menyetujui pembaruan ini.', { ver: liveVersionLabel }) }}
               </template>
               <template v-else>
-                {{ pick('Your shareable link will unlock as soon as it is approved — you can still make edits while it is in review.', 'Tautan publik akan terbuka otomatis begitu disetujui — kamu tetap bisa edit sambil menunggu peninjauan.') }}
+                {{ pick('Your shareable link unlocks once approved. You can still edit while waiting.', 'Link publik terbuka otomatis setelah disetujui. Kamu tetap bisa mengedit sambil menunggu.') }}
               </template>
             </p>
           </div>
@@ -160,7 +160,7 @@
             <div class="flex items-center gap-2 min-w-0">
               <CheckCircle2
                 v-if="auditReport.isReady"
-                class="w-4 h-4 text-emerald-500 shrink-0 stroke-[1.9]"
+                class="w-4 h-4 text-[#0D72CB] shrink-0 stroke-[1.9]"
               />
               <ShieldAlert
                 v-else-if="auditReport.blockerCount > 0"
@@ -175,7 +175,7 @@
                   class="text-[12px] font-medium leading-[16px]"
                   :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'"
                 >
-                  <template v-if="auditReport.isReady">{{ pick('Everything looks ready to go', 'Semua pengecekan sudah oke') }}</template>
+                  <template v-if="auditReport.isReady">{{ pick('Everything looks ready to go', 'Semua sudah siap') }}</template>
                   <template v-else>
                     {{ auditReport.totalCount === 1
                       ? pick('1 thing to review before publishing', '1 hal perlu dicek sebelum tayang')
@@ -251,8 +251,8 @@
             maxlength="500"
             :disabled="isSubmitting"
             :placeholder="isUpdate
-              ? pick('e.g. Updated hero image, adjusted RSVP cutoff time, and added venue note', 'Contoh: Ganti gambar utama, ubah batas waktu RSVP, dan tambah catatan lokasi')
-              : pick('Anything the UI/UX team should check before publishing…', 'Ada hal khusus yang perlu dicek tim UI/UX sebelum tayang?')"
+              ? pick('e.g. Updated cover image, adjusted RSVP cutoff time, and added venue note', 'mis. Ganti gambar utama, ubah batas waktu RSVP, dan tambah catatan lokasi')
+              : pick('Anything the 707 team should check before publishing…', 'Ada hal khusus yang perlu dicek tim 707 sebelum tayang?')"
             class="review-textarea w-full px-[13px] py-[10px] rounded-[12px] text-[13px] font-normal leading-[18px] outline-none resize-none transition-all"
             :class="isDark ? 'is-dark' : 'is-light'"
           />
@@ -298,6 +298,7 @@ import { useBrandStore } from '../../../stores/brandStore.ts';
 import { useAuthStore } from '../../../stores/authStore.ts';
 import { useThemeStore } from '../../../stores/themeStore.ts';
 import { useI18n } from '../../../i18n/index.ts';
+import { formatBuildVersion, formatLiveBuildVersion } from '../../../utils/buildVersion.ts';
 import { X, Lock, Globe, CheckCircle2, ShieldAlert, AlertTriangle, ArrowRight } from 'lucide-vue-next';
 
 const editorStore = useEditorStore();
@@ -323,6 +324,8 @@ function slugify(text: string): string {
 const currentProject = computed(() => editorStore.projects.find(p => p.id === editorStore.currentProjectId));
 const liveVersion = computed(() => Number(currentProject.value?.live_version || 0));
 const isUpdate = computed(() => liveVersion.value > 0);
+const buildVersionLabel = computed(() => formatBuildVersion(currentProject.value));
+const liveVersionLabel = computed(() => formatLiveBuildVersion(currentProject.value) || 'v1.0');
 
 const pageCountLabel = computed(() => {
   const count = editorStore.pages.length || 1;

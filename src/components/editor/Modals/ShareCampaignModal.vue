@@ -233,7 +233,13 @@
                   class="size-[30px] rounded-full flex items-center justify-center text-[11px] font-medium shrink-0 relative"
                   :class="isDark ? 'bg-white/[0.14] text-white' : 'bg-black/[0.08] text-[#111111]'"
                 >
-                  {{ member.initials || member.name.slice(0, 2).toUpperCase() }}
+                  <img
+                    v-if="member.avatarUrl"
+                    :src="member.avatarUrl"
+                    :alt="member.name"
+                    class="w-full h-full rounded-full object-cover"
+                  />
+                  <template v-else>{{ member.initials || member.name.slice(0, 2).toUpperCase() }}</template>
                   <span
                     v-if="isPeerOnline(member.userId)"
                     class="absolute -bottom-0.5 -right-0.5 size-[8px] rounded-full bg-moss-500 border-[1.5px]"

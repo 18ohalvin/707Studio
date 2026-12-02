@@ -106,6 +106,27 @@
 
     <!-- Main Center Stage -->
     <main class="login-main">
+      <!-- Floating Status Confirmation Pill (Sign Out, OTP Resent, Reset Request Copied) -->
+      <Transition name="login-pill-fade">
+        <div
+          v-if="statusBannerMessage"
+          class="login-signout-pill"
+          role="status"
+          aria-live="polite"
+        >
+          <span class="login-signout-dot" aria-hidden="true" />
+          <span>{{ statusBannerMessage }}</span>
+          <button
+            type="button"
+            class="login-signout-close"
+            :aria-label="lang === 'id' ? 'Tutup' : 'Dismiss'"
+            @click="clearStatusBanner"
+          >
+            ×
+          </button>
+        </div>
+      </Transition>
+
       <!-- ====================================================================
            STEP 1 & STEP 2A: EMAIL + PASSWORD CARD
            ==================================================================== -->
@@ -149,7 +170,7 @@
               class="login-floating-input"
               :class="{ 'is-error': Boolean(errorMessage) }"
               :disabled="isLoading"
-              @input="errorMessage = ''"
+              @input="errorMessage = ''; clearStatusBanner()"
             />
             <label
               for="user-email"
@@ -194,7 +215,7 @@
                 class="login-floating-input has-toggle"
                 :class="{ 'is-error': Boolean(errorMessage) }"
                 :disabled="isLoading"
-                @input="errorMessage = ''"
+                @input="errorMessage = ''; clearStatusBanner()"
               />
               <label
                 for="user-password"
@@ -752,10 +773,10 @@
         <h2 id="org-modal-title" class="gate-modal-title">{{ t.orgModalTitle }}</h2>
         <p class="gate-modal-sub max-w-[340px]">
           <template v-if="lang === 'id'">
-            <strong>{{ cleanEmailPreview }}</strong> bukan akun Google Workspace <strong>@sosco.id</strong>. Masuk dengan email organisasi Anda, atau minta tim IT membuatkan akun secara manual.
+            <strong>{{ cleanEmailPreview }}</strong> bukan email kantor <strong>@sosco.id</strong>. Masuk dengan email kantor kamu, atau minta tim IT membuatkan akun secara manual.
           </template>
           <template v-else>
-            <strong>{{ cleanEmailPreview }}</strong> isn't a <strong>@sosco.id</strong> Google Workspace account. Sign in with your organization email, or ask IT to create an account manually.
+            <strong>{{ cleanEmailPreview }}</strong> isn't a <strong>@sosco.id</strong> work email. Sign in with your work email, or request access from IT.
           </template>
         </p>
 
@@ -777,13 +798,66 @@
         </div>
       </div>
     </div>
+
+    <!-- ====================================================================
+         FORGOT PASSWORD / ADMIN RESET MODAL
+         ==================================================================== -->
+    <div
+      class="gate-modal-overlay"
+      :class="{ 'is-open': showForgotModal }"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="forgot-modal-title"
+      :aria-hidden="!showForgotModal"
+      @click.self="closeForgotModal"
+    >
+      <div class="gate-modal-card">
+        <KeyRound class="login-otp-head-ico mb-1" />
+        <h2 id="forgot-modal-title" class="gate-modal-title">{{ t.forgotTitle }}</h2>
+        <p class="gate-modal-sub max-w-[356px]">
+          <template v-if="lang === 'id'">
+            Kata sandi 707 Design Studio direset oleh Superadmin atau tim IT untuk menjaga keamanan workspace brand. Hubungi Admin dengan email <strong>{{ cleanEmailPreview }}</strong> untuk mendapatkan kata sandi baru.
+          </template>
+          <template v-else>
+            Passwords for 707 Design Studio are reset by Superadmin or IT to keep brand workspaces secure. Contact Admin with <strong>{{ cleanEmailPreview }}</strong> to receive a new password.
+          </template>
+        </p>
+
+        <div class="gate-modal-actions flex-col w-full gap-2.5 mt-2">
+          <a
+            :href="forgotWhatsappUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="login-primary-btn"
+          >
+            <span>{{ t.forgotWhatsAppBtn }}</span>
+          </a>
+          <button
+            type="button"
+            class="login-pill-btn w-full justify-center"
+            @click="copyForgotRequest"
+          >
+            <Check v-if="forgotCopied" class="w-3.5 h-3.5 text-[#0D72CB]" />
+            <Copy v-else class="w-3.5 h-3.5 opacity-75" />
+            <span>{{ forgotCopied ? t.forgotCopiedBtn : t.forgotCopyBtn }}</span>
+          </button>
+          <button
+            type="button"
+            class="login-text-btn py-1.5"
+            @click="closeForgotModal"
+          >
+            {{ t.forgotBackBtn }}
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, nextTick, onMounted, onUnmounted } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
-import { Eye, EyeOff, Mail, ShieldCheck, ShieldAlert, ChevronRight } from 'lucide-vue-next';
+import { Eye, EyeOff, Mail, ShieldCheck, ShieldAlert, ChevronRight, KeyRound, Copy, Check } from 'lucide-vue-next';
 import StudioIntroSplash from '../components/common/StudioIntroSplash.vue';
 import { useAuthStore } from '../stores/authStore.ts';
 import { useBrandStore } from '../stores/brandStore.ts';
@@ -830,7 +904,7 @@ function setLang(next: Lang) {
 const COPY = {
   en: {
     emailTitle: "Let's get you inside.",
-    emailSub: 'Use your @sosco.id Google Workspace account.',
+    emailSub: 'Use your @sosco.id work email.',
     passTitle: 'Welcome back.',
     passSub: 'Enter your password to continue.',
     labelEmail: 'Your email *',
@@ -846,16 +920,16 @@ const COPY = {
     onboardPassLabel: 'Create a password',
     brandTitleStrong: 'Which brand ',
     brandTitleSpan: 'do you work for?',
-    brandSub: "We'll link your workspace to the right brand catalog and activations. Select one or more.",
+    brandSub: "We'll connect your account to the brands you work with. Pick one or more.",
     successTitle: 'Check your email.',
-    successSubPrefix: 'Enter the 6-digit verification code sent to ',
-    otpVerifyBtn: 'Verify & Enter Workspace',
-    otpHint: 'Enter the 6-digit code sent to your inbox (prototype: any 6 digits)',
+    successSubPrefix: 'Enter the 6-digit code sent to ',
+    otpVerifyBtn: 'Verify & Continue',
+    otpHint: 'Check your inbox (or spam folder) for the 6-digit code.',
     otpErrIncomplete: 'Please enter all 6 digits.',
-    otpResentToast: 'New 6-digit verification code sent.',
-    orgModalTitle: 'Use your Workspace email.',
-    orgTryAgain: 'Try Workspace Email',
-    orgGateLink: 'Request manual IT account →',
+    otpResentToast: 'New 6-digit code sent.',
+    orgModalTitle: 'Use your work email.',
+    orgTryAgain: 'Use Work Email',
+    orgGateLink: 'No @sosco.id email? Request access →',
     returnSignIn: 'Use a different email',
     errEmptyField: 'Please fill out this field.',
     errInvalidEmail: 'Please enter a valid email address.',
@@ -863,96 +937,108 @@ const COPY = {
     errEmptyName: 'Please tell us your name.',
     errEmptyPass: 'Please enter a password.',
     errShortPass: 'Password must be at least 4 characters.',
-    toastForgot: 'Please contact your IT administrator or team lead to reset credentials.',
-    itIdStrong: 'Who should IT ',
-    itIdSpan: 'provision this for?',
-    itIdSubPrefix: 'Credentials will be sent to ',
+    toastForgot: 'Contact IT or your team lead to reset your password.',
+    itIdStrong: 'Who is this ',
+    itIdSpan: 'account for?',
+    itIdSubPrefix: 'Login details will be sent to ',
     itNamePlaceholder: 'Full name',
     itPurposeStrong: 'What is your ',
-    itPurposeSpan: 'relationship?',
-    itPurposeSub: 'IT sets up your credentials — select your access type and brief reason.',
-    itReasonPlaceholder: 'Brief reason (e.g. Q4 activation drop)',
+    itPurposeSpan: 'role?',
+    itPurposeSub: 'Select how you work with 707 and add a short note.',
+    itReasonPlaceholder: 'Short note (e.g. Q4 event drop)',
     itBrandsStrong: 'Which brands ',
     itBrandsSpan: 'do you need?',
-    itBrandsSub: 'Select one or more workspaces for IT Admin review.',
-    itSubmitBtn: 'Submit Request to IT',
-    itDoneTitle: 'Request sent to IT.',
-    itDoneSubA: 'Ticket ',
-    itDoneSubB: ' has been logged for ',
-    itDoneSubC: '. IT will provision your account and email sign-in credentials.',
+    itBrandsSub: 'Pick one or more brands for admin review.',
+    itSubmitBtn: 'Send Request',
+    itDoneTitle: 'Request sent.',
+    itDoneSubA: 'Request ',
+    itDoneSubB: ' has been sent for ',
+    itDoneSubC: '. IT will set up your account and email your login details.',
     itDoneBtn: 'Return to Sign In',
-    contactSuperadmin: 'Contact Superadmin',
-    noticeTitle: 'Internal Workspace Notice',
-    noticeSub: '707 Design Studio is built exclusively for internal teams and authorized brand partners.',
+    contactSuperadmin: 'Contact Admin',
+    noticeTitle: 'Internal Access Notice',
+    noticeSub: '707 Design Studio is for The 707 Company team and authorized brand partners.',
     noticeAcc1Title: 'Internal use only',
-    noticeAcc1Body: 'Access is restricted to authorized The 707 Company personnel and brand partners. Do not share internal campaign links, guest exports, or studio credentials outside the organization.',
-    noticeAcc2Title: 'All campaign data is managed internally',
-    noticeAcc2Body: 'Campaign designs, guest lists, and attendee records are stored within The 707 Company internal infrastructure under role-based governance.',
-    noticeNote: 'Always double-check capacity limits and live URLs before publishing an activation.',
-    noticeAccept: 'I understand, continue'
+    noticeAcc1Body: 'For The 707 Company team and authorized brand partners only. Please do not share internal links, guest lists, or logins outside the team.',
+    noticeAcc2Title: 'All event data stays internal',
+    noticeAcc2Body: 'Campaign designs, guest lists, and check-in records are kept securely inside The 707 Company systems.',
+    noticeNote: 'Always double-check spot limits and public links before publishing a campaign.',
+    noticeAccept: 'I understand, continue',
+    signedOutPill: 'You’ve been signed out.',
+    forgotTitle: 'Reset your password',
+    forgotWhatsAppBtn: 'Message Admin on WhatsApp',
+    forgotCopyBtn: 'Copy Request Message',
+    forgotCopiedBtn: 'Request Copied',
+    forgotBackBtn: 'Back to Sign In'
   },
   id: {
-    emailTitle: 'Masuk ke ruang kerja.',
-    emailSub: 'Gunakan akun Google Workspace @sosco.id Anda.',
+    emailTitle: 'Masuk ke Studio.',
+    emailSub: 'Gunakan email kantor @sosco.id kamu.',
     passTitle: 'Selamat datang kembali.',
-    passSub: 'Masukkan kata sandi Anda untuk melanjutkan.',
-    labelEmail: 'Email Anda *',
+    passSub: 'Masukkan kata sandi kamu untuk lanjut.',
+    labelEmail: 'Email kamu *',
     btnContinue: 'Lanjutkan',
     labelPass: 'Kata sandi *',
     forgotPass: 'Lupa kata sandi?',
     btnSignIn: 'Masuk',
     diffEmail: 'Gunakan email lain',
-    terms: 'Dengan melanjutkan, Anda menyetujui Ketentuan Layanan dan Kebijakan Privasi kami.',
-    onboardNameLabel: 'Pertama, siapa nama panggilan Anda?',
-    onboardNamePlaceholder: 'Nama Anda',
+    terms: 'Dengan melanjutkan, kamu menyetujui Ketentuan Layanan dan Kebijakan Privasi kami.',
+    onboardNameLabel: 'Pertama, siapa nama kamu?',
+    onboardNamePlaceholder: 'Nama kamu',
     enterHint: 'Tekan Enter ↵',
     onboardPassLabel: 'Buat kata sandi',
     brandTitleStrong: 'Untuk brand mana ',
-    brandTitleSpan: 'Anda bekerja?',
-    brandSub: 'Kami akan menghubungkan workspace Anda ke katalog dan aktivasi brand terkait. Pilih satu atau lebih.',
-    successTitle: 'Periksa email Anda.',
-    successSubPrefix: 'Masukkan kode verifikasi 6 digit yang dikirim ke ',
-    otpVerifyBtn: 'Verifikasi & Masuk Workspace',
-    otpHint: 'Masukkan kode 6 digit dari inbox Anda (prototipe: 6 digit apa saja)',
-    otpErrIncomplete: 'Harap masukkan lengkap 6 digit kode.',
+    brandTitleSpan: 'kamu bekerja?',
+    brandSub: 'Akun kamu akan terhubung ke brand yang dipilih. Boleh pilih lebih dari satu.',
+    successTitle: 'Cek email kamu.',
+    successSubPrefix: 'Masukkan kode 6 digit yang dikirim ke ',
+    otpVerifyBtn: 'Verifikasi & Masuk',
+    otpHint: 'Cek inbox (atau folder spam) untuk kode 6 digit.',
+    otpErrIncomplete: 'Masukkan lengkap 6 digit kode.',
     otpResentToast: 'Kode verifikasi 6 digit baru telah dikirim.',
-    orgModalTitle: 'Gunakan email Workspace Anda.',
-    orgTryAgain: 'Gunakan Email Workspace',
-    orgGateLink: 'Ajukan akun manual ke IT →',
+    orgModalTitle: 'Gunakan email kantor kamu.',
+    orgTryAgain: 'Pakai Email Kantor',
+    orgGateLink: 'Belum punya email @sosco.id? Ajukan akses →',
     returnSignIn: 'Gunakan email lain',
     errEmptyField: 'Harap isi kolom ini.',
-    errInvalidEmail: 'Harap masukkan alamat email yang valid.',
+    errInvalidEmail: 'Masukkan alamat email yang valid.',
     errWrongPass: 'Kata sandi salah. Silakan coba lagi.',
-    errEmptyName: 'Harap beri tahu nama Anda.',
+    errEmptyName: 'Harap masukkan nama kamu.',
     errEmptyPass: 'Harap masukkan kata sandi.',
     errShortPass: 'Kata sandi minimal 4 karakter.',
-    toastForgot: 'Silakan hubungi admin IT atau pimpinan tim untuk reset kredensial.',
-    itIdStrong: 'Untuk siapa IT ',
-    itIdSpan: 'menyiapkan akun ini?',
-    itIdSubPrefix: 'Kredensial akan dikirim ke ',
+    toastForgot: 'Hubungi admin IT atau pimpinan tim untuk reset kata sandi.',
+    itIdStrong: 'Akun ini dibuat ',
+    itIdSpan: 'untuk siapa?',
+    itIdSubPrefix: 'Detail login akan dikirim ke ',
     itNamePlaceholder: 'Nama lengkap',
     itPurposeStrong: 'Apa ',
-    itPurposeSpan: 'hubungan Anda?',
-    itPurposeSub: 'Tim IT menyiapkan kredensial Anda — pilih jenis akses dan alasan singkat.',
-    itReasonPlaceholder: 'Alasan singkat (mis. aktivasi Q4)',
+    itPurposeSpan: 'peran kamu?',
+    itPurposeSub: 'Pilih peran kamu bersama 707 dan tulis alasan singkat.',
+    itReasonPlaceholder: 'Catatan singkat (mis. event Q4)',
     itBrandsStrong: 'Brand mana ',
-    itBrandsSpan: 'yang Anda butuhkan?',
-    itBrandsSub: 'Pilih satu atau lebih workspace untuk ditinjau IT Admin.',
-    itSubmitBtn: 'Kirim Permintaan ke IT',
-    itDoneTitle: 'Permintaan dikirim ke IT.',
-    itDoneSubA: 'Tiket ',
-    itDoneSubB: ' telah dicatat untuk ',
-    itDoneSubC: '. Tim IT akan menyiapkan akun dan mengirimkan kredensial masuk melalui email.',
+    itBrandsSpan: 'yang kamu butuhkan?',
+    itBrandsSub: 'Pilih satu atau lebih brand untuk ditinjau admin.',
+    itSubmitBtn: 'Kirim Permintaan',
+    itDoneTitle: 'Permintaan terkirim.',
+    itDoneSubA: 'Permintaan ',
+    itDoneSubB: ' sudah dicatat untuk ',
+    itDoneSubC: '. Tim IT akan membuatkan akun dan mengirim detail login lewat email.',
     itDoneBtn: 'Kembali ke Halaman Masuk',
-    contactSuperadmin: 'Hubungi Superadmin',
-    noticeTitle: 'Pemberitahuan Workspace Internal',
-    noticeSub: '707 Design Studio dibuat khusus untuk tim internal dan partner brand resmi.',
-    noticeAcc1Title: 'Hanya untuk penggunaan internal',
-    noticeAcc1Body: 'Akses terbatas untuk personel dan partner resmi The 707 Company. Dilarang membagikan tautan internal, data tamu, atau kredensial studio ke luar organisasi.',
-    noticeAcc2Title: 'Seluruh data kampanye dikelola secara internal',
-    noticeAcc2Body: 'Desain kampanye, daftar tamu, dan data peserta disimpan di infrastruktur internal The 707 Company dengan tata kelola berbasis peran.',
-    noticeNote: 'Selalu periksa ulang batas kapasitas dan URL aktif sebelum mempublikasikan aktivasi.',
-    noticeAccept: 'Saya mengerti, lanjutkan'
+    contactSuperadmin: 'Hubungi Admin',
+    noticeTitle: 'Info Akses Internal',
+    noticeSub: '707 Design Studio khusus untuk tim The 707 Company dan partner brand resmi.',
+    noticeAcc1Title: 'Khusus penggunaan internal',
+    noticeAcc1Body: 'Khusus untuk tim The 707 Company dan partner brand resmi. Jangan bagikan link internal, daftar tamu, atau akun ke pihak luar.',
+    noticeAcc2Title: 'Semua data acara dijaga secara internal',
+    noticeAcc2Body: 'Desain kampanye, daftar tamu, dan data check-in disimpan dengan aman di sistem internal The 707 Company.',
+    noticeNote: 'Selalu cek ulang batas kuota dan link publik sebelum menayangkan kampanye.',
+    noticeAccept: 'Saya mengerti, lanjutkan',
+    signedOutPill: 'Kamu sudah keluar.',
+    forgotTitle: 'Reset kata sandi',
+    forgotWhatsAppBtn: 'Hubungi Admin via WhatsApp',
+    forgotCopyBtn: 'Salin Pesan Permintaan',
+    forgotCopiedBtn: 'Pesan Tersalin',
+    forgotBackBtn: 'Kembali ke Halaman Masuk'
   }
 } as const;
 
@@ -1063,10 +1149,31 @@ const itReqReason = ref('');
 const itReqBrands = ref<string[]>([]);
 const itTicketCode = ref('104');
 
-// First-visit Internal Notice modal
+// First-visit Internal Notice & Forgot Password modals + floating status pill
 const showInternalNotice = ref(false);
 const noticeAcc1 = ref(true);
 const noticeAcc2 = ref(false);
+const showForgotModal = ref(false);
+const forgotCopied = ref(false);
+const statusBannerMessage = ref('');
+let statusBannerTimer: ReturnType<typeof setTimeout> | null = null;
+
+function showStatusBanner(msg: string, durationMs = 5500) {
+  if (statusBannerTimer) clearTimeout(statusBannerTimer);
+  statusBannerMessage.value = msg;
+  statusBannerTimer = setTimeout(() => {
+    statusBannerMessage.value = '';
+    statusBannerTimer = null;
+  }, durationMs);
+}
+
+function clearStatusBanner() {
+  if (statusBannerTimer) {
+    clearTimeout(statusBannerTimer);
+    statusBannerTimer = null;
+  }
+  statusBannerMessage.value = '';
+}
 
 // Dynamic brands synced from Superadmin Governance directory (/api/brands)
 const liveBrandNames = computed(() => {
@@ -1152,6 +1259,8 @@ function handleKeydown(e: KeyboardEvent) {
   if ((e.metaKey || e.ctrlKey) && e.shiftKey && (e.key === 'D' || e.key === 'd')) {
     e.preventDefault();
     router.push('/dev');
+  } else if (e.key === 'Escape' && showForgotModal.value) {
+    closeForgotModal();
   } else if (e.key === 'Escape' && showOrgEmailModal.value) {
     closeOrgEmailModal();
   }
@@ -1180,6 +1289,11 @@ onMounted(() => {
   // Opening Animation: only if the user has never seen the 2.0 intro yet (skipped on ?from=signout or reduced motion; replayable via ?intro=1)
   const prefersReduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const fromSignOut = route.query.from === 'signout';
+  if (fromSignOut) {
+    showStatusBanner(t.value.signedOutPill);
+    const { from: _omit, ...restQuery } = route.query;
+    router.replace({ path: '/login', query: restQuery });
+  }
   const forceIntro = route.query.intro === '1';
   let introAlreadySeen = false;
   try {
@@ -1204,6 +1318,7 @@ onUnmounted(() => {
   window.removeEventListener('keydown', handleKeydown);
   if (logoClickTimer) clearTimeout(logoClickTimer);
   if (ambientFadeTimer) clearTimeout(ambientFadeTimer);
+  if (statusBannerTimer) clearTimeout(statusBannerTimer);
   if (otpTimer) clearInterval(otpTimer);
   activeTimers.forEach(clearTimeout);
 });
@@ -1218,7 +1333,38 @@ function isOrgWorkspaceEmail(val: string): boolean {
 }
 
 function handleForgotPin() {
-  editorStore.showToast(t.value.toastForgot);
+  forgotCopied.value = false;
+  showForgotModal.value = true;
+}
+
+function closeForgotModal() {
+  showForgotModal.value = false;
+  nextTick(() => {
+    passwordInput.value?.focus();
+  });
+}
+
+const forgotRequestText = computed(() =>
+  lang.value === 'id'
+    ? `Halo Superadmin, saya lupa kata sandi 707 Design Studio untuk akun ${cleanEmailPreview.value}. Mohon bantuannya untuk reset kata sandi.`
+    : `Hi Superadmin, I forgot my 707 Design Studio password for ${cleanEmailPreview.value}. Could you please help reset it?`
+);
+
+const forgotWhatsappUrl = computed(() =>
+  `https://wa.me/6281277208270?text=${encodeURIComponent(forgotRequestText.value)}`
+);
+
+async function copyForgotRequest() {
+  try {
+    await navigator.clipboard.writeText(forgotRequestText.value);
+    forgotCopied.value = true;
+    showStatusBanner(t.value.forgotCopiedBtn, 3200);
+    scheduleTimer(() => {
+      forgotCopied.value = false;
+    }, 2400);
+  } catch {
+    showStatusBanner(t.value.toastForgot, 4500);
+  }
 }
 
 function resetToLogin() {
@@ -1445,7 +1591,7 @@ function handleOtpPaste(e: ClipboardEvent) {
 }
 
 function handleResendOtp() {
-  editorStore.showToast(t.value.otpResentToast);
+  showStatusBanner(t.value.otpResentToast, 4000);
   resetAndFocusOtp();
 }
 
@@ -1463,10 +1609,11 @@ async function handleVerifyOtp() {
       editorStore.showToast(`Welcome to 707 Design Studio, ${onboardingName.value.trim() || 'Designer'}`);
       router.push('/');
     } else {
-      editorStore.showToast(
+      showStatusBanner(
         lang.value === 'id'
           ? 'Kode terverifikasi · Akun Anda menunggu aktivasi Superadmin.'
-          : 'Code verified · Your account is queued for Superadmin activation.'
+          : 'Code verified · Your account is queued for Superadmin activation.',
+        6000
       );
       resetToLogin();
     }
@@ -2689,6 +2836,73 @@ const whatsappUrl = computed(() => {
   font-weight: 400;
   letter-spacing: 0.08em;
   color: var(--login-subtle);
+}
+
+/* Signed-out confirmation pill (Apple Liquid Glass + pure 707 Blue dot) */
+.login-signout-pill {
+  position: fixed;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 70;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px 7px 14px;
+  border-radius: 9999px;
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--login-fg);
+  background: rgba(255, 255, 255, 0.86);
+  border: 0.5px solid rgba(17, 17, 17, 0.10);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 10px 28px -8px rgba(0, 0, 0, 0.12);
+  -webkit-backdrop-filter: blur(22px) saturate(1.7);
+  backdrop-filter: blur(22px) saturate(1.7);
+}
+
+.login-shell.is-dark .login-signout-pill {
+  background: rgba(28, 28, 32, 0.86);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 12px 32px -8px rgba(0, 0, 0, 0.55);
+}
+
+.login-signout-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: #0D72CB;
+  flex-shrink: 0;
+}
+
+.login-signout-close {
+  border: 0;
+  background: transparent;
+  color: var(--login-subtle);
+  font-size: 15px;
+  line-height: 1;
+  padding: 0 2px;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.login-signout-close:hover {
+  color: var(--login-fg);
+}
+
+.login-pill-fade-enter-active,
+.login-pill-fade-leave-active {
+  transition: opacity 0.22s ease, transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.login-pill-fade-enter-from,
+.login-pill-fade-leave-to {
+  opacity: 0;
+  transform: translate(-50%, -8px) scale(0.97);
 }
 
 /* =========================================================================

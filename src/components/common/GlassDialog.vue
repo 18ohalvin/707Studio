@@ -80,7 +80,6 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue';
-import { useRoute } from 'vue-router';
 import { X } from 'lucide-vue-next';
 import { glassDialogState, settleGlassDialog } from '../../services/glassDialog.ts';
 import { useThemeStore } from '../../stores/themeStore.ts';
@@ -88,12 +87,9 @@ import { useI18n } from '../../i18n/index.ts';
 
 const { pick } = useI18n();
 
-const route = useRoute();
 const themeStore = useThemeStore();
 
-const isDark = computed(() => {
-  return route.path.startsWith('/dev') || themeStore.isDark;
-});
+const isDark = computed(() => themeStore.isDark);
 
 const dialog = computed(() => glassDialogState.active);
 const text = ref('');

@@ -210,7 +210,7 @@
           </span>
           <span class="inline-flex items-center gap-1" :class="waEnabled ? '' : mutedClass">
             <span class="size-1.5 rounded-full" :class="waEnabled ? (waConnected ? 'bg-[#0D72CB]' : 'bg-amber-500') : 'bg-neutral-400/50'" />
-            <span>WA</span>
+            <span>{{ t('whatsappChannel') }}</span>
           </span>
           <span v-if="rules.notifications.reminder.enabled" class="inline-flex items-center gap-1 text-[#0D72CB] font-medium">
             <span>· {{ t('chipReminder') }}</span>
@@ -297,9 +297,9 @@ function runSimulation() {
   simTimers.push(setTimeout(() => {
     simStep.value = 3;
     simCaption.value = r.door.scanMode === 'single'
-      ? pick('Scanned at door · Pass locked ✓', 'Discan di pintu · Tiket terkunci ✓')
+      ? pick('Scanned at door · Pass locked ✓', 'Dipindai di pintu · Tiket terkunci ✓')
       : r.door.scanMode === 'daily'
-        ? pick('Scanned for today’s visit ✓', 'Discan untuk hari ini ✓')
+        ? pick('Scanned for today’s visit ✓', 'Dipindai untuk hari ini ✓')
         : pick('Checked in · Re-entry allowed ✓', 'Check-in berhasil · Boleh keluar-masuk ✓');
   }, 2000));
 

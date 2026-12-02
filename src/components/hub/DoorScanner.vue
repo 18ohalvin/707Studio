@@ -242,7 +242,7 @@
                       :disabled="isBatchCalling || !waitingQueueGuests.length"
                       class="h-[28px] px-3 rounded-[7px] text-[11.5px] font-medium cursor-pointer flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs transition-colors"
                       :class="isDark ? 'bg-white text-black hover:bg-neutral-200 active:bg-neutral-300' : 'bg-black text-white hover:bg-neutral-800 active:bg-neutral-700'"
-                      :title="pick('Send WhatsApp alert to the next waiting guest(s)', 'Kirim notifikasi WhatsApp ke tamu berikutnya di antrian')"
+                      :title="pick('Send WhatsApp alert to the next waiting guest(s)', 'Kirim notifikasi WhatsApp ke tamu berikutnya di antrean')"
                     >
                       <RefreshCw v-if="isBatchCalling" class="w-3.5 h-3.5 animate-spin" />
                       <BellRing v-else class="w-3.5 h-3.5" :class="isDark ? 'text-moss-600' : 'text-moss-500'" />
@@ -299,7 +299,7 @@
               <!-- Upcoming Queue Stream List -->
               <div class="flex-1 min-h-0 flex flex-col gap-1 overflow-hidden">
                 <div class="flex items-center justify-between px-1 text-[10.5px] uppercase tracking-[0.1em] text-neutral-400 font-medium shrink-0">
-                  <span>{{ pick('Waiting Line', 'Daftar Antrian') }}</span>
+                  <span>{{ pick('Waiting Line', 'Daftar Antrean') }}</span>
                   <span>{{ pick('{count} in line', '{count} antri', { count: waitingQueueGuests.length }) }}</span>
                 </div>
                 <div class="flex-1 min-h-0 overflow-y-auto flex flex-col gap-1 pr-0.5">
@@ -367,7 +367,7 @@
                     </div>
                   </button>
                   <p v-if="!upcomingQueueGuests.length" class="text-[12.5px] text-neutral-400 p-2 text-center">
-                    {{ pick('No guests waiting in line.', 'Belum ada tamu di antrian.') }}
+                    {{ pick('No guests waiting in line.', 'Belum ada tamu di antrean.') }}
                   </p>
                 </div>
               </div>
@@ -486,11 +486,11 @@
             </p>
           </div>
           <template v-if="cancelArmed === g.id">
-            <button type="button" @click="cancelArmed = null" class="h-[44px] px-4 rounded-[10px] border text-[14px] font-medium cursor-pointer" :class="isDark ? 'border-white/15 hover:bg-white/10 text-neutral-300' : 'border-black/15 hover:bg-black/5 text-neutral-700'">{{ pick('Keep', 'Batal') }}</button>
-            <button type="button" @click="cancelEntry(g)" class="h-[44px] px-4 rounded-[10px] bg-oxblood-700 text-white text-[14px] font-medium active:bg-oxblood-800 cursor-pointer">{{ pick('Yes, undo check-in', 'Ya, batalkan') }}</button>
+            <button type="button" @click="cancelArmed = null" class="h-[44px] px-4 rounded-[10px] border text-[14px] font-medium cursor-pointer" :class="isDark ? 'border-white/15 hover:bg-white/10 text-neutral-300' : 'border-black/15 hover:bg-black/5 text-neutral-700'">{{ pick('Keep Checked In', 'Tetap Masuk') }}</button>
+            <button type="button" @click="cancelEntry(g)" class="h-[44px] px-4 rounded-[10px] bg-oxblood-700 text-white text-[14px] font-medium active:bg-oxblood-800 cursor-pointer">{{ pick('Yes, Undo', 'Ya, Batalkan') }}</button>
           </template>
           <button v-else type="button" @click="armCancel(g.id)" class="h-[44px] px-4 rounded-[10px] border text-[14px] font-medium cursor-pointer flex items-center gap-2" :class="isDark ? 'border-white/15 hover:bg-white/10 text-neutral-300' : 'border-black/15 hover:bg-black/5 text-neutral-700'">
-            <Undo2 class="w-4 h-4" /> {{ pick('Undo check-in', 'Batalkan') }}
+            <Undo2 class="w-4 h-4" /> {{ pick('Undo Check-In', 'Batal Check-In') }}
           </button>
         </div>
         <p v-if="!visibleLog.length" class="px-4 py-10 text-[14px] text-neutral-400 text-center">{{ logQuery ? pick('No matching guest in the log.', 'Tidak ada tamu yang cocok di riwayat.') : pick('No guests checked in yet.', 'Belum ada tamu yang check-in.') }}</p>
@@ -512,7 +512,7 @@
               class="px-2 py-0.5 rounded-[6px] border font-mono text-[12px] font-medium tabular-nums"
               :class="isDark ? 'bg-white/10 border-white/15 text-white' : 'bg-black/5 border-black/10 text-black'"
             >
-              {{ pick('Queue #{num}', 'Antrian #{num}', { num: pending.queue_number }) }}
+              {{ pick('Queue #{num}', 'Antrean #{num}', { num: pending.queue_number }) }}
             </span>
           </div>
           <p class="text-[clamp(28px,6vh,54px)] font-medium leading-tight max-w-full truncate" :class="isDark ? 'text-white' : 'text-black'">{{ guestName(pending) }}</p>
@@ -784,10 +784,10 @@ async function stepQueueCaller(delta: number) {
   try {
     const res = await callNextQueue(pageId, target);
     if (res) {
-      emit('toast', pick('Now calling Queue #{num}.', 'Memanggil Antrian #{num}.', { num: target }));
+      emit('toast', pick('Now calling Queue #{num}.', 'Memanggil Antrean #{num}.', { num: target }));
     }
   } catch (err: any) {
-    emit('toast', pick('Failed to update queue: {err}', 'Gagal memperbarui antrian: {err}', { err: err?.message || pick('error', 'terjadi kendala') }));
+    emit('toast', pick('Failed to update queue: {err}', 'Gagal memperbarui antrean: {err}', { err: err?.message || pick('error', 'terjadi kendala') }));
   }
 }
 
@@ -812,10 +812,10 @@ async function triggerBatchCall(spotsToCall?: number) {
         }
       }
     } else {
-      emit('toast', pick('No waiting guests in line to call.', 'Tidak ada tamu menunggu di antrian.'));
+      emit('toast', pick('No waiting guests in line to call.', 'Tidak ada tamu menunggu di antrean.'));
     }
   } catch (err: any) {
-    emit('toast', pick('Could not call next guests: {err}', 'Gagal memanggil antrian: {err}', { err: err?.message || pick('network error', 'gangguan jaringan') }));
+    emit('toast', pick('Could not call next guests: {err}', 'Gagal memanggil antrean: {err}', { err: err?.message || pick('network error', 'gangguan jaringan') }));
   } finally {
     isBatchCalling.value = false;
   }

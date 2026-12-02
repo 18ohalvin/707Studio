@@ -30,10 +30,16 @@
           @click.stop="handlePeerClick(joiningPeer)"
         >
           <span
-            class="share-join-av"
+            class="share-join-av overflow-hidden"
             :style="{ background: joiningPeer.color || '#525252' }"
           >
-            {{ joiningPeer.initials }}
+            <img
+              v-if="joiningPeer.avatarUrl"
+              :src="joiningPeer.avatarUrl"
+              :alt="joiningPeer.name"
+              class="w-full h-full object-cover rounded-full"
+            />
+            <template v-else>{{ joiningPeer.initials }}</template>
           </span>
           <span class="share-join-text">{{ pick('{name} joined', '{name} bergabung', { name: joiningPeerShortName }) }}</span>
         </button>
@@ -63,7 +69,13 @@
           @blur="hoveredPeer = null"
           @click.stop="handlePeerClick(peer)"
         >
-          {{ peer.initials }}
+          <img
+            v-if="peer.avatarUrl"
+            :src="peer.avatarUrl"
+            :alt="peer.name"
+            class="w-full h-full object-cover rounded-full"
+          />
+          <template v-else>{{ peer.initials }}</template>
         </button>
       </div>
     </div>

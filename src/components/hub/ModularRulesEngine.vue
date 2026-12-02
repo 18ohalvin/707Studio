@@ -1099,7 +1099,7 @@
                 <div class="flex items-center gap-1.5 flex-wrap">
                   <span class="text-[13px] font-medium leading-snug">{{ t('enableQueueTitle') }}</span>
                   <span v-if="rules.queue.enabled" :class="heroActivePillClass">
-                    {{ rules.queue.numberingMode === 'daily_reset' ? t('numberingDaily') : t('numberingContinuous') }} · -{{ rules.queue.notifyThreshold }}
+                    {{ rules.queue.numberingMode === 'daily_reset' ? t('numberingDaily') : t('numberingContinuous') }} · {{ pick('Alert {n} ahead', 'Info {n} sebelum', { n: rules.queue.notifyThreshold }) }}
                   </span>
                 </div>
                 <div class="text-[11.5px] mt-0.5 leading-snug" :class="mutedTextClass">
@@ -1246,7 +1246,12 @@
               :aria-disabled="!rules.queue.enabled"
             >
               <div class="min-w-0">
-                <div class="text-[12.5px] font-medium leading-snug">{{ t('standbyAlertTitle') }}</div>
+                <div class="text-[12.5px] font-medium leading-snug inline-flex items-center gap-1.5">
+                  <span>{{ t('standbyAlertTitle') }}</span>
+                  <InfoHint
+                    :text="pick('Example: if set to 5, guest #15 gets alerted when #10 is called.', 'Contoh: jika diisi 5, tamu #15 akan mendapat info saat #10 dipanggil.')"
+                  />
+                </div>
                 <div class="text-[11px] mt-0.5 leading-snug" :class="mutedTextClass">
                   {{ t('standbyAlertSub') }}
                 </div>
@@ -1291,7 +1296,12 @@
               :aria-disabled="!rules.queue.enabled"
             >
               <div class="min-w-0">
-                <div class="text-[12.5px] font-medium leading-snug">{{ t('skipLimitTitle') }}</div>
+                <div class="text-[12.5px] font-medium leading-snug inline-flex items-center gap-1.5">
+                  <span>{{ t('skipLimitTitle') }}</span>
+                  <InfoHint
+                    :text="pick('Example: if set to 3, guest #10 expires once #13 is called.', 'Contoh: jika diisi 3, giliran tamu #10 hangus begitu #13 dipanggil.')"
+                  />
+                </div>
                 <div class="text-[11px] mt-0.5 leading-snug" :class="mutedTextClass">
                   {{ t('skipLimitSub') }}
                 </div>
@@ -1592,7 +1602,7 @@
                       <span class="text-[10.5px] tabular-nums" :class="mutedTextClass">{{ t('chars', { n: (form.waTemplates[trig.waTemplateKey] || '').length }) }}</span>
                     </div>
                     <textarea v-model="form.waTemplates[trig.waTemplateKey]" rows="2" :placeholder="t('waPlaceholder')" :class="textareaClass" />
-                    <div class="flex flex-wrap gap-1">
+                    <div class="flex flex-wrap gap-1 items-center">
                       <button
                         v-for="tag in ['name', 'campaign', 'access_id', 'queue_number', 'link']"
                         :key="tag"
@@ -1601,8 +1611,11 @@
                         class="px-2 py-0.5 rounded-[6px] text-[10.5px] font-medium cursor-pointer transition-colors"
                         :class="isDark ? 'bg-white/10 hover:bg-white/15 text-white/80' : 'bg-black/[0.05] hover:bg-black/[0.09] text-[#333333]'"
                       >
-                        + {{ tag }}
+                        + {{ waTagLabel(tag) }}
                       </button>
+                      <InfoHint
+                        :text="pick('Click a chip to insert it. It fills in automatically with each guest’s real details when sent.', 'Klik chip untuk menyisipkan. Akan terisi otomatis dengan data asli masing-masing tamu saat dikirim.')"
+                      />
                     </div>
                   </div>
                 </div>
@@ -1813,6 +1826,7 @@ import {
   Upload
 } from 'lucide-vue-next';
 import type { ActivationPage, CampaignGoal } from '../../types/editor.ts';
+import InfoHint from '../common/InfoHint.vue';
 import { configuredLimit } from '../../services/places.ts';
 import GuestAccessPreview from './GuestAccessPreview.vue';
 import LiquidDateTimePicker from './LiquidDateTimePicker.vue';
@@ -2182,6 +2196,17 @@ function emailSubjectPreview(key: EmailTemplateKey): string {
   const fromStudio = emailPage?.page_settings?.emailDesign?.[key]?.subject?.trim();
   const fromQueue = props.form.emailTemplates?.[key]?.subject?.trim();
   return fromStudio || fromQueue || DEFAULT_SUBJECT_LABELS[key];
+}
+
+function waTagLabel(varName: string): string {
+  switch (varName) {
+    case 'name': return pick('Guest Name', 'Nama Tamu');
+    case 'campaign': return pick('Event Name', 'Nama Acara');
+    case 'access_id': return pick('Pass Code', 'Kode Tiket');
+    case 'queue_number': return pick('Queue #', 'No. Antrean');
+    case 'link': return pick('Pass Link', 'Link Tiket');
+    default: return varName;
+  }
 }
 
 function appendWaVariable(stageKey: string, varName: string) {

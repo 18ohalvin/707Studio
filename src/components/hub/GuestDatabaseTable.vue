@@ -87,7 +87,7 @@
                   </label>
                 </template>
 
-                <p class="px-2 pt-2 pb-1 text-[10px] uppercase tracking-[0.08em] opacity-55">{{ pick('Built-in', 'Bawaan') }}</p>
+                <p class="px-2 pt-2 pb-1 text-[10px] uppercase tracking-[0.08em] opacity-55">{{ pick('Guest Info', 'Info Tamu') }}</p>
                 <label
                   v-for="col in systemToggleColumns"
                   :key="col.key"
@@ -99,7 +99,10 @@
                 </label>
 
                 <template v-if="archivedToggleColumns.length">
-                  <p class="px-2 pt-2 pb-1 text-[10px] uppercase tracking-[0.08em] opacity-55">{{ pick('Archived Fields', 'Kolom Arsip') }}</p>
+                  <p class="px-2 pt-2 pb-1 text-[10px] uppercase tracking-[0.08em] opacity-55 flex items-center gap-1">
+                    <span>{{ pick('Older Form Fields', 'Kolom Formulir Lama') }}</span>
+                    <InfoHint :text="pick('Answers from questions that were previously removed or renamed in your form.', 'Jawaban dari pertanyaan yang dulu pernah ada lalu dihapus atau diubah di formulir.')" />
+                  </p>
                   <label
                     v-for="col in archivedToggleColumns"
                     :key="col.key"
@@ -1267,6 +1270,7 @@ import {
   FileText, ExternalLink, FileSpreadsheet, Upload
 } from 'lucide-vue-next';
 import { useI18n } from '../../i18n/index.ts';
+import InfoHint from '../common/InfoHint.vue';
 import { useTicketSender } from './useTicketSender.ts';
 import { useAuthStore } from '../../stores/authStore.ts';
 import { apiJson } from '../../services/apiClient.ts';
@@ -1444,28 +1448,33 @@ function setFieldFilter(fieldKey: string, val: string) {
   fieldFilters.value = next;
 }
 
+function formatCreatedDateLabel(created: Date): string {
+  const enMonths = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const idMonths = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  const months = isId.value ? idMonths : enMonths;
+  return `${created.getDate()} ${months[created.getMonth()]} ${created.getFullYear()}`;
+}
+
 function matchesDate(r: Submission, targetDate: string): boolean {
   const d = String(r.form_data?.event_date || r.form_data?.eventDate || r.form_data?.['Access Valid For'] || '');
   if (d.toLowerCase().includes(targetDate.toLowerCase())) return true;
   if (r.created_at) {
     const created = new Date(r.created_at);
-    const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-    const formatted = `${created.getDate()} ${months[created.getMonth()]} ${created.getFullYear()}`;
+    const formatted = formatCreatedDateLabel(created);
     if (formatted.toLowerCase().includes(targetDate.toLowerCase())) return true;
   }
   return false;
 }
 
 const availableDates = computed(() => {
+  void isId.value;
   const dates = new Set<string>();
   props.rows.forEach(r => {
     const d = r.form_data?.event_date || r.form_data?.eventDate || r.form_data?.['Access Valid For'];
     if (typeof d === 'string' && d.trim()) {
       dates.add(d.trim());
     } else if (r.created_at) {
-      const created = new Date(r.created_at);
-      const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-      dates.add(`${created.getDate()} ${months[created.getMonth()]} ${created.getFullYear()}`);
+      dates.add(formatCreatedDateLabel(new Date(r.created_at)));
     }
   });
   return Array.from(dates);
@@ -2004,9 +2013,9 @@ async function applyStatus(ids: string[], status: GuestStatus) {
       if (capErr?.code === 'capacity_exceeded' && capErr?.data?.canForce) {
         emit('updated', previous);
         const override = await glassConfirm({
-          title: pick('Capacity Limit Reached', 'Kuota Sudah Penuh'),
+          title: pick('Spot Limit Reached', 'Kuota Sudah Penuh'),
           message: pick(
-            '{reason} Do you want to override the limit and approve anyway?',
+            '{reason} Approve anyway even though spots are full?',
             '{reason} Tetap setujui tamu ini meski kuota sudah penuh?',
             { reason: capErr.message }
           ),

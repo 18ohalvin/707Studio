@@ -8,7 +8,7 @@ import { broadcastProjectEvent } from '../presence.js';
 import { clearSlotCache } from '../slots.js';
 import {
   rowToProject, forClient, liveView, isLive, listHistory,
-  submitForReview, publishProject, declineProject, discardChanges, restoreFromHistory
+  submitForReview, publishProject, declineProject, discardChanges, restoreFromHistory, unpublishProject
 } from '../publishing.js';
 
 export const pagesRouter = Router();
@@ -667,6 +667,11 @@ pagesRouter.post('/:id/decline', requireAuth, transition((id, req, res) =>
 // POST /api/pages/:id/discard - Drop unpublished edits; working copy returns to the live version
 pagesRouter.post('/:id/discard', requireAuth, transition((id, req, res) =>
   discardChanges(id, getClaims(res), actorFrom(req))
+));
+
+// POST /api/pages/:id/unpublish - Take a live campaign offline without deleting guest records
+pagesRouter.post('/:id/unpublish', requireAuth, transition((id, req, res) =>
+  unpublishProject(id, getClaims(res), String(req.body?.note || ''), actorFrom(req))
 ));
 
 // POST /api/pages/:id/history/:entryId/restore - Load an older build into the working copy

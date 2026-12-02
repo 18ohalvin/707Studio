@@ -239,7 +239,7 @@
               <div class="flex items-center justify-between">
                 <span class="text-[11px] font-707 font-medium text-neutral-600 flex items-center gap-1">
                   <Calendar class="w-3 h-3 text-neutral-400" />
-                  <span>{{ pick('Date (DD MMM YYYY)', 'Tanggal (DD MMM YYYY)') }}</span>
+                  <span>{{ pick('Date', 'Tanggal') }}</span>
                 </span>
                 <span class="text-[10px] font-mono text-neutral-400 font-medium">
                   {{ parseDateComponents(opt.sublabel).day }} {{ parseDateComponents(opt.sublabel).month }} {{ parseDateComponents(opt.sublabel).year }}
@@ -296,7 +296,10 @@
             <!-- Simple Choice: Right Sublabel -->
             <div v-if="currentVariant === 'choice-simple'" class="pl-7">
               <div class="flex items-center justify-between mb-1">
-                <span class="text-[11px] font-707 text-neutral-500">{{ pick('Side Note', 'Catatan Samping') }}</span>
+                <span class="text-[11px] font-707 text-neutral-500 inline-flex items-center gap-1">
+                  <span>{{ pick('Side Note', 'Catatan Samping') }}</span>
+                  <InfoHint :text="pick('Short detail shown on the right side of this row (e.g. location or date).', 'Info singkat yang muncul di sisi kanan baris ini (mis. lokasi atau tanggal).')" />
+                </span>
               </div>
               <div class="border-[0.5px] border-[#ccc] focus-within:border-black rounded-[6px] px-2.5 h-[30px] flex items-center bg-white">
                 <input 

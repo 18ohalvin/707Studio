@@ -3,7 +3,7 @@
     class="w-full relative"
     :class="isPublicDrop 
       ? 'min-h-[100dvh] bg-white text-black overflow-y-auto' 
-      : (isDevMode ? 'h-screen w-screen overflow-hidden flex flex-col bg-[#0a0a0a] text-white font-sans' : 'h-screen w-screen overflow-hidden flex flex-col bg-[#f5f5f5] text-black font-sans')"
+      : (themeStore.isDark ? 'h-screen w-screen overflow-hidden flex flex-col bg-[#0a0a0a] text-white font-sans' : 'h-screen w-screen overflow-hidden flex flex-col bg-[#f2f2f2] text-black font-sans')"
   >
     <DesktopOnlyGuard v-if="!isPublicDrop" />
     <ProjectLoadingScreen v-if="!isPublicDrop" />
@@ -42,13 +42,9 @@ const isPublicDrop = computed(() => {
   return route.name === 'PublicDrop' || (Boolean(route.meta?.public) && route.name !== 'Login' && route.name !== 'AboutStudio' && route.name !== 'ReleaseNotes');
 });
 
-const isDevMode = computed(() => {
-  return route.path.startsWith('/dev') || (authStore.isSuperAdmin && (route.path.startsWith('/hub') || route.path.startsWith('/dev')));
-});
-
 watch(
-  [isPublicDrop, isDevMode, () => route.name, () => themeStore.theme],
-  ([pub, dev, routeName, userTheme]) => {
+  [isPublicDrop, () => route.name, () => themeStore.theme],
+  ([pub, routeName, userTheme]) => {
     if (typeof document === 'undefined') return;
     if (pub) {
       applyDocumentTheme('light');
@@ -62,16 +58,10 @@ watch(
       document.body.style.color = '#111111';
       return;
     }
-    if (dev) {
-      applyDocumentTheme('dark');
-      document.body.style.backgroundColor = '#000000';
-      document.body.style.color = '#f3f4f6';
-    } else {
-      const resolved = userTheme === 'dark' ? 'dark' : 'light';
-      applyDocumentTheme(resolved);
-      document.body.style.backgroundColor = resolved === 'dark' ? '#000000' : '#f2f2f2';
-      document.body.style.color = resolved === 'dark' ? '#f3f4f6' : '#000000';
-    }
+    const resolved = userTheme === 'dark' ? 'dark' : 'light';
+    applyDocumentTheme(resolved);
+    document.body.style.backgroundColor = resolved === 'dark' ? '#08080a' : '#f2f2f2';
+    document.body.style.color = resolved === 'dark' ? '#f3f4f6' : '#000000';
   },
   { immediate: true }
 );

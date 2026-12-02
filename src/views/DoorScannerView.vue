@@ -15,7 +15,7 @@
           :to="hubLink" 
           class="size-[40px] rounded-[10px] flex items-center justify-center shrink-0 transition-colors"
           :class="isDark ? 'hover:bg-white/10 active:bg-white/20 text-white' : 'active:bg-black/10 text-black'"
-          :title="pick('Back to Campaign Hub', 'Kembali ke Hub Campaign')"
+          :title="pick('Back to Campaign Hub', 'Kembali ke Campaign Hub')"
         >
           <ArrowLeft class="w-5 h-5" />
         </router-link>
@@ -38,11 +38,14 @@
       </div>
 
       <div class="flex items-center gap-3 shrink-0 min-w-0">
-        <div class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] bg-moss-50 border border-moss-200 text-[11px] font-mono text-moss-800 shrink-0" :title="pick('Real-time sync active across all gate scanners', 'Sinkronisasi real-time aktif di semua scanner pintu')">
+        <div class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] bg-moss-50 border border-moss-200 text-[11px] font-medium text-moss-800 shrink-0">
           <span class="size-1.5 rounded-full bg-moss-600" />
-          <span>{{ pick('Sync · 2.5s', 'Sinkron · 2,5 dtk') }}</span>
+          <span>{{ pick('Live', 'Terhubung') }}</span>
+          <InfoHint
+            :text="pick('Check-ins update automatically across every scanner device.', 'Data check-in otomatis diperbarui di semua perangkat scanner.')"
+          />
         </div>
-        <button v-if="loadError" type="button" @click="refresh()" class="flex items-center gap-1.5 px-2.5 h-[32px] rounded-[8px] bg-oxblood-50 border border-oxblood-200 text-[12px] text-oxblood-700 font-medium cursor-pointer" :title="pick('Could not refresh the guest list. Scans still go straight to the server.', 'Daftar tamu gagal diperbarui. Scan tetap langsung tercatat ke server.')">
+        <button v-if="loadError" type="button" @click="refresh()" class="flex items-center gap-1.5 px-2.5 h-[32px] rounded-[8px] bg-oxblood-50 border border-oxblood-200 text-[12px] text-oxblood-700 font-medium cursor-pointer" :title="pick('Could not refresh the list. Scans still save normally.', 'Daftar tamu gagal diperbarui. Hasil scan tetap tersimpan.')">
           <AlertTriangle class="w-4 h-4" /> {{ pick('Offline · Retry', 'Offline · Coba Lagi') }}
         </button>
         <!-- Operator identity shown only for Gate Staff scanning on dedicated tablets -->
@@ -75,7 +78,13 @@
               class="relative size-full rounded-full flex items-center justify-center font-sans text-[10px] font-medium tracking-tight select-none"
               :class="isDark ? 'bg-white text-black' : 'bg-black text-white'"
             >
-              {{ userInitials }}
+              <img
+                v-if="authStore.currentUser?.avatarUrl"
+                :src="authStore.currentUser.avatarUrl"
+                alt=""
+                class="w-full h-full rounded-full object-cover"
+              />
+              <template v-else>{{ userInitials }}</template>
               <span 
                 class="absolute -bottom-0.5 -right-0.5 size-[6px] rounded-full bg-moss-500 border"
                 :class="isDark ? 'border-[#141414]' : 'border-white'"
@@ -142,6 +151,9 @@ import UserProfileModal from '../components/modals/UserProfileModal.vue';
 import { useCampaignGuests } from '../components/hub/useCampaignGuests.ts';
 import { getTodayDateStrings } from '../components/hub/hubUtils.ts';
 import DoorScanner from '../components/hub/DoorScanner.vue';
+import InfoHint from '../components/common/InfoHint.vue';
+import { glassConfirm } from '../services/glassDialog.ts';
+import { logout } from '../services/apiClient.ts';
 import { useI18n } from '../i18n/index.ts';
 
 /**
@@ -172,7 +184,7 @@ function handleSignOut() {
   showUserProfileModal.value = false;
   authStore.signOut();
   brandStore.setActiveBrand(null);
-  router.push('/');
+  router.push({ path: '/login', query: { from: 'signout' } });
 }
 
 const todayFormatted = computed(() => getTodayDateStrings().formattedShort);
@@ -182,9 +194,21 @@ const { rows, loadError, selectedProjectId, selectedProject, pageIds, refresh, m
 /** Door security is tied to one campaign by the server; here it is simply fixed and the way out is signing out. */
 const isGate = computed(() => authStore.currentUser?.role === 'gate');
 if (isGate.value && authStore.currentUser?.assignedProject) selectedProjectId.value = authStore.currentUser.assignedProject;
-function leave() {
+async function leave() {
+  const confirmed = await glassConfirm({
+    title: pick('Sign out of Door Scanner?', 'Keluar dari Scanner Pintu?'),
+    message: pick(
+      'You’ll need the gate passkey to sign back in on this device.',
+      'Kamu perlu passkey pintu lagi untuk masuk kembali di perangkat ini.'
+    ),
+    confirmLabel: pick('Sign Out', 'Keluar'),
+    cancelLabel: pick('Cancel', 'Batal'),
+    danger: true
+  });
+  if (!confirmed) return;
+  await logout();
   authStore.signOut();
-  router.replace('/login');
+  router.replace({ path: '/login', query: { from: 'signout' } });
 }
 
 const operatorName = computed(() => {

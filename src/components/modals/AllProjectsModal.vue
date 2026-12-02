@@ -21,12 +21,14 @@
         <!-- 1. Clean Dividerless Apple Header -->
         <div class="flex items-start justify-between gap-4 px-[26px] pt-[24px] pb-[12px] shrink-0">
           <div class="flex flex-col gap-[2px] min-w-0">
-            <div class="flex items-center gap-[8px]">
+            <div class="flex items-center gap-[8px] flex-wrap">
               <h2
                 class="text-[19px] font-medium leading-[24px] tracking-[-0.015em]"
                 :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'"
               >
-                {{ pick('All Campaigns', 'Semua Campaign') }}
+                {{ activeBrandScope
+                  ? pick('{brand} Campaigns', 'Campaign {brand}', { brand: activeBrandScope.name })
+                  : pick('All Campaigns', 'Semua Campaign') }}
               </h2>
               <span
                 class="inline-flex items-center px-[8px] py-[2px] rounded-full text-[11px] font-normal tabular-nums"
@@ -34,14 +36,28 @@
               >
                 {{ filteredProjects.length }}
               </span>
+              <button
+                v-if="activeBrandScope && authStore.isSuperAdmin"
+                type="button"
+                @click="activeBrandScope = null"
+                class="inline-flex items-center gap-1 px-[9px] py-[2px] rounded-full text-[11px] font-medium border-[0.5px] cursor-pointer transition-colors apple-press"
+                :class="isDark
+                  ? 'bg-white/[0.06] border-white/[0.12] text-white/70 hover:text-white hover:bg-white/[0.12]'
+                  : 'bg-black/[0.04] border-black/[0.08] text-[#525252] hover:text-[#111111] hover:bg-black/[0.08]'"
+              >
+                <span>{{ pick('Show All Brands', 'Semua Brand') }}</span>
+                <X class="w-3 h-3 opacity-65" />
+              </button>
             </div>
             <p
               class="text-[12.5px] font-normal leading-[17px]"
               :class="isDark ? 'text-[#9ca3af]' : 'text-[#6e6e73]'"
             >
-              {{ authStore.isSuperAdmin
-                ? pick('All brand campaigns across 707 Studio', 'Semua campaign brand di 707 Studio')
-                : pick('Campaigns for {brand}', 'Campaign untuk {brand}', { brand: activeBrandName }) }}
+              {{ activeBrandScope
+                ? pick('All campaigns for {brand}', 'Semua kampanye untuk {brand}', { brand: activeBrandScope.name })
+                : authStore.isSuperAdmin
+                  ? pick('All brand campaigns across 707 Studio', 'Semua kampanye brand di 707 Studio')
+                  : pick('Campaigns for {brand}', 'Kampanye untuk {brand}', { brand: activeBrandName }) }}
             </p>
           </div>
 
@@ -307,6 +323,16 @@
                     <LinkIcon v-else class="w-[13px] h-[13px]" />
                   </button>
                   <button
+                    v-if="isProjectLive(project)"
+                    type="button"
+                    @click="handleUnpublish(project)"
+                    class="hub-icon-btn"
+                    :class="isDark ? 'is-dark' : 'is-light'"
+                    :title="pick('Take offline', 'Nonaktifkan campaign')"
+                  >
+                    <EyeOff class="w-[13px] h-[13px]" />
+                  </button>
+                  <button
                     type="button"
                     @click="handleDuplicate(project)"
                     class="hub-icon-btn"
@@ -435,6 +461,16 @@
                     <LinkIcon v-else class="w-[13px] h-[13px]" />
                   </button>
                   <button
+                    v-if="isProjectLive(project)"
+                    type="button"
+                    @click="handleUnpublish(project)"
+                    class="hub-icon-btn"
+                    :class="isDark ? 'is-dark' : 'is-light'"
+                    :title="pick('Take offline', 'Nonaktifkan campaign')"
+                  >
+                    <EyeOff class="w-[13px] h-[13px]" />
+                  </button>
+                  <button
                     type="button"
                     @click="handleDuplicate(project)"
                     class="hub-icon-btn"
@@ -555,7 +591,7 @@
                 class="text-[10px] font-mono uppercase shrink-0"
                 :class="isDark ? 'text-[#a3a3a3]' : 'text-[#737373]'"
               >
-                {{ pick('{n}p', '{n} hal', { n: hoveredProject.pages?.length || 1 }) }}
+                {{ pick('{n} pg', '{n} hal', { n: hoveredProject.pages?.length || 1 }) }}
               </span>
             </div>
           </template>
@@ -579,6 +615,7 @@ import {
   Copy,
   Trash2,
   Check,
+  EyeOff,
   Link as LinkIcon,
   ArrowUpDown,
   ChevronDown
@@ -596,11 +633,19 @@ import type { ProjectItem } from '../../types/editor.ts';
 type StatusFilter = 'all' | 'approved' | 'pending_review' | 'draft';
 type SortKey = 'recent' | 'name' | 'live' | 'oldest';
 
+interface BrandFilterScope {
+  id?: string;
+  slug: string;
+  name: string;
+}
+
 const props = withDefaults(defineProps<{
   isOpen: boolean;
   dark?: boolean;
+  brandFilter?: BrandFilterScope | null;
 }>(), {
   dark: undefined,
+  brandFilter: null,
 });
 
 const emit = defineEmits<{
@@ -632,7 +677,7 @@ function formatPageCount(count: number): string {
 
 const isDark = computed(() => {
   if (typeof props.dark === 'boolean') return props.dark;
-  return themeStore.isDark || route.path.startsWith('/dev') || route.path.startsWith('/settings');
+  return themeStore.isDark;
 });
 
 const PROJECTS_VIEW_KEY = 'the707_projects_view_v1';
@@ -650,6 +695,7 @@ function readStoredProjectsView(): 'grid' | 'list' {
 
 const searchQuery = ref('');
 const statusFilter = ref<StatusFilter>('all');
+const activeBrandScope = ref<BrandFilterScope | null>(null);
 const viewMode = ref<'grid' | 'list'>(readStoredProjectsView());
 const sortBy = ref<SortKey>('recent');
 const showSortMenu = ref(false);
@@ -699,6 +745,9 @@ function hideHoverPreview() {
 
 watch(() => props.isOpen, (open) => {
   if (open) {
+    activeBrandScope.value = props.brandFilter ? { ...props.brandFilter } : null;
+    statusFilter.value = 'all';
+    searchQuery.value = '';
     viewMode.value = readStoredProjectsView();
     editorStore.loadProjects();
     showSortMenu.value = false;
@@ -706,6 +755,12 @@ watch(() => props.isOpen, (open) => {
   } else {
     showSortMenu.value = false;
     hideHoverPreview();
+  }
+});
+
+watch(() => props.brandFilter, (next) => {
+  if (props.isOpen) {
+    activeBrandScope.value = next ? { ...next } : null;
   }
 });
 
@@ -722,7 +777,13 @@ const activeBrandName = computed(() => {
   return brandStore.activeBrand?.name || authStore.currentUser?.assignedBrands?.[0] || 'Brand';
 });
 
-const baseProjects = computed<ProjectItem[]>(() => editorStore.userProjects);
+const baseProjects = computed<ProjectItem[]>(() => {
+  const scope = activeBrandScope.value;
+  if (!scope) return editorStore.userProjects;
+  return editorStore.userProjects.filter(
+    p => (scope.id && p.brand_id === scope.id) || p.brand_slug === scope.slug
+  );
+});
 
 const allCount = computed(() => baseProjects.value.length);
 const liveCount = computed(() => baseProjects.value.filter(p => p.status === 'approved' || p.status === 'published').length);
@@ -856,6 +917,12 @@ function handleOpenProject(projectId: string) {
 }
 
 function handleCreateNew() {
+  if (activeBrandScope.value) {
+    const matched = brandStore.brands.find(
+      b => (activeBrandScope.value?.id && b.id === activeBrandScope.value.id) || b.slug === activeBrandScope.value?.slug
+    );
+    if (matched) brandStore.setActiveBrand(matched);
+  }
   hideHoverPreview();
   emit('close');
   emit('open-setup-modal');
@@ -871,6 +938,30 @@ async function handleDuplicate(project: ProjectItem) {
         '"{title}" berhasil diduplikat beserta semua halamannya.',
         { title: project.title }
       )
+    );
+  }
+}
+
+async function handleUnpublish(project: ProjectItem) {
+  hideHoverPreview();
+  if (
+    await glassConfirm({
+      title: pick('Take campaign offline?', 'Nonaktifkan campaign ini?'),
+      message: pick(
+        '"{title}" will stop accepting visitors at its public link, while all guest lists, check-ins, and version history stay safe. You can republish anytime.',
+        'Link publik "{title}" akan berhenti dibuka pengunjung, sedangkan semua daftar tamu, check-in, dan riwayat tetap aman. Kamu bisa tayangkan lagi kapan saja.',
+        { title: project.title }
+      ),
+      confirmLabel: pick('Take Offline', 'Nonaktifkan'),
+      cancelLabel: pick('Cancel', 'Batal'),
+      danger: true
+    })
+  ) {
+    const res = await editorStore.transitionProject(project.id, 'unpublish');
+    editorStore.showToast(
+      res.ok
+        ? pick('"{title}" is now offline.', '"{title}" sudah dinonaktifkan.', { title: project.title })
+        : pick('Could not take offline: {err}', 'Gagal menonaktifkan: {err}', { err: res.error || '' })
     );
   }
 }

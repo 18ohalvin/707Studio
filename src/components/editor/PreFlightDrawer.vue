@@ -73,7 +73,7 @@
           class="text-[11px] font-medium cursor-pointer transition-colors"
           :class="isDark ? 'text-white/80 hover:text-white' : 'text-[#111111] hover:opacity-75'"
         >
-          {{ pick('Clear', 'Hapus') }}
+          {{ pick('Clear', 'Bersihkan') }}
         </button>
       </div>
 
@@ -87,8 +87,8 @@
           <div
             class="size-12 rounded-full flex items-center justify-center border-[0.5px]"
             :class="isDark
-              ? 'bg-emerald-500/14 border-emerald-400/25 text-emerald-300'
-              : 'bg-emerald-50 border-emerald-200 text-emerald-600'"
+              ? 'bg-[#0D72CB]/[0.18] border-[#0D72CB]/30 text-[#7CC0F7]'
+              : 'bg-[#0D72CB]/10 border-[#0D72CB]/20 text-[#0D72CB]'"
           >
             <CheckCircle2 class="w-6 h-6 stroke-[1.75]" />
           </div>
@@ -98,7 +98,7 @@
               class="text-[12px] leading-[17px]"
               :class="isDark ? 'text-white/55' : 'text-neutral-500'"
             >
-              {{ pick('Every page is connected, all buttons go somewhere valid, and no blank links or empty forms were found.', 'Semua halaman sudah terhubung, semua tombol mengarah ke tujuan yang benar, dan tidak ada tautan atau form kosong.') }}
+              {{ pick('All pages, forms, buttons, and links are connected and ready.', 'Semua halaman, formulir, tombol, dan link sudah terhubung dan siap.') }}
             </p>
           </div>
         </div>
@@ -111,7 +111,7 @@
               :class="isDark ? 'text-rose-300' : 'text-rose-700'"
             >
               <span class="size-[6px] rounded-full bg-rose-400" />
-              {{ pick('Fix before going live', 'Perlu dibereskan dulu') }}
+              {{ pick('Fix before going live', 'Perlu diperbaiki dulu') }}
             </span>
             <span
               class="text-[10.5px] font-mono"

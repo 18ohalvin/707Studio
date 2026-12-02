@@ -175,7 +175,7 @@
             </div>
 
             <!-- Dynamic Variable Pills -->
-            <div class="flex flex-wrap gap-1.5 pt-1">
+            <div class="flex flex-wrap items-center gap-1.5 pt-1">
               <button
                 v-for="v in EMAIL_VARIABLE_TOKENS"
                 :key="v.key"
@@ -186,6 +186,9 @@
               >
                 + {{ tokenLabel(v.key, v.label) }}
               </button>
+              <InfoHint
+                :text="pick('Click a chip to insert it. It automatically fills in each guest’s real details when sent.', 'Klik chip untuk menyisipkan. Akan otomatis terisi data asli masing-masing tamu saat dikirim.')"
+              />
             </div>
           </div>
 
@@ -404,9 +407,9 @@ function variantShortLabel(meta: EmailVariantMeta): string {
     case 'pass':
       return meta.shortLabel === 'Confirmation'
         ? pick('Confirmation', 'Konfirmasi')
-        : pick('Ticket & Pass', 'Tiket & Pass');
+        : pick('Ticket & Pass', 'Tiket QR');
     case 'applicationReceived':
-      return pick('App Received', 'Pendaftaran Masuk');
+      return pick('Received', 'Pendaftaran Masuk');
     case 'declined':
       return pick('Not Selected', 'Belum Terpilih');
     case 'waitlist':

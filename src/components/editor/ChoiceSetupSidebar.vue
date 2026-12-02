@@ -37,7 +37,7 @@
         <div class="flex items-center justify-between w-full">
           <div class="flex items-center gap-1.5">
             <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-              {{ pick('Choice Style', 'Tipe Pilihan') }}
+              {{ pick('Choice Style', 'Tampilan Pilihan') }}
             </p>
             <InfoHint :text="pick('Pick how choices look on the page.', 'Pilih tampilan opsi pilihan di halaman.')" />
           </div>
@@ -565,7 +565,7 @@
         <div class="flex items-center justify-between w-full gap-2">
           <div class="flex items-center gap-1.5 min-w-0">
             <p class="font-707 font-medium text-[13px] leading-[18px] text-black truncate">
-              {{ pick('Selection Type', 'Tipe Pilihan') }}
+              {{ pick('Selection Mode', 'Mode Pilihan') }}
             </p>
             <InfoHint :text="pick('Let guests pick just one option or multiple options.', 'Atur apakah tamu hanya bisa pilih satu atau boleh pilih banyak.')" />
           </div>
@@ -732,7 +732,7 @@
                 </div>
               </div>
               <p class="font-707 text-[10.5px] text-neutral-500 leading-normal">
-                {{ pick('Switch an option on to cap its spots, or leave it off for unlimited.', 'Aktifkan switch untuk membatasi kuota, atau biarkan mati agar tanpa batas.') }}
+                {{ pick('Turn an option on to limit spots, or leave it off for unlimited.', 'Aktifkan opsi untuk membatasi kuota, atau biarkan nonaktif agar tanpa batas.') }}
               </p>
             </div>
 
@@ -761,7 +761,12 @@
 
           <div class="flex flex-col gap-1.5 w-full pt-1 border-t border-black/5">
             <div class="flex items-center justify-between w-full">
-              <span class="font-707 text-[12px] font-medium text-neutral-700">{{ pick('Waitlist when full', 'Daftar tunggu jika penuh') }}</span>
+              <span class="font-707 text-[12px] font-medium text-neutral-700 inline-flex items-center gap-1.5">
+                <span>{{ pick('Waitlist when full', 'Daftar tunggu jika penuh') }}</span>
+                <InfoHint
+                  :text="pick('Default for this choice block. If Spot Limit is turned on in Campaign Hub Rules, that setting takes priority.', 'Pengaturan bawaan pilihan ini. Jika Batas Kuota aktif di Aturan Campaign Hub, aturan tersebut yang diprioritaskan.')"
+                />
+              </span>
               <button 
                 type="button"
                 role="switch"
@@ -776,9 +781,6 @@
                 />
               </button>
             </div>
-            <p class="font-707 text-[10.5px] text-neutral-500 leading-normal">
-              {{ pick('Default for this block. If Event Rules → Registration Cap is on, that setting takes priority.', 'Pengaturan bawaan blok ini. Jika Aturan Event → Batas Pendaftaran aktif, aturan tersebut yang berlaku.') }}
-            </p>
           </div>
         </div>
       </div>

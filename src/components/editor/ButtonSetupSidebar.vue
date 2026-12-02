@@ -102,7 +102,7 @@ const targetWidget = computed(() => {
 const styleSummary = computed(() => {
   const p = targetWidget.value?.props;
   if (!p) return '';
-  const variant = p.variant === 'white' ? pick('Light', 'Terang') : pick('Solid', 'Gelap');
+  const variant = p.variant === 'white' ? pick('Light', 'Terang') : pick('Dark', 'Gelap');
   const height = p.height ? `${p.height}px` : '48px';
   return `${variant} · ${height}`;
 });

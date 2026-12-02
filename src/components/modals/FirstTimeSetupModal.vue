@@ -54,10 +54,10 @@
               class="gate-modal-title"
               :class="isDark ? 'is-dark' : 'is-light'"
             >
-              {{ pick('Set up your workspace', 'Atur workspace kamu') }}
+              {{ pick('Set up Studio', 'Atur Studio kamu') }}
             </h2>
             <p class="gate-modal-sub" :class="isDark ? 'is-dark' : 'is-light'">
-              {{ pick('Turn on device permissions so QR check-in and live campaign alerts work smoothly.', 'Aktifkan izin perangkat biar scan QR di pintu dan notifikasi campaign jalan lancar.') }}
+              {{ pick('Turn on device permissions so QR check-in and live alerts work smoothly.', 'Aktifkan izin perangkat agar scan QR dan notifikasi berjalan lancar.') }}
             </p>
 
             <div class="gate-perm-list">
@@ -108,11 +108,11 @@
 
             <label class="gate-diag-check" :class="isDark ? 'is-dark' : 'is-light'">
               <input v-model="diagnosticsEnabled" type="checkbox" />
-              <span>{{ pick('Share anonymous usage info to help keep Studio running smoothly', 'Kirim laporan error ringan untuk bantu jaga performa Studio') }}</span>
+              <span>{{ pick('Send crash reports to help keep Studio running smoothly', 'Kirim laporan kendala untuk membantu menjaga performa Studio') }}</span>
             </label>
 
             <p class="gate-perm-req-hint" :class="isDark ? 'is-dark' : 'is-light'">
-              {{ pick('You can change these preferences anytime.', 'Preferensi ini bisa diubah kapan aja kok.') }}
+              {{ pick('You can change these preferences anytime.', 'Preferensi ini bisa diubah kapan saja.') }}
             </p>
 
             <div class="gate-nav-row is-single">
@@ -261,10 +261,10 @@
               class="gate-modal-title"
               :class="isDark ? 'is-dark' : 'is-light'"
             >
-              {{ pick('How do you like to browse campaigns?', 'Enaknya lihat daftar campaign gimana?') }}
+              {{ pick('How do you like to browse campaigns?', 'Pilih tampilan daftar kampanye') }}
             </h2>
             <p class="gate-modal-sub" :class="isDark ? 'is-dark' : 'is-light'">
-              {{ pick('Pick your default layout for viewing campaigns and drafts.', 'Pilih tampilan awal pas kamu buka daftar campaign dan draft.') }}
+              {{ pick('Pick your default layout for viewing campaigns and drafts.', 'Pilih tampilan awal saat membuka daftar kampanye dan draf.') }}
             </p>
 
             <div class="gate-behavior-grid" role="radiogroup" :aria-label="pick('Default campaign view', 'Tampilan awal campaign')">

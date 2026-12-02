@@ -246,16 +246,18 @@ export async function initDbSchema(): Promise<void> {
       -- the working copy until the next publish.
       ALTER TABLE pages ADD COLUMN IF NOT EXISTS live_snapshot JSONB;
       ALTER TABLE pages ADD COLUMN IF NOT EXISTS live_version INT NOT NULL DEFAULT 0;
+      ALTER TABLE pages ADD COLUMN IF NOT EXISTS draft_version INT NOT NULL DEFAULT 1;
       ALTER TABLE pages ADD COLUMN IF NOT EXISTS pending_update_at TIMESTAMP WITH TIME ZONE;
       ALTER TABLE pages ADD COLUMN IF NOT EXISTS published_by VARCHAR(150);
 
       -- Campaigns that were live before versioning existed: what is online now
-      -- becomes version 1, so nothing changes for their visitors.
+      -- becomes version 1.0, so nothing changes for their visitors.
       UPDATE pages
          SET live_snapshot = jsonb_build_object(
                'title', title, 'slug', slug, 'description', description,
                'widget_tree', widget_tree, 'pages', pages, 'page_settings', page_settings),
              live_version = 1,
+             draft_version = 0,
              published_at = COALESCE(published_at, updated_at)
        WHERE status IN ('approved', 'published') AND live_snapshot IS NULL;
 
@@ -269,11 +271,13 @@ export async function initDbSchema(): Promise<void> {
         revision INT NOT NULL,
         kind VARCHAR(30) NOT NULL,
         live_version INT,
+        build_version VARCHAR(32),
         snapshot JSONB NOT NULL,
         note TEXT DEFAULT '',
         created_by VARCHAR(150),
         created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
       );
+      ALTER TABLE project_history ADD COLUMN IF NOT EXISTS build_version VARCHAR(32);
       -- Live queue state (called number, WhatsApp link, templates) lives apart from the
       -- project's design so saving, restoring or discarding the design never touches it.
       CREATE TABLE IF NOT EXISTS queue_state (

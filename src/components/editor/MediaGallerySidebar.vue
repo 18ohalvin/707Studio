@@ -117,15 +117,16 @@
             class="h-[22px] px-2 rounded-full text-[10.5px] font-sans font-medium cursor-pointer transition-colors"
             :class="isDark ? 'text-[#a3a3a3] hover:text-white hover:bg-white/[0.08]' : 'text-neutral-600 hover:text-black hover:bg-black/5'"
           >
-            {{ allSelected ? pick('Clear', 'Batal') : pick('All', 'Semua') }}
+            {{ allSelected ? pick('Clear', 'Kosongkan') : pick('All', 'Semua') }}
           </button>
           <button
             type="button"
             :disabled="!selectedIds.size || isDeleting"
             @click="deleteSelected"
+            :title="pick('Delete selected images', 'Hapus gambar yang dipilih')"
             class="h-[22px] px-2 rounded-full text-[10.5px] font-sans font-medium text-white bg-[#9b0707] hover:bg-[#7f0606] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1 transition-colors"
           >
-            <Trash2 class="size-2.5" /> {{ isDeleting ? '…' : `${selectedIds.size || ''}` }}
+            <Trash2 class="size-2.5" /> {{ isDeleting ? '…' : `${pick('Delete', 'Hapus')}${selectedIds.size ? ` (${selectedIds.size})` : ''}` }}
           </button>
           <button
             type="button"

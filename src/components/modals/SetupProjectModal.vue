@@ -110,16 +110,13 @@
             <div class="flex flex-col gap-[8px] w-full">
               <div class="flex items-center justify-between">
                 <span
-                  class="text-[12px] font-medium leading-[16px]"
+                  class="text-[12px] font-medium leading-[16px] inline-flex items-center gap-1.5"
                   :class="isDark ? 'text-[#d4d4d8]' : 'text-[#404040]'"
                 >
-                  {{ pick('Event schedule', 'Jadwal event') }}
-                </span>
-                <span
-                  class="text-[11px] font-normal"
-                  :class="isDark ? 'text-[#71717a]' : 'text-[#8c8c8c]'"
-                >
-                  {{ pick('Controls pass validity', 'Atur masa berlaku tiket') }}
+                  <span>{{ pick('Event schedule', 'Jadwal acara') }}</span>
+                  <InfoHint
+                    :text="pick('Sets how dates appear on guest QR passes and PDF tickets.', 'Mengatur cara tanggal tampil di tiket QR dan PDF tamu.')"
+                  />
                 </span>
               </div>
 
@@ -147,7 +144,7 @@
                 >
                   <span class="inline-flex items-center gap-[5px] text-[11.5px] leading-none">
                     <Repeat class="w-[12.5px] h-[12.5px] shrink-0" />
-                    <span>{{ pick('Daily Rolling', 'Harian') }}</span>
+                    <span>{{ pick('Daily Event', 'Harian') }}</span>
                   </span>
                   <span class="text-[10px] mt-[3px] opacity-70 leading-none">{{ pick('Resets daily', 'Reset tiap hari') }}</span>
                 </button>
@@ -221,7 +218,7 @@
                       class="text-[11px] leading-[15.5px] px-[2px]"
                       :class="isDark ? 'text-[#9ca3af]' : 'text-[#737373]'"
                     >
-                      {{ pick('Runs across these dates. Each pass shows today’s date and the queue resets every day.', 'Berjalan sepanjang periode ini. Tiket otomatis pakai tanggal hari itu dan antrean reset tiap hari.') }}
+                      {{ pick('Passes show today’s date and the queue resets daily.', 'Tiket memakai tanggal hari itu dan antrean reset tiap hari.') }}
                     </p>
                   </div>
 
@@ -242,7 +239,7 @@
                       class="text-[11px] leading-[15.5px] px-[2px]"
                       :class="isDark ? 'text-[#9ca3af]' : 'text-[#737373]'"
                     >
-                      {{ pick('Automatically shown on guest QR passes and PDF tickets—no need to ask guests for a date.', 'Otomatis tampil di tiket QR dan PDF tamu, jadi tamu nggak perlu pilih tanggal lagi.') }}
+                      {{ pick('Shown automatically on guest QR passes and PDF tickets.', 'Otomatis tampil di tiket QR dan PDF tamu.') }}
                     </p>
                   </div>
 
@@ -256,7 +253,7 @@
                       class="text-[11px] leading-[15.5px] px-[2px]"
                       :class="isDark ? 'text-[#9ca3af]' : 'text-[#737373]'"
                     >
-                      {{ pick('Guests choose their preferred date or session right inside your sign-up form.', 'Tamu bisa pilih sendiri tanggal atau sesi yang diinginkan langsung di form pendaftaran.') }}
+                      {{ pick('Guests pick their preferred date or session in the form.', 'Tamu memilih tanggal atau sesi sendiri di formulir.') }}
                     </p>
                   </div>
                 </Transition>
@@ -267,10 +264,13 @@
             <div class="flex flex-col gap-[6px] w-full">
               <label
                 for="setup-project-slug"
-                class="text-[12px] font-medium leading-[16px]"
+                class="text-[12px] font-medium leading-[16px] inline-flex items-center gap-1.5"
                 :class="isDark ? 'text-[#d4d4d8]' : 'text-[#404040]'"
               >
-                {{ pick('Campaign link', 'Link campaign') }}
+                <span>{{ pick('Campaign link', 'Link kampanye') }}</span>
+                <InfoHint
+                  :text="pick('The web address you share with guests. Auto-filled from the campaign name.', 'Alamat link yang kamu bagikan ke tamu. Terisi otomatis dari nama kampanye.')"
+                />
               </label>
               <div
                 class="setup-input-wrap h-[44px] rounded-[12px] flex items-center overflow-hidden transition-all w-full"
@@ -333,6 +333,7 @@ import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { X, Calendar, CalendarRange, Repeat, ChevronDown } from 'lucide-vue-next';
 import AppleGlassDatePicker from '../common/AppleGlassDatePicker.vue';
+import InfoHint from '../common/InfoHint.vue';
 import CampaignGoalFlowStage from './CampaignGoalFlowStage.vue';
 import { useEditorStore } from '../../stores/editorStore.ts';
 import { useAuthStore } from '../../stores/authStore.ts';
@@ -362,7 +363,7 @@ const { pick } = useI18n();
 
 const isDark = computed(() => {
   if (typeof props.dark === 'boolean') return props.dark;
-  return themeStore.isDark || route.path.startsWith('/dev') || route.path.startsWith('/settings');
+  return themeStore.isDark;
 });
 
 function formatReadableDate(offsetDays = 0): string {

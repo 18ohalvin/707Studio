@@ -58,7 +58,13 @@
           }"
           :title="`${pin.thread.authorName}: ${pin.thread.body}`"
         >
-          <span>{{ pin.thread.authorInitials || '7' }}</span>
+          <img
+            v-if="authorAvatar(pin.thread.authorId, pin.thread.authorEmail)"
+            :src="authorAvatar(pin.thread.authorId, pin.thread.authorEmail)"
+            :alt="pin.thread.authorName"
+            class="w-full h-full object-cover rounded-full"
+          />
+          <span v-else>{{ pin.thread.authorInitials || '7' }}</span>
           <span
             v-if="pin.thread.replies.length > 0"
             class="absolute -top-1.5 -right-1.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#111111] text-white border-[1.5px] border-white text-[9px] font-medium flex items-center justify-center leading-none"
@@ -96,10 +102,16 @@
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
             <span
-              class="size-[22px] rounded-full flex items-center justify-center text-[9.5px] font-semibold text-white shrink-0"
+              class="size-[22px] rounded-full overflow-hidden flex items-center justify-center text-[9.5px] font-semibold text-white shrink-0"
               :style="{ backgroundColor: hoveredPinThread.authorColor || '#0D72CB' }"
             >
-              {{ hoveredPinThread.authorInitials }}
+              <img
+                v-if="authorAvatar(hoveredPinThread.authorId, hoveredPinThread.authorEmail)"
+                :src="authorAvatar(hoveredPinThread.authorId, hoveredPinThread.authorEmail)"
+                :alt="hoveredPinThread.authorName"
+                class="w-full h-full object-cover"
+              />
+              <template v-else>{{ hoveredPinThread.authorInitials }}</template>
             </span>
             <span class="text-[12.5px] font-medium truncate">{{ hoveredPinThread.authorName }}</span>
           </div>
@@ -468,6 +480,22 @@ const authStore = useAuthStore();
 const themeStore = useThemeStore();
 const { pick, isId } = useI18n();
 const isDark = computed(() => themeStore.isDark);
+
+function authorAvatar(authorId?: string, authorEmail?: string): string {
+  const email = (authorEmail || '').toLowerCase();
+  if (authStore.currentUser) {
+    if (
+      (authorId && authStore.currentUser.id === authorId) ||
+      (email && authStore.currentUser.email?.toLowerCase() === email)
+    ) {
+      if (authStore.currentUser.avatarUrl) return authStore.currentUser.avatarUrl;
+    }
+  }
+  const matched = authStore.users.find(
+    u => (authorId && u.id === authorId) || (email && u.email?.toLowerCase() === email)
+  );
+  return matched?.avatarUrl || '';
+}
 
 const layerRef = ref<HTMLElement | null>(null);
 const draftPinEl = ref<HTMLElement | null>(null);

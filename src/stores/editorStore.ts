@@ -9,6 +9,7 @@ import { defaultTicketWidgets } from '../components/editor/ticket/ticketFields.t
 import { DEFAULT_TICKET_DESIGN, resolveTicketDesignConfig } from '../components/editor/ticket/ticketDesign.ts';
 import { stripTextAnswers } from '../components/editor/guestAnswers.ts';
 import { useBrandStore } from './brandStore.ts';
+import { useLocaleStore } from './localeStore.ts';
 import { auditCampaign, type AuditIssue, type CampaignAuditReport } from '../utils/campaignAudit.ts';
 import { buildGoalStarterPages } from '../utils/campaignGoals.ts';
 import { buildPageFlowLayout } from '../utils/pageFlowGraph.ts';
@@ -412,15 +413,17 @@ export const useEditorStore = defineStore('editor', () => {
     () => pages.value[0]?.page_settings?.ignoredAuditIssueIds || []
   );
 
-  const campaignAuditReport = computed<CampaignAuditReport>(() =>
-    auditCampaign(pages.value, currentProjectComments.value, {
+  const campaignAuditReport = computed<CampaignAuditReport>(() => {
+    const localeStore = useLocaleStore();
+    return auditCampaign(pages.value, currentProjectComments.value, {
       goal: campaignGoal.value,
       projectTitle: currentProjectId.value ? projectTitle.value : undefined,
       publicSlug: currentProjectId.value ? currentProject.value?.slug : undefined,
       eventConfig: currentProjectId.value ? pages.value[0]?.page_settings?.eventConfig : undefined,
-      ignoredIssueIds: ignoredAuditIssueIds.value
-    })
-  );
+      ignoredIssueIds: ignoredAuditIssueIds.value,
+      lang: localeStore.lang
+    });
+  });
 
   // Project Loading Curtain State (Figma Node 224:9099)
   const isProjectLoading = ref<boolean>(false);
@@ -2011,7 +2014,7 @@ export const useEditorStore = defineStore('editor', () => {
     broadcastProjectUpdate();
   }
 
-  type ProjectTransition = 'submit' | 'publish' | 'decline' | 'discard';
+  type ProjectTransition = 'submit' | 'publish' | 'decline' | 'discard' | 'unpublish';
 
   /**
    * Moves a project through review: submit (owner), publish / decline
@@ -4121,6 +4124,8 @@ export const useEditorStore = defineStore('editor', () => {
       updated_at: now,
       // Owned by the server; carried along so the header keeps its state between saves.
       live_version: existingProj?.live_version,
+      draft_version: existingProj?.draft_version,
+      build_version: existingProj?.build_version,
       published_at: existingProj?.published_at,
       published_by: existingProj?.published_by,
       pending_update_at: existingProj?.pending_update_at,
@@ -4161,6 +4166,8 @@ export const useEditorStore = defineStore('editor', () => {
           if (target) {
             target.status = saved.data.status;
             target.live_version = saved.data.live_version;
+            target.draft_version = saved.data.draft_version;
+            target.build_version = saved.data.build_version;
             target.published_at = saved.data.published_at;
             target.pending_update_at = saved.data.pending_update_at;
             target.has_unpublished_changes = saved.data.has_unpublished_changes;

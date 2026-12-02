@@ -84,6 +84,7 @@ export interface CampaignAuditContext {
   publicSlug?: string;
   eventConfig?: EventConfig;
   ignoredIssueIds?: ReadonlyArray<string>;
+  lang?: 'en' | 'id';
 }
 
 export interface CampaignAuditReport {
@@ -179,7 +180,7 @@ function checkModalLinks(
       widgetId: widget.id,
       widgetType: widget.type,
       title: 'Pop-up link is empty',
-      detail: `“${modalProps.buttonText || labelContext}” inside the pop-up is set to External URL, but no link is entered.`,
+      detail: `“${modalProps.buttonText || labelContext}” inside the pop-up is set to External link, but no web link is entered.`,
       fixLabel: 'Edit button'
     });
   }
@@ -200,7 +201,7 @@ function checkModalLinks(
       widgetId: widget.id,
       widgetType: widget.type,
       title: 'Pop-up second link is empty',
-      detail: `“${modalProps.secondaryButtonText || 'Button 2'}” inside the pop-up has no URL entered.`,
+      detail: `“${modalProps.secondaryButtonText || 'Button 2'}” inside the pop-up has no web link entered.`,
       fixLabel: 'Edit button'
     });
   }
@@ -1312,8 +1313,8 @@ export function auditCampaign(
         pageId: rootPage.id,
         pageIndex: 0,
         pageLabel: 'Launch Settings',
-        title: 'Public link slug needs cleanup',
-        detail: 'Set a clean URL slug (e.g. air-max-day-2026) for your live events.707.co.id link.',
+        title: 'Public web link needs cleanup',
+        detail: 'Set a clean link ending (e.g. air-max-day-2026) for your live events.707.co.id link.',
         fixLabel: 'Edit launch settings'
       });
     }
@@ -1342,9 +1343,12 @@ export function auditCampaign(
     }
   }
 
+  // Localize all user-facing audit strings cleanly to Indonesian when requested
+  const localizedIssues = context.lang === 'id' ? rawIssues.map(localizeAuditIssueToId) : rawIssues;
+
   // Separate Blockers (strictly required) vs Active Warnings vs Ignored Warnings
-  const blockers = rawIssues.filter(i => i.severity === 'blocker');
-  const allWarnings = rawIssues.filter(i => i.severity === 'warning');
+  const blockers = localizedIssues.filter(i => i.severity === 'blocker');
+  const allWarnings = localizedIssues.filter(i => i.severity === 'warning');
   const warnings = allWarnings.filter(i => !ignoredSet.has(i.id));
   const ignoredWarnings = allWarnings.filter(i => ignoredSet.has(i.id));
   const issues = [...blockers, ...warnings];
@@ -1374,5 +1378,169 @@ export function auditCampaign(
     warningCount: warnings.length,
     ignoredCount: ignoredWarnings.length,
     totalCount: issues.length
+  };
+}
+
+function localizePageLabelId(label: string): string {
+  if (label === 'PDF Ticket') return 'Tiket PDF';
+  if (label === 'Guest Email') return 'Email Tamu';
+  if (label === 'Launch Settings') return 'Pengaturan Tayang';
+  return label.replace(/^Page (\d+)/, 'Halaman $1');
+}
+
+function localizeAuditIssueToId(issue: AuditIssue): AuditIssue {
+  const pageLabel = localizePageLabelId(issue.pageLabel);
+  const fixLabelMap: Record<string, string> = {
+    'Add content': 'Tambah isi',
+    'Add button': 'Tambah tombol',
+    'Edit button': 'Edit tombol',
+    'Edit form': 'Edit formulir',
+    'Edit choice': 'Edit pilihan',
+    'Edit image': 'Edit gambar',
+    'Edit text': 'Edit teks',
+    'View comments': 'Lihat komentar',
+    'Edit launch settings': 'Buka pengaturan',
+    'Fix page link': 'Perbaiki link halaman',
+    'Connect page': 'Hubungkan halaman',
+    'Add & set up form': 'Tambah & atur formulir',
+    'Add & setup form': 'Tambah & atur formulir',
+    'Add registration form': 'Tambah formulir daftar',
+    'Add E-Pass page': 'Tambah halaman tiket QR',
+    'Add Queue Pass': 'Tambah nomor antrean',
+    'Add Thank You page': 'Tambah halaman terima kasih',
+    'Add PDF Ticket': 'Tambah Tiket PDF',
+    'Add Email or WhatsApp': 'Tambah Email / WhatsApp',
+    'Restore Registration Step': 'Pulihkan Langkah Formulir',
+    'Fix Step Order': 'Perbaiki Urutan Halaman',
+    'Clean Pass Button': 'Rapikan Tombol Tiket',
+    'Convert to Entry Confirmed': 'Ubah ke Konfirmasi Masuk',
+    'Switch to E-Pass': 'Ubah ke Tiket QR',
+    'Switch to Queue Pass': 'Ubah ke Nomor Antrean',
+    'Adapt campaign flow': 'Sesuaikan alur kampanye',
+    'Complete flow': 'Lengkapi alur'
+  };
+  const fixLabel = fixLabelMap[issue.fixLabel] || issue.fixLabel;
+
+  const byCode: Partial<Record<AuditCheckCode, { title: string; detail: string }>> = {
+    empty_page: {
+      title: 'Halaman masih kosong',
+      detail: 'Tambahkan gambar, teks, formulir, atau tombol agar halaman tidak kosong saat dibuka tamu.'
+    },
+    no_guest_action: {
+      title: 'Belum ada tombol atau aksi untuk tamu',
+      detail: 'Tambahkan tombol, formulir, atau hitung mundur supaya tamu tahu langkah selanjutnya.'
+    },
+    missing_cta: {
+      title: 'Belum ada tombol untuk lanjut',
+      detail: 'Tambahkan tombol di halaman ini supaya tamu bisa melanjutkan ke halaman berikutnya.'
+    },
+    dead_end_button: {
+      title: 'Tombol belum diarahkan ke mana pun',
+      detail: 'Pilih tujuan tombol (pindah halaman, buka link, atau tampilkan pop-up).'
+    },
+    missing_confirmation_ending: {
+      title: 'Belum ada halaman penutup setelah formulir',
+      detail: 'Tambahkan halaman Terima Kasih atau Tiket QR agar tamu tahu pendaftaran berhasil.'
+    },
+    goal_missing_form: {
+      title: 'Formulir pendaftaran belum ada',
+      detail: 'Jenis kampanye ini membutuhkan halaman formulir agar tamu bisa mengisi data.'
+    },
+    goal_missing_epass: {
+      title: 'Halaman Tiket QR belum ada',
+      detail: 'Tambahkan blok Tiket QR di halaman akhir agar tamu menerima pass setelah mendaftar.'
+    },
+    goal_missing_queue_pass: {
+      title: 'Halaman Nomor Antrean belum ada',
+      detail: 'Tambahkan blok Nomor Antrean agar tamu mendapatkan nomor antrean langsung.'
+    },
+    goal_pass_mismatch: {
+      title: 'Jenis halaman akhir belum sesuai tujuan',
+      detail: 'Sesuaikan halaman akhir dengan jenis kampanye yang dipilih.'
+    },
+    goal_step_order: {
+      title: 'Urutan halaman belum tepat',
+      detail: 'Halaman tiket atau penutup sebaiknya muncul setelah tamu mengisi formulir.'
+    },
+    goal_missing_contact: {
+      title: 'Formulir butuh kolom Email atau WhatsApp',
+      detail: 'Tambahkan kolom Email atau nomor WhatsApp agar tiket dan notifikasi bisa dikirim ke tamu.'
+    },
+    goal_missing_ticket_pdf: {
+      title: 'Halaman Tiket PDF belum ditambahkan',
+      detail: 'Tambahkan halaman Tiket PDF agar tamu bisa mengunduh tiket resminya.'
+    },
+    unreachable_page: {
+      title: 'Halaman belum terhubung dari mana pun',
+      detail: 'Belum ada tombol atau pilihan yang mengarah ke halaman ini, sehingga tamu tidak bisa membukanya.'
+    },
+    empty_url: {
+      title: 'Link tujuan masih kosong',
+      detail: 'Tombol diatur untuk membuka link luar, tetapi alamat link-nya belum diisi.'
+    },
+    broken_target: {
+      title: 'Tujuan tombol tidak ditemukan',
+      detail: 'Tombol mengarah ke halaman yang sudah dihapus atau tidak tersedia. Pilih ulang halaman tujuan.'
+    },
+    self_loop: {
+      title: 'Tombol kembali ke halaman yang sama',
+      detail: 'Arahkan tombol ke halaman berikutnya agar tamu tidak terjebak di halaman ini.'
+    },
+    empty_form: {
+      title: 'Formulir belum punya kolom isian',
+      detail: 'Tambahkan minimal satu pertanyaan (misalnya Nama, Email, atau WhatsApp).'
+    },
+    form_all_optional: {
+      title: 'Semua kolom formulir bersifat opsional',
+      detail: 'Tandai minimal satu kolom sebagai wajib diisi agar tamu tidak mengirim formulir kosong.'
+    },
+    empty_choice: {
+      title: 'Blok pilihan belum memiliki opsi',
+      detail: 'Tambahkan minimal satu pilihan agar tamu bisa memilih.'
+    },
+    duplicate_dual_route: {
+      title: 'Kedua tombol mengarah ke halaman yang sama',
+      detail: 'Arahkan tombol kedua ke halaman berbeda jika ingin membuat dua jalur.'
+    },
+    epass_missing_guest_info: {
+      title: 'Tiket QR belum punya formulir sebelumnya',
+      detail: 'Tambahkan formulir pendaftaran sebelum halaman Tiket QR supaya nama dan kontak tamu tercatat.'
+    },
+    empty_media: {
+      title: 'Gambar belum diunggah',
+      detail: 'Unggah gambar atau pilih warna latar agar tampilannya tidak kosong.'
+    },
+    default_placeholder_text: {
+      title: 'Masih ada teks contoh bawaan',
+      detail: 'Ganti teks bawaan seperti “WRITE YOUR TEXT HERE” dengan teks acaramu.'
+    },
+    open_comments: {
+      title: issue.title.replace(/(\d+) unresolved comments?/, '$1 komentar belum selesai'),
+      detail: 'Periksa dan selesaikan catatan dari tim atau Admin sebelum tayang.'
+    },
+    draft_project_title: {
+      title: 'Nama kampanye masih bawaan',
+      detail: 'Beri nama kampanye yang jelas sebelum dibagikan atau diajukan untuk review.'
+    },
+    missing_public_slug: {
+      title: 'Link publik perlu dirapikan',
+      detail: 'Atur akhiran link yang rapi (mis. air-max-day-2026) untuk link events.707.co.id.'
+    },
+    missing_event_date: {
+      title: 'Tanggal acara belum diatur',
+      detail: 'Atur jadwal acara agar tiket tamu dan jadwal check-in menampilkan tanggal yang tepat.'
+    }
+  };
+
+  const translated = byCode[issue.code];
+  if (!translated) {
+    return { ...issue, pageLabel, fixLabel };
+  }
+  return {
+    ...issue,
+    pageLabel,
+    title: translated.title,
+    detail: translated.detail,
+    fixLabel
   };
 }

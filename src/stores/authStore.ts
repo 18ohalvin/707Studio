@@ -278,16 +278,97 @@ export const useAuthStore = defineStore('auth', () => {
     if (idx !== -1) {
       users.value[idx] = { ...users.value[idx], ...updates };
     }
+    const isSelf =
+      currentUser.value &&
+      (currentUser.value.id === id ||
+        (currentUser.value.email && currentUser.value.email.toLowerCase() === id.toLowerCase()));
+    if (isSelf && currentUser.value) {
+      const { password: _omitPass, ...safeUpdates } = updates;
+      currentUser.value = { ...currentUser.value, ...safeUpdates };
+      try {
+        localStorage.setItem(CURRENT_USER_STORAGE_KEY, JSON.stringify(currentUser.value));
+      } catch {}
+    }
     try {
-      await apiJson(`/api/users/${id}`, {
+      const res = await apiJson<{ success?: boolean; data?: UserAccount }>(`/api/users/${encodeURIComponent(id)}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(updates)
       });
+      if (isSelf && res?.data && currentUser.value) {
+        currentUser.value = { ...currentUser.value, ...res.data };
+        try {
+          localStorage.setItem(CURRENT_USER_STORAGE_KEY, JSON.stringify(currentUser.value));
+        } catch {}
+      }
       return true;
     } catch (e) {
       console.error('[AuthStore] Failed to update user on cloud server:', e);
       return false;
+    }
+  }
+
+  async function updateMyProfile(updates: {
+    name?: string;
+    phone?: string;
+    avatarUrl?: string;
+    password?: string;
+  }): Promise<{ ok: boolean; error?: string }> {
+    const me = currentUser.value;
+    if (!me) {
+      return { ok: false, error: 'Not signed in.' };
+    }
+    const payload: Partial<UserAccount> = {};
+    if (updates.name !== undefined) payload.name = updates.name.trim();
+    if (updates.phone !== undefined) payload.phone = updates.phone.trim();
+    if (updates.avatarUrl !== undefined) payload.avatarUrl = updates.avatarUrl;
+    if (updates.password !== undefined && updates.password.trim()) {
+      payload.password = updates.password.trim();
+    }
+
+    const { password: _omitPass, ...safeUpdates } = payload;
+    currentUser.value = { ...me, ...safeUpdates };
+    const idx = users.value.findIndex(u => u.id === me.id);
+    if (idx !== -1) {
+      users.value[idx] = { ...users.value[idx], ...safeUpdates };
+    }
+    try {
+      localStorage.setItem(CURRENT_USER_STORAGE_KEY, JSON.stringify(currentUser.value));
+    } catch {}
+
+    // Master env-password superadmin session has no row in users table; persist locally for name/avatar
+    if (me.id === 'superadmin_master') {
+      if (payload.password) {
+        return { ok: false, error: 'Master admin password is set in server environment settings.' };
+      }
+      return { ok: true };
+    }
+
+    try {
+      const res = await apiJson<{ success?: boolean; data?: UserAccount; error?: string }>(
+        `/api/users/${encodeURIComponent(me.id)}`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        }
+      );
+      if (res?.success === false) {
+        return { ok: false, error: res.error || 'Could not save profile.' };
+      }
+      if (res?.data && currentUser.value) {
+        currentUser.value = { ...currentUser.value, ...res.data };
+        const syncedIdx = users.value.findIndex(u => u.id === me.id);
+        if (syncedIdx !== -1) {
+          users.value[syncedIdx] = { ...users.value[syncedIdx], ...res.data };
+        }
+        try {
+          localStorage.setItem(CURRENT_USER_STORAGE_KEY, JSON.stringify(currentUser.value));
+        } catch {}
+      }
+      return { ok: true };
+    } catch (err: any) {
+      return { ok: false, error: err?.message || 'Could not save profile.' };
     }
   }
 
@@ -362,6 +443,7 @@ export const useAuthStore = defineStore('auth', () => {
     exitSuperAdmin,
     addUser,
     updateUser,
+    updateMyProfile,
     removeUser,
     updateUserPassword,
     assignBrandPic,

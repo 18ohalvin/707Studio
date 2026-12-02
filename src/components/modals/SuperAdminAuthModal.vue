@@ -38,7 +38,7 @@
         </div>
 
         <p class="text-[12.5px] font-normal leading-relaxed" :class="isDark ? 'text-white/65' : 'text-black/62'">
-          {{ pick('Settings access is limited to ', 'Halaman pengaturan hanya bisa diakses oleh akun ') }}<strong class="font-medium" :class="isDark ? 'text-white' : 'text-black'">Superadmin</strong>{{ pick(' accounts. Enter your passkey to manage team access, approvals, and brands.', '. Masukkan passkey kamu untuk kelola akses tim, persetujuan, dan brand.') }}
+          {{ pick('Enter the Superadmin password to manage brands, approvals, and team access.', 'Masukkan kata sandi Superadmin untuk mengelola brand, persetujuan, dan akses tim.') }}
         </p>
 
         <form @submit.prevent="handleVerify" class="flex flex-col gap-3.5">
@@ -47,13 +47,13 @@
               class="text-[11px] font-medium tracking-[0.06em] uppercase"
               :class="isDark ? 'text-white/55' : 'text-black/55'"
             >
-              {{ pick('Admin Passkey', 'Passkey Admin') }}
+              {{ pick('Admin Password', 'Kata Sandi Admin') }}
             </label>
             <input 
               ref="passkeyInput"
               v-model="passkey"
               type="password"
-              :placeholder="pick('Enter admin passkey', 'Masukkan passkey admin')"
+              :placeholder="pick('Enter admin password', 'Masukkan kata sandi admin')"
               class="w-full h-[40px] px-3.5 rounded-[12px] border-[0.5px] text-[13px] font-sans outline-none transition-all"
               :class="isDark
                 ? 'bg-white/[0.07] border-white/14 focus:border-white/35 text-white placeholder:text-white/35'
