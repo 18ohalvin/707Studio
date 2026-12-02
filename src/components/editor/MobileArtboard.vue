@@ -1470,6 +1470,7 @@
 
               <AccessVerificationWidget
                 :ref="(el) => setAccessVerificationRef(widget.id, el)"
+                :widget-id="widget.id"
                 :title="widget.props.title"
                 :subtitle="widget.props.subtitle"
                 :title-typography-style="widget.props.titleTypographyStyle || widget.props.typographyStyle || 'heading-3'"
@@ -1482,8 +1483,17 @@
                 :show-why-we-need-this="widget.props.showWhyWeNeedThis !== false"
                 :why-we-need-this-label="widget.props.whyWeNeedThisLabel"
                 :why-we-need-this-body="widget.props.whyWeNeedThisBody"
+                :verify-field="widget.props.verifyField || 'phone'"
+                :verify-custom-column="widget.props.verifyCustomColumn || ''"
+                :confirmation-enabled="widget.props.confirmationEnabled === true"
+                :confirmation-title="widget.props.confirmationTitle || ''"
+                :confirmation-subtitle="widget.props.confirmationSubtitle || ''"
+                :confirmation-primary-label="widget.props.confirmationPrimaryLabel || ''"
+                :confirmation-secondary-label="widget.props.confirmationSecondaryLabel || ''"
+                :confirmation-fields="widget.props.confirmationFields || []"
                 @verified="(payload) => emit('access-verified', payload)"
                 @preview-verified="(payload) => goToNextPage(undefined, payload.targetPageId)"
+                @request-confirm="handleVerificationConfirmRequest"
                 @open-country-code="openCountryCodeSheet(widget)"
                 @open-modal="(payload) => { activeTriggeredModal = payload; }"
                 @state-change="(nextState) => { verificationUiState = nextState; }"
@@ -2543,13 +2553,30 @@ more</span>
                     </span>
                   </div>
 
-                  <!-- Email -->
-                  <div class="flex flex-col gap-[3px] col-span-2 min-w-0">
+                  <!-- Email (or WhatsApp when verified database has WhatsApp instead of Email) -->
+                  <div v-if="getPassContactField(widget)" class="flex flex-col gap-[3px] col-span-2 min-w-0">
                     <span class="text-[9.5px] font-normal text-black/45 uppercase">
-                      EMAIL
+                      {{ getPassContactField(widget)!.label }}
                     </span>
-                    <span class="text-[12.5px] font-medium leading-[1.3] text-black lowercase break-words">
-                      {{ getEmail(widget) }}
+                    <span
+                      class="text-[12.5px] font-medium leading-[1.3] text-black break-words"
+                      :class="getPassContactField(widget)!.lowercase ? 'lowercase' : 'tabular-nums'"
+                    >
+                      {{ getPassContactField(widget)!.value }}
+                    </span>
+                  </div>
+
+                  <!-- Dynamic Verified Database Details (e.g. ID, Job Position, Organization, Branch) -->
+                  <div
+                    v-for="detail in getPassVerifiedDetails(widget)"
+                    :key="detail.label"
+                    class="flex flex-col gap-[3px] min-w-0"
+                  >
+                    <span class="text-[9.5px] font-normal text-black/45 uppercase truncate">
+                      {{ detail.label }}
+                    </span>
+                    <span class="text-[12.5px] font-medium leading-[1.3] text-black uppercase break-words">
+                      {{ detail.value }}
                     </span>
                   </div>
                 </div>
@@ -3127,6 +3154,95 @@ more</span>
         </div>
       </Transition>
 
+      <!-- Sticky Bottom Modal Pop-Up (Exact same Apple Frost Bottom Sheet token as "Why we need this") -->
+      <Transition name="apple-bottom-sheet">
+        <div
+          v-if="displayedVerificationConfirm"
+          class="absolute inset-0 z-50 flex flex-col justify-end overflow-hidden"
+          @click.stop="handleVerificationConfirmNo"
+          data-name="Guest Verification Confirmation Modal"
+        >
+          <!-- Frosted Dark Backdrop -->
+          <div class="absolute inset-0 bg-black/40 backdrop-blur-md transition-opacity" />
+
+          <!-- Sticky Bottom Sheet Card (Matches "Why we need this" Bottom Modal Popup 1:1) -->
+          <div
+            @click.stop
+            class="apple-bottom-sheet-card relative z-10 w-full apple-frost-strong border-t border-white/60 text-black rounded-t-[20px] shadow-[0px_-10px_40px_rgba(0,0,0,0.16),0_-1px_3px_rgba(0,0,0,0.05)] max-h-[85%] flex flex-col overflow-hidden font-707"
+            role="dialog"
+            aria-modal="true"
+            :aria-label="displayedVerificationConfirm.title"
+          >
+            <!-- Sheet Top Fixed Header (Title + Subtitle) -->
+            <div class="px-[24px] pt-[24px] pb-[12px] shrink-0 flex flex-col items-start w-full">
+              <div class="flex items-start justify-between gap-2 w-full">
+                <div class="flex flex-col gap-[6px] items-start min-w-0 flex-1">
+                  <span
+                    v-if="displayedVerificationConfirm.isStudioSample"
+                    class="inline-flex items-center px-2 py-0.5 rounded-[4px] bg-black/5 text-[9.5px] font-mono uppercase tracking-wider text-neutral-600"
+                  >
+                    Preview
+                  </span>
+                  <h3 class="font-707 font-medium text-heading-h3 text-black uppercase tracking-tight whitespace-pre-line">
+                    {{ displayedVerificationConfirm.title }}
+                  </h3>
+                  <p
+                    v-if="displayedVerificationConfirm.subtitle"
+                    class="font-707 font-normal text-bodytext text-neutral-700 whitespace-pre-line"
+                  >
+                    {{ displayedVerificationConfirm.subtitle }}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  @click.stop="handleVerificationConfirmNo"
+                  class="size-[26px] rounded-full flex items-center justify-center text-neutral-500 hover:text-black hover:bg-black/5 transition-colors cursor-pointer bg-transparent border-0 p-0 shrink-0"
+                  aria-label="Close"
+                >
+                  <X class="size-[15px]" />
+                </button>
+              </div>
+            </div>
+
+            <!-- Scrollable Middle Database Details Area -->
+            <div class="flex-1 overflow-y-auto no-scrollbar px-[24px] py-[4px] w-full overscroll-contain">
+              <div class="w-full divide-y-[0.5px] divide-black/10 border-t-[0.5px] border-b-[0.5px] border-black/10">
+                <div
+                  v-for="field in displayedVerificationConfirm.fields"
+                  :key="field.key"
+                  class="py-[11px] flex flex-col gap-[2px]"
+                >
+                  <span class="text-[10px] font-normal uppercase tracking-[0.06em] text-black/45">
+                    {{ field.label }}
+                  </span>
+                  <span class="text-[14px] font-medium leading-[19px] text-black break-words">
+                    {{ field.value }}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Sticky Bottom Action CTA Buttons (Matches Modal Dual Buttons Token) -->
+            <div class="px-[24px] pt-[14px] pb-[36px] shrink-0 w-full bg-transparent z-20 flex flex-col gap-[8px]">
+              <button
+                type="button"
+                @click.stop="handleVerificationConfirmYes"
+                class="apple-cta-btn apple-cta-btn-dark bg-black text-white hover:bg-neutral-900 active:bg-neutral-800 w-full h-[48px] px-[16px] py-[12px] rounded-none flex items-center justify-center font-707 font-medium text-[13.5px] leading-[18px] tracking-normal uppercase cursor-pointer border-0 outline-none shadow-none transition-all"
+              >
+                <span class="truncate">{{ displayedVerificationConfirm.primaryLabel }}</span>
+              </button>
+              <button
+                type="button"
+                @click.stop="handleVerificationConfirmNo"
+                class="w-full h-[44px] px-[16px] py-[10px] rounded-none bg-transparent hover:bg-black/[0.04] active:bg-black/[0.08] text-black border border-black/20 flex items-center justify-center font-707 font-medium text-[12.5px] leading-[18px] tracking-normal uppercase cursor-pointer outline-none shadow-none transition-all"
+              >
+                <span class="truncate">{{ displayedVerificationConfirm.secondaryLabel }}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+
       <!-- Live Queue Tracking Notice Bottom Sheet (Figma Node 276:4722 Token Harmonization) -->
       <Transition name="apple-bottom-sheet">
         <div 
@@ -3541,7 +3657,7 @@ import { useThemeStore } from '../../stores/themeStore.ts';
 import { useI18n } from '../../i18n/index.ts';
 import FocusBlueSheenBorder from '../common/FocusBlueSheenBorder.vue';
 import CanvasCommentLayer from './CanvasCommentLayer.vue';
-import AccessVerificationWidget from './widgets/AccessVerificationWidget.vue';
+import AccessVerificationWidget, { type VerificationConfirmRequestPayload } from './widgets/AccessVerificationWidget.vue';
 import VerificationOrbOverlay from './widgets/VerificationOrbOverlay.vue';
 import { FIGMA_ASSETS } from '../../constants/figmaAssets.ts';
 import { COUNTRY_CODES, type CountryCodeItem } from '../../constants/countryCodes.ts';
@@ -3608,7 +3724,7 @@ const emit = defineEmits<{
   (e: 'prev-page'): void;
   (e: 'access-verified', payload: {
     verificationToken: string;
-    matched?: { fullName: string; email: string; phone: string; note: string };
+    matched?: { fullName: string; email: string; phone: string; note: string; extraFields?: Record<string, string> };
     targetPageId?: string;
     rawValue: string;
   }): void;
@@ -4895,6 +5011,56 @@ function setAccessVerificationRef(widgetId: string, el: any) {
 }
 
 const verificationUiState = ref<'idle' | 'checking' | 'verified' | 'exiting' | 'error'>('idle');
+const activeVerificationConfirm = ref<VerificationConfirmRequestPayload | null>(null);
+
+const displayedVerificationConfirm = computed(() => {
+  if (activeVerificationConfirm.value) {
+    return { ...activeVerificationConfirm.value, isStudioSample: false };
+  }
+  if (!props.isLivePage && !props.isMiniPreview && props.isSelected && editorStore.verificationConfirmPreview) {
+    return { ...editorStore.verificationConfirmPreview, isStudioSample: true };
+  }
+  return null;
+});
+
+function handleVerificationConfirmRequest(payload: VerificationConfirmRequestPayload) {
+  activeVerificationConfirm.value = payload;
+}
+
+function handleVerificationConfirmYes() {
+  if (editorStore.verificationConfirmPreview && !activeVerificationConfirm.value) {
+    editorStore.verificationConfirmPreview = null;
+    return;
+  }
+  const req = activeVerificationConfirm.value;
+  if (!req) return;
+  activeVerificationConfirm.value = null;
+  const widgetInstance = req.widgetId
+    ? accessVerificationRefs.get(req.widgetId)
+    : Array.from(accessVerificationRefs.values())[0];
+  if (widgetInstance?.confirmVerified) {
+    widgetInstance.confirmVerified(req.pendingPayload);
+  } else if (req.pendingPayload.isPreview) {
+    goToNextPage(undefined, req.pendingPayload.targetPageId);
+  } else {
+    emit('access-verified', req.pendingPayload);
+  }
+}
+
+function handleVerificationConfirmNo() {
+  if (editorStore.verificationConfirmPreview && !activeVerificationConfirm.value) {
+    editorStore.verificationConfirmPreview = null;
+    return;
+  }
+  const req = activeVerificationConfirm.value;
+  activeVerificationConfirm.value = null;
+  const widgetInstance = req?.widgetId
+    ? accessVerificationRefs.get(req.widgetId)
+    : Array.from(accessVerificationRefs.values())[0];
+  if (widgetInstance?.resetAfterDecline) {
+    widgetInstance.resetAfterDecline();
+  }
+}
 
 const isVerificationFocusedPage = computed(() =>
   !isTicketPage.value && (activePage.value?.widget_tree || []).some(w => w.type === 'AccessVerification' && !w.isHidden)
@@ -4925,6 +5091,7 @@ function isWidgetCopyFocused(widget: any): boolean {
 
 watch(() => activePage.value?.id, () => {
   verificationUiState.value = 'idle';
+  activeVerificationConfirm.value = null;
 });
 
 function handleButtonClick(widget: any, target: 'primary' | 'secondary' = 'primary') {
@@ -7929,6 +8096,11 @@ function getQueueStatus(widget: any) {
 
 function getGuestName(widget: any) {
   if (isLivePass.value) return (livePass!.guestName || 'GUEST').toUpperCase();
+  // In Studio preview, if the campaign uses Invite Check and we synced a sample guest from the imported database, reflect it live
+  const hasInviteCheck = editorStore.pages.some(p => (p.widget_tree || []).some(w => w.type === 'AccessVerification' && !w.isHidden));
+  if (hasInviteCheck && editorStore.verificationDatabaseSample?.full_name) {
+    return editorStore.verificationDatabaseSample.full_name.trim().toUpperCase();
+  }
   // 1. Check if any RegistrationForm / RaffleForm has a filled name field
   const regWidgets = editorStore.pages.flatMap(p => p.widget_tree).filter(w => w.type === 'RegistrationForm' || w.type === 'RaffleForm');
   for (const rw of regWidgets) {
@@ -8182,7 +8354,14 @@ function getBrandLogoAlign(widget: any) {
 }
 
 function getEmail(widget: any) {
-  if (isLivePass.value) return livePass!.email.toLowerCase();
+  if (isLivePass.value) return (livePass!.email || '').toLowerCase();
+  const hasInviteCheck = editorStore.pages.some(p => (p.widget_tree || []).some(w => w.type === 'AccessVerification' && !w.isHidden));
+  if (hasInviteCheck && Object.keys(editorStore.verificationDatabaseSample || {}).length > 0) {
+    if (editorStore.verificationDatabaseSample.email) {
+      return editorStore.verificationDatabaseSample.email.trim().toLowerCase();
+    }
+    return '';
+  }
   const regWidgets = editorStore.pages.flatMap(p => p.widget_tree).filter(w => w.type === 'RegistrationForm' || w.type === 'RaffleForm');
   for (const rw of regWidgets) {
     const fields = (rw.props?.fields || []) as any[];
@@ -8213,6 +8392,48 @@ function getEmail(widget: any) {
   }
 
   return 'sarah.jenkins@icloud.com';
+}
+
+function getPassContactField(widget: any): { label: string; value: string; lowercase?: boolean } | null {
+  const emailVal = getEmail(widget);
+  if (emailVal && emailVal !== 'guest@activation.internal') {
+    return { label: 'EMAIL', value: emailVal, lowercase: true };
+  }
+  if (isLivePass.value && livePass?.phone) {
+    return { label: 'WHATSAPP', value: livePass.phone, lowercase: false };
+  }
+  if (!isLivePass.value && editorStore.verificationDatabaseSample?.phone) {
+    return { label: 'WHATSAPP', value: editorStore.verificationDatabaseSample.phone, lowercase: false };
+  }
+  return null;
+}
+
+function getPassVerifiedDetails(_widget: any): Array<{ label: string; value: string }> {
+  if (isLivePass.value) {
+    return Array.isArray(livePass?.extraDetails) ? livePass!.extraDetails : [];
+  }
+  // Studio live preview: mirror the enabled Confirmation Modal database columns right on Page 3's Pass Summary
+  const verifyWidget = editorStore.pages
+    .flatMap(p => p.widget_tree || [])
+    .find(w => w.type === 'AccessVerification' && !w.isHidden);
+  if (!verifyWidget?.props?.confirmationEnabled) return [];
+  const configured = Array.isArray(verifyWidget.props.confirmationFields)
+    ? verifyWidget.props.confirmationFields.filter((f: any) => f && f.key && f.enabled !== false)
+    : [];
+  const sample = editorStore.verificationDatabaseSample || {};
+  const details: Array<{ label: string; value: string }> = [];
+  const contactShownAsPhone = !sample.email && Boolean(sample.phone);
+  for (const f of configured) {
+    const k = String(f.key);
+    const lower = k.toLowerCase();
+    if (lower === 'full_name' || lower === 'email') continue;
+    if (lower === 'phone' && contactShownAsPhone) continue;
+    const val = sample[k];
+    if (val) {
+      details.push({ label: String(f.label || k).toUpperCase(), value: val });
+    }
+  }
+  return details;
 }
 
 function getAccessId(widget: any) {

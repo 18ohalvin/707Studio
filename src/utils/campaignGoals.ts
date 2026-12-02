@@ -295,12 +295,11 @@ export function buildGoalStarterPages(
     const p1Id = `page_${baseTs}_1`;
     const p2Id = `page_${baseTs}_2`;
     const p3Id = `page_${baseTs}_3`;
-    const p4Id = `page_${baseTs}_4`;
-    const ticketId = `page_ticket_${baseTs}_5`;
+    const ticketId = `page_ticket_${baseTs}_4`;
 
     return [
       makeStarterPage(p1Id, 'VIP Cover', slug, brandSlug, title, [
-        heroCover('1', 'Exclusive invitation-only experience. Verify your details to unlock registration.'),
+        heroCover('1', 'Exclusive invitation-only experience. Verify your details to claim your pass.'),
         stickyCta('1', 'VERIFY INVITATION', p2Id)
       ], { eventConfig, campaignGoal: 'invite_only', isRoot: true }),
       makeStarterPage(p2Id, 'Guest Verification', 'verify', brandSlug, title, [
@@ -309,12 +308,17 @@ export function buildGoalStarterPages(
           type: 'AccessVerification',
           props: {
             title: 'VIP ACCESS VERIFICATION',
-            subtitle: 'Enter your registered WhatsApp number to verify your invitation and continue.',
+            subtitle: 'Enter your registered WhatsApp number to verify your invitation and claim your pass.',
             titleTypographyStyle: 'heading-3',
             typographyStyle: 'heading-3',
             verifyField: 'phone',
             countryCode: '+62',
             placeholder: '812 1234 5678',
+            confirmationEnabled: true,
+            confirmationTitle: 'CONFIRM YOUR DETAILS',
+            confirmationSubtitle: 'Please confirm that the details below belong to you.',
+            confirmationPrimaryLabel: "YES, THAT'S ME",
+            confirmationSecondaryLabel: 'NOT ME, TRY AGAIN',
             showWhyWeNeedThis: true,
             whyWeNeedThisLabel: '',
             whyWeNeedThisBody: '',
@@ -326,27 +330,9 @@ export function buildGoalStarterPages(
           }
         }
       ]),
-      makeStarterPage(p3Id, 'Confirm RSVP', 'register', brandSlug, title, [
+      makeStarterPage(p3Id, 'Your VIP Pass', 'pass', brandSlug, title, [
         {
-          id: `registrationform_${baseTs}_3`,
-          type: 'RegistrationForm',
-          props: {
-            title: 'CONFIRM YOUR DETAILS',
-            subtitle: 'Review your information below to receive your official QR E-Pass.',
-            titleTypographyStyle: 'heading-3',
-            typographyStyle: 'heading-3',
-            fields: [
-              { id: `fld_name_${baseTs}`, name: 'Full Name', placeholder: 'Full Name*', type: 'text', required: true, value: '' },
-              { id: `fld_email_${baseTs}`, name: 'Email Address', placeholder: 'Email Address*', type: 'email', required: true, value: '' },
-              { id: `fld_wa_${baseTs}`, name: 'WhatsApp Number', placeholder: 'WhatsApp Number*', type: 'tel', countryCode: '+62', required: true, value: '' }
-            ]
-          }
-        },
-        stickyCta('3', 'CLAIM VIP PASS', p4Id)
-      ]),
-      makeStarterPage(p4Id, 'Your VIP Pass', 'pass', brandSlug, title, [
-        {
-          id: `guestepass_${baseTs}_4`,
+          id: `guestepass_${baseTs}_3`,
           type: 'GuestEPass',
           props: {
             passMode: 'ticket',

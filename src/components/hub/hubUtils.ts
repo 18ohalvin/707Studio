@@ -869,6 +869,7 @@ export interface AllowlistEntry {
   email_key: string;
   name_key: string;
   note?: string;
+  extra_fields?: Record<string, string>;
   claimed_at?: string | null;
   submission_id?: string | null;
   created_at: string;
@@ -879,26 +880,34 @@ export interface AllowlistStats {
   claimed: number;
 }
 
-export async function fetchAllowlistApi(pageId: string): Promise<{ entries: AllowlistEntry[]; stats: AllowlistStats }> {
-  const json = await apiJson<{ success: boolean; data: AllowlistEntry[]; stats: AllowlistStats }>(
+export interface VerificationConfirmationField {
+  key: string;
+  label: string;
+  value: string;
+}
+
+export async function fetchAllowlistApi(pageId: string): Promise<{ entries: AllowlistEntry[]; columns: string[]; stats: AllowlistStats }> {
+  const json = await apiJson<{ success: boolean; data: AllowlistEntry[]; columns?: string[]; stats: AllowlistStats }>(
     `/api/submissions/allowlist?page_id=${encodeURIComponent(pageId)}`
   );
   return {
     entries: Array.isArray(json?.data) ? json.data : [],
+    columns: Array.isArray(json?.columns) ? json.columns : [],
     stats: json?.stats || { total: 0, claimed: 0 }
   };
 }
 
 export async function importAllowlistApi(
   pageId: string,
-  entries: Array<{ full_name?: string; email?: string; phone?: string; note?: string }>,
+  entries: Array<{ full_name?: string; email?: string; phone?: string; note?: string; extra_fields?: Record<string, string> }>,
   mode: 'append' | 'replace' = 'append'
-): Promise<{ imported: number; skipped: number; entries: AllowlistEntry[]; stats: AllowlistStats }> {
+): Promise<{ imported: number; skipped: number; entries: AllowlistEntry[]; columns: string[]; stats: AllowlistStats }> {
   const json = await apiJson<{
     success: boolean;
     imported: number;
     skipped: number;
     data: AllowlistEntry[];
+    columns?: string[];
     stats: AllowlistStats;
   }>('/api/submissions/allowlist/import', {
     method: 'POST',
@@ -909,15 +918,16 @@ export async function importAllowlistApi(
     imported: json?.imported || 0,
     skipped: json?.skipped || 0,
     entries: Array.isArray(json?.data) ? json.data : [],
+    columns: Array.isArray(json?.columns) ? json.columns : [],
     stats: json?.stats || { total: 0, claimed: 0 }
   };
 }
 
 export async function addAllowlistEntryApi(
   pageId: string,
-  entry: { full_name?: string; email?: string; phone?: string; note?: string }
-): Promise<{ imported: number; entries: AllowlistEntry[]; stats: AllowlistStats }> {
-  const json = await apiJson<{ success: boolean; imported: number; data: AllowlistEntry[]; stats: AllowlistStats }>(
+  entry: { full_name?: string; email?: string; phone?: string; note?: string; extra_fields?: Record<string, string> }
+): Promise<{ imported: number; entries: AllowlistEntry[]; columns: string[]; stats: AllowlistStats }> {
+  const json = await apiJson<{ success: boolean; imported: number; data: AllowlistEntry[]; columns?: string[]; stats: AllowlistStats }>(
     '/api/submissions/allowlist',
     {
       method: 'POST',
@@ -928,6 +938,7 @@ export async function addAllowlistEntryApi(
   return {
     imported: json?.imported || 0,
     entries: Array.isArray(json?.data) ? json.data : [],
+    columns: Array.isArray(json?.columns) ? json.columns : [],
     stats: json?.stats || { total: 0, claimed: 0 }
   };
 }
@@ -935,8 +946,8 @@ export async function addAllowlistEntryApi(
 export async function deleteAllowlistEntriesApi(
   pageId: string,
   ids: string[]
-): Promise<{ deleted: number; entries: AllowlistEntry[]; stats: AllowlistStats }> {
-  const json = await apiJson<{ success: boolean; deleted: number; data: AllowlistEntry[]; stats: AllowlistStats }>(
+): Promise<{ deleted: number; entries: AllowlistEntry[]; columns: string[]; stats: AllowlistStats }> {
+  const json = await apiJson<{ success: boolean; deleted: number; data: AllowlistEntry[]; columns?: string[]; stats: AllowlistStats }>(
     '/api/submissions/allowlist/delete',
     {
       method: 'POST',
@@ -947,6 +958,7 @@ export async function deleteAllowlistEntriesApi(
   return {
     deleted: json?.deleted || 0,
     entries: Array.isArray(json?.data) ? json.data : [],
+    columns: Array.isArray(json?.columns) ? json.columns : [],
     stats: json?.stats || { total: 0, claimed: 0 }
   };
 }
@@ -954,19 +966,26 @@ export async function deleteAllowlistEntriesApi(
 export async function verifyPublicAccessApi(
   pageId: string,
   value: string,
-  field?: 'phone' | 'email' | 'name' | 'any'
+  field?: 'phone' | 'email' | 'name' | 'any' | 'custom',
+  customColumn?: string
 ): Promise<{
   ok: boolean;
   verification_token?: string;
   already_claimed?: boolean;
-  matched?: { fullName: string; email: string; phone: string; note: string };
+  confirmation_fields?: VerificationConfirmationField[];
+  matched?: { fullName: string; email: string; phone: string; note: string; extraFields?: Record<string, string> };
   title?: string;
   error?: string;
 }> {
   const res = await fetch('/api/submissions/verify-access', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ page_id: pageId, value, field })
+    body: JSON.stringify({
+      page_id: pageId,
+      value,
+      field,
+      ...(customColumn ? { custom_column: customColumn } : {})
+    })
   });
   const json = await res.json().catch(() => ({}));
   if (!res.ok || !json?.verified) {
@@ -980,6 +999,7 @@ export async function verifyPublicAccessApi(
     ok: true,
     verification_token: json.verification_token,
     already_claimed: Boolean(json.already_claimed),
+    confirmation_fields: Array.isArray(json.confirmation_fields) ? json.confirmation_fields : [],
     matched: json.matched
   };
 }

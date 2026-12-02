@@ -519,10 +519,13 @@ export interface AllowlistEntry {
   email_key: string;
   name_key: string;
   note?: string;
+  extra_fields?: Record<string, string>;
   claimed_at?: string | null;
   submission_id?: string | null;
   created_at: string;
 }
+
+export type AllowlistMatchMode = 'phone' | 'email' | 'name' | 'any' | 'custom';
 
 export function normalizeInviteName(raw: string): string {
   return String(raw || '').trim().replace(/\s+/g, ' ').toLowerCase();
@@ -532,20 +535,68 @@ export function normalizeInviteEmail(raw: string): string {
   return String(raw || '').trim().toLowerCase();
 }
 
+export function normalizeExtraFieldValue(raw: string): string {
+  return String(raw || '').trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+/**
+ * Resolves either a built-in allowlist column (full_name, phone, email, note)
+ * or any dynamic column inside entry.extra_fields (case-insensitive fallback).
+ */
+export function resolveAllowlistFieldValue(entry: AllowlistEntry, key: string): string {
+  const k = String(key || '').trim();
+  if (!k) return '';
+  const lower = k.toLowerCase();
+  if (lower === 'full_name' || lower === 'fullname') return String(entry.full_name || '').trim();
+  if (lower === 'phone' || lower === 'whatsapp') return String(entry.phone || '').trim();
+  if (lower === 'email') return String(entry.email || '').trim();
+  if (lower === 'note') return String(entry.note || '').trim();
+
+  const extras = entry.extra_fields;
+  if (extras && typeof extras === 'object') {
+    if (k in extras && extras[k]) return String(extras[k]).trim();
+    const matchedKey = Object.keys(extras).find(ek => ek.trim().toLowerCase() === lower);
+    if (matchedKey && extras[matchedKey]) return String(extras[matchedKey]).trim();
+  }
+  return '';
+}
+
+/** Collects all unique dynamic column names across a campaign's allowlist, preserving first-seen order. */
+export function collectAllowlistColumns(entries: AllowlistEntry[]): string[] {
+  const seen = new Set<string>();
+  const ordered: string[] = [];
+  for (const entry of entries) {
+    const extras = entry.extra_fields;
+    if (!extras || typeof extras !== 'object') continue;
+    for (const key of Object.keys(extras)) {
+      const clean = String(key || '').trim();
+      if (!clean) continue;
+      const lower = clean.toLowerCase();
+      if (!seen.has(lower)) {
+        seen.add(lower);
+        ordered.push(clean);
+      }
+    }
+  }
+  return ordered;
+}
+
 /**
  * Matches a visitor's verification input (single string or multi-field object) against
- * a campaign's seeded Allowlist entries using the configured matchBy rule.
+ * a campaign's seeded Allowlist entries using the configured matchBy rule (including custom columns like Employee ID).
  */
 export function matchAllowlistEntry(
   entries: AllowlistEntry[],
   query: { value?: string; phone?: string; email?: string; fullName?: string },
-  matchBy: 'phone' | 'email' | 'name' | 'any' = 'phone'
+  matchBy: AllowlistMatchMode = 'phone',
+  customColumn?: string
 ): AllowlistEntry | null {
   if (!entries.length) return null;
   const rawVal = String(query.value || '').trim();
   const phoneCandidate = normalizeWhatsAppNumber(String(query.phone || rawVal));
   const emailCandidate = normalizeInviteEmail(String(query.email || rawVal));
   const nameCandidate = normalizeInviteName(String(query.fullName || rawVal));
+  const customCandidate = normalizeExtraFieldValue(rawVal);
 
   const tryPhone = () => {
     if (!phoneCandidate || phoneCandidate.length < 7) return null;
@@ -559,12 +610,30 @@ export function matchAllowlistEntry(
     if (!nameCandidate || nameCandidate.length < 2) return null;
     return entries.find(e => e.name_key && e.name_key === nameCandidate) || null;
   };
+  const tryCustomColumn = (colName: string) => {
+    if (!customCandidate || !colName.trim()) return null;
+    return entries.find(e => {
+      const val = normalizeExtraFieldValue(resolveAllowlistFieldValue(e, colName));
+      return Boolean(val) && val === customCandidate;
+    }) || null;
+  };
+  const tryAnyCustom = () => {
+    if (!customCandidate || customCandidate.length < 2) return null;
+    return entries.find(e => {
+      const extras = e.extra_fields;
+      if (!extras || typeof extras !== 'object') return false;
+      return Object.values(extras).some(v => normalizeExtraFieldValue(v) === customCandidate);
+    }) || null;
+  };
 
+  if (matchBy === 'custom' && customColumn?.trim()) {
+    return tryCustomColumn(customColumn.trim());
+  }
   if (matchBy === 'phone') return tryPhone();
   if (matchBy === 'email') return tryEmail();
   if (matchBy === 'name') return tryName();
-  // 'any' tries phone, then email, then exact normalized name
-  return tryPhone() || tryEmail() || tryName();
+  // 'any' tries phone, then email, then custom column (if specified), then exact normalized name, then any extra column
+  return tryPhone() || tryEmail() || (customColumn ? tryCustomColumn(customColumn) : null) || tryName() || tryAnyCustom();
 }
 
 /** Normalizes any international or Indonesian phone format to strict E.164 digits without leading zeros */

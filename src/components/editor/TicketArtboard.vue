@@ -417,8 +417,16 @@ const logoInlineStyle = computed(() => {
   return style;
 });
 
+const verificationWidget = computed(() =>
+  allWidgets.value.find(w => w.type === 'AccessVerification' && !w.isHidden) || null
+);
+
+const studioSample = computed(() =>
+  verificationWidget.value ? (editorStore.verificationDatabaseSample || {}) : {}
+);
+
 const displayGuestName = computed(() =>
-  livePass?.guestName || 'Sarah Jenkins'
+  livePass?.guestName || studioSample.value.full_name || 'Sarah Jenkins'
 );
 
 const displayGuestType = computed(() =>
@@ -433,9 +441,40 @@ const displayVenue = computed(() =>
   passWidget.value?.props?.venue || '707 Event Space'
 );
 
-const displayEmail = computed(() =>
-  livePass?.email || 'sarah.jenkins@icloud.com'
+const displayEmail = computed(() => {
+  if (livePass) return livePass.email || '';
+  if (verificationWidget.value && Object.keys(studioSample.value).length > 0) {
+    return studioSample.value.email || '';
+  }
+  return 'sarah.jenkins@icloud.com';
+});
+
+const displayPhone = computed(() =>
+  livePass?.phone || studioSample.value.phone || ''
 );
+
+const displayVerifiedDetails = computed<Array<{ label: string; value: string }>>(() => {
+  if (livePass) {
+    return Array.isArray(livePass.extraDetails) ? livePass.extraDetails : [];
+  }
+  if (!verificationWidget.value?.props?.confirmationEnabled) return [];
+  const configured = Array.isArray(verificationWidget.value.props.confirmationFields)
+    ? verificationWidget.value.props.confirmationFields.filter((f: any) => f && f.key && f.enabled !== false)
+    : [];
+  const sample = studioSample.value;
+  const contactShownAsPhone = !displayEmail.value && Boolean(displayPhone.value);
+  const items: Array<{ label: string; value: string }> = [];
+  for (const f of configured) {
+    const k = String(f.key);
+    const lower = k.toLowerCase();
+    if (lower === 'full_name' || lower === 'email') continue;
+    if (lower === 'phone' && contactShownAsPhone) continue;
+    if (sample[k]) {
+      items.push({ label: String(f.label || k), value: sample[k] });
+    }
+  }
+  return items;
+});
 
 const displayQueueNumber = computed(() => {
   const raw = livePass?.queueNumber;
@@ -483,7 +522,19 @@ const metadataItems = computed(() => {
     items.push({ key: 'accessId', label: 'Access ID', value: displayAccessId.value, uppercase: true });
   }
   if (design.value.showEmail) {
-    items.push({ key: 'email', label: 'Email', value: displayEmail.value, fullWidth: items.length % 2 === 0 });
+    if (displayEmail.value) {
+      items.push({ key: 'email', label: 'Email', value: displayEmail.value, fullWidth: items.length % 2 === 0 });
+    } else if (displayPhone.value) {
+      items.push({ key: 'phone', label: 'WhatsApp', value: displayPhone.value, fullWidth: items.length % 2 === 0 });
+    }
+  }
+  for (const extra of displayVerifiedDetails.value) {
+    items.push({
+      key: `extra:${extra.label}`,
+      label: extra.label,
+      value: extra.value,
+      uppercase: true
+    });
   }
   return items;
 });

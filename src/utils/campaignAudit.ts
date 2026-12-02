@@ -522,6 +522,12 @@ export function auditCampaign(
         }
       }
 
+      if (w.type === 'AccessVerification' && isReachable) {
+        // Verified guests pull their name, contact, and database columns directly from the Invited List
+        collectsGuestIdentity = true;
+        collectsDirectContact = true;
+      }
+
       if (w.type === 'FieldInput' && isReachable) {
         collectsGuestIdentity = true;
         const t = String(w.props?.type || '').toLowerCase();

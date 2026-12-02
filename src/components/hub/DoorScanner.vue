@@ -539,6 +539,10 @@
               <dt class="text-[10.5px] uppercase tracking-normal" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Valid for', 'Berlaku untuk') }}</dt>
               <dd class="text-[15px]" :class="isDark ? 'text-neutral-200' : 'text-black'">{{ pendingSessions }}</dd>
             </div>
+            <div v-for="extra in pendingExtraDetails" :key="extra.label">
+              <dt class="text-[10.5px] uppercase tracking-normal" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ extra.label }}</dt>
+              <dd class="text-[15px] truncate" :class="isDark ? 'text-neutral-200' : 'text-black'">{{ extra.value }}</dd>
+            </div>
           </dl>
 
           <!-- Party Size Stepper (Entrance Gate only) -->
@@ -1057,6 +1061,31 @@ const pendingSessions = computed(() => {
   if (!g) return '';
   const d = extractSubmissionDate(g);
   return d || formatValue(g.form_data?.['Access Valid For'] || '');
+});
+
+const SCANNER_SYSTEM_KEYS = new Set([
+  'fullname', 'name', 'email', 'whatsapp', 'phone', 'mobile', 'hp',
+  'access valid for', 'selected_sessions', 'sessions', 'book your spot',
+  'spot / session', 'event_date', 'eventdate', 'event_iso_date',
+  'guest type', 'queue_number', 'party_size', 'verification_token',
+  'passcode', 'access_passcode'
+]);
+
+/** Extra database/profile fields attached from Invited List (e.g. ID, Job Position, Organization, Branch). */
+const pendingExtraDetails = computed<Array<{ label: string; value: string }>>(() => {
+  const fd = pending.value?.form_data;
+  if (!fd || typeof fd !== 'object') return [];
+  const items: Array<{ label: string; value: string }> = [];
+  for (const [k, raw] of Object.entries(fd)) {
+    if (items.length >= 6) break;
+    const cleanKey = String(k || '').trim();
+    if (!cleanKey || cleanKey.startsWith('_') || SCANNER_SYSTEM_KEYS.has(cleanKey.toLowerCase())) continue;
+    if (raw === null || raw === undefined || typeof raw === 'object') continue;
+    const val = String(raw).trim();
+    if (!val || val.length > 140) continue;
+    items.push({ label: cleanKey, value: val });
+  }
+  return items;
 });
 
 /** The door confirmed it is the right person: only now is the full Access ID sent. */

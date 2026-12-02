@@ -746,9 +746,75 @@ async function submitPasscodeUnlock() {
   }
 }
 
+const PASS_SYSTEM_KEYS = new Set([
+  'fullname', 'name', 'email', 'whatsapp', 'phone', 'mobile', 'hp',
+  'access valid for', 'selected_sessions', 'sessions', 'book your spot',
+  'spot / session', 'event_date', 'eventdate', 'event_iso_date',
+  'guest type', 'queue_number', 'party_size', 'verification_token',
+  'passcode', 'access_passcode', 'submittedat'
+]);
+
+function extractVerifiedPassPhone(recorded: Record<string, any>): string {
+  return String(recorded.whatsapp || recorded.phone || recorded.Telp || recorded.telp || '').trim();
+}
+
+function extractVerifiedPassDetails(recorded: Record<string, any>): Array<{ label: string; value: string }> {
+  if (!recorded || typeof recorded !== 'object') return [];
+  const hasRealEmail = Boolean(recorded.email && recorded.email !== 'guest@activation.internal');
+  const phoneVal = extractVerifiedPassPhone(recorded);
+  const contactShownAsPhone = !hasRealEmail && Boolean(phoneVal);
+
+  const verifyWidget = projectPages.value
+    .flatMap(p => p.widget_tree || [])
+    .find(w => w.type === 'AccessVerification' && !w.isHidden);
+
+  const configured = Array.isArray(verifyWidget?.props?.confirmationFields)
+    ? verifyWidget!.props.confirmationFields.filter((f: any) => f && f.key && f.enabled !== false)
+    : [];
+
+  const details: Array<{ label: string; value: string }> = [];
+  if (configured.length > 0) {
+    for (const f of configured) {
+      const key = String(f.key).trim();
+      const lower = key.toLowerCase();
+      if (lower === 'full_name' || lower === 'email') continue;
+      if (lower === 'phone' && contactShownAsPhone) continue;
+      let val = '';
+      if (lower === 'phone') val = phoneVal;
+      else if (lower === 'note') val = String(recorded['Guest Tier'] || recorded.note || '').trim();
+      else {
+        const direct = recorded[key];
+        if (direct !== undefined && direct !== null && typeof direct !== 'object') {
+          val = String(direct).trim();
+        } else {
+          const hit = Object.keys(recorded).find(k => k.toLowerCase() === lower);
+          if (hit && recorded[hit] !== undefined && typeof recorded[hit] !== 'object') {
+            val = String(recorded[hit]).trim();
+          }
+        }
+      }
+      if (val) {
+        details.push({ label: String(f.label || key).trim(), value: val });
+      }
+    }
+    return details;
+  }
+
+  for (const [k, raw] of Object.entries(recorded)) {
+    if (details.length >= 6) break;
+    const cleanKey = String(k || '').trim();
+    if (!cleanKey || cleanKey.startsWith('_') || PASS_SYSTEM_KEYS.has(cleanKey.toLowerCase())) continue;
+    if (raw === null || raw === undefined || typeof raw === 'object') continue;
+    const val = String(raw).trim();
+    if (!val || val.length > 140) continue;
+    details.push({ label: cleanKey, value: val });
+  }
+  return details;
+}
+
 function handleAccessVerified(payload: {
   verificationToken: string;
-  matched?: { fullName: string; email: string; phone: string; note: string };
+  matched?: { fullName: string; email: string; phone: string; note: string; extraFields?: Record<string, string> };
   targetPageId?: string;
   rawValue: string;
 }) {
@@ -759,6 +825,17 @@ function handleAccessVerified(payload: {
     if (matched.email) collectedFormData.value.email = matched.email;
     if (matched.phone) collectedFormData.value.whatsapp = matched.phone;
     if (matched.note) collectedFormData.value['Guest Tier'] = matched.note;
+    if (matched.extraFields && typeof matched.extraFields === 'object') {
+      for (const [k, v] of Object.entries(matched.extraFields)) {
+        if (k && v) collectedFormData.value[k] = v;
+      }
+    }
+
+    // Immediately hydrate livePass preview details so Ticket Summary reflects verified data right away
+    if (matched.fullName) livePass.guestName = matched.fullName;
+    if (matched.email) livePass.email = matched.email;
+    if (matched.phone) livePass.phone = matched.phone;
+    livePass.extraDetails = extractVerifiedPassDetails(collectedFormData.value);
 
     // Pre-fill matching RegistrationForm fields on upcoming funnel pages
     for (const page of projectPages.value) {
@@ -773,6 +850,11 @@ function handleAccessVerified(payload: {
             f.value = matched.email;
           } else if (!f.value && matched.phone && (f.type === 'tel' || label.includes('whatsapp') || label.includes('phone') || label.includes('hp'))) {
             f.value = matched.phone;
+          } else if (!f.value && matched.extraFields) {
+            const extraMatch = Object.entries(matched.extraFields).find(
+              ([ek]) => ek.toLowerCase() === label || label.includes(ek.toLowerCase())
+            );
+            if (extraMatch?.[1]) f.value = extraMatch[1];
           }
         }
       }
@@ -814,7 +896,9 @@ async function restorePassFromQuery() {
         livePass.code = item.ticket_code || code;
         livePass.guestName = recorded.fullName === 'Guest Participant' ? '' : String(recorded.fullName || recorded.name || '');
         livePass.email = recorded.email === 'guest@activation.internal' ? '' : String(recorded.email || '');
+        livePass.phone = extractVerifiedPassPhone(recorded);
         livePass.guestType = String(recorded['Guest Type'] || campaignGuestType() || '');
+        livePass.extraDetails = extractVerifiedPassDetails(recorded);
         const sessions = recorded[SESSIONS_ANSWER_KEY];
         livePass.sessions = Array.isArray(sessions) ? sessions.filter((x: any) => x && typeof x === 'object' && x.label) : [];
         livePass.waitlisted = item.status === 'waitlisted';
@@ -951,7 +1035,9 @@ async function sendSubmission(): Promise<boolean> {
     livePass.code = outcome.entry.ticket_code;
     livePass.guestName = recorded.fullName === 'Guest Participant' ? '' : String(recorded.fullName || '');
     livePass.email = recorded.email === 'guest@activation.internal' ? '' : String(recorded.email || '');
+    livePass.phone = extractVerifiedPassPhone(recorded);
     livePass.guestType = String(recorded['Guest Type'] || campaignGuestType() || '');
+    livePass.extraDetails = extractVerifiedPassDetails(recorded);
     const sessions = recorded[SESSIONS_ANSWER_KEY] || answers[SESSIONS_ANSWER_KEY];
     livePass.sessions = Array.isArray(sessions) ? sessions.filter((x: any) => x && typeof x === 'object' && x.label) : [];
     livePass.waitlisted = outcome.entry.status === 'waitlisted';

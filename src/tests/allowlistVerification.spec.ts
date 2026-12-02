@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { setActivePinia, createPinia } from 'pinia';
 import {
   matchAllowlistEntry,
+  collectAllowlistColumns,
+  resolveAllowlistFieldValue,
   normalizeInviteEmail,
   normalizeInviteName,
   normalizeWhatsAppNumber,
@@ -14,7 +16,9 @@ import {
 import {
   parseDelimitedText,
   buildSheetFromGrid,
-  applyColumnMapping
+  applyColumnMapping,
+  detectHeaderRowIndex,
+  pickBestSheetIndex
 } from '../utils/allowlistParser.ts';
 import {
   buildGoalStarterPages,
@@ -50,8 +54,58 @@ describe('Invited Guest Allowlist Verification Engine', () => {
         full_name: 'Alvin Pratama',
         phone: '0812-3456-7890',
         email: 'alvin@707.co.id',
-        note: 'Friends & Family'
+        note: 'Friends & Family',
+        extra_fields: {}
       });
+    });
+
+    it('preserves dynamic spreadsheet columns (ID, Job Position, Organization, Job Level, Branch) inside extra_fields', () => {
+      const csv = [
+        'ID,Nama,Job Position,Organization,Job Level,Branch',
+        '707-011-0124,Andika Fadhillah Hidayat,Store Manager,Fred Perry PIM,Staff,Fred Perry PIM',
+        '707-011-0187,Irfan Hakim,Sales Assistant,Fred Perry PIM,Staff,Fred Perry PIM'
+      ].join('\n');
+
+      const grid = parseDelimitedText(csv);
+      const sheet = buildSheetFromGrid(grid);
+      expect(sheet.mapping.full_name).toBe('Nama');
+      const mapped = applyColumnMapping(sheet.rawRows, sheet.mapping);
+      expect(mapped).toHaveLength(2);
+      expect(mapped[0].full_name).toBe('Andika Fadhillah Hidayat');
+      expect(mapped[0].extra_fields).toEqual({
+        ID: '707-011-0124',
+        'Job Position': 'Store Manager',
+        Organization: 'Fred Perry PIM',
+        'Job Level': 'Staff',
+        Branch: 'Fred Perry PIM'
+      });
+    });
+
+    it('auto-detects the real header row below title banners and picks the Participant sheet in multi-sheet workbooks', () => {
+      const sponsorGrid = [
+        ['YEAR END 2026 SPONSOR'],
+        ['', 'DATE', 'SPONSOR', 'AMOUNT'],
+        ['', '01 Dec', 'Brand A', '50000000']
+      ];
+      const participantGrid = [
+        ['YEAR END 2026 EMPLOYEE LIST'],
+        [''],
+        ['ID', 'Nama', 'Job Position', 'Organization', 'Job Level', 'Branch'],
+        ['707-011-0124', 'Andika Fadhillah Hidayat', 'Store Manager', 'Fred Perry PIM', 'Staff', 'Fred Perry PIM'],
+        ['707-011-0187', 'Irfan Hakim', 'Sales Assistant', 'Fred Perry PIM', 'Staff', 'Fred Perry PIM']
+      ];
+
+      expect(detectHeaderRowIndex(participantGrid)).toBe(2);
+      const parsed = buildSheetFromGrid(participantGrid, { sheetName: 'Participant' });
+      expect(parsed.headers).toEqual(['ID', 'Nama', 'Job Position', 'Organization', 'Job Level', 'Branch']);
+      expect(parsed.rawRows).toHaveLength(2);
+
+      const bestIdx = pickBestSheetIndex([
+        { name: 'SPONSOR', grid: sponsorGrid, rowCount: 1 },
+        { name: 'TOTAL BUDGET', grid: [['TOTAL', '100000']], rowCount: 1 },
+        { name: 'Participant', grid: participantGrid, rowCount: 2 }
+      ]);
+      expect(bestIdx).toBe(2);
     });
   });
 
@@ -67,6 +121,12 @@ describe('Invited Guest Allowlist Verification Engine', () => {
         email_key: normalizeInviteEmail('alvin@707.co.id'),
         name_key: normalizeInviteName('Alvin Pratama'),
         note: 'VIP',
+        extra_fields: {
+          ID: '707-011-0124',
+          'Job Position': 'Store Manager',
+          Organization: 'Fred Perry PIM',
+          Branch: 'Fred Perry PIM'
+        },
         created_at: new Date().toISOString()
       }
     ];
@@ -88,11 +148,21 @@ describe('Invited Guest Allowlist Verification Engine', () => {
       expect(matchAllowlistEntry(seeded, { value: 'Unknown Person' }, 'name')).toBeNull();
     });
 
-    it('supports "any" match across WhatsApp, email, or name', () => {
+    it('supports "any" match across WhatsApp, email, name, or custom extra columns', () => {
       expect(matchAllowlistEntry(seeded, { value: '6281234567890' }, 'any')?.id).toBe('inv-1');
       expect(matchAllowlistEntry(seeded, { value: 'alvin@707.co.id' }, 'any')?.id).toBe('inv-1');
       expect(matchAllowlistEntry(seeded, { value: 'Alvin Pratama' }, 'any')?.id).toBe('inv-1');
+      expect(matchAllowlistEntry(seeded, { value: '707-011-0124' }, 'any')?.id).toBe('inv-1');
       expect(matchAllowlistEntry(seeded, { value: 'Not Listed' }, 'any')).toBeNull();
+    });
+
+    it('matches by a specific custom spreadsheet column (e.g. Employee ID) and collects dynamic columns', () => {
+      expect(matchAllowlistEntry(seeded, { value: '707-011-0124' }, 'custom', 'ID')?.id).toBe('inv-1');
+      expect(matchAllowlistEntry(seeded, { value: '  707-011-0124 ' }, 'custom', 'id')?.id).toBe('inv-1');
+      expect(matchAllowlistEntry(seeded, { value: '707-999-9999' }, 'custom', 'ID')).toBeNull();
+      expect(collectAllowlistColumns(seeded)).toEqual(['ID', 'Job Position', 'Organization', 'Branch']);
+      expect(resolveAllowlistFieldValue(seeded[0], 'Job Position')).toBe('Store Manager');
+      expect(resolveAllowlistFieldValue(seeded[0], 'full_name')).toBe('Alvin Pratama');
     });
   });
 
@@ -109,19 +179,29 @@ describe('Invited Guest Allowlist Verification Engine', () => {
   });
 
   describe('VIP / Invite-Only campaign type & starter flow', () => {
-    it('builds a 4-step starter funnel with standalone AccessVerification (built-in sticky CTA) and infers invite_only goal', () => {
+    it('builds a direct 3-step starter funnel (Cover -> Invite Check with Confirmation -> VIP Pass) skipping the form step and infers invite_only goal', () => {
       const pages = buildGoalStarterPages('invite_only', {
         title: 'Friends & Family Drop',
         slug: 'fnf-drop',
         brandSlug: 'atmos',
         useRecommendedFlow: true
       });
+      const funnelPages = pages.filter(p => p.kind !== 'ticket' && p.kind !== 'email');
+      expect(funnelPages).toHaveLength(3);
       const verifyPage = pages.find(p => p.widget_tree.some(w => w.type === 'AccessVerification'));
+      const passPage = pages.find(p => p.widget_tree.some(w => w.type === 'GuestEPass'));
       expect(verifyPage).toBeTruthy();
+      expect(passPage).toBeTruthy();
       expect(verifyPage!.widget_tree).toHaveLength(1);
       expect(verifyPage!.widget_tree[0].props.positionMode).toBe('sticky-bottom');
       expect(verifyPage!.widget_tree[0].props.buttonLabel).toBe('VERIFY & CONTINUE');
+      expect(verifyPage!.widget_tree[0].props.confirmationEnabled).toBe(true);
+      expect(verifyPage!.widget_tree[0].props.targetPageId).toBe(passPage!.id);
       expect(inferCampaignGoal(pages)).toBe('invite_only');
+
+      // Direct Invite Check -> Pass flow (zero RegistrationForm) must pass Pre-Flight Audit with zero missing-form warnings
+      const directAudit = auditCampaign(pages, [], { goal: 'invite_only', projectTitle: 'Friends & Family Drop', publicSlug: 'fnf-drop' });
+      expect(directAudit.issues.some(i => i.code === 'epass_missing_guest_info' || i.code === 'goal_missing_form')).toBe(false);
     });
   });
 
@@ -167,6 +247,19 @@ describe('Invited Guest Allowlist Verification Engine', () => {
       store.moveWidgetToPage(textWidget.id, verifyPageIdx);
       expect(store.pages[verifyPageIdx].widget_tree.some(w => w.type === 'TextBanner')).toBe(false);
       expect(store.pages[0].widget_tree.some(w => w.id === textWidget.id)).toBe(true);
+    });
+
+    it('allows adding GuestEPass or LiveQueuePass directly after an AccessVerification page with zero form widgets', () => {
+      const store = useEditorStore();
+      store.pages[0].widget_tree = [];
+      store.activePageIndex = 0;
+      expect(store.addWidget('AccessVerification')).toBeTruthy();
+
+      // Add a blank Page 2 -> GuestEPass and LiveQueuePass must be allowed without requiring a RegistrationForm
+      store.addPage();
+      expect(store.canAddWidget('GuestEPass').allowed).toBe(true);
+      expect(store.canAddWidget('LiveQueuePass').allowed).toBe(true);
+      expect(store.addWidget('GuestEPass')).toBeTruthy();
     });
   });
 

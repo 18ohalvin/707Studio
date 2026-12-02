@@ -288,9 +288,16 @@
             <thead class="border-b-[0.5px]" :class="isDark ? 'bg-white/[0.02] border-white/[0.08]' : 'bg-[#F8F8FA] border-black/[0.07]'">
               <tr class="text-[10.5px] uppercase tracking-[0.05em] text-neutral-400 select-none">
                 <th class="px-4 py-2.5 font-medium">{{ pick('Invited Guest', 'Tamu Undangan') }}</th>
-                <th class="px-3.5 py-2.5 font-medium">WhatsApp</th>
-                <th class="px-3.5 py-2.5 font-medium">Email</th>
-                <th class="px-3.5 py-2.5 font-medium">{{ pick('Note / Tier', 'Catatan / Kategori') }}</th>
+                <th v-if="showAllowlistPhoneCol" class="px-3.5 py-2.5 font-medium">WhatsApp</th>
+                <th v-if="showAllowlistEmailCol" class="px-3.5 py-2.5 font-medium">Email</th>
+                <th
+                  v-for="col in allowlistExtraColumns"
+                  :key="col"
+                  class="px-3.5 py-2.5 font-medium whitespace-nowrap"
+                >
+                  {{ col }}
+                </th>
+                <th v-if="showAllowlistNoteCol" class="px-3.5 py-2.5 font-medium">{{ pick('Note / Tier', 'Catatan / Kategori') }}</th>
                 <th class="px-3.5 py-2.5 font-medium">Status</th>
                 <th v-if="!readOnly" class="px-4 py-2.5 font-medium text-right w-[64px]"></th>
               </tr>
@@ -302,14 +309,22 @@
                 class="transition-colors"
                 :class="isDark ? 'hover:bg-white/[0.03]' : 'hover:bg-black/[0.015]'"
               >
-                <td class="px-4 py-3 font-medium">{{ entry.full_name || '—' }}</td>
-                <td class="px-3.5 py-3 font-mono text-[12px] tabular-nums" :class="isDark ? 'text-white/75' : 'text-[#3a3a3c]'">
+                <td class="px-4 py-3 font-medium whitespace-nowrap">{{ entry.full_name || '—' }}</td>
+                <td v-if="showAllowlistPhoneCol" class="px-3.5 py-3 font-mono text-[12px] tabular-nums whitespace-nowrap" :class="isDark ? 'text-white/75' : 'text-[#3a3a3c]'">
                   {{ entry.phone || '—' }}
                 </td>
-                <td class="px-3.5 py-3" :class="isDark ? 'text-white/70' : 'text-[#525252]'">
+                <td v-if="showAllowlistEmailCol" class="px-3.5 py-3 whitespace-nowrap" :class="isDark ? 'text-white/70' : 'text-[#525252]'">
                   {{ entry.email || '—' }}
                 </td>
-                <td class="px-3.5 py-3" :class="isDark ? 'text-white/55' : 'text-[#6e6e73]'">
+                <td
+                  v-for="col in allowlistExtraColumns"
+                  :key="col"
+                  class="px-3.5 py-3 whitespace-nowrap"
+                  :class="isDark ? 'text-white/75' : 'text-[#3a3a3c]'"
+                >
+                  {{ entry.extra_fields?.[col] || '—' }}
+                </td>
+                <td v-if="showAllowlistNoteCol" class="px-3.5 py-3 whitespace-nowrap" :class="isDark ? 'text-white/55' : 'text-[#6e6e73]'">
                   {{ entry.note || '—' }}
                 </td>
                 <td class="px-3.5 py-3">
@@ -1505,6 +1520,35 @@ watch(() => props.pageId, () => {
   void loadAllowlist();
 }, { immediate: true });
 
+const allowlistExtraColumns = computed<string[]>(() => {
+  const seen = new Set<string>();
+  const cols: string[] = [];
+  for (const e of allowlistEntries.value) {
+    const extras = e.extra_fields;
+    if (!extras || typeof extras !== 'object') continue;
+    for (const k of Object.keys(extras)) {
+      const clean = String(k || '').trim();
+      if (!clean) continue;
+      const lower = clean.toLowerCase();
+      if (!seen.has(lower)) {
+        seen.add(lower);
+        cols.push(clean);
+      }
+    }
+  }
+  return cols;
+});
+
+const showAllowlistPhoneCol = computed(() =>
+  allowlistExtraColumns.value.length === 0 || allowlistEntries.value.some(e => Boolean(e.phone))
+);
+const showAllowlistEmailCol = computed(() =>
+  allowlistExtraColumns.value.length === 0 || allowlistEntries.value.some(e => Boolean(e.email))
+);
+const showAllowlistNoteCol = computed(() =>
+  allowlistExtraColumns.value.length === 0 || allowlistEntries.value.some(e => Boolean(e.note))
+);
+
 const filteredAllowlist = computed(() => {
   const q = search.value.trim().toLowerCase();
   if (!q) return allowlistEntries.value;
@@ -1513,7 +1557,8 @@ const filteredAllowlist = computed(() => {
     (e.phone || '').toLowerCase().includes(q) ||
     (e.phone_key || '').toLowerCase().includes(q) ||
     (e.email || '').toLowerCase().includes(q) ||
-    (e.note || '').toLowerCase().includes(q)
+    (e.note || '').toLowerCase().includes(q) ||
+    Object.values(e.extra_fields || {}).some(v => String(v || '').toLowerCase().includes(q))
   );
 });
 

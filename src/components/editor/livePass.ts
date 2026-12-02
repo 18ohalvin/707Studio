@@ -23,7 +23,10 @@ export interface LivePassState {
   /** The guest as recorded by the server — what the door staff will see too. */
   guestName: string;
   email: string;
+  phone?: string;
   guestType: string;
+  /** Verified database columns (e.g. ID, Job Position, Organization, Branch) printed on the Pass & PDF Ticket. */
+  extraDetails?: Array<{ label: string; value: string }>;
   /** Registered, but on the waitlist: no place yet, and the door will not admit the code. */
   waitlisted: boolean;
   /** Sessions the guest picked, as recorded — the pass and its PDF print exactly these. */

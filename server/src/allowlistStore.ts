@@ -5,9 +5,11 @@ import crypto from 'crypto';
 import { pool } from './db.js';
 import {
   type AllowlistEntry,
+  type AllowlistMatchMode,
   normalizeWhatsAppNumber,
   normalizeInviteEmail,
   normalizeInviteName,
+  normalizeExtraFieldValue,
   matchAllowlistEntry
 } from './queueHelpers.js';
 
@@ -57,10 +59,12 @@ export async function ensureAllowlistTable(): Promise<void> {
       email_key TEXT DEFAULT '',
       name_key TEXT DEFAULT '',
       note TEXT DEFAULT '',
+      extra_fields JSONB NOT NULL DEFAULT '{}'::jsonb,
       claimed_at TIMESTAMPTZ,
       submission_id TEXT,
       created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
     );
+    ALTER TABLE campaign_allowlist ADD COLUMN IF NOT EXISTS extra_fields JSONB NOT NULL DEFAULT '{}'::jsonb;
     CREATE INDEX IF NOT EXISTS idx_campaign_allowlist_page ON campaign_allowlist (page_id);
     CREATE INDEX IF NOT EXISTS idx_campaign_allowlist_phone ON campaign_allowlist (page_id, phone_key);
     CREATE INDEX IF NOT EXISTS idx_campaign_allowlist_email ON campaign_allowlist (page_id, email_key);
@@ -76,6 +80,23 @@ export interface AllowlistInputRow {
   phone?: string;
   whatsapp?: string;
   note?: string;
+  extra_fields?: Record<string, unknown>;
+}
+
+function sanitizeExtraFields(raw: unknown): Record<string, string> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const clean: Record<string, string> = {};
+  let count = 0;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (count >= 40) break;
+    const key = String(k || '').trim().slice(0, 80);
+    if (!key) continue;
+    const val = String(v ?? '').trim().slice(0, 300);
+    if (!val) continue;
+    clean[key] = val;
+    count++;
+  }
+  return clean;
 }
 
 function sanitizeInput(pageId: string, raw: AllowlistInputRow): AllowlistEntry | null {
@@ -83,13 +104,15 @@ function sanitizeInput(pageId: string, raw: AllowlistInputRow): AllowlistEntry |
   const email = String(raw.email ?? '').trim().slice(0, 254);
   const phone = String(raw.phone ?? raw.whatsapp ?? '').trim().slice(0, 60);
   const note = String(raw.note ?? '').trim().slice(0, 240);
+  const extraFields = sanitizeExtraFields(raw.extra_fields);
 
   const phoneKey = normalizeWhatsAppNumber(phone);
   const emailKey = normalizeInviteEmail(email);
   const nameKey = normalizeInviteName(fullName);
+  const hasExtra = Object.keys(extraFields).length > 0;
 
   // Skip completely empty rows
-  if (!phoneKey && !emailKey && !nameKey) return null;
+  if (!phoneKey && !emailKey && !nameKey && !hasExtra) return null;
 
   return {
     id: `inv-${Date.now()}-${crypto.randomBytes(5).toString('hex')}`,
@@ -101,6 +124,7 @@ function sanitizeInput(pageId: string, raw: AllowlistInputRow): AllowlistEntry |
     email_key: emailKey,
     name_key: nameKey,
     note,
+    extra_fields: extraFields,
     claimed_at: null,
     submission_id: null,
     created_at: new Date().toISOString()
@@ -110,7 +134,27 @@ function sanitizeInput(pageId: string, raw: AllowlistInputRow): AllowlistEntry |
 function dedupeKey(entry: AllowlistEntry): string {
   if (entry.phone_key) return `p:${entry.phone_key}`;
   if (entry.email_key) return `e:${entry.email_key}`;
-  return `n:${entry.name_key}`;
+  // Prefer an explicit ID-like custom column (e.g. Employee ID "707-011-0124") so two people with the same name don't collide
+  const extras = entry.extra_fields || {};
+  const idKey = Object.keys(extras).find(k => /^(id|employee[\s_-]*id|nip|nik|member[\s_-]*id|code)$/i.test(k.trim()));
+  if (idKey && extras[idKey]) return `x:${idKey.toLowerCase()}:${normalizeExtraFieldValue(extras[idKey])}`;
+  if (entry.name_key) return `n:${entry.name_key}`;
+  const firstExtra = Object.entries(extras)[0];
+  if (firstExtra) return `x:${firstExtra[0].toLowerCase()}:${normalizeExtraFieldValue(firstExtra[1])}`;
+  return `id:${entry.id}`;
+}
+
+function parseStoredExtraFields(raw: unknown): Record<string, string> {
+  if (!raw) return {};
+  if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw);
+      return sanitizeExtraFields(parsed);
+    } catch {
+      return {};
+    }
+  }
+  return sanitizeExtraFields(raw);
 }
 
 export async function listAllowlist(pageId: string, useDb: boolean): Promise<AllowlistEntry[]> {
@@ -130,6 +174,7 @@ export async function listAllowlist(pageId: string, useDb: boolean): Promise<All
       email_key: String(r.email_key || ''),
       name_key: String(r.name_key || ''),
       note: String(r.note || ''),
+      extra_fields: parseStoredExtraFields(r.extra_fields),
       claimed_at: r.claimed_at ? new Date(r.claimed_at).toISOString() : null,
       submission_id: r.submission_id ? String(r.submission_id) : null,
       created_at: r.created_at ? new Date(r.created_at).toISOString() : new Date().toISOString()
@@ -139,6 +184,7 @@ export async function listAllowlist(pageId: string, useDb: boolean): Promise<All
   refreshMem();
   return memAllowlist
     .filter(e => e.page_id === pageId)
+    .map(e => ({ ...e, extra_fields: parseStoredExtraFields(e.extra_fields) }))
     .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
 }
 
@@ -179,9 +225,21 @@ export async function importAllowlist(
       for (const e of toInsert) {
         await client.query(
           `INSERT INTO campaign_allowlist
-             (id, page_id, full_name, email, phone, phone_key, email_key, name_key, note, created_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-          [e.id, e.page_id, e.full_name, e.email, e.phone, e.phone_key, e.email_key, e.name_key, e.note || '', e.created_at]
+             (id, page_id, full_name, email, phone, phone_key, email_key, name_key, note, extra_fields, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11)`,
+          [
+            e.id,
+            e.page_id,
+            e.full_name,
+            e.email,
+            e.phone,
+            e.phone_key,
+            e.email_key,
+            e.name_key,
+            e.note || '',
+            JSON.stringify(e.extra_fields || {}),
+            e.created_at
+          ]
         );
       }
       await client.query('COMMIT');
@@ -227,11 +285,12 @@ export async function deleteAllowlistEntries(pageId: string, ids: string[], useD
 export async function findMatchingAllowlistEntry(
   pageId: string,
   query: { value?: string; phone?: string; email?: string; fullName?: string },
-  matchBy: 'phone' | 'email' | 'name' | 'any',
-  useDb: boolean
+  matchBy: AllowlistMatchMode,
+  useDb: boolean,
+  customColumn?: string
 ): Promise<AllowlistEntry | null> {
   const entries = await listAllowlist(pageId, useDb);
-  return matchAllowlistEntry(entries, query, matchBy);
+  return matchAllowlistEntry(entries, query, matchBy, customColumn);
 }
 
 export async function findAllowlistEntryById(

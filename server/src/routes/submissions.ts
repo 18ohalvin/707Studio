@@ -50,7 +50,14 @@ import {
   evaluateDoorHours
 } from '../queueManager.js';
 import { publicBaseUrl } from '../publicUrl.js';
-import { recordWaLog, isReminderDue } from '../queueHelpers.js';
+import {
+  recordWaLog,
+  isReminderDue,
+  collectAllowlistColumns,
+  resolveAllowlistFieldValue,
+  type AllowlistEntry,
+  type AllowlistMatchMode
+} from '../queueHelpers.js';
 import {
   listAllowlist,
   importAllowlist,
@@ -1217,8 +1224,8 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
   if (!form_data || typeof form_data !== 'object' || Array.isArray(form_data) || !String(form_data.fullName ?? '').trim() || !String(form_data.email ?? '').trim()) {
     return res.status(400).json({ success: false, error: 'Full name and email are required.' });
   }
-  const fullName = String(form_data.fullName).trim();
-  const email = String(form_data.email).trim();
+  let fullName = String(form_data.fullName).trim();
+  let email = String(form_data.email).trim();
   if (fullName.length > 200 || email.length > 254) {
     return res.status(400).json({ success: false, error: 'The name or email is too long.' });
   }
@@ -1289,31 +1296,61 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
     return res.status(403).json({ success: false, code: gateCheck.code, error: gateCheck.message });
   }
 
-  let matchedAllowlistEntryId: string | null = null;
-  if (rules?.accessGate?.enabled && rules.accessGate.mode === 'allowlist') {
-    const token = String(req.body?.verification_token || answers.verification_token || '').trim();
-    const tokenCheck = token ? verifyVerificationToken(token, pageId) : { ok: false as const };
+  let matchedAllowlistEntry: AllowlistEntry | null = null;
+  const verificationTokenRaw = String(req.body?.verification_token || answers.verification_token || '').trim();
+  if (verificationTokenRaw) {
+    const tokenCheck = verifyVerificationToken(verificationTokenRaw, pageId);
     if (tokenCheck.ok) {
-      const entry = await findAllowlistEntryById(pageId, tokenCheck.entryId, store === 'db');
-      if (entry) matchedAllowlistEntryId = entry.id;
+      matchedAllowlistEntry = await findAllowlistEntryById(pageId, tokenCheck.entryId, store === 'db');
     }
-    if (!matchedAllowlistEntryId) {
-      const matchBy = rules.accessGate.allowlistMatchBy || 'phone';
+  }
+  if (rules?.accessGate?.enabled && rules.accessGate.mode === 'allowlist') {
+    if (!matchedAllowlistEntry) {
+      const matchBy = (rules.accessGate.allowlistMatchBy || 'phone') as AllowlistMatchMode;
       const phoneRaw = extractPhoneNumber(answers) || '';
-      const directMatch = await findMatchingAllowlistEntry(
+      matchedAllowlistEntry = await findMatchingAllowlistEntry(
         pageId,
         { phone: phoneRaw, email, fullName },
         matchBy,
         store === 'db'
       );
-      if (directMatch) matchedAllowlistEntryId = directMatch.id;
     }
-    if (!matchedAllowlistEntryId) {
+    if (!matchedAllowlistEntry) {
       return res.status(403).json({
         success: false,
         code: 'not_on_allowlist',
         error: rules.accessGate.allowlistNotFoundMessage?.trim() || 'Sorry, your details were not found on our invited guest list.'
       });
+    }
+  }
+  const matchedAllowlistEntryId: string | null = matchedAllowlistEntry ? matchedAllowlistEntry.id : null;
+
+  // Auto-attach matched allowlist database fields (ID, Job Position, Organization, Branch, etc.)
+  // onto the guest's official submission so Hub Guest Database & Door Scanner show them without re-typing.
+  if (matchedAllowlistEntry) {
+    if ((!fullName || fullName === 'Guest Participant') && matchedAllowlistEntry.full_name) {
+      fullName = matchedAllowlistEntry.full_name;
+      answers.fullName = matchedAllowlistEntry.full_name;
+    }
+    if ((!email || email === PLACEHOLDER_EMAIL) && matchedAllowlistEntry.email) {
+      email = matchedAllowlistEntry.email;
+      answers.email = matchedAllowlistEntry.email;
+    }
+    if (!extractPhoneNumber(answers) && matchedAllowlistEntry.phone) {
+      answers.whatsapp = matchedAllowlistEntry.phone;
+    }
+    if (matchedAllowlistEntry.note && !answers['Guest Tier']) {
+      answers['Guest Tier'] = matchedAllowlistEntry.note;
+    }
+    if (matchedAllowlistEntry.extra_fields && typeof matchedAllowlistEntry.extra_fields === 'object') {
+      for (const [colKey, colVal] of Object.entries(matchedAllowlistEntry.extra_fields)) {
+        const cleanKey = String(colKey || '').trim();
+        const cleanVal = String(colVal || '').trim();
+        if (!cleanKey || !cleanVal) continue;
+        if (answers[cleanKey] === undefined || answers[cleanKey] === null || String(answers[cleanKey]).trim() === '') {
+          answers[cleanKey] = cleanVal;
+        }
+      }
     }
   }
 
@@ -2325,9 +2362,42 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
   return res.json({ success: true, result: 'checked_out', data: normalizeRow(inMemorySubmissions[idx]) });
 }));
 
+function findAccessVerificationWidgetProps(project: any): Record<string, any> | null {
+  if (!project || typeof project !== 'object') return null;
+  const parseArr = (v: any): any[] => {
+    if (Array.isArray(v)) return v;
+    if (typeof v === 'string') {
+      try { const p = JSON.parse(v); return Array.isArray(p) ? p : []; } catch { return []; }
+    }
+    return [];
+  };
+  const liveSnap = typeof project.live_snapshot === 'string'
+    ? (() => { try { return JSON.parse(project.live_snapshot); } catch { return null; } })()
+    : project.live_snapshot;
+  const sources = [
+    ...parseArr(liveSnap?.pages),
+    ...parseArr(project.pages)
+  ];
+  for (const page of sources) {
+    const tree = parseArr(page?.widget_tree);
+    const hit = tree.find((w: any) => w?.type === 'AccessVerification' && !w?.isHidden);
+    if (hit?.props && typeof hit.props === 'object') return hit.props;
+  }
+  const directTree = [...parseArr(liveSnap?.widget_tree), ...parseArr(project.widget_tree)];
+  const directHit = directTree.find((w: any) => w?.type === 'AccessVerification' && !w?.isHidden);
+  return directHit?.props && typeof directHit.props === 'object' ? directHit.props : null;
+}
+
+const DEFAULT_ALLOWLIST_FIELD_LABELS: Record<string, string> = {
+  full_name: 'Full Name',
+  phone: 'WhatsApp',
+  email: 'Email',
+  note: 'Note'
+};
+
 // POST /api/submissions/verify-access - Public verification against seeded Invited Guest Database
 submissionsRouter.post('/verify-access', route('verify invited guest access', async (req, res) => {
-  const { page_id, value, field } = req.body || {};
+  const { page_id, value, field, custom_column } = req.body || {};
   const rawInput = String(value || '').trim();
   if (!rawInput) {
     return res.status(400).json({ success: false, error: 'Please enter your verification details.' });
@@ -2342,11 +2412,29 @@ submissionsRouter.post('/verify-access', route('verify invited guest access', as
   const pageId = String(project.id);
   const qs = await getQueueSettings(pageId);
   const gate = qs.rules?.accessGate;
-  const matchBy = (['phone', 'email', 'name', 'any'].includes(String(field || ''))
-    ? String(field)
-    : (gate?.allowlistMatchBy || 'phone')) as 'phone' | 'email' | 'name' | 'any';
+  const widgetProps = findAccessVerificationWidgetProps(project) || {};
 
-  const matched = await findMatchingAllowlistEntry(pageId, { value: rawInput }, matchBy, store === 'db');
+  // Server-trusted match mode from widget config (or Hub Rules / request fallback)
+  const widgetMode = String(widgetProps.verifyField || '');
+  const requestedField = String(field || '');
+  const resolvedMode = (
+    ['phone', 'email', 'name', 'any', 'custom'].includes(widgetMode)
+      ? widgetMode
+      : ['phone', 'email', 'name', 'any', 'custom'].includes(requestedField)
+        ? requestedField
+        : (gate?.allowlistMatchBy || 'phone')
+  ) as AllowlistMatchMode;
+  const resolvedCustomColumn = String(
+    widgetProps.verifyCustomColumn || custom_column || ''
+  ).trim();
+
+  const matched = await findMatchingAllowlistEntry(
+    pageId,
+    { value: rawInput },
+    resolvedMode,
+    store === 'db',
+    resolvedCustomColumn
+  );
   if (!matched) {
     return res.status(403).json({
       success: false,
@@ -2359,18 +2447,59 @@ submissionsRouter.post('/verify-access', route('verify invited guest access', as
 
   const verificationToken = signVerificationToken(pageId, matched.id);
   const allowAutoFill = gate?.allowlistAutoFill === true;
+  const confirmationEnabled = widgetProps.confirmationEnabled === true;
+
+  // Privacy-safe: only expose the exact spreadsheet columns the editor chose for the confirmation modal
+  const confirmationFields: Array<{ key: string; label: string; value: string }> = [];
+  if (confirmationEnabled) {
+    const configured = Array.isArray(widgetProps.confirmationFields) ? widgetProps.confirmationFields : [];
+    const activeItems = configured.filter((item: any) => item && item.key && item.enabled !== false);
+    if (activeItems.length > 0) {
+      for (const item of activeItems) {
+        const key = String(item.key).trim();
+        const val = resolveAllowlistFieldValue(matched, key);
+        if (!val) continue;
+        const label = String(item.label || '').trim() || DEFAULT_ALLOWLIST_FIELD_LABELS[key] || key;
+        confirmationFields.push({ key, label, value: val });
+      }
+    } else {
+      // Sensible fallback if editor toggled Confirmation Modal ON without picking specific columns yet
+      for (const key of ['full_name', 'phone', 'email', 'note']) {
+        const val = resolveAllowlistFieldValue(matched, key);
+        if (val) confirmationFields.push({ key, label: DEFAULT_ALLOWLIST_FIELD_LABELS[key], value: val });
+      }
+      if (matched.extra_fields && typeof matched.extra_fields === 'object') {
+        for (const [k, v] of Object.entries(matched.extra_fields).slice(0, 6)) {
+          if (v) confirmationFields.push({ key: k, label: k, value: String(v) });
+        }
+      }
+    }
+  }
+
+  const allowedExtraFields: Record<string, string> = {};
+  if (allowAutoFill && matched.extra_fields) {
+    Object.assign(allowedExtraFields, matched.extra_fields);
+  } else if (confirmationEnabled) {
+    for (const f of confirmationFields) {
+      if (!['full_name', 'phone', 'email', 'note'].includes(f.key)) {
+        allowedExtraFields[f.key] = f.value;
+      }
+    }
+  }
 
   return res.json({
     success: true,
     verified: true,
     verification_token: verificationToken,
     already_claimed: Boolean(matched.claimed_at),
-    matched: allowAutoFill
+    confirmation_fields: confirmationFields,
+    matched: (allowAutoFill || confirmationEnabled)
       ? {
         fullName: matched.full_name || '',
         email: matched.email || '',
         phone: matched.phone || '',
-        note: matched.note || ''
+        note: matched.note || '',
+        extraFields: allowedExtraFields
       }
       : undefined
   });
@@ -2406,7 +2535,12 @@ submissionsRouter.get('/allowlist', requireAuth, route('list invited guests', as
 
   const entries = await listAllowlist(pageId, store === 'db');
   const claimed = entries.filter(e => Boolean(e.claimed_at)).length;
-  return res.json({ success: true, data: entries, stats: { total: entries.length, claimed } });
+  return res.json({
+    success: true,
+    data: entries,
+    columns: collectAllowlistColumns(entries),
+    stats: { total: entries.length, claimed }
+  });
 }));
 
 // POST /api/submissions/allowlist/import - Bulk import Excel / CSV rows into Invited List
@@ -2429,13 +2563,14 @@ submissionsRouter.post('/allowlist/import', requireAuth, route('import invited g
     imported: result.imported,
     skipped: result.skipped,
     data: result.entries,
+    columns: collectAllowlistColumns(result.entries),
     stats: { total: result.total, claimed }
   });
 }));
 
 // POST /api/submissions/allowlist - Add a single invited guest manually
 submissionsRouter.post('/allowlist', requireAuth, route('add invited guest', async (req, res) => {
-  const { page_id, full_name, email, phone, note } = req.body || {};
+  const { page_id, full_name, email, phone, note, extra_fields } = req.body || {};
   const pageId = String(page_id || '');
   if (!pageId) return res.status(400).json({ success: false, error: 'page_id is required' });
   const store = await storeFor(res);
@@ -2443,13 +2578,14 @@ submissionsRouter.post('/allowlist', requireAuth, route('add invited guest', asy
   const scope = await scopedPageIds(req, res, store === 'db', true);
   if (!inScope(scope, pageId)) return res.status(404).json({ success: false, error: 'Campaign not found.' });
 
-  const result = await importAllowlist(pageId, [{ full_name, email, phone, note }], 'append', store === 'db');
+  const result = await importAllowlist(pageId, [{ full_name, email, phone, note, extra_fields }], 'append', store === 'db');
   const claimed = result.entries.filter(e => Boolean(e.claimed_at)).length;
   return res.json({
     success: true,
     imported: result.imported,
     skipped: result.skipped,
     data: result.entries,
+    columns: collectAllowlistColumns(result.entries),
     stats: { total: result.total, claimed }
   });
 }));
@@ -2467,7 +2603,13 @@ submissionsRouter.post('/allowlist/delete', requireAuth, route('remove invited g
   const deleted = await deleteAllowlistEntries(pageId, ids.map(String), store === 'db');
   const entries = await listAllowlist(pageId, store === 'db');
   const claimed = entries.filter(e => Boolean(e.claimed_at)).length;
-  return res.json({ success: true, deleted, data: entries, stats: { total: entries.length, claimed } });
+  return res.json({
+    success: true,
+    deleted,
+    data: entries,
+    columns: collectAllowlistColumns(entries),
+    stats: { total: entries.length, claimed }
+  });
 }));
 
 export async function dispatchCampaignReminders(

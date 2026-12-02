@@ -359,6 +359,14 @@ export const useEditorStore = defineStore('editor', () => {
   const isFormSidebarOpen = ref<boolean>(false);
   const isDocumentSidebarOpen = ref<boolean>(false);
   const isVerificationSidebarOpen = ref<boolean>(false);
+  const verificationConfirmPreview = ref<{
+    title: string;
+    subtitle: string;
+    primaryLabel: string;
+    secondaryLabel: string;
+    fields: Array<{ key: string; label: string; value: string }>;
+  } | null>(null);
+  const verificationDatabaseSample = ref<Record<string, string>>({});
   const isModalSidebarOpen = ref<boolean>(false);
   const activeModalKey = ref<'modalProps' | 'secondaryModalProps'>('modalProps');
   const activeChoiceModalOptionId = ref<string | null>(null);
@@ -545,6 +553,7 @@ export const useEditorStore = defineStore('editor', () => {
         w.type === 'FieldInput' ||
         w.type === 'RegistrationForm' ||
         w.type === 'DocumentUpload' ||
+        w.type === 'AccessVerification' ||
         (w.props?.modalProps && (w.props.modalProps.variant === 'message-field' || w.props.modalProps.fieldType)) ||
         (w.type === 'ModalOverlay' && (w.props?.variant === 'message-field' || w.props?.fieldType))
       );
@@ -555,7 +564,7 @@ export const useEditorStore = defineStore('editor', () => {
       if (!hasFormInput) {
         return {
           allowed: false,
-          reason: 'Please create a Form Input widget (e.g. Name) on your page before adding the Summary Ticket.'
+          reason: 'Please add a Form or Invite Check widget on a page before adding the Guest Pass.'
         };
       }
     }
@@ -4856,6 +4865,8 @@ export const useEditorStore = defineStore('editor', () => {
     isFormSidebarOpen,
     isDocumentSidebarOpen,
     isVerificationSidebarOpen,
+    verificationConfirmPreview,
+    verificationDatabaseSample,
     isModalSidebarOpen,
     activeModalKey,
     activeChoiceModalOptionId,
