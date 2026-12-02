@@ -7089,6 +7089,7 @@ const isModalOverlayVisible = computed(() => {
 const isAnyBottomSheetOpen = computed(() => {
   return (
     isModalOverlayVisible.value ||
+    Boolean(displayedVerificationConfirm.value) ||
     showGenderSelectorSheet.value ||
     showDateSelectorSheet.value ||
     showCountryCodeSheet.value ||

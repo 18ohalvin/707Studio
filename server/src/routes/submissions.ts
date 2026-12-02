@@ -2409,16 +2409,18 @@ function findAccessVerificationWidgetProps(project: any): Record<string, any> | 
   const liveSnap = typeof project.live_snapshot === 'string'
     ? (() => { try { return JSON.parse(project.live_snapshot); } catch { return null; } })()
     : project.live_snapshot;
-  const sources = [
-    ...parseArr(liveSnap?.pages),
-    ...parseArr(project.pages)
-  ];
+  const isPublished = ['approved', 'published'].includes(String(project.status || '').toLowerCase());
+  const sources = isPublished
+    ? [...parseArr(liveSnap?.pages), ...parseArr(project.pages)]
+    : [...parseArr(project.pages), ...parseArr(liveSnap?.pages)];
   for (const page of sources) {
     const tree = parseArr(page?.widget_tree);
     const hit = tree.find((w: any) => w?.type === 'AccessVerification' && !w?.isHidden);
     if (hit?.props && typeof hit.props === 'object') return hit.props;
   }
-  const directTree = [...parseArr(liveSnap?.widget_tree), ...parseArr(project.widget_tree)];
+  const directTree = isPublished
+    ? [...parseArr(liveSnap?.widget_tree), ...parseArr(project.widget_tree)]
+    : [...parseArr(project.widget_tree), ...parseArr(liveSnap?.widget_tree)];
   const directHit = directTree.find((w: any) => w?.type === 'AccessVerification' && !w?.isHidden);
   return directHit?.props && typeof directHit.props === 'object' ? directHit.props : null;
 }
@@ -2440,7 +2442,7 @@ submissionsRouter.post('/verify-access', route('verify invited guest access', as
   const store = await storeFor(res);
   if (!store) return;
 
-  const project = await findProjectForEntry(String(page_id || ''), store === 'db');
+  const project = await findProjectForEntry(String(page_id || ''), store === 'db', true);
   if (!project || !canViewPublicPage(optionalClaims(req), project)) {
     return res.status(404).json({ success: false, error: 'This campaign is not available.' });
   }
@@ -2497,8 +2499,9 @@ submissionsRouter.post('/verify-access', route('verify invited guest access', as
         const label = String(item.label || '').trim() || DEFAULT_ALLOWLIST_FIELD_LABELS[key] || key;
         confirmationFields.push({ key, label, value: val });
       }
-    } else {
-      // Sensible fallback if editor toggled Confirmation Modal ON without picking specific columns yet
+    }
+    if (confirmationFields.length === 0) {
+      // Fallback if editor toggled Confirmation Modal ON without picking columns yet, or if selected columns are blank on this row
       for (const key of ['full_name', 'phone', 'email', 'note']) {
         const val = resolveAllowlistFieldValue(matched, key);
         if (val) confirmationFields.push({ key, label: DEFAULT_ALLOWLIST_FIELD_LABELS[key], value: val });

@@ -522,6 +522,57 @@ function buildPreviewConfirmationFields(enteredVal: string): VerificationConfirm
   ];
 }
 
+function buildMatchedConfirmationFields(
+  matched: VerifiedPayload['matched'],
+  enteredVal: string
+): VerificationConfirmationField[] {
+  const fields: VerificationConfirmationField[] = [];
+  if (matched) {
+    const configured = Array.isArray(props.confirmationFields)
+      ? props.confirmationFields.filter(f => f && f.key && f.enabled !== false)
+      : [];
+    const lookup = (key: string): string => {
+      const lower = key.toLowerCase();
+      if (lower === 'full_name' || lower === 'name') return matched.fullName || '';
+      if (lower === 'phone' || lower === 'whatsapp') return matched.phone || '';
+      if (lower === 'email') return matched.email || '';
+      if (lower === 'note') return matched.note || '';
+      if (matched.extraFields) {
+        if (matched.extraFields[key]) return matched.extraFields[key];
+        const hit = Object.keys(matched.extraFields).find(k => k.toLowerCase() === lower);
+        if (hit && matched.extraFields[hit]) return matched.extraFields[hit];
+      }
+      return '';
+    };
+    for (const f of configured) {
+      const val = lookup(f.key).trim();
+      if (val) fields.push({ key: f.key, label: f.label?.trim() || f.key, value: val });
+    }
+    if (fields.length === 0) {
+      if (matched.fullName) fields.push({ key: 'full_name', label: 'Full Name', value: matched.fullName });
+      if (matched.phone) fields.push({ key: 'phone', label: 'WhatsApp', value: matched.phone });
+      if (matched.email) fields.push({ key: 'email', label: 'Email', value: matched.email });
+      if (matched.note) fields.push({ key: 'note', label: 'Note', value: matched.note });
+      if (matched.extraFields) {
+        for (const [k, v] of Object.entries(matched.extraFields).slice(0, 6)) {
+          if (v) fields.push({ key: k, label: k, value: String(v) });
+        }
+      }
+    }
+  }
+  if (fields.length === 0 && enteredVal) {
+    const label = isPhoneMode.value
+      ? 'WhatsApp'
+      : resolvedVerifyField.value === 'email'
+        ? 'Email'
+        : resolvedVerifyField.value === 'name'
+          ? 'Full Name'
+          : (props.verifyCustomColumn?.trim() || 'Verification ID');
+    fields.push({ key: resolvedVerifyField.value, label, value: enteredVal });
+  }
+  return fields;
+}
+
 function emitConfirmationRequest(fields: VerificationConfirmationField[], pendingPayload: VerifiedPayload) {
   setUiState('idle');
   emit('request-confirm', {
@@ -687,9 +738,14 @@ async function verify(overrideTargetPageId?: string): Promise<boolean> {
       rawValue: queryVal
     };
 
-    if (props.confirmationEnabled && Array.isArray(res.confirmation_fields) && res.confirmation_fields.length > 0) {
-      emitConfirmationRequest(res.confirmation_fields, verifiedPayload);
-      return true;
+    if (props.confirmationEnabled) {
+      const modalFields = Array.isArray(res.confirmation_fields) && res.confirmation_fields.length > 0
+        ? res.confirmation_fields
+        : buildMatchedConfirmationFields(res.matched, queryVal);
+      if (modalFields.length > 0) {
+        emitConfirmationRequest(modalFields, verifiedPayload);
+        return true;
+      }
     }
 
     scheduleVerifiedRedirect(() => {

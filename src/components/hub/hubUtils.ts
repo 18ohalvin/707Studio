@@ -3,7 +3,7 @@
  * Guest answers are stored as free-form JSON keyed by the field label the brand
  * typed in the editor, so everything here works off that loose shape.
  */
-import { apiJson } from '../../services/apiClient.ts';
+import { apiJson, getToken } from '../../services/apiClient.ts';
 
 export interface Submission {
   id: string;
@@ -977,9 +977,12 @@ export async function verifyPublicAccessApi(
   title?: string;
   error?: string;
 }> {
+  const token = getToken();
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (token) headers.Authorization = `Bearer ${token}`;
   const res = await fetch('/api/submissions/verify-access', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify({
       page_id: pageId,
       value,
