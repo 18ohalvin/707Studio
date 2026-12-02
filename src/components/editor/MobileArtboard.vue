@@ -251,7 +251,7 @@
           class="flex-1 flex flex-col w-full min-h-full cursor-default"
           :class="[
             (isPreviewModal || isLivePage || isHeroWithButtonOnly || isVerificationFocusedPage) ? '' : 'shrink-0',
-            isVerificationFocusedPage ? 'h-full justify-center pb-[48px]' : containerBottomPaddingClass,
+            isVerificationFocusedPage ? 'h-full justify-center pb-[60px]' : containerBottomPaddingClass,
             isHeroWithButtonOnly ? 'h-full justify-between' : ''
           ]"
         >
@@ -476,7 +476,7 @@
 
                   <!-- Floating Status Pill (click outside or press Esc to finish) -->
                   <div 
-                    :class="stickyButtonForThisPage ? 'bottom-[68px]' : 'bottom-3'"
+                    :class="stickyButtonForThisPage ? 'bottom-[80px]' : 'bottom-3'"
                     class="pointer-events-none absolute left-1/2 -translate-x-1/2 bg-black/85 text-white backdrop-blur-xl px-3.5 py-1.5 rounded-full shadow-2xl flex items-center gap-2 z-40 border border-white/15 select-none whitespace-nowrap transition-all duration-200"
                   >
                     <Move class="size-3 text-white/90 shrink-0" />
@@ -545,7 +545,7 @@
                 :class="[
                   widget.props.textPosition === 'top' ? ((index === 0 && (widget.props.isBrandLogoEnabled || widget.props.brandLogoUrl)) ? 'top-0 pt-[68px] pb-[24px]' : 'top-0 pt-[36px] pb-[24px]') : 
                   widget.props.textPosition === 'center' ? 'top-1/2 -translate-y-1/2 py-[24px]' : 
-                  (stickyButtonForThisPage ? 'bottom-0 pt-[24px] pb-[112px]' : 'bottom-0 pt-[24px] pb-[64px]'),
+                  (stickyButtonForThisPage ? 'bottom-0 pt-[24px] pb-[124px]' : 'bottom-0 pt-[24px] pb-[64px]'),
                   widget.props.textAlign === 'center' ? 'text-center items-center' : 
                   widget.props.textAlign === 'right' ? 'text-right' : 
                   'text-left items-start'
@@ -2648,10 +2648,10 @@ more</span>
             </div>
           </div>
 
-          <!-- Physical Bottom Clearance Spacer for Sticky Bottom Button: 64px gap space + 48px button height = 112px clearance -->
+          <!-- Physical Bottom Clearance Spacer for Sticky Bottom Button: 64px gap space + 60px button height = 124px clearance -->
           <div 
             v-if="stickyButtonForThisPage && !isLastWidgetHero" 
-            class="h-[112px] w-full shrink-0 pointer-events-none" 
+            class="h-[124px] w-full shrink-0 pointer-events-none" 
             aria-hidden="true" 
           />
           <!-- Exclusive 32px bottom padding spacer when the latest order of widgets is a text widget and no sticky button -->
@@ -2791,7 +2791,7 @@ more</span>
                             ? 'bg-white text-black apple-cta-btn-white border-t border-black/10 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] apple-cta-btn'
                             : 'bg-black text-white apple-cta-btn-dark apple-cta-btn'))
           ]"
-          :style="{ height: `${stickyButtonForThisPage.props?.height || 48}px` }"
+          :style="stickyButtonStyle"
           class="w-full px-[16px] py-[12px] rounded-none flex items-center justify-center gap-[10px] font-707 font-medium text-[14px] leading-[18px] tracking-normal cursor-pointer border-0 border-none outline-none shadow-none"
         >
           <!-- Verification Checking / Verified Icons -->
@@ -2825,6 +2825,7 @@ more</span>
         <!-- Dual Sticky Buttons (Side-by-Side or Stacked) -->
         <div 
           v-else
+          :style="isLivePage ? { paddingBottom: 'calc(10px + env(safe-area-inset-bottom, 0px))' } : undefined"
           :class="[
             stickyButtonForThisPage.props?.dualOrientation === 'vertical' ? 'flex flex-col gap-2 w-full p-2.5' : 'grid grid-cols-2 gap-2.5 w-full p-2.5',
             isStickyButtonOnDarkBackground ? 'bg-transparent' : 'bg-white border-t border-black/10 shadow-[0_-4px_20px_rgba(0,0,0,0.08)]'
@@ -2836,7 +2837,7 @@ more</span>
             @click.stop="handleActionButtonClick(stickyButtonForThisPage, 'primary')"
             :disabled="isButtonInactive(stickyButtonForThisPage, 'primary')"
             :class="getDualPrimaryButtonClass(stickyButtonForThisPage, isStickyButtonOnDarkBackground)"
-            :style="{ height: `${stickyButtonForThisPage.props?.height || 48}px` }"
+            :style="stickyDualButtonStyle"
             class="w-full px-[12px] py-[12px] rounded-[0px] flex items-center justify-center gap-[8px] font-707 font-medium text-[13px] leading-[18px] tracking-normal cursor-pointer outline-none shadow-none"
           >
             <span class="truncate uppercase">{{ stickyButtonForThisPage.props?.label || stickyButtonForThisPage.props?.buttonText || stickyButtonForThisPage.props?.ctaLabel || 'YES' }}</span>
@@ -2848,7 +2849,7 @@ more</span>
             @click.stop="handleActionButtonClick(stickyButtonForThisPage, 'secondary')"
             :disabled="isButtonInactive(stickyButtonForThisPage, 'secondary')"
             :class="getDualSecondaryButtonClass(stickyButtonForThisPage, isStickyButtonOnDarkBackground)"
-            :style="{ height: `${stickyButtonForThisPage.props?.height || 48}px` }"
+            :style="stickyDualButtonStyle"
             class="w-full px-[12px] py-[12px] rounded-[0px] flex items-center justify-center gap-[8px] font-707 font-medium text-[13px] leading-[18px] tracking-normal cursor-pointer outline-none shadow-none"
           >
             <span class="truncate uppercase">{{ stickyButtonForThisPage.props?.secondaryLabel || 'NO' }}</span>
@@ -3227,14 +3228,14 @@ more</span>
               <button
                 type="button"
                 @click.stop="handleVerificationConfirmYes"
-                class="apple-cta-btn apple-cta-btn-dark bg-black text-white hover:bg-neutral-900 active:bg-neutral-800 w-full h-[48px] px-[16px] py-[12px] rounded-none flex items-center justify-center font-707 font-medium text-[13.5px] leading-[18px] tracking-normal uppercase cursor-pointer border-0 outline-none shadow-none transition-all"
+                class="apple-cta-btn apple-cta-btn-dark bg-black text-white hover:bg-neutral-900 active:bg-neutral-800 w-full h-[56px] px-[16px] py-[14px] rounded-none flex items-center justify-center font-707 font-medium text-[14px] leading-[18px] tracking-normal uppercase cursor-pointer border-0 outline-none shadow-none transition-all"
               >
                 <span class="truncate">{{ displayedVerificationConfirm.primaryLabel }}</span>
               </button>
               <button
                 type="button"
                 @click.stop="handleVerificationConfirmNo"
-                class="w-full h-[44px] px-[16px] py-[10px] rounded-none bg-transparent hover:bg-black/[0.04] active:bg-black/[0.08] text-black border border-black/20 flex items-center justify-center font-707 font-medium text-[12.5px] leading-[18px] tracking-normal uppercase cursor-pointer outline-none shadow-none transition-all"
+                class="w-full h-[48px] px-[16px] py-[12px] rounded-none bg-transparent hover:bg-black/[0.04] active:bg-black/[0.08] text-black border border-black/20 flex items-center justify-center font-707 font-medium text-[13px] leading-[18px] tracking-normal uppercase cursor-pointer outline-none shadow-none transition-all"
               >
                 <span class="truncate">{{ displayedVerificationConfirm.secondaryLabel }}</span>
               </button>
@@ -7640,6 +7641,33 @@ const isStickyButtonOnDarkBackground = computed(() => {
 
   // 3. Fallback to ActionButton variant
   return stickyButtonForThisPage.value.props?.variant === 'white';
+});
+
+/**
+ * Sticky bottom CTA height scaled cleanly to mobile screen ratio (56px–64px):
+ * - Live mobile viewports: clamp(56px, 7.2dvh, 64px) + iOS safe-area bottom inset
+ * - Fixed 393×852 editor / preview frame: 60px (~7.0% of 852px screen height)
+ */
+const stickyButtonStyle = computed(() => {
+  const customH = Number(stickyButtonForThisPage.value?.props?.height);
+  const baseHeight = Number.isFinite(customH) && customH > 48
+    ? `${customH}px`
+    : (props.isLivePage ? 'clamp(56px, 7.2dvh, 64px)' : '60px');
+  if (props.isLivePage) {
+    return {
+      minHeight: `calc(${baseHeight} + env(safe-area-inset-bottom, 0px))`,
+      paddingBottom: 'calc(12px + env(safe-area-inset-bottom, 0px))'
+    };
+  }
+  return { height: baseHeight };
+});
+
+const stickyDualButtonStyle = computed(() => {
+  const customH = Number(stickyButtonForThisPage.value?.props?.height);
+  const baseHeight = Number.isFinite(customH) && customH > 48
+    ? `${customH}px`
+    : (props.isLivePage ? 'clamp(56px, 7.2dvh, 64px)' : '56px');
+  return { height: baseHeight };
 });
 
 const containerBottomPaddingClass = computed(() => {
