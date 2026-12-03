@@ -303,7 +303,8 @@
             <!-- Floating Touch Quick-Actions Bar for iPad & Touch (Move Up, Move Down, Duplicate, Settings, Delete) -->
             <div 
               v-if="!isMiniPreview && !isPreviewModal && !isLivePage && isSelected && editorStore.selectedWidgetId === widget.id && (touchActionWidgetId === widget.id || isTouchDevice)"
-              class="absolute -top-[42px] left-1/2 -translate-x-1/2 z-50 flex items-center gap-1 px-1.5 py-1 bg-black/95 text-white rounded-[12px] shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-md border border-white/20 select-none animate-apple-pop pointer-events-auto"
+              :class="index === 0 ? 'top-[8px]' : '-top-[42px]'"
+              class="absolute left-1/2 -translate-x-1/2 z-50 flex items-center gap-1 px-1.5 py-1 bg-black/95 text-white rounded-[12px] shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-md border border-white/20 select-none animate-apple-pop pointer-events-auto"
               @click.stop
               @touchstart.stop
               @mousedown.stop
@@ -439,16 +440,18 @@
                   draggable="false"
                   @load="rememberTicketBannerSize(widget.props.imageUrl, $event)"
                 />
-                <!-- Autoplay silent looping hero video (iOS Safari + Chrome compatible) -->
+                <!-- Autoplay silent hero video (iOS Safari & iOS Chrome WebKit compatible) -->
                 <video
                   v-else-if="isVideoUrl(widget.props.imageUrl)"
+                  v-ios-autoplay="widget.props.videoLoop !== false"
                   :src="widget.props.imageUrl"
                   autoplay
                   muted
-                  loop
+                  :loop="widget.props.videoLoop !== false"
                   playsinline
+                  webkit-playsinline
                   preload="auto"
-                  class="w-full h-full absolute inset-0 transition-transform duration-150"
+                  class="w-full h-full absolute inset-0 transition-transform duration-150 pointer-events-none"
                   :class="getMediaFitClass(widget.props.mediaFit)"
                   :style="getHeroImageStyle(widget.props)"
                   @error="handleHeroImageError(widget)"
@@ -2266,10 +2269,11 @@ more</span>
               data-node-id="222:4188"
               data-name="Guest E-Pass Container"
             >
-              <!-- Floating Action Toolbar on Canvas (Floats Cleanly Above Brand Row Inside Top Margin) -->
+              <!-- Floating Action Toolbar on Canvas (Stays Inside Top Edge on First Widget so 707 Header Never Clips It) -->
               <div 
                 v-if="!isMiniPreview && !isPreviewModal && (hoveredWidgetId === widget.id || editorStore.selectedWidgetId === widget.id)"
-                class="absolute z-40 apple-glass-modal flex gap-[4px] items-center p-[4px] rounded-[8px] shadow-[0px_4px_16px_rgba(0,0,0,0.18)] transition-all animate-in fade-in duration-150 select-none -top-[22px] right-[16px]"
+                :class="index === 0 ? 'top-[6px] right-[16px]' : '-top-[22px] right-[16px]'"
+                class="absolute z-40 apple-glass-modal flex gap-[4px] items-center p-[4px] rounded-[8px] shadow-[0px_4px_16px_rgba(0,0,0,0.18)] transition-all animate-in fade-in duration-150 select-none"
                 data-name="Buttons Container"
               >
                 <!-- Button 1: Adjust / Setup -->
@@ -3817,6 +3821,7 @@ import { LIVE_PASS_KEY, SESSIONS_ANSWER_KEY, type PassSession } from './livePass
 import { normalizeCtaAction, normalizeExternalUrl, resolveTargetPageIndex, resolveChoiceRouteOverride, DEFAULT_CHOICE_ROUTE_MODAL_PROPS } from './ctaActions.ts';
 import { resolveUploadExtensions, formatUploadHelperSummary } from './uploadFieldConfig.ts';
 import { responsiveImgAttrs, placeholderStyle, sizedUrl, isVideoUrl } from '../../services/responsiveImage.ts';
+import { vIosAutoplay } from '../../utils/iosVideoAutoplay.ts';
 import { TICKET_CONTEXT_KEY, TICKET_SOURCE_KEY, TICKET_CANVAS, ticketFieldMeta, type TicketFieldKey } from './ticket/ticketFields.ts';
 import { DEFAULT_TRACK_NOTICE, fillTrackNotice } from './trackNotice.ts';
 import { defaultTicketPage } from './ticket/ticketDesign.ts';

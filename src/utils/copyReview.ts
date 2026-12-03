@@ -266,9 +266,10 @@ export function extractCampaignCopyItems(pages: ActivationPage[]): ExtractedCopy
           widgetId: w.id,
           widgetType: w.type,
           propPath: 'label',
+          syncKeys: ['buttonText', 'buttonLabel', 'ctaLabel'],
           kind: 'button',
           label: 'Button',
-          text: p.label ?? p.buttonText
+          text: p.buttonLabel ?? p.label ?? p.buttonText ?? p.ctaLabel
         });
         if (p.layoutMode === 'dual' && p.secondaryLabel) {
           pushForPage({
@@ -358,10 +359,10 @@ export function extractCampaignCopyItems(pages: ActivationPage[]): ExtractedCopy
           widgetId: w.id,
           widgetType: w.type,
           propPath: 'buttonLabel',
-          syncKeys: ['label'],
+          syncKeys: ['label', 'buttonText', 'ctaLabel'],
           kind: 'button',
           label: 'Verify Button',
-          text: p.buttonLabel ?? p.label
+          text: p.buttonLabel ?? p.label ?? p.buttonText ?? p.ctaLabel
         });
         if (p.showWhyWeNeedThis !== false) {
           pushForPage({
@@ -500,14 +501,16 @@ export function extractCampaignCopyItems(pages: ActivationPage[]): ExtractedCopy
           label: 'Pass Heading',
           text: p.heading
         });
-        if (p.showCta !== false && p.isCtaEnabled !== false && (p.ctaLabel || p.buttonText)) {
+        const passBtnText = p.buttonLabel ?? p.label ?? p.buttonText ?? p.ctaLabel;
+        if (p.showCta !== false && p.isCtaEnabled !== false && passBtnText) {
           pushForPage({
             widgetId: w.id,
             widgetType: w.type,
-            propPath: p.ctaLabel ? 'ctaLabel' : 'buttonText',
+            propPath: 'buttonText',
+            syncKeys: ['ctaLabel', 'buttonLabel', 'label'],
             kind: 'button',
             label: 'Pass Button',
-            text: p.ctaLabel ?? p.buttonText
+            text: passBtnText
           });
           if (p.ctaActionType === 'modal' && p.modalProps) {
             pushModalObject(w.id, w.type, 'modalProps', p.modalProps, 'Pass Pop-up');

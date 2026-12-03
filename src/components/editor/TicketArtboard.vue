@@ -25,30 +25,29 @@
       </button>
     </div>
 
-    <!-- Boarding-Pass Ticket Sheet (Pure Helvetica Neue · 0 Kerning · 1:1 WYSIWYG with 3x PDF Export) -->
+    <!-- Boarding-Pass Ticket Sheet (Pure Helvetica Neue · 0 Kerning · True Transparent Side Notches) -->
     <div
       data-artboard-frame
       @click.stop="selectTicket"
-      class="ticket-canvas relative w-[340px] flex flex-col overflow-hidden transition-all duration-200 tracking-normal"
+      class="ticket-canvas relative w-[340px] flex flex-col bg-transparent transition-all duration-200 tracking-normal"
       style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; letter-spacing: 0;"
       :class="[
         isPdfCapture || isMiniPreview
-          ? 'rounded-none'
+          ? ''
           : isPhonePreview
-            ? 'rounded-[22px] shadow-[0_24px_60px_rgba(0,0,0,0.85)]'
-            : 'rounded-[22px] cursor-pointer',
+            ? 'drop-shadow-[0_24px_48px_rgba(0,0,0,0.85)]'
+            : 'cursor-pointer',
         isDarkTicket
-          ? 'bg-[#141416] text-[#F5F5F7]'
-          : 'bg-[#FFFFFF] text-[#111111]',
-        isPhonePreview && isDarkTicket ? 'ring-1 ring-white/[0.12]' : '',
+          ? 'text-[#F5F5F7]'
+          : 'text-[#111111]',
         !isMiniPreview && !isPdfCapture && !isPhonePreview && isSelected
           ? (isEditorDark
-              ? 'shadow-[0_28px_72px_rgba(0,0,0,0.68),0_4px_16px_rgba(0,0,0,0.45)]'
-              : 'shadow-[0_24px_60px_rgba(0,0,0,0.14),0_4px_14px_rgba(0,0,0,0.06)]')
+              ? 'drop-shadow-[0_24px_48px_rgba(0,0,0,0.68)]'
+              : 'drop-shadow-[0_20px_44px_rgba(0,0,0,0.14)]')
           : !isMiniPreview && !isPdfCapture && !isPhonePreview
             ? (isEditorDark
-                ? 'shadow-[0_14px_36px_rgba(0,0,0,0.48)] opacity-92 hover:opacity-100'
-                : 'shadow-[0_10px_28px_rgba(0,0,0,0.08)] opacity-94 hover:opacity-100')
+                ? 'drop-shadow-[0_14px_28px_rgba(0,0,0,0.48)] opacity-92 hover:opacity-100'
+                : 'drop-shadow-[0_10px_24px_rgba(0,0,0,0.08)] opacity-94 hover:opacity-100')
             : ''
       ]"
     >
@@ -58,6 +57,15 @@
         class="pointer-events-none absolute inset-0 z-40 rounded-[22px] border-solid transition-all"
         :class="isEditorDark ? 'border-[0.75px] border-white/25' : 'border-[0.75px] border-black/22'"
       />
+
+      <!-- TOP HALF OF TICKET SHEET -->
+      <div
+        class="w-full flex flex-col overflow-hidden"
+        :class="[
+          isPdfCapture || isMiniPreview ? 'rounded-none' : 'rounded-t-[22px]',
+          isDarkTicket ? 'bg-[#141416]' : 'bg-[#FFFFFF]'
+        ]"
+      >
 
       <!-- 1. OPTIONAL FULL-BLEED HEADER BANNER (Sharp <img> for 3x PDF capture) -->
       <div
@@ -187,21 +195,42 @@
         </div>
       </div>
 
-      <!-- 4. PERFORATED BOARDING-PASS TEAR LINE -->
-      <div class="relative w-full h-[20px] flex items-center shrink-0">
-        <div
-          class="absolute -left-[10px] w-[20px] h-[20px] rounded-full border"
-          :class="notchSurfaceClass"
-        />
-        <div
-          class="w-full mx-[16px] border-t border-dashed"
-          :class="isDarkTicket ? 'border-white/[0.15]' : 'border-black/[0.14]'"
-        />
-        <div
-          class="absolute -right-[10px] w-[20px] h-[20px] rounded-full border"
-          :class="notchSurfaceClass"
-        />
       </div>
+
+      <!-- 4. PERFORATED BOARDING-PASS TEAR LINE (True Transparent Curved Side Notches — Zero Painted Blobs) -->
+      <div class="relative w-full h-[20px] shrink-0 bg-transparent -my-[0.5px]">
+        <svg
+          viewBox="0 0 340 20"
+          width="340"
+          height="20"
+          class="block w-full h-[20px]"
+          xmlns="http://www.w3.org/2000/svg"
+          aria-hidden="true"
+        >
+          <path
+            d="M0 0 H340 A10 10 0 0 0 340 20 H0 A10 10 0 0 0 0 0 Z"
+            :fill="isDarkTicket ? '#141416' : '#FFFFFF'"
+          />
+          <line
+            x1="16"
+            y1="10"
+            x2="324"
+            y2="10"
+            :stroke="isDarkTicket ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.14)'"
+            stroke-width="1"
+            stroke-dasharray="3 3"
+          />
+        </svg>
+      </div>
+
+      <!-- BOTTOM HALF OF TICKET SHEET -->
+      <div
+        class="w-full flex flex-col overflow-hidden"
+        :class="[
+          isPdfCapture || isMiniPreview ? 'rounded-none' : 'rounded-b-[22px]',
+          isDarkTicket ? 'bg-[#141416]' : 'bg-[#FFFFFF]'
+        ]"
+      >
 
       <!-- 5. STRUCTURED GUEST DETAILS & SESSIONS -->
       <div class="px-[24px] pt-[16px] pb-[20px] flex flex-col gap-[16px]">
@@ -305,6 +334,7 @@
             draggable="false"
           />
         </div>
+      </div>
       </div>
     </div>
   </div>
@@ -544,22 +574,6 @@ const metadataItems = computed(() => {
     });
   }
   return items;
-});
-
-const notchSurfaceClass = computed(() => {
-  if (props.isPhonePreview) {
-    return isDarkTicket.value
-      ? 'bg-[#000000] border-white/[0.12]'
-      : 'bg-[#000000] border-transparent';
-  }
-  if (props.isPdfCapture) {
-    return isDarkTicket.value
-      ? 'bg-[#0B0B0D] border-white/[0.10]'
-      : 'bg-[#ECECEE] border-black/[0.08]';
-  }
-  return isEditorDark.value
-    ? 'bg-[#181818] border-white/[0.12]'
-    : 'bg-[#F2F2F2] border-black/[0.08]';
 });
 
 const qrDataUrl = ref('');

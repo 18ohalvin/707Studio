@@ -135,7 +135,7 @@ async function drawTicketPdf(opts: TicketPdfOptions) {
     const canvas = await withProbeFix(() => html2canvas(frame, {
       scale: 3,
       useCORS: true,
-      backgroundColor: isDarkTicket ? '#141416' : '#FFFFFF',
+      backgroundColor: null,
       logging: false,
       width: TICKET_CANVAS.width,
       height: heightPx,
@@ -145,7 +145,7 @@ async function drawTicketPdf(opts: TicketPdfOptions) {
     const paperW = TICKET_PAPER.width;
     const paperH = Math.round((paperW * heightPx / TICKET_CANVAS.width) * 10) / 10;
     const doc = new jsPDF({ unit: 'mm', format: [paperW, paperH], orientation: paperH >= paperW ? 'portrait' : 'landscape', compress: true });
-    doc.addImage(canvas.toDataURL('image/jpeg', 0.94), 'JPEG', 0, 0, paperW, paperH);
+    doc.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, paperW, paperH);
     if (opts.isSample) {
       doc.setFont('helvetica', 'bold').setFontSize(36).setTextColor(isDarkTicket ? 68 : 210);
       doc.text('SAMPLE', paperW / 2, paperH / 2, { align: 'center', angle: 35 });

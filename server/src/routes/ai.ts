@@ -28,7 +28,8 @@ const RefineFieldRequestSchema = z.object({
   fieldRole: z.string().min(1).max(60),
   multiline: z.boolean().optional().default(false),
   text: z.string().min(1).max(600),
-  siblingContext: z.string().max(300).optional().default('')
+  siblingContext: z.string().max(300).optional().default(''),
+  bypassCache: z.boolean().optional().default(false)
 });
 
 type CopyCategory = 'typo' | 'grammar' | 'english' | 'clarity' | 'tone';
@@ -134,7 +135,8 @@ const REFINE_SYSTEM_PROMPT = [
   '6. When multiline=false: strictly single-line text with NO "\\n" characters.',
   '7. If the input is Indonesian, mixed language, rough notes, or has typos, translate & elevate all 3 options into natural 707 editorial English while keeping the exact meaning.',
   '8. Stay faithful to proper nouns, brand names, event titles, and {{variables}} — never invent fake dates, venues, methods (like WhatsApp), or details not present in the draft or context.',
-  '9. Keep each "reason" under 8 words.'
+  '9. Keep each "reason" under 8 words.',
+  '10. If "freshRetry" is true, generate 3 fresh, distinct phrasing angles that feel noticeably new while still staying faithful to the author\'s core message.'
 ].join('\n');
 
 function getCandidateModels(): string[] {
@@ -148,12 +150,13 @@ async function callGeminiJson(
   systemPrompt: string,
   userPayload: string,
   responseSchema: Record<string, any>,
-  maxOutputTokens = 1024
+  maxOutputTokens = 1024,
+  temperature = 0.35
 ): Promise<{ ok: true; data: any; model: string } | { ok: false; status: number; message: string }> {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
   const generationConfig: Record<string, any> = {
-    temperature: 0.35,
+    temperature,
     maxOutputTokens,
     responseMimeType: 'application/json',
     responseSchema
@@ -349,7 +352,7 @@ aiRouter.post('/refine-field', async (req, res) => {
     return res.status(400).json({ error: 'Invalid refine field payload.' });
   }
 
-  const { brandName, campaignTitle, campaignGoal, pageRole, widgetType, fieldRole, multiline, text, siblingContext } = parsed.data;
+  const { brandName, campaignTitle, campaignGoal, pageRole, widgetType, fieldRole, multiline, text, siblingContext, bypassCache } = parsed.data;
   const trimmed = text.trim();
   if (!trimmed) {
     return res.status(400).json({ error: 'Write a word or draft first to refine.' });
@@ -357,7 +360,7 @@ aiRouter.post('/refine-field', async (req, res) => {
 
   pruneMap(refineCache);
   const cacheKey = hashPayload({ brandName, campaignGoal, pageRole, widgetType, fieldRole, multiline, trimmed, siblingContext });
-  const cached = refineCache.get(cacheKey);
+  const cached = !bypassCache ? refineCache.get(cacheKey) : undefined;
   if (cached && cached.expiresAt > Date.now()) {
     return res.json({
       options: cached.options,
@@ -370,7 +373,7 @@ aiRouter.post('/refine-field', async (req, res) => {
 
   const userKey = String((req as any).user?.id || req.ip || 'anon');
   const now = Date.now();
-  if (now - (lastRefineByUser.get(userKey) || 0) < 1200) {
+  if (now - (lastRefineByUser.get(userKey) || 0) < 600) {
     return res.status(429).json({
       error: 'Give it a second before refining again.',
       code: 'rate_limited'
@@ -387,6 +390,7 @@ aiRouter.post('/refine-field', async (req, res) => {
     fieldRole,
     multiline: Boolean(multiline),
     context: siblingContext || undefined,
+    freshRetry: bypassCache || undefined,
     text: trimmed
   });
 
@@ -411,7 +415,15 @@ aiRouter.post('/refine-field', async (req, res) => {
 
   let lastError: { status: number; message: string } = { status: 502, message: 'Refine unavailable.' };
   for (const model of getCandidateModels()) {
-    const result = await callGeminiJson(apiKey, model, REFINE_SYSTEM_PROMPT, userPayload, schema, 768);
+    const result = await callGeminiJson(
+      apiKey,
+      model,
+      REFINE_SYSTEM_PROMPT,
+      userPayload,
+      schema,
+      768,
+      bypassCache ? 0.72 : 0.35
+    );
     if (result.ok) {
       const rawOptions: any[] = Array.isArray(result.data?.options) ? result.data.options : [];
       const seenTexts = new Set<string>();

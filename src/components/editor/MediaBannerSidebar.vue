@@ -52,12 +52,14 @@
           <template v-if="currentImageUrl && !isCurrentSolidSpace">
             <video
               v-if="isCurrentMediaVideo"
+              v-ios-autoplay="isVideoLoopEnabled"
               :src="currentImageUrl"
               autoplay
               muted
-              loop
+              :loop="isVideoLoopEnabled"
               playsinline
-              class="size-full object-cover absolute inset-0"
+              webkit-playsinline
+              class="size-full object-cover absolute inset-0 pointer-events-none"
               @error="handleUploadThumbError"
             />
             <img 
@@ -108,6 +110,33 @@
               <span>{{ pick(' or drop photo / video', ' atau tarik foto / video') }}</span>
             </p>
           </template>
+        </div>
+
+        <!-- Video Playback Options (Visible Only When Hero Banner Media Is a Video) -->
+        <div
+          v-if="currentImageUrl && !isCurrentSolidSpace && isCurrentMediaVideo"
+          class="w-full flex items-center justify-between gap-3 pt-3"
+        >
+          <div class="flex items-center gap-1.5 min-w-0">
+            <p class="font-707 font-medium text-[12.5px] leading-[17px] text-black truncate">
+              {{ pick('Loop Video', 'Putar Berulang') }}
+            </p>
+            <InfoHint :text="pick('Keep playing continuously in the background. Turn off to play once and stop on the final frame.', 'Putar video terus-menerus di latar belakang. Matikan agar video diputar sekali lalu berhenti di frame terakhir.')" />
+          </div>
+          <button
+            type="button"
+            role="switch"
+            :aria-checked="isVideoLoopEnabled"
+            @click="toggleVideoLoop"
+            class="apple-glass-switch h-[22px] w-[40px] focus:outline-none shrink-0"
+            :class="{ 'is-on': isVideoLoopEnabled }"
+          >
+            <span
+              aria-hidden="true"
+              class="apple-glass-switch-thumb h-[17px] w-[17px]"
+              :class="isVideoLoopEnabled ? 'translate-x-[18px]' : 'translate-x-0'"
+            />
+          </button>
         </div>
       </div>
 
@@ -724,6 +753,7 @@
 <script setup lang="ts">
 import { LOGO_HEIGHT, clampLogoHeight, LOGO_VERTICAL_POSITION, clampLogoVerticalPosition } from './logoSize.ts';
 import { sizedUrl, isVideoUrl, isVideoFile, registerVideoBlobUrl, unregisterVideoBlobUrl } from '../../services/responsiveImage.ts';
+import { vIosAutoplay } from '../../utils/iosVideoAutoplay.ts';
 import StudioRangeSlider from '../common/StudioRangeSlider.vue';
 import { ref, computed, watch, nextTick } from 'vue';
 import { useEditorStore } from '../../stores/editorStore.ts';
@@ -1089,6 +1119,13 @@ function handleMediaDrop(event: DragEvent) {
 
 const isUploadingMedia = ref(false);
 const isCurrentMediaVideo = computed(() => isVideoUrl(currentImageUrl.value));
+const isVideoLoopEnabled = computed(() => targetWidget.value?.props?.videoLoop !== false);
+
+function toggleVideoLoop() {
+  updateHeroProps({
+    videoLoop: !isVideoLoopEnabled.value
+  });
+}
 
 async function processFile(file: File) {
   const isVideo = isVideoFile(file);

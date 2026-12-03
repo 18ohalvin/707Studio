@@ -197,6 +197,26 @@
             </button>
 
             <button
+              v-if="showInstallOption"
+              type="button"
+              @click="handleInstallApp"
+              class="profile-row"
+              :class="rowThemeClass"
+              role="menuitem"
+            >
+              <span class="profile-row-left">
+                <Download class="profile-row-ico" :class="icoThemeClass" />
+                <span>{{ pick('Install 707 Studio', 'Pasang 707 Studio') }}</span>
+              </span>
+              <span
+                class="text-[10px] font-medium px-[5px] py-[1px] rounded-[4px] leading-[13px]"
+                :class="isDark ? 'bg-white/[0.12] text-[#e5e5e5]' : 'bg-black/[0.06] text-[#525252]'"
+              >
+                {{ isSafari ? 'Safari' : 'App' }}
+              </span>
+            </button>
+
+            <button
               type="button"
               @click="activePanel = 'help'"
               class="profile-row"
@@ -572,6 +592,26 @@
         <div v-else-if="activePanel === 'release-notes'" class="flex flex-col w-full">
           <div class="profile-sub-header" :class="subHeaderBorderClass">
             <button
+              v-if="showInstallOption"
+              type="button"
+              @click="handleInstallApp"
+              class="profile-row"
+              :class="rowThemeClass"
+              role="menuitem"
+            >
+              <span class="profile-row-left">
+                <Download class="profile-row-ico" :class="icoThemeClass" />
+                <span>{{ pick('Install 707 Studio', 'Pasang 707 Studio') }}</span>
+              </span>
+              <span
+                class="text-[10px] font-medium px-[5px] py-[1px] rounded-[4px] leading-[13px]"
+                :class="isDark ? 'bg-white/[0.12] text-[#e5e5e5]' : 'bg-black/[0.06] text-[#525252]'"
+              >
+                {{ isSafari ? 'Safari' : 'App' }}
+              </span>
+            </button>
+
+            <button
               type="button"
               @click="activePanel = 'help'"
               class="inline-flex items-center gap-[5px] px-[5px] py-[4px] rounded-[8px] border-0 bg-transparent text-[12.5px] font-medium cursor-pointer transition-colors"
@@ -683,8 +723,10 @@ import {
   SlidersHorizontal,
   LayoutGrid,
   RotateCcw,
-  Check
+  Check,
+  Download
 } from 'lucide-vue-next';
+import { usePwaInstall } from '../../utils/pwaInstall.ts';
 import { useBrandStore } from '../../stores/brandStore.ts';
 import { useAuthStore } from '../../stores/authStore.ts';
 import { useEditorStore } from '../../stores/editorStore.ts';
@@ -723,6 +765,21 @@ const brandStore = useBrandStore();
 const authStore = useAuthStore();
 const editorStore = useEditorStore();
 const themeStore = useThemeStore();
+const { showInstallOption, isSafari, isIos, triggerInstall } = usePwaInstall();
+
+async function handleInstallApp() {
+  const outcome = await triggerInstall();
+  emit('close');
+  if (outcome === 'accepted') {
+    editorStore.showToast(pick('Installing 707 Design Studio…', 'Memasang 707 Design Studio…'));
+  } else if (outcome === 'safari_hint') {
+    editorStore.showToast(
+      isIos
+        ? pick('In Safari, tap Share (↑) → Add to Home Screen.', 'Di Safari, ketuk Bagikan (↑) → Tambah ke Layar Utama.')
+        : pick('In Safari, click File → Add to Dock (or Share → Add to Dock).', 'Di Safari, klik File → Tambahkan ke Dock (atau Bagikan → Tambahkan ke Dock).')
+    );
+  }
+}
 
 const switchableBrands = computed<Brand[]>(() => {
   if (!authStore.isAuthenticated) return [];

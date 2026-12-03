@@ -216,4 +216,33 @@ describe('copyReview — Token-Lean Copy Extractor & Safe Patch Builder', () => 
     const choicePatch = buildCopyFixPatch(pages[0].widget_tree[1], choiceModalItem, 'VIP ACCESS DETAILS');
     expect(choicePatch?.options?.[0]?.routeModalProps?.title).toBe('VIP ACCESS DETAILS');
   });
+
+  it('syncs all button label aliases when applying GuestEPass CTA refinements', () => {
+    const pages: ActivationPage[] = [
+      makePage('p3', 'Pass & Confirmation', [
+        {
+          id: 'pass1',
+          type: 'GuestEPass',
+          props: {
+            heading: 'CONFIRMED.\nYOUR PASS IS READY.',
+            buttonText: 'DOWNLOAD E-PASS',
+            ctaLabel: 'DOWNLOAD E-PASS',
+            isCtaEnabled: true
+          }
+        }
+      ])
+    ];
+
+    const items = extractCampaignCopyItems(pages);
+    const btnItem = items.find(it => it.text === 'DOWNLOAD E-PASS')!;
+    expect(btnItem).toBeTruthy();
+
+    const patch = buildCopyFixPatch(pages[0].widget_tree[0], btnItem, 'DOWNLOAD PASS');
+    expect(patch).toEqual({
+      buttonText: 'DOWNLOAD PASS',
+      ctaLabel: 'DOWNLOAD PASS',
+      buttonLabel: 'DOWNLOAD PASS',
+      label: 'DOWNLOAD PASS'
+    });
+  });
 });
