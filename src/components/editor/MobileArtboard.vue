@@ -2331,12 +2331,12 @@ more</span>
                 />
               </div>
 
-              <!-- 2. Editorial Headline (Regular Weight 400 · Helvetica Neue · 0 Kerning) -->
+              <!-- 2. Editorial Headline (Display Step: 24px · Regular 400 · Helvetica Neue · 0 Kerning) -->
               <div class="flex flex-col gap-[6px]">
-                <h2 class="font-normal text-[23px] sm:text-[25px] leading-[1.15] uppercase text-black whitespace-pre-line break-words">
+                <h2 class="font-normal text-[24px] leading-[1.15] uppercase text-black whitespace-pre-line break-words">
                   {{ getPassHeadline(widget) }}
                 </h2>
-                <p v-if="isLivePass && livePass!.waitlisted" class="text-[12.5px] leading-[18px] text-neutral-600">
+                <p v-if="isLivePass && livePass!.waitlisted" class="text-[12px] leading-[17px] text-neutral-600">
                   Your details are held. We will write to you the moment a place opens — this code does not admit you until then.
                 </p>
               </div>
@@ -2483,15 +2483,15 @@ more</span>
                   </svg>
                 </div>
 
-                <!-- Right Stack: Edge-Aligned Top-to-Bottom with QR Height (Type · Access ID · Valid For · Scan Caption) -->
-                <div class="flex-1 min-w-0 min-h-[168px] py-[2px] flex flex-col items-start justify-between gap-[8px] text-left">
+                <!-- Right Stack: 3 Clean Gate Essentials Edge-Aligned with 168px QR (Type · Access ID · Valid For) -->
+                <div class="flex-1 min-w-0 min-h-[168px] py-[4px] flex flex-col items-start justify-between gap-[10px] text-left">
                   <span class="inline-flex items-center h-[21px] px-[8px] rounded-[4px] bg-black/[0.07] text-[10px] font-medium uppercase tracking-[0.06em] text-black">
                     {{ getGuestType(widget) }}
                   </span>
 
                   <div class="flex flex-col items-start gap-[2px] min-w-0 w-full">
-                    <span class="text-[9.5px] font-normal uppercase tracking-[0.06em] text-black/45">
-                      ACCESS ID
+                    <span class="text-[10px] font-normal uppercase tracking-[0.06em] text-black/45 leading-[1.3]">
+                      {{ copiedAccessId ? 'COPIED' : 'ACCESS ID' }}
                     </span>
                     <button
                       type="button"
@@ -2499,7 +2499,7 @@ more</span>
                       class="inline-flex items-center gap-[6px] -ml-[4px] px-[4px] py-[1px] rounded-[5px] hover:bg-black/[0.05] transition-colors cursor-pointer group/copy max-w-full"
                       title="Copy Access ID"
                     >
-                      <span class="font-mono text-[17px] leading-[21px] font-medium uppercase text-black tabular-nums truncate">
+                      <span class="text-[13px] leading-[1.35] font-medium uppercase text-black tabular-nums truncate">
                         {{ getAccessId(widget) }}
                       </span>
                       <Check v-if="copiedAccessId" class="w-3.5 h-3.5 text-emerald-600 shrink-0" />
@@ -2507,30 +2507,26 @@ more</span>
                     </button>
                   </div>
 
-                  <!-- Compact Valid Day / Admission Readout (Lives Right Beside QR for Instant Gate Verification) -->
-                  <div v-if="getValidForSessions(widget).length > 0" class="flex flex-col items-start gap-[1px] min-w-0 w-full">
-                    <span class="text-[9.5px] font-normal uppercase tracking-[0.06em] text-black/45">
+                  <!-- Compact Valid Day / Admission Readout (Same 10px Label / 13px Value Rhythm) -->
+                  <div v-if="getValidForSessions(widget).length > 0" class="flex flex-col items-start gap-[2px] min-w-0 w-full">
+                    <span class="text-[10px] font-normal uppercase tracking-[0.06em] text-black/45 leading-[1.3]">
                       VALID FOR
                     </span>
                     <template v-if="getValidForSessions(widget).length === 1">
-                      <span class="text-[12px] font-medium leading-[1.25] text-black line-clamp-2 break-words">
+                      <span class="text-[13px] font-medium leading-[1.35] uppercase text-black line-clamp-2 break-words">
                         {{ getValidForSessions(widget)[0].label }}
                       </span>
                       <span
                         v-if="getValidForSessions(widget)[0].sublabel"
-                        class="text-[10.5px] font-normal leading-[1.3] text-black/55 tabular-nums truncate max-w-full"
+                        class="text-[10px] font-normal leading-[1.35] uppercase text-black/50 tabular-nums truncate max-w-full"
                       >
                         {{ getValidForSessions(widget)[0].sublabel }}
                       </span>
                     </template>
-                    <span v-else class="text-[11.5px] font-medium leading-[1.25] text-black">
-                      {{ getValidForSessions(widget).length }} Sessions · See below
+                    <span v-else class="text-[13px] font-medium leading-[1.35] uppercase text-black">
+                      {{ getValidForSessions(widget).length }} SESSIONS
                     </span>
                   </div>
-
-                  <span class="text-[9.5px] font-normal uppercase tracking-[0.06em] text-black/42 leading-[1.3]">
-                    {{ copiedAccessId ? 'Copied to clipboard' : 'Scan at entrance' }}
-                  </span>
                 </div>
               </div>
 
@@ -2542,15 +2538,15 @@ more</span>
                 <!-- Subtle Perforated Boarding-Pass Divider -->
                 <div class="w-full border-t border-dashed border-black/[0.15]" />
 
-                <!-- 4. Pass Information Manifest (Full-Width Guest Name + Balanced 2-Column Grid) -->
+                <!-- 4. Pass Information Manifest (Gate Essentials + Optional Collapsible Extra Details) -->
                 <div class="flex flex-col gap-[14px] w-full">
-                  <!-- Guest Name Hero Row (Full width so full names breathe cleanly) -->
+                  <!-- Guest Name Row -->
                   <div class="flex items-start justify-between gap-3 w-full">
-                    <div class="flex flex-col gap-[3px] min-w-0 flex-1">
-                      <span class="text-[9.5px] font-normal text-black/45 uppercase tracking-[0.06em]">
+                    <div class="flex flex-col gap-[2px] min-w-0 flex-1">
+                      <span class="text-[10px] font-normal text-black/45 uppercase tracking-[0.06em] leading-[1.3]">
                         GUEST NAME
                       </span>
-                      <span class="text-[16px] font-medium leading-[1.25] text-black uppercase break-words">
+                      <span class="text-[13px] font-medium leading-[1.35] text-black uppercase break-words">
                         {{ getGuestName(widget) }}
                       </span>
                     </div>
@@ -2563,30 +2559,59 @@ more</span>
                     </span>
                   </div>
 
-                  <!-- Balanced 2-Column Metadata Grid (Venue, Contact, Dynamic Verified Columns — Zero Duplicate Access ID) -->
-                  <div class="grid grid-cols-2 gap-x-[18px] gap-y-[13px] w-full">
+                  <!-- Primary Gate Essentials Grid (Venue + Top 2 Identifiers — Clean, Zero Receipt Clutter) -->
+                  <div class="grid grid-cols-2 gap-x-[18px] gap-y-[14px] w-full">
                     <div
-                      v-for="item in getPassManifestFields(widget)"
+                      v-for="item in getPassManifestSplit(widget).primary"
                       :key="item.key"
                       class="flex flex-col gap-[2px] min-w-0"
                       :class="item.spanFull ? 'col-span-2' : 'col-span-1'"
                     >
-                      <span class="text-[9.5px] font-normal text-black/45 uppercase tracking-[0.06em] truncate">
+                      <span class="text-[10px] font-normal text-black/45 uppercase tracking-[0.06em] leading-[1.3] truncate">
                         {{ item.label }}
                       </span>
                       <span
-                        class="text-black break-words"
-                        :class="[
-                          item.isMono
-                            ? 'font-mono tabular-nums text-[12px] font-medium leading-[1.35] tracking-[-0.01em]'
-                            : 'text-[12.5px] font-medium leading-[1.3]',
-                          item.lowercase ? 'lowercase' : 'uppercase'
-                        ]"
+                        class="text-[13px] font-medium leading-[1.35] text-black break-words tabular-nums"
+                        :class="item.lowercase ? 'lowercase' : 'uppercase'"
                       >
                         {{ item.value }}
                       </span>
                     </div>
                   </div>
+
+                  <!-- Optional Extra Database Details (Collapsed by default so mobile pass stays ultra-clean) -->
+                  <template v-if="getPassManifestSplit(widget).extra.length > 0">
+                    <div
+                      v-if="showPassExtraDetails"
+                      class="grid grid-cols-2 gap-x-[18px] gap-y-[14px] w-full pt-[14px] border-t-[0.5px] border-black/10"
+                    >
+                      <div
+                        v-for="item in getPassManifestSplit(widget).extra"
+                        :key="item.key"
+                        class="flex flex-col gap-[2px] min-w-0"
+                        :class="item.spanFull ? 'col-span-2' : 'col-span-1'"
+                      >
+                        <span class="text-[10px] font-normal text-black/45 uppercase tracking-[0.06em] leading-[1.3] truncate">
+                          {{ item.label }}
+                        </span>
+                        <span
+                          class="text-[13px] font-medium leading-[1.35] text-black break-words tabular-nums"
+                          :class="item.lowercase ? 'lowercase' : 'uppercase'"
+                        >
+                          {{ item.value }}
+                        </span>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      @click.stop="showPassExtraDetails = !showPassExtraDetails"
+                      class="self-start inline-flex items-center gap-[5px] py-[2px] bg-transparent border-0 text-[10px] font-medium uppercase tracking-[0.06em] text-black/45 hover:text-black transition-colors cursor-pointer"
+                    >
+                      <span>{{ showPassExtraDetails ? 'Hide extra details' : `View ${getPassManifestSplit(widget).extra.length} more details` }}</span>
+                      <ChevronDown class="size-[12px] transition-transform duration-200" :class="{ 'rotate-180': showPassExtraDetails }" />
+                    </button>
+                  </template>
                 </div>
 
                 <!-- 5. ACCESS VALID FOR Section (Shown below only for multi-session passes or when QR strip is hidden) -->
@@ -2594,7 +2619,7 @@ more</span>
                   v-if="getValidForSessions(widget).length > 1 || widget.props?.showQrCode === false || widget.type === 'LiveQueuePass' || widget.props?.passMode === 'queue' || (isLivePass && livePass!.waitlisted)"
                   class="flex flex-col gap-[6px] w-full pt-[14px] border-t-[0.5px] border-black/10"
                 >
-                  <span class="text-[9.5px] font-normal text-black/45 uppercase tracking-[0.06em]">
+                  <span class="text-[10px] font-normal text-black/45 uppercase tracking-[0.06em] leading-[1.3]">
                     ACCESS VALID FOR
                   </span>
 
@@ -2605,16 +2630,16 @@ more</span>
                       class="w-full select-none py-[8px] first:pt-[2px] last:pb-[2px] flex flex-col gap-[2px]"
                     >
                       <div class="flex items-baseline justify-between w-full gap-3">
-                        <span class="font-medium text-[12.5px] leading-[17px] text-black truncate">
+                        <span class="font-medium text-[13px] leading-[1.35] uppercase text-black truncate">
                           {{ sessionItem.label }}
                         </span>
-                        <span v-if="sessionItem.sublabel" class="shrink-0 font-normal text-[11px] leading-[16px] text-black/50 tabular-nums">
+                        <span v-if="sessionItem.sublabel" class="shrink-0 font-normal text-[10px] leading-[1.35] uppercase text-black/50 tabular-nums">
                           {{ sessionItem.sublabel }}
                         </span>
                       </div>
                       <div
                         v-if="sessionItem.description && sessionItem.description.trim()"
-                        class="font-normal text-[11.5px] leading-[16px] text-black/55 whitespace-pre-line"
+                        class="font-normal text-[10px] leading-[1.4] text-black/55 whitespace-pre-line"
                       >
                         {{ sessionItem.description }}
                       </div>
@@ -2627,20 +2652,20 @@ more</span>
                   v-if="!stickyButtonForThisPage && !(isLivePass && livePass!.waitlisted)"
                   type="button"
                   @click.stop="downloadPass(widget)"
-                  class="w-full h-[54px] px-[16px] rounded-none bg-black text-white text-[13.5px] font-medium uppercase tracking-[0.04em] apple-cta-btn apple-cta-btn-dark flex items-center justify-center gap-2 cursor-pointer transition-all"
+                  class="w-full h-[54px] px-[16px] rounded-none bg-black text-white text-[13px] font-medium uppercase tracking-[0.04em] apple-cta-btn apple-cta-btn-dark flex items-center justify-center gap-2 cursor-pointer transition-all"
                 >
                   <Download class="w-4 h-4 stroke-[1.9]" />
                   <span>Download PDF Pass</span>
                 </button>
 
-                <!-- 7. Quiet, Refined Support Footer -->
-                <div v-if="widget.props?.showFooterNotice ?? true" class="flex items-start gap-[8px] w-full pt-[14px] border-t border-black/[0.08]">
-                  <Info class="size-[14px] text-black/40 shrink-0 mt-[1px]" />
+                <!-- 7. Quiet, Refined Support Footer (Auto-hidden when no email was used, e.g. WhatsApp Invite Check) -->
+                <div v-if="shouldShowEmailNotice(widget)" class="flex items-start gap-[8px] w-full pt-[14px] border-t border-black/[0.08]">
+                  <Info class="size-[13px] text-black/40 shrink-0 mt-[1px]" />
                   <div class="flex flex-col gap-[2px] min-w-0">
-                    <span class="font-medium text-[10.5px] leading-[14px] text-black/75 uppercase">
+                    <span class="font-medium text-[10px] leading-[1.35] text-black/75 uppercase tracking-[0.04em]">
                       {{ widget.props?.footerNoticeTitle || "DIDN'T RECEIVE THE EMAIL?" }}
                     </span>
-                    <p class="font-normal text-[11px] leading-[15px] text-black/55">
+                    <p class="font-normal text-[10px] leading-[1.4] text-black/55">
                       <template v-for="(token, tkIdx) in parseNoticeTokens(widget)" :key="tkIdx">
                         <span v-if="token.type === 'text'">{{ token.text }}</span>
                         <a 
@@ -3190,10 +3215,10 @@ more</span>
               <div class="w-[36px] h-[4px] rounded-full bg-black/15" />
             </div>
 
-            <!-- Sheet Top Fixed Header (Status Eyebrow + Close + Title + Subtitle) -->
+            <!-- Sheet Top Fixed Header (Status Eyebrow + Close + Title + Subtitle — Unified 3-Step Swiss Type Scale) -->
             <div class="px-[24px] pt-[8px] pb-[14px] shrink-0 flex flex-col items-start w-full">
               <div class="flex items-center justify-between gap-2 w-full mb-[10px]">
-                <span class="inline-flex items-center gap-[6px] text-[10px] font-mono uppercase tracking-[0.11em] text-black/55">
+                <span class="inline-flex items-center gap-[6px] text-[10px] font-medium uppercase tracking-[0.08em] text-black/55">
                   <span class="size-[15px] rounded-full bg-black text-white inline-flex items-center justify-center shrink-0">
                     <Check class="size-[9.5px] stroke-[2.75]" />
                   </span>
@@ -3215,38 +3240,38 @@ more</span>
               </h3>
               <p
                 v-if="displayedVerificationConfirm.subtitle"
-                class="font-707 font-normal text-[12.5px] leading-[18px] text-black/55 mt-[4px] whitespace-pre-line"
+                class="font-707 font-normal text-[12px] leading-[17px] text-black/55 mt-[4px] whitespace-pre-line"
               >
                 {{ displayedVerificationConfirm.subtitle }}
               </p>
             </div>
 
-            <!-- Scrollable Editorial Identity Details (Flat directly on sheet — no inner container box) -->
+            <!-- Scrollable Editorial Identity Details (Flat on sheet · Strict 10px Labels / 13px Values) -->
             <div class="flex-1 overflow-y-auto no-scrollbar px-[24px] w-full overscroll-contain">
               <div class="w-full border-t-[0.5px] border-b-[0.5px] border-black/10">
                 <!-- Hero Identity Block (Full Name + Role · Organization) -->
                 <div
                   v-if="verificationConfirmLayout.heroName"
-                  class="py-[14px] flex flex-col gap-[3px]"
+                  class="py-[14px] flex flex-col gap-[2px]"
                 >
-                  <span class="text-[9.5px] font-normal uppercase tracking-[0.09em] text-black/40">
+                  <span class="text-[10px] font-normal uppercase tracking-[0.06em] text-black/45 leading-[1.3]">
                     {{ verificationConfirmLayout.heroName.label }}
                   </span>
-                  <div class="text-[20px] font-medium leading-[25px] tracking-[-0.015em] text-black break-words">
+                  <div class="text-[18px] font-medium leading-[1.3] tracking-[-0.01em] text-black break-words">
                     {{ verificationConfirmLayout.heroName.value }}
                   </div>
                   <p
                     v-if="verificationConfirmLayout.heroSubline"
-                    class="text-[12.5px] font-normal leading-[17px] text-black/60 mt-[1px] break-words"
+                    class="text-[12px] font-normal leading-[1.4] text-black/60 mt-[1px] break-words"
                   >
                     {{ verificationConfirmLayout.heroSubline }}
                   </p>
                 </div>
 
-                <!-- 2-Column Boarding-Pass Metadata Grid -->
+                <!-- 2-Column Metadata Grid (Unified 10px Labels · 13px Values, Single Font Family + tabular-nums) -->
                 <div
                   v-if="verificationConfirmLayout.gridFields.length > 0"
-                  class="grid grid-cols-2 gap-x-[20px] gap-y-[12px] py-[14px]"
+                  class="grid grid-cols-2 gap-x-[20px] gap-y-[13px] py-[14px]"
                   :class="verificationConfirmLayout.heroName ? 'border-t-[0.5px] border-black/10' : ''"
                 >
                   <div
@@ -3255,15 +3280,10 @@ more</span>
                     class="flex flex-col gap-[2px] min-w-0"
                     :class="field.spanFull ? 'col-span-2' : 'col-span-1'"
                   >
-                    <span class="text-[9.5px] font-normal uppercase tracking-[0.08em] text-black/45 truncate">
+                    <span class="text-[10px] font-normal uppercase tracking-[0.06em] text-black/45 leading-[1.3] truncate">
                       {{ field.label }}
                     </span>
-                    <span
-                      class="text-black break-words"
-                      :class="field.isMono
-                        ? 'font-mono tabular-nums text-[12.5px] font-medium leading-[18px] tracking-[-0.01em]'
-                        : 'text-[13px] font-medium leading-[18px]'"
-                    >
+                    <span class="text-[13px] font-medium leading-[1.35] text-black break-words tabular-nums">
                       {{ field.displayValue }}
                     </span>
                   </div>
@@ -3279,7 +3299,7 @@ more</span>
               <button
                 type="button"
                 @click.stop="handleVerificationConfirmYes"
-                class="apple-cta-btn apple-cta-btn-dark bg-black text-white hover:bg-neutral-900 active:bg-neutral-800 w-full h-[54px] px-[16px] py-[14px] rounded-none flex items-center justify-center font-707 font-medium text-[13.5px] leading-[18px] tracking-[0.04em] uppercase cursor-pointer border-0 outline-none shadow-none transition-all"
+                class="apple-cta-btn apple-cta-btn-dark bg-black text-white hover:bg-neutral-900 active:bg-neutral-800 w-full h-[54px] px-[16px] py-[14px] rounded-none flex items-center justify-center font-707 font-medium text-[13px] leading-[18px] tracking-[0.04em] uppercase cursor-pointer border-0 outline-none shadow-none transition-all"
               >
                 <span class="truncate">{{ displayedVerificationConfirm.primaryLabel }}</span>
               </button>
@@ -8622,76 +8642,18 @@ function getPassVerifiedDetails(_widget: any): Array<{ label: string; value: str
   return details;
 }
 
-function getPassManifestFields(widget: any): Array<{
+type PassManifestField = {
   key: string;
   label: string;
   value: string;
-  isMono?: boolean;
   lowercase?: boolean;
   spanFull?: boolean;
-}> {
-  const items: Array<{
-    key: string;
-    label: string;
-    value: string;
-    isMono?: boolean;
-    lowercase?: boolean;
-    spanFull?: boolean;
-  }> = [];
+};
 
-  const qrStripHidden =
-    widget.props?.showQrCode === false ||
-    widget.type === 'LiveQueuePass' ||
-    widget.props?.passMode === 'queue' ||
-    (isLivePass.value && livePass?.waitlisted);
+const showPassExtraDetails = ref(false);
 
-  if (qrStripHidden) {
-    items.push({
-      key: 'access_id',
-      label: 'ACCESS ID',
-      value: getAccessId(widget),
-      isMono: true
-    });
-  }
-
-  const venueVal = String(getVenue(widget) || '').trim();
-  if (venueVal) {
-    items.push({
-      key: 'venue',
-      label: 'VENUE',
-      value: venueVal
-    });
-  }
-
-  const contact = getPassContactField(widget);
-  if (contact?.value) {
-    const isPhone = contact.label === 'WHATSAPP';
-    const formatted = isPhone ? formatConfirmPhoneValue(contact.value) : contact.value;
-    items.push({
-      key: `contact_${contact.label.toLowerCase()}`,
-      label: contact.label,
-      value: formatted,
-      isMono: isPhone,
-      lowercase: Boolean(contact.lowercase),
-      spanFull: !isPhone && formatted.length > 22
-    });
-  }
-
-  for (const d of getPassVerifiedDetails(widget)) {
-    const lower = d.label.toLowerCase();
-    const isPhone = /\b(phone|whatsapp|wa|telp|mobile|hp)\b/.test(lower);
-    const isMono = isPhone || /\b(id|nik|nip|code|kode|employee|badge|member)\b/.test(lower);
-    const val = isPhone ? formatConfirmPhoneValue(d.value) : d.value;
-    items.push({
-      key: `detail_${d.label}`,
-      label: d.label,
-      value: val,
-      isMono,
-      spanFull: val.length > 26
-    });
-  }
-
-  // Prevent awkward lonely half-cell on the last row of the 2-column grid
+function balanceTwoColGrid(list: PassManifestField[]): PassManifestField[] {
+  const items = list.map(item => ({ ...item }));
   let colCursor = 0;
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
@@ -8708,8 +8670,105 @@ function getPassManifestFields(widget: any): Array<{
       }
     }
   }
-
   return items;
+}
+
+function shouldShowEmailNotice(widget: any): boolean {
+  if (widget.props?.showFooterNotice === false) return false;
+  const contact = getPassContactField(widget);
+  return contact?.label === 'EMAIL';
+}
+
+function getPassManifestSplit(widget: any): {
+  primary: PassManifestField[];
+  extra: PassManifestField[];
+} {
+  const primary: PassManifestField[] = [];
+  const extra: PassManifestField[] = [];
+
+  const qrStripHidden =
+    widget.props?.showQrCode === false ||
+    widget.type === 'LiveQueuePass' ||
+    widget.props?.passMode === 'queue' ||
+    (isLivePass.value && livePass?.waitlisted);
+
+  if (qrStripHidden) {
+    primary.push({
+      key: 'access_id',
+      label: 'ACCESS ID',
+      value: getAccessId(widget)
+    });
+  }
+
+  const venueVal = String(getVenue(widget) || '').trim();
+  if (venueVal) {
+    primary.push({
+      key: 'venue',
+      label: 'VENUE',
+      value: venueVal
+    });
+  }
+
+  const verifiedDetails = getPassVerifiedDetails(widget).map(d => {
+    const lower = d.label.toLowerCase();
+    const isPhone = /\b(phone|whatsapp|wa|telp|mobile|hp)\b/.test(lower);
+    const val = isPhone ? formatConfirmPhoneValue(d.value) : d.value;
+    return {
+      key: `detail_${d.label}`,
+      label: d.label,
+      value: val,
+      spanFull: val.length > 26
+    } as PassManifestField;
+  });
+
+  const contact = getPassContactField(widget);
+  const contactField: PassManifestField | null = contact?.value
+    ? (() => {
+        const isPhone = contact.label === 'WHATSAPP';
+        const formatted = isPhone ? formatConfirmPhoneValue(contact.value) : contact.value;
+        return {
+          key: `contact_${contact.label.toLowerCase()}`,
+          label: contact.label,
+          value: formatted,
+          lowercase: Boolean(contact.lowercase),
+          spanFull: !isPhone && formatted.length > 22
+        };
+      })()
+    : null;
+
+  if (verifiedDetails.length > 0) {
+    // Keep only top 2 gate essentials beside Venue on the pass screen (ID + Organization/Role),
+    // and tuck the remaining database columns under the clean collapsible toggle.
+    const used = new Set<string>();
+    const pickFirst = (re: RegExp) => {
+      const found = verifiedDetails.find(f => !used.has(f.key) && re.test(f.label.toLowerCase()));
+      if (found) {
+        used.add(found.key);
+        primary.push(found);
+      }
+    };
+    pickFirst(/\b(id|nik|nip|code|kode|employee|badge|member)\b/);
+    pickFirst(/\b(organization|organisation|company|brand|branch|store|outlet|job\s*position|position|role|department)\b/);
+    // If neither pattern matched, still show up to 2 verified details so the pass stays informative
+    for (const f of verifiedDetails) {
+      if (used.size >= 2) break;
+      if (!used.has(f.key)) {
+        used.add(f.key);
+        primary.push(f);
+      }
+    }
+    if (contactField) extra.push(contactField);
+    for (const f of verifiedDetails) {
+      if (!used.has(f.key)) extra.push(f);
+    }
+  } else if (contactField) {
+    primary.push(contactField);
+  }
+
+  return {
+    primary: balanceTwoColGrid(primary),
+    extra: balanceTwoColGrid(extra)
+  };
 }
 
 function getAccessId(widget: any) {
