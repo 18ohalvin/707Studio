@@ -386,7 +386,7 @@ const passWidget = computed(() =>
   null
 );
 const hasLiveQueue = computed(() =>
-  passWidget.value?.type === 'LiveQueuePass' || Boolean(livePass?.queueNumber)
+  passWidget.value?.type === 'LiveQueuePass'
 );
 
 const displayCampaignTitle = computed(() =>
