@@ -2629,6 +2629,11 @@ html[data-theme="dark"] .editor-inspector-rail .text-neutral-400 {
   color: #a3a3a3 !important;
 }
 
+/* Action text links & icon accents: white in Dark Mode for high contrast, 707 Blue preserved in Light Mode */
+html[data-theme="dark"] .editor-inspector-rail .text-\[\#0D72CB\] {
+  color: rgba(255, 255, 255, 0.92) !important;
+}
+
 /* Sticky segmented tab strip & inner tracks in Dark Mode */
 html[data-theme="dark"] .editor-inspector-rail .bg-white\/70,
 html[data-theme="dark"] .editor-inspector-rail .bg-white\/80,

@@ -114,25 +114,11 @@
         :summary="contentSectionSummary"
       >
         <div class="flex flex-col gap-[12px] px-[20px] py-[14px] w-full border-b border-[#f0f0f0]">
-          <!-- Heading + Size Pills -->
-          <div class="flex flex-col gap-[6px] w-full">
-            <div class="flex items-center justify-between gap-2">
-              <p class="font-707 font-medium text-[12px] leading-[16px] text-black">
-                {{ pick('Heading', 'Judul') }}
-              </p>
-              <div class="flex items-center gap-1">
-                <button
-                  v-for="sz in headingSizeOptions"
-                  :key="sz.id"
-                  type="button"
-                  @click="setTitleTypography(sz.id)"
-                  :class="activeTitleTypographyId === sz.id ? 'apple-glass-btn-dark font-medium' : 'apple-glass-btn text-neutral-700'"
-                  class="h-[22px] px-1.5 rounded-[6px] font-707 text-[10px] flex items-center justify-center cursor-pointer transition-all"
-                >
-                  {{ sz.label }}
-                </button>
-              </div>
-            </div>
+          <!-- Heading -->
+          <div class="flex flex-col gap-[5px] w-full">
+            <p class="font-707 font-medium text-[12px] leading-[16px] text-black">
+              {{ pick('Heading', 'Judul') }}
+            </p>
             <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[36px] items-center px-[12px] rounded-[8px] w-full bg-white transition-colors">
               <input
                 :value="widget.props.title || ''"
@@ -148,6 +134,55 @@
                 :sibling-context="widget.props.subtitle"
                 @apply="updateProp('title', $event)"
               />
+            </div>
+          </div>
+
+          <!-- Heading Style Dropdown (Matches TextSetupSidebar) -->
+          <div class="flex flex-col gap-[5px] w-full">
+            <div class="flex items-center gap-1.5">
+              <p class="font-707 font-medium text-[12px] leading-[16px] text-black">
+                {{ pick('Heading Style', 'Gaya Judul') }}
+              </p>
+              <InfoHint :text="pick('Pick a preset heading size and weight.', 'Pilih ukuran dan ketebalan judul bawaan.')" />
+            </div>
+            <div class="relative w-full" ref="headingStyleDropdownRef">
+              <button
+                type="button"
+                @click="isHeadingStyleDropdownOpen = !isHeadingStyleDropdownOpen"
+                class="apple-glass-btn flex h-[36px] items-center justify-between px-[12px] py-[6px] rounded-[8px] w-full cursor-pointer bg-white"
+              >
+                <span class="font-707 font-normal text-[12px] leading-[18px] text-black whitespace-nowrap truncate">
+                  {{ activeHeadingStyleLabel }}
+                </span>
+                <ChevronDown
+                  class="w-3.5 h-3.5 text-black transition-transform duration-150 shrink-0 ml-2"
+                  :class="isHeadingStyleDropdownOpen ? 'rotate-180' : ''"
+                />
+              </button>
+
+              <Teleport to="body">
+                <div
+                  v-if="isHeadingStyleDropdownOpen"
+                  ref="headingStyleMenuRef"
+                  :style="headingStylePopoverStyle"
+                  class="editor-glass-popover rounded-[12px] overflow-y-auto py-1 animate-in fade-in duration-150 select-none"
+                >
+                  <button
+                    v-for="opt in headingStyleOptions"
+                    :key="opt.id"
+                    type="button"
+                    @click="selectHeadingStyle(opt.id)"
+                    :class="activeTitleTypographyId === opt.id ? 'bg-black/5 dark:bg-white/10 font-medium' : 'opacity-85 hover:bg-black/5 dark:hover:bg-white/10'"
+                    class="w-full text-left px-3.5 py-2 text-[12.5px] font-sans flex items-center justify-between transition-colors cursor-pointer"
+                  >
+                    <div class="flex flex-col">
+                      <span class="font-medium">{{ opt.label }}</span>
+                      <span class="text-[10px] opacity-55 font-normal">{{ opt.desc }}</span>
+                    </div>
+                    <span class="text-[11px] opacity-55 font-mono shrink-0 ml-2">{{ opt.size }}</span>
+                  </button>
+                </div>
+              </Teleport>
             </div>
           </div>
 
@@ -191,10 +226,8 @@
             </div>
           </div>
 
-          <div class="h-[0.5px] bg-[#ebebeb] my-0.5 w-full" />
-
-          <!-- Bottom Button Label & Style -->
-          <div class="flex flex-col gap-[5px] w-full">
+          <!-- Bottom Button Label & Style (Dividerless Spacing) -->
+          <div class="flex flex-col gap-[5px] w-full pt-2">
             <p class="font-707 font-medium text-[12px] leading-[16px] text-black">
               {{ pick('Button Label', 'Label Tombol') }}
             </p>
@@ -310,10 +343,8 @@
             </button>
           </div>
 
-          <div class="h-[0.5px] bg-[#ebebeb] my-0.5 w-full" />
-
-          <!-- Inline "Why we need this" Helper Toggle + Compact Edit Drawer -->
-          <div class="flex flex-col gap-[8px] w-full">
+          <!-- Inline "Why we need this" Helper Toggle + Compact Edit Drawer (Dividerless Spacing) -->
+          <div class="flex flex-col gap-[8px] w-full pt-2">
             <div class="flex items-center justify-between gap-2 w-full">
               <div class="flex items-center gap-1.5 min-w-0">
                 <span class="font-707 font-medium text-[12px] leading-[16px] text-black truncate">
@@ -794,6 +825,14 @@ const { style: targetPopoverStyle, menuRef: targetMenuRef } = useModalPopover(
   { matchWidth: true }
 );
 
+const headingStyleDropdownRef = ref<HTMLElement | null>(null);
+const isHeadingStyleDropdownOpen = ref(false);
+const { style: headingStylePopoverStyle, menuRef: headingStyleMenuRef } = useModalPopover(
+  headingStyleDropdownRef,
+  isHeadingStyleDropdownOpen,
+  { matchWidth: true }
+);
+
 const allowlistLoading = ref(false);
 const allowlistEntries = ref<AllowlistEntry[]>([]);
 const allowlistColumns = ref<string[]>([]);
@@ -801,12 +840,13 @@ let loadedForProjectId = '';
 
 const allowlistCount = computed(() => allowlistEntries.value.length);
 
-const headingSizeOptions = [
-  { id: 'heading-1', label: 'XL' },
-  { id: 'heading-2', label: 'L' },
-  { id: 'heading-3', label: 'M' },
-  { id: 'heading-4', label: 'S' }
-];
+const headingStyleOptions = computed(() => [
+  { id: 'headline-1', label: pick('Headline 1', 'Judul Besar 1'), size: '32px', desc: pick('Big main title', 'Judul utama paling besar') },
+  { id: 'heading-1', label: pick('Heading 1', 'Judul 1'), size: '24px', desc: pick('Large section title', 'Judul bagian besar') },
+  { id: 'heading-2', label: pick('Heading 2', 'Judul 2'), size: '22px', desc: pick('Section heading', 'Judul bagian') },
+  { id: 'heading-3', label: pick('Heading 3', 'Judul 3'), size: '18px', desc: pick('Sub-section heading', 'Subjudul bagian') },
+  { id: 'heading-4', label: pick('Heading 4', 'Judul 4'), size: '14px', desc: pick('Compact title', 'Judul ringkas') }
+]);
 
 const verifyModeOptions = computed(() => [
   { id: 'phone' as const, label: 'WhatsApp' },
@@ -1165,6 +1205,11 @@ const activeTitleTypographyId = computed(() =>
   String(widget.value?.props?.titleTypographyStyle || widget.value?.props?.typographyStyle || 'heading-3')
 );
 
+const activeHeadingStyleLabel = computed(() => {
+  const found = headingStyleOptions.value.find(o => o.id === activeTitleTypographyId.value);
+  return found ? found.label : pick('Heading 3', 'Judul 3');
+});
+
 const hasCustomConfirmCopy = computed(() =>
   Boolean(
     String(widget.value?.props?.confirmationTitle || '').trim() ||
@@ -1275,7 +1320,8 @@ function setupDirectPassPage() {
   );
 }
 
-function setTitleTypography(styleId: string) {
+function selectHeadingStyle(styleId: string) {
+  isHeadingStyleDropdownOpen.value = false;
   if (!widget.value) return;
   editorStore.updateWidgetProps(widget.value.id, {
     titleTypographyStyle: styleId,
