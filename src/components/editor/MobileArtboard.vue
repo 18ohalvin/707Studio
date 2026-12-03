@@ -424,13 +424,13 @@
                 getRatioClass(heroRatio(widget))
               ]"
             >
-              <!-- If image is provided and not in solid placeholder mode, display image background -->
+              <!-- If image or video is provided and not in solid placeholder mode, display hero media background -->
               <template v-if="widget.props.imageUrl && !widget.props.isSolidSpace">
                 <!-- Ticket page: an <img> placed and sized by hand. The PDF capture draws an <img> from the
                      picture's full resolution, but ignores object-fit, and shrinks a CSS background to
                      screen pixels before stretching it back up (soft, blocky banners). -->
                 <img
-                  v-if="isTicketPage"
+                  v-if="isTicketPage && !isVideoUrl(widget.props.imageUrl)"
                   :src="sizedUrl(widget.props.imageUrl, TICKET_BANNER_WIDTH)"
                   alt="Ticket banner"
                   class="absolute max-w-none pointer-events-none select-none"
@@ -438,6 +438,20 @@
                   crossorigin="anonymous"
                   draggable="false"
                   @load="rememberTicketBannerSize(widget.props.imageUrl, $event)"
+                />
+                <!-- Autoplay silent looping hero video (iOS Safari + Chrome compatible) -->
+                <video
+                  v-else-if="isVideoUrl(widget.props.imageUrl)"
+                  :src="widget.props.imageUrl"
+                  autoplay
+                  muted
+                  loop
+                  playsinline
+                  preload="auto"
+                  class="w-full h-full absolute inset-0 transition-transform duration-150"
+                  :class="getMediaFitClass(widget.props.mediaFit)"
+                  :style="getHeroImageStyle(widget.props)"
+                  @error="handleHeroImageError(widget)"
                 />
                 <!-- Screen-sized AVIF/WebP from the upload, not the photoshoot original; blurred preview until it lands -->
                 <img 
@@ -3802,7 +3816,7 @@ import { PLACES_KEY, PAUSED_ALERT_KEY, placeStatus, placeKey, configuredLimit, t
 import { LIVE_PASS_KEY, SESSIONS_ANSWER_KEY, type PassSession } from './livePass.ts';
 import { normalizeCtaAction, normalizeExternalUrl, resolveTargetPageIndex, resolveChoiceRouteOverride, DEFAULT_CHOICE_ROUTE_MODAL_PROPS } from './ctaActions.ts';
 import { resolveUploadExtensions, formatUploadHelperSummary } from './uploadFieldConfig.ts';
-import { responsiveImgAttrs, placeholderStyle, sizedUrl } from '../../services/responsiveImage.ts';
+import { responsiveImgAttrs, placeholderStyle, sizedUrl, isVideoUrl } from '../../services/responsiveImage.ts';
 import { TICKET_CONTEXT_KEY, TICKET_SOURCE_KEY, TICKET_CANVAS, ticketFieldMeta, type TicketFieldKey } from './ticket/ticketFields.ts';
 import { DEFAULT_TRACK_NOTICE, fillTrackNotice } from './trackNotice.ts';
 import { defaultTicketPage } from './ticket/ticketDesign.ts';

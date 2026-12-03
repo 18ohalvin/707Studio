@@ -12,7 +12,7 @@
     <!-- Compact Pixelmator Single-Row Header -->
     <div class="flex items-center justify-between gap-2 px-[16px] pt-[14px] pb-[11px] shrink-0 w-full border-b-[0.5px] border-[#f0f0f0]">
       <p class="font-sans font-medium text-[14px] leading-[18px] tracking-[-0.012em] text-black whitespace-nowrap">
-        {{ pick('Banner Image', 'Banner Gambar') }}
+        {{ pick('Banner Media', 'Media Banner') }}
       </p>
       <button
         type="button"
@@ -34,7 +34,7 @@
         <input 
           type="file" 
           ref="fileInputRef" 
-          accept="image/*" 
+          accept="image/*,video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.m4v" 
           @change="handleFileChange" 
           class="hidden" 
         />
@@ -48,21 +48,46 @@
             'border border-dashed content-stretch flex flex-col gap-[10px] h-[150px] items-center justify-center rounded-[8px] shrink-0 w-full cursor-pointer transition-all relative overflow-hidden group'
           ]"
         >
-          <!-- If media already uploaded, show thumbnail preview with replace overlay -->
+          <!-- If media already uploaded, show photo or video preview with replace overlay -->
           <template v-if="currentImageUrl && !isCurrentSolidSpace">
+            <video
+              v-if="isCurrentMediaVideo"
+              :src="currentImageUrl"
+              autoplay
+              muted
+              loop
+              playsinline
+              class="size-full object-cover absolute inset-0"
+              @error="handleUploadThumbError"
+            />
             <img 
+              v-else
               :src="sizedUrl(currentImageUrl, 640)" 
               class="size-full object-cover absolute inset-0" 
               :alt="pick('Uploaded banner', 'Banner yang diupload')" 
               @error="handleUploadThumbError"
             />
-            <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex flex-col items-center justify-center transition-opacity text-white gap-1.5 p-2 text-center">
-              <span class="font-707 font-medium text-[12px]">{{ pick('Click or drop to replace', 'Klik atau tarik gambar untuk ganti') }}</span>
+            <span
+              v-if="isCurrentMediaVideo"
+              class="absolute top-2 left-2 z-10 px-1.5 py-0.5 rounded-[5px] bg-black/70 backdrop-blur-sm text-white font-sans text-[9px] font-semibold tracking-wider uppercase flex items-center gap-1 pointer-events-none"
+            >
+              <Film class="size-2.5" />
+              <span>VIDEO</span>
+            </span>
+            <div
+              v-if="isUploadingMedia"
+              class="absolute inset-0 z-20 bg-black/55 backdrop-blur-[2px] flex flex-col items-center justify-center text-white gap-1.5"
+            >
+              <Loader2 class="size-5 animate-spin" />
+              <span class="font-707 text-[11px] font-medium">{{ pick('Uploading media…', 'Mengunggah media…') }}</span>
+            </div>
+            <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex flex-col items-center justify-center transition-opacity text-white gap-1.5 p-2 text-center z-10">
+              <span class="font-707 font-medium text-[12px]">{{ pick('Click or drop to replace', 'Klik atau tarik file untuk ganti') }}</span>
               <button 
                 @click.stop="removeUploadedMedia"
                 class="apple-glass-btn px-2.5 py-1 rounded-full text-[11px] font-707 text-black shadow-sm"
               >
-                {{ pick('Clear image', 'Hapus gambar') }}
+                {{ isCurrentMediaVideo ? pick('Clear video', 'Hapus video') : pick('Clear image', 'Hapus gambar') }}
               </button>
             </div>
           </template>
@@ -72,7 +97,7 @@
             <div class="size-[52px] flex items-center justify-center pointer-events-none text-black opacity-55">
               <Images class="size-[36px] stroke-[1.35]" />
             </div>
-            <p class="font-707 font-normal text-[12px] text-black text-center">
+            <p class="font-707 font-normal text-[12px] text-black text-center px-3">
               <button 
                 type="button" 
                 @click.stop="openMediaGallery"
@@ -80,7 +105,7 @@
               >
                 {{ pick('Choose from gallery', 'Pilih dari galeri') }}
               </button>
-              <span>{{ pick(' or drop a file', ' atau tarik file ke sini') }}</span>
+              <span>{{ pick(' or drop photo / video', ' atau tarik foto / video') }}</span>
             </p>
           </template>
         </div>
@@ -103,8 +128,8 @@
           </button>
         </div>
 
-        <!-- Interactive Crop & Move Studio Button -->
-        <div v-if="currentImageUrl && !isCurrentSolidSpace" class="w-full flex flex-col gap-2 pt-1">
+        <!-- Interactive Crop & Move Studio Button (Images only; video uses Fit/Fill framing) -->
+        <div v-if="currentImageUrl && !isCurrentSolidSpace && !isCurrentMediaVideo" class="w-full flex flex-col gap-2 pt-1">
           <button
             type="button"
             @click="editorStore.openCropStudio"
@@ -698,11 +723,11 @@
 
 <script setup lang="ts">
 import { LOGO_HEIGHT, clampLogoHeight, LOGO_VERTICAL_POSITION, clampLogoVerticalPosition } from './logoSize.ts';
-import { sizedUrl } from '../../services/responsiveImage.ts';
+import { sizedUrl, isVideoUrl, isVideoFile, registerVideoBlobUrl, unregisterVideoBlobUrl } from '../../services/responsiveImage.ts';
 import StudioRangeSlider from '../common/StudioRangeSlider.vue';
 import { ref, computed, watch, nextTick } from 'vue';
 import { useEditorStore } from '../../stores/editorStore.ts';
-import { X, AlignLeft, AlignCenter, AlignRight, ChevronDown, Check, Trash2, Plus, Crop, Images } from 'lucide-vue-next';
+import { X, AlignLeft, AlignCenter, AlignRight, ChevronDown, Check, Trash2, Plus, Crop, Images, Film, Loader2 } from 'lucide-vue-next';
 import { uploadMediaDirectly } from '../../services/mediaService.ts';
 import { useModalPopover } from '../common/modalPopover.ts';
 import InfoHint from '../common/InfoHint.vue';
@@ -1062,54 +1087,62 @@ function handleMediaDrop(event: DragEvent) {
   }
 }
 
-function processFile(file: File) {
-  const reader = new FileReader();
-  reader.onload = async (e) => {
-    const result = e.target?.result as string;
-    if (result) {
-      let targetWidgetId = getTargetWidgetId();
-      if (!targetWidgetId) {
-        const newWidget = editorStore.addWidget('HeroDrop', 0, {
-          imageUrl: result,
-          isSolidSpace: false,
-          ratio: selectedRatio.value || 'Full screen landing page'
-        });
-        targetWidgetId = newWidget.id;
-        editorStore.selectWidget(newWidget.id);
-      }
+const isUploadingMedia = ref(false);
+const isCurrentMediaVideo = computed(() => isVideoUrl(currentImageUrl.value));
 
-      currentImageUrl.value = result;
-      isCurrentSolidSpace.value = false;
+async function processFile(file: File) {
+  const isVideo = isVideoFile(file);
+  const previewUrl = URL.createObjectURL(file);
+  if (isVideo) registerVideoBlobUrl(previewUrl);
+
+  let targetWidgetId = getTargetWidgetId();
+  if (!targetWidgetId) {
+    const newWidget = editorStore.addWidget('HeroDrop', 0, {
+      imageUrl: previewUrl,
+      isSolidSpace: false,
+      ratio: selectedRatio.value || 'Full screen landing page'
+    });
+    targetWidgetId = newWidget.id;
+    editorStore.selectWidget(newWidget.id);
+  }
+
+  currentImageUrl.value = previewUrl;
+  isCurrentSolidSpace.value = false;
+  if (targetWidgetId) {
+    editorStore.updateWidgetProps(targetWidgetId, {
+      imageUrl: previewUrl,
+      isSolidSpace: false
+    });
+  }
+
+  isUploadingMedia.value = true;
+  try {
+    const savedMedia = await uploadMediaDirectly({
+      file,
+      title: file.name.replace(/\.[^/.]+$/, ''),
+      category: isVideo ? 'Videos' : 'Photos',
+      filename: file.name
+    });
+
+    if (savedMedia?.url && savedMedia.url !== previewUrl) {
+      currentImageUrl.value = savedMedia.url;
       if (targetWidgetId) {
         editorStore.updateWidgetProps(targetWidgetId, {
-          imageUrl: result,
+          imageUrl: savedMedia.url,
           isSolidSpace: false
         });
       }
-
-      try {
-        const savedMedia = await uploadMediaDirectly({
-          dataUrl: result,
-          title: file.name.replace(/\.[^/.]+$/, ""),
-          category: 'Photos',
-          filename: file.name
-        });
-
-        if (savedMedia?.url) {
-          currentImageUrl.value = savedMedia.url;
-          if (targetWidgetId) {
-            editorStore.updateWidgetProps(targetWidgetId, {
-              imageUrl: savedMedia.url,
-              isSolidSpace: false
-            });
-          }
-        }
-      } catch (uploadErr) {
-        console.warn('Server upload background failed, using local preview:', uploadErr);
-      }
+      if (isVideo) unregisterVideoBlobUrl(previewUrl);
+      URL.revokeObjectURL(previewUrl);
     }
-  };
-  reader.readAsDataURL(file);
+  } catch (uploadErr) {
+    console.warn('Server upload failed, keeping local preview:', uploadErr);
+    editorStore.showToast(
+      pick('Could not upload media to server — please try again.', 'Gagal mengunggah media ke server — silakan coba lagi.')
+    );
+  } finally {
+    isUploadingMedia.value = false;
+  }
 }
 
 function handleUploadThumbError() {

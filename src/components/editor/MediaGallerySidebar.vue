@@ -31,7 +31,7 @@
         :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'"
         data-node-id="171:5026"
       >
-        {{ pick('Photo Gallery', 'Galeri Foto') }}
+        {{ pick('Media Gallery', 'Galeri Media') }}
       </p>
 
       <button 
@@ -39,8 +39,8 @@
         @click="$emit('close')"
         class="editor-drawer-close apple-press"
         :class="isDark ? 'is-dark' : ''"
-        :title="pick('Close photo gallery', 'Tutup galeri foto')"
-        :aria-label="pick('Close photo gallery', 'Tutup galeri foto')"
+        :title="pick('Close media gallery', 'Tutup galeri media')"
+        :aria-label="pick('Close media gallery', 'Tutup galeri media')"
       >
         <X class="w-[13.5px] h-[13.5px] stroke-[2]" />
       </button>
@@ -59,7 +59,7 @@
         <input
           v-model="mediaSearch"
           type="text"
-          :placeholder="pick('Search photos & logos…', 'Cari foto & logo…')"
+          :placeholder="pick('Search photos, videos & logos…', 'Cari foto, video & logo…')"
           class="flex-1 min-w-0 bg-transparent text-[12px] font-normal outline-none border-none"
           :class="isDark ? 'text-[#f5f5f5] placeholder:text-white/35' : 'text-[#111111] placeholder:text-black/35'"
         />
@@ -96,7 +96,7 @@
           class="font-sans font-medium text-[11px] uppercase tracking-[0.05em] truncate"
           :class="isDark ? 'text-[#a3a3a3]' : 'text-[#737373]'"
         >
-          {{ activeCategory === 'All' ? pick('All Photos & Logos', 'Semua Foto & Logo') : formatCategoryLabel(activeCategory) }}
+          {{ activeCategory === 'All' ? pick('All Media', 'Semua Media') : formatCategoryLabel(activeCategory) }}
         </span>
         <div v-if="!selectMode" class="flex items-center gap-1.5 shrink-0">
           <button
@@ -156,7 +156,24 @@
           :aria-pressed="selectedIds.has(item.id)"
           :title="item.title"
         >
-          <img :src="sizedUrl(item.url, 320)" loading="lazy" decoding="async" :alt="item.title" class="w-full h-full object-cover" :class="selectedIds.has(item.id) ? 'opacity-80' : ''" />
+          <video
+            v-if="isVideoItem(item)"
+            :src="videoPosterSrc(item.url)"
+            muted
+            loop
+            playsinline
+            preload="metadata"
+            class="w-full h-full object-cover"
+            :class="selectedIds.has(item.id) ? 'opacity-80' : ''"
+          />
+          <img v-else :src="sizedUrl(item.url, 320)" loading="lazy" decoding="async" :alt="item.title" class="w-full h-full object-cover" :class="selectedIds.has(item.id) ? 'opacity-80' : ''" />
+          <span
+            v-if="isVideoItem(item)"
+            class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-[5px] bg-black/70 backdrop-blur-sm text-white font-sans text-[8.5px] font-semibold tracking-wider uppercase flex items-center gap-1 pointer-events-none"
+          >
+            <Film class="size-2.5" />
+            <span>VIDEO</span>
+          </span>
           <span
             class="absolute top-1.5 right-1.5 size-5 rounded-full border-2 flex items-center justify-center transition-colors"
             :class="selectedIds.has(item.id)
@@ -181,13 +198,13 @@
           class="font-sans text-[12.5px] font-medium"
           :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'"
         >
-          {{ mediaSearch ? pick('No matching photos', 'Tidak ada foto yang cocok') : (activeCategory === 'All' ? pick('No photos yet', 'Belum ada foto') : pick('No {cat} yet', 'Belum ada {cat}', { cat: formatCategoryLabel(activeCategory).toLowerCase() })) }}
+          {{ mediaSearch ? pick('No matching media', 'Tidak ada media yang cocok') : (activeCategory === 'All' ? pick('No media yet', 'Belum ada media') : pick('No {cat} yet', 'Belum ada {cat}', { cat: formatCategoryLabel(activeCategory).toLowerCase() })) }}
         </p>
         <p
           class="font-sans text-[11px] max-w-[220px] leading-relaxed"
           :class="isDark ? 'text-[#9ca3af]' : 'text-[#737373]'"
         >
-          {{ pick('Upload images below to use them across your campaigns.', 'Upload gambar di bawah untuk dipakai di semua campaign kamu.') }}
+          {{ pick('Upload photos or videos (MP4, WebM, MOV) below to use across your campaigns.', 'Upload foto atau video (MP4, WebM, MOV) di bawah untuk dipakai di campaign kamu.') }}
         </p>
       </div>
 
@@ -208,13 +225,32 @@
           ]"
           :title="pick('Click or drag {name}', 'Klik atau tarik {name}', { name: item.title })"
         >
+          <video
+            v-if="isVideoItem(item)"
+            :src="videoPosterSrc(item.url)"
+            muted
+            loop
+            playsinline
+            preload="metadata"
+            class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-200"
+            @mouseenter="playPreviewVideo($event)"
+            @mouseleave="pausePreviewVideo($event)"
+          />
           <img
+            v-else
             :src="sizedUrl(item.url, idx === 0 ? 640 : 320)"
             loading="lazy"
             decoding="async"
             :alt="item.title"
             class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-200"
           />
+          <span
+            v-if="isVideoItem(item)"
+            class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-[5px] bg-black/70 backdrop-blur-sm text-white font-sans text-[8.5px] font-semibold tracking-wider uppercase flex items-center gap-1 pointer-events-none z-20"
+          >
+            <Film class="size-2.5" />
+            <span>VIDEO</span>
+          </span>
           <button
             type="button"
             @click.stop="handleRemoveMedia(item.id)"
@@ -239,18 +275,20 @@
       <input 
         ref="fileUploadInput"
         type="file" 
-        accept="image/*" 
+        accept="image/*,video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.m4v" 
         class="hidden" 
         @change="handleCustomUpload"
       />
       <button 
         type="button"
+        :disabled="isUploading"
         @click="triggerCustomUpload"
-        class="editor-primary-btn w-full h-[38px] font-sans font-medium text-[12.5px] rounded-full flex items-center justify-center gap-1.5 cursor-pointer apple-press"
+        class="editor-primary-btn w-full h-[38px] font-sans font-medium text-[12.5px] rounded-full flex items-center justify-center gap-1.5 cursor-pointer apple-press disabled:opacity-60"
         :class="isDark ? 'is-dark' : ''"
       >
-        <Plus class="w-3.5 h-3.5 stroke-[2]" />
-        <span>{{ pick('Upload Photo', 'Upload Foto') }}</span>
+        <Loader2 v-if="isUploading" class="w-3.5 h-3.5 animate-spin" />
+        <Plus v-else class="w-3.5 h-3.5 stroke-[2]" />
+        <span>{{ isUploading ? pick('Uploading…', 'Mengunggah…') : pick('Upload Photo or Video', 'Upload Foto atau Video') }}</span>
       </button>
     </div>
   </aside>
@@ -258,12 +296,12 @@
 
 <script setup lang="ts">
 import { glassConfirm } from '../../services/glassDialog.ts';
-import { sizedUrl } from '../../services/responsiveImage.ts';
+import { sizedUrl, isVideoUrl, isVideoFile, videoPosterSrc } from '../../services/responsiveImage.ts';
 import { ref, computed, watch, onMounted } from 'vue';
 import { useEditorStore } from '../../stores/editorStore.ts';
 import { useThemeStore } from '../../stores/themeStore.ts';
 import { useI18n } from '../../i18n/index.ts';
-import { X, Search, Plus, Trash2, Check } from 'lucide-vue-next';
+import { X, Search, Plus, Trash2, Check, Film, Loader2 } from 'lucide-vue-next';
 import { 
   type MediaItem, 
   fetchServerMedia, 
@@ -288,13 +326,32 @@ const isDark = computed(() => themeStore.isDark);
 const fileUploadInput = ref<HTMLInputElement | null>(null);
 const mediaSearch = ref('');
 
-const categories = ['All', 'Photos', 'Logo', 'Product Catalog', 'Editorial Photos'] as const;
+const isUploading = ref(false);
+const categories = ['All', 'Photos', 'Videos', 'Logo', 'Product Catalog', 'Editorial Photos'] as const;
 type MediaCategory = typeof categories[number];
 const activeCategory = ref<MediaCategory>('All');
+
+function isVideoItem(item: MediaItem): boolean {
+  return item.mediaType === 'video' || item.category === 'Videos' || isVideoUrl(item.url);
+}
+
+function playPreviewVideo(event: Event) {
+  const el = event.currentTarget as HTMLVideoElement | null;
+  if (!el) return;
+  el.play().catch(() => {});
+}
+
+function pausePreviewVideo(event: Event) {
+  const el = event.currentTarget as HTMLVideoElement | null;
+  if (!el) return;
+  el.pause();
+  try { el.currentTime = 0.001; } catch {}
+}
 
 function formatCategoryLabel(cat: string): string {
   if (cat === 'All') return pick('All', 'Semua');
   if (cat === 'Photos') return pick('Photos', 'Foto');
+  if (cat === 'Videos') return pick('Videos', 'Video');
   if (cat === 'Logo') return pick('Logos', 'Logo');
   if (cat === 'Product Catalog') return pick('Products', 'Produk');
   if (cat === 'Editorial Photos') return pick('Editorial', 'Editorial');
@@ -377,6 +434,10 @@ function handleMediaDragStart(event: DragEvent, media: MediaItem) {
 function applyMediaToArtboard(media: MediaItem) {
   const isChoiceOptionTarget = editorStore.mediaGalleryTarget === 'choiceOptionImage';
   if (isChoiceOptionTarget) {
+    if (isVideoItem(media)) {
+      editorStore.showToast(pick('Please choose an image for choice options — videos are supported on Hero Banners.', 'Pilih gambar untuk opsi pilihan — video didukung untuk Hero Banner.'));
+      return;
+    }
     if (editorStore.selectedWidget && editorStore.selectedWidget.type === 'MultipleChoice') {
       const options = [...(editorStore.selectedWidget.props.options || [])];
       const targetOptId = editorStore.choiceOptionTargetId;
@@ -402,6 +463,10 @@ function applyMediaToArtboard(media: MediaItem) {
   const targetHero = (!isAddNewTarget && isHeroSelected) ? editorStore.selectedWidget : null;
 
   if (isBrandLogoTarget) {
+    if (isVideoItem(media)) {
+      editorStore.showToast(pick('Please choose an image for the Brand Logo — videos are supported on Hero Banners.', 'Pilih gambar untuk Logo Brand — video didukung untuk Hero Banner.'));
+      return;
+    }
     // 1. BRAND LOGO SELECTION: Strictly update brandLogoUrl and activate brand logo
     const heroToUse = targetHero || editorStore.currentPage.widget_tree.find(w => w.type === 'HeroDrop');
     if (heroToUse) {
@@ -553,23 +618,34 @@ function triggerCustomUpload() {
 async function handleCustomUpload(event: Event) {
   const target = event.target as HTMLInputElement;
   const file = target.files?.[0];
-  if (file) {
-    const reader = new FileReader();
-    reader.onload = async (e) => {
-      const dataUrl = e.target?.result as string;
-      if (dataUrl) {
-        const category = (activeCategory.value === 'Logo' || editorStore.mediaGalleryTarget === 'brandLogo') ? 'Logo' : 'Photos';
-        const savedMedia = await uploadMediaDirectly({
-          dataUrl,
-          title: file.name.replace(/\.[^/.]+$/, ""),
-          category,
-          filename: file.name
-        });
-        mediaLibrary.value.unshift(savedMedia);
-        applyMediaToArtboard(savedMedia);
-      }
-    };
-    reader.readAsDataURL(file);
+  target.value = '';
+  if (!file || isUploading.value) return;
+
+  const isVideo = isVideoFile(file);
+  const category = isVideo
+    ? 'Videos'
+    : (activeCategory.value === 'Logo' || editorStore.mediaGalleryTarget === 'brandLogo')
+      ? 'Logo'
+      : 'Photos';
+
+  isUploading.value = true;
+  try {
+    const savedMedia = await uploadMediaDirectly({
+      file,
+      title: file.name.replace(/\.[^/.]+$/, ''),
+      category,
+      filename: file.name
+    });
+    mediaLibrary.value.unshift(savedMedia);
+    applyMediaToArtboard(savedMedia);
+  } catch (err: any) {
+    editorStore.showToast(
+      pick('Upload failed: {reason}', 'Gagal mengunggah: {reason}', {
+        reason: err?.message || pick('please try again', 'coba lagi sebentar')
+      })
+    );
+  } finally {
+    isUploading.value = false;
   }
 }
 </script>

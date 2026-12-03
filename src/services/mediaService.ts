@@ -1,9 +1,13 @@
 import { apiFetch } from './apiClient.ts';
+import { isVideoFile } from './responsiveImage.ts';
+
+export type MediaCategoryType = 'Photos' | 'Videos' | 'Logo' | 'Product Catalog' | 'Editorial Photos';
 
 export interface MediaItem {
   id: string;
   title: string;
-  category: 'Photos' | 'Logo' | 'Product Catalog' | 'Editorial Photos';
+  category: MediaCategoryType;
+  mediaType?: 'image' | 'video';
   url: string;
 }
 
@@ -37,29 +41,61 @@ async function currentBrandSlug(): Promise<string> {
   }
 }
 
+function inferBinaryMime(file: File): string {
+  if (file.type && (file.type.startsWith('image/') || file.type.startsWith('video/'))) {
+    return file.type;
+  }
+  const ext = (file.name || '').split('.').pop()?.toLowerCase() || '';
+  if (ext === 'mp4') return 'video/mp4';
+  if (ext === 'webm') return 'video/webm';
+  if (ext === 'mov') return 'video/quicktime';
+  if (ext === 'm4v') return 'video/x-m4v';
+  if (ext === 'ogv') return 'video/ogg';
+  return file.type || 'application/octet-stream';
+}
+
 export async function uploadMediaDirectly(params: {
-  dataUrl: string;
+  file?: File;
+  dataUrl?: string;
   title?: string;
-  category?: 'Photos' | 'Logo' | 'Product Catalog' | 'Editorial Photos';
+  category?: MediaCategoryType;
   filename?: string;
 }): Promise<MediaItem> {
-  // Send the file's bytes, not base64 inside JSON: a photoshoot original is
-  // a third smaller on the wire this way, which is most of an upload's time.
-  // The server makes the screen-sized versions pages actually load.
+  // Send the raw file bytes directly (supports both large photos & MP4/WebM/MOV videos
+  // without base64 bloat or FileReader memory pressure).
   const brandSlug = await currentBrandSlug();
+  const isVideo = params.file
+    ? isVideoFile(params.file)
+    : Boolean(params.dataUrl && params.dataUrl.startsWith('data:video/'));
+  const resolvedCategory: MediaCategoryType = isVideo
+    ? 'Videos'
+    : (params.category || (params.title?.toLowerCase().includes('logo') ? 'Logo' : 'Photos'));
+
   const send = async (): Promise<Response | null> => {
+    const query = new URLSearchParams();
+    if (params.title) query.set('title', params.title);
+    if (resolvedCategory) query.set('category', resolvedCategory);
+    if (params.filename || params.file?.name) query.set('filename', params.filename || params.file!.name);
+    if (brandSlug) query.set('brand_slug', brandSlug);
+
+    if (params.file) {
+      return apiFetch(`/api/media/upload?${query.toString()}`, {
+        method: 'POST',
+        headers: { 'Content-Type': inferBinaryMime(params.file) },
+        body: params.file
+      }).catch(() => null);
+    }
+
     let blob: Blob | null = null;
     try {
-      blob = params.dataUrl.startsWith('data:image/') ? await (await fetch(params.dataUrl)).blob() : null;
+      const du = params.dataUrl || '';
+      blob = (du.startsWith('data:image/') || du.startsWith('data:video/'))
+        ? await (await fetch(du)).blob()
+        : null;
     } catch {
       blob = null;
     }
-    if (blob && blob.type.startsWith('image/')) {
-      const query = new URLSearchParams();
-      if (params.title) query.set('title', params.title);
-      if (params.category) query.set('category', params.category);
-      if (params.filename) query.set('filename', params.filename);
-      if (brandSlug) query.set('brand_slug', brandSlug);
+    if (blob && (blob.type.startsWith('image/') || blob.type.startsWith('video/'))) {
       return apiFetch(`/api/media/upload?${query.toString()}`, {
         method: 'POST',
         headers: { 'Content-Type': blob.type },
@@ -69,14 +105,11 @@ export async function uploadMediaDirectly(params: {
     return apiFetch('/api/media/upload', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...params, brand_slug: brandSlug })
+      body: JSON.stringify({ ...params, category: resolvedCategory, brand_slug: brandSlug })
     }).catch(() => null);
   };
 
   try {
-    // Uploads are the longest request the app makes, so they are the most
-    // exposed to the packet loss on this link. One retry turns most dropped
-    // uploads into a short pause instead of a missing image.
     let res = await send();
 
     if (!res || (!res.ok && res.status >= 500)) {
@@ -91,15 +124,16 @@ export async function uploadMediaDirectly(params: {
       }
     }
   } catch (err) {
-    console.warn('[Media Service] Server upload failed, using in-memory dataUrl fallback:', err);
+    console.warn('[Media Service] Server upload failed, using local fallback:', err);
   }
 
   // Fallback if offline
   return {
     id: `local_${Date.now()}`,
-    title: params.title || params.filename || 'Uploaded Asset',
-    category: params.category || (params.title?.toLowerCase().includes('logo') ? 'Logo' : 'Photos'),
-    url: params.dataUrl
+    title: params.title || params.filename || params.file?.name?.replace(/\.[^/.]+$/, '') || 'Uploaded Asset',
+    category: resolvedCategory,
+    mediaType: isVideo ? 'video' : 'image',
+    url: params.dataUrl || (params.file ? URL.createObjectURL(params.file) : '')
   };
 }
 

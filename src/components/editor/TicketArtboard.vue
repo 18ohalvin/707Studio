@@ -321,7 +321,7 @@ import { LIVE_PASS_KEY } from './livePass.ts';
 import { FIGMA_ASSETS } from '../../constants/figmaAssets.ts';
 import { TICKET_CONTEXT_KEY } from './ticket/ticketFields.ts';
 import { resolveTicketDesignConfig } from './ticket/ticketDesign.ts';
-import { sizedUrl } from '../../services/responsiveImage.ts';
+import { sizedUrl, isVideoUrl } from '../../services/responsiveImage.ts';
 import { logoImageWidth } from './logoSize.ts';
 import { useI18n } from '../../i18n/index.ts';
 
@@ -366,8 +366,10 @@ const displayCampaignTitle = computed(() =>
 );
 
 const effectiveBannerUrl = computed(() => {
-  if (design.value.bannerUrl) return design.value.bannerUrl;
-  const hero = allWidgets.value.find(w => w.type === 'HeroDrop' && w.props?.imageUrl && !w.props?.isSolidSpace);
+  if (design.value.bannerUrl && !isVideoUrl(design.value.bannerUrl)) return design.value.bannerUrl;
+  const hero = allWidgets.value.find(
+    w => w.type === 'HeroDrop' && w.props?.imageUrl && !w.props?.isSolidSpace && !isVideoUrl(w.props.imageUrl)
+  );
   return String(hero?.props?.imageUrl || '');
 });
 

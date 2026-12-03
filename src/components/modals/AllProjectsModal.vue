@@ -246,8 +246,17 @@
                 class="w-full h-[126px] rounded-[11px] overflow-hidden mb-[10px] relative flex items-center justify-center border-[0.5px]"
                 :class="isDark ? 'bg-[#101012] border-white/[0.08]' : 'bg-[#f4f4f5] border-black/[0.06]'"
               >
+                <video
+                  v-if="getProjectCover(project) && isVideoUrl(getProjectCover(project))"
+                  :src="videoPosterSrc(getProjectCover(project))"
+                  muted
+                  loop
+                  playsinline
+                  preload="metadata"
+                  class="size-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                />
                 <img
-                  v-if="getProjectCover(project)"
+                  v-else-if="getProjectCover(project)"
                   :src="sizedUrl(getProjectCover(project), 640)"
                   loading="lazy"
                   decoding="async"
@@ -388,8 +397,16 @@
                     class="size-[34px] rounded-[8px] border-[0.5px] shrink-0 overflow-hidden flex items-center justify-center"
                     :class="isDark ? 'bg-[#101012] border-white/[0.10]' : 'bg-[#f4f4f5] border-black/[0.08]'"
                   >
+                    <video
+                      v-if="getProjectCover(project) && isVideoUrl(getProjectCover(project))"
+                      :src="videoPosterSrc(getProjectCover(project))"
+                      muted
+                      playsinline
+                      preload="metadata"
+                      class="size-full object-cover"
+                    />
                     <img
-                      v-if="getProjectCover(project)"
+                      v-else-if="getProjectCover(project)"
                       :src="sizedUrl(getProjectCover(project), 320)"
                       loading="lazy"
                       decoding="async"
@@ -556,8 +573,17 @@
               class="proj-hover-preview-stage"
               :class="isDark ? 'bg-[#101012] border-white/[0.10]' : 'bg-[#f4f4f5] border-black/[0.08]'"
             >
+              <video
+                v-if="getProjectCover(hoveredProject) && isVideoUrl(getProjectCover(hoveredProject))"
+                :src="getProjectCover(hoveredProject)"
+                autoplay
+                muted
+                loop
+                playsinline
+                class="size-full object-cover"
+              />
               <img
-                v-if="getProjectCover(hoveredProject)"
+                v-else-if="getProjectCover(hoveredProject)"
                 :src="sizedUrl(getProjectCover(hoveredProject), 640)"
                 alt=""
                 class="size-full object-cover"
@@ -621,7 +647,7 @@ import {
   ChevronDown
 } from 'lucide-vue-next';
 import { isProjectLive, liveLinkFor, useCopiedFlag } from '../../services/campaignLink.ts';
-import { sizedUrl } from '../../services/responsiveImage.ts';
+import { sizedUrl, isVideoUrl, videoPosterSrc } from '../../services/responsiveImage.ts';
 import { glassConfirm } from '../../services/glassDialog.ts';
 import { useEditorStore } from '../../stores/editorStore.ts';
 import { useAuthStore } from '../../stores/authStore.ts';

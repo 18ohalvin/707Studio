@@ -11,6 +11,40 @@
 
 const WIDTHS = [640, 1080, 1600, 2400];
 const OPTIMISABLE = /^\/uploads\/[A-Za-z0-9._-]+\.(jpe?g|png|webp|avif|tiff?|heic|heif)$/i;
+const VIDEO_EXT_RE = /\.(mp4|webm|mov|m4v|ogv)(?:[?#].*)?$/i;
+
+// Track temporary object URLs created for local video upload previews before server URL returns
+const videoBlobUrls = new Set<string>();
+
+export function registerVideoBlobUrl(url: string): void {
+  if (url) videoBlobUrls.add(url);
+}
+
+export function unregisterVideoBlobUrl(url: string): void {
+  if (url) videoBlobUrls.delete(url);
+}
+
+export function isVideoFile(file?: File | null): boolean {
+  if (!file) return false;
+  if (file.type && file.type.toLowerCase().startsWith('video/')) return true;
+  return VIDEO_EXT_RE.test(file.name || '');
+}
+
+export function isVideoUrl(url?: string | null): boolean {
+  if (!url) return false;
+  const trimmed = url.trim();
+  if (!trimmed) return false;
+  if (videoBlobUrls.has(trimmed)) return true;
+  if (/^data:video\//i.test(trimmed)) return true;
+  return VIDEO_EXT_RE.test(trimmed);
+}
+
+/** Appends #t=0.001 so Safari/iOS decodes and paints the first video frame as a thumbnail. */
+export function videoPosterSrc(url?: string | null): string {
+  if (!url) return '';
+  if (url.includes('#') || url.startsWith('blob:') || url.startsWith('data:')) return url;
+  return `${url}#t=0.001`;
+}
 
 /** Same-origin upload path (absolute URLs to this site are reduced to their path). */
 function uploadPath(url?: string | null): string | null {
