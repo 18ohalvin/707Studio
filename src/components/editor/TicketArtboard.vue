@@ -326,10 +326,9 @@
         </p>
         <div class="shrink-0 h-[13px] w-[42px] flex items-center justify-end">
           <img
-            :src="FIGMA_ASSETS.logo707Mark"
+            :src="isDarkTicket ? FIGMA_ASSETS.logo707MarkWhite : FIGMA_ASSETS.logo707Mark"
             alt="707"
-            class="h-full w-auto object-contain block pointer-events-none select-none transition-opacity"
-            :class="isDarkTicket ? 'brightness-0 invert opacity-75' : 'brightness-0 opacity-75'"
+            class="h-full w-auto object-contain block pointer-events-none select-none transition-opacity opacity-80"
             crossorigin="anonymous"
             draggable="false"
           />

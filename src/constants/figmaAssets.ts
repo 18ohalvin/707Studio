@@ -6,6 +6,7 @@ export const FIGMA_ASSETS = {
   logo707: "/assets/4167315cdf415e01405730dfafaea3aaf13ea2e9.png",
   logo707Brand: "/assets/4167315cdf415e01405730dfafaea3aaf13ea2e9.png",
   logo707Mark: "/assets/4167315cdf415e01405730dfafaea3aaf13ea2e9.png",
+  logo707MarkWhite: "/assets/707-mark-white.png",
 
   // 707 Design Studio Vector Logo (App desktop headers: Landing Page, Login, SuperAdmin, Editor, Hub)
   logoDesignStudio: "/assets/707-figma-logo1.5.svg",

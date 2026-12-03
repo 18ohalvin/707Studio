@@ -6,9 +6,9 @@
       :class="isDark ? 'is-dark' : 'is-light'"
       @click.self="handleBackdropClick"
     >
-      <!-- Centered Wide Landscape Apple Liquid Glass Modal (Synced with SetupProjectModal v2.5) -->
+      <!-- Centered Wide 3-Column Landscape Apple Liquid Glass Modal (Zero-scroll on desktop screens) -->
       <section
-        class="setup-modal relative flex flex-col w-full max-w-[780px] max-h-[calc(100vh-32px)] overflow-y-auto p-[24px] rounded-[24px] font-sans"
+        class="setup-modal relative flex flex-col w-full max-w-[1220px] max-h-[calc(100vh-32px)] overflow-y-auto p-[22px] lg:p-[24px] rounded-[24px] font-sans"
         :class="isDark ? 'setup-modal-dark text-[#f5f5f5]' : 'setup-modal-light text-[#111111]'"
         role="dialog"
         aria-modal="true"
@@ -16,22 +16,22 @@
       >
         <!-- Header -->
         <div
-          class="flex items-start justify-between gap-4 w-full pb-[16px] mb-[18px] border-b-[0.5px]"
+          class="flex items-start justify-between gap-4 w-full pb-[14px] mb-[16px] border-b-[0.5px]"
           :class="isDark ? 'border-white/[0.10]' : 'border-[#1b1b1b]/[0.08]'"
         >
-          <div class="flex flex-col gap-[3px] min-w-0">
+          <div class="flex flex-col gap-[2px] min-w-0">
             <h2
               id="project-settings-title"
-              class="text-[19px] font-medium leading-[24px] tracking-[-0.015em]"
+              class="text-[18px] font-medium leading-[23px] tracking-[-0.015em]"
               :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'"
             >
               {{ pick('Campaign Settings', 'Pengaturan Campaign') }}
             </h2>
             <p
-              class="text-[12.5px] font-normal leading-[17px]"
+              class="text-[12px] font-normal leading-[16px]"
               :class="isDark ? 'text-[#9ca3af]' : 'text-[#6e6e73]'"
             >
-              {{ pick('Update the campaign name, event schedule, back-button behavior, and link.', 'Atur nama campaign, jadwal acara, perilaku tombol kembali, dan tautan.') }}
+              {{ pick('Update the campaign name, event schedule, back-button behavior, link, and share preview.', 'Atur nama campaign, jadwal acara, tombol kembali, tautan, dan pratinjau bagikan.') }}
             </p>
           </div>
 
@@ -47,11 +47,11 @@
           </button>
         </div>
 
-        <!-- Form Body: Balanced 2-Column Landscape Grid -->
+        <!-- Form Body: Balanced 3-Column Landscape Grid (Zero vertical scroll on desktop) -->
         <form @submit.prevent="handleSave" class="flex flex-col w-full">
-          <div class="grid grid-cols-1 md:grid-cols-12 gap-[20px] md:gap-[24px] w-full items-start">
-            <!-- LEFT COLUMN: Identity, Workspace & Campaign URL -->
-            <div class="md:col-span-5 flex flex-col gap-[15px] w-full min-w-0">
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[1.02fr_1.18fr_1fr] gap-[18px] lg:gap-[22px] w-full items-start">
+            <!-- COLUMN 1: Identity, Workspace, Campaign URL & Goal -->
+            <div class="flex flex-col gap-[13px] w-full min-w-0">
               <!-- 1. Project Name -->
               <div class="flex flex-col gap-[6px] w-full">
                 <label
@@ -230,9 +230,9 @@
               </div>
             </div>
 
-            <!-- RIGHT COLUMN: Event Format & Back Navigation Guard -->
+            <!-- COLUMN 2: Event Schedule & Back Navigation Guard -->
             <div
-              class="md:col-span-7 flex flex-col gap-[16px] w-full min-w-0 md:pl-[24px] md:border-l-[0.5px]"
+              class="flex flex-col gap-[15px] w-full min-w-0 md:pl-[18px] lg:pl-[22px] md:border-l-[0.5px]"
               :class="isDark ? 'md:border-white/[0.10]' : 'md:border-[#1b1b1b]/[0.08]'"
             >
               <!-- 4. Event Format (Sliding Apple 3-Item Segmented Glass Track + AppleGlassDatePicker) -->
@@ -471,160 +471,160 @@
                 </p>
               </div>
             </div>
-          </div>
 
-          <!-- FULL-WIDTH SECTION: Link Share Preview (WhatsApp, iMessage, Slack, Telegram) -->
-          <div
-            class="mt-[20px] pt-[18px] border-t-[0.5px] w-full flex flex-col gap-[12px]"
-            :class="isDark ? 'border-white/[0.10]' : 'border-[#1b1b1b]/[0.08]'"
-          >
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-1.5 min-w-0">
+            <!-- COLUMN 3: Link Share Preview (WhatsApp, iMessage, Slack, Telegram) -->
+            <div
+              class="md:col-span-2 lg:col-span-1 pt-[16px] lg:pt-0 border-t-[0.5px] lg:border-t-0 lg:pl-[22px] lg:border-l-[0.5px] w-full flex flex-col gap-[10px] min-w-0"
+              :class="isDark ? 'border-white/[0.10] lg:border-white/[0.10]' : 'border-[#1b1b1b]/[0.08] lg:border-[#1b1b1b]/[0.08]'"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span
+                    class="text-[12px] font-medium leading-[16px]"
+                    :class="isDark ? 'text-[#d4d4d8]' : 'text-[#404040]'"
+                  >
+                    {{ pick('Link share preview', 'Pratinjau tautan') }}
+                  </span>
+                  <InfoHint :text="pick('Controls the card shown when this live link is shared on WhatsApp, iMessage, Slack, or Telegram. Leave blank to auto-fill from your campaign.', 'Mengatur tampilan kartu saat tautan live dibagikan ke WhatsApp, iMessage, Slack, atau Telegram. Biarkan kosong untuk otomatis dari campaign.')" />
+                </div>
                 <span
-                  class="text-[12px] font-medium leading-[16px]"
-                  :class="isDark ? 'text-[#d4d4d8]' : 'text-[#404040]'"
+                  class="text-[10px] font-normal shrink-0"
+                  :class="isDark ? 'text-[#71717a]' : 'text-[#8c8c8c]'"
                 >
-                  {{ pick('Link share preview', 'Pratinjau tautan saat dibagikan') }}
+                  {{ pick('WhatsApp · iMessage', 'WhatsApp · iMessage') }}
                 </span>
-                <InfoHint :text="pick('Controls the card shown when this live link is shared on WhatsApp, iMessage, Slack, or Telegram. Leave blank to auto-fill from your campaign.', 'Mengatur tampilan kartu saat tautan live dibagikan ke WhatsApp, iMessage, Slack, atau Telegram. Biarkan kosong untuk otomatis dari campaign.')" />
               </div>
-              <span
-                class="text-[10.5px] font-normal shrink-0"
-                :class="isDark ? 'text-[#71717a]' : 'text-[#8c8c8c]'"
-              >
-                {{ pick('WhatsApp · iMessage · Slack', 'WhatsApp · iMessage · Slack') }}
-              </span>
-            </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-12 gap-[16px] md:gap-[20px] items-start w-full">
-              <!-- Live Link Card Preview -->
-              <div class="md:col-span-5 flex flex-col gap-[8px] w-full min-w-0">
-                <div
-                  class="w-full rounded-[14px] overflow-hidden border-[0.5px] flex flex-col"
-                  :class="isDark ? 'bg-[#171719] border-white/[0.12]' : 'bg-[#f7f7f8] border-[#1b1b1b]/[0.10]'"
-                >
-                  <div class="w-full aspect-[1200/630] relative overflow-hidden bg-[#0E0E10] flex items-center justify-center">
-                    <img
-                      :src="resolvedSharePreviewImage"
-                      alt=""
-                      class="size-full object-cover"
-                    />
-                    <span
-                      v-if="isUploadingOgImage"
-                      class="absolute inset-0 bg-black/60 flex items-center justify-center text-white text-[11px] font-medium gap-1.5"
-                    >
-                      <Loader2 class="w-3.5 h-3.5 animate-spin" />
-                      <span>{{ pick('Uploading…', 'Mengunggah…') }}</span>
-                    </span>
+              <div class="grid grid-cols-1 md:grid-cols-12 lg:grid-cols-1 gap-[12px] md:gap-[16px] lg:gap-[10px] items-start w-full">
+                <!-- Live Link Card Preview -->
+                <div class="md:col-span-5 lg:col-span-1 flex flex-col gap-[6px] w-full min-w-0">
+                  <div
+                    class="w-full rounded-[13px] overflow-hidden border-[0.5px] flex flex-col"
+                    :class="isDark ? 'bg-[#171719] border-white/[0.12]' : 'bg-[#f7f7f8] border-[#1b1b1b]/[0.10]'"
+                  >
+                    <div class="w-full aspect-[1200/630] relative overflow-hidden bg-[#0E0E10] flex items-center justify-center">
+                      <img
+                        :src="resolvedSharePreviewImage"
+                        alt=""
+                        class="size-full object-cover"
+                      />
+                      <span
+                        v-if="isUploadingOgImage"
+                        class="absolute inset-0 bg-black/60 flex items-center justify-center text-white text-[11px] font-medium gap-1.5"
+                      >
+                        <Loader2 class="w-3.5 h-3.5 animate-spin" />
+                        <span>{{ pick('Uploading…', 'Mengunggah…') }}</span>
+                      </span>
+                    </div>
+                    <div class="px-2.5 py-2 flex flex-col gap-[2px] min-w-0">
+                      <span
+                        class="text-[12px] font-medium leading-[15px] line-clamp-1"
+                        :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'"
+                      >
+                        {{ previewShareTitle }}
+                      </span>
+                      <span
+                        class="text-[10.5px] leading-[14px] line-clamp-2"
+                        :class="isDark ? 'text-[#a1a1aa]' : 'text-[#52525b]'"
+                      >
+                        {{ previewShareDescription }}
+                      </span>
+                      <span
+                        class="text-[9.5px] font-mono truncate pt-[1px]"
+                        :class="isDark ? 'text-[#71717a]' : 'text-[#8c8c8c]'"
+                      >
+                        {{ sharePreviewHost }}
+                      </span>
+                    </div>
                   </div>
-                  <div class="px-3 py-2.5 flex flex-col gap-[3px] min-w-0">
-                    <span
-                      class="text-[12.5px] font-medium leading-[16px] line-clamp-1"
-                      :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'"
+
+                  <p
+                    v-if="hasVideoHeroWithoutCustomOg"
+                    class="text-[10px] leading-[14px] px-[2px]"
+                    :class="isDark ? 'text-amber-300/90' : 'text-amber-700'"
+                  >
+                    {{ pick('Cover banner is a video — upload a thumbnail image for WhatsApp previews.', 'Banner sampul berupa video — unggah thumbnail gambar untuk pratinjau WhatsApp.') }}
+                  </p>
+                </div>
+
+                <!-- Share Metadata Inputs -->
+                <div class="md:col-span-7 lg:col-span-1 flex flex-col gap-[8px] w-full min-w-0">
+                  <div class="flex flex-col gap-[4px] w-full">
+                    <label
+                      for="settings-seo-title"
+                      class="text-[11px] font-medium leading-[14px]"
+                      :class="isDark ? 'text-[#d4d4d8]' : 'text-[#404040]'"
                     >
-                      {{ previewShareTitle }}
-                    </span>
-                    <span
-                      class="text-[11px] leading-[15px] line-clamp-2"
-                      :class="isDark ? 'text-[#a1a1aa]' : 'text-[#52525b]'"
+                      {{ pick('Share title (optional)', 'Judul pratinjau (opsional)') }}
+                    </label>
+                    <input
+                      id="settings-seo-title"
+                      v-model="seoTitle"
+                      type="text"
+                      maxlength="110"
+                      :placeholder="autoShareTitle"
+                      class="setup-input w-full h-[34px] px-[11px] rounded-[10px] text-[12px] font-normal outline-none transition-all"
+                      :class="isDark ? 'is-dark' : 'is-light'"
+                    />
+                  </div>
+
+                  <div class="flex flex-col gap-[4px] w-full">
+                    <label
+                      for="settings-seo-description"
+                      class="text-[11px] font-medium leading-[14px]"
+                      :class="isDark ? 'text-[#d4d4d8]' : 'text-[#404040]'"
                     >
-                      {{ previewShareDescription }}
-                    </span>
+                      {{ pick('Share description (optional)', 'Deskripsi pratinjau (opsional)') }}
+                    </label>
+                    <textarea
+                      id="settings-seo-description"
+                      v-model="seoDescription"
+                      rows="2"
+                      maxlength="200"
+                      :placeholder="autoShareDescription"
+                      class="setup-input w-full px-[11px] py-[6px] rounded-[10px] text-[11.5px] leading-[15.5px] font-normal outline-none resize-none transition-all"
+                      :class="isDark ? 'is-dark' : 'is-light'"
+                    />
+                  </div>
+
+                  <div class="flex items-center justify-between gap-2 pt-[2px]">
+                    <input
+                      ref="ogFileInputRef"
+                      type="file"
+                      accept="image/*"
+                      class="hidden"
+                      @change="handleOgImageFileChange"
+                    />
+                    <div class="flex items-center gap-1.5 min-w-0">
+                      <button
+                        type="button"
+                        :disabled="isUploadingOgImage"
+                        @click="ogFileInputRef?.click()"
+                        class="h-[30px] px-2.5 rounded-full text-[11px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition-all apple-press border-[0.5px] disabled:opacity-50"
+                        :class="isDark
+                          ? 'bg-white/[0.08] hover:bg-white/[0.14] text-[#f5f5f5] border-white/[0.14]'
+                          : 'bg-white hover:bg-neutral-50 text-[#111111] border-black/[0.12]'"
+                      >
+                        <ImagePlus class="w-3.5 h-3.5" />
+                        <span>{{ ogImage ? pick('Replace thumbnail', 'Ganti thumbnail') : pick('Upload thumbnail', 'Upload thumbnail') }}</span>
+                      </button>
+                      <button
+                        v-if="ogImage"
+                        type="button"
+                        @click="ogImage = ''"
+                        class="h-[30px] px-2 rounded-full text-[11px] font-medium cursor-pointer transition-colors"
+                        :class="isDark ? 'text-white/60 hover:text-white hover:bg-white/[0.08]' : 'text-neutral-500 hover:text-black hover:bg-black/[0.05]'"
+                      >
+                        {{ pick('Reset', 'Reset') }}
+                      </button>
+                    </div>
                     <span
-                      class="text-[10px] font-mono truncate pt-[2px]"
+                      class="text-[10px] shrink-0 hidden sm:inline"
                       :class="isDark ? 'text-[#71717a]' : 'text-[#8c8c8c]'"
                     >
-                      {{ sharePreviewHost }}
+                      1200 × 630
                     </span>
                   </div>
-                </div>
-
-                <p
-                  v-if="hasVideoHeroWithoutCustomOg"
-                  class="text-[10.5px] leading-[14.5px] px-[2px]"
-                  :class="isDark ? 'text-amber-300/90' : 'text-amber-700'"
-                >
-                  {{ pick('Your cover banner is a video — upload a still thumbnail so WhatsApp shows your artwork instead of the default 707 card.', 'Banner sampulmu berupa video — unggah gambar thumbnail agar WhatsApp menampilkan visual acaramu, bukan kartu default 707.') }}
-                </p>
-              </div>
-
-              <!-- Share Metadata Inputs -->
-              <div class="md:col-span-7 flex flex-col gap-[10px] w-full min-w-0">
-                <div class="flex flex-col gap-[5px] w-full">
-                  <label
-                    for="settings-seo-title"
-                    class="text-[11.5px] font-medium leading-[15px]"
-                    :class="isDark ? 'text-[#d4d4d8]' : 'text-[#404040]'"
-                  >
-                    {{ pick('Share title (optional)', 'Judul pratinjau (opsional)') }}
-                  </label>
-                  <input
-                    id="settings-seo-title"
-                    v-model="seoTitle"
-                    type="text"
-                    maxlength="110"
-                    :placeholder="autoShareTitle"
-                    class="setup-input w-full h-[36px] px-[12px] rounded-[11px] text-[12.5px] font-normal outline-none transition-all"
-                    :class="isDark ? 'is-dark' : 'is-light'"
-                  />
-                </div>
-
-                <div class="flex flex-col gap-[5px] w-full">
-                  <label
-                    for="settings-seo-description"
-                    class="text-[11.5px] font-medium leading-[15px]"
-                    :class="isDark ? 'text-[#d4d4d8]' : 'text-[#404040]'"
-                  >
-                    {{ pick('Share description (optional)', 'Deskripsi pratinjau (opsional)') }}
-                  </label>
-                  <textarea
-                    id="settings-seo-description"
-                    v-model="seoDescription"
-                    rows="2"
-                    maxlength="200"
-                    :placeholder="autoShareDescription"
-                    class="setup-input w-full px-[12px] py-[8px] rounded-[11px] text-[12px] leading-[17px] font-normal outline-none resize-none transition-all"
-                    :class="isDark ? 'is-dark' : 'is-light'"
-                  />
-                </div>
-
-                <div class="flex items-center justify-between gap-2 pt-[2px]">
-                  <input
-                    ref="ogFileInputRef"
-                    type="file"
-                    accept="image/*"
-                    class="hidden"
-                    @change="handleOgImageFileChange"
-                  />
-                  <div class="flex items-center gap-2 min-w-0">
-                    <button
-                      type="button"
-                      :disabled="isUploadingOgImage"
-                      @click="ogFileInputRef?.click()"
-                      class="h-[32px] px-3 rounded-full text-[11.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition-all apple-press border-[0.5px] disabled:opacity-50"
-                      :class="isDark
-                        ? 'bg-white/[0.08] hover:bg-white/[0.14] text-[#f5f5f5] border-white/[0.14]'
-                        : 'bg-white hover:bg-neutral-50 text-[#111111] border-black/[0.12]'"
-                    >
-                      <ImagePlus class="w-3.5 h-3.5" />
-                      <span>{{ ogImage ? pick('Replace thumbnail', 'Ganti thumbnail') : pick('Upload custom thumbnail', 'Upload thumbnail kustom') }}</span>
-                    </button>
-                    <button
-                      v-if="ogImage"
-                      type="button"
-                      @click="ogImage = ''"
-                      class="h-[32px] px-2.5 rounded-full text-[11px] font-medium cursor-pointer transition-colors"
-                      :class="isDark ? 'text-white/60 hover:text-white hover:bg-white/[0.08]' : 'text-neutral-500 hover:text-black hover:bg-black/[0.05]'"
-                    >
-                      {{ pick('Reset', 'Reset') }}
-                    </button>
-                  </div>
-                  <span
-                    class="text-[10.5px] shrink-0 hidden sm:inline"
-                    :class="isDark ? 'text-[#71717a]' : 'text-[#8c8c8c]'"
-                  >
-                    1200 × 630
-                  </span>
                 </div>
               </div>
             </div>
@@ -632,7 +632,7 @@
 
           <!-- Footer Actions -->
           <div
-            class="flex items-center justify-end gap-[10px] mt-[20px] pt-[16px] border-t-[0.5px] w-full"
+            class="flex items-center justify-end gap-[10px] mt-[16px] pt-[14px] border-t-[0.5px] w-full"
             :class="isDark ? 'border-white/[0.10]' : 'border-[#1b1b1b]/[0.08]'"
           >
             <button
