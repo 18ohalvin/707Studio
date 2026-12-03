@@ -137,17 +137,36 @@
           <span>{{ pick('Export CSV', 'Unduh CSV') }}</span>
         </button>
 
-        <!-- Primary CTA: Import Invited List (when on Invited List tab) or Add Guest -->
+        <!-- Version History & Rollback (Invited List tab) -->
+        <button
+          v-if="pageId && !readOnly && primaryView === 'invited' && allowlistRevisions.length > 0"
+          type="button"
+          @click="isHistoryOpen = true"
+          class="editor-glass-btn h-[32px] px-3 rounded-full flex items-center gap-1.5 text-[12px] font-medium cursor-pointer apple-press"
+          :class="isDark ? 'is-dark' : ''"
+          :title="pick('View previous database versions and roll back', 'Lihat versi database sebelumnya dan rollback')"
+        >
+          <History class="w-3.5 h-3.5" />
+          <span>{{ pick('History', 'Riwayat') }}</span>
+          <span
+            class="px-1.5 py-[1px] rounded-full text-[10px] font-semibold tabular-nums"
+            :class="isDark ? 'bg-white/10 text-white/80' : 'bg-black/[0.06] text-[#1d1d1f]'"
+          >
+            v{{ allowlistRevisions[0]?.version_number || 1 }}
+          </span>
+        </button>
+
+        <!-- Primary CTA: Import / Update Invited List (when on Invited List tab) or Add Guest -->
         <button
           v-if="pageId && !readOnly && primaryView === 'invited'"
           type="button"
           @click="isImportAllowlistOpen = true"
           class="editor-primary-btn h-[32px] px-4 rounded-full flex items-center gap-1.5 text-[12px] font-medium cursor-pointer apple-press"
           :class="isDark ? 'is-dark' : ''"
-          :title="pick('Import invited guests from Excel or CSV', 'Impor daftar undangan dari Excel atau CSV')"
+          :title="allowlistEntries.length ? pick('Upload a newer Excel/CSV to update the database with diff preview', 'Unggah Excel/CSV baru untuk memperbarui database dengan pratinjau perubahan') : pick('Import invited guests from Excel or CSV', 'Impor daftar undangan dari Excel atau CSV')"
         >
           <Upload class="w-3.5 h-3.5" />
-          <span>{{ pick('Import Excel / CSV', 'Impor Excel / CSV') }}</span>
+          <span>{{ allowlistEntries.length ? pick('Update Excel / CSV', 'Perbarui Excel / CSV') : pick('Import Excel / CSV', 'Impor Excel / CSV') }}</span>
         </button>
 
         <button
@@ -1262,7 +1281,7 @@
       </Transition>
     </Teleport>
 
-    <!-- Shared Invited Guest Database Import Modal -->
+    <!-- Shared Invited Guest Database Import & Smart Update Modal -->
     <AllowlistImportModal
       v-if="pageId"
       :is-open="isImportAllowlistOpen"
@@ -1270,9 +1289,146 @@
       :existing-count="allowlistEntries.length"
       :dark="isDark"
       @close="isImportAllowlistOpen = false"
-      @imported="(res) => { allowlistEntries = res.entries; }"
+      @imported="(res) => { allowlistEntries = res.entries; if (res.revisions) allowlistRevisions = res.revisions; }"
       @toast="(msg) => emit('toast', msg)"
     />
+
+    <!-- Database Version History & 1-Click Rollback Modal -->
+    <Teleport to="body">
+      <Transition name="hub-fade">
+        <div
+          v-if="isHistoryOpen"
+          class="fixed inset-0 z-[95] studio-glass-scrim flex items-center justify-center p-4 font-sans font-normal tracking-normal"
+          @click.self="isHistoryOpen = false"
+        >
+          <div
+            class="studio-glass-modal w-full max-w-[540px] max-h-[82vh] overflow-hidden flex flex-col animate-apple-pop"
+            :class="isDark ? 'is-dark text-white' : 'text-[#111111]'"
+          >
+            <div
+              class="px-5 py-4 border-b-[0.5px] flex items-center justify-between gap-3 shrink-0"
+              :class="isDark ? 'border-white/10' : 'border-black/[0.07]'"
+            >
+              <div>
+                <h3 class="text-[15.5px] font-medium tracking-[-0.015em]">
+                  {{ pick('Database Version History', 'Riwayat Versi Database') }}
+                </h3>
+                <p class="text-[11.5px] mt-0.5" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">
+                  {{ pick('Roll back to any previous upload safely. Active QR passes stay preserved.', 'Kembalikan ke unggahan sebelumnya dengan aman. Tiket QR aktif tetap terlindungi.') }}
+                </p>
+              </div>
+              <button
+                type="button"
+                @click="isHistoryOpen = false"
+                class="size-7 rounded-full flex items-center justify-center cursor-pointer transition-colors"
+                :class="isDark ? 'hover:bg-white/10 text-white/60' : 'hover:bg-black/[0.06] text-[#525252]'"
+              >
+                <X class="w-4 h-4" />
+              </button>
+            </div>
+
+            <div class="p-4 flex-1 min-h-0 overflow-y-auto flex flex-col gap-2.5">
+              <div
+                v-for="(rev, idx) in allowlistRevisions"
+                :key="rev.id"
+                class="rounded-[12px] border-[0.5px] p-3.5 flex flex-col gap-2"
+                :class="idx === 0
+                  ? (isDark ? 'bg-[#0D72CB]/12 border-[#0D72CB]/40' : 'bg-[#0D72CB]/[0.04] border-[#0D72CB]/30')
+                  : (isDark ? 'bg-white/[0.03] border-white/10' : 'bg-white border-black/[0.08]')"
+              >
+                <div class="flex items-start justify-between gap-3">
+                  <div class="min-w-0 flex flex-col gap-0.5">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span
+                        class="px-2 py-0.5 rounded-full text-[10.5px] font-semibold tabular-nums"
+                        :class="idx === 0
+                          ? 'bg-[#0D72CB] text-white'
+                          : (isDark ? 'bg-white/10 text-white/80' : 'bg-black/[0.07] text-[#111111]')"
+                      >
+                        v{{ rev.version_number }}
+                      </span>
+                      <span class="text-[12.5px] font-medium truncate">
+                        {{ rev.file_name || pick('Spreadsheet Upload', 'Unggahan Spreadsheet') }}
+                      </span>
+                      <span
+                        v-if="idx === 0"
+                        class="text-[10px] font-medium uppercase tracking-wider text-[#0D72CB]"
+                      >
+                        {{ pick('Current', 'Aktif') }}
+                      </span>
+                      <span
+                        v-else-if="rev.action === 'rollback'"
+                        class="text-[10px] font-medium uppercase tracking-wider opacity-60"
+                      >
+                        {{ pick('Rollback', 'Rollback') }}
+                      </span>
+                    </div>
+                    <p class="text-[11px]" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">
+                      {{ formatDateTime(rev.created_at) }}
+                      <span v-if="rev.created_by"> · {{ rev.created_by }}</span>
+                      <span> · {{ pick('{n} guests', '{n} tamu', { n: rev.row_count }) }}</span>
+                    </p>
+                  </div>
+
+                  <button
+                    v-if="idx > 0"
+                    type="button"
+                    :disabled="rollingBackId !== null"
+                    @click="handleRollbackRevision(rev)"
+                    class="editor-glass-btn h-[28px] px-3 rounded-full text-[11px] font-medium inline-flex items-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-40 apple-press"
+                    :class="isDark ? 'is-dark' : ''"
+                  >
+                    <RotateCcw class="w-3 h-3" />
+                    <span>{{ rollingBackId === rev.id ? pick('Restoring…', 'Memulihkan…') : pick('Rollback', 'Pulihkan') }}</span>
+                  </button>
+                </div>
+
+                <!-- Diff Summary Pills -->
+                <div class="flex flex-wrap items-center gap-1.5 text-[10.5px]">
+                  <span
+                    v-if="rev.summary?.addedCount"
+                    class="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 font-medium tabular-nums"
+                  >
+                    +{{ rev.summary.addedCount }} {{ pick('added', 'baru') }}
+                  </span>
+                  <span
+                    v-if="rev.summary?.updatedCount"
+                    class="px-2 py-0.5 rounded-full bg-[#0D72CB]/10 text-[#0D72CB] font-medium tabular-nums"
+                  >
+                    ~{{ rev.summary.updatedCount }} {{ pick('updated', 'diubah') }}
+                  </span>
+                  <span
+                    v-if="rev.summary?.removedCount"
+                    class="px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-600 font-medium tabular-nums"
+                  >
+                    −{{ rev.summary.removedCount }} {{ pick('removed', 'dihapus') }}
+                  </span>
+                  <span
+                    v-for="col in (rev.summary?.addedColumns || [])"
+                    :key="rev.id + '-col-' + col"
+                    class="px-2 py-0.5 rounded-full border font-medium"
+                    :class="isDark ? 'bg-[#0D72CB]/20 text-[#7CC0F7] border-[#0D72CB]/40' : 'bg-[#0D72CB]/[0.07] text-[#0D72CB] border-[#0D72CB]/25'"
+                  >
+                    + {{ col }}
+                  </span>
+                  <span
+                    v-if="rev.summary?.rolledBackToVersion"
+                    class="px-2 py-0.5 rounded-full font-medium"
+                    :class="isDark ? 'bg-white/10 text-white/70' : 'bg-black/[0.06] text-[#525252]'"
+                  >
+                    {{ pick('Restored v{v}', 'Dipulihkan ke v{v}', { v: rev.summary.rolledBackToVersion }) }}
+                  </span>
+                </div>
+              </div>
+
+              <p v-if="!allowlistRevisions.length" class="text-[12px] text-center py-8 opacity-55">
+                {{ pick('No saved versions yet. Upload or update a spreadsheet to start tracking history.', 'Belum ada versi tersimpan. Unggah atau perbarui spreadsheet untuk mulai melacak riwayat.') }}
+              </p>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
   </div>
 </template>
 
@@ -1281,7 +1437,7 @@ import { glassConfirm } from '../../services/glassDialog.ts';
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue';
 import {
   Search, X, Download, ArrowUpDown, ArrowUp, ArrowDown, ChevronDown, ChevronUp,
-  Check, Users, Trash2, Copy, LogIn, LogOut, Mail, RotateCw, UserPlus, SlidersHorizontal,
+  Check, Users, Trash2, Copy, LogIn, LogOut, Mail, RotateCw, RotateCcw, History, UserPlus, SlidersHorizontal,
   FileText, ExternalLink, FileSpreadsheet, Upload
 } from 'lucide-vue-next';
 import { useI18n } from '../../i18n/index.ts';
@@ -1292,10 +1448,10 @@ import { apiJson } from '../../services/apiClient.ts';
 import type { ActivationPage } from '../../types/editor.ts';
 import AllowlistImportModal from './AllowlistImportModal.vue';
 import {
-  type Submission, type GuestStatus, type AllowlistEntry, STATUS_OPTIONS, normalizeStatus, statusBadgeClass, statusDotClass,
+  type Submission, type GuestStatus, type AllowlistEntry, type AllowlistRevisionMeta, STATUS_OPTIONS, normalizeStatus, statusBadgeClass, statusDotClass,
   guestName, guestEmail, guestPhone, normalizeWhatsAppNumber, customFieldKeys, formatValue, initials, accessId, formatDateTime, formatTime,
   buildCsv, downloadText, patchSubmission, bulkSetStatus, bulkDelete,
-  fetchAllowlistApi, deleteAllowlistEntriesApi
+  fetchAllowlistApi, deleteAllowlistEntriesApi, rollbackAllowlistRevisionApi
 } from './hubUtils.ts';
 import {
   type FormFieldDef, type SchemaFieldKind, type DocumentAttachment,
@@ -1501,18 +1657,51 @@ type PrimaryView = 'all' | 'checked_in' | 'pending' | 'waitlist' | 'invited';
 const primaryView = ref<PrimaryView>(props.externalView || 'all');
 
 const allowlistEntries = ref<AllowlistEntry[]>([]);
+const allowlistRevisions = ref<AllowlistRevisionMeta[]>([]);
 const isImportAllowlistOpen = ref(false);
+const isHistoryOpen = ref(false);
+const rollingBackId = ref<string | null>(null);
 
 async function loadAllowlist() {
   if (!props.pageId) {
     allowlistEntries.value = [];
+    allowlistRevisions.value = [];
     return;
   }
   try {
     const res = await fetchAllowlistApi(props.pageId);
     allowlistEntries.value = res.entries;
+    allowlistRevisions.value = res.revisions;
   } catch {
     allowlistEntries.value = [];
+    allowlistRevisions.value = [];
+  }
+}
+
+async function handleRollbackRevision(rev: AllowlistRevisionMeta) {
+  if (!props.pageId || props.readOnly || rollingBackId.value) return;
+  const ok = await glassConfirm({
+    title: pick('Roll back to v{v}?', 'Pulihkan ke v{v}?', { v: rev.version_number }),
+    message: pick(
+      'This will restore the Invited List to "{name}" ({n} guests). Any guests who already claimed QR passes will stay protected, and the current version remains in History so you can undo anytime.',
+      'Daftar Undangan akan dikembalikan ke "{name}" ({n} tamu). Tamu yang sudah punya tiket QR tetap terlindungi, dan versi saat ini tetap tersimpan di Riwayat.',
+      { name: rev.file_name || `v${rev.version_number}`, n: rev.row_count }
+    ),
+    confirmLabel: pick('Rollback to v{v}', 'Pulihkan ke v{v}', { v: rev.version_number }),
+    cancelLabel: pick('Cancel', 'Batal')
+  });
+  if (!ok) return;
+  rollingBackId.value = rev.id;
+  try {
+    const res = await rollbackAllowlistRevisionApi(props.pageId, rev.id);
+    allowlistEntries.value = res.entries;
+    allowlistRevisions.value = res.revisions;
+    isHistoryOpen.value = false;
+    emit('toast', pick('Database rolled back to v{v}.', 'Database dikembalikan ke v{v}.', { v: res.restoredVersion }));
+  } catch (err: any) {
+    emit('toast', err?.message || pick('Could not roll back database.', 'Gagal memulihkan database.'));
+  } finally {
+    rollingBackId.value = null;
   }
 }
 

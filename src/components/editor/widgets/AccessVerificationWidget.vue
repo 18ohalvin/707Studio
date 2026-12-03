@@ -112,9 +112,9 @@
           <input
             ref="inputRef"
             :value="inputValue"
-            :type="resolvedVerifyField === 'email' ? 'email' : 'text'"
-            :inputmode="resolvedVerifyField === 'email' ? 'email' : 'text'"
-            :autocomplete="resolvedVerifyField === 'email' ? 'email' : (resolvedVerifyField === 'name' ? 'name' : 'off')"
+            :type="effectiveVerifyField === 'email' ? 'email' : 'text'"
+            :inputmode="effectiveVerifyField === 'email' ? 'email' : 'text'"
+            :autocomplete="effectiveVerifyField === 'email' ? 'email' : (effectiveVerifyField === 'name' ? 'name' : 'off')"
             autocapitalize="off"
             spellcheck="false"
             maxlength="120"
@@ -156,9 +156,10 @@
         </div>
       </div>
 
-      <!-- 3. "Why we need this" Trigger (Opens Official 707 Modal Design Token) -->
-      <div v-if="showWhyWeNeedThis" class="pt-[36px] w-full flex items-center">
+      <!-- 3. "Why we need this" Trigger + Switch-Back Link when in Fallback Mode -->
+      <div v-if="showWhyWeNeedThis || usingFallback" class="pt-[36px] w-full flex flex-wrap items-center justify-between gap-3">
         <button
+          v-if="showWhyWeNeedThis"
           type="button"
           class="inline-flex items-center gap-[8px] bg-transparent border-none p-0 group/why transition-opacity"
           :class="isInteractive ? 'cursor-pointer hover:opacity-70' : 'cursor-default pointer-events-none'"
@@ -178,6 +179,15 @@
             {{ displayWhyLabel }}
           </span>
           <ChevronRight class="w-[15px] h-[15px] text-black stroke-[1.85] -ml-[4px] transition-transform group-hover/why:translate-x-0.5" />
+        </button>
+
+        <button
+          v-if="usingFallback"
+          type="button"
+          class="inline-flex items-center gap-[4px] bg-transparent border-none p-0 font-707 font-medium text-[12px] leading-[16px] text-black/55 hover:text-black underline underline-offset-[3px] cursor-pointer transition-colors"
+          @click.stop="switchBackToPrimary"
+        >
+          <span>Use {{ primaryMethodLabel }} instead</span>
         </button>
       </div>
     </div>
@@ -212,6 +222,15 @@ export interface VerificationConfirmRequestPayload {
   pendingPayload: VerifiedPayload;
 }
 
+export interface VerificationFallbackRequestPayload {
+  widgetId?: string;
+  title: string;
+  subtitle: string;
+  primaryLabel: string;
+  secondaryLabel: string;
+  fallbackLabel: string;
+}
+
 const props = withDefaults(defineProps<{
   widgetId?: string;
   title?: string;
@@ -228,6 +247,13 @@ const props = withDefaults(defineProps<{
   whyWeNeedThisBody?: string;
   verifyField?: 'phone' | 'email' | 'name' | 'any' | 'custom';
   verifyCustomColumn?: string;
+  fallbackEnabled?: boolean;
+  fallbackField?: 'phone' | 'email' | 'name' | 'custom';
+  fallbackCustomColumn?: string;
+  fallbackTitle?: string;
+  fallbackSubtitle?: string;
+  fallbackPrimaryLabel?: string;
+  fallbackSecondaryLabel?: string;
   confirmationEnabled?: boolean;
   confirmationTitle?: string;
   confirmationSubtitle?: string;
@@ -248,6 +274,13 @@ const props = withDefaults(defineProps<{
   whyWeNeedThisBody: '',
   verifyField: 'phone',
   verifyCustomColumn: '',
+  fallbackEnabled: false,
+  fallbackField: 'email',
+  fallbackCustomColumn: '',
+  fallbackTitle: '',
+  fallbackSubtitle: '',
+  fallbackPrimaryLabel: '',
+  fallbackSecondaryLabel: '',
   confirmationEnabled: false,
   confirmationTitle: '',
   confirmationSubtitle: '',
@@ -263,6 +296,7 @@ const emit = defineEmits<{
     rawValue: string;
   }): void;
   (e: 'request-confirm', payload: VerificationConfirmRequestPayload): void;
+  (e: 'request-fallback', payload: VerificationFallbackRequestPayload): void;
   (e: 'open-country-code'): void;
   (e: 'state-change', state: 'idle' | 'checking' | 'verified' | 'exiting' | 'error'): void;
   (e: 'open-modal', payload: {
@@ -283,9 +317,16 @@ const isChecking = ref(false);
 const isShaking = ref(false);
 const errorText = ref('');
 const verifiedState = ref(false);
+const usingFallback = ref(false);
+const primaryFailedCount = ref(0);
 
 watch(() => props.countryCode, (next) => {
   if (next) selectedCountryCode.value = next;
+});
+
+watch(() => [props.verifyField, props.verifyCustomColumn], () => {
+  usingFallback.value = false;
+  primaryFailedCount.value = 0;
 });
 
 const resolvedVerifyField = computed<'phone' | 'email' | 'name' | 'any' | 'custom'>(() => {
@@ -293,7 +334,34 @@ const resolvedVerifyField = computed<'phone' | 'email' | 'name' | 'any' | 'custo
   return ['phone', 'email', 'name', 'any', 'custom'].includes(f) ? f : 'phone';
 });
 
-const isPhoneMode = computed(() => resolvedVerifyField.value === 'phone');
+const resolvedFallbackField = computed<'phone' | 'email' | 'name' | 'custom'>(() => {
+  const f = props.fallbackField || 'email';
+  return ['phone', 'email', 'name', 'custom'].includes(f) ? f : 'email';
+});
+
+const effectiveVerifyField = computed<'phone' | 'email' | 'name' | 'any' | 'custom'>(() =>
+  usingFallback.value ? resolvedFallbackField.value : resolvedVerifyField.value
+);
+
+const effectiveCustomColumn = computed(() =>
+  usingFallback.value ? (props.fallbackCustomColumn || '').trim() : (props.verifyCustomColumn || '').trim()
+);
+
+const isPhoneMode = computed(() => effectiveVerifyField.value === 'phone');
+
+const primaryMethodLabel = computed(() => {
+  if (resolvedVerifyField.value === 'email') return 'Email';
+  if (resolvedVerifyField.value === 'name') return 'Full Name';
+  if (resolvedVerifyField.value === 'custom') return props.verifyCustomColumn?.trim() || 'ID';
+  return 'WhatsApp';
+});
+
+const fallbackMethodLabel = computed(() => {
+  if (resolvedFallbackField.value === 'email') return 'Email';
+  if (resolvedFallbackField.value === 'name') return 'Full Name';
+  if (resolvedFallbackField.value === 'phone') return 'WhatsApp';
+  return props.fallbackCustomColumn?.trim() || 'Employee ID';
+});
 
 const isInteractive = computed(() => props.isLive || props.isPreview);
 
@@ -315,32 +383,32 @@ const titleTypographyClass = computed(() => {
 });
 
 const displayTitle = computed(() => {
-  if (props.title !== undefined && props.title.trim() !== '') return props.title;
-  if (resolvedVerifyField.value === 'email') return 'VERIFY YOUR EMAIL';
-  if (resolvedVerifyField.value === 'name') return 'VERIFY YOUR NAME';
-  if (resolvedVerifyField.value === 'custom') {
-    const col = props.verifyCustomColumn?.trim();
+  if (!usingFallback.value && props.title !== undefined && props.title.trim() !== '') return props.title;
+  if (effectiveVerifyField.value === 'email') return 'VERIFY YOUR EMAIL';
+  if (effectiveVerifyField.value === 'name') return 'VERIFY YOUR NAME';
+  if (effectiveVerifyField.value === 'custom') {
+    const col = effectiveCustomColumn.value;
     return col ? `ENTER YOUR ${col.toUpperCase()}` : 'VERIFY YOUR INVITATION';
   }
   return 'VERIFY YOUR WHATSAPP';
 });
 
 const displaySubtitle = computed(() => {
-  if (props.subtitle !== undefined && props.subtitle !== '') return props.subtitle;
-  if (resolvedVerifyField.value === 'email') return 'Enter your registered email address to verify your invitation and continue.';
-  if (resolvedVerifyField.value === 'name') return 'Enter your full name as registered on the guest list to continue.';
-  if (resolvedVerifyField.value === 'custom') {
-    const col = props.verifyCustomColumn?.trim() || 'ID';
+  if (!usingFallback.value && props.subtitle !== undefined && props.subtitle !== '') return props.subtitle;
+  if (effectiveVerifyField.value === 'email') return 'Enter your registered email address to verify your invitation and continue.';
+  if (effectiveVerifyField.value === 'name') return 'Enter your full name as registered on the guest list to continue.';
+  if (effectiveVerifyField.value === 'custom') {
+    const col = effectiveCustomColumn.value || 'ID';
     return `Enter your registered ${col} to verify your details and continue.`;
   }
   return 'Enter your registered WhatsApp number to verify your invitation and continue.';
 });
 
 const checkingCopy = computed(() => {
-  if (resolvedVerifyField.value === 'email') return 'Checking your email on the guest list…';
-  if (resolvedVerifyField.value === 'name') return 'Checking your name on the guest list…';
-  if (resolvedVerifyField.value === 'custom') {
-    const col = props.verifyCustomColumn?.trim() || 'ID';
+  if (effectiveVerifyField.value === 'email') return 'Checking your email on the guest list…';
+  if (effectiveVerifyField.value === 'name') return 'Checking your name on the guest list…';
+  if (effectiveVerifyField.value === 'custom') {
+    const col = effectiveCustomColumn.value || 'ID';
     return `Checking your ${col} on the guest list…`;
   }
   return 'Checking your WhatsApp number on the guest list…';
@@ -360,10 +428,10 @@ const displayWhyBody = computed(() => {
 });
 
 const computedPlaceholder = computed(() => {
-  if (props.placeholder?.trim()) return props.placeholder;
-  if (resolvedVerifyField.value === 'email') return 'name@company.com';
-  if (resolvedVerifyField.value === 'name') return 'Andika Fadhillah Hidayat';
-  if (resolvedVerifyField.value === 'custom') return '707-011-0124';
+  if (!usingFallback.value && props.placeholder?.trim()) return props.placeholder;
+  if (effectiveVerifyField.value === 'email') return 'name@company.com';
+  if (effectiveVerifyField.value === 'name') return 'Andika Fadhillah Hidayat';
+  if (effectiveVerifyField.value === 'custom') return '707-011-0124';
   return '812 1234 5678';
 });
 
@@ -609,6 +677,57 @@ function resetAfterDecline() {
   });
 }
 
+function maybeTriggerFallbackOffer() {
+  if (!props.fallbackEnabled || usingFallback.value) return;
+  primaryFailedCount.value += 1;
+  // Offer the fallback bottom sheet once a retry fails (2nd failed attempt on primary field)
+  if (primaryFailedCount.value >= 2) {
+    const fbLabel = fallbackMethodLabel.value;
+    const primaryLower = primaryMethodLabel.value.toLowerCase();
+    emit('request-fallback', {
+      widgetId: props.widgetId,
+      title: props.fallbackTitle?.trim() || `CAN'T FIND YOUR ${primaryMethodLabel.value.toUpperCase()}?`,
+      subtitle:
+        props.fallbackSubtitle?.trim() ||
+        `Your ${primaryLower} may be listed differently in our database. Try verifying with your ${fbLabel} instead.`,
+      primaryLabel: props.fallbackPrimaryLabel?.trim() || `VERIFY WITH ${fbLabel.toUpperCase()} INSTEAD`,
+      secondaryLabel: props.fallbackSecondaryLabel?.trim() || `TRY ${primaryMethodLabel.value.toUpperCase()} AGAIN`,
+      fallbackLabel: fbLabel
+    });
+  }
+}
+
+function switchToFallback() {
+  usingFallback.value = true;
+  verifiedState.value = false;
+  errorText.value = '';
+  inputValue.value = '';
+  setUiState('idle');
+  nextTick(() => {
+    inputRef.value?.focus();
+  });
+}
+
+function switchBackToPrimary() {
+  usingFallback.value = false;
+  primaryFailedCount.value = 0;
+  verifiedState.value = false;
+  errorText.value = '';
+  inputValue.value = '';
+  setUiState('idle');
+  nextTick(() => {
+    inputRef.value?.focus();
+  });
+}
+
+function focusAfterFallbackDismiss() {
+  errorText.value = '';
+  setUiState('idle');
+  nextTick(() => {
+    inputRef.value?.focus();
+  });
+}
+
 async function verify(overrideTargetPageId?: string): Promise<boolean> {
   if (!isInteractive.value || isChecking.value || verifiedState.value) return false;
 
@@ -633,18 +752,18 @@ async function verify(overrideTargetPageId?: string): Promise<boolean> {
   } else {
     const trimmed = inputValue.value.trim();
     if (!trimmed) {
-      const col = resolvedVerifyField.value === 'email'
+      const col = effectiveVerifyField.value === 'email'
         ? 'email address'
-        : resolvedVerifyField.value === 'name'
+        : effectiveVerifyField.value === 'name'
           ? 'full name'
-          : (props.verifyCustomColumn?.trim() || 'verification ID');
+          : (effectiveCustomColumn.value || 'verification ID');
       errorText.value = `Please enter your ${col}.`;
       setUiState('error');
       triggerShake();
       inputRef.value?.focus();
       return false;
     }
-    if (resolvedVerifyField.value === 'email' && !trimmed.includes('@')) {
+    if (effectiveVerifyField.value === 'email' && !trimmed.includes('@')) {
       errorText.value = 'Please enter a valid email address.';
       setUiState('error');
       triggerShake();
@@ -660,7 +779,7 @@ async function verify(overrideTargetPageId?: string): Promise<boolean> {
   errorText.value = '';
   setUiState('checking');
 
-  // Guest Preview mode: simulate verification + optional confirmation modal
+  // Guest Preview mode: simulate verification + optional confirmation & fallback bottom sheets
   if (!props.isLive && props.isPreview) {
     try {
       await sleep(VERIFY_MIN_DURATION_MS);
@@ -673,7 +792,10 @@ async function verify(overrideTargetPageId?: string): Promise<boolean> {
         setUiState('error');
         setTimeout(() => {
           triggerShake();
-          inputRef.value?.focus();
+          maybeTriggerFallbackOffer();
+          if (!props.fallbackEnabled || primaryFailedCount.value < 2 || usingFallback.value) {
+            inputRef.value?.focus();
+          }
         }, 220);
         return false;
       }
@@ -715,8 +837,9 @@ async function verify(overrideTargetPageId?: string): Promise<boolean> {
       verifyPublicAccessApi(
         props.pageId,
         queryVal,
-        resolvedVerifyField.value,
-        resolvedVerifyField.value === 'custom' ? props.verifyCustomColumn : undefined
+        effectiveVerifyField.value,
+        effectiveVerifyField.value === 'custom' ? effectiveCustomColumn.value : undefined,
+        usingFallback.value
       ),
       sleep(VERIFY_MIN_DURATION_MS)
     ]);
@@ -726,7 +849,10 @@ async function verify(overrideTargetPageId?: string): Promise<boolean> {
       setUiState('error');
       setTimeout(() => {
         triggerShake();
-        inputRef.value?.focus();
+        maybeTriggerFallbackOffer();
+        if (!props.fallbackEnabled || primaryFailedCount.value < 2 || usingFallback.value) {
+          inputRef.value?.focus();
+        }
       }, 220);
       return false;
     }
@@ -769,6 +895,9 @@ defineExpose({
   verify,
   confirmVerified,
   resetAfterDecline,
+  switchToFallback,
+  switchBackToPrimary,
+  focusAfterFallbackDismiss,
   isChecking,
   verifiedState
 });

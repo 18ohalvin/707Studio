@@ -16,9 +16,15 @@
             :class="isDark ? 'border-white/10' : 'border-black/[0.07]'"
           >
             <div>
-              <h3 class="text-[15.5px] font-medium tracking-[-0.015em]">{{ pick('Upload Invited List', 'Unggah Daftar Undangan') }}</h3>
+              <h3 class="text-[15.5px] font-medium tracking-[-0.015em]">
+                {{ existingCount > 0 ? pick('Update Invited Database', 'Perbarui Database Undangan') : pick('Upload Invited List', 'Unggah Daftar Undangan') }}
+              </h3>
               <p class="text-[11.5px] mt-0.5" :class="mutedClass">
-                {{ pick('Upload a spreadsheet and pick the columns you want to import.', 'Unggah spreadsheet lalu pilih kolom data yang ingin diimpor.') }}
+                {{
+                  existingCount > 0
+                    ? pick('Upload a new Excel/CSV to see column & row changes before applying. Previous versions can be rolled back anytime.', 'Unggah Excel/CSV baru untuk melihat perubahan kolom & data sebelum diterapkan. Versi sebelumnya selalu bisa dikembalikan.')
+                    : pick('Upload a spreadsheet and pick the columns you want to import.', 'Unggah spreadsheet lalu pilih kolom data yang ingin diimpor.')
+                }}
               </p>
             </div>
             <button
@@ -281,32 +287,193 @@
                   {{ pick('Select at least one column above to import.', 'Pilih minimal satu kolom di atas untuk diimpor.') }}
                 </p>
 
-                <!-- Append vs Replace -->
-                <div v-if="existingCount > 0" class="flex items-center justify-between gap-3">
-                  <span class="text-[12px] inline-flex items-center gap-1.5" :class="mutedClass">
-                    <span>{{ pick('How to save', 'Cara simpan') }}</span>
-                    <InfoHint
-                      :text="pick('Add to List keeps your current guests and adds new ones. Replace All clears the old list first.', 'Tambahkan menyimpan daftar lama lalu menambah nama baru. Ganti Semua menghapus daftar lama dulu.')"
-                    />
-                  </span>
-                  <div class="studio-segmented-track w-fit" :class="isDark ? 'is-dark' : ''">
-                    <button
-                      type="button"
-                      @click="importMode = 'append'"
-                      class="studio-segmented-tab h-[26px] px-2.5 text-[11.5px] cursor-pointer"
-                      :class="[isDark ? 'is-dark' : '', importMode === 'append' ? 'is-active' : '']"
-                    >
-                      {{ pick('Add to List', 'Tambahkan') }}
-                    </button>
-                    <button
-                      type="button"
-                      @click="importMode = 'replace'"
-                      class="studio-segmented-tab h-[26px] px-2.5 text-[11.5px] cursor-pointer"
-                      :class="[isDark ? 'is-dark' : '', importMode === 'replace' ? 'is-active' : '']"
-                    >
-                      {{ pick('Replace All', 'Ganti Semua') }}
-                    </button>
+                <!-- Smart Update Diff Preview & Controls (Shown automatically when updating an existing database) -->
+                <div
+                  v-if="existingCount > 0 && selectedHeaderList.length > 0"
+                  class="rounded-[12px] border-[0.5px] p-3 flex flex-col gap-2.5"
+                  :class="isDark ? 'bg-white/[0.03] border-white/10' : 'bg-[#0D72CB]/[0.03] border-[#0D72CB]/20'"
+                >
+                  <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <div class="flex items-center gap-1.5">
+                      <GitCompare class="w-3.5 h-3.5 text-[#0D72CB] shrink-0" />
+                      <span class="text-[12px] font-medium">
+                        {{ pick('Changes detected', 'Perubahan terdeteksi') }}
+                      </span>
+                      <Loader2 v-if="isPreviewingDiff" class="w-3 h-3 animate-spin text-[#0D72CB]" />
+                    </div>
+
+                    <div class="studio-segmented-track w-fit" :class="isDark ? 'is-dark' : ''">
+                      <button
+                        type="button"
+                        @click="syncMode = 'sync'"
+                        class="studio-segmented-tab h-[24px] px-2.5 text-[11px] cursor-pointer"
+                        :class="[isDark ? 'is-dark' : '', syncMode === 'sync' ? 'is-active' : '']"
+                      >
+                        {{ pick('Smart Sync', 'Sinkron Penuh') }}
+                      </button>
+                      <button
+                        type="button"
+                        @click="syncMode = 'merge'"
+                        class="studio-segmented-tab h-[24px] px-2.5 text-[11px] cursor-pointer"
+                        :class="[isDark ? 'is-dark' : '', syncMode === 'merge' ? 'is-active' : '']"
+                      >
+                        {{ pick('Merge Only', 'Gabung Saja') }}
+                      </button>
+                    </div>
                   </div>
+
+                  <template v-if="syncPreview">
+                    <!-- Schema / Column Changes (e.g. + Email added by HR) -->
+                    <div
+                      v-if="syncPreview.addedColumns.length > 0 || syncPreview.removedColumns.length > 0"
+                      class="flex flex-wrap items-center gap-1.5"
+                    >
+                      <span class="text-[10.5px] font-medium mr-0.5" :class="mutedClass">
+                        {{ pick('Columns:', 'Kolom:') }}
+                      </span>
+                      <span
+                        v-for="col in syncPreview.addedColumns"
+                        :key="'add-col-' + col"
+                        class="px-2 py-0.5 rounded-full text-[10.5px] font-medium border"
+                        :class="isDark
+                          ? 'bg-[#0D72CB]/25 text-[#7CC0F7] border-[#0D72CB]/50'
+                          : 'bg-[#0D72CB]/10 text-[#0D72CB] border-[#0D72CB]/30'"
+                      >
+                        + {{ col }}
+                      </span>
+                      <span
+                        v-for="col in syncPreview.removedColumns"
+                        :key="'rem-col-' + col"
+                        class="px-2 py-0.5 rounded-full text-[10.5px] font-medium border"
+                        :class="isDark
+                          ? 'bg-rose-500/15 text-rose-300 border-rose-400/30'
+                          : 'bg-rose-50 text-rose-700 border-rose-200'"
+                      >
+                        − {{ col }}
+                      </span>
+                    </div>
+
+                    <!-- 4-Stat Diff Strip -->
+                    <div class="grid grid-cols-4 gap-1.5">
+                      <div
+                        class="rounded-[9px] px-2.5 py-2 border-[0.5px] flex flex-col"
+                        :class="isDark ? 'bg-white/[0.04] border-white/10' : 'bg-white border-black/[0.08]'"
+                      >
+                        <span class="text-[10px] uppercase tracking-[0.04em]" :class="mutedClass">{{ pick('Added', 'Baru') }}</span>
+                        <span class="text-[14px] font-semibold tabular-nums text-emerald-600">+{{ syncPreview.addedCount }}</span>
+                      </div>
+                      <div
+                        class="rounded-[9px] px-2.5 py-2 border-[0.5px] flex flex-col"
+                        :class="isDark ? 'bg-white/[0.04] border-white/10' : 'bg-white border-black/[0.08]'"
+                      >
+                        <span class="text-[10px] uppercase tracking-[0.04em]" :class="mutedClass">{{ pick('Updated', 'Diubah') }}</span>
+                        <span class="text-[14px] font-semibold tabular-nums text-[#0D72CB]">~{{ syncPreview.updatedCount }}</span>
+                      </div>
+                      <div
+                        class="rounded-[9px] px-2.5 py-2 border-[0.5px] flex flex-col"
+                        :class="isDark ? 'bg-white/[0.04] border-white/10' : 'bg-white border-black/[0.08]'"
+                      >
+                        <span class="text-[10px] uppercase tracking-[0.04em]" :class="mutedClass">{{ pick('Removed', 'Dihapus') }}</span>
+                        <span class="text-[14px] font-semibold tabular-nums" :class="syncPreview.removedCount > 0 ? 'text-rose-600' : mutedClass">−{{ syncPreview.removedCount }}</span>
+                      </div>
+                      <div
+                        class="rounded-[9px] px-2.5 py-2 border-[0.5px] flex flex-col"
+                        :class="isDark ? 'bg-white/[0.04] border-white/10' : 'bg-white border-black/[0.08]'"
+                      >
+                        <span class="text-[10px] uppercase tracking-[0.04em]" :class="mutedClass">{{ pick('Same', 'Tetap') }}</span>
+                        <span class="text-[14px] font-semibold tabular-nums" :class="mutedClass">{{ syncPreview.unchangedCount }}</span>
+                      </div>
+                    </div>
+
+                    <!-- Already-Registered Safeguard -->
+                    <label
+                      v-if="syncMode === 'sync' && syncPreview.removedClaimedCount > 0"
+                      class="rounded-[9px] px-2.5 py-2 border flex items-start gap-2 cursor-pointer text-[11px]"
+                      :class="isDark ? 'bg-amber-500/10 border-amber-400/25 text-amber-200' : 'bg-amber-50 border-amber-200 text-amber-900'"
+                    >
+                      <input
+                        v-model="keepClaimedOnRemove"
+                        type="checkbox"
+                        class="mt-0.5 accent-[#0D72CB] rounded shrink-0"
+                      />
+                      <span>
+                        {{
+                          pick(
+                            'Protect {n} already-registered guests missing from this file (recommended so active QR passes stay linked).',
+                            'Lindungi {n} tamu yang sudah terdaftar namun tidak ada di file baru ini (disarankan agar tiket QR aktif tetap terhubung).',
+                            { n: syncPreview.removedClaimedCount }
+                          )
+                        }}
+                      </span>
+                    </label>
+
+                    <!-- Expandable Cell-Level Change Inspector -->
+                    <div v-if="syncPreview.updatedSamples.length > 0 || syncPreview.addedSamples.length > 0 || syncPreview.removedSamples.length > 0" class="flex flex-col gap-1.5">
+                      <button
+                        type="button"
+                        @click="showDiffDetails = !showDiffDetails"
+                        class="self-start inline-flex items-center gap-1 text-[11px] font-medium text-[#0D72CB] hover:underline bg-transparent border-0 p-0 cursor-pointer"
+                      >
+                        <span>
+                          {{
+                            showDiffDetails
+                              ? pick('Hide change details', 'Sembunyikan detail perubahan')
+                              : pick('Inspect exact changes', 'Lihat detail perubahan')
+                          }}
+                        </span>
+                        <ChevronDown class="w-3.5 h-3.5 transition-transform" :class="showDiffDetails ? 'rotate-180' : ''" />
+                      </button>
+
+                      <div
+                        v-if="showDiffDetails"
+                        class="max-h-[168px] overflow-y-auto rounded-[9px] border-[0.5px] divide-y-[0.5px] text-[11px]"
+                        :class="isDark ? 'bg-black/25 border-white/10 divide-white/[0.06]' : 'bg-white border-black/[0.08] divide-black/[0.05]'"
+                      >
+                        <div
+                          v-for="u in syncPreview.updatedSamples"
+                          :key="'upd-' + u.id"
+                          class="px-2.5 py-1.5 flex flex-col gap-0.5"
+                        >
+                          <div class="flex items-center justify-between gap-2">
+                            <span class="font-medium truncate">{{ u.displayName }}</span>
+                            <span class="text-[10px] font-medium text-[#0D72CB] shrink-0">{{ pick('Updated', 'Diubah') }}</span>
+                          </div>
+                          <div class="flex flex-wrap gap-x-2.5 gap-y-0.5 text-[10.5px]" :class="mutedClass">
+                            <span v-for="(c, ci) in u.changes.slice(0, 4)" :key="ci">
+                              <strong class="font-medium">{{ c.field }}:</strong>
+                              {{ c.from || '—' }} → <span :class="isDark ? 'text-white' : 'text-[#111111]'">{{ c.to || '—' }}</span>
+                            </span>
+                          </div>
+                        </div>
+                        <div
+                          v-for="a in syncPreview.addedSamples.slice(0, 10)"
+                          :key="'add-' + a.id"
+                          class="px-2.5 py-1.5 flex items-center justify-between gap-2"
+                        >
+                          <span class="truncate">{{ a.displayName }} <span v-if="a.identifier" :class="mutedClass">· {{ a.identifier }}</span></span>
+                          <span class="text-[10px] font-medium text-emerald-600 shrink-0">+ {{ pick('New', 'Baru') }}</span>
+                        </div>
+                        <div
+                          v-for="r in syncPreview.removedSamples.slice(0, 10)"
+                          :key="'rem-' + r.id"
+                          class="px-2.5 py-1.5 flex items-center justify-between gap-2"
+                        >
+                          <span class="truncate line-through opacity-75">{{ r.displayName }} <span v-if="r.identifier">· {{ r.identifier }}</span></span>
+                          <span class="text-[10px] font-medium text-rose-600 shrink-0">− {{ pick('Removed', 'Dihapus') }}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <p class="text-[10.5px]" :class="mutedClass">
+                      {{
+                        pick(
+                          'A backup snapshot of your current database ({n} rows) will be saved automatically so you can roll back anytime.',
+                          'Salinan versi database saat ini ({n} baris) akan disimpan otomatis agar kamu bisa rollback kapan saja.',
+                          { n: syncPreview.existingTotal }
+                        )
+                      }}
+                    </p>
+                  </template>
                 </div>
               </template>
 
@@ -340,7 +507,15 @@
                 :class="isDark ? 'is-dark' : ''"
               >
                 <Upload class="w-3.5 h-3.5" />
-                <span>{{ isSubmitting ? pick('Adding…', 'Menambahkan…') : pick('Add {n} Guests', 'Tambah {n} Tamu', { n: mappedPreview.length }) }}</span>
+                <span>
+                  {{
+                    isSubmitting
+                      ? (existingCount > 0 ? pick('Updating…', 'Memperbarui…') : pick('Importing…', 'Mengimpor…'))
+                      : (existingCount > 0
+                          ? pick('Apply Update ({n} rows)', 'Terapkan Pembaruan ({n} baris)', { n: syncPreview?.resultingTotal ?? mappedPreview.length })
+                          : pick('Import {n} Guests', 'Impor {n} Tamu', { n: mappedPreview.length }))
+                  }}
+                </span>
               </button>
             </div>
           </template>
@@ -439,8 +614,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue';
-import { Check, FileSpreadsheet, Layers, Plus, Upload, X } from 'lucide-vue-next';
+import { computed, reactive, ref, watch } from 'vue';
+import { Check, ChevronDown, FileSpreadsheet, GitCompare, Layers, Loader2, Plus, Upload, X } from 'lucide-vue-next';
 import InfoHint from '../common/InfoHint.vue';
 import {
   parseAllowlistWorkbook,
@@ -451,10 +626,13 @@ import {
   type ParsedAllowlistWorkbook
 } from '../../utils/allowlistParser.ts';
 import {
-  importAllowlistApi,
+  applyAllowlistSyncApi,
+  previewAllowlistSyncApi,
   addAllowlistEntryApi,
   type AllowlistEntry,
-  type AllowlistStats
+  type AllowlistRevisionMeta,
+  type AllowlistStats,
+  type AllowlistSyncPreview
 } from './hubUtils.ts';
 import { useI18n } from '../../i18n/index.ts';
 
@@ -472,7 +650,13 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{
   (e: 'close'): void;
-  (e: 'imported', payload: { entries: AllowlistEntry[]; stats: AllowlistStats; imported: number; skipped: number }): void;
+  (e: 'imported', payload: {
+    entries: AllowlistEntry[];
+    revisions?: AllowlistRevisionMeta[];
+    stats: AllowlistStats;
+    imported: number;
+    skipped: number;
+  }): void;
   (e: 'toast', msg: string): void;
 }>();
 
@@ -484,9 +668,14 @@ const selectedSheetIndex = ref(0);
 const selectedHeaderRowIndex = ref(0);
 const parsed = ref<ParsedAllowlistSheet | null>(null);
 const selectedColumns = ref<Set<string>>(new Set());
-const importMode = ref<'append' | 'replace'>('append');
+const syncMode = ref<'sync' | 'merge'>('sync');
+const keepClaimedOnRemove = ref(true);
+const syncPreview = ref<AllowlistSyncPreview | null>(null);
+const isPreviewingDiff = ref(false);
+const showDiffDetails = ref(false);
 const parseError = ref('');
 const isSubmitting = ref(false);
+let previewTimer: ReturnType<typeof setTimeout> | null = null;
 
 const single = reactive({
   full_name: '',
@@ -633,17 +822,73 @@ function onDropFile(e: DragEvent) {
   void handleFile(file);
 }
 
+async function refreshSyncPreview() {
+  if (!props.pageId || props.existingCount <= 0 || mappedPreview.value.length === 0 || selectedColumns.value.size === 0) {
+    syncPreview.value = null;
+    return;
+  }
+  isPreviewingDiff.value = true;
+  try {
+    syncPreview.value = await previewAllowlistSyncApi(props.pageId, mappedPreview.value, {
+      mode: syncMode.value,
+      keepClaimedOnRemove: keepClaimedOnRemove.value
+    });
+  } catch {
+    syncPreview.value = null;
+  } finally {
+    isPreviewingDiff.value = false;
+  }
+}
+
+watch(
+  [mappedPreview, syncMode, keepClaimedOnRemove, () => props.existingCount],
+  () => {
+    if (previewTimer) clearTimeout(previewTimer);
+    if (props.existingCount <= 0 || mappedPreview.value.length === 0 || selectedColumns.value.size === 0) {
+      syncPreview.value = null;
+      return;
+    }
+    previewTimer = setTimeout(() => {
+      void refreshSyncPreview();
+    }, 180);
+  }
+);
+
 async function submitImport() {
   if (!props.pageId || !mappedPreview.value.length) return;
   isSubmitting.value = true;
   parseError.value = '';
   try {
-    const res = await importAllowlistApi(props.pageId, mappedPreview.value, importMode.value);
-    emit('imported', res);
-    emit('toast', pick('Added {n} invited guests.', '{n} tamu undangan ditambahkan.', { n: res.imported }));
+    const res = await applyAllowlistSyncApi(props.pageId, mappedPreview.value, {
+      mode: props.existingCount > 0 ? syncMode.value : 'sync',
+      keepClaimedOnRemove: keepClaimedOnRemove.value,
+      fileName: fileName.value || 'Uploaded Spreadsheet'
+    });
+    const added = res.preview?.addedCount ?? res.entries.length;
+    const updated = res.preview?.updatedCount ?? 0;
+    const removed = res.preview?.removedCount ?? 0;
+    emit('imported', {
+      entries: res.entries,
+      revisions: res.revisions,
+      stats: res.stats,
+      imported: added,
+      skipped: 0
+    });
+    if (props.existingCount > 0) {
+      emit(
+        'toast',
+        pick(
+          'Database updated: +{a} added · ~{u} updated · −{r} removed.',
+          'Database diperbarui: +{a} baru · ~{u} diubah · −{r} dihapus.',
+          { a: added, u: updated, r: removed }
+        )
+      );
+    } else {
+      emit('toast', pick('Imported {n} invited guests (v1 saved).', '{n} tamu undangan diimpor (v1 tersimpan).', { n: added }));
+    }
     resetAndClose();
   } catch (err: any) {
-    parseError.value = err?.message || pick('Could not add invited guests.', 'Gagal menambahkan daftar undangan.');
+    parseError.value = err?.message || pick('Could not update invited database.', 'Gagal memperbarui daftar undangan.');
   } finally {
     isSubmitting.value = false;
   }
@@ -684,6 +929,8 @@ function resetAndClose() {
   selectedHeaderRowIndex.value = 0;
   parsed.value = null;
   selectedColumns.value = new Set();
+  syncPreview.value = null;
+  showDiffDetails.value = false;
   parseError.value = '';
   single.full_name = '';
   single.phone = '';

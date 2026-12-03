@@ -886,13 +886,176 @@ export interface VerificationConfirmationField {
   value: string;
 }
 
-export async function fetchAllowlistApi(pageId: string): Promise<{ entries: AllowlistEntry[]; columns: string[]; stats: AllowlistStats }> {
-  const json = await apiJson<{ success: boolean; data: AllowlistEntry[]; columns?: string[]; stats: AllowlistStats }>(
+export interface AllowlistCellChange {
+  field: string;
+  from: string;
+  to: string;
+}
+
+export interface AllowlistDiffUpdatedItem {
+  id: string;
+  displayName: string;
+  identifier: string;
+  claimed: boolean;
+  changes: AllowlistCellChange[];
+}
+
+export interface AllowlistDiffSimpleItem {
+  id: string;
+  displayName: string;
+  identifier: string;
+  claimed: boolean;
+}
+
+export interface AllowlistSyncPreview {
+  existingTotal: number;
+  incomingTotal: number;
+  resultingTotal: number;
+  addedCount: number;
+  updatedCount: number;
+  removedCount: number;
+  keptClaimedCount: number;
+  removedClaimedCount: number;
+  unchangedCount: number;
+  addedColumns: string[];
+  removedColumns: string[];
+  addedSamples: AllowlistDiffSimpleItem[];
+  updatedSamples: AllowlistDiffUpdatedItem[];
+  removedSamples: AllowlistDiffSimpleItem[];
+}
+
+export interface AllowlistRevisionSummary {
+  addedCount: number;
+  updatedCount: number;
+  removedCount: number;
+  unchangedCount: number;
+  addedColumns: string[];
+  removedColumns: string[];
+  mode?: 'sync' | 'merge' | 'import' | 'rollback';
+  rolledBackToVersion?: number;
+}
+
+export interface AllowlistRevisionMeta {
+  id: string;
+  page_id: string;
+  version_number: number;
+  action: 'import' | 'update' | 'rollback' | 'snapshot';
+  file_name: string;
+  created_by: string;
+  row_count: number;
+  summary: AllowlistRevisionSummary;
+  created_at: string;
+}
+
+export async function fetchAllowlistApi(pageId: string): Promise<{
+  entries: AllowlistEntry[];
+  columns: string[];
+  revisions: AllowlistRevisionMeta[];
+  stats: AllowlistStats;
+}> {
+  const json = await apiJson<{
+    success: boolean;
+    data: AllowlistEntry[];
+    columns?: string[];
+    revisions?: AllowlistRevisionMeta[];
+    stats: AllowlistStats;
+  }>(
     `/api/submissions/allowlist?page_id=${encodeURIComponent(pageId)}`
   );
   return {
     entries: Array.isArray(json?.data) ? json.data : [],
     columns: Array.isArray(json?.columns) ? json.columns : [],
+    revisions: Array.isArray(json?.revisions) ? json.revisions : [],
+    stats: json?.stats || { total: 0, claimed: 0 }
+  };
+}
+
+export async function previewAllowlistSyncApi(
+  pageId: string,
+  entries: Array<{ full_name?: string; email?: string; phone?: string; note?: string; extra_fields?: Record<string, string> }>,
+  options: { mode?: 'sync' | 'merge'; keepClaimedOnRemove?: boolean } = {}
+): Promise<AllowlistSyncPreview | null> {
+  const json = await apiJson<{ success: boolean; preview: AllowlistSyncPreview }>(
+    '/api/submissions/allowlist/sync-preview',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        page_id: pageId,
+        entries,
+        mode: options.mode || 'sync',
+        keep_claimed_on_remove: options.keepClaimedOnRemove !== false
+      })
+    }
+  );
+  return json?.preview || null;
+}
+
+export async function applyAllowlistSyncApi(
+  pageId: string,
+  entries: Array<{ full_name?: string; email?: string; phone?: string; note?: string; extra_fields?: Record<string, string> }>,
+  options: { mode?: 'sync' | 'merge'; keepClaimedOnRemove?: boolean; fileName?: string } = {}
+): Promise<{
+  preview: AllowlistSyncPreview | null;
+  entries: AllowlistEntry[];
+  columns: string[];
+  revisions: AllowlistRevisionMeta[];
+  stats: AllowlistStats;
+}> {
+  const json = await apiJson<{
+    success: boolean;
+    preview?: AllowlistSyncPreview;
+    data: AllowlistEntry[];
+    columns?: string[];
+    revisions?: AllowlistRevisionMeta[];
+    stats: AllowlistStats;
+  }>('/api/submissions/allowlist/sync-apply', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      page_id: pageId,
+      entries,
+      mode: options.mode || 'sync',
+      keep_claimed_on_remove: options.keepClaimedOnRemove !== false,
+      file_name: options.fileName || 'Uploaded Spreadsheet'
+    })
+  });
+  return {
+    preview: json?.preview || null,
+    entries: Array.isArray(json?.data) ? json.data : [],
+    columns: Array.isArray(json?.columns) ? json.columns : [],
+    revisions: Array.isArray(json?.revisions) ? json.revisions : [],
+    stats: json?.stats || { total: 0, claimed: 0 }
+  };
+}
+
+export async function rollbackAllowlistRevisionApi(
+  pageId: string,
+  revisionId: string
+): Promise<{
+  restoredVersion: number;
+  entries: AllowlistEntry[];
+  columns: string[];
+  revisions: AllowlistRevisionMeta[];
+  stats: AllowlistStats;
+}> {
+  const json = await apiJson<{
+    success: boolean;
+    restoredVersion: number;
+    data: AllowlistEntry[];
+    columns?: string[];
+    revisions?: AllowlistRevisionMeta[];
+    stats: AllowlistStats;
+  }>('/api/submissions/allowlist/rollback', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ page_id: pageId, revision_id: revisionId })
+  });
+  return {
+    restoredVersion: json?.restoredVersion || 1,
+    entries: Array.isArray(json?.data) ? json.data : [],
+    columns: Array.isArray(json?.columns) ? json.columns : [],
+    revisions: Array.isArray(json?.revisions) ? json.revisions : [],
     stats: json?.stats || { total: 0, claimed: 0 }
   };
 }
@@ -967,7 +1130,8 @@ export async function verifyPublicAccessApi(
   pageId: string,
   value: string,
   field?: 'phone' | 'email' | 'name' | 'any' | 'custom',
-  customColumn?: string
+  customColumn?: string,
+  useFallback?: boolean
 ): Promise<{
   ok: boolean;
   verification_token?: string;
@@ -987,7 +1151,8 @@ export async function verifyPublicAccessApi(
       page_id: pageId,
       value,
       field,
-      ...(customColumn ? { custom_column: customColumn } : {})
+      ...(customColumn ? { custom_column: customColumn } : {}),
+      ...(useFallback ? { use_fallback: true } : {})
     })
   });
   const json = await res.json().catch(() => ({}));

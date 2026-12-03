@@ -13,6 +13,7 @@ import {
   signVerificationToken,
   verifyVerificationToken
 } from '../../server/src/allowlistToken.ts';
+import { computeAllowlistDiff } from '../../server/src/allowlistDiff.ts';
 import {
   parseDelimitedText,
   buildSheetFromGrid,
@@ -315,6 +316,110 @@ describe('Invited Guest Allowlist Verification Engine', () => {
       store.updateWidgetPropsOnPage(0, deadEnd!.widgetId!, { targetPageId: nextPage.id });
       const fixedAudit = auditCampaign(store.pages, [], { projectTitle: 'VIP Drop', publicSlug: 'vip-drop' });
       expect(fixedAudit.blockers.some(b => b.code === 'dead_end_button')).toBe(false);
+    });
+  });
+
+  describe('Database Sync Diff Engine (HR Excel update + column additions + claimed-pass protection)', () => {
+    it('detects newly added Email column, matches by Employee ID when WhatsApp changes, preserves claimed passes, and protects already-registered missing guests', () => {
+      const existing: AllowlistEntry[] = [
+        {
+          id: 'inv-1',
+          page_id: 'proj-1',
+          full_name: 'Risna Chairunisa',
+          email: '',
+          phone: '085710252146',
+          phone_key: '6285710252146',
+          email_key: '',
+          name_key: 'risna chairunisa',
+          extra_fields: { ID: '707-001-0162', 'Job Position': 'Sales Assistant' },
+          claimed_at: '2026-12-02T10:00:00.000Z',
+          submission_id: 'sub-risna-1',
+          created_at: '2026-12-01T00:00:00.000Z'
+        },
+        {
+          id: 'inv-2',
+          page_id: 'proj-1',
+          full_name: 'Already Registered Missing Staff',
+          email: '',
+          phone: '081200001111',
+          phone_key: '6281200001111',
+          email_key: '',
+          name_key: 'already registered missing staff',
+          extra_fields: { ID: '707-001-0999' },
+          claimed_at: '2026-12-02T11:00:00.000Z',
+          submission_id: 'sub-claimed-2',
+          created_at: '2026-12-01T00:00:00.000Z'
+        },
+        {
+          id: 'inv-3',
+          page_id: 'proj-1',
+          full_name: 'Resigned Unclaimed Staff',
+          email: '',
+          phone: '081200002222',
+          phone_key: '6281200002222',
+          email_key: '',
+          name_key: 'resigned unclaimed staff',
+          extra_fields: { ID: '707-001-0888' },
+          claimed_at: null,
+          submission_id: null,
+          created_at: '2026-12-01T00:00:00.000Z'
+        }
+      ];
+
+      // HR uploads revised Excel: adds Email column, fixes Risna's phone, adds a new hire, removes inv-2 & inv-3
+      const incoming: AllowlistEntry[] = [
+        {
+          id: 'inv-new-temp-1',
+          page_id: 'proj-1',
+          full_name: 'Risna Chairunisa',
+          email: 'risna@707.co.id',
+          phone: '085799998888',
+          phone_key: '6285799998888',
+          email_key: 'risna@707.co.id',
+          name_key: 'risna chairunisa',
+          extra_fields: { ID: '707-001-0162', 'Job Position': 'Store Manager' },
+          created_at: '2026-12-03T00:00:00.000Z'
+        },
+        {
+          id: 'inv-new-temp-2',
+          page_id: 'proj-1',
+          full_name: 'New Hire Guest',
+          email: 'newhire@707.co.id',
+          phone: '081355556666',
+          phone_key: '6281355556666',
+          email_key: 'newhire@707.co.id',
+          name_key: 'new hire guest',
+          extra_fields: { ID: '707-002-0001', 'Job Position': 'Barista' },
+          created_at: '2026-12-03T00:00:00.000Z'
+        }
+      ];
+
+      const { preview, finalEntries } = computeAllowlistDiff(existing, incoming, {
+        mode: 'sync',
+        keepClaimedOnRemove: true
+      });
+
+      expect(preview.addedColumns).toContain('Email');
+      expect(preview.addedCount).toBe(1);
+      expect(preview.updatedCount).toBe(1);
+      expect(preview.removedCount).toBe(1); // Only unclaimed inv-3 removed
+      expect(preview.keptClaimedCount).toBe(1); // Claimed inv-2 protected!
+      expect(preview.removedClaimedCount).toBe(1);
+      expect(preview.resultingTotal).toBe(3);
+
+      // Risna kept her original id + claimed_at + submission_id while receiving new Email, Phone, and Job Position!
+      const updatedRisna = finalEntries.find(e => e.id === 'inv-1');
+      expect(updatedRisna).toBeTruthy();
+      expect(updatedRisna!.email).toBe('risna@707.co.id');
+      expect(updatedRisna!.phone).toBe('085799998888');
+      expect(updatedRisna!.claimed_at).toBe('2026-12-02T10:00:00.000Z');
+      expect(updatedRisna!.submission_id).toBe('sub-risna-1');
+      expect(updatedRisna!.extra_fields?.['Job Position']).toBe('Store Manager');
+
+      // Merge mode never removes anyone (even unclaimed inv-3)
+      const mergeRes = computeAllowlistDiff(existing, incoming, { mode: 'merge' });
+      expect(mergeRes.preview.removedCount).toBe(0);
+      expect(mergeRes.finalEntries).toHaveLength(4);
     });
   });
 });

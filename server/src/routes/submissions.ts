@@ -65,6 +65,10 @@ import {
   findMatchingAllowlistEntry,
   findAllowlistEntryById,
   markAllowlistClaimed,
+  previewAllowlistSync,
+  applyAllowlistSync,
+  listAllowlistRevisions,
+  rollbackAllowlistRevision,
   signVerificationToken,
   verifyVerificationToken
 } from '../allowlistStore.js';
@@ -2434,7 +2438,7 @@ const DEFAULT_ALLOWLIST_FIELD_LABELS: Record<string, string> = {
 
 // POST /api/submissions/verify-access - Public verification against seeded Invited Guest Database
 submissionsRouter.post('/verify-access', route('verify invited guest access', async (req, res) => {
-  const { page_id, value, field, custom_column } = req.body || {};
+  const { page_id, value, field, custom_column, use_fallback } = req.body || {};
   const rawInput = String(value || '').trim();
   if (!rawInput) {
     return res.status(400).json({ success: false, error: 'Please enter your verification details.' });
@@ -2451,8 +2455,9 @@ submissionsRouter.post('/verify-access', route('verify invited guest access', as
   const gate = qs.rules?.accessGate;
   const widgetProps = findAccessVerificationWidgetProps(project) || {};
 
-  // Server-trusted match mode from widget config (or Hub Rules / request fallback)
-  const widgetMode = String(widgetProps.verifyField || '');
+  // Server-trusted match mode from widget config (supports primary field OR explicitly enabled fallback field)
+  const isFallbackRequest = use_fallback === true && widgetProps.fallbackEnabled === true;
+  const widgetMode = String(isFallbackRequest ? (widgetProps.fallbackField || '') : (widgetProps.verifyField || ''));
   const requestedField = String(field || '');
   const resolvedMode = (
     ['phone', 'email', 'name', 'any', 'custom'].includes(widgetMode)
@@ -2462,7 +2467,9 @@ submissionsRouter.post('/verify-access', route('verify invited guest access', as
         : (gate?.allowlistMatchBy || 'phone')
   ) as AllowlistMatchMode;
   const resolvedCustomColumn = String(
-    widgetProps.verifyCustomColumn || custom_column || ''
+    isFallbackRequest
+      ? (widgetProps.fallbackCustomColumn || custom_column || '')
+      : (widgetProps.verifyCustomColumn || custom_column || '')
   ).trim();
 
   const matched = await findMatchingAllowlistEntry(
@@ -2572,12 +2579,124 @@ submissionsRouter.get('/allowlist', requireAuth, route('list invited guests', as
   if (!inScope(scope, pageId)) return res.status(404).json({ success: false, error: 'Campaign not found.' });
 
   const entries = await listAllowlist(pageId, store === 'db');
+  const revisions = await listAllowlistRevisions(pageId, store === 'db');
   const claimed = entries.filter(e => Boolean(e.claimed_at)).length;
   return res.json({
     success: true,
     data: entries,
     columns: collectAllowlistColumns(entries),
+    revisions,
     stats: { total: entries.length, claimed }
+  });
+}));
+
+// POST /api/submissions/allowlist/sync-preview - Compute non-destructive Column + Row Diff for a new Excel/CSV upload
+submissionsRouter.post('/allowlist/sync-preview', requireAuth, route('preview invited database update', async (req, res) => {
+  const { page_id, entries, mode, keep_claimed_on_remove } = req.body || {};
+  const pageId = String(page_id || '');
+  if (!pageId) return res.status(400).json({ success: false, error: 'page_id is required' });
+  if (!Array.isArray(entries)) return res.status(400).json({ success: false, error: 'entries must be an array' });
+  if (entries.length > 20000) return res.status(413).json({ success: false, error: 'Maximum 20,000 rows per upload.' });
+
+  const store = await storeFor(res);
+  if (!store) return;
+  const scope = await scopedPageIds(req, res, store === 'db', true);
+  if (!inScope(scope, pageId)) return res.status(404).json({ success: false, error: 'Campaign not found.' });
+
+  const preview = await previewAllowlistSync(
+    pageId,
+    entries,
+    {
+      mode: mode === 'merge' ? 'merge' : 'sync',
+      keepClaimedOnRemove: keep_claimed_on_remove !== false
+    },
+    store === 'db'
+  );
+  return res.json({ success: true, preview });
+}));
+
+// POST /api/submissions/allowlist/sync-apply - Snapshot current list & apply verified database update
+submissionsRouter.post('/allowlist/sync-apply', requireAuth, route('apply invited database update', async (req, res) => {
+  const { page_id, entries, mode, keep_claimed_on_remove, file_name } = req.body || {};
+  const pageId = String(page_id || '');
+  if (!pageId) return res.status(400).json({ success: false, error: 'page_id is required' });
+  if (!Array.isArray(entries)) return res.status(400).json({ success: false, error: 'entries must be an array' });
+  if (entries.length > 20000) return res.status(413).json({ success: false, error: 'Maximum 20,000 rows per upload.' });
+
+  const store = await storeFor(res);
+  if (!store) return;
+  const scope = await scopedPageIds(req, res, store === 'db', true);
+  if (!inScope(scope, pageId)) return res.status(404).json({ success: false, error: 'Campaign not found.' });
+
+  const claims = getClaims(res);
+  const result = await applyAllowlistSync(
+    pageId,
+    entries,
+    {
+      mode: mode === 'merge' ? 'merge' : 'sync',
+      keepClaimedOnRemove: keep_claimed_on_remove !== false
+    },
+    {
+      fileName: String(file_name || 'Updated Spreadsheet'),
+      createdBy: String(claims?.email || 'Editor')
+    },
+    store === 'db'
+  );
+  const claimed = result.entries.filter(e => Boolean(e.claimed_at)).length;
+  return res.json({
+    success: true,
+    preview: result.preview,
+    data: result.entries,
+    columns: collectAllowlistColumns(result.entries),
+    revisions: result.revisions,
+    stats: { total: result.entries.length, claimed }
+  });
+}));
+
+// GET /api/submissions/allowlist/revisions - List saved database version snapshots
+submissionsRouter.get('/allowlist/revisions', requireAuth, route('list invited database versions', async (req, res) => {
+  const pageId = String(req.query.page_id || '');
+  if (!pageId) return res.status(400).json({ success: false, error: 'page_id is required' });
+  const store = await storeFor(res);
+  if (!store) return;
+  const scope = await scopedPageIds(req, res, store === 'db');
+  if (!inScope(scope, pageId)) return res.status(404).json({ success: false, error: 'Campaign not found.' });
+
+  const revisions = await listAllowlistRevisions(pageId, store === 'db');
+  return res.json({ success: true, revisions });
+}));
+
+// POST /api/submissions/allowlist/rollback - Restore a previous database version snapshot
+submissionsRouter.post('/allowlist/rollback', requireAuth, route('rollback invited database version', async (req, res) => {
+  const { page_id, revision_id } = req.body || {};
+  const pageId = String(page_id || '');
+  const revisionId = String(revision_id || '');
+  if (!pageId || !revisionId) {
+    return res.status(400).json({ success: false, error: 'page_id and revision_id are required' });
+  }
+  const store = await storeFor(res);
+  if (!store) return;
+  const scope = await scopedPageIds(req, res, store === 'db', true);
+  if (!inScope(scope, pageId)) return res.status(404).json({ success: false, error: 'Campaign not found.' });
+
+  const claims = getClaims(res);
+  const restored = await rollbackAllowlistRevision(
+    pageId,
+    revisionId,
+    String(claims?.email || 'Editor'),
+    store === 'db'
+  );
+  if (!restored) {
+    return res.status(404).json({ success: false, error: 'Database version not found.' });
+  }
+  const claimed = restored.entries.filter(e => Boolean(e.claimed_at)).length;
+  return res.json({
+    success: true,
+    restoredVersion: restored.restoredVersion,
+    data: restored.entries,
+    columns: collectAllowlistColumns(restored.entries),
+    revisions: restored.revisions,
+    stats: { total: restored.entries.length, claimed }
   });
 }));
 

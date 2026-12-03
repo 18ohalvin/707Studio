@@ -107,6 +107,145 @@
         </div>
       </InspectorSection>
 
+      <!-- 1b. Fallback Verification (Sticky Bottom Sheet after retry fails once) -->
+      <InspectorSection
+        :title="pick('Fallback Verification', 'Verifikasi Alternatif')"
+        :default-open="false"
+        :summary="isFallbackEnabled ? fallbackMethodBadge : pick('Off', 'Nonaktif')"
+      >
+        <div class="flex flex-col gap-[12px] px-[20px] py-[16px] w-full border-b border-[#f0f0f0]">
+          <div class="flex items-center justify-between gap-3 w-full">
+            <div class="flex flex-col min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="font-707 font-medium text-[12.5px] leading-[17px] text-black">
+                  {{ pick('Offer alternative after retry fails', 'Tawarkan alternatif jika coba lagi gagal') }}
+                </span>
+                <InfoHint :text="pick('If a guest fails verification twice (forgot their registered WhatsApp number), a bottom sheet pops up offering to verify with Email or Employee ID instead.', 'Jika tamu gagal verifikasi 2 kali (lupa nomor WhatsApp terdaftar), modal bawah muncul menawarkan verifikasi lewat Email atau Employee ID.')" />
+              </div>
+              <span class="font-707 text-[11px] leading-[15px] text-neutral-500">
+                {{ pick('Slides up an exit sheet on the 2nd failed attempt.', 'Muncul otomatis setelah percobaan ulang gagal.') }}
+              </span>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              :aria-checked="isFallbackEnabled"
+              @click="toggleFallbackEnabled"
+              class="apple-glass-switch h-[22px] w-[40px] focus:outline-none shrink-0"
+              :class="{ 'is-on': isFallbackEnabled }"
+            >
+              <span
+                class="apple-glass-switch-thumb size-[18px]"
+                :class="isFallbackEnabled ? 'translate-x-[18px]' : 'translate-x-0'"
+              />
+            </button>
+          </div>
+
+          <template v-if="isFallbackEnabled">
+            <!-- Alternative Method Picker -->
+            <div class="flex flex-col gap-[6px] w-full">
+              <p class="font-707 font-medium text-[12px] leading-[16px] text-black">
+                {{ pick('Alternative Method', 'Metode Alternatif') }}
+              </p>
+              <div class="grid grid-cols-2 gap-1.5 w-full">
+                <button
+                  v-for="mode in fallbackModeOptions"
+                  :key="'fb-' + mode.id"
+                  type="button"
+                  :disabled="mode.id === activeVerifyField && mode.id !== 'custom'"
+                  @click="setFallbackField(mode.id)"
+                  :class="activeFallbackField === mode.id ? 'apple-glass-btn-dark font-medium shadow-xs' : 'apple-glass-btn text-neutral-700'"
+                  class="h-[30px] px-2 rounded-[8px] font-707 text-[11px] flex items-center justify-center transition-all cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed truncate"
+                >
+                  {{ mode.label }}
+                </button>
+              </div>
+            </div>
+
+            <!-- Custom Column Picker for Fallback (e.g. Employee ID) -->
+            <div v-if="activeFallbackField === 'custom'" class="flex flex-col gap-[6px] w-full">
+              <p class="font-707 font-medium text-[11.5px] leading-[16px] text-black">
+                {{ pick('Fallback Database Column', 'Kolom Database Alternatif') }}
+              </p>
+              <div v-if="allowlistColumns.length > 0" class="flex flex-wrap gap-1.5">
+                <button
+                  v-for="col in allowlistColumns"
+                  :key="'fb-col-' + col"
+                  type="button"
+                  @click="updateProp('fallbackCustomColumn', col)"
+                  class="px-2.5 py-1 rounded-full text-[11px] font-medium border transition-all cursor-pointer"
+                  :class="activeFallbackCustomColumn === col
+                    ? 'bg-[#0D72CB] text-white border-[#0D72CB]'
+                    : 'bg-white text-neutral-700 border-black/15 hover:border-black/40'"
+                >
+                  {{ col }}
+                </button>
+              </div>
+              <p v-else class="text-[11px] text-neutral-500">
+                {{ pick('Upload your database in Hub → Guests → Invited List, then click Sync above.', 'Unggah database di Hub → Tamu → Daftar Undangan, lalu klik Segarkan di atas.') }}
+              </p>
+            </div>
+
+            <!-- Fallback Modal Heading -->
+            <div class="flex flex-col gap-[5px] w-full">
+              <p class="font-707 font-medium text-[11.5px] leading-[16px] text-black">
+                {{ pick('Sheet Heading', 'Judul Modal') }}
+              </p>
+              <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black flex h-[36px] items-center px-[12px] rounded-[8px] bg-white">
+                <input
+                  :value="widget.props.fallbackTitle || ''"
+                  @input="updateProp('fallbackTitle', ($event.target as HTMLInputElement).value)"
+                  type="text"
+                  :placeholder="`CAN'T FIND YOUR ${activeMethodBadge.toUpperCase()}?`"
+                  class="w-full pr-[28px] text-[12px] font-707 text-black bg-transparent outline-none uppercase placeholder:text-neutral-400"
+                />
+                <AiRefineButton
+                  :text="widget.props.fallbackTitle"
+                  field-role="heading"
+                  widget-type="AccessVerification"
+                  :sibling-context="widget.props.fallbackSubtitle"
+                  @apply="updateProp('fallbackTitle', $event)"
+                />
+              </div>
+            </div>
+
+            <!-- Fallback Modal Subtitle -->
+            <div class="flex flex-col gap-[5px] w-full">
+              <p class="font-707 font-medium text-[11.5px] leading-[16px] text-black">
+                {{ pick('Sheet Subtitle', 'Subjudul Modal') }}
+              </p>
+              <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black flex min-h-[54px] items-start px-[12px] py-[7px] rounded-[8px] bg-white">
+                <textarea
+                  :value="widget.props.fallbackSubtitle || ''"
+                  @input="updateProp('fallbackSubtitle', ($event.target as HTMLTextAreaElement).value)"
+                  rows="2"
+                  :placeholder="`Try verifying with your ${fallbackMethodBadge} instead.`"
+                  class="w-full pr-[28px] text-[12px] font-707 text-black bg-transparent outline-none resize-y placeholder:text-neutral-400 leading-[17px]"
+                />
+                <AiRefineButton
+                  :text="widget.props.fallbackSubtitle"
+                  field-role="subtitle"
+                  widget-type="AccessVerification"
+                  :sibling-context="widget.props.fallbackTitle"
+                  :multiline="true"
+                  @apply="updateProp('fallbackSubtitle', $event)"
+                />
+              </div>
+            </div>
+
+            <!-- Preview Fallback Bottom Sheet on Artboard -->
+            <button
+              type="button"
+              @click="triggerLiveFallbackPreview"
+              class="h-[34px] w-full rounded-[8px] apple-glass-btn text-[11.5px] font-medium text-black flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Eye class="size-3.5" />
+              <span>{{ pick('Preview Fallback Sheet', 'Pratinjau Modal Alternatif') }}</span>
+            </button>
+          </template>
+        </div>
+      </InspectorSection>
+
       <!-- 2. Heading & Prompt -->
       <InspectorSection
         :title="pick('Heading & Prompt', 'Judul & Pesan')"
@@ -713,10 +852,34 @@ const headingSizeOptions = [
 
 const verifyModeOptions = computed(() => [
   { id: 'phone' as const, label: 'WhatsApp' },
-  { id: 'custom' as const, label: pick('Sheet Column', 'Kolom Sheet') },
+  { id: 'custom' as const, label: pick('Employee ID / Col', 'Employee ID / Kolom') },
   { id: 'email' as const, label: 'Email' },
   { id: 'name' as const, label: pick('Full Name', 'Nama Lengkap') }
 ]);
+
+const fallbackModeOptions = computed(() => [
+  { id: 'email' as const, label: 'Email' },
+  { id: 'custom' as const, label: pick('Employee ID / Col', 'Employee ID / Kolom') },
+  { id: 'phone' as const, label: 'WhatsApp' },
+  { id: 'name' as const, label: pick('Full Name', 'Nama Lengkap') }
+]);
+
+const isFallbackEnabled = computed(() => widget.value?.props?.fallbackEnabled === true);
+
+const activeFallbackField = computed<'phone' | 'email' | 'name' | 'custom'>(() => {
+  const raw = String(widget.value?.props?.fallbackField || 'email');
+  if (raw === 'phone' || raw === 'email' || raw === 'name' || raw === 'custom') return raw;
+  return 'email';
+});
+
+const activeFallbackCustomColumn = computed(() => String(widget.value?.props?.fallbackCustomColumn || ''));
+
+const fallbackMethodBadge = computed(() => {
+  if (activeFallbackField.value === 'email') return 'Email';
+  if (activeFallbackField.value === 'phone') return 'WhatsApp';
+  if (activeFallbackField.value === 'name') return pick('Full Name', 'Nama');
+  return activeFallbackCustomColumn.value.trim() || pick('Employee ID', 'Employee ID');
+});
 
 const BUILTIN_FIELD_DEFS = [
   { key: 'full_name', defaultLabel: 'Full Name', sourceColumn: 'Full Name' },
@@ -966,6 +1129,61 @@ function setVerifyCustomColumn(col: string) {
   updateProp('verifyCustomColumn', col);
 }
 
+function toggleFallbackEnabled() {
+  if (!widget.value) return;
+  const next = !isFallbackEnabled.value;
+  if (!next) {
+    updateProp('fallbackEnabled', false);
+    return;
+  }
+  // Smart default: pick Email if database has emails (and primary isn't Email), else Employee ID column if present
+  const hasEmails = allowlistEntries.value.some(e => Boolean(e.email));
+  const idCol = allowlistColumns.value.find(c => /^(id|employee[\s_-]*id|nip|nik|code)$/i.test(c.trim()));
+  let fallbackField: 'email' | 'custom' | 'phone' | 'name' = activeFallbackField.value;
+  let fallbackCustomColumn = activeFallbackCustomColumn.value;
+  if (!widget.value.props.fallbackField) {
+    if (activeVerifyField.value !== 'email' && hasEmails) {
+      fallbackField = 'email';
+    } else if (idCol && !(activeVerifyField.value === 'custom' && activeCustomColumn.value === idCol)) {
+      fallbackField = 'custom';
+      fallbackCustomColumn = idCol;
+    } else {
+      fallbackField = activeVerifyField.value === 'email' ? 'phone' : 'email';
+    }
+  }
+  editorStore.updateWidgetProps(widget.value.id, {
+    fallbackEnabled: true,
+    fallbackField,
+    ...(fallbackField === 'custom' && fallbackCustomColumn ? { fallbackCustomColumn } : {})
+  });
+}
+
+function setFallbackField(mode: 'phone' | 'email' | 'name' | 'custom') {
+  if (!widget.value) return;
+  const patch: Record<string, any> = { fallbackField: mode };
+  if (mode === 'custom' && !activeFallbackCustomColumn.value && allowlistColumns.value.length > 0) {
+    const idCol = allowlistColumns.value.find(c => /^(id|employee[\s_-]*id|nip|nik|code)$/i.test(c.trim()));
+    patch.fallbackCustomColumn = idCol || allowlistColumns.value[0];
+  }
+  editorStore.updateWidgetProps(widget.value.id, patch);
+}
+
+function triggerLiveFallbackPreview() {
+  if (!widget.value) return;
+  const fbLabel = fallbackMethodBadge.value;
+  const primaryLabel = activeMethodBadge.value;
+  editorStore.verificationConfirmPreview = null;
+  editorStore.verificationFallbackPreview = {
+    title: String(widget.value.props.fallbackTitle || '').trim() || `CAN'T FIND YOUR ${primaryLabel.toUpperCase()}?`,
+    subtitle:
+      String(widget.value.props.fallbackSubtitle || '').trim() ||
+      `Your ${primaryLabel.toLowerCase()} may be listed differently in our database. Try verifying with your ${fbLabel} instead.`,
+    primaryLabel: String(widget.value.props.fallbackPrimaryLabel || '').trim() || `VERIFY WITH ${fbLabel.toUpperCase()} INSTEAD`,
+    secondaryLabel: String(widget.value.props.fallbackSecondaryLabel || '').trim() || `TRY ${primaryLabel.toUpperCase()} AGAIN`,
+    fallbackLabel: fbLabel
+  };
+}
+
 function triggerLiveConfirmationPreview() {
   if (!widget.value) return;
   const enabled = confirmationFieldsList.value.filter(f => f.enabled);
@@ -975,6 +1193,7 @@ function triggerLiveConfirmationPreview() {
     value: sampleValueFor(f.key) || '—'
   }));
 
+  editorStore.verificationFallbackPreview = null;
   editorStore.verificationConfirmPreview = {
     title: String(widget.value.props.confirmationTitle || '').trim() || 'CONFIRM YOUR DETAILS',
     subtitle: String(widget.value.props.confirmationSubtitle || '').trim() || 'Please confirm that the details below belong to you.',

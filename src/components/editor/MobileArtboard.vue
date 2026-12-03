@@ -1485,6 +1485,13 @@
                 :why-we-need-this-body="widget.props.whyWeNeedThisBody"
                 :verify-field="widget.props.verifyField || 'phone'"
                 :verify-custom-column="widget.props.verifyCustomColumn || ''"
+                :fallback-enabled="widget.props.fallbackEnabled === true"
+                :fallback-field="widget.props.fallbackField || 'email'"
+                :fallback-custom-column="widget.props.fallbackCustomColumn || ''"
+                :fallback-title="widget.props.fallbackTitle || ''"
+                :fallback-subtitle="widget.props.fallbackSubtitle || ''"
+                :fallback-primary-label="widget.props.fallbackPrimaryLabel || ''"
+                :fallback-secondary-label="widget.props.fallbackSecondaryLabel || ''"
                 :confirmation-enabled="widget.props.confirmationEnabled === true"
                 :confirmation-title="widget.props.confirmationTitle || ''"
                 :confirmation-subtitle="widget.props.confirmationSubtitle || ''"
@@ -1494,6 +1501,7 @@
                 @verified="(payload) => emit('access-verified', payload)"
                 @preview-verified="(payload) => goToNextPage(undefined, payload.targetPageId)"
                 @request-confirm="handleVerificationConfirmRequest"
+                @request-fallback="handleVerificationFallbackRequest"
                 @open-country-code="openCountryCodeSheet(widget)"
                 @open-modal="(payload) => { activeTriggeredModal = payload; }"
                 @state-change="(nextState) => { verificationUiState = nextState; }"
@@ -3315,6 +3323,83 @@ more</span>
         </div>
       </Transition>
 
+      <!-- Sticky Bottom Fallback Verification Sheet (Appears on 2nd failed attempt to exit dead-end cleanly) -->
+      <Transition name="apple-bottom-sheet">
+        <div
+          v-if="displayedVerificationFallback"
+          class="absolute inset-0 z-50 flex flex-col justify-end overflow-hidden"
+          @click.stop="handleVerificationFallbackDismiss"
+          data-name="Guest Verification Fallback Modal"
+        >
+          <div class="absolute inset-0 bg-black/45 backdrop-blur-md transition-opacity" />
+
+          <div
+            @click.stop
+            class="apple-bottom-sheet-card relative z-10 w-full apple-frost-strong border-t border-white/70 text-black rounded-t-[24px] shadow-[0px_-14px_44px_rgba(0,0,0,0.20),0_-1px_3px_rgba(0,0,0,0.06)] flex flex-col overflow-hidden font-707"
+            role="dialog"
+            aria-modal="true"
+            :aria-label="displayedVerificationFallback.title"
+          >
+            <!-- Native iOS Sheet Grabber Handle -->
+            <div class="w-full pt-[10px] pb-[4px] flex justify-center shrink-0">
+              <div class="w-[36px] h-[4px] rounded-full bg-black/15" />
+            </div>
+
+            <!-- Header -->
+            <div class="px-[24px] pt-[8px] pb-[16px] shrink-0 flex flex-col items-start w-full">
+              <div class="flex items-center justify-between gap-2 w-full mb-[10px]">
+                <span class="inline-flex items-center gap-[6px] text-[10px] font-medium uppercase tracking-[0.08em] text-black/55">
+                  <span class="size-[15px] rounded-full bg-black text-white inline-flex items-center justify-center shrink-0 text-[10px] font-semibold">
+                    !
+                  </span>
+                  Alternative Verification
+                </span>
+
+                <button
+                  type="button"
+                  @click.stop="handleVerificationFallbackDismiss"
+                  class="size-[28px] -mr-[4px] rounded-full flex items-center justify-center text-black/45 hover:text-black hover:bg-black/[0.06] transition-colors cursor-pointer bg-transparent border-0 p-0 shrink-0"
+                  aria-label="Close"
+                >
+                  <X class="size-[15px]" />
+                </button>
+              </div>
+
+              <h3 class="font-707 font-medium text-[18px] leading-[23px] text-black uppercase tracking-[-0.01em] whitespace-pre-line">
+                {{ displayedVerificationFallback.title }}
+              </h3>
+              <p
+                v-if="displayedVerificationFallback.subtitle"
+                class="font-707 font-normal text-[12px] leading-[17px] text-black/55 mt-[6px] whitespace-pre-line"
+              >
+                {{ displayedVerificationFallback.subtitle }}
+              </p>
+            </div>
+
+            <!-- Action Footer -->
+            <div
+              class="px-[24px] pt-[4px] shrink-0 w-full bg-transparent z-20 flex flex-col gap-[6px]"
+              :style="isLivePage ? { paddingBottom: 'calc(14px + env(safe-area-inset-bottom, 0px))' } : { paddingBottom: '18px' }"
+            >
+              <button
+                type="button"
+                @click.stop="handleVerificationFallbackSwitch"
+                class="apple-cta-btn apple-cta-btn-dark bg-black text-white hover:bg-neutral-900 active:bg-neutral-800 w-full h-[54px] px-[16px] py-[14px] rounded-none flex items-center justify-center font-707 font-medium text-[13px] leading-[18px] tracking-[0.04em] uppercase cursor-pointer border-0 outline-none shadow-none transition-all"
+              >
+                <span class="truncate">{{ displayedVerificationFallback.primaryLabel }}</span>
+              </button>
+              <button
+                type="button"
+                @click.stop="handleVerificationFallbackDismiss"
+                class="w-full h-[38px] px-[12px] rounded-none bg-transparent hover:bg-black/[0.04] active:bg-black/[0.07] text-black/55 hover:text-black border-0 flex items-center justify-center font-707 font-medium text-[12px] leading-[16px] tracking-[0.04em] uppercase cursor-pointer outline-none shadow-none transition-colors"
+              >
+                <span class="truncate">{{ displayedVerificationFallback.secondaryLabel }}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+
       <!-- Live Queue Tracking Notice Bottom Sheet (Figma Node 276:4722 Token Harmonization) -->
       <Transition name="apple-bottom-sheet">
         <div 
@@ -3729,7 +3814,10 @@ import { useThemeStore } from '../../stores/themeStore.ts';
 import { useI18n } from '../../i18n/index.ts';
 import FocusBlueSheenBorder from '../common/FocusBlueSheenBorder.vue';
 import CanvasCommentLayer from './CanvasCommentLayer.vue';
-import AccessVerificationWidget, { type VerificationConfirmRequestPayload } from './widgets/AccessVerificationWidget.vue';
+import AccessVerificationWidget, {
+  type VerificationConfirmRequestPayload,
+  type VerificationFallbackRequestPayload
+} from './widgets/AccessVerificationWidget.vue';
 import VerificationOrbOverlay from './widgets/VerificationOrbOverlay.vue';
 import { FIGMA_ASSETS } from '../../constants/figmaAssets.ts';
 import { COUNTRY_CODES, type CountryCodeItem } from '../../constants/countryCodes.ts';
@@ -5087,6 +5175,7 @@ function setAccessVerificationRef(widgetId: string, el: any) {
 
 const verificationUiState = ref<'idle' | 'checking' | 'verified' | 'exiting' | 'error'>('idle');
 const activeVerificationConfirm = ref<VerificationConfirmRequestPayload | null>(null);
+const activeVerificationFallback = ref<VerificationFallbackRequestPayload | null>(null);
 
 const displayedVerificationConfirm = computed(() => {
   if (activeVerificationConfirm.value) {
@@ -5097,6 +5186,50 @@ const displayedVerificationConfirm = computed(() => {
   }
   return null;
 });
+
+const displayedVerificationFallback = computed(() => {
+  if (activeVerificationFallback.value) {
+    return { ...activeVerificationFallback.value, isStudioSample: false };
+  }
+  if (!props.isLivePage && !props.isMiniPreview && props.isSelected && editorStore.verificationFallbackPreview) {
+    return { ...editorStore.verificationFallbackPreview, isStudioSample: true };
+  }
+  return null;
+});
+
+function handleVerificationFallbackRequest(payload: VerificationFallbackRequestPayload) {
+  activeVerificationFallback.value = payload;
+}
+
+function handleVerificationFallbackSwitch() {
+  if (editorStore.verificationFallbackPreview && !activeVerificationFallback.value) {
+    editorStore.verificationFallbackPreview = null;
+    return;
+  }
+  const req = activeVerificationFallback.value;
+  activeVerificationFallback.value = null;
+  const widgetInstance = req?.widgetId
+    ? accessVerificationRefs.get(req.widgetId)
+    : Array.from(accessVerificationRefs.values())[0];
+  if (widgetInstance?.switchToFallback) {
+    widgetInstance.switchToFallback();
+  }
+}
+
+function handleVerificationFallbackDismiss() {
+  if (editorStore.verificationFallbackPreview && !activeVerificationFallback.value) {
+    editorStore.verificationFallbackPreview = null;
+    return;
+  }
+  const req = activeVerificationFallback.value;
+  activeVerificationFallback.value = null;
+  const widgetInstance = req?.widgetId
+    ? accessVerificationRefs.get(req.widgetId)
+    : Array.from(accessVerificationRefs.values())[0];
+  if (widgetInstance?.focusAfterFallbackDismiss) {
+    widgetInstance.focusAfterFallbackDismiss();
+  }
+}
 
 function formatConfirmPhoneValue(raw: string): string {
   const trimmed = String(raw || '').trim();
@@ -5270,6 +5403,7 @@ function isWidgetCopyFocused(widget: any): boolean {
 watch(() => activePage.value?.id, () => {
   verificationUiState.value = 'idle';
   activeVerificationConfirm.value = null;
+  activeVerificationFallback.value = null;
 });
 
 function handleButtonClick(widget: any, target: 'primary' | 'secondary' = 'primary') {
@@ -7268,6 +7402,7 @@ const isAnyBottomSheetOpen = computed(() => {
   return (
     isModalOverlayVisible.value ||
     Boolean(displayedVerificationConfirm.value) ||
+    Boolean(displayedVerificationFallback.value) ||
     showGenderSelectorSheet.value ||
     showDateSelectorSheet.value ||
     showCountryCodeSheet.value ||

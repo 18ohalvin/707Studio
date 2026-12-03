@@ -366,6 +366,13 @@ export const useEditorStore = defineStore('editor', () => {
     secondaryLabel: string;
     fields: Array<{ key: string; label: string; value: string }>;
   } | null>(null);
+  const verificationFallbackPreview = ref<{
+    title: string;
+    subtitle: string;
+    primaryLabel: string;
+    secondaryLabel: string;
+    fallbackLabel: string;
+  } | null>(null);
   const verificationDatabaseSample = ref<Record<string, string>>({});
   const isModalSidebarOpen = ref<boolean>(false);
   const activeModalKey = ref<'modalProps' | 'secondaryModalProps'>('modalProps');
@@ -4866,6 +4873,7 @@ export const useEditorStore = defineStore('editor', () => {
     isDocumentSidebarOpen,
     isVerificationSidebarOpen,
     verificationConfirmPreview,
+    verificationFallbackPreview,
     verificationDatabaseSample,
     isModalSidebarOpen,
     activeModalKey,
