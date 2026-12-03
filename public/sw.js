@@ -2,7 +2,7 @@
 // Enables Chrome/Edge URL-bar "Install App" and Safari standalone launches
 // while staying strictly network-first so API data and fresh deploys are never stale.
 
-const SW_VERSION = '707-studio-v1';
+const SW_VERSION = '707-studio-v2';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
