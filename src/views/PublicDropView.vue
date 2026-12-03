@@ -226,6 +226,11 @@ import {
 import type { ActivationPage, BackNavigationMode } from '../types/editor.ts';
 import { useEditorStore } from '../stores/editorStore.ts';
 import { useI18n } from '../i18n/index.ts';
+import {
+  resolveCampaignEventConfig,
+  resolveEventSession,
+  reconcileLivePassSessions
+} from '../utils/eventDate.ts';
 
 const route = useRoute();
 const editorStore = useEditorStore();
@@ -900,7 +905,20 @@ async function restorePassFromQuery() {
         livePass.guestType = String(recorded['Guest Type'] || campaignGuestType() || '');
         livePass.extraDetails = extractVerifiedPassDetails(recorded);
         const sessions = recorded[SESSIONS_ANSWER_KEY];
-        livePass.sessions = Array.isArray(sessions) ? sessions.filter((x: any) => x && typeof x === 'object' && x.label) : [];
+        const passWidget = projectPages.value.flatMap(p => p.widget_tree || []).find(w => w.type === 'GuestEPass' || w.type === 'LiveQueuePass');
+        const hasChoicePicker = projectPages.value.some(p =>
+          (p.widget_tree || []).some(w => w.type === 'MultipleChoice' && Array.isArray(w.props?.options) && w.props.options.length > 0)
+        );
+        const resolvedCampaignSession = resolveEventSession({
+          eventConfig: resolveCampaignEventConfig(projectPages.value, currentPageData.value, ticketSource.context.eventConfig),
+          passWidget,
+          isLiveSubmission: true
+        });
+        livePass.sessions = reconcileLivePassSessions(
+          Array.isArray(sessions) ? sessions : [],
+          resolvedCampaignSession,
+          hasChoicePicker
+        );
         livePass.waitlisted = item.status === 'waitlisted';
         livePass.queueNumber = Number(item.queue_number) || Number(recorded.queue_number) || 0;
         livePass.partySize = Number(item.party_size) || Number(recorded.party_size) || 1;
@@ -981,28 +999,31 @@ async function sendSubmission(): Promise<boolean> {
     ...(campaignGuestType() ? { 'Guest Type': campaignGuestType() } : {})
   };
 
-  // If campaign has a single-day or daily-rolling event date and no form picks were made, auto-populate the session
-  const eventConfig = projectPages.value[0]?.page_settings?.eventConfig;
+  // Resolve the real campaign event date (Single Day, Multi-Day, or Daily Rolling) when no form picks were made.
+  const eventConfig = resolveCampaignEventConfig(projectPages.value, currentPageData.value, ticketSource.context.eventConfig);
+  const passWidget = projectPages.value.flatMap(p => p.widget_tree || []).find(w => w.type === 'GuestEPass' || w.type === 'LiveQueuePass');
+  const hasChoicePicker = projectPages.value.some(p =>
+    (p.widget_tree || []).some(w => w.type === 'MultipleChoice' && Array.isArray(w.props?.options) && w.props.options.length > 0)
+  );
   const now = new Date();
-  const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  const todayFormatted = `${now.getDate()} ${months[now.getMonth()]} ${now.getFullYear()}`;
+  const resolvedCampaignSession = resolveEventSession({
+    eventConfig,
+    passWidget,
+    isLiveSubmission: true,
+    now
+  });
 
-  let resolvedEventDate = '';
-  if (eventConfig?.eventType === 'daily_rolling') {
-    resolvedEventDate = todayFormatted;
-  } else {
-    resolvedEventDate = projectPages.value.flatMap(p => p.widget_tree).find(w => w.type === 'GuestEPass' || w.type === 'LiveQueuePass')?.props?.eventDate
-      || eventConfig?.eventDate || '';
-  }
-
-  if (resolvedEventDate) {
-    answers.event_date = resolvedEventDate;
+  if (resolvedCampaignSession.sublabel) {
+    answers.event_date = resolvedCampaignSession.sublabel;
     answers.event_iso_date = now.toISOString().slice(0, 10);
-    if (!answers[SESSIONS_ANSWER_KEY] || (Array.isArray(answers[SESSIONS_ANSWER_KEY]) && answers[SESSIONS_ANSWER_KEY].length === 0)) {
-      answers[SESSIONS_ANSWER_KEY] = [
-        { id: 'single_day', label: 'Single Day Admission', sublabel: resolvedEventDate, description: 'All-day access to venue and exhibition' }
-      ];
-    }
+    const reconciledAnswerSessions = reconcileLivePassSessions(
+      Array.isArray(answers[SESSIONS_ANSWER_KEY]) ? answers[SESSIONS_ANSWER_KEY] : [],
+      resolvedCampaignSession,
+      hasChoicePicker
+    );
+    answers[SESSIONS_ANSWER_KEY] = reconciledAnswerSessions.length
+      ? reconciledAnswerSessions
+      : [resolvedCampaignSession];
   }
 
   // A funnel can reach "submit" twice for the same answers (entering the pass page, then final CTA) — record once unless answers changed.
@@ -1039,7 +1060,11 @@ async function sendSubmission(): Promise<boolean> {
     livePass.guestType = String(recorded['Guest Type'] || campaignGuestType() || '');
     livePass.extraDetails = extractVerifiedPassDetails(recorded);
     const sessions = recorded[SESSIONS_ANSWER_KEY] || answers[SESSIONS_ANSWER_KEY];
-    livePass.sessions = Array.isArray(sessions) ? sessions.filter((x: any) => x && typeof x === 'object' && x.label) : [];
+    livePass.sessions = reconcileLivePassSessions(
+      Array.isArray(sessions) ? sessions : [],
+      resolvedCampaignSession,
+      hasChoicePicker
+    );
     livePass.waitlisted = outcome.entry.status === 'waitlisted';
     livePass.queueNumber = Number(outcome.entry.queue_number) || Number(recorded.queue_number) || 0;
     livePass.partySize = Number(outcome.entry.party_size) || Number(recorded.party_size) || 1;
@@ -1047,6 +1072,16 @@ async function sendSubmission(): Promise<boolean> {
     lastSubmittedFingerprint = answersFingerprint;
     livePass.status = 'ready';
     joinWaitlist = false;
+    // Keep ?code= in the address bar so opening the PDF on iOS and tapping Back restores this pass cleanly.
+    if (livePass.code && typeof window !== 'undefined' && window.history?.replaceState) {
+      try {
+        const nextUrl = new URL(window.location.href);
+        if (nextUrl.searchParams.get('code') !== livePass.code) {
+          nextUrl.searchParams.set('code', livePass.code);
+          window.history.replaceState(window.history.state, '', nextUrl.toString());
+        }
+      } catch { /* ignore malformed URL */ }
+    }
     void refreshPlaces();
     void sendTicketCopy(String(outcome.entry.id || ''), entryKeyring.keyFor(answers));
     return true;

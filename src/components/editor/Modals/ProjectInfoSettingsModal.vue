@@ -675,6 +675,11 @@ import InfoHint from '../../common/InfoHint.vue';
 import type { BackNavigationMode, CampaignGoal, EventConfig, EventType } from '../../../types/editor.ts';
 import { CAMPAIGN_GOAL_PRESETS } from '../../../utils/campaignGoals.ts';
 import { auditCampaign } from '../../../utils/campaignAudit.ts';
+import {
+  resolveCampaignEventConfig,
+  formatEventConfigDateLabel,
+  isStaleEventDatePlaceholder
+} from '../../../utils/eventDate.ts';
 
 const props = defineProps<{
   isOpen: boolean;
@@ -704,10 +709,10 @@ const title = ref('');
 const slug = ref('');
 const selectedBrandSlug = ref('');
 const initialBrandSlug = ref('');
-const eventType = ref<EventType>('daily_rolling');
-const eventDate = ref('16 October 2026');
-const startDate = ref('16 October 2026');
-const endDate = ref('1 November 2026');
+const eventType = ref<EventType>('single');
+const eventDate = ref('');
+const startDate = ref('');
+const endDate = ref('');
 const backNavigationMode = ref<BackNavigationMode>('allow');
 const campaignGoal = ref<CampaignGoal>('auto');
 const userTouchedGoal = ref(false);
@@ -1031,17 +1036,26 @@ watch(
       selectedBrandSlug.value = resolvedCurrentBrand;
       initialBrandSlug.value = resolvedCurrentBrand;
 
-      const cfg: EventConfig = proj?.event_config || editorStore.currentPage?.page_settings?.eventConfig || {
-        eventType: 'daily_rolling',
-        eventDate: '16 October 2026',
-        startDate: '16 October 2026',
-        endDate: '1 November 2026'
-      };
+      const cfg: EventConfig | undefined = resolveCampaignEventConfig(
+        editorStore.pages,
+        editorStore.currentPage,
+        proj?.event_config
+      );
+      const passWidgetDate = String(firstPassWidget.value?.props?.eventDate || '').trim();
+      const rawCfgEventDate = String(cfg?.eventDate || '').trim();
+      const rawCfgStartDate = String(cfg?.startDate || '').trim();
+      const rawCfgEndDate = String(cfg?.endDate || '').trim();
 
-      eventType.value = cfg.eventType || 'daily_rolling';
-      eventDate.value = cfg.eventDate || '16 October 2026';
-      startDate.value = cfg.startDate || '16 October 2026';
-      endDate.value = cfg.endDate || '1 November 2026';
+      eventType.value = cfg?.eventType || 'single';
+      eventDate.value =
+        (rawCfgEventDate && !isStaleEventDatePlaceholder(rawCfgEventDate) ? rawCfgEventDate : '') ||
+        (passWidgetDate && !isStaleEventDatePlaceholder(passWidgetDate) ? passWidgetDate : '') ||
+        (rawCfgStartDate && !isStaleEventDatePlaceholder(rawCfgStartDate) ? rawCfgStartDate : '');
+      startDate.value =
+        (rawCfgStartDate && !isStaleEventDatePlaceholder(rawCfgStartDate) ? rawCfgStartDate : '') ||
+        eventDate.value;
+      endDate.value =
+        rawCfgEndDate && !isStaleEventDatePlaceholder(rawCfgEndDate) ? rawCfgEndDate : '';
       backNavigationMode.value =
         editorStore.pages[0]?.page_settings?.backNavigationMode ||
         editorStore.currentPage?.page_settings?.backNavigationMode ||
@@ -1099,12 +1113,20 @@ function handleSave() {
     }
   }
 
+  const syncedPassDate = formatEventConfigDateLabel(eventConfig);
   editorStore.pages.forEach(p => {
     p.brand_slug = cleanBrand;
     if (matchedBrand?.id) p.brand_id = matchedBrand.id;
     if (p.page_settings) {
-      p.page_settings.eventConfig = eventConfig;
+      p.page_settings.eventConfig = { ...eventConfig };
       p.page_settings.backNavigationMode = backNavigationMode.value;
+    }
+    if (Array.isArray(p.widget_tree)) {
+      p.widget_tree.forEach(w => {
+        if ((w.type === 'GuestEPass' || w.type === 'LiveQueuePass') && w.props) {
+          w.props.eventDate = syncedPassDate;
+        }
+      });
     }
   });
 

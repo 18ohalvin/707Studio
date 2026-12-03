@@ -1,5 +1,6 @@
 import type { ActivationPage, TicketDesignConfig } from '../../../types/editor.ts';
 import { defaultTicketWidgets, type TicketContext } from './ticketFields.ts';
+import { resolveCampaignEventConfig } from '../../../utils/eventDate.ts';
 
 /**
  * Which ticket design and which details a campaign's PDF is made from. Shared by
@@ -149,7 +150,8 @@ export function resolveTicketDesign(pages: ActivationPage[], title = '', brandSl
       campaignTitle: title,
       logoColorMode: design.logoColorMode || ticketField?.props?.logoColorMode || pass?.props?.logoColorMode || 'black',
       logoAlign,
-      logoHeight
+      logoHeight,
+      eventConfig: resolveCampaignEventConfig(pages)
     }
   };
 }

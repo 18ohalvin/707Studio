@@ -353,6 +353,11 @@ import { TICKET_CONTEXT_KEY } from './ticket/ticketFields.ts';
 import { resolveTicketDesignConfig } from './ticket/ticketDesign.ts';
 import { sizedUrl, isVideoUrl } from '../../services/responsiveImage.ts';
 import { logoImageWidth } from './logoSize.ts';
+import {
+  resolveCampaignEventConfig,
+  resolveEventSession,
+  reconcileLivePassSessions
+} from '../../utils/eventDate.ts';
 import { useI18n } from '../../i18n/index.ts';
 
 const { pick } = useI18n();
@@ -526,8 +531,21 @@ const showQueueBadge = computed(() =>
 );
 
 const displaySessions = computed<{ label: string; sublabel?: string }[]>(() => {
+  const hasChoiceWidget = allWidgets.value.some(
+    w => w.type === 'MultipleChoice' && Array.isArray(w.props?.options) && w.props.options.length > 0
+  );
+  const campaignEventConfig =
+    injectedContext?.eventConfig ||
+    resolveCampaignEventConfig(editorStore.pages, props.page, editorStore.currentProject?.event_config);
+  const resolvedSession = resolveEventSession({
+    eventConfig: campaignEventConfig,
+    passWidget: passWidget.value,
+    isLiveSubmission: Boolean(livePass)
+  });
+
   if (livePass?.sessions && livePass.sessions.length > 0) {
-    return livePass.sessions.map(s => ({ label: s.label, sublabel: s.sublabel }));
+    return reconcileLivePassSessions(livePass.sessions, resolvedSession, hasChoiceWidget)
+      .map(s => ({ label: s.label, sublabel: s.sublabel }));
   }
   const choiceWidget = allWidgets.value.find(w => w.type === 'MultipleChoice' && Array.isArray(w.props?.options) && w.props.options.length > 0);
   if (choiceWidget) {
@@ -540,7 +558,7 @@ const displaySessions = computed<{ label: string; sublabel?: string }[]>(() => {
     return passWidget.value.props.defaultSessions;
   }
   return [
-    { label: 'Main Activation Access', sublabel: '24 Oct 2026' }
+    { label: resolvedSession.label, sublabel: resolvedSession.sublabel }
   ];
 });
 

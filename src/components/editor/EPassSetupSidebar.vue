@@ -693,6 +693,11 @@ import { useModalPopover } from '../common/modalPopover.ts';
 import InfoHint from '../common/InfoHint.vue';
 import InspectorSection from './InspectorSection.vue';
 import AiRefineButton from './AiRefineButton.vue';
+import {
+  resolveCampaignEventConfig,
+  formatEventConfigDateLabel,
+  isStaleEventDatePlaceholder
+} from '../../utils/eventDate.ts';
 import { 
   X,
   Ticket, 
@@ -832,32 +837,50 @@ const venue = computed({
 
 const eventDate = computed({
   get: () => {
-    if (currentWidget.value?.props?.eventDate) return currentWidget.value.props.eventDate;
-    const cfg = editorStore.currentProject?.event_config || editorStore.currentPage?.page_settings?.eventConfig;
-    if (cfg?.eventType === 'daily_rolling') return cfg.startDate || cfg.eventDate || '16 October 2026';
-    if (cfg?.eventType === 'multiday') {
-      return (cfg.startDate && cfg.endDate) ? `${cfg.startDate} - ${cfg.endDate}` : cfg.startDate || cfg.endDate || '16-18 October 2026';
-    }
-    return cfg?.eventDate || cfg?.startDate || '';
+    const cfg = resolveCampaignEventConfig(
+      editorStore.pages,
+      editorStore.currentPage,
+      editorStore.currentProject?.event_config
+    );
+    const cfgLabel = formatEventConfigDateLabel(cfg);
+    const widgetDate = String(currentWidget.value?.props?.eventDate || '').trim();
+    if (widgetDate && !isStaleEventDatePlaceholder(widgetDate)) return widgetDate;
+    if (cfgLabel && !isStaleEventDatePlaceholder(cfgLabel)) return cfgLabel;
+    return widgetDate || cfgLabel || '';
   },
   set: (val: string) => {
+    const trimmed = String(val || '').trim();
     if (currentWidget.value) {
       editorStore.updateWidgetProps(currentWidget.value.id, { eventDate: val });
     }
+    const existingCfg = resolveCampaignEventConfig(
+      editorStore.pages,
+      editorStore.currentPage,
+      editorStore.currentProject?.event_config
+    );
+    const nextCfg = existingCfg
+      ? {
+          ...existingCfg,
+          eventDate: trimmed,
+          ...(existingCfg.eventType === 'daily_rolling' ? { startDate: trimmed } : {})
+        }
+      : { eventType: 'single' as const, eventDate: trimmed };
+
     if (editorStore.currentProject) {
-      if (!editorStore.currentProject.event_config) {
-        editorStore.currentProject.event_config = { eventType: 'single', eventDate: val };
-      } else {
-        editorStore.currentProject.event_config.eventDate = val;
-      }
+      editorStore.currentProject.event_config = { ...nextCfg };
     }
-    if (editorStore.currentPage?.page_settings) {
-      if (!editorStore.currentPage.page_settings.eventConfig) {
-        editorStore.currentPage.page_settings.eventConfig = { eventType: 'single', eventDate: val };
-      } else {
-        editorStore.currentPage.page_settings.eventConfig.eventDate = val;
+    editorStore.pages.forEach(p => {
+      if (p.page_settings) {
+        p.page_settings.eventConfig = { ...nextCfg };
       }
-    }
+      if (Array.isArray(p.widget_tree)) {
+        p.widget_tree.forEach(w => {
+          if ((w.type === 'GuestEPass' || w.type === 'LiveQueuePass') && w.id !== currentWidget.value?.id && w.props) {
+            w.props.eventDate = val;
+          }
+        });
+      }
+    });
   }
 });
 

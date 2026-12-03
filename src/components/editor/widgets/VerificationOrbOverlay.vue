@@ -59,10 +59,10 @@
         <Transition name="orb-label-swap" mode="out-in">
           <div v-if="status === 'verified'" key="verified" class="flex flex-col items-center gap-1">
             <p class="font-707 font-medium text-[14px] leading-[18px] tracking-[0.01em] text-black">
-              Verified
+              {{ verifiedTitle }}
             </p>
             <p class="font-707 font-normal text-[12px] leading-[16px] text-[#737373]">
-              Taking you to the next step…
+              {{ verifiedSubtitle }}
             </p>
           </div>
           <p
@@ -70,7 +70,7 @@
             key="checking"
             class="font-707 font-normal text-[13px] leading-[18px] tracking-[0.01em] text-[#8a8a8a] animate-pulse"
           >
-            Checking…
+            {{ checkingLabel }}
           </p>
         </Transition>
       </div>
@@ -81,9 +81,16 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   status: 'idle' | 'checking' | 'verified' | 'exiting' | 'error';
-}>();
+  checkingLabel?: string;
+  verifiedTitle?: string;
+  verifiedSubtitle?: string;
+}>(), {
+  checkingLabel: 'Checking…',
+  verifiedTitle: 'Verified',
+  verifiedSubtitle: 'Taking you to the next step…'
+});
 
 const canvasRef = ref<HTMLCanvasElement | null>(null);
 const isVisible = computed(() => props.status === 'checking' || props.status === 'verified' || props.status === 'exiting');

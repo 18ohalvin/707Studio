@@ -2760,6 +2760,15 @@ more</span>
         :status="verificationUiState"
       />
 
+      <!-- Fullscreen Monochrome Stippled Particle Orb Ticket Download State -->
+      <VerificationOrbOverlay
+        v-if="downloadOrbState !== 'idle'"
+        :status="downloadOrbState"
+        checking-label="Preparing your ticket…"
+        verified-title="Ticket Ready"
+        :verified-subtitle="downloadOrbVerifiedSubtitle"
+      />
+
       <!-- Floating Viewport Sticky Bottom Button (Figma Node 244:11560) -->
       <div 
         v-if="stickyButtonForThisPage"
@@ -3854,8 +3863,13 @@ import { vIosAutoplay } from '../../utils/iosVideoAutoplay.ts';
 import { TICKET_CONTEXT_KEY, TICKET_SOURCE_KEY, TICKET_CANVAS, ticketFieldMeta, type TicketFieldKey } from './ticket/ticketFields.ts';
 import { DEFAULT_TRACK_NOTICE, fillTrackNotice } from './trackNotice.ts';
 import { defaultTicketPage } from './ticket/ticketDesign.ts';
-import { openPendingPdfWindow, closePendingPdfWindow } from './ticket/pdfDelivery.ts';
+import { isIosBrowser, deliverPdf } from './ticket/pdfDelivery.ts';
 import { blackenLogo } from './ticket/blackLogo.ts';
+import {
+  resolveCampaignEventConfig,
+  resolveEventSession,
+  reconcileLivePassSessions
+} from '../../utils/eventDate.ts';
 import { useEditorStore } from '../../stores/editorStore.ts';
 import { usePresenceStore } from '../../stores/presenceStore.ts';
 import { useThemeStore } from '../../stores/themeStore.ts';
@@ -5096,30 +5110,6 @@ function collectPageAnswers(): Record<string, any> {
   const sessions = selectedSessionsIn(activePage.value.widget_tree);
   if (sessions.length) {
     formData[SESSIONS_ANSWER_KEY] = sessions;
-  } else {
-    // If no MultipleChoice widget was added, use the manual event date from Project Settings Event Activation Mode
-    const passWidget = ticketPassWidget();
-    if (passWidget) {
-      const validSessions = getValidForSessions(passWidget);
-      if (validSessions.length) {
-        formData[SESSIONS_ANSWER_KEY] = validSessions;
-      }
-    } else {
-      const cfg = editorStore.currentPage?.page_settings?.eventConfig || editorStore.currentProject?.event_config;
-      const isDailyRolling = cfg?.eventType === 'daily_rolling';
-      const isMultiday = cfg?.eventType === 'multiday';
-      const effectiveDate = isDailyRolling 
-        ? (cfg?.startDate || cfg?.eventDate || '16 October 2026') 
-        : (isMultiday 
-            ? (cfg?.startDate && cfg?.endDate ? `${cfg.startDate} - ${cfg.endDate}` : cfg?.startDate || cfg?.endDate || '16-18 October 2026')
-            : (cfg?.eventDate || cfg?.startDate || '16 October 2026')
-          );
-      formData[SESSIONS_ANSWER_KEY] = [{
-        label: isMultiday ? 'Multi-Day Admission' : (isDailyRolling ? 'Daily Rolling Pass' : 'Single Day Admission'),
-        sublabel: effectiveDate,
-        description: 'All-day access to venue and exhibition'
-      }];
-    }
   }
 
   // Only real answers: placeholders are added once, at submission, so a later
@@ -5595,7 +5585,23 @@ function markQueueEmailNoticeSeen(code: string) {
 
 const isDownloadingPass = ref(false);
 const passDownloadStatus = ref<'idle' | 'preparing' | 'ready'>('idle');
+const downloadOrbState = ref<'idle' | 'checking' | 'verified' | 'exiting'>('idle');
+const downloadOrbVerifiedSubtitle = computed(() =>
+  isIosBrowser() ? 'Opening your PDF pass…' : 'Your PDF pass is downloading…'
+);
 let passDownloadResetTimer: ReturnType<typeof setTimeout> | null = null;
+let passDownloadExitTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearDownloadTimers() {
+  if (passDownloadResetTimer) {
+    clearTimeout(passDownloadResetTimer);
+    passDownloadResetTimer = null;
+  }
+  if (passDownloadExitTimer) {
+    clearTimeout(passDownloadExitTimer);
+    passDownloadExitTimer = null;
+  }
+}
 
 function isDownloadPassButton(widget: any): boolean {
   if (!widget) return false;
@@ -5611,6 +5617,10 @@ function paintBeforeHeavyWork(): Promise<void> {
   return new Promise((resolve) => {
     requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
   });
+}
+
+function waitMs(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms));
 }
 
 async function downloadPass(trigger: any) {
@@ -5645,83 +5655,111 @@ async function downloadPass(trigger: any) {
     markQueueEmailNoticeSeen(livePass!.code);
   }
 
-  // iPhone Safari only lets a tab open during the tap itself, so claim it synchronously before async work.
-  const pendingWindow = openPendingPdfWindow();
-
-  if (passDownloadResetTimer) {
-    clearTimeout(passDownloadResetTimer);
-    passDownloadResetTimer = null;
-  }
+  clearDownloadTimers();
   isDownloadingPass.value = true;
   passDownloadStatus.value = 'preparing';
+  downloadOrbState.value = 'checking';
 
-  const markReady = () => {
+  const startedAt = performance.now();
+  const MIN_ORB_PREPARE_MS = 1100;
+
+  const finishWithOrb = async (onReadyDeliver?: () => void) => {
+    const elapsed = performance.now() - startedAt;
+    if (elapsed < MIN_ORB_PREPARE_MS) {
+      await waitMs(MIN_ORB_PREPARE_MS - elapsed);
+    }
+
     passDownloadStatus.value = 'ready';
-    passDownloadResetTimer = setTimeout(() => {
+    downloadOrbState.value = 'verified';
+
+    if (isIosBrowser()) {
+      // Let the luminous blue bloom & checkmark complete before opening the PDF viewer on iOS.
+      await waitMs(1350);
+      downloadOrbState.value = 'idle';
       passDownloadStatus.value = 'idle';
-      passDownloadResetTimer = null;
-    }, 1600);
+      onReadyDeliver?.();
+      return;
+    }
+
+    // Desktop & Android: trigger the download right as Ticket Ready appears, then fade the orb out smoothly.
+    onReadyDeliver?.();
+    await waitMs(1450);
+    downloadOrbState.value = 'exiting';
+    passDownloadExitTimer = setTimeout(() => {
+      downloadOrbState.value = 'idle';
+      passDownloadStatus.value = 'idle';
+      passDownloadExitTimer = null;
+    }, 340);
   };
 
   try {
-    // Let the browser paint the loading spinner before html2canvas renders the 3x ticket
+    // Let the browser paint and bloom the fullscreen particle orb before html2canvas starts.
     await paintBeforeHeavyWork();
+    await waitMs(220);
 
     // Always the current ticket design: the campaign's Ticket page, or the standard layout when it has none.
     const ticketPage = props.isLivePage
       ? (ticketSource?.page || defaultTicketPage())
       : (editorStore.pages.find(p => p.kind === 'ticket') || (pass ? defaultTicketPage() : null));
     if (ticketPage) {
-      editorStore.showToast('Preparing your ticket PDF…');
+      const resolvedEventConfig = props.isLivePage
+        ? (ticketSource?.context?.eventConfig || activePage.value?.page_settings?.eventConfig)
+        : resolveCampaignEventConfig(editorStore.pages, activePage.value, editorStore.currentProject?.event_config);
       const context = props.isLivePage && ticketSource
-        ? { ...ticketSource.context, logoUrl: ticketSource.context.logoUrl || (pass ? getBrandLogo(pass) : '') }
-        : { 
-            passWidget: pass, 
-            logoUrl: pass ? getBrandLogo(pass) : '', 
+        ? {
+            ...ticketSource.context,
+            logoUrl: ticketSource.context.logoUrl || (pass ? getBrandLogo(pass) : ''),
+            eventConfig: resolvedEventConfig
+          }
+        : {
+            passWidget: pass,
+            logoUrl: pass ? getBrandLogo(pass) : '',
             campaignTitle: editorStore.projectTitle,
-            logoColorMode: ticketColorMode.value
+            logoColorMode: ticketColorMode.value,
+            eventConfig: resolvedEventConfig
           };
       const title = (context.campaignTitle || 'ticket').replace(/[^a-z0-9]+/gi, '-').replace(/(^-|-$)/g, '').toLowerCase() || 'ticket';
-      const { renderTicketPdf } = await import('./ticket/ticketPdf.ts');
-      await renderTicketPdf({
+      const fileName = `${title}-${isLivePass.value ? livePass!.code : 'sample'}.pdf`;
+      const { renderTicketPdfBlob } = await import('./ticket/ticketPdf.ts');
+      const blob = await renderTicketPdfBlob({
         page: ticketPage,
         context,
         livePass: isLivePass.value ? livePass : null,
-        fileName: `${title}-${isLivePass.value ? livePass!.code : 'sample'}.pdf`,
-        isSample: !isLivePass.value,
-        pendingWindow
+        fileName,
+        isSample: !isLivePass.value
       });
-      markReady();
+      await finishWithOrb(() => deliverPdf(blob, fileName, null));
       return;
     }
 
     if (!pass) {
-      closePendingPdfWindow(pendingWindow);
+      downloadOrbState.value = 'idle';
       passDownloadStatus.value = 'idle';
       editorStore.showToast('Add a Ticket Summary to this campaign to offer a downloadable pass.');
       return;
     }
-    editorStore.showToast('Preparing your e-pass PDF…');
     const { downloadPassPdf } = await import('./passPdf.ts');
-    await downloadPassPdf({
-      headline: String(pass.props?.heading || 'SUCCESS.\nYOUR PASS HAS\nBEEN SENT.'),
-      guestName: getGuestName(pass),
-      venue: getVenue(pass),
-      accessId: getAccessId(pass),
-      guestType: getGuestType(pass),
-      email: getEmail(pass),
-      sessions: getValidForSessions(pass),
-      logoUrl: getBrandLogo(pass) || undefined,
-      campaignTitle: activePage.value.page_settings?.seoTitle || editorStore.projectTitle,
-      pageUrl: typeof window !== 'undefined' && props.isLivePage ? window.location.href : undefined,
-      showQr: pass.props?.showQrCode !== false,
-      isSample: !isLivePass.value,
-      showBrandLogo: shouldShowBrandLogo(pass),
-      logoColorMode: getLogoColorMode(pass)
-    }, pendingWindow);
-    markReady();
+    await finishWithOrb(() => {
+      void downloadPassPdf({
+        headline: String(pass.props?.heading || 'SUCCESS.\nYOUR PASS HAS\nBEEN SENT.'),
+        guestName: getGuestName(pass),
+        venue: getVenue(pass),
+        accessId: getAccessId(pass),
+        guestType: getGuestType(pass),
+        email: getEmail(pass),
+        sessions: getValidForSessions(pass),
+        logoUrl: getBrandLogo(pass) || undefined,
+        campaignTitle: activePage.value.page_settings?.seoTitle || editorStore.projectTitle,
+        pageUrl: typeof window !== 'undefined' && props.isLivePage ? window.location.href : undefined,
+        showQr: pass.props?.showQrCode !== false,
+        isSample: !isLivePass.value,
+        showBrandLogo: shouldShowBrandLogo(pass),
+        logoColorMode: getLogoColorMode(pass)
+      }, null);
+    });
   } catch (err) {
-    closePendingPdfWindow(pendingWindow);
+    clearDownloadTimers();
+    downloadOrbState.value = 'idle';
     passDownloadStatus.value = 'idle';
     console.warn('[MobileArtboard] Could not render the ticket PDF:', err);
     editorStore.showToast('Could not create the PDF. Please take a screenshot of your pass instead.');
@@ -8401,6 +8439,7 @@ onMounted(() => {
 onUnmounted(() => {
   if (queuePollingTimer) clearInterval(queuePollingTimer);
   queuePollingTimer = null;
+  clearDownloadTimers();
 });
 
 const showEPassDetail = ref(false);
@@ -8617,29 +8656,19 @@ function selectedSessionsIn(widgets: any[]): PassSession[] {
 }
 
 function getValidForSessions(widget: any) {
-  // Live: exactly what this guest picked, as the server recorded it — the same
-  // list the PDF and the door staff see. If the campaign offered no choice,
-  // Live: exactly what this guest picked, as the server recorded it — the same
-  // list the PDF and the door staff see. If the campaign offered no choice,
-  // the pass lists the sessions the designer set on the Ticket Summary.
+  // Live: what this guest picked (as recorded by the server), reconciled against the
+  // campaign's configured Event Date so legacy placeholder defaults never leak through.
   if (isLivePass.value) {
-    if (livePass!.sessions.length) return livePass!.sessions;
-    const cfg = editorStore.currentPage?.page_settings?.eventConfig || editorStore.currentProject?.event_config;
-    const isDailyRolling = cfg?.eventType === 'daily_rolling';
-    const isMultiday = cfg?.eventType === 'multiday';
-    const effectiveDate = isDailyRolling 
-      ? (cfg?.startDate || widget.props?.eventDate || cfg?.eventDate || '16 October 2026') 
-      : (isMultiday 
-          ? (cfg?.startDate && cfg?.endDate ? `${cfg.startDate} - ${cfg.endDate}` : cfg?.startDate || cfg?.endDate || widget.props?.eventDate || '16-18 October 2026')
-          : (widget.props?.eventDate || cfg?.eventDate || cfg?.startDate || '16 October 2026')
-        );
-
-    return [{
-      id: 'event_date',
-      label: widget.props?.sessionTitle || (isMultiday ? 'Multi-Day Admission' : (isDailyRolling ? 'Daily Rolling Pass' : 'Single Day Admission')),
-      sublabel: effectiveDate,
-      description: widget.props?.sessionDescription || 'All-day access to venue and exhibition'
-    }];
+    const cfg = activePage.value?.page_settings?.eventConfig
+      || ticketSource?.context?.eventConfig
+      || editorStore.currentPage?.page_settings?.eventConfig
+      || editorStore.currentProject?.event_config;
+    const resolvedSession = resolveEventSession({
+      eventConfig: cfg,
+      passWidget: widget,
+      isLiveSubmission: true
+    });
+    return reconcileLivePassSessions(livePass!.sessions, resolvedSession, false);
   }
 
   // 1. Check if user selected any options in MultipleChoice widgets across pages
@@ -8704,23 +8733,19 @@ function getValidForSessions(widget: any) {
     }
   }
 
-  // 3. No MultipleChoice widget or selection: Resolve date from Project Settings (Event Activation Mode)
-  const cfg = editorStore.currentPage?.page_settings?.eventConfig || editorStore.currentProject?.event_config;
-  const isDailyRolling = cfg?.eventType === 'daily_rolling';
-  const isMultiday = cfg?.eventType === 'multiday';
-  const effectiveDate = isDailyRolling 
-    ? (cfg?.startDate || widget.props?.eventDate || cfg?.eventDate || '16 October 2026') 
-    : (isMultiday 
-        ? (cfg?.startDate && cfg?.endDate ? `${cfg.startDate} - ${cfg.endDate}` : cfg?.startDate || cfg?.endDate || widget.props?.eventDate || '16-18 October 2026')
-        : (widget.props?.eventDate || cfg?.eventDate || cfg?.startDate || '16 October 2026')
-      );
-
-  return [{
-    id: 'single_day',
-    label: widget.props?.sessionTitle || (isMultiday ? 'Multi-Day Admission' : (isDailyRolling ? 'Daily Rolling Pass' : 'Single Day Admission')),
-    sublabel: effectiveDate,
-    description: widget.props?.sessionDescription || 'All-day access to venue and exhibition'
-  }];
+  // 3. No MultipleChoice widget or selection: Resolve date from Campaign Settings & E-Pass Setup
+  const cfg = resolveCampaignEventConfig(
+    editorStore.pages,
+    activePage.value,
+    editorStore.currentProject?.event_config
+  );
+  return [
+    resolveEventSession({
+      eventConfig: cfg,
+      passWidget: widget,
+      isLiveSubmission: false
+    })
+  ];
 }
 
 function shouldShowBrandLogo(widget: any): boolean {

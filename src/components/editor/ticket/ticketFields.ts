@@ -1,4 +1,5 @@
 import type { InjectionKey } from 'vue';
+import type { EventConfig } from '../../../types/editor.ts';
 
 /**
  * Guest data a Ticket page can place. Values are filled in per guest when the
@@ -46,6 +47,8 @@ export interface TicketContext {
   /** Inherited from the campaign Cover Hero Banner global logo setting. */
   logoAlign?: 'left' | 'center' | 'right';
   logoHeight?: number;
+  /** Campaign-level event date configuration for "Access Valid For". */
+  eventConfig?: EventConfig;
 }
 
 export const TICKET_CONTEXT_KEY: InjectionKey<TicketContext> = Symbol('ticketContext');

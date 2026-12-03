@@ -157,12 +157,59 @@ async function drawTicketPdf(opts: TicketPdfOptions) {
   }
 }
 
-/** Makes the guest's ticket and hands it to the browser as a download. */
-export async function renderTicketPdf(opts: TicketPdfOptions): Promise<void> {
-  deliverPdf((await drawTicketPdf(opts)).output('blob'), opts.fileName, opts.pendingWindow);
+/** In-flight and completed live ticket PDF blobs keyed by pass + design state so background email rendering and guest Download clicks share one render. */
+const livePdfBlobCache = new Map<string, Promise<Blob>>();
+
+function resolveTicketTheme(opts: TicketPdfOptions): 'light' | 'dark' {
+  const baseDesign = resolveTicketDesignConfig(opts.page);
+  const prefersDarkDevice =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-color-scheme: dark)').matches;
+  return opts.livePass ? (prefersDarkDevice ? 'dark' : 'light') : baseDesign.theme;
 }
 
-/** The same ticket as a file in memory, for the copy that is emailed to the guest. */
+function pdfCacheKeyFor(opts: TicketPdfOptions): string | null {
+  if (opts.isSample || !opts.livePass?.code) return null;
+  const lp = opts.livePass;
+  return JSON.stringify([
+    opts.page.id || '',
+    opts.page.updated_at || '',
+    resolveTicketTheme(opts),
+    lp.code,
+    lp.guestName || '',
+    lp.email || '',
+    lp.phone || '',
+    lp.guestType || '',
+    lp.queueNumber || 0,
+    lp.sessions || [],
+    lp.extraDetails || [],
+    opts.context?.eventConfig || null,
+    opts.context?.logoUrl || ''
+  ]);
+}
+
+/** Makes the guest's ticket and hands it to the browser as a download. */
+export async function renderTicketPdf(opts: TicketPdfOptions): Promise<void> {
+  deliverPdf(await renderTicketPdfBlob(opts), opts.fileName, opts.pendingWindow);
+}
+
+/** The same ticket as a file in memory, for the copy that is emailed to the guest or cached for instant download. */
 export async function renderTicketPdfBlob(opts: TicketPdfOptions): Promise<Blob> {
-  return (await drawTicketPdf(opts)).output('blob');
+  const key = pdfCacheKeyFor(opts);
+  if (key && livePdfBlobCache.has(key)) {
+    return livePdfBlobCache.get(key)!;
+  }
+  const task = drawTicketPdf(opts).then(doc => doc.output('blob'));
+  if (key) {
+    if (livePdfBlobCache.size > 8) {
+      const oldest = livePdfBlobCache.keys().next().value;
+      if (oldest) livePdfBlobCache.delete(oldest);
+    }
+    livePdfBlobCache.set(key, task);
+    task.catch(() => {
+      if (livePdfBlobCache.get(key) === task) livePdfBlobCache.delete(key);
+    });
+  }
+  return task;
 }
