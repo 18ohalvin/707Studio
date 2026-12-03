@@ -236,7 +236,7 @@
               <span>{{ t.label }}</span>
               <span
                 class="tabular-nums text-[10.5px]"
-                :class="primaryView === t.id ? (isDark ? 'text-white/75' : 'text-[#0D72CB]') : 'opacity-50'"
+                :class="primaryView === t.id ? 'text-[#0D72CB] font-semibold' : 'opacity-50'"
               >
                 {{ t.count }}
               </span>
