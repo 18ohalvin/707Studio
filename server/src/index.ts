@@ -22,6 +22,7 @@ import { autoRestoreSessions, sendBaileysMessage, shutdownWhatsApp } from './bai
 import { setBaileysDispatcher } from './queueHelpers.js';
 import { resolveUploadDir } from './uploads.js';
 import { imageVariantMiddleware } from './imageVariants.js';
+import { renderIndexWithOgMeta } from './ogMeta.js';
 import { setupPresenceWebSocket, presenceRouter } from './presence.js';
 
 // Wire authentic Baileys socket dispatcher to queue notifications
@@ -141,9 +142,15 @@ if (fs.existsSync(distDir)) {
     }
   }));
 
-  app.use((_req, res) => {
+  app.use(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-    res.sendFile(path.join(distDir, 'index.html'));
+    const indexPath = path.join(distDir, 'index.html');
+    try {
+      const html = await renderIndexWithOgMeta(req, indexPath);
+      res.type('html').send(html);
+    } catch {
+      res.sendFile(indexPath);
+    }
   });
 } else {
   console.warn(`[Server] No frontend build at ${distDir} — running API only.`);

@@ -473,6 +473,163 @@
             </div>
           </div>
 
+          <!-- FULL-WIDTH SECTION: Link Share Preview (WhatsApp, iMessage, Slack, Telegram) -->
+          <div
+            class="mt-[20px] pt-[18px] border-t-[0.5px] w-full flex flex-col gap-[12px]"
+            :class="isDark ? 'border-white/[0.10]' : 'border-[#1b1b1b]/[0.08]'"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span
+                  class="text-[12px] font-medium leading-[16px]"
+                  :class="isDark ? 'text-[#d4d4d8]' : 'text-[#404040]'"
+                >
+                  {{ pick('Link share preview', 'Pratinjau tautan saat dibagikan') }}
+                </span>
+                <InfoHint :text="pick('Controls the card shown when this live link is shared on WhatsApp, iMessage, Slack, or Telegram. Leave blank to auto-fill from your campaign.', 'Mengatur tampilan kartu saat tautan live dibagikan ke WhatsApp, iMessage, Slack, atau Telegram. Biarkan kosong untuk otomatis dari campaign.')" />
+              </div>
+              <span
+                class="text-[10.5px] font-normal shrink-0"
+                :class="isDark ? 'text-[#71717a]' : 'text-[#8c8c8c]'"
+              >
+                {{ pick('WhatsApp · iMessage · Slack', 'WhatsApp · iMessage · Slack') }}
+              </span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-[16px] md:gap-[20px] items-start w-full">
+              <!-- Live Link Card Preview -->
+              <div class="md:col-span-5 flex flex-col gap-[8px] w-full min-w-0">
+                <div
+                  class="w-full rounded-[14px] overflow-hidden border-[0.5px] flex flex-col"
+                  :class="isDark ? 'bg-[#171719] border-white/[0.12]' : 'bg-[#f7f7f8] border-[#1b1b1b]/[0.10]'"
+                >
+                  <div class="w-full aspect-[1200/630] relative overflow-hidden bg-[#0E0E10] flex items-center justify-center">
+                    <img
+                      :src="resolvedSharePreviewImage"
+                      alt=""
+                      class="size-full object-cover"
+                    />
+                    <span
+                      v-if="isUploadingOgImage"
+                      class="absolute inset-0 bg-black/60 flex items-center justify-center text-white text-[11px] font-medium gap-1.5"
+                    >
+                      <Loader2 class="w-3.5 h-3.5 animate-spin" />
+                      <span>{{ pick('Uploading…', 'Mengunggah…') }}</span>
+                    </span>
+                  </div>
+                  <div class="px-3 py-2.5 flex flex-col gap-[3px] min-w-0">
+                    <span
+                      class="text-[12.5px] font-medium leading-[16px] line-clamp-1"
+                      :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'"
+                    >
+                      {{ previewShareTitle }}
+                    </span>
+                    <span
+                      class="text-[11px] leading-[15px] line-clamp-2"
+                      :class="isDark ? 'text-[#a1a1aa]' : 'text-[#52525b]'"
+                    >
+                      {{ previewShareDescription }}
+                    </span>
+                    <span
+                      class="text-[10px] font-mono truncate pt-[2px]"
+                      :class="isDark ? 'text-[#71717a]' : 'text-[#8c8c8c]'"
+                    >
+                      {{ sharePreviewHost }}
+                    </span>
+                  </div>
+                </div>
+
+                <p
+                  v-if="hasVideoHeroWithoutCustomOg"
+                  class="text-[10.5px] leading-[14.5px] px-[2px]"
+                  :class="isDark ? 'text-amber-300/90' : 'text-amber-700'"
+                >
+                  {{ pick('Your cover banner is a video — upload a still thumbnail so WhatsApp shows your artwork instead of the default 707 card.', 'Banner sampulmu berupa video — unggah gambar thumbnail agar WhatsApp menampilkan visual acaramu, bukan kartu default 707.') }}
+                </p>
+              </div>
+
+              <!-- Share Metadata Inputs -->
+              <div class="md:col-span-7 flex flex-col gap-[10px] w-full min-w-0">
+                <div class="flex flex-col gap-[5px] w-full">
+                  <label
+                    for="settings-seo-title"
+                    class="text-[11.5px] font-medium leading-[15px]"
+                    :class="isDark ? 'text-[#d4d4d8]' : 'text-[#404040]'"
+                  >
+                    {{ pick('Share title (optional)', 'Judul pratinjau (opsional)') }}
+                  </label>
+                  <input
+                    id="settings-seo-title"
+                    v-model="seoTitle"
+                    type="text"
+                    maxlength="110"
+                    :placeholder="autoShareTitle"
+                    class="setup-input w-full h-[36px] px-[12px] rounded-[11px] text-[12.5px] font-normal outline-none transition-all"
+                    :class="isDark ? 'is-dark' : 'is-light'"
+                  />
+                </div>
+
+                <div class="flex flex-col gap-[5px] w-full">
+                  <label
+                    for="settings-seo-description"
+                    class="text-[11.5px] font-medium leading-[15px]"
+                    :class="isDark ? 'text-[#d4d4d8]' : 'text-[#404040]'"
+                  >
+                    {{ pick('Share description (optional)', 'Deskripsi pratinjau (opsional)') }}
+                  </label>
+                  <textarea
+                    id="settings-seo-description"
+                    v-model="seoDescription"
+                    rows="2"
+                    maxlength="200"
+                    :placeholder="autoShareDescription"
+                    class="setup-input w-full px-[12px] py-[8px] rounded-[11px] text-[12px] leading-[17px] font-normal outline-none resize-none transition-all"
+                    :class="isDark ? 'is-dark' : 'is-light'"
+                  />
+                </div>
+
+                <div class="flex items-center justify-between gap-2 pt-[2px]">
+                  <input
+                    ref="ogFileInputRef"
+                    type="file"
+                    accept="image/*"
+                    class="hidden"
+                    @change="handleOgImageFileChange"
+                  />
+                  <div class="flex items-center gap-2 min-w-0">
+                    <button
+                      type="button"
+                      :disabled="isUploadingOgImage"
+                      @click="ogFileInputRef?.click()"
+                      class="h-[32px] px-3 rounded-full text-[11.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition-all apple-press border-[0.5px] disabled:opacity-50"
+                      :class="isDark
+                        ? 'bg-white/[0.08] hover:bg-white/[0.14] text-[#f5f5f5] border-white/[0.14]'
+                        : 'bg-white hover:bg-neutral-50 text-[#111111] border-black/[0.12]'"
+                    >
+                      <ImagePlus class="w-3.5 h-3.5" />
+                      <span>{{ ogImage ? pick('Replace thumbnail', 'Ganti thumbnail') : pick('Upload custom thumbnail', 'Upload thumbnail kustom') }}</span>
+                    </button>
+                    <button
+                      v-if="ogImage"
+                      type="button"
+                      @click="ogImage = ''"
+                      class="h-[32px] px-2.5 rounded-full text-[11px] font-medium cursor-pointer transition-colors"
+                      :class="isDark ? 'text-white/60 hover:text-white hover:bg-white/[0.08]' : 'text-neutral-500 hover:text-black hover:bg-black/[0.05]'"
+                    >
+                      {{ pick('Reset', 'Reset') }}
+                    </button>
+                  </div>
+                  <span
+                    class="text-[10.5px] shrink-0 hidden sm:inline"
+                    :class="isDark ? 'text-[#71717a]' : 'text-[#8c8c8c]'"
+                  >
+                    1200 × 630
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <!-- Footer Actions -->
           <div
             class="flex items-center justify-end gap-[10px] mt-[20px] pt-[16px] border-t-[0.5px] w-full"
@@ -504,9 +661,11 @@
 <script setup lang="ts">
 import { ref, watch, computed, onMounted, onUnmounted } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
-import { X, Check, Link as LinkIcon, Repeat, Calendar, CalendarRange, ChevronDown } from 'lucide-vue-next';
+import { X, Check, Link as LinkIcon, Repeat, Calendar, CalendarRange, ChevronDown, ImagePlus, Loader2 } from 'lucide-vue-next';
 import AppleGlassDatePicker from '../../common/AppleGlassDatePicker.vue';
 import { isProjectLive, liveLinkFor, absoluteLink, campaignPath, useCopiedFlag } from '../../../services/campaignLink.ts';
+import { sizedUrl, isVideoUrl } from '../../../services/responsiveImage.ts';
+import { uploadMediaDirectly } from '../../../services/mediaService.ts';
 import { useEditorStore } from '../../../stores/editorStore.ts';
 import { useBrandStore } from '../../../stores/brandStore.ts';
 import { useAuthStore } from '../../../stores/authStore.ts';
@@ -552,6 +711,102 @@ const endDate = ref('1 November 2026');
 const backNavigationMode = ref<BackNavigationMode>('allow');
 const campaignGoal = ref<CampaignGoal>('auto');
 const userTouchedGoal = ref(false);
+const seoTitle = ref('');
+const seoDescription = ref('');
+const ogImage = ref('');
+const ogFileInputRef = ref<HTMLInputElement | null>(null);
+const isUploadingOgImage = ref(false);
+
+const firstHeroWidget = computed(() =>
+  editorStore.pages
+    .filter(p => p.kind !== 'ticket' && p.kind !== 'email')
+    .flatMap(p => p.widget_tree || [])
+    .find(w => w && !w.isHidden && w.type === 'HeroDrop') || null
+);
+
+const firstPassWidget = computed(() =>
+  editorStore.pages
+    .flatMap(p => p.widget_tree || [])
+    .find(w => w && !w.isHidden && (w.type === 'GuestEPass' || w.type === 'LiveQueuePass')) || null
+);
+
+const autoShareTitle = computed(() => {
+  const cleanTitle = title.value.trim();
+  const heroHeadline = String(firstHeroWidget.value?.props?.headline || firstHeroWidget.value?.props?.title || '')
+    .replace(/\r?\n+/g, ' ')
+    .trim();
+  return cleanTitle || heroHeadline || '707 Event';
+});
+
+const autoShareDescription = computed(() => {
+  const heroSub = String(firstHeroWidget.value?.props?.subtitle || firstHeroWidget.value?.props?.subheadline || '')
+    .replace(/\r?\n+/g, ' · ')
+    .trim();
+  if (heroSub) return heroSub;
+  const datePart = eventType.value === 'single'
+    ? eventDate.value.trim()
+    : (startDate.value.trim() && endDate.value.trim() && endDate.value.trim() !== startDate.value.trim()
+        ? `${startDate.value.trim()} – ${endDate.value.trim()}`
+        : startDate.value.trim());
+  const venuePart = String(firstPassWidget.value?.props?.venue || '').trim();
+  const details = [datePart, venuePart].filter(Boolean).join(' · ');
+  const bName = availableBrandOptions.value.find(b => b.slug === brandSlug.value)?.name || brandSlug.value || '707';
+  return details
+    ? `${details} — Register and claim your official digital access pass by ${bName}.`
+    : `Official event registration & digital access pass by ${bName}.`;
+});
+
+const previewShareTitle = computed(() => seoTitle.value.trim() || autoShareTitle.value);
+const previewShareDescription = computed(() => seoDescription.value.trim() || autoShareDescription.value);
+
+const heroCoverUrl = computed(() => {
+  const hero = firstHeroWidget.value;
+  if (!hero || hero.props?.isSolidSpace) return '';
+  return String(hero.props?.imageUrl || '').trim();
+});
+
+const hasVideoHeroWithoutCustomOg = computed(() =>
+  !ogImage.value && Boolean(heroCoverUrl.value) && isVideoUrl(heroCoverUrl.value)
+);
+
+const resolvedSharePreviewImage = computed(() => {
+  if (ogImage.value) return sizedUrl(ogImage.value, 640);
+  if (heroCoverUrl.value && !isVideoUrl(heroCoverUrl.value)) return sizedUrl(heroCoverUrl.value, 640);
+  const ticketBanner = editorStore.pages.find(p => p.kind === 'ticket')?.page_settings?.ticketDesign?.bannerUrl;
+  if (ticketBanner && !isVideoUrl(ticketBanner)) return sizedUrl(ticketBanner, 640);
+  return '/icons/og-default.jpg';
+});
+
+const sharePreviewHost = computed(() => {
+  try {
+    return new URL(publicLink.value).host;
+  } catch {
+    return typeof window !== 'undefined' ? window.location.host : 'events.707.co.id';
+  }
+});
+
+async function handleOgImageFileChange(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file || isUploadingOgImage.value) return;
+  isUploadingOgImage.value = true;
+  try {
+    const saved = await uploadMediaDirectly({
+      file,
+      title: `${title.value.trim() || 'Campaign'} Share Thumbnail`,
+      category: 'Photos',
+      filename: file.name
+    });
+    if (saved?.url) {
+      ogImage.value = saved.url;
+    }
+  } catch {
+    editorStore.showToast(pick('Could not upload thumbnail. Please try again.', 'Gagal mengunggah thumbnail. Coba lagi.'));
+  } finally {
+    isUploadingOgImage.value = false;
+  }
+}
 
 function goalOptionLabel(id: CampaignGoal, fallbackLabel: string): string {
   switch (id) {
@@ -794,6 +1049,15 @@ watch(
         'allow';
       campaignGoal.value = editorStore.campaignGoal || 'auto';
       userTouchedGoal.value = false;
+      const rootPageSettings = editorStore.pages[0]?.page_settings || proj?.page_settings;
+      const storedSeoTitle = String(rootPageSettings?.seoTitle || '').trim();
+      const isGenericSeoTitle = !storedSeoTitle
+        || storedSeoTitle.toLowerCase() === '707 activation page'
+        || storedSeoTitle === title.value.trim();
+      seoTitle.value = isGenericSeoTitle ? '' : storedSeoTitle;
+      const storedSeoDesc = String(rootPageSettings?.seoDescription || '').trim();
+      seoDescription.value = storedSeoDesc.toLowerCase() === 'enter the official 707 activation.' ? '' : storedSeoDesc;
+      ogImage.value = String(rootPageSettings?.ogImage || '').trim();
     }
   },
   { immediate: true }
@@ -827,7 +1091,9 @@ function handleSave() {
     editorStore.pages[0].brand_slug = cleanBrand;
     if (matchedBrand?.id) editorStore.pages[0].brand_id = matchedBrand.id;
     if (editorStore.pages[0].page_settings) {
-      editorStore.pages[0].page_settings.seoTitle = title.value.trim();
+      editorStore.pages[0].page_settings.seoTitle = seoTitle.value.trim() || title.value.trim();
+      editorStore.pages[0].page_settings.seoDescription = seoDescription.value.trim();
+      editorStore.pages[0].page_settings.ogImage = ogImage.value.trim();
       editorStore.pages[0].page_settings.eventConfig = eventConfig;
       editorStore.pages[0].page_settings.backNavigationMode = backNavigationMode.value;
     }
@@ -856,6 +1122,9 @@ function handleSave() {
     if (matchedBrand?.id) proj.brand_id = matchedBrand.id;
     proj.event_config = eventConfig;
     if (proj.page_settings) {
+      proj.page_settings.seoTitle = seoTitle.value.trim() || title.value.trim();
+      proj.page_settings.seoDescription = seoDescription.value.trim();
+      proj.page_settings.ogImage = ogImage.value.trim();
       proj.page_settings.backNavigationMode = backNavigationMode.value;
     }
     proj.updated_at = new Date().toISOString();

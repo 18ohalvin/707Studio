@@ -481,12 +481,14 @@
             <button
               type="button"
               class="login-text-btn"
-              :disabled="otpCooldown > 0"
+              :disabled="otpCooldown > 0 || isResendingOtp"
               @click="handleResendOtp"
             >
-              {{ otpCooldown > 0
-                ? (lang === 'id' ? `Kirim ulang (${otpCooldown}d)` : `Resend code in ${otpCooldown}s`)
-                : (lang === 'id' ? 'Kirim ulang kode' : 'Resend code')
+              {{ isResendingOtp
+                ? (lang === 'id' ? 'Mengirim kode…' : 'Sending code…')
+                : otpCooldown > 0
+                  ? (lang === 'id' ? `Kirim ulang (${otpCooldown}d)` : `Resend code in ${otpCooldown}s`)
+                  : (lang === 'id' ? 'Kirim ulang kode' : 'Resend code')
               }}
             </button>
             <button
@@ -1134,6 +1136,7 @@ const otpDigits = ref<string[]>(['', '', '', '', '', '']);
 const otpInputRefs = ref<Array<HTMLInputElement | null>>([null, null, null, null, null, null]);
 const otpError = ref('');
 const otpCooldown = ref(0);
+const isResendingOtp = ref(false);
 let otpTimer: ReturnType<typeof setInterval> | null = null;
 const otpCode = computed(() => otpDigits.value.join('').trim());
 
@@ -1420,7 +1423,17 @@ async function handleEmailSubmit() {
   isLoading.value = true;
   try {
     const res = await authStore.checkEmail(cleanEmail);
-    if (res.exists) {
+    if (res.exists && res.status === 'pending' && res.emailVerified === false && isOrgWorkspaceEmail(cleanEmail)) {
+      // Resume unverified @sosco.id registration directly into real 6-digit OTP verification
+      const sendRes = await authStore.resendEmailOtp(cleanEmail);
+      if (!sendRes.success && !sendRes.retryAfter) {
+        errorMessage.value = sendRes.error || 'We could not send your verification code. Please try again.';
+        return;
+      }
+      onboardingName.value = res.name || onboardingName.value;
+      transitionToStep('onboarding_success', 280);
+      scheduleTimer(() => resetAndFocusOtp(sendRes.retryAfter || 30), 320);
+    } else if (res.exists) {
       transitionToStep('password', 280);
     } else if (isOrgWorkspaceEmail(cleanEmail)) {
       transitionToStep('onboarding_name', 280);
@@ -1536,9 +1549,9 @@ async function handleOnboardingBrandSubmit() {
 }
 
 // OTP 6-Digit Verification
-function startOtpResendTimer() {
+function startOtpResendTimer(seconds = 30) {
   if (otpTimer) clearInterval(otpTimer);
-  otpCooldown.value = 30;
+  otpCooldown.value = Math.max(1, Math.round(seconds));
   otpTimer = setInterval(() => {
     otpCooldown.value = Math.max(0, otpCooldown.value - 1);
     if (otpCooldown.value <= 0 && otpTimer) {
@@ -1548,10 +1561,10 @@ function startOtpResendTimer() {
   }, 1000);
 }
 
-function resetAndFocusOtp() {
+function resetAndFocusOtp(cooldownSeconds = 30) {
   otpDigits.value = ['', '', '', '', '', ''];
   otpError.value = '';
-  startOtpResendTimer();
+  startOtpResendTimer(cooldownSeconds);
   nextTick(() => otpInputRefs.value[0]?.focus());
 }
 
@@ -1590,9 +1603,22 @@ function handleOtpPaste(e: ClipboardEvent) {
   otpInputRefs.value[Math.min(pasted.length, 5)]?.focus();
 }
 
-function handleResendOtp() {
-  showStatusBanner(t.value.otpResentToast, 4000);
-  resetAndFocusOtp();
+async function handleResendOtp() {
+  if (otpCooldown.value > 0 || isResendingOtp.value) return;
+  isResendingOtp.value = true;
+  otpError.value = '';
+  try {
+    const res = await authStore.resendEmailOtp(email.value.trim().toLowerCase());
+    if (!res.success) {
+      otpError.value = res.error || (lang.value === 'id' ? 'Gagal mengirim ulang kode. Coba lagi.' : 'Could not resend code. Please try again.');
+      if (res.retryAfter) startOtpResendTimer(res.retryAfter);
+      return;
+    }
+    showStatusBanner(t.value.otpResentToast, 4000);
+    resetAndFocusOtp(30);
+  } finally {
+    isResendingOtp.value = false;
+  }
 }
 
 async function handleVerifyOtp() {
@@ -1601,22 +1627,35 @@ async function handleVerifyOtp() {
     return;
   }
   isLoading.value = true;
+  otpError.value = '';
   pulseAmbience(700);
   try {
-    // Attempt immediate sign-in if auto-approved; otherwise inform user that governance approval is pending
-    const signInRes = await authStore.signIn(email.value.trim().toLowerCase(), onboardingPassword.value);
-    if (signInRes.success) {
-      editorStore.showToast(`Welcome to 707 Design Studio, ${onboardingName.value.trim() || 'Designer'}`);
-      router.push('/');
-    } else {
-      showStatusBanner(
-        lang.value === 'id'
-          ? 'Kode terverifikasi · Akun Anda menunggu aktivasi Superadmin.'
-          : 'Code verified · Your account is queued for Superadmin activation.',
-        6000
-      );
-      resetToLogin();
+    const cleanEmail = email.value.trim().toLowerCase();
+    const verifyRes = await authStore.verifyEmailOtp(cleanEmail, otpCode.value);
+    if (!verifyRes.success) {
+      otpError.value = verifyRes.error || (lang.value === 'id' ? 'Kode verifikasi salah. Coba lagi.' : 'Incorrect verification code. Please try again.');
+      otpDigits.value = ['', '', '', '', '', ''];
+      nextTick(() => otpInputRefs.value[0]?.focus());
+      return;
     }
+
+    // Verified! Attempt immediate sign-in if already active; otherwise confirm email verified & awaiting Superadmin activation
+    if (onboardingPassword.value && verifyRes.status === 'active') {
+      const signInRes = await authStore.signIn(cleanEmail, onboardingPassword.value);
+      if (signInRes.success) {
+        editorStore.showToast(`Welcome to 707 Design Studio, ${onboardingName.value.trim() || 'Designer'}`);
+        router.push('/');
+        return;
+      }
+    }
+
+    showStatusBanner(
+      lang.value === 'id'
+        ? 'Email terverifikasi · Akun Anda menunggu aktivasi Superadmin.'
+        : 'Email verified · Your account is queued for Superadmin activation.',
+      6500
+    );
+    resetToLogin();
   } finally {
     isLoading.value = false;
   }
@@ -1649,7 +1688,8 @@ async function handleItSubmit() {
       email: email.value.trim().toLowerCase(),
       name: itReqName.value.trim(),
       role: `${itReqType.value} (${itReqReason.value.trim()})`,
-      brand: itReqBrands.value.join(', ')
+      brand: itReqBrands.value.join(', '),
+      skipOtp: true
     });
     if (!result.success) {
       onboardingError.value = result.error || 'Could not log your IT request. Please try again.';

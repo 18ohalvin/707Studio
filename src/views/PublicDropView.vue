@@ -1131,11 +1131,14 @@ async function handleRequeue() {
 }
 
 function applySeo(page: ActivationPage) {
-  const title = page.page_settings?.seoTitle || page.title || '707 Activation Drop';
-  document.title = `${title} | 707 Activation`;
+  const rawSeo = String(page.page_settings?.seoTitle || '').trim();
+  const title = (rawSeo && rawSeo.toLowerCase() !== '707 activation page')
+    ? rawSeo
+    : (page.title || '707 Event');
+  document.title = title;
   const metaDesc = document.querySelector('meta[name="description"]');
-  if (metaDesc) {
-    metaDesc.setAttribute('content', page.page_settings?.seoDescription || page.description || 'Enter the official 707 activation drop.');
+  if (metaDesc && page.page_settings?.seoDescription) {
+    metaDesc.setAttribute('content', page.page_settings.seoDescription);
   }
 }
 

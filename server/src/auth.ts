@@ -3,6 +3,7 @@ import { Router, Request, Response, NextFunction } from 'express';
 import { pool, getDbStatus } from './db.js';
 import { readDataFile, writeDataFile } from './fileStorage.js';
 import { hashPassword, verifyPassword, isHashed, withoutPassword } from './password.js';
+import { sendOtpEmail } from './mailer.js';
 
 /**
  * Studio access control.
@@ -332,6 +333,84 @@ const SUPERADMIN_USER = {
   createdAt: new Date().toISOString()
 };
 
+interface PendingOtpRecord {
+  email: string;
+  codeHash: string;
+  expiresAt: number;
+  lastSentAt: number;
+  attempts: number;
+}
+
+const OTP_TTL_MS = 10 * 60 * 1000;
+const OTP_RESEND_COOLDOWN_MS = 30 * 1000;
+const OTP_MAX_ATTEMPTS = 5;
+const EMAIL_VERIFIED_TAG = 'Email verified · Pending approval';
+const pendingOtpStore = new Map<string, PendingOtpRecord>();
+
+function hashOtpCode(email: string, code: string): string {
+  return crypto.createHash('sha256').update(`${email.toLowerCase().trim()}:${code.trim()}`).digest('hex');
+}
+
+function pruneExpiredOtps() {
+  const now = Date.now();
+  for (const [key, rec] of pendingOtpStore.entries()) {
+    if (rec.expiresAt <= now) pendingOtpStore.delete(key);
+  }
+}
+
+function parseRequestedBrands(raw: unknown): string[] {
+  if (Array.isArray(raw)) {
+    const cleaned = raw.map(v => String(v || '').trim()).filter(Boolean);
+    return cleaned.length ? Array.from(new Set(cleaned)) : ['all'];
+  }
+  const str = String(raw ?? '').trim();
+  if (!str) return ['all'];
+  const parts = str.split(',').map(s => s.trim()).filter(Boolean);
+  return parts.length ? Array.from(new Set(parts)) : ['all'];
+}
+
+function isAccountEmailVerified(account: any): boolean {
+  if (!account) return false;
+  if (String(account.status || 'active') !== 'pending') return true;
+  const lastActive = String(account.lastActiveAt || account.last_active_at || '').toLowerCase();
+  return lastActive.includes('email verified');
+}
+
+async function issueAndSendOtp(email: string, name: string): Promise<{ ok: true; expiresInSeconds: number } | { ok: false; status: number; error: string; retryAfter?: number }> {
+  pruneExpiredOtps();
+  const normalizedEmail = email.trim().toLowerCase();
+  const existing = pendingOtpStore.get(normalizedEmail);
+  const now = Date.now();
+  if (existing && now - existing.lastSentAt < OTP_RESEND_COOLDOWN_MS) {
+    const retryAfter = Math.ceil((OTP_RESEND_COOLDOWN_MS - (now - existing.lastSentAt)) / 1000);
+    return {
+      ok: false,
+      status: 429,
+      retryAfter,
+      error: `Please wait ${retryAfter}s before requesting a new code.`
+    };
+  }
+
+  const code = String(crypto.randomInt(100000, 1000000));
+  const mailResult = await sendOtpEmail(normalizedEmail, name, code, Math.round(OTP_TTL_MS / 60000));
+  if (!mailResult.success) {
+    return {
+      ok: false,
+      status: mailResult.skipped ? 503 : 502,
+      error: mailResult.error || 'Could not send the verification email. Please try again or contact IT.'
+    };
+  }
+
+  pendingOtpStore.set(normalizedEmail, {
+    email: normalizedEmail,
+    codeHash: hashOtpCode(normalizedEmail, code),
+    expiresAt: now + OTP_TTL_MS,
+    lastSentAt: now,
+    attempts: 0
+  });
+  return { ok: true, expiresInSeconds: Math.round(OTP_TTL_MS / 1000) };
+}
+
 authRouter.post('/check-email', async (req: Request, res: Response) => {
   const email = String(req.body?.email ?? '').trim().toLowerCase();
   if (!email) {
@@ -350,7 +429,9 @@ authRouter.post('/check-email', async (req: Request, res: Response) => {
       success: true,
       exists: true,
       name: matched.name,
-      email: matched.email
+      email: matched.email,
+      status: String(matched.status || 'active'),
+      emailVerified: isAccountEmailVerified(matched)
     });
   }
 
@@ -359,7 +440,9 @@ authRouter.post('/check-email', async (req: Request, res: Response) => {
       success: true,
       exists: true,
       name: 'Superadmin',
-      email: 'admin@707designstudio.internal'
+      email: 'admin@707designstudio.internal',
+      status: 'active',
+      emailVerified: true
     });
   }
 
@@ -375,15 +458,77 @@ authRouter.post('/register-request', async (req: Request, res: Response) => {
   const password = String(req.body?.password ?? '').trim();
   const role = String(req.body?.role ?? 'Brand PIC').trim();
   const brand = String(req.body?.brand ?? '').trim();
+  const skipOtp = req.body?.skipOtp === true;
 
   if (!name || !email) {
     return res.status(400).json({ success: false, error: 'Name and email are required.' });
   }
 
+  const assignedBrands = parseRequestedBrands(req.body?.brands ?? brand);
+
   // Check if account already exists
   const candidates = await findAccounts(email);
-  if (candidates.length) {
-    return res.status(409).json({ success: false, error: 'An account with this email already exists. Please sign in instead.' });
+  const existingAccount = candidates.find(c => String(c.email || '').toLowerCase() === email);
+  if (existingAccount) {
+    const canResumeUnverifiedPending =
+      !skipOtp &&
+      String(existingAccount.status || '') === 'pending' &&
+      !isAccountEmailVerified(existingAccount);
+
+    if (!canResumeUnverifiedPending) {
+      return res.status(409).json({ success: false, error: 'An account with this email already exists. Please sign in instead.' });
+    }
+
+    // Resume an unverified pending @sosco.id registration: update details and send a real OTP
+    const updatedPassword = password ? hashPassword(password) : String(existingAccount.password || '');
+    if (getDbStatus().isConnected) {
+      try {
+        await pool.query(
+          `UPDATE users SET name = $1, password = $2, assigned_brands = $3, last_active_at = $4 WHERE LOWER(email) = $5 AND status = 'pending'`,
+          [name, updatedPassword, JSON.stringify(assignedBrands), 'Pending OTP verification', email]
+        );
+      } catch (err: any) {
+        console.error('[Auth] DB resume pending register error:', err.message);
+        return res.status(500).json({ success: false, error: 'We could not update your registration. Please try again.' });
+      }
+    } else {
+      const stored = readDataFile<any[]>('users.json', []);
+      const idx = stored.findIndex(u => String(u.email || '').toLowerCase() === email);
+      if (idx >= 0) {
+        stored[idx] = {
+          ...stored[idx],
+          name,
+          password: updatedPassword,
+          assignedBrands,
+          lastActiveAt: 'Pending OTP verification'
+        };
+        writeDataFile('users.json', stored);
+      }
+    }
+
+    const otpRes = await issueAndSendOtp(email, name);
+    if (!otpRes.ok) {
+      return res.status(otpRes.status).json({
+        success: false,
+        otpSent: false,
+        retryAfter: otpRes.retryAfter,
+        error: otpRes.error
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      otpSent: true,
+      expiresInSeconds: otpRes.expiresInSeconds,
+      data: {
+        id: existingAccount.id,
+        name,
+        email,
+        role,
+        brand: assignedBrands.join(', '),
+        status: 'pending'
+      }
+    });
   }
 
   const newUser = {
@@ -393,11 +538,11 @@ authRouter.post('/register-request', async (req: Request, res: Response) => {
     phone: '',
     password: password ? hashPassword(password) : '', // Generated/set by Superadmin upon review
     role: 'editor',
-    assignedBrands: brand ? [brand] : ['all'],
+    assignedBrands,
     avatarUrl: '',
     status: 'pending',
     createdAt: new Date().toISOString(),
-    lastActiveAt: 'Pending review'
+    lastActiveAt: skipOtp ? 'Pending review' : 'Pending OTP verification'
   };
 
   if (getDbStatus().isConnected) {
@@ -434,16 +579,170 @@ authRouter.post('/register-request', async (req: Request, res: Response) => {
     writeDataFile('users.json', stored);
   }
 
+  if (!skipOtp) {
+    const otpRes = await issueAndSendOtp(email, name);
+    if (!otpRes.ok) {
+      return res.status(otpRes.status).json({
+        success: false,
+        otpSent: false,
+        retryAfter: otpRes.retryAfter,
+        error: otpRes.error
+      });
+    }
+    return res.status(201).json({
+      success: true,
+      otpSent: true,
+      expiresInSeconds: otpRes.expiresInSeconds,
+      data: {
+        id: newUser.id,
+        name: newUser.name,
+        email: newUser.email,
+        role,
+        brand: assignedBrands.join(', '),
+        status: 'pending'
+      }
+    });
+  }
+
   return res.status(201).json({
     success: true,
+    otpSent: false,
     data: {
       id: newUser.id,
       name: newUser.name,
       email: newUser.email,
       role,
-      brand,
+      brand: assignedBrands.join(', '),
       status: 'pending'
     }
+  });
+});
+
+authRouter.post('/resend-otp', async (req: Request, res: Response) => {
+  const email = String(req.body?.email ?? '').trim().toLowerCase();
+  if (!email) {
+    return res.status(400).json({ success: false, error: 'Email is required.' });
+  }
+
+  const candidates = await findAccounts(email);
+  const matched = candidates.find(c => String(c.email || '').toLowerCase() === email);
+  if (!matched) {
+    return res.status(404).json({ success: false, error: 'No pending registration found for this email.' });
+  }
+  if (String(matched.status || '') === 'suspended') {
+    return res.status(403).json({ success: false, error: 'This account has been suspended. Please contact Superadmin.' });
+  }
+  if (String(matched.status || '') === 'active') {
+    return res.status(400).json({ success: false, error: 'This account is already active. Please sign in instead.' });
+  }
+
+  const otpRes = await issueAndSendOtp(email, String(matched.name || ''));
+  if (!otpRes.ok) {
+    return res.status(otpRes.status).json({
+      success: false,
+      otpSent: false,
+      retryAfter: otpRes.retryAfter,
+      error: otpRes.error
+    });
+  }
+
+  return res.json({
+    success: true,
+    otpSent: true,
+    expiresInSeconds: otpRes.expiresInSeconds
+  });
+});
+
+authRouter.post('/verify-otp', async (req: Request, res: Response) => {
+  const email = String(req.body?.email ?? '').trim().toLowerCase();
+  const code = String(req.body?.code ?? '').replace(/\D/g, '').trim();
+
+  if (!email || code.length !== 6) {
+    return res.status(400).json({ success: false, error: 'Please enter the complete 6-digit verification code.' });
+  }
+
+  pruneExpiredOtps();
+  const record = pendingOtpStore.get(email);
+  if (!record) {
+    return res.status(400).json({
+      success: false,
+      code: 'otp_expired',
+      error: 'Verification code expired or not found. Please request a new code.'
+    });
+  }
+
+  if (Date.now() > record.expiresAt) {
+    pendingOtpStore.delete(email);
+    return res.status(400).json({
+      success: false,
+      code: 'otp_expired',
+      error: 'Verification code expired. Please tap Resend code.'
+    });
+  }
+
+  if (record.attempts >= OTP_MAX_ATTEMPTS) {
+    pendingOtpStore.delete(email);
+    return res.status(429).json({
+      success: false,
+      code: 'otp_locked',
+      error: 'Too many incorrect attempts. Please request a new verification code.'
+    });
+  }
+
+  const expectedHash = record.codeHash;
+  const suppliedHash = hashOtpCode(email, code);
+  if (!safeEqual(suppliedHash, expectedHash)) {
+    record.attempts += 1;
+    const remaining = Math.max(0, OTP_MAX_ATTEMPTS - record.attempts);
+    if (remaining === 0) {
+      pendingOtpStore.delete(email);
+      return res.status(429).json({
+        success: false,
+        code: 'otp_locked',
+        error: 'Too many incorrect attempts. Please tap Resend code for a new code.'
+      });
+    }
+    return res.status(400).json({
+      success: false,
+      code: 'otp_invalid',
+      attemptsRemaining: remaining,
+      error: `Incorrect verification code. ${remaining} ${remaining === 1 ? 'attempt' : 'attempts'} left.`
+    });
+  }
+
+  // Valid 6-digit OTP confirmed — consume immediately so it cannot be replayed
+  pendingOtpStore.delete(email);
+
+  const candidates = await findAccounts(email);
+  const matched = candidates.find(c => String(c.email || '').toLowerCase() === email);
+  if (!matched) {
+    return res.status(404).json({ success: false, error: 'Registration record not found. Please start again.' });
+  }
+
+  if (String(matched.status || 'pending') === 'pending') {
+    if (getDbStatus().isConnected) {
+      try {
+        await pool.query(
+          `UPDATE users SET last_active_at = $1 WHERE LOWER(email) = $2 AND status = 'pending'`,
+          [EMAIL_VERIFIED_TAG, email]
+        );
+      } catch (err: any) {
+        console.warn('[Auth] Could not mark email verified on pending user:', err.message);
+      }
+    } else {
+      const stored = readDataFile<any[]>('users.json', []);
+      const idx = stored.findIndex(u => String(u.email || '').toLowerCase() === email);
+      if (idx >= 0) {
+        stored[idx] = { ...stored[idx], lastActiveAt: EMAIL_VERIFIED_TAG };
+        writeDataFile('users.json', stored);
+      }
+    }
+  }
+
+  return res.json({
+    success: true,
+    verified: true,
+    status: String(matched.status || 'pending')
   });
 });
 

@@ -173,7 +173,7 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  async function checkEmail(email: string): Promise<{ exists: boolean; name?: string; error?: string }> {
+  async function checkEmail(email: string): Promise<{ exists: boolean; name?: string; status?: string; emailVerified?: boolean; error?: string }> {
     const clean = (email || '').trim().toLowerCase();
     if (!clean) return { exists: false, error: 'Please enter your email.' };
 
@@ -185,7 +185,12 @@ export const useAuthStore = defineStore('auth', () => {
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data?.success) {
-        return { exists: Boolean(data.exists), name: data.name };
+        return {
+          exists: Boolean(data.exists),
+          name: data.name,
+          status: data.status,
+          emailVerified: data.emailVerified
+        };
       }
     } catch (e) {
       console.warn('[AuthStore] checkEmail server query failed, checking client data:', e);
@@ -200,10 +205,10 @@ export const useAuthStore = defineStore('auth', () => {
       (u.name || '').toLowerCase() === clean ||
       (u.assignedBrands && u.assignedBrands.some(b => b.toLowerCase() === clean))
     );
-    return { exists: Boolean(matched), name: matched?.name };
+    return { exists: Boolean(matched), name: matched?.name, status: matched?.status };
   }
 
-  async function registerRequest(payload: { name: string; email: string; password?: string; role?: string; brand?: string }): Promise<{ success: boolean; data?: any; error?: string }> {
+  async function registerRequest(payload: { name: string; email: string; password?: string; role?: string; brand?: string; skipOtp?: boolean }): Promise<{ success: boolean; otpSent?: boolean; data?: any; error?: string }> {
     try {
       const res = await fetch('/api/auth/register-request', {
         method: 'POST',
@@ -212,12 +217,63 @@ export const useAuthStore = defineStore('auth', () => {
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data?.success) {
-        return { success: true, data: data.data };
+        return { success: true, otpSent: Boolean(data.otpSent), data: data.data };
       }
-      return { success: false, error: data?.error || 'Failed to submit registration request.' };
+      return { success: false, otpSent: false, error: data?.error || 'Failed to submit registration request.' };
     } catch (e: any) {
       // Never pretend it worked: a request that only exists in this browser is never seen by the superadmin.
       console.warn('[AuthStore] registerRequest server error:', e);
+      return { success: false, otpSent: false, error: 'No connection — check your signal and try again.' };
+    }
+  }
+
+  async function resendEmailOtp(email: string): Promise<{ success: boolean; retryAfter?: number; error?: string }> {
+    const clean = (email || '').trim().toLowerCase();
+    if (!clean) return { success: false, error: 'Email is required.' };
+    try {
+      const res = await fetch('/api/auth/resend-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: clean })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.success) {
+        return { success: true };
+      }
+      return {
+        success: false,
+        retryAfter: typeof data?.retryAfter === 'number' ? data.retryAfter : undefined,
+        error: data?.error || 'Could not resend verification code.'
+      };
+    } catch (e: any) {
+      console.warn('[AuthStore] resendEmailOtp error:', e);
+      return { success: false, error: 'No connection — check your signal and try again.' };
+    }
+  }
+
+  async function verifyEmailOtp(email: string, code: string): Promise<{ success: boolean; verified?: boolean; status?: string; code?: string; error?: string }> {
+    const cleanEmail = (email || '').trim().toLowerCase();
+    const cleanCode = (code || '').replace(/\D/g, '').trim();
+    if (!cleanEmail || cleanCode.length !== 6) {
+      return { success: false, error: 'Please enter all 6 digits.' };
+    }
+    try {
+      const res = await fetch('/api/auth/verify-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: cleanEmail, code: cleanCode })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.success) {
+        return { success: true, verified: true, status: data.status };
+      }
+      return {
+        success: false,
+        code: data?.code,
+        error: data?.error || 'Incorrect verification code. Please try again.'
+      };
+    } catch (e: any) {
+      console.warn('[AuthStore] verifyEmailOtp error:', e);
       return { success: false, error: 'No connection — check your signal and try again.' };
     }
   }
@@ -439,6 +495,8 @@ export const useAuthStore = defineStore('auth', () => {
     signIn,
     checkEmail,
     registerRequest,
+    resendEmailOtp,
+    verifyEmailOtp,
     signOut,
     exitSuperAdmin,
     addUser,

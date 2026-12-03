@@ -469,12 +469,75 @@ export function sendReminderEmail(guest: GuestMail, template?: EmailTemplateConf
   );
 }
 
+/** Real-time 6-digit OTP verification email for 707 Design Studio onboarding (bypasses bulk waitlist queue). */
+export async function sendOtpEmail(
+  email: string,
+  name: string,
+  code: string,
+  expiresMinutes = 10
+): Promise<{ success: boolean; skipped?: boolean; error?: string }> {
+  const to = String(email || '').trim().toLowerCase();
+  if (!to || !code) return { success: false, error: 'Recipient email and OTP code are required.' };
+
+  if (!ENABLED) {
+    console.log(`[Mailer] Disabled (ENABLE_EMAIL_DISPATCH is not "true") — OTP for ${to} is ${code}`);
+    return { success: false, skipped: true, error: 'Email sending is not enabled on this server (ENABLE_EMAIL_DISPATCH).' };
+  }
+
+  const tx = getTransporter();
+  if (!tx) {
+    console.warn(`[Mailer] SMTP is not configured; could not send OTP to ${to}`);
+    return { success: false, skipped: true, error: 'SMTP is not configured on this server.' };
+  }
+
+  const safeName = escape(name || 'there');
+  const spacedCode = escape(code.split('').join(' '));
+  const html = `<!doctype html><html><body style="margin:0;background:#f5f5f5;font-family:Helvetica,Arial,sans-serif;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f5f5f5;padding:32px 16px;">
+    <tr><td align="center">
+      <table width="100%" style="max-width:520px;background:#fff;border-radius:16px;overflow:hidden;" cellpadding="0" cellspacing="0">
+        <tr><td style="padding:32px;">
+          <table width="100%" cellpadding="0" cellspacing="0">
+            <tr><td style="padding-bottom:24px;"><img src="cid:logo707" alt="707" width="84" height="26" style="display:block;border:0;width:84px;height:auto;" /></td></tr>
+            <tr><td style="font-size:22px;font-weight:700;color:#111;padding-bottom:8px;">Verify your work email</td></tr>
+            <tr><td style="font-size:15px;color:#555;line-height:1.6;padding-bottom:24px;">Hi ${safeName}, use the 6-digit verification code below to confirm your 707 Design Studio account.</td></tr>
+            <tr><td align="center" style="padding:20px 16px;background:#f5f5f7;border-radius:12px;border:1px solid #e8e8ec;">
+              <div style="font-size:34px;font-weight:700;letter-spacing:6px;color:#111;font-family:'SF Mono',Menlo,Consolas,monospace;line-height:1.2;">${spacedCode}</div>
+              <div style="margin-top:8px;font-size:12px;color:#737373;">Expires in ${expiresMinutes} minutes</div>
+            </td></tr>
+            <tr><td style="padding-top:24px;border-top:1px solid #eee;margin-top:24px;font-size:13px;color:#8a8a8a;line-height:1.6;">If you did not request access to 707 Design Studio, you can safely ignore this email.</td></tr>
+          </table>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body></html>`;
+
+  try {
+    // Send directly without waiting behind bulk waitlist/reminder queues so login OTP arrives immediately
+    await tx.sendMail({
+      from: `"707 Design Studio" <${FROM_EMAIL}>`,
+      to,
+      subject: `${code} is your 707 Design Studio verification code`,
+      text: `Hi ${name || 'there'},\n\nYour 707 Design Studio verification code is: ${code}\n\nThis code expires in ${expiresMinutes} minutes.\nIf you didn't request this, you can safely ignore this email.`,
+      html,
+      attachments: [LOGO_ATTACHMENT]
+    });
+    console.log(`[Mailer] Sent "studio otp" to ${to}`);
+    return { success: true };
+  } catch (err: any) {
+    console.error(`[Mailer] Could not send OTP to ${to}:`, err?.message || err);
+    return { success: false, error: err?.message || 'Failed to deliver verification email.' };
+  }
+}
+
 export default {
   sendPassEmail,
   sendWaitlistEmail,
   sendPromotedEmail,
   sendTurnReadyEmail,
   sendApplicationReceivedEmail,
+  sendOtpEmail,
   mailerStatus
 };
 
