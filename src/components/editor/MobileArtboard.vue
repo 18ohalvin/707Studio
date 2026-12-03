@@ -2677,11 +2677,23 @@ more</span>
                 <button
                   v-if="!stickyButtonForThisPage && !(isLivePass && livePass!.waitlisted)"
                   type="button"
+                  :disabled="isDownloadingPass"
                   @click.stop="downloadPass(widget)"
-                  class="w-full h-[54px] px-[16px] rounded-none bg-black text-white text-[13px] font-medium uppercase tracking-[0.04em] apple-cta-btn apple-cta-btn-dark flex items-center justify-center gap-2 cursor-pointer transition-all"
+                  :class="isDownloadingPass ? 'cursor-wait opacity-90' : 'cursor-pointer'"
+                  class="w-full h-[54px] px-[16px] rounded-none bg-black text-white text-[13px] font-medium uppercase tracking-[0.04em] apple-cta-btn apple-cta-btn-dark flex items-center justify-center gap-2 transition-all"
                 >
-                  <Download class="w-4 h-4 stroke-[1.9]" />
-                  <span>Download PDF Pass</span>
+                  <Loader2 v-if="passDownloadStatus === 'preparing'" class="w-4 h-4 shrink-0 animate-spin" />
+                  <Check v-else-if="passDownloadStatus === 'ready'" class="w-4 h-4 shrink-0 stroke-[2.25]" />
+                  <Download v-else class="w-4 h-4 stroke-[1.9]" />
+                  <span>
+                    {{
+                      passDownloadStatus === 'preparing'
+                        ? 'Preparing Ticket…'
+                        : passDownloadStatus === 'ready'
+                          ? 'Ticket Ready'
+                          : 'Download PDF Pass'
+                    }}
+                  </span>
                 </button>
 
                 <!-- 7. Quiet, Refined Support Footer (Auto-hidden when no email was used, e.g. WhatsApp Invite Check) -->
@@ -2835,30 +2847,41 @@ more</span>
           v-if="stickyButtonForThisPage.props?.layoutMode !== 'dual'"
           type="button"
           @click.stop="handleActionButtonClick(stickyButtonForThisPage, 'primary')"
-          :disabled="isButtonInactive(stickyButtonForThisPage, 'primary') || (stickyButtonForThisPage.type === 'AccessVerification' && (verificationUiState === 'checking' || verificationUiState === 'verified' || verificationUiState === 'exiting'))"
+          :disabled="isButtonInactive(stickyButtonForThisPage, 'primary') || isDownloadingPass || (stickyButtonForThisPage.type === 'AccessVerification' && (verificationUiState === 'checking' || verificationUiState === 'verified' || verificationUiState === 'exiting'))"
           :class="[
-            stickyButtonForThisPage.type === 'AccessVerification' && (verificationUiState === 'verified' || verificationUiState === 'exiting')
-              ? '!bg-black !text-white transition-colors duration-300'
-              : stickyButtonForThisPage.type === 'AccessVerification' && verificationUiState === 'checking'
-                ? 'bg-black text-white/90 cursor-wait transition-colors duration-300'
-                : isButtonInactive(stickyButtonForThisPage, 'primary')
-                  ? ((stickyButtonForThisPage.props?.variant === 'white' || stickyButtonForThisPage.props?.buttonVariant === 'white')
-                      ? '!bg-[#e5e5e5] !text-[#8e8e93] cursor-not-allowed pointer-events-none'
-                      : '!bg-[#262626] !text-[#737373] cursor-not-allowed pointer-events-none')
-                  : ((stickyButtonForThisPage.props?.variant === 'white' || stickyButtonForThisPage.props?.buttonVariant === 'white')
-                      ? 'bg-white text-black apple-cta-btn-white border-t border-black/10 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] apple-cta-btn'
-                      : (stickyButtonForThisPage.props?.variant === 'black' || stickyButtonForThisPage.props?.buttonVariant === 'black')
-                        ? 'bg-black text-white apple-cta-btn-dark apple-cta-btn'
-                        : (isStickyButtonOnDarkBackground
-                            ? 'bg-white text-black apple-cta-btn-white border-t border-black/10 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] apple-cta-btn'
-                            : 'bg-black text-white apple-cta-btn-dark apple-cta-btn'))
+            isDownloadingPass && isDownloadPassButton(stickyButtonForThisPage)
+              ? 'bg-black text-white/90 cursor-wait transition-colors duration-200'
+              : stickyButtonForThisPage.type === 'AccessVerification' && (verificationUiState === 'verified' || verificationUiState === 'exiting')
+                ? '!bg-black !text-white transition-colors duration-300'
+                : stickyButtonForThisPage.type === 'AccessVerification' && verificationUiState === 'checking'
+                  ? 'bg-black text-white/90 cursor-wait transition-colors duration-300'
+                  : isButtonInactive(stickyButtonForThisPage, 'primary')
+                    ? ((stickyButtonForThisPage.props?.variant === 'white' || stickyButtonForThisPage.props?.buttonVariant === 'white')
+                        ? '!bg-[#e5e5e5] !text-[#8e8e93] cursor-not-allowed pointer-events-none'
+                        : '!bg-[#262626] !text-[#737373] cursor-not-allowed pointer-events-none')
+                    : ((stickyButtonForThisPage.props?.variant === 'white' || stickyButtonForThisPage.props?.buttonVariant === 'white')
+                        ? 'bg-white text-black apple-cta-btn-white border-t border-black/10 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] apple-cta-btn'
+                        : (stickyButtonForThisPage.props?.variant === 'black' || stickyButtonForThisPage.props?.buttonVariant === 'black')
+                          ? 'bg-black text-white apple-cta-btn-dark apple-cta-btn'
+                          : (isStickyButtonOnDarkBackground
+                              ? 'bg-white text-black apple-cta-btn-white border-t border-black/10 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] apple-cta-btn'
+                              : 'bg-black text-white apple-cta-btn-dark apple-cta-btn'))
           ]"
           :style="stickyButtonStyle"
           class="w-full px-[16px] py-[12px] rounded-none flex items-center justify-center gap-[10px] font-707 font-medium text-[14px] leading-[18px] tracking-normal cursor-pointer border-0 border-none outline-none shadow-none"
         >
+          <!-- Ticket PDF Preparing / Ready Icons -->
+          <Loader2
+            v-if="isDownloadPassButton(stickyButtonForThisPage) && passDownloadStatus === 'preparing'"
+            class="size-[15px] shrink-0 animate-spin"
+          />
+          <Check
+            v-else-if="isDownloadPassButton(stickyButtonForThisPage) && passDownloadStatus === 'ready'"
+            class="size-[16px] shrink-0 stroke-[2.25]"
+          />
           <!-- Verification Checking / Verified Icons -->
           <Loader2
-            v-if="stickyButtonForThisPage.type === 'AccessVerification' && verificationUiState === 'checking'"
+            v-else-if="stickyButtonForThisPage.type === 'AccessVerification' && verificationUiState === 'checking'"
             class="size-[15px] shrink-0 animate-spin"
           />
           <Check
@@ -2872,7 +2895,13 @@ more</span>
             class="size-[16px] shrink-0"
           />
           <span class="whitespace-nowrap uppercase">
-            <template v-if="stickyButtonForThisPage.type === 'AccessVerification' && verificationUiState === 'checking'">
+            <template v-if="isDownloadPassButton(stickyButtonForThisPage) && passDownloadStatus === 'preparing'">
+              PREPARING TICKET…
+            </template>
+            <template v-else-if="isDownloadPassButton(stickyButtonForThisPage) && passDownloadStatus === 'ready'">
+              TICKET READY
+            </template>
+            <template v-else-if="stickyButtonForThisPage.type === 'AccessVerification' && verificationUiState === 'checking'">
               CHECKING…
             </template>
             <template v-else-if="stickyButtonForThisPage.type === 'AccessVerification' && (verificationUiState === 'verified' || verificationUiState === 'exiting')">
@@ -3987,7 +4016,12 @@ watch(
     livePassQr.value = '';
     if (!code) return;
     try {
-      livePassQr.value = await QRCode.toDataURL(code, { margin: 0, width: 264, errorCorrectionLevel: 'M' });
+      livePassQr.value = await QRCode.toDataURL(code, {
+        margin: 0,
+        width: 264,
+        errorCorrectionLevel: 'M',
+        color: { dark: '#000000', light: '#00000000' }
+      });
     } catch (err) {
       console.warn('[MobileArtboard] Could not render pass QR:', err);
     }
@@ -4099,7 +4133,7 @@ watch(
     ticketQr.value = '';
     if (!code) return;
     try {
-      ticketQr.value = await QRCode.toDataURL(code, { margin: 0, width: 264, errorCorrectionLevel: 'M', color: { dark: '#000000', light: '#f5f5f5' } });
+      ticketQr.value = await QRCode.toDataURL(code, { margin: 0, width: 264, errorCorrectionLevel: 'M', color: { dark: '#000000', light: '#00000000' } });
     } catch (err) {
       console.warn('[MobileArtboard] Could not render the ticket QR:', err);
     }
@@ -5427,10 +5461,11 @@ watch(() => activePage.value?.id, () => {
 
 function handleButtonClick(widget: any, target: 'primary' | 'secondary' = 'primary') {
   if (widget.props?.disabled) return;
+  const fallbackPrimary = (widget.type === 'GuestEPass' || widget.type === 'LiveQueuePass') ? 'download-pass' : 'submit';
   const rawAction = target === 'secondary'
     ? (widget.props?.secondaryActionType || 'link')
-    : (widget.props?.actionType || widget.props?.ctaActionType || 'submit');
-  const actionType = normalizeCtaAction(rawAction) || (target === 'secondary' ? 'link' : 'submit');
+    : (widget.props?.actionType || widget.props?.ctaActionType || fallbackPrimary);
+  const actionType = normalizeCtaAction(rawAction) || (target === 'secondary' ? 'link' : fallbackPrimary);
 
   if (actionType === 'submit') {
     const verificationWidget = (activePage.value?.widget_tree || []).find(w => w.type === 'AccessVerification' && !w.isHidden);
@@ -5558,7 +5593,28 @@ function markQueueEmailNoticeSeen(code: string) {
   try { localStorage.setItem(queueNoticeKey(code), '1'); } catch { /* private mode: it just shows again */ }
 }
 
+const isDownloadingPass = ref(false);
+const passDownloadStatus = ref<'idle' | 'preparing' | 'ready'>('idle');
+let passDownloadResetTimer: ReturnType<typeof setTimeout> | null = null;
+
+function isDownloadPassButton(widget: any): boolean {
+  if (!widget) return false;
+  if (widget.type === 'GuestEPass' || widget.type === 'LiveQueuePass') {
+    const raw = widget.props?.actionType || widget.props?.ctaActionType || 'download-pass';
+    return (normalizeCtaAction(raw) || 'download-pass') === 'download-pass';
+  }
+  const raw = widget.props?.actionType || widget.props?.ctaActionType;
+  return normalizeCtaAction(raw) === 'download-pass';
+}
+
+function paintBeforeHeavyWork(): Promise<void> {
+  return new Promise((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  });
+}
+
 async function downloadPass(trigger: any) {
+  if (isDownloadingPass.value) return;
   const pass = findPassWidget(trigger);
   if (isLivePass.value && livePass!.waitlisted) {
     editorStore.showToast('You are on the waitlist — your pass is issued once a place opens.');
@@ -5589,17 +5645,34 @@ async function downloadPass(trigger: any) {
     markQueueEmailNoticeSeen(livePass!.code);
   }
 
-  // iPhone Safari only lets a tab open during the tap itself, so claim it before the PDF is made.
+  // iPhone Safari only lets a tab open during the tap itself, so claim it synchronously before async work.
   const pendingWindow = openPendingPdfWindow();
 
-  // The campaign's own Ticket page, when it has one: the PDF is that design.
-  // Always the current ticket design: the campaign's Ticket page, or the standard layout when it has none.
-  const ticketPage = props.isLivePage
-    ? (ticketSource?.page || defaultTicketPage())
-    : (editorStore.pages.find(p => p.kind === 'ticket') || (pass ? defaultTicketPage() : null));
-  if (ticketPage) {
-    editorStore.showToast('Preparing your ticket PDF…');
-    try {
+  if (passDownloadResetTimer) {
+    clearTimeout(passDownloadResetTimer);
+    passDownloadResetTimer = null;
+  }
+  isDownloadingPass.value = true;
+  passDownloadStatus.value = 'preparing';
+
+  const markReady = () => {
+    passDownloadStatus.value = 'ready';
+    passDownloadResetTimer = setTimeout(() => {
+      passDownloadStatus.value = 'idle';
+      passDownloadResetTimer = null;
+    }, 1600);
+  };
+
+  try {
+    // Let the browser paint the loading spinner before html2canvas renders the 3x ticket
+    await paintBeforeHeavyWork();
+
+    // Always the current ticket design: the campaign's Ticket page, or the standard layout when it has none.
+    const ticketPage = props.isLivePage
+      ? (ticketSource?.page || defaultTicketPage())
+      : (editorStore.pages.find(p => p.kind === 'ticket') || (pass ? defaultTicketPage() : null));
+    if (ticketPage) {
+      editorStore.showToast('Preparing your ticket PDF…');
       const context = props.isLivePage && ticketSource
         ? { ...ticketSource.context, logoUrl: ticketSource.context.logoUrl || (pass ? getBrandLogo(pass) : '') }
         : { 
@@ -5618,21 +5691,17 @@ async function downloadPass(trigger: any) {
         isSample: !isLivePass.value,
         pendingWindow
       });
-    } catch (err) {
-      closePendingPdfWindow(pendingWindow);
-      console.warn('[MobileArtboard] Could not render the ticket PDF:', err);
-      editorStore.showToast('Could not create the PDF. Please take a screenshot of your pass instead.');
+      markReady();
+      return;
     }
-    return;
-  }
 
-  if (!pass) {
-    closePendingPdfWindow(pendingWindow);
-    editorStore.showToast('Add a Ticket Summary to this campaign to offer a downloadable pass.');
-    return;
-  }
-  editorStore.showToast('Preparing your e-pass PDF…');
-  try {
+    if (!pass) {
+      closePendingPdfWindow(pendingWindow);
+      passDownloadStatus.value = 'idle';
+      editorStore.showToast('Add a Ticket Summary to this campaign to offer a downloadable pass.');
+      return;
+    }
+    editorStore.showToast('Preparing your e-pass PDF…');
     const { downloadPassPdf } = await import('./passPdf.ts');
     await downloadPassPdf({
       headline: String(pass.props?.heading || 'SUCCESS.\nYOUR PASS HAS\nBEEN SENT.'),
@@ -5650,10 +5719,14 @@ async function downloadPass(trigger: any) {
       showBrandLogo: shouldShowBrandLogo(pass),
       logoColorMode: getLogoColorMode(pass)
     }, pendingWindow);
+    markReady();
   } catch (err) {
     closePendingPdfWindow(pendingWindow);
-    console.warn('[MobileArtboard] Could not build the pass PDF:', err);
+    passDownloadStatus.value = 'idle';
+    console.warn('[MobileArtboard] Could not render the ticket PDF:', err);
     editorStore.showToast('Could not create the PDF. Please take a screenshot of your pass instead.');
+  } finally {
+    isDownloadingPass.value = false;
   }
 }
 
@@ -7685,11 +7758,12 @@ function modalRequiresFormValidation(widget: any, target: 'primary' | 'secondary
 function isButtonInactive(widget: any, target: 'primary' | 'secondary' = 'primary'): boolean {
   if (!widget) return false;
   if (widget.props?.disabled) return true;
+  const fallbackPrimary = (widget.type === 'GuestEPass' || widget.type === 'LiveQueuePass') ? 'download-pass' : 'submit';
   const rawAction = target === 'secondary'
     ? (widget.props?.secondaryActionType || 'link')
-    : (widget.props?.actionType || widget.props?.ctaActionType || 'submit');
-  const action = normalizeCtaAction(rawAction) || (target === 'secondary' ? 'link' : 'submit');
-  if (action === 'link') {
+    : (widget.props?.actionType || widget.props?.ctaActionType || fallbackPrimary);
+  const action = normalizeCtaAction(rawAction) || (target === 'secondary' ? 'link' : fallbackPrimary);
+  if (action === 'link' || action === 'download-pass') {
     return false;
   }
   if (props.isLivePage && pausedAlert?.value?.active && widget.type !== 'GuestEPass' && widget.type !== 'LiveQueuePass') {

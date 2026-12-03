@@ -578,14 +578,14 @@ const metadataItems = computed(() => {
 
 const qrDataUrl = ref('');
 watch(
-  displayAccessId,
-  async (code) => {
+  [displayAccessId, isDarkTicket],
+  async ([code, dark]) => {
     try {
       qrDataUrl.value = await QRCode.toDataURL(code || '707-K92F', {
         margin: 0,
         width: 320,
         errorCorrectionLevel: 'M',
-        color: { dark: '#111111', light: '#FFFFFF' }
+        color: { dark: '#111111', light: dark ? '#FFFFFF' : '#00000000' }
       });
     } catch {
       qrDataUrl.value = '';
