@@ -521,7 +521,7 @@ function openWhySheet() {
   });
 }
 
-const VERIFY_MIN_DURATION_MS = 1400;
+const VERIFY_MIN_DURATION_MS = 2500;
 const VERIFY_SUCCESS_REDIRECT_MS = 1600;
 const VERIFY_EXIT_LEAD_MS = 380;
 
@@ -833,7 +833,7 @@ async function verify(overrideTargetPageId?: string): Promise<boolean> {
       }, 220);
       return false;
     }
-    const [res] = await Promise.all([
+    const [apiOutcome] = await Promise.allSettled([
       verifyPublicAccessApi(
         props.pageId,
         queryVal,
@@ -843,6 +843,10 @@ async function verify(overrideTargetPageId?: string): Promise<boolean> {
       ),
       sleep(VERIFY_MIN_DURATION_MS)
     ]);
+    if (apiOutcome.status === 'rejected') {
+      throw apiOutcome.reason;
+    }
+    const res = apiOutcome.value;
     if (!res.ok || !res.verification_token) {
       const declineMessage = res.error || 'Sorry, we couldn’t find your details on the invited guest list.';
       errorText.value = declineMessage;

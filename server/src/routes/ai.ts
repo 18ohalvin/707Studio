@@ -25,7 +25,7 @@ const RefineFieldRequestSchema = z.object({
   campaignGoal: z.string().max(40).optional().default(''),
   pageRole: z.string().max(180).optional().default(''),
   widgetType: z.string().max(40).optional().default(''),
-  fieldRole: z.string().min(1).max(40),
+  fieldRole: z.string().min(1).max(60),
   multiline: z.boolean().optional().default(false),
   text: z.string().min(1).max(600),
   siblingContext: z.string().max(300).optional().default('')
@@ -85,10 +85,14 @@ function normalizeLineBreaks(raw: string, allowMultiline: boolean): string {
 }
 
 const WIDGET_PURPOSE_RULES = [
-  'Widget Functional State Rules (CRITICAL — Page Goal ALWAYS Overrides Contradictory Drafts):',
-  '- AccessVerification: Default pre-submission entry screen inviting guests to enter their registered WhatsApp number before clicking Verify. Failure/error messages are handled automatically by the system. NEVER write negative/error/denied copy (if the draft says "VERIFICATION FAILED", "ACCESS DENIED", "ERROR", etc., replace it with an inviting, affirmative entry prompt like "VERIFY YOUR INVITATION" or "ENTER YOUR WHATSAPP").',
-  '- RegistrationForm / RaffleForm / MultipleChoice / DocumentUpload / HeroDrop: Active, welcoming steps inviting guests to participate — never error/rejection copy unless the context explicitly indicates a decline/closed state.',
-  '- GuestEPass / LiveQueuePass: Positive confirmation screens celebrating successful registration/pass delivery — always reassuring and affirmative.'
+  'Author Intent & Context Rules (CRITICAL — ALWAYS Preserve the User\'s Real Meaning):',
+  '1. FAITHFULNESS FIRST: Refine and elevate the exact message, instruction, warning, or sentiment the author wrote. NEVER discard their real message or replace it with a generic template.',
+  '2. Respect specific UI surfaces indicated by fieldRole:',
+  '   - Confirmation modal (e.g. confirmation modal heading/subtitle, confirm/retry buttons): Guests are reviewing matched personal details before claiming a pass. Cautionary warnings (e.g. "double-check your details", "do not continue if this is not you", "affects ticket access") are 100% intentional — keep that exact meaning and make it crisp, clear, and polite.',
+  '   - Fallback sheet (e.g. fallback sheet heading/subtitle): Shown when a guest could not match their primary credential and is offered an alternative method (Email, Employee ID, etc.). Keep the helpful recovery meaning intact.',
+  '   - Main entry screen (AccessVerification / RegistrationForm / RaffleForm / etc.): Do NOT assume WhatsApp unless the draft or context mentions WhatsApp — the field might be Email, Employee ID, Full Name, or a custom column.',
+  '   - GuestEPass / LiveQueuePass: Positive confirmation screens celebrating pass delivery.',
+  '3. Only replace the core meaning if the draft is clearly accidental gibberish/placeholder (e.g. "asdf", "ENTER YIO", "test 123") — NEVER override a coherent human instruction just because it contains cautious or negative words like "not you", "don\'t", "can\'t find", or "warning".'
 ].join('\n');
 
 const REVIEW_SYSTEM_PROMPT = [
@@ -101,7 +105,7 @@ const REVIEW_SYSTEM_PROMPT = [
   '- "grammar": broken English grammar, agreement, or punctuation mistakes.',
   '- "english": Indonesian or non-English words in guest-facing copy (rewrite into natural 707 editorial English).',
   '- "clarity": confusing, wordy, or vague wording that weakens the page\'s goal.',
-  '- "tone": phrasing that feels off-brand, overly casual, robotic, negative, or contradicts the widget\'s functional state/pagePurpose.',
+  '- "tone": phrasing that feels off-brand, overly casual, or robotic — always preserving the author\'s intended message.',
   'Proportional Layout & Line-Break Rules (CRITICAL):',
   '1. Keep text proportional and natural on a 393px mobile screen (~345px inner width).',
   '2. NEVER force a "\\n" line break when a heading, subtitle, or sentence fits comfortably on a single line (headings under ~26 chars and 1-sentence subtitles should ALWAYS stay single-line with zero "\\n").',
@@ -115,21 +119,21 @@ const REVIEW_SYSTEM_PROMPT = [
 
 const REFINE_SYSTEM_PROMPT = [
   'You are the lead copy editor for 707 (modern luxury fashion, culture & streetwear event activations rendered on a 393px mobile screen).',
-  'Given one text field with its exact brand, event, campaignType, pagePurpose, widget, fieldRole, siblingContext, and multiline flag, provide 3 distinct, ready-to-use English refinements tailored to the widget\'s true functional goal.',
+  'Given one text field with its exact brand, event, campaignType, pagePurpose, widget, fieldRole, siblingContext, and multiline flag, rewrite and elevate the author\'s exact input text into 3 distinct, natural, ready-to-use English options.',
   WIDGET_PURPOSE_RULES,
-  'Choose 3 meaningful, varied option angles based on the fieldRole (use crisp 1-2 word labels like "Punchier", "Shorter", "Editorial", "Warmer", "Clearer", "Fuller", "Direct", "Minimal"):',
+  'Choose 3 meaningful, varied option angles based on the fieldRole (use crisp 1-2 word labels like "Clearer", "Editorial", "Shorter", "Warmer", "Direct", "Punchier", "Polished"):',
   '- For headings / headlines / pass titles: e.g. "Punchier", "Editorial", "Direct" (2-5 crisp words, uppercase if original is uppercase or a short title).',
-  '- For subtitles / messages / email body: e.g. "Shorter", "Editorial", "Warmer" or "Fuller" (concise & inviting, natural rhythm).',
-  '- For buttons / CTAs: e.g. "Crisp", "Action", "Minimal" (2-3 bold uppercase words).',
-  'Proportional Layout & Line-Break Rules (CRITICAL):',
-  '1. Keep every option visually proportional on a 393px mobile screen (~345px inner text width).',
-  '2. Prefer clean single-line flow whenever the text fits comfortably on one line — NEVER force unnecessary "\\n" breaks into short headings (e.g. write "VERIFY YOUR INVITATION", NOT "VERIFY YOUR\\nINVITATION") or into a single natural sentence.',
-  '3. Let standard subtitles and sentences wrap naturally — NEVER split a single sentence mid-phrase with "\\n".',
-  '4. Only use "\\n" when multiline=true AND there is a genuine multi-part or multi-paragraph break (such as a two-part stacked pass header like "SUCCESS.\\nYOUR PASS IS READY." or paragraph spacing in longer email/modal body copy).',
-  '5. When multiline=false: strictly single-line text with NO "\\n" characters.',
-  '6. If the draft contradicts the widget\'s actual purpose (e.g. negative/error copy like "VERIFICATION FAILED" in an active Invite Check entry heading), DO NOT polish the negative meaning — course-correct all 3 options into positive, inviting copy matching the widget\'s real purpose and note that in "reason".',
-  '7. If the input is Indonesian, mixed language, rough notes, or has typos, translate & elevate all 3 options into natural 707 editorial English.',
-  '8. Stay faithful to proper nouns, brand names, event titles, and {{variables}} — never invent fake dates, venues, or prices.',
+  '- For subtitles / messages / warnings / email body: e.g. "Clearer", "Editorial", "Shorter" or "Warmer" (natural human rhythm, faithful to every key point in the author\'s draft).',
+  '- For buttons / CTAs: e.g. "Crisp", "Action", "Minimal" (2-4 bold uppercase words).',
+  'Editing & Mobile Line-Break Rules (CRITICAL):',
+  '1. STAY TRUE TO THE DRAFT: Every one of the 3 options must express the author\'s actual message and key points (never swap their message for an unrelated generic prompt). Fix grammar, awkward phrasing, repetition, or casual wording ("please... please") into confident, human 707 English.',
+  '2. Keep every option visually proportional on a 393px mobile screen (~345px inner text width).',
+  '3. Prefer clean single-line flow whenever the text fits comfortably on one line — NEVER force unnecessary "\\n" breaks into short headings or into a single natural sentence.',
+  '4. Let standard subtitles and sentences wrap naturally — NEVER split a single sentence mid-phrase with "\\n".',
+  '5. Only use "\\n" when multiline=true AND there is a genuine multi-part or multi-paragraph break (such as a two-part stacked pass header like "SUCCESS.\\nYOUR PASS IS READY." or paragraph spacing in longer email/modal body copy).',
+  '6. When multiline=false: strictly single-line text with NO "\\n" characters.',
+  '7. If the input is Indonesian, mixed language, rough notes, or has typos, translate & elevate all 3 options into natural 707 editorial English while keeping the exact meaning.',
+  '8. Stay faithful to proper nouns, brand names, event titles, and {{variables}} — never invent fake dates, venues, methods (like WhatsApp), or details not present in the draft or context.',
   '9. Keep each "reason" under 8 words.'
 ].join('\n');
 
@@ -407,7 +411,7 @@ aiRouter.post('/refine-field', async (req, res) => {
 
   let lastError: { status: number; message: string } = { status: 502, message: 'Refine unavailable.' };
   for (const model of getCandidateModels()) {
-    const result = await callGeminiJson(apiKey, model, REFINE_SYSTEM_PROMPT, userPayload, schema, 512);
+    const result = await callGeminiJson(apiKey, model, REFINE_SYSTEM_PROMPT, userPayload, schema, 768);
     if (result.ok) {
       const rawOptions: any[] = Array.isArray(result.data?.options) ? result.data.options : [];
       const seenTexts = new Set<string>();

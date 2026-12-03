@@ -549,7 +549,7 @@
                     />
                     <AiRefineButton
                       :text="widget.props.confirmationTitle"
-                      field-role="heading"
+                      field-role="confirmation modal heading"
                       widget-type="AccessVerification"
                       :sibling-context="widget.props.confirmationSubtitle"
                       @apply="updateProp('confirmationTitle', $event)"
@@ -569,7 +569,7 @@
                     />
                     <AiRefineButton
                       :text="widget.props.confirmationSubtitle"
-                      field-role="subtitle"
+                      field-role="confirmation modal subtitle"
                       widget-type="AccessVerification"
                       :sibling-context="widget.props.confirmationTitle"
                       :multiline="true"
@@ -590,7 +590,7 @@
                     />
                     <AiRefineButton
                       :text="widget.props.confirmationPrimaryLabel"
-                      field-role="button"
+                      field-role="confirm identity button"
                       widget-type="AccessVerification"
                       :sibling-context="widget.props.confirmationTitle"
                       @apply="updateProp('confirmationPrimaryLabel', $event)"
@@ -610,7 +610,7 @@
                     />
                     <AiRefineButton
                       :text="widget.props.confirmationSecondaryLabel"
-                      field-role="button"
+                      field-role="decline and retry button"
                       widget-type="AccessVerification"
                       :sibling-context="widget.props.confirmationTitle"
                       @apply="updateProp('confirmationSecondaryLabel', $event)"
@@ -737,7 +737,7 @@
                     />
                     <AiRefineButton
                       :text="widget.props.fallbackTitle"
-                      field-role="heading"
+                      field-role="fallback sheet heading"
                       widget-type="AccessVerification"
                       :sibling-context="widget.props.fallbackSubtitle"
                       @apply="updateProp('fallbackTitle', $event)"
@@ -757,7 +757,7 @@
                     />
                     <AiRefineButton
                       :text="widget.props.fallbackSubtitle"
-                      field-role="subtitle"
+                      field-role="fallback sheet subtitle"
                       widget-type="AccessVerification"
                       :sibling-context="widget.props.fallbackTitle"
                       :multiline="true"
