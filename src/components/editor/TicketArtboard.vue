@@ -295,12 +295,16 @@
         >
           {{ design.footerNote?.trim() || 'Present this pass at the venue entrance.' }}
         </p>
-        <span
-          class="shrink-0 text-[10.5px] font-bold"
-          :class="isDarkTicket ? 'text-white/65' : 'text-black/65'"
-        >
-          707
-        </span>
+        <div class="shrink-0 h-[13px] w-[42px] flex items-center justify-end">
+          <img
+            :src="FIGMA_ASSETS.logo707Mark"
+            alt="707"
+            class="h-full w-auto object-contain block pointer-events-none select-none transition-opacity"
+            :class="isDarkTicket ? 'brightness-0 invert opacity-75' : 'brightness-0 opacity-75'"
+            crossorigin="anonymous"
+            draggable="false"
+          />
+        </div>
       </div>
     </div>
   </div>
@@ -314,6 +318,7 @@ import type { ActivationPage } from '../../types/editor.ts';
 import { useEditorStore } from '../../stores/editorStore.ts';
 import { useThemeStore } from '../../stores/themeStore.ts';
 import { LIVE_PASS_KEY } from './livePass.ts';
+import { FIGMA_ASSETS } from '../../constants/figmaAssets.ts';
 import { TICKET_CONTEXT_KEY } from './ticket/ticketFields.ts';
 import { resolveTicketDesignConfig } from './ticket/ticketDesign.ts';
 import { sizedUrl } from '../../services/responsiveImage.ts';

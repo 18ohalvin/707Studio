@@ -174,7 +174,7 @@
           : (isEditorDark ? 'border-[0.75px] border-white/25' : 'border-[0.75px] border-black/22')"
       />
 
-      <!-- Fixed 48px Header Bar — Rendered ONLY on Cover (Page 1) where the 707 Mark lives -->
+      <!-- Fixed 48px Header Bar — Rendered ONLY on Cover (Page 1) and Ticket Summary / Confirmation pages -->
       <div 
         v-if="!isTicketPage && isCoverHeaderPage"
         class="sticky top-0 left-0 right-0 h-[48px] w-full z-30 flex items-center justify-end px-[24px] shrink-0 bg-[#f5f5f5]"
@@ -2433,12 +2433,12 @@ more</span>
                 </button>
               </div>
 
-              <!-- 3b. Clean Transparent Centered QR Hero (Standard E-Pass — Exact Parity with Revamped Ticket PDF) -->
+              <!-- 3b. Flush-Left Swiss Editorial QR Hero (Gate-Ready 168px QR Left · Edge-Aligned Type, Access ID & Caption Right) -->
               <div 
                 v-else-if="widget.props?.showQrCode !== false && !(isLivePass && livePass!.waitlisted)" 
-                class="w-full py-[8px] flex flex-col items-center gap-[12px] bg-transparent"
+                class="w-full py-[4px] flex items-stretch gap-[18px] bg-transparent"
               >
-                <div class="size-[148px] flex items-center justify-center bg-transparent">
+                <div class="size-[168px] shrink-0 flex items-center justify-center bg-transparent">
                   <!-- Live page: the real, scannable pass for this guest -->
                   <template v-if="isLivePass">
                     <img v-if="livePass!.status === 'ready' && livePassQr" :src="livePassQr" :alt="`QR code for ${livePass!.code}`" class="size-full object-contain [image-rendering:pixelated]" />
@@ -2483,21 +2483,52 @@ more</span>
                   </svg>
                 </div>
 
-                <!-- Tappable Access ID Readout + Scan Micro-Caption -->
-                <div class="flex flex-col items-center gap-[3px] text-center">
-                  <button
-                    type="button"
-                    @click.stop="copyAccessId(getAccessId(widget))"
-                    class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[6px] hover:bg-black/[0.05] transition-colors cursor-pointer group/copy"
-                    title="Copy Access ID"
-                  >
-                    <span class="text-[14px] font-medium uppercase text-black tabular-nums">
-                      {{ getAccessId(widget) }}
+                <!-- Right Stack: Edge-Aligned Top-to-Bottom with QR Height (Type · Access ID · Valid For · Scan Caption) -->
+                <div class="flex-1 min-w-0 min-h-[168px] py-[2px] flex flex-col items-start justify-between gap-[8px] text-left">
+                  <span class="inline-flex items-center h-[21px] px-[8px] rounded-[4px] bg-black/[0.07] text-[10px] font-medium uppercase tracking-[0.06em] text-black">
+                    {{ getGuestType(widget) }}
+                  </span>
+
+                  <div class="flex flex-col items-start gap-[2px] min-w-0 w-full">
+                    <span class="text-[9.5px] font-normal uppercase tracking-[0.06em] text-black/45">
+                      ACCESS ID
                     </span>
-                    <Check v-if="copiedAccessId" class="w-3 h-3 text-emerald-600 shrink-0" />
-                    <Copy v-else class="w-3 h-3 text-black/35 group-hover/copy:text-black/75 transition-colors shrink-0" />
-                  </button>
-                  <span class="text-[9.5px] font-normal uppercase text-black/42">
+                    <button
+                      type="button"
+                      @click.stop="copyAccessId(getAccessId(widget))"
+                      class="inline-flex items-center gap-[6px] -ml-[4px] px-[4px] py-[1px] rounded-[5px] hover:bg-black/[0.05] transition-colors cursor-pointer group/copy max-w-full"
+                      title="Copy Access ID"
+                    >
+                      <span class="font-mono text-[17px] leading-[21px] font-medium uppercase text-black tabular-nums truncate">
+                        {{ getAccessId(widget) }}
+                      </span>
+                      <Check v-if="copiedAccessId" class="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                      <Copy v-else class="w-3.5 h-3.5 text-black/35 group-hover/copy:text-black/75 transition-colors shrink-0" />
+                    </button>
+                  </div>
+
+                  <!-- Compact Valid Day / Admission Readout (Lives Right Beside QR for Instant Gate Verification) -->
+                  <div v-if="getValidForSessions(widget).length > 0" class="flex flex-col items-start gap-[1px] min-w-0 w-full">
+                    <span class="text-[9.5px] font-normal uppercase tracking-[0.06em] text-black/45">
+                      VALID FOR
+                    </span>
+                    <template v-if="getValidForSessions(widget).length === 1">
+                      <span class="text-[12px] font-medium leading-[1.25] text-black line-clamp-2 break-words">
+                        {{ getValidForSessions(widget)[0].label }}
+                      </span>
+                      <span
+                        v-if="getValidForSessions(widget)[0].sublabel"
+                        class="text-[10.5px] font-normal leading-[1.3] text-black/55 tabular-nums truncate max-w-full"
+                      >
+                        {{ getValidForSessions(widget)[0].sublabel }}
+                      </span>
+                    </template>
+                    <span v-else class="text-[11.5px] font-medium leading-[1.25] text-black">
+                      {{ getValidForSessions(widget).length }} Sessions · See below
+                    </span>
+                  </div>
+
+                  <span class="text-[9.5px] font-normal uppercase tracking-[0.06em] text-black/42 leading-[1.3]">
                     {{ copiedAccessId ? 'Copied to clipboard' : 'Scan at entrance' }}
                   </span>
                 </div>
@@ -2506,95 +2537,75 @@ more</span>
               <!-- Collapsible Pass Details (Always visible for Standard Pass; toggleable via [ E-PASS DETAIL ] for Live Queue Pass) -->
               <div 
                 v-if="(widget.type !== 'LiveQueuePass' && widget.props?.passMode !== 'queue') || showEPassDetail"
-                class="w-full flex flex-col gap-[18px] transition-all"
+                class="w-full flex flex-col gap-[16px] transition-all"
               >
                 <!-- Subtle Perforated Boarding-Pass Divider -->
-                <div class="w-full border-t border-dashed border-black/[0.14]" />
+                <div class="w-full border-t border-dashed border-black/[0.15]" />
 
-                <!-- 4. Pass Information Fields Grid (Balanced 2-Column Editorial Layout) -->
-                <div class="grid grid-cols-2 gap-x-[16px] gap-y-[15px] w-full">
-                  <!-- Guest Name -->
-                  <div class="flex flex-col gap-[3px] min-w-0">
-                    <span class="text-[9.5px] font-normal text-black/45 uppercase">
-                      GUEST NAME
-                    </span>
-                    <span class="text-[12.5px] font-medium leading-[1.3] text-black uppercase break-words">
-                      {{ getGuestName(widget) }}
-                    </span>
-                  </div>
-
-                  <!-- Guest Type Pill -->
-                  <div class="flex flex-col gap-[3px] min-w-0">
-                    <span class="text-[9.5px] font-normal text-black/45 uppercase">
-                      GUEST TYPE
-                    </span>
-                    <span class="inline-flex items-center self-start h-[22px] px-[8px] rounded-[6px] bg-black/[0.07] text-[10.5px] font-medium uppercase text-black mt-[1px]">
+                <!-- 4. Pass Information Manifest (Full-Width Guest Name + Balanced 2-Column Grid) -->
+                <div class="flex flex-col gap-[14px] w-full">
+                  <!-- Guest Name Hero Row (Full width so full names breathe cleanly) -->
+                  <div class="flex items-start justify-between gap-3 w-full">
+                    <div class="flex flex-col gap-[3px] min-w-0 flex-1">
+                      <span class="text-[9.5px] font-normal text-black/45 uppercase tracking-[0.06em]">
+                        GUEST NAME
+                      </span>
+                      <span class="text-[16px] font-medium leading-[1.25] text-black uppercase break-words">
+                        {{ getGuestName(widget) }}
+                      </span>
+                    </div>
+                    <!-- Show Guest Type here only when QR strip is hidden (e.g. Live Queue / Waitlist / QR off) -->
+                    <span
+                      v-if="widget.props?.showQrCode === false || widget.type === 'LiveQueuePass' || widget.props?.passMode === 'queue' || (isLivePass && livePass!.waitlisted)"
+                      class="inline-flex items-center shrink-0 h-[21px] px-[8px] rounded-[4px] bg-black/[0.07] text-[10px] font-medium uppercase tracking-[0.06em] text-black mt-[14px]"
+                    >
                       {{ getGuestType(widget) }}
                     </span>
                   </div>
 
-                  <!-- Venue -->
-                  <div class="flex flex-col gap-[3px] min-w-0">
-                    <span class="text-[9.5px] font-normal text-black/45 uppercase">
-                      VENUE
-                    </span>
-                    <span class="text-[12.5px] font-medium leading-[1.3] text-black uppercase break-words">
-                      {{ getVenue(widget) }}
-                    </span>
-                  </div>
-
-                  <!-- Access ID -->
-                  <div class="flex flex-col gap-[3px] min-w-0">
-                    <span class="text-[9.5px] font-normal text-black/45 uppercase">
-                      ACCESS ID
-                    </span>
-                    <span class="text-[12.5px] font-medium leading-[1.3] text-black uppercase break-words tabular-nums">
-                      {{ getAccessId(widget) }}
-                    </span>
-                  </div>
-
-                  <!-- Email (or WhatsApp when verified database has WhatsApp instead of Email) -->
-                  <div v-if="getPassContactField(widget)" class="flex flex-col gap-[3px] col-span-2 min-w-0">
-                    <span class="text-[9.5px] font-normal text-black/45 uppercase">
-                      {{ getPassContactField(widget)!.label }}
-                    </span>
-                    <span
-                      class="text-[12.5px] font-medium leading-[1.3] text-black break-words"
-                      :class="getPassContactField(widget)!.lowercase ? 'lowercase' : 'tabular-nums'"
+                  <!-- Balanced 2-Column Metadata Grid (Venue, Contact, Dynamic Verified Columns — Zero Duplicate Access ID) -->
+                  <div class="grid grid-cols-2 gap-x-[18px] gap-y-[13px] w-full">
+                    <div
+                      v-for="item in getPassManifestFields(widget)"
+                      :key="item.key"
+                      class="flex flex-col gap-[2px] min-w-0"
+                      :class="item.spanFull ? 'col-span-2' : 'col-span-1'"
                     >
-                      {{ getPassContactField(widget)!.value }}
-                    </span>
-                  </div>
-
-                  <!-- Dynamic Verified Database Details (e.g. ID, Job Position, Organization, Branch) -->
-                  <div
-                    v-for="detail in getPassVerifiedDetails(widget)"
-                    :key="detail.label"
-                    class="flex flex-col gap-[3px] min-w-0"
-                  >
-                    <span class="text-[9.5px] font-normal text-black/45 uppercase truncate">
-                      {{ detail.label }}
-                    </span>
-                    <span class="text-[12.5px] font-medium leading-[1.3] text-black uppercase break-words">
-                      {{ detail.value }}
-                    </span>
+                      <span class="text-[9.5px] font-normal text-black/45 uppercase tracking-[0.06em] truncate">
+                        {{ item.label }}
+                      </span>
+                      <span
+                        class="text-black break-words"
+                        :class="[
+                          item.isMono
+                            ? 'font-mono tabular-nums text-[12px] font-medium leading-[1.35] tracking-[-0.01em]'
+                            : 'text-[12.5px] font-medium leading-[1.3]',
+                          item.lowercase ? 'lowercase' : 'uppercase'
+                        ]"
+                      >
+                        {{ item.value }}
+                      </span>
+                    </div>
                   </div>
                 </div>
 
-                <!-- 5. ACCESS VALID FOR Section (Matches Ticket PDF Refined Rows) -->
-                <div class="flex flex-col gap-[8px] w-full">
-                  <span class="text-[9.5px] font-normal text-black/45 uppercase">
+                <!-- 5. ACCESS VALID FOR Section (Shown below only for multi-session passes or when QR strip is hidden) -->
+                <div
+                  v-if="getValidForSessions(widget).length > 1 || widget.props?.showQrCode === false || widget.type === 'LiveQueuePass' || widget.props?.passMode === 'queue' || (isLivePass && livePass!.waitlisted)"
+                  class="flex flex-col gap-[6px] w-full pt-[14px] border-t-[0.5px] border-black/10"
+                >
+                  <span class="text-[9.5px] font-normal text-black/45 uppercase tracking-[0.06em]">
                     ACCESS VALID FOR
                   </span>
 
-                  <div class="flex flex-col gap-[7px] w-full">
+                  <div class="flex flex-col divide-y-[0.5px] divide-black/10 w-full">
                     <div 
                       v-for="(sessionItem, sIdx) in getValidForSessions(widget)" 
                       :key="sessionItem.id || sIdx"
-                      class="border border-black/[0.08] bg-black/[0.025] w-full select-none rounded-[10px] px-[13px] py-[10px] flex flex-col gap-[4px]"
+                      class="w-full select-none py-[8px] first:pt-[2px] last:pb-[2px] flex flex-col gap-[2px]"
                     >
                       <div class="flex items-baseline justify-between w-full gap-3">
-                        <span class="font-medium text-[12px] leading-[16px] text-black truncate">
+                        <span class="font-medium text-[12.5px] leading-[17px] text-black truncate">
                           {{ sessionItem.label }}
                         </span>
                         <span v-if="sessionItem.sublabel" class="shrink-0 font-normal text-[11px] leading-[16px] text-black/50 tabular-nums">
@@ -2616,7 +2627,7 @@ more</span>
                   v-if="!stickyButtonForThisPage && !(isLivePass && livePass!.waitlisted)"
                   type="button"
                   @click.stop="downloadPass(widget)"
-                  class="w-full h-[46px] px-[16px] rounded-none bg-black text-white text-[13px] font-medium uppercase apple-cta-btn apple-cta-btn-dark flex items-center justify-center gap-2 cursor-pointer transition-all"
+                  class="w-full h-[54px] px-[16px] rounded-none bg-black text-white text-[13.5px] font-medium uppercase tracking-[0.04em] apple-cta-btn apple-cta-btn-dark flex items-center justify-center gap-2 cursor-pointer transition-all"
                 >
                   <Download class="w-4 h-4 stroke-[1.9]" />
                   <span>Download PDF Pass</span>
@@ -3155,87 +3166,127 @@ more</span>
         </div>
       </Transition>
 
-      <!-- Sticky Bottom Modal Pop-Up (Exact same Apple Frost Bottom Sheet token as "Why we need this") -->
+      <!-- Sticky Bottom Modal Pop-Up (Editorial Boarding-Pass Apple Frost Bottom Sheet) -->
       <Transition name="apple-bottom-sheet">
         <div
-          v-if="displayedVerificationConfirm"
+          v-if="displayedVerificationConfirm && verificationConfirmLayout"
           class="absolute inset-0 z-50 flex flex-col justify-end overflow-hidden"
           @click.stop="handleVerificationConfirmNo"
           data-name="Guest Verification Confirmation Modal"
         >
           <!-- Frosted Dark Backdrop -->
-          <div class="absolute inset-0 bg-black/40 backdrop-blur-md transition-opacity" />
+          <div class="absolute inset-0 bg-black/45 backdrop-blur-md transition-opacity" />
 
-          <!-- Sticky Bottom Sheet Card (Matches "Why we need this" Bottom Modal Popup 1:1) -->
+          <!-- Sticky Bottom Sheet Card -->
           <div
             @click.stop
-            class="apple-bottom-sheet-card relative z-10 w-full apple-frost-strong border-t border-white/60 text-black rounded-t-[20px] shadow-[0px_-10px_40px_rgba(0,0,0,0.16),0_-1px_3px_rgba(0,0,0,0.05)] max-h-[85%] flex flex-col overflow-hidden font-707"
+            class="apple-bottom-sheet-card relative z-10 w-full apple-frost-strong border-t border-white/70 text-black rounded-t-[24px] shadow-[0px_-14px_44px_rgba(0,0,0,0.20),0_-1px_3px_rgba(0,0,0,0.06)] max-h-[82%] flex flex-col overflow-hidden font-707"
             role="dialog"
             aria-modal="true"
             :aria-label="displayedVerificationConfirm.title"
           >
-            <!-- Sheet Top Fixed Header (Title + Subtitle) -->
-            <div class="px-[24px] pt-[24px] pb-[12px] shrink-0 flex flex-col items-start w-full">
-              <div class="flex items-start justify-between gap-2 w-full">
-                <div class="flex flex-col gap-[6px] items-start min-w-0 flex-1">
-                  <span
-                    v-if="displayedVerificationConfirm.isStudioSample"
-                    class="inline-flex items-center px-2 py-0.5 rounded-[4px] bg-black/5 text-[9.5px] font-mono uppercase tracking-wider text-neutral-600"
-                  >
-                    Preview
+            <!-- Native iOS Sheet Grabber Handle -->
+            <div class="w-full pt-[10px] pb-[4px] flex justify-center shrink-0">
+              <div class="w-[36px] h-[4px] rounded-full bg-black/15" />
+            </div>
+
+            <!-- Sheet Top Fixed Header (Status Eyebrow + Close + Title + Subtitle) -->
+            <div class="px-[24px] pt-[8px] pb-[14px] shrink-0 flex flex-col items-start w-full">
+              <div class="flex items-center justify-between gap-2 w-full mb-[10px]">
+                <span class="inline-flex items-center gap-[6px] text-[10px] font-mono uppercase tracking-[0.11em] text-black/55">
+                  <span class="size-[15px] rounded-full bg-black text-white inline-flex items-center justify-center shrink-0">
+                    <Check class="size-[9.5px] stroke-[2.75]" />
                   </span>
-                  <h3 class="font-707 font-medium text-heading-h3 text-black uppercase tracking-tight whitespace-pre-line">
-                    {{ displayedVerificationConfirm.title }}
-                  </h3>
-                  <p
-                    v-if="displayedVerificationConfirm.subtitle"
-                    class="font-707 font-normal text-bodytext text-neutral-700 whitespace-pre-line"
-                  >
-                    {{ displayedVerificationConfirm.subtitle }}
-                  </p>
-                </div>
+                  Invitation Matched
+                </span>
+
                 <button
                   type="button"
                   @click.stop="handleVerificationConfirmNo"
-                  class="size-[26px] rounded-full flex items-center justify-center text-neutral-500 hover:text-black hover:bg-black/5 transition-colors cursor-pointer bg-transparent border-0 p-0 shrink-0"
+                  class="size-[28px] -mr-[4px] rounded-full flex items-center justify-center text-black/45 hover:text-black hover:bg-black/[0.06] transition-colors cursor-pointer bg-transparent border-0 p-0 shrink-0"
                   aria-label="Close"
                 >
                   <X class="size-[15px]" />
                 </button>
               </div>
+
+              <h3 class="font-707 font-medium text-[18px] leading-[23px] text-black uppercase tracking-[-0.01em] whitespace-pre-line">
+                {{ displayedVerificationConfirm.title }}
+              </h3>
+              <p
+                v-if="displayedVerificationConfirm.subtitle"
+                class="font-707 font-normal text-[12.5px] leading-[18px] text-black/55 mt-[4px] whitespace-pre-line"
+              >
+                {{ displayedVerificationConfirm.subtitle }}
+              </p>
             </div>
 
-            <!-- Scrollable Middle Database Details Area -->
-            <div class="flex-1 overflow-y-auto no-scrollbar px-[24px] py-[4px] w-full overscroll-contain">
-              <div class="w-full divide-y-[0.5px] divide-black/10 border-t-[0.5px] border-b-[0.5px] border-black/10">
+            <!-- Scrollable Editorial Identity Details (Flat directly on sheet — no inner container box) -->
+            <div class="flex-1 overflow-y-auto no-scrollbar px-[24px] w-full overscroll-contain">
+              <div class="w-full border-t-[0.5px] border-b-[0.5px] border-black/10">
+                <!-- Hero Identity Block (Full Name + Role · Organization) -->
                 <div
-                  v-for="field in displayedVerificationConfirm.fields"
-                  :key="field.key"
-                  class="py-[11px] flex flex-col gap-[2px]"
+                  v-if="verificationConfirmLayout.heroName"
+                  class="py-[14px] flex flex-col gap-[3px]"
                 >
-                  <span class="text-[10px] font-normal uppercase tracking-[0.06em] text-black/45">
-                    {{ field.label }}
+                  <span class="text-[9.5px] font-normal uppercase tracking-[0.09em] text-black/40">
+                    {{ verificationConfirmLayout.heroName.label }}
                   </span>
-                  <span class="text-[14px] font-medium leading-[19px] text-black break-words">
-                    {{ field.value }}
-                  </span>
+                  <div class="text-[20px] font-medium leading-[25px] tracking-[-0.015em] text-black break-words">
+                    {{ verificationConfirmLayout.heroName.value }}
+                  </div>
+                  <p
+                    v-if="verificationConfirmLayout.heroSubline"
+                    class="text-[12.5px] font-normal leading-[17px] text-black/60 mt-[1px] break-words"
+                  >
+                    {{ verificationConfirmLayout.heroSubline }}
+                  </p>
+                </div>
+
+                <!-- 2-Column Boarding-Pass Metadata Grid -->
+                <div
+                  v-if="verificationConfirmLayout.gridFields.length > 0"
+                  class="grid grid-cols-2 gap-x-[20px] gap-y-[12px] py-[14px]"
+                  :class="verificationConfirmLayout.heroName ? 'border-t-[0.5px] border-black/10' : ''"
+                >
+                  <div
+                    v-for="field in verificationConfirmLayout.gridFields"
+                    :key="field.key"
+                    class="flex flex-col gap-[2px] min-w-0"
+                    :class="field.spanFull ? 'col-span-2' : 'col-span-1'"
+                  >
+                    <span class="text-[9.5px] font-normal uppercase tracking-[0.08em] text-black/45 truncate">
+                      {{ field.label }}
+                    </span>
+                    <span
+                      class="text-black break-words"
+                      :class="field.isMono
+                        ? 'font-mono tabular-nums text-[12.5px] font-medium leading-[18px] tracking-[-0.01em]'
+                        : 'text-[13px] font-medium leading-[18px]'"
+                    >
+                      {{ field.displayValue }}
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
 
-            <!-- Sticky Bottom Action CTA Buttons (Matches Modal Dual Buttons Token) -->
-            <div class="px-[24px] pt-[14px] pb-[36px] shrink-0 w-full bg-transparent z-20 flex flex-col gap-[8px]">
+            <!-- Action Footer (Primary Black CTA + Clean Minimal Text Secondary Action) -->
+            <div
+              class="px-[24px] pt-[16px] shrink-0 w-full bg-transparent z-20 flex flex-col gap-[6px]"
+              :style="isLivePage ? { paddingBottom: 'calc(14px + env(safe-area-inset-bottom, 0px))' } : { paddingBottom: '18px' }"
+            >
               <button
                 type="button"
                 @click.stop="handleVerificationConfirmYes"
-                class="apple-cta-btn apple-cta-btn-dark bg-black text-white hover:bg-neutral-900 active:bg-neutral-800 w-full h-[56px] px-[16px] py-[14px] rounded-none flex items-center justify-center font-707 font-medium text-[14px] leading-[18px] tracking-normal uppercase cursor-pointer border-0 outline-none shadow-none transition-all"
+                class="apple-cta-btn apple-cta-btn-dark bg-black text-white hover:bg-neutral-900 active:bg-neutral-800 w-full h-[54px] px-[16px] py-[14px] rounded-none flex items-center justify-center font-707 font-medium text-[13.5px] leading-[18px] tracking-[0.04em] uppercase cursor-pointer border-0 outline-none shadow-none transition-all"
               >
                 <span class="truncate">{{ displayedVerificationConfirm.primaryLabel }}</span>
               </button>
               <button
                 type="button"
                 @click.stop="handleVerificationConfirmNo"
-                class="w-full h-[48px] px-[16px] py-[12px] rounded-none bg-transparent hover:bg-black/[0.04] active:bg-black/[0.08] text-black border border-black/20 flex items-center justify-center font-707 font-medium text-[13px] leading-[18px] tracking-normal uppercase cursor-pointer outline-none shadow-none transition-all"
+                class="w-full h-[38px] px-[12px] rounded-none bg-transparent hover:bg-black/[0.04] active:bg-black/[0.07] text-black/55 hover:text-black border-0 flex items-center justify-center font-707 font-medium text-[12px] leading-[16px] tracking-[0.04em] uppercase cursor-pointer outline-none shadow-none transition-colors"
               >
                 <span class="truncate">{{ displayedVerificationConfirm.secondaryLabel }}</span>
               </button>
@@ -4154,13 +4205,16 @@ const funnelPageCount = computed(
   () => editorStore.pages.filter(p => p.kind !== 'ticket').length
 );
 
-// 707 Mark appears ONLY on Cover (Page 1) header; Pages 2+ use platform-exact top clearance:
+// 707 Mark appears ONLY on Cover (Page 1) and Ticket Summary / Confirmation pages (GuestEPass / LiveQueuePass);
+// intermediate form pages use platform-exact top clearance:
 // - iPhone (Preview & Live iOS): 64px total including Dynamic Island (46px bar + 18px content offset)
 // - Android: 32px top clearance
 const isCoverHeaderPage = computed(() => {
   if (isTicketPage.value) return false;
   const pIdx = typeof props.pageIndex === 'number' ? props.pageIndex : editorStore.activePageIndex;
-  return pIdx === 0;
+  if (pIdx === 0) return true;
+  const tree = activePage.value?.widget_tree || [];
+  return tree.some(w => !w.isHidden && (w.type === 'GuestEPass' || w.type === 'LiveQueuePass'));
 });
 
 const detectedMobilePlatform = computed<'ios' | 'android' | 'other'>(() => {
@@ -5022,6 +5076,109 @@ const displayedVerificationConfirm = computed(() => {
     return { ...editorStore.verificationConfirmPreview, isStudioSample: true };
   }
   return null;
+});
+
+function formatConfirmPhoneValue(raw: string): string {
+  const trimmed = String(raw || '').trim();
+  const digits = trimmed.replace(/\D/g, '');
+  if (digits.length < 8 || digits.length > 15) return trimmed;
+  if (trimmed.startsWith('+62') || digits.startsWith('62')) {
+    const local = digits.startsWith('62') ? digits.slice(2) : digits;
+    const chunks = local.match(/^(\d{3})(\d{4})(\d+)$/);
+    return chunks ? `+62 ${chunks[1]} ${chunks[2]} ${chunks[3]}` : `+62 ${local}`;
+  }
+  if (digits.startsWith('0')) {
+    const chunks = digits.match(/^(\d{4})(\d{4})(\d+)$/);
+    return chunks ? `${chunks[1]} ${chunks[2]} ${chunks[3]}` : trimmed;
+  }
+  const generic = digits.match(/^(\d{3,4})(\d{4})(\d+)$/);
+  return generic ? `${generic[1]} ${generic[2]} ${generic[3]}` : trimmed;
+}
+
+const verificationConfirmLayout = computed(() => {
+  const modal = displayedVerificationConfirm.value;
+  if (!modal) return null;
+  const fields = Array.isArray(modal.fields) ? modal.fields : [];
+
+  const isNameField = (f: { key: string; label: string }) => {
+    const k = f.key.toLowerCase();
+    const l = f.label.toLowerCase();
+    return k === 'full_name' || k === 'name' || k === 'nama' || l === 'full name' || l === 'nama';
+  };
+  const isRoleField = (f: { key: string; label: string }) => {
+    const s = `${f.key} ${f.label}`.toLowerCase();
+    return /\b(job\s*position|position|role|jabatan|title)\b/.test(s);
+  };
+  const isOrgField = (f: { key: string; label: string }) => {
+    const s = `${f.key} ${f.label}`.toLowerCase();
+    return /\b(organization|organisation|company|brand|branch|store|outlet|perusahaan|department|divisi)\b/.test(s);
+  };
+  const isPhoneField = (f: { key: string; label: string }) => {
+    const s = `${f.key} ${f.label}`.toLowerCase();
+    return /\b(phone|whatsapp|wa|telp|mobile|hp)\b/.test(s);
+  };
+  const isMonoField = (f: { key: string; label: string }) => {
+    const s = `${f.key} ${f.label}`.toLowerCase();
+    return isPhoneField(f) || /\b(id|nik|nip|code|kode|employee|badge|member)\b/.test(s);
+  };
+
+  const heroName = fields.find(isNameField) || null;
+  const usedKeys = new Set<string>();
+  if (heroName) usedKeys.add(heroName.key);
+
+  let heroSubline = '';
+  if (heroName) {
+    const roleField = fields.find(f => !usedKeys.has(f.key) && isRoleField(f));
+    const orgField = fields.find(f => !usedKeys.has(f.key) && isOrgField(f));
+    const subParts: string[] = [];
+    if (roleField?.value) {
+      subParts.push(roleField.value);
+      usedKeys.add(roleField.key);
+    }
+    if (orgField?.value && orgField.value !== roleField?.value) {
+      subParts.push(orgField.value);
+      usedKeys.add(orgField.key);
+    }
+    heroSubline = subParts.join(' · ');
+  }
+
+  const remaining = fields
+    .filter(f => !usedKeys.has(f.key))
+    .map(f => {
+      const phone = isPhoneField(f);
+      const displayValue = phone ? formatConfirmPhoneValue(f.value) : f.value;
+      const isLong = displayValue.length > 22 || f.key.toLowerCase() === 'email';
+      return {
+        ...f,
+        displayValue,
+        isMono: isMonoField(f),
+        spanFull: isLong
+      };
+    });
+
+  // Prevent awkward lonely half-column on the final row of the 2-col grid
+  let colCursor = 0;
+  for (let i = 0; i < remaining.length; i++) {
+    const item = remaining[i];
+    if (item.spanFull) {
+      colCursor = 0;
+    } else {
+      const isLast = i === remaining.length - 1;
+      const nextIsFull = !isLast && remaining[i + 1].spanFull;
+      if (colCursor === 0 && (isLast || nextIsFull)) {
+        item.spanFull = true;
+        colCursor = 0;
+      } else {
+        colCursor = (colCursor + 1) % 2;
+      }
+    }
+  }
+
+  return {
+    heroName,
+    heroSubline,
+    gridFields: remaining
+  };
 });
 
 function handleVerificationConfirmRequest(payload: VerificationConfirmRequestPayload) {
@@ -8463,6 +8620,96 @@ function getPassVerifiedDetails(_widget: any): Array<{ label: string; value: str
     }
   }
   return details;
+}
+
+function getPassManifestFields(widget: any): Array<{
+  key: string;
+  label: string;
+  value: string;
+  isMono?: boolean;
+  lowercase?: boolean;
+  spanFull?: boolean;
+}> {
+  const items: Array<{
+    key: string;
+    label: string;
+    value: string;
+    isMono?: boolean;
+    lowercase?: boolean;
+    spanFull?: boolean;
+  }> = [];
+
+  const qrStripHidden =
+    widget.props?.showQrCode === false ||
+    widget.type === 'LiveQueuePass' ||
+    widget.props?.passMode === 'queue' ||
+    (isLivePass.value && livePass?.waitlisted);
+
+  if (qrStripHidden) {
+    items.push({
+      key: 'access_id',
+      label: 'ACCESS ID',
+      value: getAccessId(widget),
+      isMono: true
+    });
+  }
+
+  const venueVal = String(getVenue(widget) || '').trim();
+  if (venueVal) {
+    items.push({
+      key: 'venue',
+      label: 'VENUE',
+      value: venueVal
+    });
+  }
+
+  const contact = getPassContactField(widget);
+  if (contact?.value) {
+    const isPhone = contact.label === 'WHATSAPP';
+    const formatted = isPhone ? formatConfirmPhoneValue(contact.value) : contact.value;
+    items.push({
+      key: `contact_${contact.label.toLowerCase()}`,
+      label: contact.label,
+      value: formatted,
+      isMono: isPhone,
+      lowercase: Boolean(contact.lowercase),
+      spanFull: !isPhone && formatted.length > 22
+    });
+  }
+
+  for (const d of getPassVerifiedDetails(widget)) {
+    const lower = d.label.toLowerCase();
+    const isPhone = /\b(phone|whatsapp|wa|telp|mobile|hp)\b/.test(lower);
+    const isMono = isPhone || /\b(id|nik|nip|code|kode|employee|badge|member)\b/.test(lower);
+    const val = isPhone ? formatConfirmPhoneValue(d.value) : d.value;
+    items.push({
+      key: `detail_${d.label}`,
+      label: d.label,
+      value: val,
+      isMono,
+      spanFull: val.length > 26
+    });
+  }
+
+  // Prevent awkward lonely half-cell on the last row of the 2-column grid
+  let colCursor = 0;
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    if (item.spanFull) {
+      colCursor = 0;
+    } else {
+      const isLast = i === items.length - 1;
+      const nextIsFull = !isLast && items[i + 1].spanFull;
+      if (colCursor === 0 && (isLast || nextIsFull)) {
+        item.spanFull = true;
+        colCursor = 0;
+      } else {
+        colCursor = (colCursor + 1) % 2;
+      }
+    }
+  }
+
+  return items;
 }
 
 function getAccessId(widget: any) {
