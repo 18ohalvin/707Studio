@@ -594,7 +594,7 @@ export async function sendOtpEmail(
                         </td>
                       </tr>
                       <tr>
-                        <td align="center" style="padding-bottom:16px;">${animatedDigitsHtml}</td>
+                        <td align="center" style="padding-bottom:16px;"><span style="display:inline-block;user-select:all;-webkit-user-select:all;-moz-user-select:all;cursor:pointer;" title="Click to select verification code">${animatedDigitsHtml}</span></td>
                       </tr>
                       <tr>
                         <td align="center">
