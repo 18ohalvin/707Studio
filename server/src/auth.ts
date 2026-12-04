@@ -4,6 +4,8 @@ import { pool, getDbStatus } from './db.js';
 import { readDataFile, writeDataFile } from './fileStorage.js';
 import { hashPassword, verifyPassword, isHashed, withoutPassword } from './password.js';
 import { sendOtpEmail } from './mailer.js';
+import { publicBaseUrl } from './publicUrl.js';
+import { generateOtpCountdownGif } from './otpTimerGif.js';
 
 /**
  * Studio access control.
@@ -376,7 +378,11 @@ function isAccountEmailVerified(account: any): boolean {
   return lastActive.includes('email verified');
 }
 
-async function issueAndSendOtp(email: string, name: string): Promise<{ ok: true; expiresInSeconds: number } | { ok: false; status: number; error: string; retryAfter?: number }> {
+async function issueAndSendOtp(
+  email: string,
+  name: string,
+  baseUrl?: string
+): Promise<{ ok: true; expiresInSeconds: number } | { ok: false; status: number; error: string; retryAfter?: number }> {
   pruneExpiredOtps();
   const normalizedEmail = email.trim().toLowerCase();
   const existing = pendingOtpStore.get(normalizedEmail);
@@ -392,7 +398,11 @@ async function issueAndSendOtp(email: string, name: string): Promise<{ ok: true;
   }
 
   const code = String(crypto.randomInt(100000, 1000000));
-  const mailResult = await sendOtpEmail(normalizedEmail, name, code, Math.round(OTP_TTL_MS / 60000));
+  const expiresAt = now + OTP_TTL_MS;
+  const mailResult = await sendOtpEmail(normalizedEmail, name, code, Math.round(OTP_TTL_MS / 60000), {
+    expiresAt,
+    baseUrl
+  });
   if (!mailResult.success) {
     return {
       ok: false,
@@ -404,12 +414,31 @@ async function issueAndSendOtp(email: string, name: string): Promise<{ ok: true;
   pendingOtpStore.set(normalizedEmail, {
     email: normalizedEmail,
     codeHash: hashOtpCode(normalizedEmail, code),
-    expiresAt: now + OTP_TTL_MS,
+    expiresAt,
     lastSentAt: now,
     attempts: 0
   });
   return { ok: true, expiresInSeconds: Math.round(OTP_TTL_MS / 1000) };
 }
+
+/**
+ * Live animated GIF89a countdown pill for OTP verification emails.
+ * Opens dynamically in Gmail & Apple Mail and ticks down 1s/frame from `exp`.
+ */
+authRouter.get('/otp-timer.gif', (req: Request, res: Response) => {
+  const rawExp = Number(req.query.exp);
+  // Accept both Unix ms (> 1e12) and Unix seconds (> 1e9)
+  const expMs = Number.isFinite(rawExp) && rawExp > 0
+    ? (rawExp < 1e12 ? rawExp * 1000 : rawExp)
+    : 0;
+  const gif = generateOtpCountdownGif(expMs, Date.now());
+  res.setHeader('Content-Type', 'image/gif');
+  res.setHeader('Content-Length', String(gif.length));
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+  res.status(200).send(gif);
+});
 
 authRouter.post('/check-email', async (req: Request, res: Response) => {
   const email = String(req.body?.email ?? '').trim().toLowerCase();
@@ -506,7 +535,7 @@ authRouter.post('/register-request', async (req: Request, res: Response) => {
       }
     }
 
-    const otpRes = await issueAndSendOtp(email, name);
+    const otpRes = await issueAndSendOtp(email, name, publicBaseUrl(req));
     if (!otpRes.ok) {
       return res.status(otpRes.status).json({
         success: false,
@@ -580,7 +609,7 @@ authRouter.post('/register-request', async (req: Request, res: Response) => {
   }
 
   if (!skipOtp) {
-    const otpRes = await issueAndSendOtp(email, name);
+    const otpRes = await issueAndSendOtp(email, name, publicBaseUrl(req));
     if (!otpRes.ok) {
       return res.status(otpRes.status).json({
         success: false,
@@ -636,7 +665,7 @@ authRouter.post('/resend-otp', async (req: Request, res: Response) => {
     return res.status(400).json({ success: false, error: 'This account is already active. Please sign in instead.' });
   }
 
-  const otpRes = await issueAndSendOtp(email, String(matched.name || ''));
+  const otpRes = await issueAndSendOtp(email, String(matched.name || ''), publicBaseUrl(req));
   if (!otpRes.ok) {
     return res.status(otpRes.status).json({
       success: false,

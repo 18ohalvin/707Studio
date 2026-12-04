@@ -1,15 +1,24 @@
 import nodemailer, { Transporter } from 'nodemailer';
 
-import { LOGO_707_PNG_BASE64 } from './brandLogo.js';
+import { LOGO_707_PNG_BASE64, LOGO_707_STUDIO_PNG_BASE64 } from './brandLogo.js';
 
 interface Attachment { filename: string; content: Buffer; contentType: string; cid?: string; contentDisposition?: 'inline' | 'attachment' }
 
-/** Inline image shown at the top of every email (referenced as cid:logo707). */
+/** Inline image shown at the top of guest campaign emails (referenced as cid:logo707). */
 const LOGO_ATTACHMENT: Attachment = {
   filename: '707-logo.png',
   content: Buffer.from(LOGO_707_PNG_BASE64, 'base64'),
   contentType: 'image/png',
   cid: 'logo707',
+  contentDisposition: 'inline'
+};
+
+/** Official 707 Design Studio Retina lockup for Studio auth & OTP emails (referenced as cid:logo707studio). */
+const STUDIO_LOGO_ATTACHMENT: Attachment = {
+  filename: '707-design-studio-logo.png',
+  content: Buffer.from(LOGO_707_STUDIO_PNG_BASE64, 'base64'),
+  contentType: 'image/png',
+  cid: 'logo707studio',
   contentDisposition: 'inline'
 };
 
@@ -474,7 +483,8 @@ export async function sendOtpEmail(
   email: string,
   name: string,
   code: string,
-  expiresMinutes = 10
+  expiresMinutes = 10,
+  options?: { expiresAt?: number; baseUrl?: string }
 ): Promise<{ success: boolean; skipped?: boolean; error?: string }> {
   const to = String(email || '').trim().toLowerCase();
   if (!to || !code) return { success: false, error: 'Recipient email and OTP code are required.' };
@@ -490,28 +500,151 @@ export async function sendOtpEmail(
     return { success: false, skipped: true, error: 'SMTP is not configured on this server.' };
   }
 
-  const safeName = escape(name || 'there');
-  const spacedCode = escape(code.split('').join(' '));
-  const html = `<!doctype html><html><body style="margin:0;background:#f5f5f5;font-family:Helvetica,Arial,sans-serif;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f5f5f5;padding:32px 16px;">
-    <tr><td align="center">
-      <table width="100%" style="max-width:520px;background:#fff;border-radius:16px;overflow:hidden;" cellpadding="0" cellspacing="0">
-        <tr><td style="padding:32px;">
-          <table width="100%" cellpadding="0" cellspacing="0">
-            <tr><td style="padding-bottom:24px;"><img src="cid:logo707" alt="707" width="84" height="26" style="display:block;border:0;width:84px;height:auto;" /></td></tr>
-            <tr><td style="font-size:22px;font-weight:700;color:#111;padding-bottom:8px;">Verify your work email</td></tr>
-            <tr><td style="font-size:15px;color:#555;line-height:1.6;padding-bottom:24px;">Hi ${safeName}, use the 6-digit verification code below to confirm your 707 Design Studio account.</td></tr>
-            <tr><td align="center" style="padding:20px 16px;background:#f5f5f7;border-radius:12px;border:1px solid #e8e8ec;">
-              <div style="font-size:34px;font-weight:700;letter-spacing:6px;color:#111;font-family:'SF Mono',Menlo,Consolas,monospace;line-height:1.2;">${spacedCode}</div>
-              <div style="margin-top:8px;font-size:12px;color:#737373;">Expires in ${expiresMinutes} minutes</div>
-            </td></tr>
-            <tr><td style="padding-top:24px;border-top:1px solid #eee;margin-top:24px;font-size:13px;color:#8a8a8a;line-height:1.6;">If you did not request access to 707 Design Studio, you can safely ignore this email.</td></tr>
-          </table>
-        </td></tr>
-      </table>
-    </td></tr>
+  const rawFirstName = String(name || '').trim().split(/\s+/)[0] || 'there';
+  const safeFirstName = escape(rawFirstName);
+  const safeEmail = escape(to);
+  const safeCode = escape(String(code).trim());
+  const animatedDigitsHtml = String(code)
+    .trim()
+    .split('')
+    .map(
+      (ch, idx) =>
+        `<span class="otp-digit otp-d${idx + 1}" style="display:inline-block;padding:0 6px;font-family:ui-monospace,'SF Mono',SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:42px;font-weight:700;line-height:1.15;color:#1d1d1f;font-variant-numeric:tabular-nums;">${escape(ch)}</span>`
+    )
+    .join('');
+  const expiresAt = options?.expiresAt || (Date.now() + expiresMinutes * 60 * 1000);
+  const rawBase = String(options?.baseUrl || process.env.APP_URL || process.env.PUBLIC_APP_URL || '').trim().replace(/\/+$/, '');
+  const isLocalBase = !rawBase || /^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0)(:|\/|$)/i.test(rawBase);
+  const publicTimerBase = isLocalBase ? 'https://events.707.co.id' : rawBase;
+  const timerGifUrl = `${publicTimerBase}/api/auth/otp-timer.gif?exp=${expiresAt}`;
+  const preheaderText = `Enter ${safeCode} in 707 Design Studio to verify your work email. Expires in ${expiresMinutes} minutes.`;
+  const preheaderPad = '&zwnj;&nbsp;'.repeat(42);
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="color-scheme" content="light" />
+  <meta name="supported-color-schemes" content="light" />
+  <title>707 Design Studio Verification Code</title>
+  <style>
+    @keyframes otpDigitReveal {
+      0% { opacity: 0; transform: translateY(10px) scale(0.92); filter: blur(4px); }
+      100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+    }
+    .otp-digit {
+      animation: otpDigitReveal 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .otp-d1 { animation-delay: 0.08s; }
+    .otp-d2 { animation-delay: 0.16s; }
+    .otp-d3 { animation-delay: 0.24s; }
+    .otp-d4 { animation-delay: 0.32s; }
+    .otp-d5 { animation-delay: 0.40s; }
+    .otp-d6 { animation-delay: 0.48s; }
+    @media (prefers-reduced-motion: reduce) {
+      .otp-digit { animation: none !important; opacity: 1 !important; transform: none !important; filter: none !important; }
+    }
+  </style>
+</head>
+<body style="margin:0;padding:0;background-color:#f2f2f7;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','SF Pro Text','Helvetica Neue',Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;mso-hide:all;">${preheaderText}${preheaderPad}</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f2f2f7;background-image:linear-gradient(180deg,#f5f5f7 0%,#ebecf0 100%);padding:40px 16px 36px 16px;">
+    <tr>
+      <td align="center">
+        <!-- Apple Liquid Glass Elevated Card -->
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:500px;background-color:#ffffff;background-image:linear-gradient(180deg,#ffffff 0%,#fbfbfd 100%);border:1px solid #e5e5ea;border-radius:24px;box-shadow:0 24px 60px -18px rgba(0,0,0,0.12),0 4px 16px -4px rgba(0,0,0,0.05),inset 0 1px 0 rgba(255,255,255,0.95);overflow:hidden;">
+          <!-- Header Row: Official 707 Design Studio Lockup + Frosted Status Pill -->
+          <tr>
+            <td style="padding:26px 32px 20px 32px;border-bottom:1px solid #f0f0f3;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td align="left" valign="middle">
+                    <img src="cid:logo707studio" alt="707 Design Studio" width="156" height="30" style="display:block;border:0;width:156px;height:auto;outline:none;text-decoration:none;" />
+                  </td>
+                  <td align="right" valign="middle">
+                    <span style="display:inline-block;background-color:#f5f5f7;border:1px solid #e5e5ea;border-radius:999px;padding:5px 11px;font-size:10px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#6e6e73;line-height:1;">Security Code</span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Main Body -->
+          <tr>
+            <td style="padding:28px 32px 30px 32px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td style="font-size:23px;font-weight:600;letter-spacing:-0.024em;line-height:1.25;color:#1d1d1f;padding-bottom:10px;">
+                    Verify your work email
+                  </td>
+                </tr>
+                <tr>
+                  <td style="font-size:15px;font-weight:400;line-height:1.58;color:#515154;padding-bottom:28px;">
+                    Hi ${safeFirstName}, enter this 6-digit verification code in 707 Design Studio to confirm your account and continue.
+                  </td>
+                </tr>
+
+                <!-- Open Containerless OTP Display (Staggered Apple spring reveal in Apple Mail; clean static fallback in Gmail) -->
+                <tr>
+                  <td align="center" style="padding:8px 0 12px 0;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                      <tr>
+                        <td align="center" style="font-size:10px;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;color:#86868b;padding-bottom:12px;">
+                          Verification Code
+                        </td>
+                      </tr>
+                      <tr>
+                        <td align="center" style="padding-bottom:16px;">${animatedDigitsHtml}</td>
+                      </tr>
+                      <tr>
+                        <td align="center">
+                          <img src="${escape(timerGifUrl)}" alt="Expires in ${expiresMinutes} minutes" width="158" height="29" style="display:block;border:0;width:158px;height:29px;margin:0 auto;font-size:12px;color:#6e6e73;outline:none;text-decoration:none;" />
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+
+                <!-- Clean Spacer Row (Gmail-safe breathing room) -->
+                <tr>
+                  <td height="22" style="height:22px;line-height:22px;font-size:1px;">&nbsp;</td>
+                </tr>
+
+                <!-- Account Metadata + Security Footer -->
+                <tr>
+                  <td style="border-top:1px solid #ececef;padding-top:20px;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                      <tr>
+                        <td style="font-size:12px;color:#86868b;padding-bottom:12px;">
+                          Requested for <span style="color:#1d1d1f;font-weight:500;">${safeEmail}</span>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td style="font-size:12.5px;line-height:1.58;color:#86868b;">
+                          Never share this code with anyone — 707 Design Studio staff will never ask for it. If you didn’t request access, you can safely ignore this email.
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+        </table>
+
+        <!-- Quiet External Colophon -->
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:500px;">
+          <tr>
+            <td align="center" style="padding:18px 16px 0 16px;font-size:11.5px;color:#8e8e93;line-height:1.5;">
+              707 Design Studio &middot; The 707 Company
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
   </table>
-</body></html>`;
+</body>
+</html>`;
 
   try {
     // Send directly without waiting behind bulk waitlist/reminder queues so login OTP arrives immediately
@@ -519,9 +652,9 @@ export async function sendOtpEmail(
       from: `"707 Design Studio" <${FROM_EMAIL}>`,
       to,
       subject: `${code} is your 707 Design Studio verification code`,
-      text: `Hi ${name || 'there'},\n\nYour 707 Design Studio verification code is: ${code}\n\nThis code expires in ${expiresMinutes} minutes.\nIf you didn't request this, you can safely ignore this email.`,
+      text: `Hi ${rawFirstName},\n\nYour 707 Design Studio verification code is: ${code}\n\nThis code expires in ${expiresMinutes} minutes.\nNever share this code with anyone — 707 Design Studio staff will never ask for it.\nIf you didn't request access, you can safely ignore this email.`,
       html,
-      attachments: [LOGO_ATTACHMENT]
+      attachments: [STUDIO_LOGO_ATTACHMENT]
     });
     console.log(`[Mailer] Sent "studio otp" to ${to}`);
     return { success: true };
