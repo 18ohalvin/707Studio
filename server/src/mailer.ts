@@ -517,7 +517,7 @@ export async function sendOtpEmail(
   const isLocalBase = !rawBase || /^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0)(:|\/|$)/i.test(rawBase);
   const publicTimerBase = isLocalBase ? 'https://events.707.co.id' : rawBase;
   const timerGifUrl = `${publicTimerBase}/api/auth/otp-timer.gif?exp=${expiresAt}`;
-  const preheaderText = `Enter ${safeCode} in 707 Design Studio to verify your work email. Expires in ${expiresMinutes} minutes.`;
+  const preheaderText = `Your verification code is ${safeCode}. Expires in ${expiresMinutes} minutes.`;
   const preheaderPad = '&zwnj;&nbsp;'.repeat(42);
   const html = `<!doctype html>
 <html lang="en">
@@ -651,7 +651,7 @@ export async function sendOtpEmail(
     await tx.sendMail({
       from: `"707 Design Studio" <${FROM_EMAIL}>`,
       to,
-      subject: `${code} is your 707 Design Studio verification code`,
+      subject: 'Verify your work email',
       text: `Hi ${rawFirstName},\n\nYour 707 Design Studio verification code is: ${code}\n\nThis code expires in ${expiresMinutes} minutes.\nNever share this code with anyone — 707 Design Studio staff will never ask for it.\nIf you didn't request access, you can safely ignore this email.`,
       html,
       attachments: [STUDIO_LOGO_ATTACHMENT]
