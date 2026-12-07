@@ -1287,6 +1287,7 @@
       :is-open="isImportAllowlistOpen"
       :page-id="pageId"
       :existing-count="allowlistEntries.length"
+      :existing-columns="existingAllowlistColumns"
       :dark="isDark"
       @close="isImportAllowlistOpen = false"
       @imported="(res) => { allowlistEntries = res.entries; if (res.revisions) allowlistRevisions = res.revisions; }"
@@ -1737,6 +1738,17 @@ const showAllowlistEmailCol = computed(() =>
 const showAllowlistNoteCol = computed(() =>
   allowlistExtraColumns.value.length === 0 || allowlistEntries.value.some(e => Boolean(e.note))
 );
+
+const existingAllowlistColumns = computed<string[]>(() => {
+  if (!allowlistEntries.value.length) return [];
+  const cols: string[] = [];
+  if (allowlistEntries.value.some(e => Boolean(e.full_name?.trim()))) cols.push('Full Name');
+  if (allowlistEntries.value.some(e => Boolean(e.phone?.trim()))) cols.push('WhatsApp');
+  if (allowlistEntries.value.some(e => Boolean(e.email?.trim()))) cols.push('Email');
+  if (allowlistEntries.value.some(e => Boolean(e.note?.trim()))) cols.push('Note');
+  for (const col of allowlistExtraColumns.value) cols.push(col);
+  return cols;
+});
 
 const filteredAllowlist = computed(() => {
   const q = search.value.trim().toLowerCase();

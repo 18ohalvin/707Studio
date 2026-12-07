@@ -30,10 +30,13 @@ export interface AllowlistSyncPreview {
   resultingTotal: number;
   addedCount: number;
   updatedCount: number;
+  /** Rows with actual value edits on columns that already existed (excludes rows only receiving brand-new columns). */
+  realUpdatedCount: number;
   removedCount: number;
   keptClaimedCount: number;
   removedClaimedCount: number;
   unchangedCount: number;
+  existingColumns: string[];
   addedColumns: string[];
   removedColumns: string[];
   addedSamples: AllowlistDiffSimpleItem[];
@@ -93,8 +96,20 @@ function diffEntryFields(prev: AllowlistEntry, next: AllowlistEntry): AllowlistC
     }
   };
   check('Full Name', prev.full_name, next.full_name);
-  check('WhatsApp', prev.phone, next.phone);
-  check('Email', prev.email, next.email);
+
+  // Compare WhatsApp & Email using normalized keys so formatting differences (+62 vs 08, casing)
+  // never trigger false-positive updates across hundreds of rows.
+  const prevPhoneKey = String(prev.phone_key || '').trim();
+  const nextPhoneKey = String(next.phone_key || '').trim();
+  if (prevPhoneKey !== nextPhoneKey) {
+    changes.push({ field: 'WhatsApp', from: String(prev.phone || '').trim(), to: String(next.phone || '').trim() });
+  }
+  const prevEmailKey = String(prev.email_key || '').trim();
+  const nextEmailKey = String(next.email_key || '').trim();
+  if (prevEmailKey !== nextEmailKey) {
+    changes.push({ field: 'Email', from: String(prev.email || '').trim(), to: String(next.email || '').trim() });
+  }
+
   check('Note', prev.note || '', next.note || '');
 
   const prevExtra = prev.extra_fields || {};
@@ -233,9 +248,22 @@ export function computeAllowlistDiff(
   const incomingColSet = new Set(incomingCols.map(c => c.toLowerCase()));
 
   const addedColumns = incomingCols.filter(c => !existingColSet.has(c.toLowerCase()));
+  const addedColSet = new Set(addedColumns.map(c => c.toLowerCase()));
   const removedColumns = mode === 'sync'
     ? existingCols.filter(c => !incomingColSet.has(c.toLowerCase()))
     : [];
+
+  // Prioritize rows with edits on already-existing fields ahead of rows that only gained brand-new columns
+  // so real updates (e.g. phone/position edits) are NEVER buried behind schema additions.
+  const hasExistingFieldEdit = (u: { changes: AllowlistCellChange[] }) =>
+    u.changes.some(c => !addedColSet.has(c.field.trim().toLowerCase()));
+
+  const sortedUpdated = [...updated].sort((a, b) => {
+    const aReal = hasExistingFieldEdit(a) ? 0 : 1;
+    const bReal = hasExistingFieldEdit(b) ? 0 : 1;
+    return aReal - bReal;
+  });
+  const realUpdatedCount = updated.filter(hasExistingFieldEdit).length;
 
   const removedClaimedCount = missingFromIncoming.filter(e => Boolean(e.claimed_at)).length;
 
@@ -246,26 +274,32 @@ export function computeAllowlistDiff(
       resultingTotal: finalEntries.length,
       addedCount: added.length,
       updatedCount: updated.length,
+      realUpdatedCount,
       removedCount: removedEntries.length,
       keptClaimedCount,
       removedClaimedCount,
       unchangedCount: unchanged.length,
+      existingColumns: existingCols,
       addedColumns,
       removedColumns,
-      addedSamples: added.slice(0, 25).map(e => ({
+      addedSamples: added.slice(0, 50).map(e => ({
         id: e.id,
         displayName: entryDisplayName(e),
         identifier: entryIdentifier(e),
         claimed: false
       })),
-      updatedSamples: updated.slice(0, 40).map(u => ({
+      updatedSamples: sortedUpdated.slice(0, 100).map(u => ({
         id: u.entry.id,
         displayName: entryDisplayName(u.entry),
         identifier: entryIdentifier(u.entry),
         claimed: Boolean(u.entry.claimed_at),
-        changes: u.changes
+        changes: [...u.changes].sort((a, b) => {
+          const aNew = addedColSet.has(a.field.trim().toLowerCase()) ? 1 : 0;
+          const bNew = addedColSet.has(b.field.trim().toLowerCase()) ? 1 : 0;
+          return aNew - bNew;
+        })
       })),
-      removedSamples: removedEntries.slice(0, 25).map(e => ({
+      removedSamples: removedEntries.slice(0, 50).map(e => ({
         id: e.id,
         displayName: entryDisplayName(e),
         identifier: entryIdentifier(e),

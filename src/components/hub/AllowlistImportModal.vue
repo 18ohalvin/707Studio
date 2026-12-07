@@ -7,37 +7,40 @@
         @click.self="close"
       >
         <div
-          class="studio-glass-modal w-full max-w-[640px] max-h-[88vh] overflow-hidden flex flex-col animate-apple-pop"
-          :class="isDark ? 'is-dark text-white' : 'text-[#111111]'"
+          class="studio-glass-modal w-full max-h-[88vh] overflow-hidden flex flex-col animate-apple-pop transition-[max-width] duration-200"
+          :class="[
+            workbook && modeTab === 'file' ? 'max-w-[780px]' : 'max-w-[540px]',
+            isDark ? 'is-dark text-white' : 'text-[#111111]'
+          ]"
         >
           <!-- Header -->
           <div
             class="px-5 py-4 border-b-[0.5px] flex items-center justify-between gap-3 shrink-0"
             :class="isDark ? 'border-white/10' : 'border-black/[0.07]'"
           >
-            <div>
+            <div class="min-w-0">
               <h3 class="text-[15.5px] font-medium tracking-[-0.015em]">
-                {{ existingCount > 0 ? pick('Update Invited Database', 'Perbarui Database Undangan') : pick('Upload Invited List', 'Unggah Daftar Undangan') }}
+                {{ isUpdateMode ? pick('Update Invited Database', 'Perbarui Database Undangan') : pick('Upload Invited List', 'Unggah Daftar Undangan') }}
               </h3>
               <p class="text-[11.5px] mt-0.5" :class="mutedClass">
                 {{
-                  existingCount > 0
-                    ? pick('Upload a new Excel/CSV to see column & row changes before applying. Previous versions can be rolled back anytime.', 'Unggah Excel/CSV baru untuk melihat perubahan kolom & data sebelum diterapkan. Versi sebelumnya selalu bisa dikembalikan.')
-                    : pick('Upload a spreadsheet and pick the columns you want to import.', 'Unggah spreadsheet lalu pilih kolom data yang ingin diimpor.')
+                  isUpdateMode
+                    ? pick('Drop your updated Excel or CSV to review exact changes before applying.', 'Unggah Excel atau CSV terbaru untuk memeriksa perubahan sebelum diterapkan.')
+                    : pick('Upload a spreadsheet and choose the columns you want to import.', 'Unggah spreadsheet lalu pilih kolom data yang ingin diimpor.')
                 }}
               </p>
             </div>
             <button
               type="button"
               @click="close"
-              class="size-7 rounded-full flex items-center justify-center cursor-pointer transition-colors"
+              class="size-7 rounded-full flex items-center justify-center cursor-pointer transition-colors shrink-0"
               :class="isDark ? 'hover:bg-white/10 text-white/60' : 'hover:bg-black/[0.06] text-[#525252]'"
             >
               <X class="w-4 h-4" />
             </button>
           </div>
 
-          <!-- Mode Switcher: Upload Spreadsheet vs Add One Guest -->
+          <!-- Mode Switcher: Upload File vs Add One Guest -->
           <div class="px-5 pt-3.5 flex items-center justify-between gap-2 shrink-0">
             <div class="studio-segmented-track w-fit" :class="isDark ? 'is-dark' : ''">
               <button
@@ -58,22 +61,22 @@
               </button>
             </div>
 
-            <span v-if="existingCount > 0" class="text-[11px] tabular-nums" :class="mutedClass">
-              {{ pick('{n} already on list', '{n} sudah di daftar', { n: existingCount }) }}
+            <span v-if="isUpdateMode" class="text-[11px] tabular-nums" :class="mutedClass">
+              {{ pick('{n} guests currently in database', '{n} tamu di database saat ini', { n: existingCount }) }}
             </span>
           </div>
 
           <!-- TAB 1: UPLOAD SPREADSHEET -->
           <template v-if="modeTab === 'file'">
             <div class="p-5 flex-1 min-h-0 overflow-y-auto flex flex-col gap-3.5">
-              <!-- Compact Dropzone (shrinks cleanly once a file is loaded) -->
+              <!-- Dropzone (Expansive before file chosen, compact single row once loaded) -->
               <label
-                class="rounded-[13px] border border-dashed flex items-center justify-center text-center cursor-pointer transition-colors"
+                class="rounded-[13px] border border-dashed flex items-center cursor-pointer transition-colors"
                 :class="[
-                  workbook ? 'px-4 py-2.5 gap-3 justify-between text-left' : 'p-5 flex-col gap-1.5',
+                  workbook ? 'px-3.5 py-2.5 gap-3 justify-between text-left' : 'p-6 flex-col justify-center text-center gap-2',
                   isDark
-                    ? 'border-white/[0.18] bg-white/[0.03] hover:bg-white/[0.06]'
-                    : 'border-black/15 bg-black/[0.02] hover:bg-black/[0.04]'
+                    ? 'border-white/[0.16] bg-white/[0.025] hover:bg-white/[0.05]'
+                    : 'border-black/15 bg-black/[0.015] hover:bg-black/[0.035]'
                 ]"
                 @dragover.prevent
                 @drop.prevent="onDropFile"
@@ -97,9 +100,9 @@
                     </span>
                     <span class="text-[11px]" :class="mutedClass">
                       {{
-                        workbook && workbook.sheets.length > 1
-                          ? pick('{n} sheets found · click to replace file', '{n} sheet ditemukan · klik untuk ganti file', { n: workbook.sheets.length })
-                          : pick('Works with .xlsx, .xls, and .csv — sheets & columns detected automatically', 'Mendukung .xlsx, .xls, dan .csv — sheet & kolom terdeteksi otomatis')
+                        workbook
+                          ? pick('{rows} rows in “{sheet}”', '{rows} baris di “{sheet}”', { rows: parsed?.rawRows.length ?? 0, sheet: activeSheet?.name || 'Sheet 1' })
+                          : pick('Supports .xlsx, .xls, and .csv — sheets & columns detected automatically', 'Mendukung .xlsx, .xls, dan .csv — sheet & kolom terdeteksi otomatis')
                       }}
                     </span>
                   </div>
@@ -107,151 +110,385 @@
                 <span
                   v-if="workbook"
                   class="text-[11px] font-medium px-2.5 py-1 rounded-full shrink-0"
-                  :class="isDark ? 'bg-white/[0.08] text-white/80' : 'bg-black/[0.06] text-[#1d1d1f]'"
+                  :class="isDark ? 'bg-white/[0.08] text-white/80 hover:bg-white/[0.14]' : 'bg-black/[0.06] text-[#1d1d1f] hover:bg-black/[0.10]'"
                 >
-                  {{ pick('Change', 'Ganti') }}
+                  {{ pick('Replace', 'Ganti') }}
                 </span>
               </label>
 
               <p v-if="parseError" class="text-[12px] text-rose-500">{{ parseError }}</p>
 
-              <!-- Multi-Sheet Selector + Header Row Selector -->
+              <!-- Compact Source & Columns Toolbar (Replaces stacked boxes with one clean bar) -->
               <template v-if="workbook && workbook.sheets.length > 0">
                 <div
-                  class="rounded-[12px] border-[0.5px] p-3 flex flex-col gap-2.5"
-                  :class="isDark ? 'bg-white/[0.03] border-white/10' : 'bg-black/[0.02] border-black/[0.08]'"
+                  class="rounded-[12px] border-[0.5px] px-3.5 py-2.5 flex flex-col gap-2.5"
+                  :class="isDark ? 'bg-white/[0.025] border-white/10' : 'bg-black/[0.02] border-black/[0.08]'"
                 >
-                  <!-- Sheet Pills (when Excel has multiple tabs) -->
-                  <div v-if="workbook.sheets.length > 1" class="flex flex-col gap-1.5">
-                    <div class="flex items-center justify-between gap-2">
-                      <span class="text-[11px] font-medium inline-flex items-center gap-1" :class="mutedClass">
-                        <Layers class="w-3 h-3" />
-                        <span>{{ pick('Select Excel Sheet', 'Pilih Sheet Excel') }}</span>
-                      </span>
-                      <span class="text-[10.5px] tabular-nums" :class="mutedClass">
-                        {{ pick('{n} sheets', '{n} sheet', { n: workbook.sheets.length }) }}
-                      </span>
-                    </div>
-                    <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
-                      <button
-                        v-for="(sheet, idx) in workbook.sheets"
-                        :key="sheet.name + idx"
-                        type="button"
-                        @click="selectSheet(idx)"
-                        class="px-2.5 py-1.5 rounded-[8px] text-[11.5px] font-medium whitespace-nowrap shrink-0 border transition-all cursor-pointer inline-flex items-center gap-1.5"
-                        :class="selectedSheetIndex === idx
-                          ? 'bg-[#0D72CB] text-white border-[#0D72CB]'
-                          : (isDark
-                            ? 'bg-white/[0.05] text-white/75 border-white/10 hover:bg-white/[0.10]'
-                            : 'bg-white text-[#1d1d1f] border-black/[0.10] hover:border-black/30')"
-                      >
-                        <span>{{ sheet.name }}</span>
-                        <span
-                          class="text-[10px] tabular-nums px-1.5 py-[1px] rounded-full"
-                          :class="selectedSheetIndex === idx
-                            ? 'bg-white/20 text-white'
-                            : (isDark ? 'bg-white/10 text-white/60' : 'bg-black/[0.05] text-[#6e6e73]')"
+                  <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <div class="flex items-center gap-2 flex-wrap min-w-0">
+                      <!-- Sheet Picker Dropdown (when workbook has multiple tabs) -->
+                      <div v-if="workbook.sheets.length > 1" class="inline-flex items-center gap-1.5">
+                        <span class="text-[11px]" :class="mutedClass">{{ pick('Sheet', 'Sheet') }}</span>
+                        <select
+                          :value="selectedSheetIndex"
+                          @change="selectSheet(Number(($event.target as HTMLSelectElement).value))"
+                          class="max-w-[200px]"
+                          :class="compactSelectClass"
                         >
-                          {{ sheet.rowCount }}
-                        </span>
-                      </button>
+                          <option
+                            v-for="(sheet, idx) in workbook.sheets"
+                            :key="sheet.name + idx"
+                            :value="idx"
+                            class="text-black bg-white"
+                          >
+                            {{ sheet.name }} ({{ sheet.rowCount }})
+                          </option>
+                        </select>
+                      </div>
+
+                      <!-- Header Row Picker (compact) -->
+                      <div class="inline-flex items-center gap-1.5">
+                        <span class="text-[11px]" :class="mutedClass">{{ pick('Header', 'Header') }}</span>
+                        <select
+                          :value="selectedHeaderRowIndex"
+                          @change="onHeaderRowChanged(Number(($event.target as HTMLSelectElement).value))"
+                          class="max-w-[200px]"
+                          :class="compactSelectClass"
+                        >
+                          <option
+                            v-for="opt in headerRowOptions"
+                            :key="opt.index"
+                            :value="opt.index"
+                            class="text-black bg-white"
+                          >
+                            {{ opt.label }}
+                          </option>
+                        </select>
+                      </div>
                     </div>
+
+                    <!-- Columns Toggle Button -->
+                    <button
+                      v-if="parsed && parsed.headers.length > 0"
+                      type="button"
+                      @click="showColumnPicker = !showColumnPicker"
+                      class="inline-flex items-center gap-1.5 text-[11.5px] font-medium px-2.5 py-1 rounded-full cursor-pointer transition-colors border-[0.5px]"
+                      :class="showColumnPicker
+                        ? (isDark ? 'bg-white/12 text-white border-white/20' : 'bg-white text-[#111111] border-black/15 shadow-xs')
+                        : (isDark ? 'bg-white/[0.04] text-white/75 border-white/10 hover:bg-white/[0.08]' : 'bg-white/80 text-[#3f3f46] border-black/[0.08] hover:bg-white')"
+                    >
+                      <span>{{ pick('{a}/{b} columns', '{a}/{b} kolom', { a: selectedColumns.size, b: parsed.headers.length }) }}</span>
+                      <ChevronDown class="w-3 h-3 transition-transform" :class="showColumnPicker ? 'rotate-180' : ''" />
+                    </button>
                   </div>
 
-                  <!-- Header Row Selector -->
-                  <div class="flex items-center justify-between gap-3">
-                    <span class="text-[11px] font-medium inline-flex items-center gap-1 shrink-0" :class="mutedClass">
-                      <span>{{ pick('Header row', 'Baris judul kolom') }}</span>
-                      <InfoHint
-                        :text="pick('If your spreadsheet has a title banner on Row 1, pick the row that has your real column names.', 'Jika spreadsheet punya judul di Baris 1, pilih baris yang berisi nama kolom sebenarnya.')"
-                      />
-                    </span>
-                    <select
-                      :value="selectedHeaderRowIndex"
-                      @change="onHeaderRowChanged(Number(($event.target as HTMLSelectElement).value))"
-                      class="max-w-[320px]"
-                      :class="selectClass"
-                    >
-                      <option
-                        v-for="opt in headerRowOptions"
-                        :key="opt.index"
-                        :value="opt.index"
-                        class="text-black bg-white"
+                  <!-- Expandable Column Picker (Open by default on initial import; collapsed by default on updates where existing columns auto-match) -->
+                  <div
+                    v-if="showColumnPicker && parsed && parsed.headers.length > 0"
+                    class="pt-2 border-t-[0.5px] flex flex-col gap-2"
+                    :class="isDark ? 'border-white/10' : 'border-black/[0.07]'"
+                  >
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-[11px]" :class="mutedClass">
+                        {{
+                          isUpdateMode
+                            ? pick('Matched to your current database columns. Click any column to add or exclude it.', 'Otomatis dicocokkan dengan kolom database saat ini. Klik kolom untuk menambah atau melepas.')
+                            : pick('Click any column to include or exclude it from import.', 'Klik kolom mana saja untuk memilih atau melepas dari impor.')
+                        }}
+                      </span>
+                      <div class="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          @click="selectAllColumns"
+                          class="text-[11px] font-medium text-[#0D72CB] hover:underline bg-transparent border-0 p-0 cursor-pointer"
+                        >
+                          {{ pick('All', 'Semua') }}
+                        </button>
+                        <span class="opacity-25 text-[10px]">·</span>
+                        <button
+                          type="button"
+                          @click="clearSelectedColumns"
+                          class="text-[11px] font-medium hover:underline bg-transparent border-0 p-0 cursor-pointer"
+                          :class="mutedClass"
+                        >
+                          {{ pick('None', 'Kosongkan') }}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div class="flex flex-wrap gap-1.5">
+                      <button
+                        v-for="col in parsed.headers"
+                        :key="col"
+                        type="button"
+                        @click="toggleColumn(col)"
+                        class="px-2.5 py-1 rounded-full text-[11.5px] font-medium cursor-pointer transition-all inline-flex items-center gap-1.5 border-[0.5px]"
+                        :class="selectedColumns.has(col)
+                          ? (isDark
+                            ? 'bg-white text-[#111111] border-white'
+                            : 'bg-[#111111] text-white border-[#111111]')
+                          : (isDark
+                            ? 'bg-white/[0.04] text-white/50 border-white/10 hover:text-white/85'
+                            : 'bg-white text-[#737373] border-black/[0.10] hover:text-[#111111]')"
                       >
-                        {{ opt.label }}
-                      </option>
-                    </select>
+                        <Check v-if="selectedColumns.has(col)" class="w-3 h-3 stroke-[2.4] shrink-0" />
+                        <span>{{ col }}</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               </template>
 
-              <!-- Unified Dynamic Column Picker (Admin picks exactly what info they want!) -->
-              <template v-if="parsed && parsed.headers.length > 0 && parsed.rawRows.length > 0">
+              <!-- ============================================================ -->
+              <!-- UPDATE MODE: CLEAN APPLE DIFF VIEW (No noisy KPI box clutter) -->
+              <!-- ============================================================ -->
+              <template v-if="isUpdateMode && parsed && parsed.rawRows.length > 0 && selectedHeaderList.length > 0">
                 <div
-                  class="rounded-[12px] p-3 border-[0.5px] flex flex-col gap-2"
-                  :class="isDark ? 'bg-white/[0.03] border-white/10' : 'bg-white border-black/[0.09]'"
+                  class="rounded-[14px] border-[0.5px] overflow-hidden flex flex-col"
+                  :class="isDark ? 'bg-white/[0.025] border-white/10' : 'bg-white border-black/[0.09]'"
                 >
-                  <div class="flex items-center justify-between gap-2">
-                    <div class="flex items-center gap-1.5 min-w-0">
-                      <span class="text-[12px] font-medium">
-                        {{ pick('Columns to import', 'Kolom yang diimpor') }}
+                  <!-- Clean Single-Row Summary Bar -->
+                  <div
+                    class="px-4 py-3 flex items-center justify-between gap-3 flex-wrap border-b-[0.5px]"
+                    :class="isDark ? 'border-white/10 bg-white/[0.02]' : 'border-black/[0.06] bg-black/[0.015]'"
+                  >
+                    <div class="flex items-center gap-2 flex-wrap min-w-0">
+                      <Loader2 v-if="isPreviewingDiff" class="w-3.5 h-3.5 animate-spin text-[#0D72CB] shrink-0" />
+                      <template v-else-if="syncPreview">
+                        <template v-if="hasAnyChange">
+                          <span
+                            v-if="syncPreview.addedCount > 0"
+                            class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11.5px] font-medium tabular-nums"
+                            :class="isDark ? 'bg-emerald-500/18 text-emerald-300' : 'bg-emerald-50 text-emerald-700'"
+                          >
+                            +{{ syncPreview.addedCount }} {{ pick('new', 'baru') }}
+                          </span>
+                          <span
+                            v-if="syncPreview.updatedCount > 0"
+                            class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11.5px] font-medium tabular-nums"
+                            :class="isDark ? 'bg-[#0D72CB]/22 text-[#80C2F9]' : 'bg-[#0D72CB]/10 text-[#0D72CB]'"
+                          >
+                            {{ syncPreview.updatedCount }} {{ pick('updated', 'diubah') }}
+                          </span>
+                          <span
+                            v-if="syncPreview.removedCount > 0"
+                            class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11.5px] font-medium tabular-nums"
+                            :class="isDark ? 'bg-rose-500/18 text-rose-300' : 'bg-rose-50 text-rose-700'"
+                          >
+                            −{{ syncPreview.removedCount }} {{ pick('removed', 'dihapus') }}
+                          </span>
+                          <span class="text-[11.5px] tabular-nums" :class="mutedClass">
+                            {{ pick('{n} unchanged', '{n} tetap sama', { n: syncPreview.unchangedCount }) }}
+                          </span>
+                        </template>
+                        <div v-else class="inline-flex items-center gap-1.5 text-[12.5px] font-medium">
+                          <CheckCircle2 class="w-4 h-4 text-emerald-500 shrink-0" />
+                          <span>{{ pick('Already up to date', 'Data sudah paling baru') }}</span>
+                          <span class="text-[11.5px] font-normal tabular-nums" :class="mutedClass">
+                            · {{ pick('{n} guests matched', '{n} tamu cocok', { n: syncPreview.unchangedCount }) }}
+                          </span>
+                        </div>
+                      </template>
+                      <span v-else class="text-[12px]" :class="mutedClass">
+                        {{ pick('Comparing with current database…', 'Membandingkan dengan database saat ini…') }}
                       </span>
-                      <span class="text-[11px] tabular-nums" :class="mutedClass">
-                        ({{ selectedColumns.size }}/{{ parsed.headers.length }})
-                      </span>
-                      <InfoHint
-                        :text="pick('Click any column from your spreadsheet to include or exclude it. Selected columns can be used for guest verification and the Confirmation Modal in Studio.', 'Klik kolom mana saja dari spreadsheet untuk memilih atau melepasnya. Kolom yang dipilih bisa dipakai untuk verifikasi tamu dan Modal Konfirmasi di Studio.')"
-                      />
                     </div>
-                    <div class="flex items-center gap-2 shrink-0">
+
+                    <!-- Sync vs Merge Switch -->
+                    <div class="studio-segmented-track w-fit shrink-0" :class="isDark ? 'is-dark' : ''">
                       <button
                         type="button"
-                        @click="selectAllColumns"
-                        class="text-[11px] font-medium text-[#0D72CB] hover:underline bg-transparent border-0 p-0 cursor-pointer"
+                        @click="syncMode = 'sync'"
+                        class="studio-segmented-tab h-[24px] px-2.5 text-[11px] cursor-pointer"
+                        :class="[isDark ? 'is-dark' : '', syncMode === 'sync' ? 'is-active' : '']"
+                        :title="pick('Match spreadsheet exactly (adds, updates, and removes missing rows)', 'Cocokkan persis dengan spreadsheet (tambah, ubah, dan hapus baris yang tidak ada)')"
                       >
-                        {{ pick('Select All', 'Pilih Semua') }}
+                        {{ pick('Full Sync', 'Sinkron Penuh') }}
                       </button>
-                      <span class="opacity-25 text-[10px]">·</span>
                       <button
                         type="button"
-                        @click="clearSelectedColumns"
-                        class="text-[11px] font-medium hover:underline bg-transparent border-0 p-0 cursor-pointer"
-                        :class="mutedClass"
+                        @click="syncMode = 'merge'"
+                        class="studio-segmented-tab h-[24px] px-2.5 text-[11px] cursor-pointer"
+                        :class="[isDark ? 'is-dark' : '', syncMode === 'merge' ? 'is-active' : '']"
+                        :title="pick('Add new rows and update existing rows without deleting anyone', 'Tambah dan perbarui data tanpa menghapus tamu yang sudah ada')"
                       >
-                        {{ pick('Clear', 'Kosongkan') }}
+                        {{ pick('Add & Update Only', 'Tambah & Ubah Saja') }}
                       </button>
                     </div>
                   </div>
 
-                  <div class="flex flex-wrap gap-1.5">
-                    <button
-                      v-for="col in parsed.headers"
-                      :key="col"
-                      type="button"
-                      @click="toggleColumn(col)"
-                      class="px-2.5 py-1 rounded-full text-[11.5px] font-medium cursor-pointer transition-all inline-flex items-center gap-1.5 border"
-                      :class="selectedColumns.has(col)
-                        ? (isDark
-                          ? 'bg-[#0D72CB]/25 text-white border-[#0D72CB]/60'
-                          : 'bg-[#0D72CB]/[0.09] text-[#0D72CB] border-[#0D72CB]/35')
-                        : (isDark
-                          ? 'bg-white/[0.03] text-white/45 border-white/10 hover:text-white/75'
-                          : 'bg-black/[0.02] text-[#737373] border-black/[0.08] hover:text-[#111111]')"
+                  <!-- Optional Schema Change Notice (only shown if admin explicitly added/removed columns) -->
+                  <div
+                    v-if="syncPreview && (syncPreview.addedColumns.length > 0 || syncPreview.removedColumns.length > 0)"
+                    class="px-4 py-2 border-b-[0.5px] flex items-center gap-1.5 flex-wrap text-[11px]"
+                    :class="isDark ? 'border-white/[0.08] bg-white/[0.015]' : 'border-black/[0.05] bg-black/[0.01]'"
+                  >
+                    <span :class="mutedClass">{{ pick('Column changes:', 'Perubahan kolom:') }}</span>
+                    <span
+                      v-for="col in syncPreview.addedColumns"
+                      :key="'add-c-' + col"
+                      class="px-2 py-0.5 rounded-full text-[10.5px] font-medium"
+                      :class="isDark ? 'bg-[#0D72CB]/20 text-[#80C2F9]' : 'bg-[#0D72CB]/10 text-[#0D72CB]'"
                     >
-                      <Check v-if="selectedColumns.has(col)" class="w-3 h-3 stroke-[2.4] shrink-0" />
-                      <span>{{ col }}</span>
+                      + {{ col }}
+                    </span>
+                    <span
+                      v-for="col in syncPreview.removedColumns"
+                      :key="'rem-c-' + col"
+                      class="px-2 py-0.5 rounded-full text-[10.5px] font-medium"
+                      :class="isDark ? 'bg-rose-500/18 text-rose-300' : 'bg-rose-50 text-rose-700'"
+                    >
+                      − {{ col }}
+                    </span>
+                  </div>
+
+                  <!-- Already-Registered Safeguard -->
+                  <label
+                    v-if="syncPreview && syncMode === 'sync' && syncPreview.removedClaimedCount > 0"
+                    class="px-4 py-2.5 border-b-[0.5px] flex items-center gap-2 cursor-pointer text-[11.5px]"
+                    :class="isDark ? 'bg-amber-500/10 border-amber-400/20 text-amber-200' : 'bg-amber-50/80 border-amber-200/70 text-amber-900'"
+                  >
+                    <input
+                      v-model="keepClaimedOnRemove"
+                      type="checkbox"
+                      class="accent-[#0D72CB] rounded shrink-0"
+                    />
+                    <span>
+                      {{
+                        pick(
+                          'Keep {n} already-registered guests missing from this file so their active QR passes stay valid.',
+                          'Pertahankan {n} tamu yang sudah terdaftar namun tidak ada di file baru agar tiket QR aktif tetap berlaku.',
+                          { n: syncPreview.removedClaimedCount }
+                        )
+                      }}
+                    </span>
+                  </label>
+
+                  <!-- Filter Bar (only when multiple change categories exist) -->
+                  <div
+                    v-if="syncPreview && activeChangeCategoryCount > 1"
+                    class="px-4 py-2 border-b-[0.5px] flex items-center gap-1.5"
+                    :class="isDark ? 'border-white/[0.08]' : 'border-black/[0.05]'"
+                  >
+                    <button
+                      v-for="tab in diffFilterTabs"
+                      :key="tab.id"
+                      type="button"
+                      @click="diffFilter = tab.id"
+                      class="px-2.5 py-0.5 rounded-full text-[11px] font-medium cursor-pointer transition-colors border-0"
+                      :class="diffFilter === tab.id
+                        ? (isDark ? 'bg-white text-[#111111]' : 'bg-[#111111] text-white')
+                        : (isDark ? 'bg-transparent text-white/55 hover:text-white' : 'bg-transparent text-[#6e6e73] hover:text-[#111111]')"
+                    >
+                      {{ tab.label }} ({{ tab.count }})
                     </button>
                   </div>
-                </div>
 
-                <!-- Real Spreadsheet Preview Table (Strictly the Admin's Selected Columns) -->
+                  <!-- Clean 3-Column Diff Table -->
+                  <div
+                    v-if="syncPreview && visibleDiffRows.length > 0"
+                    class="max-h-[268px] overflow-y-auto overflow-x-auto"
+                  >
+                    <table class="w-full text-left border-collapse text-[12px]">
+                      <thead
+                        class="sticky top-0 z-10 border-b-[0.5px] text-[10.5px] uppercase tracking-[0.04em]"
+                        :class="isDark ? 'bg-[#1b1b1e] border-white/10 text-white/45' : 'bg-[#fafafa] border-black/[0.06] text-[#86868b]'"
+                      >
+                        <tr>
+                          <th class="px-4 py-2 font-medium w-[34%]">{{ pick('Guest', 'Tamu') }}</th>
+                          <th class="px-3 py-2 font-medium w-[20%]">{{ pick('Field', 'Kolom') }}</th>
+                          <th class="px-4 py-2 font-medium">{{ pick('Change', 'Perubahan') }}</th>
+                        </tr>
+                      </thead>
+                      <tbody class="divide-y-[0.5px]" :class="isDark ? 'divide-white/[0.06]' : 'divide-black/[0.05]'">
+                        <tr v-for="row in visibleDiffRows" :key="row.key">
+                          <td class="px-4 py-2.5 align-top">
+                            <div
+                              class="font-medium leading-[1.35] truncate max-w-[230px]"
+                              :class="row.kind === 'removed' ? 'line-through opacity-60' : ''"
+                            >
+                              {{ row.displayName }}
+                            </div>
+                            <div v-if="row.identifier" class="text-[10.5px] font-mono mt-0.5 truncate max-w-[230px]" :class="mutedClass">
+                              {{ row.identifier }}
+                            </div>
+                          </td>
+                          <td class="px-3 py-2.5 align-top">
+                            <template v-if="row.kind === 'updated'">
+                              <div
+                                v-for="(c, ci) in row.changes"
+                                :key="ci"
+                                class="text-[11.5px] leading-[20px] whitespace-nowrap"
+                                :class="mutedClass"
+                              >
+                                {{ c.field }}
+                              </div>
+                            </template>
+                            <span
+                              v-else-if="row.kind === 'added'"
+                              class="inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-medium"
+                              :class="isDark ? 'bg-emerald-500/18 text-emerald-300' : 'bg-emerald-50 text-emerald-700'"
+                            >
+                              {{ pick('New guest', 'Tamu baru') }}
+                            </span>
+                            <span
+                              v-else
+                              class="inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-medium"
+                              :class="isDark ? 'bg-rose-500/18 text-rose-300' : 'bg-rose-50 text-rose-700'"
+                            >
+                              {{ pick('Removed', 'Dihapus') }}
+                            </span>
+                          </td>
+                          <td class="px-4 py-2.5 align-top">
+                            <template v-if="row.kind === 'updated'">
+                              <div
+                                v-for="(c, ci) in row.changes"
+                                :key="ci"
+                                class="text-[11.5px] leading-[20px] flex items-center gap-1.5 flex-wrap"
+                              >
+                                <span
+                                  class="truncate max-w-[160px]"
+                                  :class="c.from ? (isDark ? 'text-white/40 line-through' : 'text-black/40 line-through') : mutedClass"
+                                >
+                                  {{ c.from || '—' }}
+                                </span>
+                                <span class="opacity-40">→</span>
+                                <span class="font-medium truncate max-w-[190px]" :class="isDark ? 'text-white' : 'text-[#111111]'">
+                                  {{ c.to || '—' }}
+                                </span>
+                              </div>
+                            </template>
+                            <span v-else-if="row.kind === 'added'" class="text-[11.5px]" :class="mutedClass">
+                              {{ pick('Will be added to database', 'Akan ditambahkan ke database') }}
+                            </span>
+                            <span v-else class="text-[11.5px]" :class="mutedClass">
+                              {{ pick('Not present in uploaded file', 'Tidak ada di file terbaru') }}
+                            </span>
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                    <div
+                      v-if="hasTruncatedSamples"
+                      class="px-4 py-2 text-[11px] border-t-[0.5px]"
+                      :class="isDark ? 'border-white/[0.06] text-white/45' : 'border-black/[0.05] text-[#6e6e73]'"
+                    >
+                      {{ pick('Showing first {shown} of {total} changed guests.', 'Menampilkan {shown} pertama dari {total} tamu yang berubah.', { shown: visibleDiffRows.length, total: totalDiffRowCount }) }}
+                    </div>
+                  </div>
+                </div>
+              </template>
+
+              <!-- ============================================================ -->
+              <!-- FIRST-TIME IMPORT: CLEAN DATA PREVIEW TABLE                  -->
+              <!-- ============================================================ -->
+              <template v-else-if="!isUpdateMode && parsed && parsed.rawRows.length > 0 && selectedHeaderList.length > 0">
                 <div
-                  v-if="selectedHeaderList.length > 0"
                   class="rounded-[12px] border-[0.5px] overflow-hidden"
                   :class="isDark ? 'border-white/10' : 'border-black/[0.08]'"
                 >
-                  <div class="px-3 py-2 text-[11px] font-medium flex items-center justify-between" :class="isDark ? 'bg-white/[0.04]' : 'bg-black/[0.03]'">
-                    <span>{{ pick('Preview ({n} guests ready)', 'Pratinjau ({n} tamu siap)', { n: mappedPreview.length }) }}</span>
+                  <div class="px-3.5 py-2 text-[11px] font-medium flex items-center justify-between" :class="isDark ? 'bg-white/[0.04]' : 'bg-black/[0.025]'">
+                    <span>{{ pick('{n} guests ready to import', '{n} tamu siap diimpor', { n: mappedPreview.length }) }}</span>
                     <span :class="mutedClass">{{ pick('First {n} rows', '{n} baris pertama', { n: Math.min(5, mappedPreview.length) }) }}</span>
                   </div>
                   <div class="overflow-x-auto">
@@ -282,241 +519,56 @@
                     </table>
                   </div>
                 </div>
-
-                <p v-else class="text-[12px] text-center py-2" :class="mutedClass">
-                  {{ pick('Select at least one column above to import.', 'Pilih minimal satu kolom di atas untuk diimpor.') }}
-                </p>
-
-                <!-- Smart Update Diff Preview & Controls (Shown automatically when updating an existing database) -->
-                <div
-                  v-if="existingCount > 0 && selectedHeaderList.length > 0"
-                  class="rounded-[12px] border-[0.5px] p-3 flex flex-col gap-2.5"
-                  :class="isDark ? 'bg-white/[0.03] border-white/10' : 'bg-[#0D72CB]/[0.03] border-[#0D72CB]/20'"
-                >
-                  <div class="flex items-center justify-between gap-2 flex-wrap">
-                    <div class="flex items-center gap-1.5">
-                      <GitCompare class="w-3.5 h-3.5 text-[#0D72CB] shrink-0" />
-                      <span class="text-[12px] font-medium">
-                        {{ pick('Changes detected', 'Perubahan terdeteksi') }}
-                      </span>
-                      <Loader2 v-if="isPreviewingDiff" class="w-3 h-3 animate-spin text-[#0D72CB]" />
-                    </div>
-
-                    <div class="studio-segmented-track w-fit" :class="isDark ? 'is-dark' : ''">
-                      <button
-                        type="button"
-                        @click="syncMode = 'sync'"
-                        class="studio-segmented-tab h-[24px] px-2.5 text-[11px] cursor-pointer"
-                        :class="[isDark ? 'is-dark' : '', syncMode === 'sync' ? 'is-active' : '']"
-                      >
-                        {{ pick('Smart Sync', 'Sinkron Penuh') }}
-                      </button>
-                      <button
-                        type="button"
-                        @click="syncMode = 'merge'"
-                        class="studio-segmented-tab h-[24px] px-2.5 text-[11px] cursor-pointer"
-                        :class="[isDark ? 'is-dark' : '', syncMode === 'merge' ? 'is-active' : '']"
-                      >
-                        {{ pick('Merge Only', 'Gabung Saja') }}
-                      </button>
-                    </div>
-                  </div>
-
-                  <template v-if="syncPreview">
-                    <!-- Schema / Column Changes (e.g. + Email added by HR) -->
-                    <div
-                      v-if="syncPreview.addedColumns.length > 0 || syncPreview.removedColumns.length > 0"
-                      class="flex flex-wrap items-center gap-1.5"
-                    >
-                      <span class="text-[10.5px] font-medium mr-0.5" :class="mutedClass">
-                        {{ pick('Columns:', 'Kolom:') }}
-                      </span>
-                      <span
-                        v-for="col in syncPreview.addedColumns"
-                        :key="'add-col-' + col"
-                        class="px-2 py-0.5 rounded-full text-[10.5px] font-medium border"
-                        :class="isDark
-                          ? 'bg-[#0D72CB]/25 text-[#7CC0F7] border-[#0D72CB]/50'
-                          : 'bg-[#0D72CB]/10 text-[#0D72CB] border-[#0D72CB]/30'"
-                      >
-                        + {{ col }}
-                      </span>
-                      <span
-                        v-for="col in syncPreview.removedColumns"
-                        :key="'rem-col-' + col"
-                        class="px-2 py-0.5 rounded-full text-[10.5px] font-medium border"
-                        :class="isDark
-                          ? 'bg-rose-500/15 text-rose-300 border-rose-400/30'
-                          : 'bg-rose-50 text-rose-700 border-rose-200'"
-                      >
-                        − {{ col }}
-                      </span>
-                    </div>
-
-                    <!-- 4-Stat Diff Strip -->
-                    <div class="grid grid-cols-4 gap-1.5">
-                      <div
-                        class="rounded-[9px] px-2.5 py-2 border-[0.5px] flex flex-col"
-                        :class="isDark ? 'bg-white/[0.04] border-white/10' : 'bg-white border-black/[0.08]'"
-                      >
-                        <span class="text-[10px] uppercase tracking-[0.04em]" :class="mutedClass">{{ pick('Added', 'Baru') }}</span>
-                        <span class="text-[14px] font-semibold tabular-nums text-emerald-600">+{{ syncPreview.addedCount }}</span>
-                      </div>
-                      <div
-                        class="rounded-[9px] px-2.5 py-2 border-[0.5px] flex flex-col"
-                        :class="isDark ? 'bg-white/[0.04] border-white/10' : 'bg-white border-black/[0.08]'"
-                      >
-                        <span class="text-[10px] uppercase tracking-[0.04em]" :class="mutedClass">{{ pick('Updated', 'Diubah') }}</span>
-                        <span class="text-[14px] font-semibold tabular-nums text-[#0D72CB]">~{{ syncPreview.updatedCount }}</span>
-                      </div>
-                      <div
-                        class="rounded-[9px] px-2.5 py-2 border-[0.5px] flex flex-col"
-                        :class="isDark ? 'bg-white/[0.04] border-white/10' : 'bg-white border-black/[0.08]'"
-                      >
-                        <span class="text-[10px] uppercase tracking-[0.04em]" :class="mutedClass">{{ pick('Removed', 'Dihapus') }}</span>
-                        <span class="text-[14px] font-semibold tabular-nums" :class="syncPreview.removedCount > 0 ? 'text-rose-600' : mutedClass">−{{ syncPreview.removedCount }}</span>
-                      </div>
-                      <div
-                        class="rounded-[9px] px-2.5 py-2 border-[0.5px] flex flex-col"
-                        :class="isDark ? 'bg-white/[0.04] border-white/10' : 'bg-white border-black/[0.08]'"
-                      >
-                        <span class="text-[10px] uppercase tracking-[0.04em]" :class="mutedClass">{{ pick('Same', 'Tetap') }}</span>
-                        <span class="text-[14px] font-semibold tabular-nums" :class="mutedClass">{{ syncPreview.unchangedCount }}</span>
-                      </div>
-                    </div>
-
-                    <!-- Already-Registered Safeguard -->
-                    <label
-                      v-if="syncMode === 'sync' && syncPreview.removedClaimedCount > 0"
-                      class="rounded-[9px] px-2.5 py-2 border flex items-start gap-2 cursor-pointer text-[11px]"
-                      :class="isDark ? 'bg-amber-500/10 border-amber-400/25 text-amber-200' : 'bg-amber-50 border-amber-200 text-amber-900'"
-                    >
-                      <input
-                        v-model="keepClaimedOnRemove"
-                        type="checkbox"
-                        class="mt-0.5 accent-[#0D72CB] rounded shrink-0"
-                      />
-                      <span>
-                        {{
-                          pick(
-                            'Protect {n} already-registered guests missing from this file (recommended so active QR passes stay linked).',
-                            'Lindungi {n} tamu yang sudah terdaftar namun tidak ada di file baru ini (disarankan agar tiket QR aktif tetap terhubung).',
-                            { n: syncPreview.removedClaimedCount }
-                          )
-                        }}
-                      </span>
-                    </label>
-
-                    <!-- Expandable Cell-Level Change Inspector -->
-                    <div v-if="syncPreview.updatedSamples.length > 0 || syncPreview.addedSamples.length > 0 || syncPreview.removedSamples.length > 0" class="flex flex-col gap-1.5">
-                      <button
-                        type="button"
-                        @click="showDiffDetails = !showDiffDetails"
-                        class="self-start inline-flex items-center gap-1 text-[11px] font-medium text-[#0D72CB] hover:underline bg-transparent border-0 p-0 cursor-pointer"
-                      >
-                        <span>
-                          {{
-                            showDiffDetails
-                              ? pick('Hide change details', 'Sembunyikan detail perubahan')
-                              : pick('Inspect exact changes', 'Lihat detail perubahan')
-                          }}
-                        </span>
-                        <ChevronDown class="w-3.5 h-3.5 transition-transform" :class="showDiffDetails ? 'rotate-180' : ''" />
-                      </button>
-
-                      <div
-                        v-if="showDiffDetails"
-                        class="max-h-[168px] overflow-y-auto rounded-[9px] border-[0.5px] divide-y-[0.5px] text-[11px]"
-                        :class="isDark ? 'bg-black/25 border-white/10 divide-white/[0.06]' : 'bg-white border-black/[0.08] divide-black/[0.05]'"
-                      >
-                        <div
-                          v-for="u in syncPreview.updatedSamples"
-                          :key="'upd-' + u.id"
-                          class="px-2.5 py-1.5 flex flex-col gap-0.5"
-                        >
-                          <div class="flex items-center justify-between gap-2">
-                            <span class="font-medium truncate">{{ u.displayName }}</span>
-                            <span class="text-[10px] font-medium text-[#0D72CB] shrink-0">{{ pick('Updated', 'Diubah') }}</span>
-                          </div>
-                          <div class="flex flex-wrap gap-x-2.5 gap-y-0.5 text-[10.5px]" :class="mutedClass">
-                            <span v-for="(c, ci) in u.changes.slice(0, 4)" :key="ci">
-                              <strong class="font-medium">{{ c.field }}:</strong>
-                              {{ c.from || '—' }} → <span :class="isDark ? 'text-white' : 'text-[#111111]'">{{ c.to || '—' }}</span>
-                            </span>
-                          </div>
-                        </div>
-                        <div
-                          v-for="a in syncPreview.addedSamples.slice(0, 10)"
-                          :key="'add-' + a.id"
-                          class="px-2.5 py-1.5 flex items-center justify-between gap-2"
-                        >
-                          <span class="truncate">{{ a.displayName }} <span v-if="a.identifier" :class="mutedClass">· {{ a.identifier }}</span></span>
-                          <span class="text-[10px] font-medium text-emerald-600 shrink-0">+ {{ pick('New', 'Baru') }}</span>
-                        </div>
-                        <div
-                          v-for="r in syncPreview.removedSamples.slice(0, 10)"
-                          :key="'rem-' + r.id"
-                          class="px-2.5 py-1.5 flex items-center justify-between gap-2"
-                        >
-                          <span class="truncate line-through opacity-75">{{ r.displayName }} <span v-if="r.identifier">· {{ r.identifier }}</span></span>
-                          <span class="text-[10px] font-medium text-rose-600 shrink-0">− {{ pick('Removed', 'Dihapus') }}</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <p class="text-[10.5px]" :class="mutedClass">
-                      {{
-                        pick(
-                          'A backup snapshot of your current database ({n} rows) will be saved automatically so you can roll back anytime.',
-                          'Salinan versi database saat ini ({n} baris) akan disimpan otomatis agar kamu bisa rollback kapan saja.',
-                          { n: syncPreview.existingTotal }
-                        )
-                      }}
-                    </p>
-                  </template>
-                </div>
               </template>
+
+              <p
+                v-else-if="parsed && parsed.rawRows.length > 0 && selectedHeaderList.length === 0"
+                class="text-[12px] text-center py-3"
+                :class="mutedClass"
+              >
+                {{ pick('Select at least one column above to continue.', 'Pilih minimal satu kolom di atas untuk melanjutkan.') }}
+              </p>
 
               <p
                 v-else-if="workbook && workbook.sheets.length > 0 && !parseError"
                 class="text-[12px] text-center py-3"
                 :class="mutedClass"
               >
-                {{ pick('This sheet has no guest rows. Try selecting a different sheet tab above.', 'Sheet ini belum punya baris data tamu. Coba pilih tab sheet lain di atas.') }}
+                {{ pick('This sheet has no guest rows. Try selecting a different sheet above.', 'Sheet ini belum punya baris data tamu. Coba pilih sheet lain di atas.') }}
               </p>
             </div>
 
             <!-- Sticky Footer -->
             <div
-              class="px-5 py-3.5 border-t-[0.5px] flex items-center justify-end gap-2 shrink-0"
+              class="px-5 py-3.5 border-t-[0.5px] flex items-center justify-between gap-3 shrink-0"
               :class="isDark ? 'border-white/10' : 'border-black/[0.07]'"
             >
-              <button
-                type="button"
-                @click="close"
-                class="editor-glass-btn h-[34px] px-4 rounded-full text-[12px] font-medium cursor-pointer apple-press"
-                :class="isDark ? 'is-dark' : ''"
-              >
-                {{ pick('Cancel', 'Batal') }}
-              </button>
-              <button
-                type="button"
-                :disabled="isSubmitting || mappedPreview.length === 0 || selectedColumns.size === 0"
-                @click="submitImport"
-                class="editor-primary-btn h-[34px] px-4 rounded-full text-[12px] font-medium cursor-pointer disabled:opacity-40 apple-press inline-flex items-center gap-1.5"
-                :class="isDark ? 'is-dark' : ''"
-              >
-                <Upload class="w-3.5 h-3.5" />
-                <span>
-                  {{
-                    isSubmitting
-                      ? (existingCount > 0 ? pick('Updating…', 'Memperbarui…') : pick('Importing…', 'Mengimpor…'))
-                      : (existingCount > 0
-                          ? pick('Apply Update ({n} rows)', 'Terapkan Pembaruan ({n} baris)', { n: syncPreview?.resultingTotal ?? mappedPreview.length })
-                          : pick('Import {n} Guests', 'Impor {n} Tamu', { n: mappedPreview.length }))
-                  }}
-                </span>
-              </button>
+              <span class="text-[11px] truncate" :class="mutedClass">
+                <template v-if="isUpdateMode && workbook">
+                  {{ pick('Automatic backup snapshot saved before applying', 'Salinan cadangan tersimpan otomatis sebelum diterapkan') }}
+                </template>
+              </span>
+
+              <div class="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  @click="close"
+                  class="editor-glass-btn h-[34px] px-4 rounded-full text-[12px] font-medium cursor-pointer apple-press"
+                  :class="isDark ? 'is-dark' : ''"
+                >
+                  {{ pick('Cancel', 'Batal') }}
+                </button>
+                <button
+                  type="button"
+                  :disabled="isApplyDisabled"
+                  @click="submitImport"
+                  class="editor-primary-btn h-[34px] px-4 rounded-full text-[12px] font-medium cursor-pointer disabled:opacity-40 apple-press inline-flex items-center gap-1.5"
+                  :class="isDark ? 'is-dark' : ''"
+                >
+                  <Upload class="w-3.5 h-3.5" />
+                  <span>{{ primaryButtonLabel }}</span>
+                </button>
+              </div>
             </div>
           </template>
 
@@ -615,20 +667,22 @@
 
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue';
-import { Check, ChevronDown, FileSpreadsheet, GitCompare, Layers, Loader2, Plus, Upload, X } from 'lucide-vue-next';
-import InfoHint from '../common/InfoHint.vue';
+import { Check, CheckCircle2, ChevronDown, FileSpreadsheet, Loader2, Plus, Upload, X } from 'lucide-vue-next';
 import {
   parseAllowlistWorkbook,
   buildSheetFromGrid,
   guessColumnMapping,
   applyColumnMapping,
+  selectDefaultColumnsForUpdate,
   type ParsedAllowlistSheet,
   type ParsedAllowlistWorkbook
 } from '../../utils/allowlistParser.ts';
 import {
   applyAllowlistSyncApi,
   previewAllowlistSyncApi,
+  fetchAllowlistApi,
   addAllowlistEntryApi,
+  type AllowlistCellChange,
   type AllowlistEntry,
   type AllowlistRevisionMeta,
   type AllowlistStats,
@@ -642,9 +696,11 @@ const props = withDefaults(defineProps<{
   isOpen: boolean;
   pageId: string;
   existingCount?: number;
+  existingColumns?: string[];
   dark?: boolean;
 }>(), {
   existingCount: 0,
+  existingColumns: () => [],
   dark: false
 });
 
@@ -661,6 +717,7 @@ const emit = defineEmits<{
 }>();
 
 const isDark = computed(() => Boolean(props.dark));
+const isUpdateMode = computed(() => props.existingCount > 0);
 const modeTab = ref<'file' | 'single'>('file');
 const fileName = ref('');
 const workbook = ref<ParsedAllowlistWorkbook | null>(null);
@@ -668,14 +725,47 @@ const selectedSheetIndex = ref(0);
 const selectedHeaderRowIndex = ref(0);
 const parsed = ref<ParsedAllowlistSheet | null>(null);
 const selectedColumns = ref<Set<string>>(new Set());
+const fetchedExistingColumns = ref<string[]>([]);
+const showColumnPicker = ref(false);
 const syncMode = ref<'sync' | 'merge'>('sync');
 const keepClaimedOnRemove = ref(true);
 const syncPreview = ref<AllowlistSyncPreview | null>(null);
 const isPreviewingDiff = ref(false);
-const showDiffDetails = ref(false);
+const diffFilter = ref<'all' | 'updated' | 'added' | 'removed'>('all');
 const parseError = ref('');
 const isSubmitting = ref(false);
 let previewTimer: ReturnType<typeof setTimeout> | null = null;
+
+const resolvedExistingColumns = computed<string[]>(() => {
+  if (props.existingColumns && props.existingColumns.length > 0) return props.existingColumns;
+  return fetchedExistingColumns.value;
+});
+
+watch(
+  () => props.isOpen,
+  async (open) => {
+    if (!open) return;
+    showColumnPicker.value = !isUpdateMode.value;
+    diffFilter.value = 'all';
+    // If mounted from a view that didn't pass existingColumns (e.g. QueueSettingsPanel),
+    // fetch existing schema once so uploaded spreadsheets auto-match columns cleanly.
+    if (props.existingCount > 0 && (!props.existingColumns || props.existingColumns.length === 0) && props.pageId) {
+      try {
+        const res = await fetchAllowlistApi(props.pageId);
+        const cols: string[] = [];
+        if (res.entries.some(e => Boolean(e.full_name?.trim()))) cols.push('Full Name');
+        if (res.entries.some(e => Boolean(e.phone?.trim()))) cols.push('WhatsApp');
+        if (res.entries.some(e => Boolean(e.email?.trim()))) cols.push('Email');
+        if (res.entries.some(e => Boolean(e.note?.trim()))) cols.push('Note');
+        for (const c of res.columns || []) cols.push(c);
+        fetchedExistingColumns.value = cols;
+      } catch {
+        fetchedExistingColumns.value = [];
+      }
+    }
+  },
+  { immediate: true }
+);
 
 const single = reactive({
   full_name: '',
@@ -711,7 +801,7 @@ const headerRowOptions = computed(() => {
     opts.push({
       index: i,
       label: snippet
-        ? pick('Row {n} — {sample}', 'Baris {n} — {sample}', { n: i + 1, sample: snippet.slice(0, 42) + (snippet.length > 42 ? '…' : '') })
+        ? pick('Row {n} ({sample})', 'Baris {n} ({sample})', { n: i + 1, sample: snippet.slice(0, 28) + (snippet.length > 28 ? '…' : '') })
         : pick('Row {n} (empty)', 'Baris {n} (kosong)', { n: i + 1 })
     });
   }
@@ -722,8 +812,6 @@ const selectedHeaderList = computed(() =>
   (parsed.value?.headers || []).filter(h => selectedColumns.value.has(h))
 );
 
-// Automatically detect Name / Phone / Email / Note ONLY among the columns the admin chose to keep;
-// every other selected column is saved verbatim in extra_fields.
 const effectiveMapping = computed(() => guessColumnMapping(selectedHeaderList.value));
 
 const excludedColumns = computed(() => {
@@ -746,6 +834,114 @@ const previewRawRows = computed(() => {
     .slice(0, 5);
 });
 
+const totalDiffRowCount = computed(() => {
+  if (!syncPreview.value) return 0;
+  return syncPreview.value.addedCount + syncPreview.value.updatedCount + syncPreview.value.removedCount;
+});
+
+const hasAnyChange = computed(() => {
+  if (!syncPreview.value) return false;
+  return (
+    totalDiffRowCount.value > 0 ||
+    syncPreview.value.addedColumns.length > 0 ||
+    syncPreview.value.removedColumns.length > 0
+  );
+});
+
+interface UnifiedDiffRow {
+  key: string;
+  kind: 'updated' | 'added' | 'removed';
+  displayName: string;
+  identifier: string;
+  changes: AllowlistCellChange[];
+}
+
+const allSampleDiffRows = computed<UnifiedDiffRow[]>(() => {
+  const sp = syncPreview.value;
+  if (!sp) return [];
+  const rows: UnifiedDiffRow[] = [];
+  for (const u of sp.updatedSamples || []) {
+    rows.push({
+      key: `u-${u.id}`,
+      kind: 'updated',
+      displayName: u.displayName,
+      identifier: u.identifier,
+      changes: u.changes
+    });
+  }
+  for (const a of sp.addedSamples || []) {
+    rows.push({
+      key: `a-${a.id}`,
+      kind: 'added',
+      displayName: a.displayName,
+      identifier: a.identifier,
+      changes: []
+    });
+  }
+  for (const r of sp.removedSamples || []) {
+    rows.push({
+      key: `r-${r.id}`,
+      kind: 'removed',
+      displayName: r.displayName,
+      identifier: r.identifier,
+      changes: []
+    });
+  }
+  return rows;
+});
+
+const visibleDiffRows = computed(() => {
+  if (diffFilter.value === 'all') return allSampleDiffRows.value;
+  return allSampleDiffRows.value.filter(r => r.kind === diffFilter.value);
+});
+
+const hasTruncatedSamples = computed(() => {
+  if (!syncPreview.value) return false;
+  return visibleDiffRows.value.length < totalDiffRowCount.value && diffFilter.value === 'all';
+});
+
+const activeChangeCategoryCount = computed(() => {
+  const sp = syncPreview.value;
+  if (!sp) return 0;
+  return [sp.updatedCount > 0, sp.addedCount > 0, sp.removedCount > 0].filter(Boolean).length;
+});
+
+const diffFilterTabs = computed(() => {
+  const sp = syncPreview.value;
+  if (!sp) return [];
+  const tabs: Array<{ id: 'all' | 'updated' | 'added' | 'removed'; label: string; count: number }> = [
+    { id: 'all', label: pick('All', 'Semua'), count: totalDiffRowCount.value }
+  ];
+  if (sp.updatedCount > 0) tabs.push({ id: 'updated', label: pick('Updated', 'Diubah'), count: sp.updatedCount });
+  if (sp.addedCount > 0) tabs.push({ id: 'added', label: pick('New', 'Baru'), count: sp.addedCount });
+  if (sp.removedCount > 0) tabs.push({ id: 'removed', label: pick('Removed', 'Dihapus'), count: sp.removedCount });
+  return tabs;
+});
+
+const isApplyDisabled = computed(() => {
+  if (isSubmitting.value || mappedPreview.value.length === 0 || selectedColumns.value.size === 0) return true;
+  if (isUpdateMode.value && (isPreviewingDiff.value || (syncPreview.value && !hasAnyChange.value))) return true;
+  return false;
+});
+
+const primaryButtonLabel = computed(() => {
+  if (isSubmitting.value) {
+    return isUpdateMode.value ? pick('Updating…', 'Memperbarui…') : pick('Importing…', 'Mengimpor…');
+  }
+  if (!isUpdateMode.value) {
+    return pick('Import {n} Guests', 'Impor {n} Tamu', { n: mappedPreview.value.length });
+  }
+  if (syncPreview.value && !hasAnyChange.value) {
+    return pick('No Changes', 'Tidak Ada Perubahan');
+  }
+  if (totalDiffRowCount.value > 0) {
+    return totalDiffRowCount.value === 1
+      ? pick('Apply 1 Change', 'Terapkan 1 Perubahan')
+      : pick('Apply {n} Changes', 'Terapkan {n} Perubahan', { n: totalDiffRowCount.value });
+  }
+  return pick('Apply Update', 'Terapkan Pembaruan');
+});
+
 function rebuildActiveSheet(headerRowOverride?: number) {
   const sheet = activeSheet.value;
   if (!sheet) {
@@ -759,8 +955,13 @@ function rebuildActiveSheet(headerRowOverride?: number) {
   });
   parsed.value = built;
   selectedHeaderRowIndex.value = built.headerRowIndex;
-  // Select all detected columns by default so admin can click off anything they don't need
-  selectedColumns.value = new Set(built.headers);
+  // On updates, automatically match the existing database's columns so extra unselected
+  // HR columns don't falsely mark every guest as updated.
+  selectedColumns.value = isUpdateMode.value
+    ? selectDefaultColumnsForUpdate(built.headers, built.mapping, resolvedExistingColumns.value)
+    : new Set(built.headers);
+  showColumnPicker.value = !isUpdateMode.value;
+  diffFilter.value = 'all';
 }
 
 function selectSheet(idx: number) {
@@ -833,6 +1034,7 @@ async function refreshSyncPreview() {
       mode: syncMode.value,
       keepClaimedOnRemove: keepClaimedOnRemove.value
     });
+    diffFilter.value = 'all';
   } catch {
     syncPreview.value = null;
   } finally {
@@ -850,7 +1052,7 @@ watch(
     }
     previewTimer = setTimeout(() => {
       void refreshSyncPreview();
-    }, 180);
+    }, 150);
   }
 );
 
@@ -860,7 +1062,7 @@ async function submitImport() {
   parseError.value = '';
   try {
     const res = await applyAllowlistSyncApi(props.pageId, mappedPreview.value, {
-      mode: props.existingCount > 0 ? syncMode.value : 'sync',
+      mode: isUpdateMode.value ? syncMode.value : 'sync',
       keepClaimedOnRemove: keepClaimedOnRemove.value,
       fileName: fileName.value || 'Uploaded Spreadsheet'
     });
@@ -874,7 +1076,7 @@ async function submitImport() {
       imported: added,
       skipped: 0
     });
-    if (props.existingCount > 0) {
+    if (isUpdateMode.value) {
       emit(
         'toast',
         pick(
@@ -929,8 +1131,9 @@ function resetAndClose() {
   selectedHeaderRowIndex.value = 0;
   parsed.value = null;
   selectedColumns.value = new Set();
+  showColumnPicker.value = false;
   syncPreview.value = null;
-  showDiffDetails.value = false;
+  diffFilter.value = 'all';
   parseError.value = '';
   single.full_name = '';
   single.phone = '';
@@ -952,11 +1155,11 @@ const inputClass = computed(() =>
       : 'bg-white border-black/[0.12] text-[#111111] placeholder:text-black/35 focus:border-[#0D72CB]'
   }`
 );
-const selectClass = computed(() =>
-  `w-full h-[32px] px-2.5 rounded-[9px] border-[0.5px] text-[12px] outline-none cursor-pointer ${
+const compactSelectClass = computed(() =>
+  `h-[28px] px-2 rounded-[8px] border-[0.5px] text-[11.5px] outline-none cursor-pointer ${
     isDark.value
-      ? 'bg-white/[0.06] border-transparent text-white focus:border-[#0D72CB]/60'
-      : 'bg-white border-black/[0.12] text-[#111111]'
+      ? 'bg-white/[0.06] border-white/10 text-white focus:border-[#0D72CB]/60'
+      : 'bg-white border-black/[0.10] text-[#111111]'
   }`
 );
 </script>

@@ -297,8 +297,37 @@ export async function parseAllowlistWorkbook(file: File): Promise<ParsedAllowlis
   for (const sheetName of wb.SheetNames) {
     const ws = wb.Sheets[sheetName];
     if (!ws) continue;
-    const grid = XLSX.utils.sheet_to_json<any[]>(ws, { header: 1, defval: '' })
-      .map(r => (Array.isArray(r) ? r.map(v => String(v ?? '').trim()) : []));
+    const ref = ws['!ref'];
+    let grid: string[][] = [];
+    if (ref) {
+      const range = XLSX.utils.decode_range(ref);
+      const rowCountTotal = range.e.r - range.s.r + 1;
+      const colCountTotal = range.e.c - range.s.c + 1;
+      grid = new Array(rowCountTotal);
+      for (let r = 0; r < rowCountTotal; r++) {
+        const rowArr = new Array<string>(colCountTotal);
+        for (let c = 0; c < colCountTotal; c++) {
+          const addr = XLSX.utils.encode_cell({ r: range.s.r + r, c: range.s.c + c });
+          const cell = ws[addr];
+          if (!cell) {
+            rowArr[c] = '';
+            continue;
+          }
+          // Prefer formatted display text (`cell.w`) so Excel dates become "2025-04-08"
+          // instead of raw serial numbers like 45755, while protecting long numeric IDs/phones
+          // from Excel's scientific notation (e.g. "8.12E+10").
+          const formatted = typeof cell.w === 'string' ? cell.w.trim() : '';
+          if (cell.t === 'n' && formatted && /[eE][+-]?\d+/.test(formatted) && Number.isFinite(cell.v)) {
+            rowArr[c] = String(Math.round(cell.v));
+          } else if (formatted) {
+            rowArr[c] = formatted;
+          } else {
+            rowArr[c] = String(cell.v ?? '').trim();
+          }
+        }
+        grid[r] = rowArr;
+      }
+    }
     // Count non-empty rows for display
     const nonEmptyCount = grid.filter(line => line.some(c => c.length > 0)).length;
     sheets.push({
@@ -312,6 +341,41 @@ export async function parseAllowlistWorkbook(file: File): Promise<ParsedAllowlis
     sheets,
     defaultSheetIndex: pickBestSheetIndex(sheets)
   };
+}
+
+/**
+ * When updating an existing guest database, selects ONLY the spreadsheet columns that
+ * already exist in the database (matching both mapped core fields like Nama <-> Full Name,
+ * Telp <-> WhatsApp and exact extra column names like ID, Job Position, Organization).
+ * Prevents unselected extra columns in a multi-column HR sheet from triggering fake updates
+ * on every single row. Falls back to all headers if no columns match or on initial upload.
+ */
+export function selectDefaultColumnsForUpdate(
+  headers: string[],
+  mapping: AllowlistColumnMapping,
+  existingColumns?: string[] | null
+): Set<string> {
+  if (!existingColumns || existingColumns.length === 0) {
+    return new Set(headers);
+  }
+  const existingSet = new Set(existingColumns.map(c => String(c || '').trim().toLowerCase()).filter(Boolean));
+  if (existingSet.size === 0) return new Set(headers);
+
+  const matched = new Set<string>();
+  if (mapping.full_name && existingSet.has('full name')) matched.add(mapping.full_name);
+  if (mapping.phone && (existingSet.has('whatsapp') || existingSet.has('phone') || existingSet.has('telp'))) {
+    matched.add(mapping.phone);
+  }
+  if (mapping.email && existingSet.has('email')) matched.add(mapping.email);
+  if (mapping.note && existingSet.has('note')) matched.add(mapping.note);
+
+  for (const h of headers) {
+    if (existingSet.has(h.trim().toLowerCase())) {
+      matched.add(h);
+    }
+  }
+
+  return matched.size > 0 ? matched : new Set(headers);
 }
 
 /** Single-sheet convenience wrapper (returns the best auto-detected sheet). */

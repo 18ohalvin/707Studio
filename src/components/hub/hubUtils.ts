@@ -913,10 +913,12 @@ export interface AllowlistSyncPreview {
   resultingTotal: number;
   addedCount: number;
   updatedCount: number;
+  realUpdatedCount?: number;
   removedCount: number;
   keptClaimedCount: number;
   removedClaimedCount: number;
   unchangedCount: number;
+  existingColumns?: string[];
   addedColumns: string[];
   removedColumns: string[];
   addedSamples: AllowlistDiffSimpleItem[];

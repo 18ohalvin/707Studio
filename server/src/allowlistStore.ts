@@ -207,12 +207,13 @@ function sanitizeInput(pageId: string, raw: AllowlistInputRow): AllowlistEntry |
 }
 
 function dedupeKey(entry: AllowlistEntry): string {
+  // Always prioritize an explicit ID-like custom column (e.g. Employee ID "707-011-1193")
+  // so two distinct employees sharing a family/store phone number never collapse into one row.
+  const extras = entry.extra_fields || {};
+  const idKey = Object.keys(extras).find(k => /^(id|employee[\s_-]*id|nip|nik|member[\s_-]*id|code|badge[\s_-]*id)$/i.test(k.trim()));
+  if (idKey && extras[idKey]) return `x:${idKey.toLowerCase()}:${normalizeExtraFieldValue(extras[idKey])}`;
   if (entry.phone_key) return `p:${entry.phone_key}`;
   if (entry.email_key) return `e:${entry.email_key}`;
-  // Prefer an explicit ID-like custom column (e.g. Employee ID "707-011-0124") so two people with the same name don't collide
-  const extras = entry.extra_fields || {};
-  const idKey = Object.keys(extras).find(k => /^(id|employee[\s_-]*id|nip|nik|member[\s_-]*id|code)$/i.test(k.trim()));
-  if (idKey && extras[idKey]) return `x:${idKey.toLowerCase()}:${normalizeExtraFieldValue(extras[idKey])}`;
   if (entry.name_key) return `n:${entry.name_key}`;
   const firstExtra = Object.entries(extras)[0];
   if (firstExtra) return `x:${firstExtra[0].toLowerCase()}:${normalizeExtraFieldValue(firstExtra[1])}`;
