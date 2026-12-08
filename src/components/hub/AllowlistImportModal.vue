@@ -101,7 +101,9 @@
                     <span class="text-[11px]" :class="mutedClass">
                       {{
                         workbook
-                          ? pick('{rows} rows in “{sheet}”', '{rows} baris di “{sheet}”', { rows: parsed?.rawRows.length ?? 0, sheet: activeSheet?.name || 'Sheet 1' })
+                          ? (isRowFilterActive
+                              ? pick('{kept} of {total} rows in “{sheet}” (filtered)', '{kept} dari {total} baris di “{sheet}” (difilter)', { kept: filteredRawRows.length, total: parsed?.rawRows.length ?? 0, sheet: activeSheet?.name || 'Sheet 1' })
+                              : pick('{rows} rows in “{sheet}”', '{rows} baris di “{sheet}”', { rows: parsed?.rawRows.length ?? 0, sheet: activeSheet?.name || 'Sheet 1' }))
                           : pick('Supports .xlsx, .xls, and .csv — sheets & columns detected automatically', 'Mendukung .xlsx, .xls, dan .csv — sheet & kolom terdeteksi otomatis')
                       }}
                     </span>
@@ -167,19 +169,142 @@
                       </div>
                     </div>
 
-                    <!-- Columns Toggle Button -->
+                    <!-- Filter & Columns Toggle Buttons -->
+                    <div v-if="parsed && parsed.headers.length > 0" class="flex items-center gap-1.5 shrink-0">
+                      <button
+                        v-if="filterableColumns.length > 0"
+                        type="button"
+                        @click="showRowFilter = !showRowFilter"
+                        class="inline-flex items-center gap-1.5 text-[11.5px] font-medium px-2.5 py-1 rounded-full cursor-pointer transition-colors border-[0.5px]"
+                        :class="isRowFilterActive
+                          ? (isDark ? 'bg-[#0D72CB]/25 text-[#80C2F9] border-[#0D72CB]/45' : 'bg-[#0D72CB]/10 text-[#0D72CB] border-[#0D72CB]/30')
+                          : showRowFilter
+                            ? (isDark ? 'bg-white/12 text-white border-white/20' : 'bg-white text-[#111111] border-black/15 shadow-xs')
+                            : (isDark ? 'bg-white/[0.04] text-white/75 border-white/10 hover:bg-white/[0.08]' : 'bg-white/80 text-[#3f3f46] border-black/[0.08] hover:bg-white')"
+                      >
+                        <Filter class="w-3 h-3 shrink-0" />
+                        <span>
+                          {{
+                            isRowFilterActive
+                              ? `${filterColumn}: ${filteredRawRows.length}`
+                              : pick('Filter rows', 'Filter baris')
+                          }}
+                        </span>
+                        <ChevronDown class="w-3 h-3 transition-transform" :class="showRowFilter ? 'rotate-180' : ''" />
+                      </button>
+
+                      <button
+                        type="button"
+                        @click="showColumnPicker = !showColumnPicker"
+                        class="inline-flex items-center gap-1.5 text-[11.5px] font-medium px-2.5 py-1 rounded-full cursor-pointer transition-colors border-[0.5px]"
+                        :class="showColumnPicker
+                          ? (isDark ? 'bg-white/12 text-white border-white/20' : 'bg-white text-[#111111] border-black/15 shadow-xs')
+                          : (isDark ? 'bg-white/[0.04] text-white/75 border-white/10 hover:bg-white/[0.08]' : 'bg-white/80 text-[#3f3f46] border-black/[0.08] hover:bg-white')"
+                      >
+                        <span>{{ pick('{a}/{b} columns', '{a}/{b} kolom', { a: selectedColumns.size, b: parsed.headers.length }) }}</span>
+                        <ChevronDown class="w-3 h-3 transition-transform" :class="showColumnPicker ? 'rotate-180' : ''" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Smart 1-Click Eligibility Filter Suggestion (e.g. Participant vs Non Participant) -->
+                  <div
+                    v-if="suggestedEligibilityFilter && !isRowFilterActive && !showRowFilter"
+                    class="pt-2 border-t-[0.5px] flex items-center justify-between gap-2 flex-wrap"
+                    :class="isDark ? 'border-white/10' : 'border-black/[0.07]'"
+                  >
+                    <span class="text-[11.5px]" :class="mutedClass">
+                      {{
+                        pick(
+                          '“{col}” column includes {exc} {excLabel} rows.',
+                          'Kolom “{col}” berisi {exc} baris {excLabel}.',
+                          {
+                            col: suggestedEligibilityFilter.column,
+                            exc: suggestedEligibilityFilter.excludeCount,
+                            excLabel: suggestedEligibilityFilter.excludeLabel
+                          }
+                        )
+                      }}
+                    </span>
                     <button
-                      v-if="parsed && parsed.headers.length > 0"
                       type="button"
-                      @click="showColumnPicker = !showColumnPicker"
-                      class="inline-flex items-center gap-1.5 text-[11.5px] font-medium px-2.5 py-1 rounded-full cursor-pointer transition-colors border-[0.5px]"
-                      :class="showColumnPicker
-                        ? (isDark ? 'bg-white/12 text-white border-white/20' : 'bg-white text-[#111111] border-black/15 shadow-xs')
-                        : (isDark ? 'bg-white/[0.04] text-white/75 border-white/10 hover:bg-white/[0.08]' : 'bg-white/80 text-[#3f3f46] border-black/[0.08] hover:bg-white')"
+                      @click="applySuggestedEligibilityFilter"
+                      class="px-2.5 py-1 rounded-full text-[11px] font-medium cursor-pointer transition-colors border-[0.5px] shrink-0"
+                      :class="isDark
+                        ? 'bg-[#0D72CB]/22 text-[#80C2F9] border-[#0D72CB]/45 hover:bg-[#0D72CB]/32'
+                        : 'bg-[#0D72CB]/10 text-[#0D72CB] border-[#0D72CB]/30 hover:bg-[#0D72CB]/15'"
                     >
-                      <span>{{ pick('{a}/{b} columns', '{a}/{b} kolom', { a: selectedColumns.size, b: parsed.headers.length }) }}</span>
-                      <ChevronDown class="w-3 h-3 transition-transform" :class="showColumnPicker ? 'rotate-180' : ''" />
+                      {{
+                        pick(
+                          'Keep only {n} {label}',
+                          'Hanya ambil {n} {label}',
+                          {
+                            n: suggestedEligibilityFilter.includeCount,
+                            label: suggestedEligibilityFilter.includeLabel
+                          }
+                        )
+                      }}
                     </button>
+                  </div>
+
+                  <!-- Expandable Row Filter Panel (Exclude Non-Participants / filter by any category column) -->
+                  <div
+                    v-if="showRowFilter && filterableColumns.length > 0"
+                    class="pt-2 border-t-[0.5px] flex flex-col gap-2"
+                    :class="isDark ? 'border-white/10' : 'border-black/[0.07]'"
+                  >
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                      <div class="inline-flex items-center gap-2">
+                        <span class="text-[11px]" :class="mutedClass">{{ pick('Filter by column', 'Filter berdasarkan kolom') }}</span>
+                        <select
+                          :value="filterColumn"
+                          @change="onFilterColumnChange(($event.target as HTMLSelectElement).value)"
+                          class="max-w-[200px]"
+                          :class="compactSelectClass"
+                        >
+                          <option value="" class="text-black bg-white">
+                            {{ pick('All rows (no filter)', 'Semua baris (tanpa filter)') }}
+                          </option>
+                          <option
+                            v-for="fc in filterableColumns"
+                            :key="fc.column"
+                            :value="fc.column"
+                            class="text-black bg-white"
+                          >
+                            {{ fc.column }} ({{ fc.values.length }})
+                          </option>
+                        </select>
+                      </div>
+                      <button
+                        v-if="isRowFilterActive"
+                        type="button"
+                        @click="clearRowFilter"
+                        class="text-[11px] font-medium text-[#0D72CB] hover:underline bg-transparent border-0 p-0 cursor-pointer"
+                      >
+                        {{ pick('Clear filter', 'Hapus filter') }}
+                      </button>
+                    </div>
+
+                    <div v-if="activeFilterColumnMeta" class="flex flex-wrap gap-1.5">
+                      <button
+                        v-for="v in activeFilterColumnMeta.values"
+                        :key="v.value"
+                        type="button"
+                        @click="toggleFilterValue(v.value)"
+                        class="px-2.5 py-1 rounded-full text-[11.5px] font-medium cursor-pointer transition-all inline-flex items-center gap-1.5 border-[0.5px]"
+                        :class="filterAllowedValues.has(v.value)
+                          ? (isDark
+                            ? 'bg-white text-[#111111] border-white'
+                            : 'bg-[#111111] text-white border-[#111111]')
+                          : (isDark
+                            ? 'bg-white/[0.04] text-white/50 border-white/10 hover:text-white/85'
+                            : 'bg-white text-[#737373] border-black/[0.10] hover:text-[#111111]')"
+                      >
+                        <Check v-if="filterAllowedValues.has(v.value)" class="w-3 h-3 stroke-[2.4] shrink-0" />
+                        <span>{{ v.value }}</span>
+                        <span class="text-[10.5px] opacity-65 tabular-nums">{{ v.count }}</span>
+                      </button>
+                    </div>
                   </div>
 
                   <!-- Expandable Column Picker (Open by default on initial import; collapsed by default on updates where existing columns auto-match) -->
@@ -667,7 +792,7 @@
 
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue';
-import { Check, CheckCircle2, ChevronDown, FileSpreadsheet, Loader2, Plus, Upload, X } from 'lucide-vue-next';
+import { Check, CheckCircle2, ChevronDown, FileSpreadsheet, Filter, Loader2, Plus, Upload, X } from 'lucide-vue-next';
 import {
   parseAllowlistWorkbook,
   buildSheetFromGrid,
@@ -727,6 +852,9 @@ const parsed = ref<ParsedAllowlistSheet | null>(null);
 const selectedColumns = ref<Set<string>>(new Set());
 const fetchedExistingColumns = ref<string[]>([]);
 const showColumnPicker = ref(false);
+const showRowFilter = ref(false);
+const filterColumn = ref('');
+const filterAllowedValues = ref<Set<string>>(new Set());
 const syncMode = ref<'sync' | 'merge'>('sync');
 const keepClaimedOnRemove = ref(true);
 const syncPreview = ref<AllowlistSyncPreview | null>(null);
@@ -822,14 +950,129 @@ const excludedColumns = computed(() => {
   return set;
 });
 
+const ELIGIBILITY_COL_RX = /participant|peserta|status|remark|invite|undangan|eligib|attend|hadir|ket/i;
+const NEGATIVE_VALUE_RX = /^(non[\s_-]?participant|not[\s_-]?attending|not[\s_-]?invited|not[\s_-]?eligible|excluded|blocked|no|false|tidak|bukan|batal|cancel(led|ed)?|resign(ed)?)$/i;
+
+const filterableColumns = computed<Array<{ column: string; values: Array<{ value: string; count: number }> }>>(() => {
+  if (!parsed.value || parsed.value.rawRows.length === 0) return [];
+  const results: Array<{ column: string; values: Array<{ value: string; count: number }> }> = [];
+  for (const col of parsed.value.headers) {
+    const counts = new Map<string, number>();
+    for (const row of parsed.value.rawRows) {
+      const val = String(row[col] ?? '').trim() || '(Blank)';
+      counts.set(val, (counts.get(val) || 0) + 1);
+      if (counts.size > 24) break;
+    }
+    if (counts.size >= 2 && counts.size <= 24) {
+      const values = Array.from(counts.entries())
+        .map(([value, count]) => ({ value, count }))
+        .sort((a, b) => b.count - a.count);
+      results.push({ column: col, values });
+    }
+  }
+  return results.sort((a, b) => {
+    const aElig = ELIGIBILITY_COL_RX.test(a.column) ? 0 : 1;
+    const bElig = ELIGIBILITY_COL_RX.test(b.column) ? 0 : 1;
+    if (aElig !== bElig) return aElig - bElig;
+    return a.values.length - b.values.length;
+  });
+});
+
+const activeFilterColumnMeta = computed(() =>
+  filterableColumns.value.find(c => c.column === filterColumn.value) || null
+);
+
+const isRowFilterActive = computed(() =>
+  Boolean(filterColumn.value && activeFilterColumnMeta.value && filterAllowedValues.value.size < activeFilterColumnMeta.value.values.length)
+);
+
+const suggestedEligibilityFilter = computed<{
+  column: string;
+  includeValues: string[];
+  includeLabel: string;
+  includeCount: number;
+  excludeLabel: string;
+  excludeCount: number;
+} | null>(() => {
+  for (const fc of filterableColumns.value) {
+    if (!ELIGIBILITY_COL_RX.test(fc.column)) continue;
+    const negs = fc.values.filter(v => NEGATIVE_VALUE_RX.test(v.value));
+    const poss = fc.values.filter(v => v.value !== '(Blank)' && !NEGATIVE_VALUE_RX.test(v.value));
+    if (negs.length > 0 && poss.length > 0) {
+      return {
+        column: fc.column,
+        includeValues: poss.map(v => v.value),
+        includeLabel: poss.length === 1 ? poss[0].value : pick('eligible', 'peserta'),
+        includeCount: poss.reduce((sum, v) => sum + v.count, 0),
+        excludeLabel: negs.length === 1 ? negs[0].value : pick('excluded', 'non-peserta'),
+        excludeCount: negs.reduce((sum, v) => sum + v.count, 0)
+      };
+    }
+  }
+  return null;
+});
+
+function onFilterColumnChange(col: string) {
+  filterColumn.value = col;
+  if (!col) {
+    filterAllowedValues.value = new Set();
+    return;
+  }
+  const meta = filterableColumns.value.find(c => c.column === col);
+  if (!meta) {
+    filterAllowedValues.value = new Set();
+    return;
+  }
+  // If the picked column has obvious negative values (e.g. "Non Participant"), pre-exclude them cleanly.
+  const poss = meta.values.filter(v => v.value !== '(Blank)' && !NEGATIVE_VALUE_RX.test(v.value));
+  const negs = meta.values.filter(v => NEGATIVE_VALUE_RX.test(v.value));
+  filterAllowedValues.value = new Set(
+    negs.length > 0 && poss.length > 0 ? poss.map(v => v.value) : meta.values.map(v => v.value)
+  );
+}
+
+function toggleFilterValue(val: string) {
+  const next = new Set(filterAllowedValues.value);
+  if (next.has(val)) {
+    if (next.size <= 1) return; // Always keep at least one value selected
+    next.delete(val);
+  } else {
+    next.add(val);
+  }
+  filterAllowedValues.value = next;
+}
+
+function applySuggestedEligibilityFilter() {
+  const s = suggestedEligibilityFilter.value;
+  if (!s) return;
+  filterColumn.value = s.column;
+  filterAllowedValues.value = new Set(s.includeValues);
+}
+
+function clearRowFilter() {
+  filterColumn.value = '';
+  filterAllowedValues.value = new Set();
+}
+
+const filteredRawRows = computed(() => {
+  if (!parsed.value) return [];
+  if (!filterColumn.value || filterAllowedValues.value.size === 0) return parsed.value.rawRows;
+  const col = filterColumn.value;
+  const allowed = filterAllowedValues.value;
+  return parsed.value.rawRows.filter(row => {
+    const val = String(row[col] ?? '').trim() || '(Blank)';
+    return allowed.has(val);
+  });
+});
+
 const mappedPreview = computed(() => {
   if (!parsed.value || selectedColumns.value.size === 0) return [];
-  return applyColumnMapping(parsed.value.rawRows, effectiveMapping.value, excludedColumns.value);
+  return applyColumnMapping(filteredRawRows.value, effectiveMapping.value, excludedColumns.value);
 });
 
 const previewRawRows = computed(() => {
   if (!parsed.value || selectedHeaderList.value.length === 0) return [];
-  return parsed.value.rawRows
+  return filteredRawRows.value
     .filter(r => selectedHeaderList.value.some(col => Boolean(r[col])))
     .slice(0, 5);
 });
@@ -961,6 +1204,9 @@ function rebuildActiveSheet(headerRowOverride?: number) {
     ? selectDefaultColumnsForUpdate(built.headers, built.mapping, resolvedExistingColumns.value)
     : new Set(built.headers);
   showColumnPicker.value = !isUpdateMode.value;
+  showRowFilter.value = false;
+  filterColumn.value = '';
+  filterAllowedValues.value = new Set();
   diffFilter.value = 'all';
 }
 
@@ -1132,6 +1378,9 @@ function resetAndClose() {
   parsed.value = null;
   selectedColumns.value = new Set();
   showColumnPicker.value = false;
+  showRowFilter.value = false;
+  filterColumn.value = '';
+  filterAllowedValues.value = new Set();
   syncPreview.value = null;
   diffFilter.value = 'all';
   parseError.value = '';
