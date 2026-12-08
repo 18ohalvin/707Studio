@@ -1,245 +1,107 @@
 <template>
-  <aside class="hidden xl:flex flex-col gap-2 xl:pt-[16px] sticky top-[68px] select-none" @click="showInfo = false">
-    <!-- External Section Header (Normal Case + Info + Simulate) -->
+  <aside class="hidden xl:flex flex-col gap-2 xl:pt-[16px] sticky top-[68px] select-none">
+    <!-- External Section Header -->
     <div class="px-1 flex items-center justify-between gap-2">
-      <div class="flex items-center gap-1.5 min-w-0">
-        <span
-          class="text-[13px] font-medium tracking-[-0.01em] truncate"
-          :class="isDark ? 'text-white/85' : 'text-[#111111]'"
-        >
-          {{ t('journeyTitle') }}
-        </span>
-        <div class="relative inline-flex items-center" @click.stop>
-          <button
-            type="button"
-            @click="showInfo = !showInfo"
-            class="size-4 rounded-full flex items-center justify-center transition-colors cursor-pointer opacity-45 hover:opacity-100"
-            :class="isDark ? 'text-white' : 'text-[#111111]'"
-            :title="t('journeyTitle')"
-          >
-            <Info class="w-3.5 h-3.5" />
-          </button>
-          <div
-            v-if="showInfo"
-            class="editor-glass-popover absolute top-full right-0 mt-2 w-60 p-3 rounded-[16px] text-[11.5px] font-normal leading-relaxed z-40 animate-apple-pop"
-            :class="isDark ? 'is-dark text-white' : 'text-[#111111]'"
-          >
-            {{ t('journeyInfo') }}
-          </div>
-        </div>
-      </div>
-
-      <button
-        type="button"
-        @click="runSimulation"
-        class="text-[11.5px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors shrink-0"
-        :class="simStep > 0
-          ? 'text-[#0D72CB]'
-          : (isDark ? 'text-white/55 hover:text-white' : 'text-[#6e6e73] hover:text-[#111111]')"
+      <span
+        class="text-[13px] font-medium tracking-[-0.01em] truncate"
+        :class="isDark ? 'text-white/85' : 'text-[#111111]'"
       >
-        <Play class="w-2.5 h-2.5 fill-current" />
-        <span>{{ simStep > 0 ? t('running') : t('simulate') }}</span>
-      </button>
+        {{ pick('Live Summary', 'Ringkasan Aturan') }}
+      </span>
+      <span class="inline-flex items-center gap-1.5 text-[11px] font-medium" :class="mutedClass">
+        <span class="size-1.5 rounded-full bg-emerald-500" />
+        <span>{{ pick('Synced', 'Otomatis') }}</span>
+      </span>
     </div>
 
-    <!-- Interactive Journey Card -->
+    <!-- Single Clean Apple Grouped Summary Card (Zero nested boxes, zero badge soup) -->
     <div
-      class="rounded-[16px] border-[0.5px] p-3.5 flex flex-col gap-0 transition-colors"
+      class="rounded-[16px] border-[0.5px] overflow-hidden divide-y-[0.5px] transition-colors"
       :class="isDark
-        ? 'bg-[#212121] border-white/[0.08] text-[#F5F5F5]'
-        : 'bg-white/95 border-black/[0.07] text-[#111111] shadow-[0_1px_2px_rgba(0,0,0,0.03)]'"
+        ? 'bg-[#212121] border-white/[0.08] divide-white/[0.07] text-[#F5F5F5]'
+        : 'bg-white/95 border-black/[0.07] divide-black/[0.06] text-[#111111] shadow-[0_1px_2px_rgba(0,0,0,0.03)]'"
     >
-      <!-- STAGE 1: REGISTRATION ENTRY -->
       <button
+        v-for="item in summarySteps"
+        :key="item.group"
         type="button"
-        @click="emit('select-group', 'registration')"
-        class="w-full p-2.5 rounded-[12px] border-[0.5px] text-left transition-all cursor-pointer flex flex-col gap-1.5"
-        :class="stageCardClass('registration', 1)"
+        @click="emit('select-group', item.group)"
+        class="relative w-full px-3.5 py-3 text-left flex flex-col gap-1 transition-colors cursor-pointer group"
+        :class="activeGroup === item.group
+          ? (isDark ? 'bg-[#0D72CB]/[0.11]' : 'bg-[#0D72CB]/[0.045]')
+          : (isDark ? 'hover:bg-white/[0.03]' : 'hover:bg-black/[0.018]')"
       >
+        <!-- Crisp Left Active Accent Bar -->
+        <span
+          v-if="activeGroup === item.group"
+          class="absolute left-0 top-2.5 bottom-2.5 w-[2.5px] rounded-r-full bg-[#0D72CB]"
+        />
+
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
-            <span class="size-5 rounded-[6px] flex items-center justify-center shrink-0" :class="stageIconClass('registration', 1)">
-              <CalendarClock class="w-3 h-3" />
-            </span>
-            <span class="text-[12px] font-medium truncate">{{ t('stepSignUp') }}</span>
-          </div>
-          <span class="text-[10px] font-medium shrink-0" :class="rules.accessGate.enabled || rules.window.enabled ? 'text-[#0D72CB]' : mutedClass">
-            {{ entryHeadline }}
-          </span>
-        </div>
-
-        <div class="flex flex-wrap gap-1 pl-7">
-          <span
-            v-if="rules.window.paused"
-            class="px-1.5 py-[1px] rounded-[5px] text-[9.5px] font-medium"
-            :class="isDark ? 'bg-amber-500/20 text-amber-300' : 'bg-amber-50 text-amber-800'"
-          >
-            {{ t('chipPaused') }}
-          </span>
-          <span v-if="rules.window.enabled" :class="blueChipClass">{{ t('chipScheduled') }}</span>
-          <span v-if="rules.accessGate.enabled" :class="blueChipClass">
-            {{ `${t('chipInviteOnly')}${allowlistTotal > 0 ? ` (${allowlistTotal})` : ''}` }}
-          </span>
-          <span :class="rules.duplicateGuard.enabled ? neutralChipClass : mutedChipClass">
-            {{ rules.duplicateGuard.enabled
-              ? (rules.duplicateGuard.onDuplicate === 'block' ? t('chipBlockDup') : t('chipShowPass'))
-              : t('chipDupAllowed') }}
-          </span>
-        </div>
-      </button>
-
-      <!-- Vertical Flow Connector 1 -> 2 -->
-      <div class="pl-[21px] h-[18px] flex items-center">
-        <div class="w-[1.5px] h-full relative overflow-hidden rounded-full" :class="connectorClass(1)">
-          <span v-if="simStep === 1" class="journey-pulse-v" />
-        </div>
-      </div>
-
-      <!-- STAGE 2: APPROVAL & QUOTA -->
-      <button
-        type="button"
-        @click="emit('select-group', 'approval')"
-        class="w-full p-2.5 rounded-[12px] border-[0.5px] text-left transition-all cursor-pointer flex flex-col gap-1.5"
-        :class="stageCardClass('approval', 2)"
-      >
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2 min-w-0">
-            <span class="size-5 rounded-[6px] flex items-center justify-center shrink-0" :class="stageIconClass('approval', 2)">
-              <ShieldCheck class="w-3 h-3" />
-            </span>
-            <span class="text-[12px] font-medium truncate">{{ t('stepAfterSubmit') }}</span>
-          </div>
-          <span class="text-[10px] font-medium shrink-0 text-[#0D72CB]">
-            {{ rules.approval.enabled ? t('statusCurated') : t('statusInstantQr') }}
-          </span>
-        </div>
-
-        <!-- Curated Approval Visual Branch -->
-        <div v-if="rules.approval.enabled" class="pl-7 flex flex-col gap-1">
-          <div class="flex items-center gap-1.5 text-[10.5px]">
             <span
-              class="px-1.5 py-[1px] rounded-[5px] text-[9.5px] font-medium"
-              :class="isDark ? 'bg-amber-500/15 text-amber-300' : 'bg-amber-50 text-amber-800'"
+              class="size-1.5 rounded-full shrink-0 transition-colors"
+              :class="item.dotClass"
+            />
+            <span
+              class="text-[12px] font-medium truncate"
+              :class="activeGroup === item.group
+                ? (isDark ? 'text-white' : 'text-[#111111]')
+                : (isDark ? 'text-white/85' : 'text-[#27272a]')"
             >
-              {{ t('chipPendingNoQr') }}
+              {{ item.title }}
             </span>
           </div>
-          <div class="flex flex-col gap-1 pl-2 border-l-[1px] mt-0.5" :class="isDark ? 'border-white/[0.10]' : 'border-black/10'">
-            <div class="flex items-center justify-between gap-1 text-[10px]">
-              <span class="font-medium">{{ t('chipApproved') }}</span>
-              <span class="text-[#0D72CB] font-medium">
-                {{ rules.approval.dispatchMode === 'auto' ? t('chipAutoQr') : t('chipAskQr') }}
-              </span>
-            </div>
-            <div class="flex items-center justify-between gap-1 text-[10px]" :class="mutedClass">
-              <span>{{ t('chipDeclined') }}</span>
-              <span>{{ rules.approval.sendDeclinedEmail ? t('chipPoliteEmail') : t('chipSilent') }}</span>
-            </div>
-          </div>
-        </div>
 
-        <!-- Instant Registration Path -->
-        <div v-else class="pl-7 flex flex-wrap gap-1">
-          <span :class="blueChipClass">{{ t('chipQrSent') }}</span>
-        </div>
-
-        <!-- Capacity / Waitlist Side Branch -->
-        <div v-if="rules.capacity.enabled" class="pl-7 pt-1 mt-0.5 border-t-[0.5px] flex items-center justify-between gap-1 text-[10px]" :class="isDark ? 'border-white/[0.07]' : 'border-black/[0.06]'">
-          <span :class="mutedClass">
-            {{ rules.capacity.limitMode === 'per_option'
-              ? t('chipPerOptionCap')
-              : t('chipCapCount', { n: rules.capacity.maxRegistrations, unit: rules.capacity.countUnit === 'pax' ? t('pax') : t('entries') }) }}
-          </span>
-          <span class="font-medium" :class="rules.capacity.whenFull === 'waitlist' ? 'text-[#0D72CB]' : mutedClass">
-            {{ rules.capacity.whenFull === 'waitlist'
-              ? (rules.capacity.waitlistPromotion === 'auto' ? t('chipWaitlistAuto') : t('chipWaitlist'))
-              : t('chipHardStop') }}
-          </span>
-        </div>
-      </button>
-
-      <!-- Vertical Flow Connector 2 -> 3 -->
-      <div class="pl-[21px] h-[18px] flex items-center">
-        <div class="w-[1.5px] h-full relative overflow-hidden rounded-full" :class="connectorClass(2)">
-          <span v-if="simStep === 2" class="journey-pulse-v" />
-        </div>
-      </div>
-
-      <!-- STAGE 3: DOOR & VENUE -->
-      <button
-        type="button"
-        @click="emit('select-group', 'door')"
-        class="w-full p-2.5 rounded-[12px] border-[0.5px] text-left transition-all cursor-pointer flex flex-col gap-1.5"
-        :class="stageCardClass('door', 3)"
-      >
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2 min-w-0">
-            <span class="size-5 rounded-[6px] flex items-center justify-center shrink-0" :class="stageIconClass('door', 3)">
-              <ScanLine class="w-3 h-3" />
-            </span>
-            <span class="text-[12px] font-medium truncate">{{ t('stepAtDoor') }}</span>
-          </div>
-          <span class="text-[10px] font-medium shrink-0" :class="mutedClass">
-            {{ doorScanLabel }}
-          </span>
-        </div>
-
-        <div class="flex flex-wrap gap-1 pl-7">
-          <span v-if="rules.queue.enabled" :class="blueChipClass">{{ t('chipVirtualQueue') }}</span>
-          <span v-if="rules.queue.enabled && rules.door.venueCapEnabled" :class="blueChipClass">{{ t('chipRoomMax', { n: rules.door.maxInside }) }}</span>
           <span
-            v-if="!rules.queue.enabled"
-            :class="mutedChipClass"
+            class="text-[11px] font-medium shrink-0"
+            :class="item.statusClass"
           >
-            {{ t('chipStandardScan') }}
+            {{ item.status }}
           </span>
         </div>
+
+        <p
+          class="text-[11px] leading-snug pl-3.5"
+          :class="mutedClass"
+        >
+          {{ item.sentence }}
+        </p>
       </button>
 
-      <!-- Footer: Active Channels Bar -->
-      <button
-        type="button"
-        @click="emit('select-group', 'notifications')"
-        class="mt-3 pt-2.5 border-t-[0.5px] flex items-center justify-between gap-2 text-left cursor-pointer group"
-        :class="isDark ? 'border-white/[0.07]' : 'border-black/[0.06]'"
-      >
-        <div class="flex items-center gap-2 text-[10.5px]">
-          <span class="inline-flex items-center gap-1" :class="emailEnabled ? '' : mutedClass">
-            <span class="size-1.5 rounded-full" :class="emailEnabled ? 'bg-[#0D72CB]' : 'bg-neutral-400/50'" />
-            <span>{{ t('emailChannel') }}</span>
-          </span>
-          <span class="inline-flex items-center gap-1" :class="waEnabled ? '' : mutedClass">
-            <span class="size-1.5 rounded-full" :class="waEnabled ? (waConnected ? 'bg-[#0D72CB]' : 'bg-amber-500') : 'bg-neutral-400/50'" />
-            <span>{{ t('whatsappChannel') }}</span>
-          </span>
-          <span v-if="rules.notifications.reminder.enabled" class="inline-flex items-center gap-1 text-[#0D72CB] font-medium">
-            <span>· {{ t('chipReminder') }}</span>
-          </span>
-        </div>
-        <ChevronRight class="w-3 h-3 opacity-35 group-hover:opacity-80 transition-opacity" />
-      </button>
-
-      <!-- Live Simulation Caption -->
+      <!-- Bottom Venue Readiness Strip -->
       <div
-        v-if="simCaption"
-        class="mt-2.5 px-2.5 py-1.5 rounded-[9px] text-[10.5px] font-medium flex items-center gap-1.5 animate-apple-fade"
-        :class="isDark ? 'bg-[#0D72CB]/[0.16] text-[#76B8F1]' : 'bg-[#0D72CB]/[0.08] text-[#0D72CB]'"
+        class="px-3.5 py-2.5 flex items-center justify-between gap-2 text-[10.5px]"
+        :class="isDark ? 'bg-white/[0.02] text-white/55' : 'bg-[#FAFAFB] text-[#6e6e73]'"
       >
-        <span class="size-1.5 rounded-full bg-[#0D72CB] animate-pulse shrink-0" />
-        <span class="truncate">{{ simCaption }}</span>
+        <span class="shrink-0">{{ pick('At the venue', 'Di lokasi') }}</span>
+        <span
+          class="font-medium truncate text-right"
+          :class="isDark ? 'text-white/80' : 'text-[#27272a]'"
+        >
+          {{ venueReadinessText }}
+        </span>
       </div>
     </div>
   </aside>
 </template>
 
 <script setup lang="ts">
-import { computed, onUnmounted, ref } from 'vue';
-import { CalendarClock, ChevronRight, Info, Play, ScanLine, ShieldCheck } from 'lucide-vue-next';
+import { computed } from 'vue';
 import type { CampaignRulesConfig } from './hubUtils.ts';
 import { useI18n } from '../../i18n/index.ts';
 import { RULES_DICT } from '../../i18n/rules.ts';
 
 type GroupId = 'registration' | 'approval' | 'door' | 'notifications';
+
+interface SummaryRow {
+  group: GroupId;
+  title: string;
+  status: string;
+  sentence: string;
+  dotClass: string;
+  statusClass: string;
+}
 
 const props = withDefaults(defineProps<{
   rules: CampaignRulesConfig;
@@ -263,131 +125,175 @@ const emit = defineEmits<{
 
 const isDark = computed(() => Boolean(props.dark));
 const { t, pick } = useI18n(RULES_DICT);
-const showInfo = ref(false);
-const simStep = ref<0 | 1 | 2 | 3>(0);
-const simCaption = ref('');
-let simTimers: ReturnType<typeof setTimeout>[] = [];
+const mutedClass = computed(() => (isDark.value ? 'text-white/50' : 'text-[#6e6e73]'));
 
-function clearSim() {
-  simTimers.forEach(clearTimeout);
-  simTimers = [];
-  simStep.value = 0;
-  simCaption.value = '';
-}
-
-function runSimulation() {
-  clearSim();
+const summarySteps = computed<SummaryRow[]>(() => {
   const r = props.rules;
-  simStep.value = 1;
-  simCaption.value = r.window.paused
-    ? pick('New sign-ups paused · Existing passes stay active', 'Pendaftaran dijeda · Tiket lama tetap aktif')
+
+  /* 1. Registration */
+  const regStatus = r.window.paused
+    ? t('statusPaused')
     : r.accessGate.enabled
-      ? pick('Checking guest list… Matched ✓', 'Cek daftar undangan… Cocok ✓')
-      : pick('Guest submits sign-up…', 'Tamu mengirim pendaftaran…');
+      ? t('statusPrivate')
+      : r.window.enabled
+        ? t('statusTimed')
+        : t('statusOpen');
 
-  simTimers.push(setTimeout(() => {
-    simStep.value = 2;
-    simCaption.value = r.approval.enabled
-      ? (r.approval.dispatchMode === 'auto'
-          ? pick('Pending → Approved → QR sent right away', 'Menunggu → Disetujui → QR langsung terkirim')
-          : pick('Waiting for review (no QR pass yet)', 'Menunggu tinjauan (belum dapat QR)'))
-      : pick('Confirmed → QR pass emailed', 'Terdaftar → Tiket QR dikirim ke email');
-  }, 950));
+  const regParts: string[] = [];
+  if (r.window.paused) {
+    regParts.push(pick('New sign-ups paused; existing passes still work.', 'Pendaftaran dijeda; tiket lama tetap aktif.'));
+  } else if (r.accessGate.enabled) {
+    regParts.push(
+      props.allowlistTotal > 0
+        ? pick('Invited list only ({n} guests).', 'Khusus undangan ({n} tamu).', { n: props.allowlistTotal })
+        : pick('Invited list only.', 'Khusus tamu undangan.')
+    );
+  } else if (r.window.enabled) {
+    regParts.push(pick('Open on a fixed schedule.', 'Buka sesuai jadwal yang diatur.'));
+  } else {
+    regParts.push(pick('Open for anyone to register.', 'Terbuka untuk siapa saja.'));
+  }
 
-  simTimers.push(setTimeout(() => {
-    simStep.value = 3;
-    simCaption.value = r.door.scanMode === 'single'
-      ? pick('Scanned at door · Pass locked ✓', 'Dipindai di pintu · Tiket terkunci ✓')
-      : r.door.scanMode === 'daily'
-        ? pick('Scanned for today’s visit ✓', 'Dipindai untuk hari ini ✓')
-        : pick('Checked in · Re-entry allowed ✓', 'Check-in berhasil · Boleh keluar-masuk ✓');
-  }, 2000));
+  if (!r.window.paused) {
+    if (r.duplicateGuard.enabled) {
+      regParts.push(
+        r.duplicateGuard.onDuplicate === 'block'
+          ? pick('Duplicate sign-ups blocked.', 'Pendaftaran ganda diblokir.')
+          : pick('Returning guests see their pass.', 'Tamu lama langsung lihat tiket.')
+      );
+    } else {
+      regParts.push(pick('Multiple sign-ups allowed.', 'Boleh daftar lebih dari sekali.'));
+    }
+  }
 
-  simTimers.push(setTimeout(() => {
-    clearSim();
-  }, 3300));
-}
+  /* 2. Quota & Approval */
+  const approvalStatus = r.approval.enabled
+    ? t('statusCurated')
+    : r.capacity.enabled
+      ? (r.capacity.limitMode === 'per_option'
+          ? pick('Per Option', 'Per Pilihan')
+          : pick('Max {n}', 'Maks {n}', { n: r.capacity.maxRegistrations }))
+      : t('statusInstantQr');
 
-onUnmounted(clearSim);
+  const approvalParts: string[] = [];
+  if (r.capacity.enabled) {
+    if (r.capacity.limitMode === 'per_option') {
+      approvalParts.push(pick('Quota synced per form option.', 'Kuota per pilihan formulir.'));
+    } else {
+      approvalParts.push(
+        r.capacity.whenFull === 'waitlist'
+          ? pick('{n} spots, then waitlist.', 'Kuota {n}, lalu daftar tunggu.', { n: r.capacity.maxRegistrations })
+          : pick('{n} spots, closes when full.', 'Kuota {n}, tutup saat penuh.', { n: r.capacity.maxRegistrations })
+      );
+    }
+  } else {
+    approvalParts.push(pick('Unlimited spots.', 'Kuota tidak terbatas.'));
+  }
+  approvalParts.push(
+    r.approval.enabled
+      ? pick('Requires your approval before QR is sent.', 'Perlu persetujuan sebelum QR dikirim.')
+      : pick('QR pass sent right away.', 'Tiket QR langsung terkirim.')
+  );
 
-const entryHeadline = computed(() => {
-  if (props.rules.window.paused) return t('statusPaused');
-  if (props.rules.accessGate.enabled) return t('statusPrivate');
-  if (props.rules.window.enabled) return t('statusTimed');
-  return t('statusOpen');
+  /* 3. Door & Queue */
+  const doorStatus = r.door.scanMode === 'single'
+    ? t('scanSingle')
+    : r.door.scanMode === 'daily'
+      ? t('scanDaily')
+      : t('scanReentry');
+
+  const doorParts: string[] = [];
+  if (r.door.scanMode === 'single') {
+    doorParts.push(pick('1 scan per pass.', '1x scan per tiket.'));
+  } else if (r.door.scanMode === 'daily') {
+    doorParts.push(pick('1 scan per day.', '1x scan per hari.'));
+  } else {
+    doorParts.push(pick('Guests can scan out & re-enter.', 'Boleh keluar-masuk.'));
+  }
+  if (r.door.venueCapEnabled) {
+    doorParts.push(pick('Max {n} inside.', 'Maks {n} di dalam.', { n: r.door.maxInside }));
+  }
+  if (r.queue.enabled) {
+    doorParts.push(
+      r.queue.autoAdvanceOnScan
+        ? pick('Queue numbers (Auto).', 'Nomor antrean (Otomatis).')
+        : pick('Queue numbers (Manual).', 'Nomor antrean (Manual).')
+    );
+  }
+
+  /* 4. Notifications */
+  const waReady = props.waEnabled && props.waConnected;
+  const waNeedsLink = props.waEnabled && !props.waConnected;
+  const notifStatus = props.emailEnabled && props.waEnabled
+    ? pick('Email & WA', 'Email & WA')
+    : props.emailEnabled
+      ? pick('Email', 'Email')
+      : props.waEnabled
+        ? pick('WhatsApp', 'WhatsApp')
+        : pick('Paused', 'Nonaktif');
+
+  const notifParts: string[] = [];
+  if (!props.emailEnabled && !props.waEnabled) {
+    notifParts.push(pick('No automatic messages will send.', 'Tidak ada pesan otomatis yang dikirim.'));
+  } else if (waNeedsLink) {
+    notifParts.push(pick('Link WhatsApp QR to start WA delivery.', 'Hubungkan QR WhatsApp untuk mulai kirim WA.'));
+  } else {
+    notifParts.push(
+      waReady && props.emailEnabled
+        ? pick('Passes & updates via Email and WhatsApp.', 'Tiket & info lewat Email dan WhatsApp.')
+        : waReady
+          ? pick('Passes & updates via WhatsApp.', 'Tiket & info lewat WhatsApp.')
+          : pick('Passes & updates via Email.', 'Tiket & info lewat Email.')
+    );
+  }
+  if (r.notifications.reminder.enabled) {
+    notifParts.push(pick('Reminder {h}h before.', 'Pengingat {h} jam sebelum.', { h: r.notifications.reminder.hoursBefore }));
+  }
+
+  return [
+    {
+      group: 'registration',
+      title: pick('Registration', 'Pendaftaran'),
+      status: regStatus,
+      sentence: regParts.join(' '),
+      dotClass: r.window.paused ? 'bg-amber-500' : (r.accessGate.enabled || r.window.enabled ? 'bg-[#0D72CB]' : 'bg-emerald-500'),
+      statusClass: r.window.paused ? 'text-amber-600 dark:text-amber-400' : (r.accessGate.enabled || r.window.enabled ? 'text-[#0D72CB]' : mutedClass.value)
+    },
+    {
+      group: 'approval',
+      title: pick('Quota & Approval', 'Kuota & Persetujuan'),
+      status: approvalStatus,
+      sentence: approvalParts.join(' '),
+      dotClass: r.approval.enabled || r.capacity.enabled ? 'bg-[#0D72CB]' : 'bg-neutral-400/55',
+      statusClass: r.approval.enabled || r.capacity.enabled ? 'text-[#0D72CB]' : mutedClass.value
+    },
+    {
+      group: 'door',
+      title: pick('Door & Queue', 'Pintu & Antrean'),
+      status: doorStatus,
+      sentence: doorParts.join(' '),
+      dotClass: r.door.venueCapEnabled || r.queue.enabled ? 'bg-[#0D72CB]' : 'bg-neutral-400/55',
+      statusClass: r.door.venueCapEnabled || r.queue.enabled ? 'text-[#0D72CB]' : mutedClass.value
+    },
+    {
+      group: 'notifications',
+      title: pick('Notifications', 'Notifikasi'),
+      status: notifStatus,
+      sentence: notifParts.join(' '),
+      dotClass: (!props.emailEnabled && !props.waEnabled) || waNeedsLink ? 'bg-amber-500' : 'bg-[#0D72CB]',
+      statusClass: (!props.emailEnabled && !props.waEnabled) || waNeedsLink ? 'text-amber-600 dark:text-amber-400' : mutedClass.value
+    }
+  ];
 });
 
-const doorScanLabel = computed(() => {
-  if (props.rules.door.scanMode === 'single') return t('scanSingle');
-  if (props.rules.door.scanMode === 'daily') return t('scanDaily');
-  return t('scanReentry');
+const venueReadinessText = computed(() => {
+  const needsExit = props.rules.door.venueCapEnabled || props.rules.door.scanMode === 'reentry';
+  const gate = needsExit
+    ? pick('Entrance + Exit Gate', 'Pintu Masuk + Keluar')
+    : pick('Entrance Gate only', 'Pintu Masuk saja');
+  return props.rules.queue.enabled
+    ? `${gate} · ${pick('Queue tab', 'Tab Antrean')}`
+    : gate;
 });
-
-const mutedClass = computed(() => isDark.value ? 'text-white/45' : 'text-[#6e6e73]');
-const blueChipClass = computed(() =>
-  `px-1.5 py-[1px] rounded-[5px] text-[9.5px] font-medium ${
-    isDark.value ? 'bg-[#0D72CB]/20 text-[#76B8F1]' : 'bg-[#0D72CB]/10 text-[#0D72CB]'
-  }`
-);
-const neutralChipClass = computed(() =>
-  `px-1.5 py-[1px] rounded-[5px] text-[9.5px] font-medium ${
-    isDark.value ? 'bg-white/[0.07] text-white/75' : 'bg-black/[0.045] text-[#3a3a3c]'
-  }`
-);
-const mutedChipClass = computed(() =>
-  `px-1.5 py-[1px] rounded-[5px] text-[9.5px] ${
-    isDark.value ? 'bg-white/[0.04] text-white/40' : 'bg-black/[0.03] text-[#6e6e73]'
-  }`
-);
-
-function stageCardClass(group: GroupId, step: number): string {
-  const isSim = simStep.value === step;
-  const isActive = props.activeGroup === group;
-  if (isSim) {
-    return isDark.value
-      ? 'bg-white/[0.07] border-[#0D72CB]/60 shadow-[0_0_0_2px_rgba(13,114,203,0.18)]'
-      : 'bg-[#0D72CB]/[0.06] border-[#0D72CB]/55 shadow-[0_0_0_2px_rgba(13,114,203,0.12)]';
-  }
-  if (isActive) {
-    return isDark.value
-      ? 'bg-white/[0.05] border-white/[0.12]'
-      : 'bg-black/[0.025] border-black/[0.10]';
-  }
-  return isDark.value
-    ? 'bg-transparent border-transparent hover:bg-white/[0.035]'
-    : 'bg-transparent border-transparent hover:bg-black/[0.02]';
-}
-
-function stageIconClass(group: GroupId, step: number): string {
-  if (simStep.value === step || props.activeGroup === group) {
-    return 'bg-[#0D72CB] text-white';
-  }
-  return isDark.value ? 'bg-white/[0.07] text-white/65' : 'bg-black/[0.05] text-[#525252]';
-}
-
-function connectorClass(step: number): string {
-  if (simStep.value >= step && simStep.value > 0) return 'bg-[#0D72CB]/55';
-  return isDark.value ? 'bg-white/[0.10]' : 'bg-black/10';
-}
 </script>
 
-<style scoped>
-.journey-pulse-v {
-  position: absolute;
-  top: -8px;
-  left: 0;
-  width: 100%;
-  height: 10px;
-  border-radius: 999px;
-  background: #0D72CB;
-  animation: journeyDrop 0.9s ease-in-out infinite;
-}
-@keyframes journeyDrop {
-  0% { transform: translateY(0); opacity: 0; }
-  30% { opacity: 1; }
-  100% { transform: translateY(24px); opacity: 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .journey-pulse-v { animation: none; }
-}
-</style>

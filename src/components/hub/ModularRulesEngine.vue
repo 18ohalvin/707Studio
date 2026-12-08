@@ -1,16 +1,16 @@
 <template>
   <div
-    class="w-full grid grid-cols-1 md:grid-cols-[216px_minmax(0,1fr)] xl:grid-cols-[216px_minmax(0,1fr)_296px] gap-6 items-start font-sans font-normal tracking-normal"
+    class="w-full grid grid-cols-1 md:grid-cols-[260px_minmax(0,1fr)] lg:grid-cols-[276px_minmax(0,1fr)] gap-7 items-start font-sans font-normal tracking-normal"
     @click="activeInfoKey = null"
   >
-    <!-- Frameless macOS Settings Left Rail (Top edge aligned flush with section title row) -->
+    <!-- Frameless macOS Settings Left Rail (Balanced wider 2-column layout with quiet live status) -->
     <aside class="flex md:flex-col gap-2 overflow-x-auto md:overflow-visible pb-1 md:pb-0 md:sticky md:top-[68px] select-none">
       <button
         v-for="group in GROUPS"
         :key="group.id"
         type="button"
         @click="selectGroup(group.id)"
-        class="group shrink-0 md:w-full px-3 py-2.5 rounded-[14px] text-left flex items-center justify-between gap-3 transition-all duration-150 cursor-pointer apple-press"
+        class="group shrink-0 md:w-full px-3.5 py-2.5 rounded-[14px] text-left flex items-center justify-between gap-3 transition-all duration-150 cursor-pointer apple-press"
         :class="activeGroup === group.id
           ? (isDark ? 'bg-white/[0.10] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.10)]' : 'bg-black/[0.06] text-[#111111]')
           : (isDark ? 'text-white/60 hover:text-white hover:bg-white/[0.045]' : 'text-[#525252] hover:text-[#111111] hover:bg-black/[0.035]')"
@@ -34,11 +34,10 @@
           <div class="min-w-0">
             <span class="text-[13.5px] font-medium tracking-[-0.01em] truncate leading-tight block">{{ group.label }}</span>
             <span
-              v-if="group.id === 'door' && isDoorOptionalForGoal"
-              class="text-[10px] leading-tight block mt-0.5"
+              class="text-[10.5px] truncate leading-tight block mt-0.5"
               :class="mutedTextClass"
             >
-              {{ pick('Optional for', 'Opsional untuk') }} {{ campaignGoal === 'announcement' ? pick('Announcement', 'Pengumuman') : pick('Form', 'Formulir') }}
+              {{ groupLiveSubtitle(group.id) }}
             </span>
           </div>
         </div>
@@ -52,570 +51,610 @@
     <!-- Center Content: Functionally Grouped Settings Sheets (Section title aligned to Registration text baseline) -->
     <section class="flex flex-col gap-5 min-w-0 md:pt-[16px]">
       <!-- ============================================================ -->
-      <!-- GROUP 1: REGISTRATION (Availability · Guest Access · Guard)  -->
+      <!-- GROUP 1: REGISTRATION (Left Setup Sheets · Right Live Preview) -->
       <!-- ============================================================ -->
       <template v-if="activeGroup === 'registration'">
-        <!-- Section 1A: Availability -->
-        <div class="flex flex-col gap-2">
-          <div :class="externalSectionHeaderClass">
-            <div class="flex items-center gap-1.5">
-              <span :class="externalSectionTitleClass">{{ t('secAvailability') }}</span>
-              <div class="relative inline-flex items-center" @click.stop>
-                <button type="button" @click="toggleInfo('sec_availability')" :class="infoBtnClass" :title="t('secAvailability')">
-                  <Info class="w-3.5 h-3.5" />
-                </button>
-                <div v-if="activeInfoKey === 'sec_availability'" :class="infoPopoverClass">
-                  {{ t('secAvailabilityInfo') }}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Unified Expanded Availability Card (Single Centered Live Preview + Pill Tabs Below) -->
-          <div :class="groupedCardClass">
-            <!-- Top Stage: Centered 393×852 Canvas Preview + Centered Pill Function Tabs Under It -->
-            <div
-              class="px-4 pt-5 pb-4 flex flex-col items-center gap-3.5 rounded-t-[16px] transition-colors duration-200"
-              :class="availabilityTab === 'pause' && rules.window.paused
-                ? (isDark ? 'bg-amber-500/[0.05]' : 'bg-amber-50/45')
-                : (isDark ? 'bg-white/[0.02]' : 'bg-[#F6F6F8]/80')"
-            >
-              <!-- Single Live 393×852 Canvas Preview -->
-              <PauseBottomSheetPreview
-                :active="availabilityPreview.active"
-                :title="availabilityPreview.title"
-                :message="availabilityPreview.message"
-                :badge="availabilityPreview.badge"
-                :footer-text="availabilityPreview.footer"
-                :preview-key="availabilityPreview.key"
-                :dark="isDark"
-              />
-
-              <!-- Sub-state switcher ONLY when previewing Open & Close (Before Open vs After Close) -->
-              <div
-                v-if="availabilityTab === 'window'"
-                class="inline-flex items-center gap-1 text-[10.5px]"
-              >
-                <button
-                  type="button"
-                  @click="windowPreviewPhase = 'before'"
-                  class="px-2 py-0.5 rounded-full font-medium transition-colors cursor-pointer"
-                  :class="windowPreviewPhase === 'before'
-                    ? (isDark ? 'bg-[#0D72CB]/[0.20] text-[#7CC0F7]' : 'bg-[#0D72CB]/[0.12] text-[#0D72CB]')
-                    : (isDark ? 'text-white/45 hover:text-white/75' : 'text-[#6e6e73] hover:text-[#111111]')"
-                >
-                  {{ t('beforeOpen') }}
-                </button>
-                <span class="opacity-30">·</span>
-                <button
-                  type="button"
-                  @click="windowPreviewPhase = 'after'"
-                  class="px-2 py-0.5 rounded-full font-medium transition-colors cursor-pointer"
-                  :class="windowPreviewPhase === 'after'
-                    ? (isDark ? 'bg-[#0D72CB]/[0.20] text-[#7CC0F7]' : 'bg-[#0D72CB]/[0.12] text-[#0D72CB]')
-                    : (isDark ? 'text-white/45 hover:text-white/75' : 'text-[#6e6e73] hover:text-[#111111]')"
-                >
-                  {{ t('afterClose') }}
-                </button>
-              </div>
-
-              <!-- Centered Function Pill Tabs -->
-              <div class="studio-segmented-track w-fit" :class="isDark ? 'is-dark' : ''">
-                <button
-                  type="button"
-                  @click="availabilityTab = 'window'"
-                  class="studio-segmented-tab h-[30px] px-3.5 text-[12px] inline-flex items-center gap-1.5 cursor-pointer"
-                  :class="[isDark ? 'is-dark' : '', availabilityTab === 'window' ? 'is-active' : '']"
-                >
-                  <span>{{ t('tabWindow') }}</span>
-                  <span
-                    v-if="rules.window.enabled"
-                    class="size-[5px] rounded-full bg-[#0D72CB]"
-                  />
-                </button>
-                <button
-                  type="button"
-                  @click="availabilityTab = 'pause'"
-                  class="studio-segmented-tab h-[30px] px-3.5 text-[12px] inline-flex items-center gap-1.5 cursor-pointer"
-                  :class="[isDark ? 'is-dark' : '', availabilityTab === 'pause' ? 'is-active' : '']"
-                >
-                  <span>{{ t('tabPause') }}</span>
-                  <span
-                    v-if="rules.window.paused"
-                    class="size-[5px] rounded-full bg-amber-500 animate-pulse"
-                  />
-                </button>
-              </div>
-            </div>
-
-            <!-- Active Tab Panel 1: Open & Close Schedule -->
-            <div v-if="availabilityTab === 'window'" class="flex flex-col">
-              <div class="px-4 py-3.5 flex items-center justify-between gap-4">
-                <div class="min-w-0">
-                  <div class="flex items-center gap-1.5">
-                    <span class="text-[13px] font-medium leading-snug">{{ t('scheduleWindowTitle') }}</span>
-                    <div class="relative inline-flex items-center" @click.stop>
-                      <button type="button" @click="toggleInfo('rule_window')" :class="infoBtnClass">
-                        <Info class="w-3.5 h-3.5" />
-                      </button>
-                      <div v-if="activeInfoKey === 'rule_window'" :class="infoPopoverClass">
-                        {{ t('scheduleWindowInfo') }}
-                      </div>
-                    </div>
-                  </div>
-                  <div class="text-[11.5px] mt-0.5 leading-snug" :class="mutedTextClass">
-                    {{ rules.window.enabled ? t('scheduleWindowOn') : t('scheduleWindowOff') }}
-                  </div>
-                </div>
-                <label class="relative inline-flex items-center cursor-pointer shrink-0">
-                  <input type="checkbox" v-model="rules.window.enabled" class="sr-only peer" />
-                  <div :class="toggleTrackClass" />
-                </label>
-              </div>
-
-              <div
-                :class="[
-                  nestedWellClass,
-                  rules.window.enabled
-                    ? 'opacity-100 pointer-events-auto transition-opacity duration-200'
-                    : 'opacity-45 pointer-events-none select-none transition-opacity duration-200'
-                ]"
-                :aria-disabled="!rules.window.enabled"
-              >
-                <!-- Single-Line Paired Liquid Glass Calendar Range -->
-                <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-end gap-2.5">
-                  <div class="flex flex-col gap-1">
-                    <span class="text-[11px] font-medium" :class="mutedTextClass">{{ t('opensAt') }}</span>
-                    <LiquidDateTimePicker
-                      v-model="rules.window.openAt"
-                      :placeholder="t('selectOpeningDate')"
-                      :dark="isDark"
-                      align="left"
-                    />
-                  </div>
-                  <div class="hidden sm:flex h-[34px] items-center justify-center opacity-35">
-                    <ArrowRight class="w-3.5 h-3.5" />
-                  </div>
-                  <div class="flex flex-col gap-1">
-                    <span class="text-[11px] font-medium" :class="mutedTextClass">{{ t('closesAt') }}</span>
-                    <LiquidDateTimePicker
-                      v-model="rules.window.closeAt"
-                      :placeholder="t('selectClosingDate')"
-                      :dark="isDark"
-                      align="right"
-                    />
-                  </div>
-                </div>
-
-                <!-- Paired Before Open & After Close Modal Copy -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <!-- Before Open Mode -->
-                  <div
-                    class="p-3 rounded-[12px] border-[0.5px] flex flex-col gap-2 transition-colors"
-                    :class="windowPreviewPhase === 'before' && rules.window.enabled
-                      ? (isDark ? 'bg-white/[0.055] border-white/[0.14]' : 'bg-white border-[#0D72CB]/30 shadow-[0_2px_10px_-6px_rgba(13,114,203,0.22)]')
-                      : subPillCardClass"
-                    @click="rules.window.enabled && (windowPreviewPhase = 'before')"
-                  >
-                    <div class="flex items-center justify-between">
-                      <span class="text-[11px] font-medium" :class="windowPreviewPhase === 'before' && rules.window.enabled ? (isDark ? 'text-[#7CC0F7]' : 'text-[#0D72CB]') : mutedTextClass">
-                        {{ t('beforeOpen') }}
-                      </span>
-                      <span v-if="windowPreviewPhase === 'before' && rules.window.enabled" class="text-[10px] font-medium" :class="isDark ? 'text-[#7CC0F7]' : 'text-[#0D72CB]'">{{ t('previewing') }}</span>
-                    </div>
-                    <div class="flex flex-col gap-1">
-                      <span class="text-[10.5px]" :class="mutedTextClass">{{ t('headline') }}</span>
-                      <input
-                        v-model="rules.window.beforeOpenTitle"
-                        type="text"
-                        :disabled="!rules.window.enabled"
-                        @focus="windowPreviewPhase = 'before'"
-                        placeholder="Opening Soon"
-                        :class="compactInputClass"
-                      />
-                    </div>
-                    <div class="flex flex-col gap-1">
-                      <span class="text-[10.5px]" :class="mutedTextClass">{{ t('subtext') }}</span>
-                      <input
-                        v-model="rules.window.beforeOpenMessage"
-                        type="text"
-                        :disabled="!rules.window.enabled"
-                        @focus="windowPreviewPhase = 'before'"
-                        placeholder="Registration has not opened yet. Check back soon."
-                        :class="compactInputClass"
-                      />
-                    </div>
-                  </div>
-
-                  <!-- After Close Mode -->
-                  <div
-                    class="p-3 rounded-[12px] border-[0.5px] flex flex-col gap-2 transition-colors"
-                    :class="windowPreviewPhase === 'after' && rules.window.enabled
-                      ? (isDark ? 'bg-white/[0.055] border-white/[0.14]' : 'bg-white border-[#0D72CB]/30 shadow-[0_2px_10px_-6px_rgba(13,114,203,0.22)]')
-                      : subPillCardClass"
-                    @click="rules.window.enabled && (windowPreviewPhase = 'after')"
-                  >
-                    <div class="flex items-center justify-between">
-                      <span class="text-[11px] font-medium" :class="windowPreviewPhase === 'after' && rules.window.enabled ? (isDark ? 'text-[#7CC0F7]' : 'text-[#0D72CB]') : mutedTextClass">
-                        {{ t('afterClose') }}
-                      </span>
-                      <span v-if="windowPreviewPhase === 'after' && rules.window.enabled" class="text-[10px] font-medium" :class="isDark ? 'text-[#7CC0F7]' : 'text-[#0D72CB]'">{{ t('previewing') }}</span>
-                    </div>
-                    <div class="flex flex-col gap-1">
-                      <span class="text-[10.5px]" :class="mutedTextClass">{{ t('headline') }}</span>
-                      <input
-                        v-model="rules.window.afterCloseTitle"
-                        type="text"
-                        :disabled="!rules.window.enabled"
-                        @focus="windowPreviewPhase = 'after'"
-                        placeholder="Registration Closed"
-                        :class="compactInputClass"
-                      />
-                    </div>
-                    <div class="flex flex-col gap-1">
-                      <span class="text-[10.5px]" :class="mutedTextClass">{{ t('subtext') }}</span>
-                      <input
-                        v-model="rules.window.afterCloseMessage"
-                        type="text"
-                        :disabled="!rules.window.enabled"
-                        @focus="windowPreviewPhase = 'after'"
-                        placeholder="Registration for this campaign is now closed."
-                        :class="compactInputClass"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Active Tab Panel 2: Pause Sign-Ups -->
-            <div v-else class="flex flex-col">
-              <div
-                class="px-4 py-3.5 flex items-center justify-between gap-4 transition-colors duration-200"
-                :class="rules.window.paused ? (isDark ? 'bg-amber-500/[0.06]' : 'bg-amber-50/55') : ''"
-              >
-                <div class="min-w-0 flex-1">
-                  <div class="flex items-center gap-1.5 flex-wrap">
-                    <span class="text-[13px] font-medium leading-snug">{{ t('pauseTitle') }}</span>
-                    <div class="relative inline-flex items-center" @click.stop>
-                      <button type="button" @click="toggleInfo('rule_pause')" :class="infoBtnClass">
-                        <Info class="w-3.5 h-3.5" />
-                      </button>
-                      <div v-if="activeInfoKey === 'rule_pause'" :class="infoPopoverClass">
-                        {{ t('pauseInfo') }}
-                      </div>
-                    </div>
-                    <span
-                      v-if="rules.window.paused"
-                      class="inline-flex items-center gap-1 px-2 py-[1px] rounded-full text-[10px] font-medium"
-                      :class="isDark ? 'bg-amber-500/20 text-amber-300' : 'bg-amber-100 text-amber-800'"
-                    >
-                      <span class="size-1.5 rounded-full bg-amber-500 animate-pulse" />
-                      <span>{{ t('pauseBadge') }}</span>
-                    </span>
-                  </div>
-                  <div class="text-[11.5px] mt-0.5 leading-snug" :class="mutedTextClass">
-                    {{ t('pauseSub') }}
-                  </div>
-                </div>
-
-                <label class="relative inline-flex items-center cursor-pointer shrink-0">
-                  <input type="checkbox" v-model="rules.window.paused" class="sr-only peer" />
-                  <div :class="toggleTrackClass" />
-                </label>
-              </div>
-
-              <div
-                :class="[
-                  nestedWellClass,
-                  rules.window.paused
-                    ? 'opacity-100 pointer-events-auto transition-opacity duration-200'
-                    : 'opacity-45 pointer-events-none select-none transition-opacity duration-200'
-                ]"
-                :aria-disabled="!rules.window.paused"
-              >
-                <div class="grid grid-cols-1 sm:grid-cols-[200px_minmax(0,1fr)] gap-2.5 items-start">
-                  <div class="flex flex-col gap-1">
-                    <span class="text-[11px] font-medium" :class="mutedTextClass">{{ t('headline') }}</span>
-                    <input
-                      v-model="rules.window.pausedTitle"
-                      type="text"
-                      :disabled="!rules.window.paused"
-                      placeholder="Registration Paused"
-                      :class="compactInputClass"
-                    />
-                  </div>
-                  <div class="flex flex-col gap-1">
-                    <span class="text-[11px] font-medium" :class="mutedTextClass">{{ t('pauseMessageLabel') }}</span>
-                    <input
-                      v-model="rules.window.pausedMessage"
-                      type="text"
-                      :disabled="!rules.window.paused"
-                      placeholder="Registration is temporarily paused. Existing passes remain active."
-                      :class="compactInputClass"
-                    />
-                  </div>
-                </div>
-                <p class="text-[11px] leading-snug" :class="mutedTextClass">
-                  {{ t('pauseFootnote') }}
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Section 1B: Guest Access (Invite-Only) -->
-        <div class="flex flex-col gap-2">
-          <div :class="externalSectionHeaderClass">
-            <div class="flex items-center gap-1.5">
-              <span :class="externalSectionTitleClass">{{ t('secAccess') }}</span>
-              <div class="relative inline-flex items-center" @click.stop>
-                <button type="button" @click="toggleInfo('sec_access')" :class="infoBtnClass">
-                  <Info class="w-3.5 h-3.5" />
-                </button>
-                <div v-if="activeInfoKey === 'sec_access'" :class="infoPopoverClass">
-                  {{ t('secAccessInfo') }}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div :class="rules.accessGate.enabled ? heroCardClass(true) : groupedCardClass">
-            <div
-              class="px-4 py-3.5 flex items-center justify-between gap-4 rounded-t-[16px] transition-colors duration-200"
-              :class="rules.accessGate.enabled ? heroHeaderTintClass : ''"
-            >
-              <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-1.5 flex-wrap">
-                  <span class="text-[13px] font-medium leading-snug">{{ t('inviteOnlyTitle') }}</span>
-                  <span
-                    v-if="rules.accessGate.enabled"
-                    :class="heroActivePillClass"
-                  >
-                    {{ allowlistStats.total > 0 ? t('vipsLoaded', { n: allowlistStats.total }) : t('active') }}
-                  </span>
-                </div>
-                <div class="text-[11.5px] mt-0.5 leading-snug" :class="mutedTextClass">
-                  {{ rules.accessGate.enabled ? t('inviteOnlyOn') : t('inviteOnlyOff') }}
-                </div>
-              </div>
-              <label class="relative inline-flex items-center cursor-pointer shrink-0">
-                <input
-                  type="checkbox"
-                  :checked="rules.accessGate.enabled"
-                  @change="toggleInvitedOnly(($event.target as HTMLInputElement).checked)"
-                  class="sr-only peer"
-                />
-                <div :class="toggleTrackClass" />
-              </label>
-            </div>
-
-            <div
-              :class="[
-                rules.accessGate.enabled
-                  ? 'opacity-100 pointer-events-auto transition-opacity duration-200'
-                  : 'opacity-45 pointer-events-none select-none transition-opacity duration-200'
-              ]"
-              :aria-disabled="!rules.accessGate.enabled"
-            >
-              <div
-                class="px-4 py-4 flex flex-col items-center transition-colors duration-200"
-                :class="rules.accessGate.enabled
-                  ? 'bg-transparent'
-                  : (isDark ? 'bg-white/[0.02]' : 'bg-[#F6F6F8]/80')"
-              >
-                <GuestAccessPreview
-                  :active="rules.accessGate.enabled"
-                  :allowlist-total="allowlistStats.total"
-                  :decline-title="rules.accessGate.allowlistNotFoundTitle"
-                  :decline-message="rules.accessGate.allowlistNotFoundMessage"
-                  :dark="isDark"
-                />
-              </div>
-
-              <div
-                class="px-4 py-3.5 border-t-[0.5px] flex flex-col gap-3 rounded-b-[16px]"
-                :class="rules.accessGate.enabled
-                  ? (isDark ? 'bg-white/[0.02] border-white/[0.08]' : 'bg-white/45 border-[#0D72CB]/[0.10]')
-                  : (isDark ? 'bg-white/[0.025] border-white/[0.07]' : 'bg-[#F8F8FA]/80 border-black/[0.05]')"
-              >
-                <div
-                  class="px-3.5 py-2.5 rounded-[12px] border-[0.5px] flex flex-wrap items-center justify-between gap-2.5"
-                  :class="subPillCardClass"
-                >
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <span
-                      class="size-7 rounded-[8px] flex items-center justify-center shrink-0"
-                      :class="isDark ? 'bg-[#0D72CB]/20 text-[#76B8F1]' : 'bg-[#0D72CB]/10 text-[#0D72CB]'"
-                    >
-                      <FileSpreadsheet class="w-3.5 h-3.5" />
-                    </span>
-                    <div class="min-w-0">
-                      <span class="text-[12px] font-medium block truncate">
-                        {{ allowlistStats.total > 0 ? t('vipsLoaded', { n: allowlistStats.total }) : t('noListTitle') }}
-                      </span>
-                      <span class="text-[11px] block truncate" :class="mutedTextClass">
-                        {{ allowlistStats.total > 0 ? t('claimedCount', { n: allowlistStats.claimed }) : t('noListSub') }}
-                      </span>
-                    </div>
-                  </div>
-                  <div class="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      :disabled="!rules.accessGate.enabled"
-                      @click="emit('open-allowlist-import')"
-                      class="editor-glass-btn h-[28px] px-3 rounded-full text-[11.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer apple-press"
-                      :class="isDark ? 'is-dark' : ''"
-                    >
-                      <Upload class="w-3 h-3 text-[#0D72CB]" />
-                      <span>{{ allowlistStats.total > 0 ? t('replaceList') : t('uploadList') }}</span>
-                    </button>
-                    <button
-                      type="button"
-                      :disabled="!rules.accessGate.enabled"
-                      @click="emit('open-invited-list')"
-                      class="text-[11.5px] font-medium px-2 py-1 cursor-pointer transition-colors"
-                      :class="isDark ? 'text-[#76B8F1] hover:text-white' : 'text-[#0D72CB] hover:text-[#111111]'"
-                    >
-                      {{ t('viewList') }} →
-                    </button>
-                  </div>
-                </div>
-
-                <!-- Decline Modal Copy -->
-                <div class="grid grid-cols-1 sm:grid-cols-[200px_minmax(0,1fr)] gap-2.5">
-                  <div class="flex flex-col gap-1">
-                    <span class="text-[11px] font-medium" :class="mutedTextClass">{{ t('declineHeadline') }}</span>
-                    <input
-                      v-model="rules.accessGate.allowlistNotFoundTitle"
-                      type="text"
-                      :disabled="!rules.accessGate.enabled"
-                      placeholder="Not on Invited List"
-                      :class="compactInputClass"
-                    />
-                  </div>
-                  <div class="flex flex-col gap-1">
-                    <span class="text-[11px] font-medium" :class="mutedTextClass">{{ t('declineSubtext') }}</span>
-                    <input
-                      v-model="rules.accessGate.allowlistNotFoundMessage"
-                      type="text"
-                      :disabled="!rules.accessGate.enabled"
-                      placeholder="Sorry, your details were not found on our invited guest list."
-                      :class="compactInputClass"
-                    />
-                  </div>
-                </div>
-
-                <!-- Smart Sync Status Badges -->
-                <div v-if="rules.accessGate.enabled" class="flex flex-wrap items-center gap-2 text-[11px]">
-                  <span
-                    v-if="allowlistStats.total === 0"
-                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px]"
-                    :class="isDark ? 'bg-amber-500/15 text-amber-300' : 'bg-amber-50 text-amber-800'"
-                  >
-                    <AlertTriangle class="w-3 h-3 shrink-0" />
-                    <span>{{ t('warnEmptyList') }}</span>
-                  </span>
-                  <span
-                    v-if="hasVerificationWidget"
-                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px]"
-                    :class="isDark ? 'bg-[#0D72CB]/[0.18] text-[#7CC0F7]' : 'bg-[#0D72CB]/[0.08] text-[#0D72CB]'"
-                  >
-                    <Check class="w-3 h-3 shrink-0" />
-                    <span>{{ t('vipGateActive') }}</span>
-                  </span>
-                  <span
-                    v-else
-                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px]"
-                    :class="isDark ? 'bg-white/[0.06] text-white/60' : 'bg-black/[0.04] text-[#525252]'"
-                  >
-                    <Info class="w-3 h-3 shrink-0 opacity-70" />
-                    <span>{{ t('vipGateAuto') }}</span>
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Section 1C: Duplicate Protection -->
-        <div class="flex flex-col gap-2">
-          <div :class="externalSectionHeaderClass">
-            <div class="flex items-center gap-1.5">
-              <span :class="externalSectionTitleClass">{{ t('secProtection') }}</span>
-              <div class="relative inline-flex items-center" @click.stop>
-                <button type="button" @click="toggleInfo('sec_protection')" :class="infoBtnClass">
-                  <Info class="w-3.5 h-3.5" />
-                </button>
-                <div v-if="activeInfoKey === 'sec_protection'" :class="infoPopoverClass">
-                  {{ t('secProtectionInfo') }}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div :class="groupedCardClass">
-            <div class="px-4 py-3.5 flex items-center justify-between gap-4">
-              <div class="min-w-0 flex-1">
+        <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_256px] gap-6 items-start">
+          <!-- LEFT COLUMN: All Registration Setup Controls (Zero dimmed ghost walls!) -->
+          <div class="flex flex-col gap-5 min-w-0">
+            <!-- Section 1A: Availability -->
+            <div class="flex flex-col gap-2">
+              <div :class="externalSectionHeaderClass">
                 <div class="flex items-center gap-1.5">
-                  <span class="text-[13px] font-medium leading-snug">{{ t('oneEntryTitle') }}</span>
+                  <span :class="externalSectionTitleClass">{{ t('secAvailability') }}</span>
                   <div class="relative inline-flex items-center" @click.stop>
-                    <button type="button" @click="toggleInfo('rule_dup')" :class="infoBtnClass">
+                    <button type="button" @click="toggleInfo('sec_availability')" :class="infoBtnClass" :title="t('secAvailability')">
                       <Info class="w-3.5 h-3.5" />
                     </button>
-                    <div v-if="activeInfoKey === 'rule_dup'" :class="infoPopoverClass">
-                      {{ t('oneEntryInfo') }}
+                    <div v-if="activeInfoKey === 'sec_availability'" :class="infoPopoverClass">
+                      {{ t('secAvailabilityInfo') }}
                     </div>
                   </div>
                 </div>
-                <div class="text-[11.5px] mt-0.5 leading-snug" :class="mutedTextClass">
-                  {{ t('oneEntrySub') }}
+
+                <!-- Inline Mode Switcher: Open & Close | Pause Form -->
+                <div class="studio-segmented-track w-fit" :class="isDark ? 'is-dark' : ''">
+                  <button
+                    type="button"
+                    @click="availabilityTab = 'window'; regPreviewMode = windowPreviewPhase === 'after' ? 'window_after' : 'window_before'"
+                    class="studio-segmented-tab h-[26px] px-3 text-[11.5px] inline-flex items-center gap-1.5 cursor-pointer"
+                    :class="[isDark ? 'is-dark' : '', availabilityTab === 'window' ? 'is-active' : '']"
+                  >
+                    <span>{{ t('tabWindow') }}</span>
+                    <span v-if="rules.window.enabled" class="size-[5px] rounded-full bg-[#0D72CB]" />
+                  </button>
+                  <button
+                    type="button"
+                    @click="availabilityTab = 'pause'; regPreviewMode = 'pause'"
+                    class="studio-segmented-tab h-[26px] px-3 text-[11.5px] inline-flex items-center gap-1.5 cursor-pointer"
+                    :class="[isDark ? 'is-dark' : '', availabilityTab === 'pause' ? 'is-active' : '']"
+                  >
+                    <span>{{ t('tabPause') }}</span>
+                    <span v-if="rules.window.paused" class="size-[5px] rounded-full bg-amber-500 animate-pulse" />
+                  </button>
                 </div>
               </div>
-              <label class="relative inline-flex items-center cursor-pointer shrink-0">
-                <input
-                  type="checkbox"
-                  :checked="rules.duplicateGuard.enabled"
-                  @change="toggleDuplicateGuard(($event.target as HTMLInputElement).checked)"
-                  class="sr-only peer"
-                />
-                <div :class="toggleTrackClass" />
-              </label>
+
+              <div :class="groupedCardClass">
+                <!-- Active Tab Panel 1: Open & Close Schedule -->
+                <div v-if="availabilityTab === 'window'" class="flex flex-col">
+                  <div class="px-4 py-3.5 flex items-center justify-between gap-4">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5">
+                        <span class="text-[13px] font-medium leading-snug">{{ t('scheduleWindowTitle') }}</span>
+                        <div class="relative inline-flex items-center" @click.stop>
+                          <button type="button" @click="toggleInfo('rule_window')" :class="infoBtnClass">
+                            <Info class="w-3.5 h-3.5" />
+                          </button>
+                          <div v-if="activeInfoKey === 'rule_window'" :class="infoPopoverClass">
+                            {{ t('scheduleWindowInfo') }}
+                          </div>
+                        </div>
+                      </div>
+                      <div class="text-[11.5px] mt-0.5 leading-snug" :class="mutedTextClass">
+                        {{ rules.window.enabled ? t('scheduleWindowOn') : t('scheduleWindowOff') }}
+                      </div>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                      <input
+                        type="checkbox"
+                        v-model="rules.window.enabled"
+                        @change="rules.window.enabled && (regPreviewMode = windowPreviewPhase === 'after' ? 'window_after' : 'window_before')"
+                        class="sr-only peer"
+                      />
+                      <div :class="toggleTrackClass" />
+                    </label>
+                  </div>
+
+                  <RuleExpand>
+                    <div v-if="rules.window.enabled" :class="nestedWellClass">
+                      <!-- Single-Line Paired Liquid Glass Calendar Range -->
+                      <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-end gap-2.5">
+                        <div class="flex flex-col gap-1">
+                          <span class="text-[11px] font-medium" :class="mutedTextClass">{{ t('opensAt') }}</span>
+                          <LiquidDateTimePicker
+                            v-model="rules.window.openAt"
+                            :placeholder="t('selectOpeningDate')"
+                            :dark="isDark"
+                            align="left"
+                          />
+                        </div>
+                        <div class="hidden sm:flex h-[34px] items-center justify-center opacity-35">
+                          <ArrowRight class="w-3.5 h-3.5" />
+                        </div>
+                        <div class="flex flex-col gap-1">
+                          <span class="text-[11px] font-medium" :class="mutedTextClass">{{ t('closesAt') }}</span>
+                          <LiquidDateTimePicker
+                            v-model="rules.window.closeAt"
+                            :placeholder="t('selectClosingDate')"
+                            :dark="isDark"
+                            align="right"
+                          />
+                        </div>
+                      </div>
+
+                      <!-- Paired Before Open & After Close Modal Copy -->
+                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div
+                          class="p-3 rounded-[12px] border-[0.5px] flex flex-col gap-2 transition-colors cursor-pointer"
+                          :class="regPreviewMode === 'window_before'
+                            ? (isDark ? 'bg-white/[0.055] border-white/[0.14]' : 'bg-white border-[#0D72CB]/30 shadow-[0_2px_10px_-6px_rgba(13,114,203,0.22)]')
+                            : subPillCardClass"
+                          @click="windowPreviewPhase = 'before'; regPreviewMode = 'window_before'"
+                        >
+                          <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-medium" :class="regPreviewMode === 'window_before' ? (isDark ? 'text-[#7CC0F7]' : 'text-[#0D72CB]') : mutedTextClass">
+                              {{ t('beforeOpen') }}
+                            </span>
+                            <span v-if="regPreviewMode === 'window_before'" class="text-[10px] font-medium" :class="isDark ? 'text-[#7CC0F7]' : 'text-[#0D72CB]'">{{ t('previewing') }}</span>
+                          </div>
+                          <div class="flex flex-col gap-1">
+                            <span class="text-[10.5px]" :class="mutedTextClass">{{ t('headline') }}</span>
+                            <input
+                              v-model="rules.window.beforeOpenTitle"
+                              type="text"
+                              @focus="windowPreviewPhase = 'before'; regPreviewMode = 'window_before'"
+                              placeholder="Opening Soon"
+                              :class="compactInputClass"
+                            />
+                          </div>
+                          <div class="flex flex-col gap-1">
+                            <span class="text-[10.5px]" :class="mutedTextClass">{{ t('subtext') }}</span>
+                            <input
+                              v-model="rules.window.beforeOpenMessage"
+                              type="text"
+                              @focus="windowPreviewPhase = 'before'; regPreviewMode = 'window_before'"
+                              placeholder="Registration has not opened yet. Check back soon."
+                              :class="compactInputClass"
+                            />
+                          </div>
+                        </div>
+
+                        <div
+                          class="p-3 rounded-[12px] border-[0.5px] flex flex-col gap-2 transition-colors cursor-pointer"
+                          :class="regPreviewMode === 'window_after'
+                            ? (isDark ? 'bg-white/[0.055] border-white/[0.14]' : 'bg-white border-[#0D72CB]/30 shadow-[0_2px_10px_-6px_rgba(13,114,203,0.22)]')
+                            : subPillCardClass"
+                          @click="windowPreviewPhase = 'after'; regPreviewMode = 'window_after'"
+                        >
+                          <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-medium" :class="regPreviewMode === 'window_after' ? (isDark ? 'text-[#7CC0F7]' : 'text-[#0D72CB]') : mutedTextClass">
+                              {{ t('afterClose') }}
+                            </span>
+                            <span v-if="regPreviewMode === 'window_after'" class="text-[10px] font-medium" :class="isDark ? 'text-[#7CC0F7]' : 'text-[#0D72CB]'">{{ t('previewing') }}</span>
+                          </div>
+                          <div class="flex flex-col gap-1">
+                            <span class="text-[10.5px]" :class="mutedTextClass">{{ t('headline') }}</span>
+                            <input
+                              v-model="rules.window.afterCloseTitle"
+                              type="text"
+                              @focus="windowPreviewPhase = 'after'; regPreviewMode = 'window_after'"
+                              placeholder="Registration Closed"
+                              :class="compactInputClass"
+                            />
+                          </div>
+                          <div class="flex flex-col gap-1">
+                            <span class="text-[10.5px]" :class="mutedTextClass">{{ t('subtext') }}</span>
+                            <input
+                              v-model="rules.window.afterCloseMessage"
+                              type="text"
+                              @focus="windowPreviewPhase = 'after'; regPreviewMode = 'window_after'"
+                              placeholder="Registration for this campaign is now closed."
+                              :class="compactInputClass"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </RuleExpand>
+                </div>
+
+                <!-- Active Tab Panel 2: Pause Sign-Ups -->
+                <div v-else class="flex flex-col">
+                  <div
+                    class="px-4 py-3.5 flex items-center justify-between gap-4 transition-colors duration-200 rounded-[16px]"
+                    :class="rules.window.paused ? (isDark ? 'bg-amber-500/[0.06] rounded-b-none' : 'bg-amber-50/55 rounded-b-none') : ''"
+                  >
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="text-[13px] font-medium leading-snug">{{ t('pauseTitle') }}</span>
+                        <div class="relative inline-flex items-center" @click.stop>
+                          <button type="button" @click="toggleInfo('rule_pause')" :class="infoBtnClass">
+                            <Info class="w-3.5 h-3.5" />
+                          </button>
+                          <div v-if="activeInfoKey === 'rule_pause'" :class="infoPopoverClass">
+                            {{ t('pauseInfo') }}
+                          </div>
+                        </div>
+                        <span
+                          v-if="rules.window.paused"
+                          class="inline-flex items-center gap-1 px-2 py-[1px] rounded-full text-[10px] font-medium"
+                          :class="isDark ? 'bg-amber-500/20 text-amber-300' : 'bg-amber-100 text-amber-800'"
+                        >
+                          <span class="size-1.5 rounded-full bg-amber-500 animate-pulse" />
+                          <span>{{ t('pauseBadge') }}</span>
+                        </span>
+                      </div>
+                      <div class="text-[11.5px] mt-0.5 leading-snug" :class="mutedTextClass">
+                        {{ t('pauseSub') }}
+                      </div>
+                    </div>
+
+                    <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                      <input
+                        type="checkbox"
+                        v-model="rules.window.paused"
+                        @change="rules.window.paused && (regPreviewMode = 'pause')"
+                        class="sr-only peer"
+                      />
+                      <div :class="toggleTrackClass" />
+                    </label>
+                  </div>
+
+                  <RuleExpand>
+                    <div v-if="rules.window.paused" :class="nestedWellClass">
+                      <div class="grid grid-cols-1 sm:grid-cols-[190px_minmax(0,1fr)] gap-2.5 items-start">
+                        <div class="flex flex-col gap-1">
+                          <span class="text-[11px] font-medium" :class="mutedTextClass">{{ t('headline') }}</span>
+                          <input
+                            v-model="rules.window.pausedTitle"
+                            type="text"
+                            @focus="regPreviewMode = 'pause'"
+                            placeholder="Registration Paused"
+                            :class="compactInputClass"
+                          />
+                        </div>
+                        <div class="flex flex-col gap-1">
+                          <span class="text-[11px] font-medium" :class="mutedTextClass">{{ t('pauseMessageLabel') }}</span>
+                          <input
+                            v-model="rules.window.pausedMessage"
+                            type="text"
+                            @focus="regPreviewMode = 'pause'"
+                            placeholder="Registration is temporarily paused. Existing passes remain active."
+                            :class="compactInputClass"
+                          />
+                        </div>
+                      </div>
+                      <p class="text-[11px] leading-snug" :class="mutedTextClass">
+                        {{ t('pauseFootnote') }}
+                      </p>
+                    </div>
+                  </RuleExpand>
+                </div>
+              </div>
             </div>
 
-            <div
-              class="px-4 py-3 flex flex-wrap items-center justify-between gap-3 transition-opacity duration-200"
-              :class="rules.duplicateGuard.enabled ? 'opacity-100 pointer-events-auto' : 'opacity-45 pointer-events-none select-none'"
-              :aria-disabled="!rules.duplicateGuard.enabled"
-            >
-              <div class="min-w-0">
-                <div class="text-[12.5px] font-medium leading-snug">{{ t('ifAlreadyRegistered') }}</div>
-                <div class="text-[11px] mt-0.5 leading-snug" :class="mutedTextClass">
-                  {{ rules.duplicateGuard.onDuplicate === 'block' ? t('ifDupBlock') : t('ifDupReturn') }}
+            <!-- Section 1B: Guest Access (Invite-Only) -->
+            <div class="flex flex-col gap-2">
+              <div :class="externalSectionHeaderClass">
+                <div class="flex items-center gap-1.5">
+                  <span :class="externalSectionTitleClass">{{ t('secAccess') }}</span>
+                  <div class="relative inline-flex items-center" @click.stop>
+                    <button type="button" @click="toggleInfo('sec_access')" :class="infoBtnClass">
+                      <Info class="w-3.5 h-3.5" />
+                    </button>
+                    <div v-if="activeInfoKey === 'sec_access'" :class="infoPopoverClass">
+                      {{ t('secAccessInfo') }}
+                    </div>
+                  </div>
                 </div>
               </div>
-              <div class="studio-segmented-track w-fit shrink-0" :class="isDark ? 'is-dark' : ''">
-                <button
-                  type="button"
-                  :disabled="!rules.duplicateGuard.enabled"
-                  @click="rules.duplicateGuard.onDuplicate = 'return_existing'"
-                  class="studio-segmented-tab h-[26px] px-2.5 text-[11.5px] cursor-pointer"
-                  :class="[isDark ? 'is-dark' : '', rules.duplicateGuard.onDuplicate === 'return_existing' ? 'is-active' : '']"
+
+              <div :class="rules.accessGate.enabled ? heroCardClass(true) : groupedCardClass">
+                <div
+                  class="px-4 py-3.5 flex items-center justify-between gap-4 rounded-[16px] transition-colors duration-200"
+                  :class="rules.accessGate.enabled ? `${heroHeaderTintClass} rounded-b-none` : ''"
                 >
-                  {{ t('btnShowPass') }}
-                </button>
-                <button
-                  type="button"
-                  :disabled="!rules.duplicateGuard.enabled"
-                  @click="rules.duplicateGuard.onDuplicate = 'block'"
-                  class="studio-segmented-tab h-[26px] px-2.5 text-[11.5px] cursor-pointer"
-                  :class="[isDark ? 'is-dark' : '', rules.duplicateGuard.onDuplicate === 'block' ? 'is-active' : '']"
-                >
-                  {{ t('btnBlockEntry') }}
-                </button>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="text-[13px] font-medium leading-snug">{{ t('inviteOnlyTitle') }}</span>
+                      <span
+                        v-if="rules.accessGate.enabled"
+                        :class="heroActivePillClass"
+                      >
+                        {{ allowlistStats.total > 0 ? t('vipsLoaded', { n: allowlistStats.total }) : t('active') }}
+                      </span>
+                    </div>
+                    <div class="text-[11.5px] mt-0.5 leading-snug" :class="mutedTextClass">
+                      {{ rules.accessGate.enabled ? t('inviteOnlyOn') : t('inviteOnlyOff') }}
+                    </div>
+                  </div>
+                  <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input
+                      type="checkbox"
+                      :checked="rules.accessGate.enabled"
+                      @change="toggleInvitedOnly(($event.target as HTMLInputElement).checked)"
+                      class="sr-only peer"
+                    />
+                    <div :class="toggleTrackClass" />
+                  </label>
+                </div>
+
+                <RuleExpand>
+                  <div
+                    v-if="rules.accessGate.enabled"
+                    class="px-4 py-3.5 border-t-[0.5px] flex flex-col gap-3 rounded-b-[16px]"
+                    :class="isDark ? 'bg-white/[0.02] border-white/[0.08]' : 'bg-white/45 border-[#0D72CB]/[0.10]'"
+                    @click="regPreviewMode = 'access'"
+                  >
+                    <div
+                      class="px-3.5 py-2.5 rounded-[12px] border-[0.5px] flex flex-wrap items-center justify-between gap-2.5"
+                      :class="subPillCardClass"
+                    >
+                      <div class="flex items-center gap-2.5 min-w-0">
+                        <span
+                          class="size-7 rounded-[8px] flex items-center justify-center shrink-0"
+                          :class="isDark ? 'bg-[#0D72CB]/20 text-[#76B8F1]' : 'bg-[#0D72CB]/10 text-[#0D72CB]'"
+                        >
+                          <FileSpreadsheet class="w-3.5 h-3.5" />
+                        </span>
+                        <div class="min-w-0">
+                          <span class="text-[12px] font-medium block truncate">
+                            {{ allowlistStats.total > 0 ? t('vipsLoaded', { n: allowlistStats.total }) : t('noListTitle') }}
+                          </span>
+                          <span class="text-[11px] block truncate" :class="mutedTextClass">
+                            {{ allowlistStats.total > 0 ? t('claimedCount', { n: allowlistStats.claimed }) : t('noListSub') }}
+                          </span>
+                        </div>
+                      </div>
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          @click="emit('open-allowlist-import')"
+                          class="editor-glass-btn h-[28px] px-3 rounded-full text-[11.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer apple-press"
+                          :class="isDark ? 'is-dark' : ''"
+                        >
+                          <Upload class="w-3 h-3 text-[#0D72CB]" />
+                          <span>{{ allowlistStats.total > 0 ? t('replaceList') : t('uploadList') }}</span>
+                        </button>
+                        <button
+                          type="button"
+                          @click="emit('open-invited-list')"
+                          class="text-[11.5px] font-medium px-2 py-1 cursor-pointer transition-colors"
+                          :class="isDark ? 'text-[#76B8F1] hover:text-white' : 'text-[#0D72CB] hover:text-[#111111]'"
+                        >
+                          {{ t('viewList') }} →
+                        </button>
+                      </div>
+                    </div>
+
+                    <!-- Decline Modal Copy -->
+                    <div class="grid grid-cols-1 sm:grid-cols-[190px_minmax(0,1fr)] gap-2.5">
+                      <div class="flex flex-col gap-1">
+                        <span class="text-[11px] font-medium" :class="mutedTextClass">{{ t('declineHeadline') }}</span>
+                        <input
+                          v-model="rules.accessGate.allowlistNotFoundTitle"
+                          type="text"
+                          @focus="regPreviewMode = 'access'"
+                          placeholder="Not on Invited List"
+                          :class="compactInputClass"
+                        />
+                      </div>
+                      <div class="flex flex-col gap-1">
+                        <span class="text-[11px] font-medium" :class="mutedTextClass">{{ t('declineSubtext') }}</span>
+                        <input
+                          v-model="rules.accessGate.allowlistNotFoundMessage"
+                          type="text"
+                          @focus="regPreviewMode = 'access'"
+                          placeholder="Sorry, your details were not found on our invited guest list."
+                          :class="compactInputClass"
+                        />
+                      </div>
+                    </div>
+
+                    <!-- Smart Sync Status Badges -->
+                    <div class="flex flex-wrap items-center gap-2 text-[11px]">
+                      <span
+                        v-if="allowlistStats.total === 0"
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px]"
+                        :class="isDark ? 'bg-amber-500/15 text-amber-300' : 'bg-amber-50 text-amber-800'"
+                      >
+                        <AlertTriangle class="w-3 h-3 shrink-0" />
+                        <span>{{ t('warnEmptyList') }}</span>
+                      </span>
+                      <span
+                        v-if="hasVerificationWidget"
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px]"
+                        :class="isDark ? 'bg-[#0D72CB]/[0.18] text-[#7CC0F7]' : 'bg-[#0D72CB]/[0.08] text-[#0D72CB]'"
+                      >
+                        <Check class="w-3 h-3 shrink-0" />
+                        <span>{{ t('vipGateActive') }}</span>
+                      </span>
+                      <span
+                        v-else
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px]"
+                        :class="isDark ? 'bg-white/[0.06] text-white/60' : 'bg-black/[0.04] text-[#525252]'"
+                      >
+                        <Info class="w-3 h-3 shrink-0 opacity-70" />
+                        <span>{{ t('vipGateAuto') }}</span>
+                      </span>
+                    </div>
+                  </div>
+                </RuleExpand>
+              </div>
+            </div>
+
+            <!-- Section 1C: Duplicate Protection -->
+            <div class="flex flex-col gap-2">
+              <div :class="externalSectionHeaderClass">
+                <div class="flex items-center gap-1.5">
+                  <span :class="externalSectionTitleClass">{{ t('secProtection') }}</span>
+                  <div class="relative inline-flex items-center" @click.stop>
+                    <button type="button" @click="toggleInfo('sec_protection')" :class="infoBtnClass">
+                      <Info class="w-3.5 h-3.5" />
+                    </button>
+                    <div v-if="activeInfoKey === 'sec_protection'" :class="infoPopoverClass">
+                      {{ t('secProtectionInfo') }}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div :class="groupedCardClass">
+                <div class="px-4 py-3.5 flex items-center justify-between gap-4">
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-[13px] font-medium leading-snug">{{ t('oneEntryTitle') }}</span>
+                      <div class="relative inline-flex items-center" @click.stop>
+                        <button type="button" @click="toggleInfo('rule_dup')" :class="infoBtnClass">
+                          <Info class="w-3.5 h-3.5" />
+                        </button>
+                        <div v-if="activeInfoKey === 'rule_dup'" :class="infoPopoverClass">
+                          {{ t('oneEntryInfo') }}
+                        </div>
+                      </div>
+                    </div>
+                    <div class="text-[11.5px] mt-0.5 leading-snug" :class="mutedTextClass">
+                      {{ t('oneEntrySub') }}
+                    </div>
+                  </div>
+                  <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input
+                      type="checkbox"
+                      :checked="rules.duplicateGuard.enabled"
+                      @change="toggleDuplicateGuard(($event.target as HTMLInputElement).checked)"
+                      class="sr-only peer"
+                    />
+                    <div :class="toggleTrackClass" />
+                  </label>
+                </div>
+
+                <RuleExpand>
+                  <div
+                    v-if="rules.duplicateGuard.enabled"
+                    class="px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+                  >
+                    <div class="min-w-0">
+                      <div class="text-[12.5px] font-medium leading-snug">{{ t('ifAlreadyRegistered') }}</div>
+                      <div class="text-[11px] mt-0.5 leading-snug" :class="mutedTextClass">
+                        {{ rules.duplicateGuard.onDuplicate === 'block' ? t('ifDupBlock') : t('ifDupReturn') }}
+                      </div>
+                    </div>
+                    <div class="studio-segmented-track w-fit shrink-0" :class="isDark ? 'is-dark' : ''">
+                      <button
+                        type="button"
+                        @click="rules.duplicateGuard.onDuplicate = 'return_existing'"
+                        class="studio-segmented-tab h-[26px] px-2.5 text-[11.5px] cursor-pointer"
+                        :class="[isDark ? 'is-dark' : '', rules.duplicateGuard.onDuplicate === 'return_existing' ? 'is-active' : '']"
+                      >
+                        {{ t('btnShowPass') }}
+                      </button>
+                      <button
+                        type="button"
+                        @click="rules.duplicateGuard.onDuplicate = 'block'"
+                        class="studio-segmented-tab h-[26px] px-2.5 text-[11.5px] cursor-pointer"
+                        :class="[isDark ? 'is-dark' : '', rules.duplicateGuard.onDuplicate === 'block' ? 'is-active' : '']"
+                      >
+                        {{ t('btnBlockEntry') }}
+                      </button>
+                    </div>
+                  </div>
+                </RuleExpand>
               </div>
             </div>
           </div>
+
+          <!-- RIGHT COLUMN: Sticky Live Registration iPhone 17 Lavender Preview (Pure, context-driven, zero preset clutter) -->
+          <aside class="flex flex-col items-center gap-2 xl:sticky xl:top-[68px] select-none">
+            <div class="w-full max-w-[230px] px-0.5 flex items-center justify-between gap-2">
+              <span :class="externalSectionTitleClass">{{ pick('Live Preview', 'Pratinjau Langsung') }}</span>
+              <span class="text-[11px] font-medium" :class="regPreviewActive ? 'text-[#0D72CB]' : mutedTextClass">
+                {{ regPreviewLabel }}
+              </span>
+            </div>
+
+            <!-- Authentic iPhone 17 Lavender Hardware Frame with LIVE Campaign MobileArtboard -->
+            <IPhone17LavenderFrame
+              :scale="0.56"
+              :dark="isDark"
+              screen-bg="#F5F5F5"
+            >
+              <div class="relative w-[393px] h-[852px] flex flex-col overflow-hidden bg-[#F5F5F5]">
+                <!-- Authentic iOS Status Bar + Dynamic Island (Exact TestFormModal Parity) -->
+                <div class="sticky top-0 left-0 right-0 h-[46px] w-full bg-[#f5f5f5]/95 backdrop-blur-md z-40 flex items-center justify-between px-7 shrink-0 pointer-events-none select-none">
+                  <span class="font-sans font-semibold text-[13px] text-black tracking-tight tabular-nums">9:41</span>
+                  <div class="absolute top-[10px] left-1/2 -translate-x-1/2 w-[114px] h-[28px] bg-black rounded-full flex items-center justify-between px-3 shadow-md">
+                    <div class="size-2.5 rounded-full bg-[#0a0a14] border border-[#1e1e2d] relative flex items-center justify-center">
+                      <div class="size-1 rounded-full bg-[#2e3a59]/70" />
+                    </div>
+                    <div class="size-2 rounded-full bg-[#080811]" />
+                  </div>
+                  <div class="flex items-center gap-1.5 text-black">
+                    <div class="flex items-end gap-[1.5px] h-3">
+                      <div class="w-[2.5px] h-1 bg-black rounded-[0.5px]" />
+                      <div class="w-[2.5px] h-1.5 bg-black rounded-[0.5px]" />
+                      <div class="w-[2.5px] h-2 bg-black rounded-[0.5px]" />
+                      <div class="w-[2.5px] h-2.5 bg-black rounded-[0.5px]" />
+                    </div>
+                    <Wifi class="w-3.5 h-3.5 text-black" />
+                    <div class="w-[20px] h-[10px] rounded-[3px] border border-black/80 p-[1px] flex items-center relative ml-0.5">
+                      <div class="h-full w-full bg-black rounded-[1.5px]" />
+                      <div class="absolute -right-[3px] top-1/2 -translate-y-1/2 w-[2px] h-[4px] bg-black/80 rounded-r-[1px]" />
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Real Live Campaign Page Widgets (MobileArtboard) -->
+                <div class="relative flex-1 min-h-0 w-[393px] overflow-hidden pointer-events-none">
+                  <MobileArtboard
+                    v-if="previewCampaignPage"
+                    :key="`reg-preview-${previewCampaignPage.id}-${regPreviewMode}`"
+                    :page="previewCampaignPage"
+                    :page-index="previewCampaignPageIndex"
+                    :is-selected="false"
+                    :is-mini-preview="true"
+                    :is-preview-modal="true"
+                    class="w-[393px] h-[806px]"
+                  />
+                  <div
+                    v-else
+                    class="w-full h-full flex items-center justify-center text-[13px] text-neutral-400"
+                  >
+                    {{ pick('Design your page in Studio to preview', 'Desain halaman di Studio untuk pratinjau') }}
+                  </div>
+                </div>
+
+                <!-- Official 707 Sticky Bottom Modal Overlay — ONLY shown when the active rule is ON, 100% solid opaque (zero bleed-through!) -->
+                <Transition name="apple-bottom-sheet">
+                  <div
+                    v-if="regPreviewActive"
+                    class="absolute inset-0 z-30 flex flex-col justify-end pointer-events-none"
+                  >
+                    <!-- Full-bleed Scrim covering entire screen including bottom CTA -->
+                    <div class="absolute inset-0 bg-black/40 backdrop-blur-[3px]" />
+
+                    <!-- Invite-Only Decline Modal -->
+                    <div
+                      v-if="regPreviewMode === 'access'"
+                      class="relative z-10 w-full bg-white text-black rounded-t-[24px] shadow-[0px_-12px_40px_rgba(0,0,0,0.22)] px-[24px] pt-[24px] pb-[36px] text-left flex flex-col gap-4"
+                    >
+                      <div class="flex flex-col gap-1.5">
+                        <span class="font-mono text-[10px] uppercase tracking-[0.14em] text-[#0D72CB] font-semibold">
+                          {{ pick('INVITE ONLY', 'KHUSUS UNDANGAN') }}
+                        </span>
+                        <h2 class="font-707 font-medium text-[19px] leading-[24px] text-black tracking-tight">
+                          {{ rules.accessGate.allowlistNotFoundTitle?.trim() || 'Not on Invited List' }}
+                        </h2>
+                        <p class="font-707 text-[13px] leading-[19px] text-neutral-600">
+                          {{ rules.accessGate.allowlistNotFoundMessage?.trim() || 'Sorry, your details were not found on our invited guest list.' }}
+                        </p>
+                      </div>
+                      <div class="bg-[#111111] text-white w-full h-[46px] flex items-center justify-center font-707 font-medium text-[12.5px] tracking-wider uppercase">
+                        {{ pick('TRY AGAIN', 'COBA LAGI') }}
+                      </div>
+                    </div>
+
+                    <!-- Availability (Before Open / After Close / Paused) Modal -->
+                    <div
+                      v-else
+                      class="relative z-10 w-full bg-white text-black rounded-t-[24px] shadow-[0px_-12px_40px_rgba(0,0,0,0.22)] px-[24px] pt-[24px] pb-[36px] text-left flex flex-col gap-3.5"
+                    >
+                      <div class="flex flex-col gap-1.5">
+                        <span
+                          v-if="availabilityPreview.badge"
+                          class="font-mono text-[10px] uppercase tracking-[0.14em] text-[#0D72CB] font-semibold truncate"
+                        >
+                          {{ availabilityPreview.badge }}
+                        </span>
+                        <h2 class="font-707 font-medium text-[19px] leading-[24px] text-black tracking-tight">
+                          {{ availabilityPreview.title }}
+                        </h2>
+                        <p class="font-707 text-[13px] leading-[19px] text-neutral-600">
+                          {{ availabilityPreview.message }}
+                        </p>
+                      </div>
+                      <p class="font-707 text-[11.5px] leading-[16px] text-neutral-400 pt-3 border-t-[0.5px] border-black/10">
+                        {{ availabilityPreview.footer }}
+                      </p>
+                    </div>
+                  </div>
+                </Transition>
+
+                <!-- Authentic iOS Home Bar Indicator -->
+                <div class="pointer-events-none absolute bottom-[8px] left-1/2 -translate-x-1/2 w-[134px] h-[4.5px] bg-black/55 rounded-full z-40" />
+              </div>
+            </IPhone17LavenderFrame>
+          </aside>
         </div>
       </template>
 
@@ -663,259 +702,243 @@
               </label>
             </div>
 
-            <div
-              class="px-4 py-3.5 flex flex-col gap-3.5 rounded-b-[16px] transition-opacity duration-200"
-              :class="[
-                rules.capacity.enabled
-                  ? 'opacity-100 pointer-events-auto'
-                  : 'opacity-45 pointer-events-none select-none',
-                rules.capacity.enabled
-                  ? (isDark ? 'bg-white/[0.015]' : 'bg-white/45')
-                  : (isDark ? 'bg-white/[0.015]' : 'bg-[#F8F8FA]/80')
-              ]"
-              :aria-disabled="!rules.capacity.enabled"
-            >
-              <div class="flex flex-wrap items-center justify-between gap-2.5">
-                <div class="min-w-0">
-                  <div class="text-[12.5px] font-medium leading-snug">{{ t('limitScope') }}</div>
-                  <div class="text-[11px] mt-0.5 leading-snug" :class="mutedTextClass">
-                    {{ rules.capacity.limitMode === 'per_option'
-                      ? t('scopePerOptionHint')
-                      : rules.capacity.limitMode === 'per_day'
-                        ? t('scopePerDayHint')
-                        : t('scopeOverallHint') }}
-                  </div>
-                </div>
-                <div class="studio-segmented-track w-fit shrink-0" :class="isDark ? 'is-dark' : ''">
-                  <button
-                    v-for="m in [
-                      { id: 'overall', label: t('scopeOverall') },
-                      { id: 'per_day', label: t('scopePerDay') },
-                      { id: 'per_option', label: t('scopePerOption') }
-                    ]"
-                    :key="m.id"
-                    type="button"
-                    :disabled="!rules.capacity.enabled"
-                    @click="rules.capacity.limitMode = m.id as any"
-                    class="studio-segmented-tab h-[28px] px-3 text-[11.5px] cursor-pointer"
-                    :class="[isDark ? 'is-dark' : '', rules.capacity.limitMode === m.id ? 'is-active' : '']"
-                  >
-                    {{ m.label }}
-                  </button>
-                </div>
-              </div>
-
+            <RuleExpand>
               <div
-                v-if="rules.capacity.limitMode === 'per_option'"
-                class="px-3.5 py-3 rounded-[12px] border-[0.5px] flex flex-col gap-2 transition-all duration-200"
-                :class="subPillCardClass"
+                v-if="rules.capacity.enabled"
+                class="px-4 py-3.5 flex flex-col gap-3.5 rounded-b-[16px]"
+                :class="isDark ? 'bg-white/[0.015]' : 'bg-[#FAFAFB]/75'"
               >
-                <div class="flex items-center justify-between gap-2">
-                  <span class="text-[12px] font-medium">{{ t('widgetQuotasTitle') }}</span>
-                  <span
-                    class="inline-flex items-center gap-1 text-[10.5px] font-medium"
-                    :class="isDark ? 'text-[#7CC0F7]' : 'text-[#0D72CB]'"
-                  >
-                    <span class="size-1.5 rounded-full bg-[#0D72CB]" />
-                    <span>{{ t('syncedWithStudio') }}</span>
-                  </span>
-                </div>
-                <div v-if="formOptionQuotas.length" class="flex flex-wrap gap-1.5">
-                  <span
-                    v-for="q in formOptionQuotas"
-                    :key="q.label"
-                    class="px-2.5 py-1 rounded-[8px] text-[11px] font-medium border-[0.5px] inline-flex items-center gap-1.5"
-                    :class="isDark ? 'bg-white/[0.05] border-white/[0.09] text-white/90' : 'bg-[#F7F7F8] border-black/[0.07] text-[#111111]'"
-                  >
-                    <span>{{ q.label }}</span>
-                    <span class="tabular-nums font-medium" :class="isDark ? 'text-[#7CC0F7]' : 'text-[#0D72CB]'">{{ q.capacity }}</span>
-                  </span>
-                </div>
-                <p v-else class="text-[11px] leading-snug" :class="mutedTextClass">
-                  {{ t('noOptionLimits') }}
-                </p>
-              </div>
-
-              <div
-                v-else
-                class="px-3.5 py-3 rounded-[12px] border-[0.5px] flex flex-col gap-2.5 transition-all duration-200"
-                :class="subPillCardClass"
-              >
-                <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center justify-between gap-2.5">
                   <div class="min-w-0">
-                    <div class="text-[12.5px] font-medium leading-snug">
-                      {{ rules.capacity.limitMode === 'per_day' ? t('maxPerDay') : t('maxTotalSpots') }}
-                    </div>
+                    <div class="text-[12.5px] font-medium leading-snug">{{ t('limitScope') }}</div>
                     <div class="text-[11px] mt-0.5 leading-snug" :class="mutedTextClass">
-                      {{ rules.capacity.countUnit === 'pax' ? t('countPaxHint') : t('countEntriesHint') }}
-                    </div>
-                  </div>
-
-                  <div class="flex items-center gap-2 shrink-0">
-                    <div
-                      class="inline-flex items-center h-[32px] rounded-[10px] p-0.5 border-[0.5px]"
-                      :class="isDark ? 'bg-white/[0.06] border-transparent' : 'bg-[#F4F4F6] border-black/[0.07]'"
-                    >
-                      <button
-                        type="button"
-                        :disabled="!rules.capacity.enabled"
-                        @click="stepCapacity(-10)"
-                        class="size-[26px] rounded-[8px] flex items-center justify-center cursor-pointer transition-colors apple-press"
-                        :class="isDark ? 'text-white/70 hover:text-white hover:bg-white/[0.08]' : 'text-[#525252] hover:text-[#111111] hover:bg-white'"
-                      >
-                        <Minus class="w-3 h-3" />
-                      </button>
-                      <input
-                        v-model.number="rules.capacity.maxRegistrations"
-                        type="number"
-                        min="1"
-                        max="100000"
-                        :disabled="!rules.capacity.enabled"
-                        class="no-spinner w-[56px] bg-transparent border-none text-center text-[12.5px] font-medium tabular-nums outline-none"
-                        :class="isDark ? 'text-[#F5F5F5]' : 'text-[#111111]'"
-                      />
-                      <button
-                        type="button"
-                        :disabled="!rules.capacity.enabled"
-                        @click="stepCapacity(10)"
-                        class="size-[26px] rounded-[8px] flex items-center justify-center cursor-pointer transition-colors apple-press"
-                        :class="isDark ? 'text-white/70 hover:text-white hover:bg-white/[0.08]' : 'text-[#525252] hover:text-[#111111] hover:bg-white'"
-                      >
-                        <Plus class="w-3 h-3" />
-                      </button>
-                    </div>
-
-                    <div class="studio-segmented-track w-fit" :class="isDark ? 'is-dark' : ''">
-                      <button
-                        type="button"
-                        :disabled="!rules.capacity.enabled"
-                        @click="rules.capacity.countUnit = 'entries'"
-                        class="studio-segmented-tab h-[26px] px-2.5 text-[11.5px] cursor-pointer"
-                        :class="[isDark ? 'is-dark' : '', rules.capacity.countUnit === 'entries' ? 'is-active' : '']"
-                      >
-                        {{ t('entries') }}
-                      </button>
-                      <button
-                        type="button"
-                        :disabled="!rules.capacity.enabled"
-                        @click="rules.capacity.countUnit = 'pax'"
-                        class="studio-segmented-tab h-[26px] px-2.5 text-[11.5px] cursor-pointer"
-                        :class="[isDark ? 'is-dark' : '', rules.capacity.countUnit === 'pax' ? 'is-active' : '']"
-                      >
-                        {{ t('pax') }}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <div class="flex items-center gap-1.5 flex-wrap pt-0.5">
-                  <span class="text-[10.5px] mr-0.5" :class="mutedTextClass">{{ t('quickCap') }}</span>
-                  <button
-                    v-for="preset in CAPACITY_PRESETS"
-                    :key="preset"
-                    type="button"
-                    :disabled="!rules.capacity.enabled"
-                    @click="setCapacityPreset(preset)"
-                    class="h-[22px] px-2.5 rounded-full text-[11px] font-medium tabular-nums transition-all cursor-pointer apple-press"
-                    :class="Number(rules.capacity.maxRegistrations) === preset
-                      ? 'bg-[#0D72CB] text-white'
-                      : (isDark ? 'bg-white/[0.06] text-white/65 hover:bg-white/[0.11] hover:text-white' : 'bg-black/[0.045] text-[#525252] hover:bg-black/[0.08] hover:text-[#111111]')"
-                  >
-                    {{ preset }}
-                  </button>
-                </div>
-              </div>
-
-              <div class="flex flex-col gap-1.5">
-                <span class="text-[11px] font-medium" :class="mutedTextClass">{{ t('whenFullLabel') }}</span>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    :disabled="!rules.capacity.enabled"
-                    @click="rules.capacity.whenFull = 'stop'"
-                    class="p-3 rounded-[12px] border-[0.5px] text-left flex items-start gap-2.5 transition-all cursor-pointer apple-press"
-                    :class="rules.capacity.whenFull === 'stop'
-                      ? (isDark ? 'bg-white/[0.06] border-white/[0.16]' : 'bg-white border-[#0D72CB]/35 shadow-[0_2px_10px_-6px_rgba(13,114,203,0.22)]')
-                      : (isDark ? 'bg-white/[0.025] border-white/[0.06] hover:bg-white/[0.045]' : 'bg-white/65 border-black/[0.07] hover:bg-white')"
-                  >
-                    <span
-                      class="size-7 rounded-[8px] flex items-center justify-center shrink-0 mt-0.5 transition-colors"
-                      :class="rules.capacity.whenFull === 'stop'
-                        ? 'bg-[#0D72CB] text-white'
-                        : (isDark ? 'bg-white/[0.07] text-white/55' : 'bg-black/[0.05] text-[#525252]')"
-                    >
-                      <Ban class="w-3.5 h-3.5" />
-                    </span>
-                    <div class="min-w-0">
-                      <div class="text-[12px] font-medium leading-snug">{{ t('hardStopTitle') }}</div>
-                      <div class="text-[11px] mt-0.5 leading-snug" :class="mutedTextClass">
-                        {{ t('hardStopSub') }}
-                      </div>
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    :disabled="!rules.capacity.enabled"
-                    @click="rules.capacity.whenFull = 'waitlist'"
-                    class="p-3 rounded-[12px] border-[0.5px] text-left flex items-start gap-2.5 transition-all cursor-pointer apple-press"
-                    :class="rules.capacity.whenFull === 'waitlist'
-                      ? (isDark ? 'bg-white/[0.06] border-white/[0.16]' : 'bg-white border-[#0D72CB]/35 shadow-[0_2px_10px_-6px_rgba(13,114,203,0.22)]')
-                      : (isDark ? 'bg-white/[0.025] border-white/[0.06] hover:bg-white/[0.045]' : 'bg-white/65 border-black/[0.07] hover:bg-white')"
-                  >
-                    <span
-                      class="size-7 rounded-[8px] flex items-center justify-center shrink-0 mt-0.5 transition-colors"
-                      :class="rules.capacity.whenFull === 'waitlist'
-                        ? 'bg-[#0D72CB] text-white'
-                        : (isDark ? 'bg-white/[0.07] text-white/55' : 'bg-black/[0.05] text-[#525252]')"
-                    >
-                      <Clock class="w-3.5 h-3.5" />
-                    </span>
-                    <div class="min-w-0">
-                      <div class="text-[12px] font-medium leading-snug">{{ t('waitlistTitle') }}</div>
-                      <div class="text-[11px] mt-0.5 leading-snug" :class="mutedTextClass">
-                        {{ t('waitlistSub') }}
-                      </div>
-                    </div>
-                  </button>
-                </div>
-              </div>
-
-              <RuleExpand>
-                <div
-                  v-if="rules.capacity.whenFull === 'waitlist'"
-                  class="px-3.5 py-2.5 rounded-[12px] border-[0.5px] flex flex-wrap items-center justify-between gap-3"
-                  :class="subPillCardClass"
-                >
-                  <div class="min-w-0">
-                    <div class="text-[12px] font-medium leading-snug">{{ t('whenSpotOpens') }}</div>
-                    <div class="text-[11px] mt-0.5 leading-snug" :class="mutedTextClass">
-                      {{ rules.capacity.waitlistPromotion === 'auto' ? t('promoteAutoHint') : t('promoteManualHint') }}
+                      {{ rules.capacity.limitMode === 'per_option'
+                        ? t('scopePerOptionHint')
+                        : rules.capacity.limitMode === 'per_day'
+                          ? t('scopePerDayHint')
+                          : t('scopeOverallHint') }}
                     </div>
                   </div>
                   <div class="studio-segmented-track w-fit shrink-0" :class="isDark ? 'is-dark' : ''">
                     <button
+                      v-for="m in [
+                        { id: 'overall', label: t('scopeOverall') },
+                        { id: 'per_day', label: t('scopePerDay') },
+                        { id: 'per_option', label: t('scopePerOption') }
+                      ]"
+                      :key="m.id"
                       type="button"
-                      :disabled="!rules.capacity.enabled"
-                      @click="rules.capacity.waitlistPromotion = 'manual'"
-                      class="studio-segmented-tab h-[26px] px-2.5 text-[11.5px] cursor-pointer"
-                      :class="[isDark ? 'is-dark' : '', rules.capacity.waitlistPromotion === 'manual' ? 'is-active' : '']"
+                      @click="rules.capacity.limitMode = m.id as any"
+                      class="studio-segmented-tab h-[28px] px-3 text-[11.5px] cursor-pointer"
+                      :class="[isDark ? 'is-dark' : '', rules.capacity.limitMode === m.id ? 'is-active' : '']"
                     >
-                      {{ t('manual') }}
-                    </button>
-                    <button
-                      type="button"
-                      :disabled="!rules.capacity.enabled"
-                      @click="rules.capacity.waitlistPromotion = 'auto'"
-                      class="studio-segmented-tab h-[26px] px-2.5 text-[11.5px] cursor-pointer"
-                      :class="[isDark ? 'is-dark' : '', rules.capacity.waitlistPromotion === 'auto' ? 'is-active' : '']"
-                    >
-                      {{ t('autoPromote') }}
+                      {{ m.label }}
                     </button>
                   </div>
                 </div>
-              </RuleExpand>
-            </div>
+
+                <div
+                  v-if="rules.capacity.limitMode === 'per_option'"
+                  class="px-3.5 py-3 rounded-[12px] border-[0.5px] flex flex-col gap-2 transition-all duration-200"
+                  :class="subPillCardClass"
+                >
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[12px] font-medium">{{ t('widgetQuotasTitle') }}</span>
+                    <span
+                      class="inline-flex items-center gap-1 text-[10.5px] font-medium"
+                      :class="isDark ? 'text-[#7CC0F7]' : 'text-[#0D72CB]'"
+                    >
+                      <span class="size-1.5 rounded-full bg-[#0D72CB]" />
+                      <span>{{ t('syncedWithStudio') }}</span>
+                    </span>
+                  </div>
+                  <div v-if="formOptionQuotas.length" class="flex flex-wrap gap-1.5">
+                    <span
+                      v-for="q in formOptionQuotas"
+                      :key="q.label"
+                      class="px-2.5 py-1 rounded-[8px] text-[11px] font-medium border-[0.5px] inline-flex items-center gap-1.5"
+                      :class="isDark ? 'bg-white/[0.05] border-white/[0.09] text-white/90' : 'bg-[#F7F7F8] border-black/[0.07] text-[#111111]'"
+                    >
+                      <span>{{ q.label }}</span>
+                      <span class="tabular-nums font-medium" :class="isDark ? 'text-[#7CC0F7]' : 'text-[#0D72CB]'">{{ q.capacity }}</span>
+                    </span>
+                  </div>
+                  <p v-else class="text-[11px] leading-snug" :class="mutedTextClass">
+                    {{ t('noOptionLimits') }}
+                  </p>
+                </div>
+
+                <div
+                  v-else
+                  class="px-3.5 py-3 rounded-[12px] border-[0.5px] flex flex-col gap-2.5 transition-all duration-200"
+                  :class="subPillCardClass"
+                >
+                  <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="min-w-0">
+                      <div class="text-[12.5px] font-medium leading-snug">
+                        {{ rules.capacity.limitMode === 'per_day' ? t('maxPerDay') : t('maxTotalSpots') }}
+                      </div>
+                      <div class="text-[11px] mt-0.5 leading-snug" :class="mutedTextClass">
+                        {{ rules.capacity.countUnit === 'pax' ? t('countPaxHint') : t('countEntriesHint') }}
+                      </div>
+                    </div>
+
+                    <div class="flex items-center gap-2 shrink-0">
+                      <div
+                        class="inline-flex items-center h-[32px] rounded-[10px] p-0.5 border-[0.5px]"
+                        :class="isDark ? 'bg-white/[0.06] border-transparent' : 'bg-[#F4F4F6] border-black/[0.07]'"
+                      >
+                        <button
+                          type="button"
+                          @click="stepCapacity(-10)"
+                          class="size-[26px] rounded-[8px] flex items-center justify-center cursor-pointer transition-colors apple-press"
+                          :class="isDark ? 'text-white/70 hover:text-white hover:bg-white/[0.08]' : 'text-[#525252] hover:text-[#111111] hover:bg-white'"
+                        >
+                          <Minus class="w-3 h-3" />
+                        </button>
+                        <input
+                          v-model.number="rules.capacity.maxRegistrations"
+                          type="number"
+                          min="1"
+                          max="100000"
+                          class="no-spinner w-[56px] bg-transparent border-none text-center text-[12.5px] font-medium tabular-nums outline-none"
+                          :class="isDark ? 'text-[#F5F5F5]' : 'text-[#111111]'"
+                        />
+                        <button
+                          type="button"
+                          @click="stepCapacity(10)"
+                          class="size-[26px] rounded-[8px] flex items-center justify-center cursor-pointer transition-colors apple-press"
+                          :class="isDark ? 'text-white/70 hover:text-white hover:bg-white/[0.08]' : 'text-[#525252] hover:text-[#111111] hover:bg-white'"
+                        >
+                          <Plus class="w-3 h-3" />
+                        </button>
+                      </div>
+
+                      <div class="studio-segmented-track w-fit" :class="isDark ? 'is-dark' : ''">
+                        <button
+                          type="button"
+                          @click="rules.capacity.countUnit = 'entries'"
+                          class="studio-segmented-tab h-[26px] px-2.5 text-[11.5px] cursor-pointer"
+                          :class="[isDark ? 'is-dark' : '', rules.capacity.countUnit === 'entries' ? 'is-active' : '']"
+                        >
+                          {{ t('entries') }}
+                        </button>
+                        <button
+                          type="button"
+                          @click="rules.capacity.countUnit = 'pax'"
+                          class="studio-segmented-tab h-[26px] px-2.5 text-[11.5px] cursor-pointer"
+                          :class="[isDark ? 'is-dark' : '', rules.capacity.countUnit === 'pax' ? 'is-active' : '']"
+                        >
+                          {{ t('pax') }}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center gap-1.5 flex-wrap pt-0.5">
+                    <span class="text-[10.5px] mr-0.5" :class="mutedTextClass">{{ t('quickCap') }}</span>
+                    <button
+                      v-for="preset in CAPACITY_PRESETS"
+                      :key="preset"
+                      type="button"
+                      @click="setCapacityPreset(preset)"
+                      class="h-[22px] px-2.5 rounded-full text-[11px] font-medium tabular-nums transition-all cursor-pointer apple-press"
+                      :class="Number(rules.capacity.maxRegistrations) === preset
+                        ? 'bg-[#0D72CB] text-white'
+                        : (isDark ? 'bg-white/[0.06] text-white/65 hover:bg-white/[0.11] hover:text-white' : 'bg-black/[0.045] text-[#525252] hover:bg-black/[0.08] hover:text-[#111111]')"
+                    >
+                      {{ preset }}
+                    </button>
+                  </div>
+                </div>
+
+                <div class="flex flex-col gap-1.5">
+                  <span class="text-[11px] font-medium" :class="mutedTextClass">{{ t('whenFullLabel') }}</span>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      @click="rules.capacity.whenFull = 'stop'"
+                      class="p-3 rounded-[12px] border-[0.5px] text-left flex items-start gap-2.5 transition-all cursor-pointer apple-press"
+                      :class="rules.capacity.whenFull === 'stop'
+                        ? (isDark ? 'bg-white/[0.06] border-white/[0.16]' : 'bg-white border-[#0D72CB]/35 shadow-[0_2px_10px_-6px_rgba(13,114,203,0.22)]')
+                        : (isDark ? 'bg-white/[0.025] border-white/[0.06] hover:bg-white/[0.045]' : 'bg-white/65 border-black/[0.07] hover:bg-white')"
+                    >
+                      <span
+                        class="size-7 rounded-[8px] flex items-center justify-center shrink-0 mt-0.5 transition-colors"
+                        :class="rules.capacity.whenFull === 'stop'
+                          ? 'bg-[#0D72CB] text-white'
+                          : (isDark ? 'bg-white/[0.07] text-white/55' : 'bg-black/[0.05] text-[#525252]')"
+                      >
+                        <Ban class="w-3.5 h-3.5" />
+                      </span>
+                      <div class="min-w-0">
+                        <div class="text-[12px] font-medium leading-snug">{{ t('hardStopTitle') }}</div>
+                        <div class="text-[11px] mt-0.5 leading-snug" :class="mutedTextClass">
+                          {{ t('hardStopSub') }}
+                        </div>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      @click="rules.capacity.whenFull = 'waitlist'"
+                      class="p-3 rounded-[12px] border-[0.5px] text-left flex items-start gap-2.5 transition-all cursor-pointer apple-press"
+                      :class="rules.capacity.whenFull === 'waitlist'
+                        ? (isDark ? 'bg-white/[0.06] border-white/[0.16]' : 'bg-white border-[#0D72CB]/35 shadow-[0_2px_10px_-6px_rgba(13,114,203,0.22)]')
+                        : (isDark ? 'bg-white/[0.025] border-white/[0.06] hover:bg-white/[0.045]' : 'bg-white/65 border-black/[0.07] hover:bg-white')"
+                    >
+                      <span
+                        class="size-7 rounded-[8px] flex items-center justify-center shrink-0 mt-0.5 transition-colors"
+                        :class="rules.capacity.whenFull === 'waitlist'
+                          ? 'bg-[#0D72CB] text-white'
+                          : (isDark ? 'bg-white/[0.07] text-white/55' : 'bg-black/[0.05] text-[#525252]')"
+                      >
+                        <Clock class="w-3.5 h-3.5" />
+                      </span>
+                      <div class="min-w-0">
+                        <div class="text-[12px] font-medium leading-snug">{{ t('waitlistTitle') }}</div>
+                        <div class="text-[11px] mt-0.5 leading-snug" :class="mutedTextClass">
+                          {{ t('waitlistSub') }}
+                        </div>
+                      </div>
+                    </button>
+                  </div>
+                </div>
+
+                <RuleExpand>
+                  <div
+                    v-if="rules.capacity.whenFull === 'waitlist'"
+                    class="px-3.5 py-2.5 rounded-[12px] border-[0.5px] flex flex-wrap items-center justify-between gap-3"
+                    :class="subPillCardClass"
+                  >
+                    <div class="min-w-0">
+                      <div class="text-[12px] font-medium leading-snug">{{ t('whenSpotOpens') }}</div>
+                      <div class="text-[11px] mt-0.5 leading-snug" :class="mutedTextClass">
+                        {{ rules.capacity.waitlistPromotion === 'auto' ? t('promoteAutoHint') : t('promoteManualHint') }}
+                      </div>
+                    </div>
+                    <div class="studio-segmented-track w-fit shrink-0" :class="isDark ? 'is-dark' : ''">
+                      <button
+                        type="button"
+                        @click="rules.capacity.waitlistPromotion = 'manual'"
+                        class="studio-segmented-tab h-[26px] px-2.5 text-[11.5px] cursor-pointer"
+                        :class="[isDark ? 'is-dark' : '', rules.capacity.waitlistPromotion === 'manual' ? 'is-active' : '']"
+                      >
+                        {{ t('manual') }}
+                      </button>
+                      <button
+                        type="button"
+                        @click="rules.capacity.waitlistPromotion = 'auto'"
+                        class="studio-segmented-tab h-[26px] px-2.5 text-[11.5px] cursor-pointer"
+                        :class="[isDark ? 'is-dark' : '', rules.capacity.waitlistPromotion === 'auto' ? 'is-active' : '']"
+                      >
+                        {{ t('autoPromote') }}
+                      </button>
+                    </div>
+                  </div>
+                </RuleExpand>
+              </div>
+            </RuleExpand>
           </div>
         </div>
 
@@ -954,66 +977,63 @@
               </label>
             </div>
 
-            <div
-              class="px-4 py-3 flex flex-wrap items-center justify-between gap-3 transition-opacity duration-200"
-              :class="rules.approval.enabled ? 'opacity-100 pointer-events-auto' : 'opacity-45 pointer-events-none select-none'"
-              :aria-disabled="!rules.approval.enabled"
-            >
-              <div class="min-w-0">
-                <div class="text-[12.5px] font-medium leading-snug">{{ t('onApproval') }}</div>
-                <div class="text-[11px] mt-0.5 leading-snug" :class="mutedTextClass">
-                  {{ rules.approval.dispatchMode === 'auto' ? t('onApprovalAutoHint') : t('onApprovalConfirmHint') }}
+            <RuleExpand>
+              <div
+                v-if="rules.approval.enabled"
+                class="flex flex-col divide-y-[0.5px]"
+                :class="isDark ? 'divide-white/[0.07]' : 'divide-black/[0.06]'"
+              >
+                <div class="px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="text-[12.5px] font-medium leading-snug">{{ t('onApproval') }}</div>
+                    <div class="text-[11px] mt-0.5 leading-snug" :class="mutedTextClass">
+                      {{ rules.approval.dispatchMode === 'auto' ? t('onApprovalAutoHint') : t('onApprovalConfirmHint') }}
+                    </div>
+                  </div>
+                  <div class="studio-segmented-track w-fit shrink-0" :class="isDark ? 'is-dark' : ''">
+                    <button
+                      type="button"
+                      @click="rules.approval.dispatchMode = 'confirm'"
+                      class="studio-segmented-tab h-[26px] px-2.5 text-[11.5px] cursor-pointer"
+                      :class="[isDark ? 'is-dark' : '', rules.approval.dispatchMode === 'confirm' ? 'is-active' : '']"
+                    >
+                      {{ t('askFirst') }}
+                    </button>
+                    <button
+                      type="button"
+                      @click="rules.approval.dispatchMode = 'auto'"
+                      class="studio-segmented-tab h-[26px] px-2.5 text-[11.5px] cursor-pointer"
+                      :class="[isDark ? 'is-dark' : '', rules.approval.dispatchMode === 'auto' ? 'is-active' : '']"
+                    >
+                      {{ t('autoSendQr') }}
+                    </button>
+                  </div>
                 </div>
-              </div>
-              <div class="studio-segmented-track w-fit shrink-0" :class="isDark ? 'is-dark' : ''">
-                <button
-                  type="button"
-                  :disabled="!rules.approval.enabled"
-                  @click="rules.approval.dispatchMode = 'confirm'"
-                  class="studio-segmented-tab h-[26px] px-2.5 text-[11.5px] cursor-pointer"
-                  :class="[isDark ? 'is-dark' : '', rules.approval.dispatchMode === 'confirm' ? 'is-active' : '']"
-                >
-                  {{ t('askFirst') }}
-                </button>
-                <button
-                  type="button"
-                  :disabled="!rules.approval.enabled"
-                  @click="rules.approval.dispatchMode = 'auto'"
-                  class="studio-segmented-tab h-[26px] px-2.5 text-[11.5px] cursor-pointer"
-                  :class="[isDark ? 'is-dark' : '', rules.approval.dispatchMode === 'auto' ? 'is-active' : '']"
-                >
-                  {{ t('autoSendQr') }}
-                </button>
-              </div>
-            </div>
 
-            <div
-              class="px-4 py-3 flex items-center justify-between gap-4 transition-opacity duration-200"
-              :class="rules.approval.enabled ? 'opacity-100 pointer-events-auto' : 'opacity-45 pointer-events-none select-none'"
-              :aria-disabled="!rules.approval.enabled"
-            >
-              <div class="min-w-0 flex-1">
-                <div class="text-[12.5px] font-medium leading-snug">{{ t('sendDeclinedTitle') }}</div>
-                <div class="text-[11px] mt-0.5 leading-snug" :class="mutedTextClass">
-                  {{ t('sendDeclinedSub') }}
+                <div class="px-4 py-3 flex items-center justify-between gap-4">
+                  <div class="min-w-0 flex-1">
+                    <div class="text-[12.5px] font-medium leading-snug">{{ t('sendDeclinedTitle') }}</div>
+                    <div class="text-[11px] mt-0.5 leading-snug" :class="mutedTextClass">
+                      {{ t('sendDeclinedSub') }}
+                    </div>
+                  </div>
+                  <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input
+                      type="checkbox"
+                      v-model="rules.approval.sendDeclinedEmail"
+                      class="sr-only peer"
+                    />
+                    <div :class="toggleTrackClass" />
+                  </label>
                 </div>
               </div>
-              <label class="relative inline-flex items-center cursor-pointer shrink-0">
-                <input
-                  type="checkbox"
-                  :disabled="!rules.approval.enabled"
-                  v-model="rules.approval.sendDeclinedEmail"
-                  class="sr-only peer"
-                />
-                <div :class="toggleTrackClass" />
-              </label>
-            </div>
+            </RuleExpand>
           </div>
         </div>
       </template>
 
       <!-- ============================================================ -->
-      <!-- GROUP 3: DOOR & QUEUE                                        -->
+      <!-- GROUP 3: DOOR & QUEUE (Enlarged iPad Preview + Interactive Tabs) -->
       <!-- ============================================================ -->
       <template v-else-if="activeGroup === 'door'">
         <div
@@ -1025,7 +1045,6 @@
           <span>{{ t('doorOptionalNote', { goal: campaignGoal === 'announcement' ? pick('Announcement', 'Pengumuman') : pick('Form / Survey', 'Formulir / Survei') }) }}</span>
         </div>
 
-        <!-- Section 3A: Door Check-In -->
         <div class="flex flex-col gap-2">
           <div :class="externalSectionHeaderClass">
             <div class="flex items-center gap-1.5">
@@ -1041,32 +1060,369 @@
             </div>
           </div>
 
+          <!-- Unified Enlarged Apple Preview + Focused Interactive Tabs Card -->
           <div :class="groupedCardClass">
-            <div class="px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
-              <div class="min-w-0 flex-1">
-                <div class="text-[13px] font-medium leading-snug">{{ t('passUsageTitle') }}</div>
-                <div class="text-[11.5px] mt-0.5 leading-snug" :class="mutedTextClass">
-                  {{ scanModeHint }}
-                </div>
-              </div>
-              <div class="studio-segmented-track w-fit shrink-0" :class="isDark ? 'is-dark' : ''">
+            <!-- Top Stage: Generous Interactive Landscape iPad Preview + Centered Preview Tabs -->
+            <div
+              class="px-4 sm:px-6 pt-6 pb-4 flex flex-col items-center gap-4 rounded-t-[16px]"
+              :class="isDark ? 'bg-white/[0.02]' : 'bg-[#F6F6F8]/80'"
+            >
+              <DoorScannerMiniPreview
+                :rules="rules"
+                :focus-tab="doorPreviewTab"
+                :dark="isDark"
+              />
+
+              <!-- Centered 2-Tab Apple Segmented Preview Picker -->
+              <div class="studio-segmented-track w-fit" :class="isDark ? 'is-dark' : ''">
                 <button
-                  v-for="m in [
-                    { id: 'single', label: t('scanSingle') },
-                    { id: 'reentry', label: t('scanReentry') },
-                    { id: 'daily', label: t('scanDaily') }
-                  ]"
-                  :key="m.id"
                   type="button"
-                  @click="rules.door.scanMode = m.id as any"
-                  class="studio-segmented-tab h-[26px] px-2.5 text-[11.5px] cursor-pointer"
-                  :class="[isDark ? 'is-dark' : '', rules.door.scanMode === m.id ? 'is-active' : '']"
+                  @click="doorPreviewTab = 'entry'"
+                  class="studio-segmented-tab h-[30px] px-4 text-[12px] inline-flex items-center gap-1.5 cursor-pointer"
+                  :class="[isDark ? 'is-dark' : '', doorPreviewTab === 'entry' ? 'is-active' : '']"
                 >
-                  {{ m.label }}
+                  <span>{{ pick('Pass Entry', 'Tiket QR') }}</span>
+                </button>
+                <button
+                  type="button"
+                  @click="doorPreviewTab = 'crowd'"
+                  class="studio-segmented-tab h-[30px] px-4 text-[12px] inline-flex items-center gap-1.5 cursor-pointer"
+                  :class="[isDark ? 'is-dark' : '', doorPreviewTab === 'crowd' ? 'is-active' : '']"
+                >
+                  <span>{{ pick('Capacity & Queue', 'Kapasitas & Antrean') }}</span>
+                  <span
+                    v-if="rules.door.venueCapEnabled || rules.queue.enabled"
+                    class="size-[5px] rounded-full bg-[#0D72CB]"
+                  />
                 </button>
               </div>
             </div>
 
+            <!-- Active Tab 1: Pass Entry (3 Spacious Tactile Cards) -->
+            <div v-if="doorPreviewTab === 'entry'" class="p-4 flex flex-col gap-3">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <button
+                  v-for="mode in [
+                    {
+                      id: 'single',
+                      label: t('scanSingle'),
+                      desc: pick('Scan once at the entrance.', 'Scan satu kali di pintu masuk.')
+                    },
+                    {
+                      id: 'reentry',
+                      label: t('scanReentry'),
+                      desc: pick('Scan out and come back in.', 'Bisa keluar dan masuk lagi.')
+                    },
+                    {
+                      id: 'daily',
+                      label: t('scanDaily'),
+                      desc: pick('One check-in per event day.', 'Sekali masuk per hari acara.')
+                    }
+                  ]"
+                  :key="mode.id"
+                  type="button"
+                  @click="rules.door.scanMode = mode.id as any"
+                  class="p-3 rounded-[12px] border text-left transition-all duration-150 cursor-pointer apple-press flex flex-col gap-1.5"
+                  :class="rules.door.scanMode === mode.id
+                    ? (isDark
+                      ? 'bg-[#0D72CB]/[0.14] border-[#0D72CB]/75 text-white'
+                      : 'bg-[#0D72CB]/[0.05] border-[#0D72CB] text-[#111111]')
+                    : (isDark
+                      ? 'bg-white/[0.025] border-white/[0.08] text-white/80 hover:border-white/[0.16]'
+                      : 'bg-[#FAFAFB] border-black/[0.07] text-[#18181b] hover:border-black/[0.16]')"
+                >
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[12.5px] font-semibold leading-snug">{{ mode.label }}</span>
+                    <span
+                      class="size-4 rounded-full flex items-center justify-center shrink-0 transition-all"
+                      :class="rules.door.scanMode === mode.id
+                        ? 'bg-[#0D72CB] text-white'
+                        : (isDark ? 'border border-white/20' : 'border border-black/15')"
+                    >
+                      <Check v-if="rules.door.scanMode === mode.id" class="w-2.5 h-2.5 stroke-[2.75]" />
+                    </span>
+                  </div>
+                  <span class="text-[11px] leading-snug" :class="mutedTextClass">
+                    {{ mode.desc }}
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Active Tab 2: Capacity & Queue (Merged, Clean & Independent Switches) -->
+            <div
+              v-else
+              class="flex flex-col divide-y-[0.5px]"
+              :class="isDark ? 'divide-white/[0.07]' : 'divide-black/[0.06]'"
+            >
+              <!-- Section 1: Room Capacity Limit (Single compact row with inline stepper when ON) -->
+              <div class="px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-[13px] font-medium leading-snug">{{ t('roomCapTitle') }}</span>
+                    <span v-if="rules.door.venueCapEnabled" :class="heroActivePillClass">
+                      {{ rules.door.maxInside }} {{ pick('guests', 'tamu') }}
+                    </span>
+                  </div>
+                  <div class="text-[11.5px] mt-0.5 leading-snug" :class="mutedTextClass">
+                    {{ t('roomCapSub') }}
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-2.5 shrink-0">
+                  <div
+                    v-if="rules.door.venueCapEnabled"
+                    class="inline-flex items-center h-[30px] rounded-[9px] p-0.5 border-[0.5px] animate-apple-pop"
+                    :class="isDark ? 'bg-white/[0.06] border-transparent' : 'bg-[#F4F4F6] border-black/[0.07]'"
+                  >
+                    <button
+                      type="button"
+                      @click="stepRoomCap(-10)"
+                      class="size-[24px] rounded-[7px] flex items-center justify-center cursor-pointer transition-colors apple-press"
+                      :class="isDark ? 'text-white/70 hover:text-white hover:bg-white/[0.08]' : 'text-[#525252] hover:text-[#111111] hover:bg-white'"
+                    >
+                      <Minus class="w-3 h-3" />
+                    </button>
+                    <input
+                      v-model.number="rules.door.maxInside"
+                      type="number"
+                      min="1"
+                      max="10000"
+                      class="no-spinner w-[48px] bg-transparent border-none text-center text-[12px] font-semibold tabular-nums outline-none"
+                      :class="isDark ? 'text-[#F5F5F5]' : 'text-[#111111]'"
+                    />
+                    <button
+                      type="button"
+                      @click="stepRoomCap(10)"
+                      class="size-[24px] rounded-[7px] flex items-center justify-center cursor-pointer transition-colors apple-press"
+                      :class="isDark ? 'text-white/70 hover:text-white hover:bg-white/[0.08]' : 'text-[#525252] hover:text-[#111111] hover:bg-white'"
+                    >
+                      <Plus class="w-3 h-3" />
+                    </button>
+                  </div>
+
+                  <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input
+                      type="checkbox"
+                      v-model="rules.door.venueCapEnabled"
+                      class="sr-only peer"
+                    />
+                    <div :class="toggleTrackClass" />
+                  </label>
+                </div>
+              </div>
+
+              <!-- Section 2: Queue Numbers (Master Toggle + Spacious 2x2 Setup Grid) -->
+              <div class="flex flex-col">
+                <div class="px-4 py-3.5 flex items-center justify-between gap-4">
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="text-[13px] font-medium leading-snug">{{ pick('Queue Numbers', 'Nomor Antrean') }}</span>
+                      <span v-if="rules.queue.enabled" :class="heroActivePillClass">
+                        {{ rules.queue.autoAdvanceOnScan ? pick('Auto-Call', 'Panggil Otomatis') : pick('Manual Call', 'Panggil Manual') }}
+                      </span>
+                    </div>
+                    <div class="text-[11.5px] mt-0.5 leading-snug" :class="mutedTextClass">
+                      {{
+                        pick(
+                          'Assign each guest a turn number (#1, #2…) and notify them when it’s their turn.',
+                          'Beri setiap tamu nomor antrean (#1, #2…) dan kirim info otomatis saat gilirannya tiba.'
+                        )
+                      }}
+                    </div>
+                  </div>
+                  <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input
+                      type="checkbox"
+                      v-model="rules.queue.enabled"
+                      class="sr-only peer"
+                    />
+                    <div :class="toggleTrackClass" />
+                  </label>
+                </div>
+
+                <!-- 2x2 Interactive Queue Setup Cards (Only expands when Queue Numbers is ON) -->
+                <RuleExpand>
+                  <div v-if="rules.queue.enabled" class="px-4 pb-4 pt-0.5 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <!-- Card 1: Calling Mode (Auto vs Manual) -->
+                    <div
+                      class="p-3.5 rounded-[13px] border-[0.5px] flex flex-col justify-between gap-2.5"
+                      :class="isDark ? 'bg-white/[0.025] border-white/[0.08]' : 'bg-[#FAFAFB] border-black/[0.07]'"
+                    >
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="text-[12px] font-semibold leading-snug">
+                          {{ pick('Calling Mode', 'Cara Panggil') }}
+                        </span>
+                        <div class="studio-segmented-track w-fit shrink-0" :class="isDark ? 'is-dark' : ''">
+                          <button
+                            type="button"
+                            @click="rules.queue.autoAdvanceOnScan = true"
+                            class="studio-segmented-tab h-[24px] px-2.5 text-[11px] cursor-pointer"
+                            :class="[isDark ? 'is-dark' : '', rules.queue.autoAdvanceOnScan ? 'is-active' : '']"
+                          >
+                            {{ pick('Auto', 'Otomatis') }}
+                          </button>
+                          <button
+                            type="button"
+                            @click="rules.queue.autoAdvanceOnScan = false"
+                            class="studio-segmented-tab h-[24px] px-2.5 text-[11px] cursor-pointer"
+                            :class="[isDark ? 'is-dark' : '', !rules.queue.autoAdvanceOnScan ? 'is-active' : '']"
+                          >
+                            {{ pick('Manual', 'Manual') }}
+                          </button>
+                        </div>
+                      </div>
+                      <p class="text-[11px] leading-snug" :class="mutedTextClass">
+                        {{
+                          rules.queue.autoAdvanceOnScan
+                            ? pick('Advances to the next number automatically whenever a guest scans at the door.', 'Otomatis panggil nomor berikutnya setiap ada tamu scan di pintu.')
+                            : pick('Door staff tap “Call Next” on the iPad Scanner to advance the queue.', 'Staf pintu tekan tombol “Panggil” di Scanner iPad untuk memanggil giliran.')
+                        }}
+                      </p>
+                    </div>
+
+                    <!-- Card 2: Queue Numbering (Continuous vs Reset Daily) -->
+                    <div
+                      class="p-3.5 rounded-[13px] border-[0.5px] flex flex-col justify-between gap-2.5"
+                      :class="isDark ? 'bg-white/[0.025] border-white/[0.08]' : 'bg-[#FAFAFB] border-black/[0.07]'"
+                    >
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="text-[12px] font-semibold leading-snug">
+                          {{ pick('Numbering', 'Penomoran') }}
+                        </span>
+                        <div class="studio-segmented-track w-fit shrink-0" :class="isDark ? 'is-dark' : ''">
+                          <button
+                            type="button"
+                            @click="rules.queue.numberingMode = 'continuous'"
+                            class="studio-segmented-tab h-[24px] px-2 text-[11px] cursor-pointer"
+                            :class="[isDark ? 'is-dark' : '', rules.queue.numberingMode === 'continuous' ? 'is-active' : '']"
+                          >
+                            {{ t('numberingContinuous') }}
+                          </button>
+                          <button
+                            type="button"
+                            @click="rules.queue.numberingMode = 'daily_reset'"
+                            class="studio-segmented-tab h-[24px] px-2 text-[11px] cursor-pointer"
+                            :class="[isDark ? 'is-dark' : '', rules.queue.numberingMode === 'daily_reset' ? 'is-active' : '']"
+                          >
+                            {{ t('numberingDaily') }}
+                          </button>
+                        </div>
+                      </div>
+                      <p class="text-[11px] leading-snug" :class="mutedTextClass">
+                        {{ rules.queue.numberingMode === 'daily_reset' ? t('numberingDailyHint') : t('numberingContinuousHint') }}
+                      </p>
+                    </div>
+
+                    <!-- Card 3: Heads-Up Alert (with live concrete example) -->
+                    <div
+                      class="p-3.5 rounded-[13px] border-[0.5px] flex flex-col justify-between gap-2.5"
+                      :class="isDark ? 'bg-white/[0.025] border-white/[0.08]' : 'bg-[#FAFAFB] border-black/[0.07]'"
+                    >
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="text-[12px] font-semibold leading-snug">
+                          {{ pick('Heads-Up Alert', 'Notifikasi Giliran') }}
+                        </span>
+                        <div
+                          class="inline-flex items-center h-[28px] rounded-[9px] p-0.5 border-[0.5px] shrink-0"
+                          :class="isDark ? 'bg-white/[0.06] border-transparent' : 'bg-white border-black/[0.08]'"
+                        >
+                          <button
+                            type="button"
+                            @click="stepQueueField('notifyThreshold', -1, 1, 100)"
+                            class="size-[22px] rounded-[6px] flex items-center justify-center cursor-pointer transition-colors apple-press"
+                            :class="isDark ? 'text-white/70 hover:text-white hover:bg-white/[0.08]' : 'text-[#525252] hover:text-[#111111] hover:bg-black/5'"
+                          >
+                            <Minus class="w-3 h-3" />
+                          </button>
+                          <input
+                            v-model.number="rules.queue.notifyThreshold"
+                            type="number"
+                            min="1"
+                            max="100"
+                            class="no-spinner w-[38px] bg-transparent border-none text-center text-[12px] font-semibold tabular-nums outline-none"
+                            :class="isDark ? 'text-[#F5F5F5]' : 'text-[#111111]'"
+                          />
+                          <button
+                            type="button"
+                            @click="stepQueueField('notifyThreshold', 1, 1, 100)"
+                            class="size-[22px] rounded-[6px] flex items-center justify-center cursor-pointer transition-colors apple-press"
+                            :class="isDark ? 'text-white/70 hover:text-white hover:bg-white/[0.08]' : 'text-[#525252] hover:text-[#111111] hover:bg-black/5'"
+                          >
+                            <Plus class="w-3 h-3" />
+                          </button>
+                        </div>
+                      </div>
+                      <p class="text-[11px] leading-snug" :class="mutedTextClass">
+                        {{
+                          pick(
+                            'Example: Guest #{target} gets alerted when #12 is called.',
+                            'Contoh: Tamu #{target} mendapat info saat #12 dipanggil.',
+                            { target: 12 + (Number(rules.queue.notifyThreshold) || 10) }
+                          )
+                        }}
+                      </p>
+                    </div>
+
+                    <!-- Card 4: Missed Turn Grace + Allow Rejoin -->
+                    <div
+                      class="p-3.5 rounded-[13px] border-[0.5px] flex flex-col justify-between gap-2.5"
+                      :class="isDark ? 'bg-white/[0.025] border-white/[0.08]' : 'bg-[#FAFAFB] border-black/[0.07]'"
+                    >
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="text-[12px] font-semibold leading-snug">
+                          {{ pick('Missed Turn Grace', 'Toleransi Terlewat') }}
+                        </span>
+                        <div
+                          class="inline-flex items-center h-[28px] rounded-[9px] p-0.5 border-[0.5px] shrink-0"
+                          :class="isDark ? 'bg-white/[0.06] border-transparent' : 'bg-white border-black/[0.08]'"
+                        >
+                          <button
+                            type="button"
+                            @click="stepQueueField('skippedTolerance', -1, 1, 50)"
+                            class="size-[22px] rounded-[6px] flex items-center justify-center cursor-pointer transition-colors apple-press"
+                            :class="isDark ? 'text-white/70 hover:text-white hover:bg-white/[0.08]' : 'text-[#525252] hover:text-[#111111] hover:bg-black/5'"
+                          >
+                            <Minus class="w-3 h-3" />
+                          </button>
+                          <input
+                            v-model.number="rules.queue.skippedTolerance"
+                            type="number"
+                            min="1"
+                            max="50"
+                            class="no-spinner w-[38px] bg-transparent border-none text-center text-[12px] font-semibold tabular-nums outline-none"
+                            :class="isDark ? 'text-[#F5F5F5]' : 'text-[#111111]'"
+                          />
+                          <button
+                            type="button"
+                            @click="stepQueueField('skippedTolerance', 1, 1, 50)"
+                            class="size-[22px] rounded-[6px] flex items-center justify-center cursor-pointer transition-colors apple-press"
+                            :class="isDark ? 'text-white/70 hover:text-white hover:bg-white/[0.08]' : 'text-[#525252] hover:text-[#111111] hover:bg-black/5'"
+                          >
+                            <Plus class="w-3 h-3" />
+                          </button>
+                        </div>
+                      </div>
+                      <div class="flex items-center justify-between gap-2 pt-0.5">
+                        <span class="text-[11px] leading-snug" :class="mutedTextClass">
+                          {{ pick('Allow missed guests to rejoin', 'Izinkan ambil antrean ulang') }}
+                        </span>
+                        <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                          <input
+                            type="checkbox"
+                            v-model="rules.queue.allowSelfRequeue"
+                            class="sr-only peer"
+                          />
+                          <div :class="toggleTrackClass" />
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+                </RuleExpand>
+              </div>
+            </div>
+
+            <!-- Subtle Auto-Check Footnote -->
             <div
               class="px-4 py-2.5 flex items-center gap-2 text-[11px]"
               :class="mutedTextClass"
@@ -1076,322 +1432,16 @@
             </div>
           </div>
         </div>
-
-        <!-- Section 3B: Virtual Queue -->
-        <div class="flex flex-col gap-2">
-          <div :class="externalSectionHeaderClass">
-            <div class="flex items-center gap-1.5">
-              <span :class="externalSectionTitleClass">{{ t('secQueue') }}</span>
-              <div class="relative inline-flex items-center" @click.stop>
-                <button type="button" @click="toggleInfo('sec_queue')" :class="infoBtnClass">
-                  <Info class="w-3.5 h-3.5" />
-                </button>
-                <div v-if="activeInfoKey === 'sec_queue'" :class="infoPopoverClass">
-                  {{ t('secQueueInfo') }}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div :class="rules.queue.enabled ? heroCardClass(true) : groupedCardClass">
-            <div class="px-4 py-3.5 flex items-center justify-between gap-4">
-              <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-1.5 flex-wrap">
-                  <span class="text-[13px] font-medium leading-snug">{{ t('enableQueueTitle') }}</span>
-                  <span v-if="rules.queue.enabled" :class="heroActivePillClass">
-                    {{ rules.queue.numberingMode === 'daily_reset' ? t('numberingDaily') : t('numberingContinuous') }} · {{ pick('Alert {n} ahead', 'Info {n} sebelum', { n: rules.queue.notifyThreshold }) }}
-                  </span>
-                </div>
-                <div class="text-[11.5px] mt-0.5 leading-snug" :class="mutedTextClass">
-                  {{ rules.queue.enabled ? t('queueOn') : t('queueOff') }}
-                </div>
-              </div>
-              <label class="relative inline-flex items-center cursor-pointer shrink-0">
-                <input type="checkbox" v-model="rules.queue.enabled" class="sr-only peer" />
-                <div :class="toggleTrackClass" />
-              </label>
-            </div>
-
-            <div
-              class="px-4 py-3 flex flex-wrap items-center justify-between gap-3 transition-opacity duration-200"
-              :class="rules.queue.enabled ? 'opacity-100 pointer-events-auto' : 'opacity-45 pointer-events-none select-none'"
-              :aria-disabled="!rules.queue.enabled"
-            >
-              <div class="min-w-0">
-                <div class="text-[12.5px] font-medium leading-snug">{{ t('queueNumbering') }}</div>
-                <div class="text-[11px] mt-0.5 leading-snug" :class="mutedTextClass">
-                  {{ rules.queue.numberingMode === 'daily_reset' ? t('numberingDailyHint') : t('numberingContinuousHint') }}
-                </div>
-              </div>
-              <div class="studio-segmented-track w-fit shrink-0" :class="isDark ? 'is-dark' : ''">
-                <button
-                  type="button"
-                  :disabled="!rules.queue.enabled"
-                  @click="rules.queue.numberingMode = 'continuous'"
-                  class="studio-segmented-tab h-[26px] px-2.5 text-[11.5px] cursor-pointer"
-                  :class="[isDark ? 'is-dark' : '', rules.queue.numberingMode === 'continuous' ? 'is-active' : '']"
-                >
-                  {{ t('numberingContinuous') }}
-                </button>
-                <button
-                  type="button"
-                  :disabled="!rules.queue.enabled"
-                  @click="rules.queue.numberingMode = 'daily_reset'"
-                  class="studio-segmented-tab h-[26px] px-2.5 text-[11.5px] cursor-pointer"
-                  :class="[isDark ? 'is-dark' : '', rules.queue.numberingMode === 'daily_reset' ? 'is-active' : '']"
-                >
-                  {{ t('numberingDaily') }}
-                </button>
-              </div>
-            </div>
-
-            <div
-              class="flex flex-col transition-opacity duration-200"
-              :class="rules.queue.enabled ? 'opacity-100 pointer-events-auto' : 'opacity-45 pointer-events-none select-none'"
-              :aria-disabled="!rules.queue.enabled"
-            >
-              <div class="px-4 py-3 flex items-center justify-between gap-4">
-                <div class="min-w-0 flex-1">
-                  <div class="flex items-center gap-1.5 flex-wrap">
-                    <span class="text-[12.5px] font-medium leading-snug">{{ t('roomCapTitle') }}</span>
-                    <span v-if="rules.queue.enabled && rules.door.venueCapEnabled" :class="heroActivePillClass">
-                      {{ rules.door.maxInside }} {{ rules.door.countBy === 'passes' ? t('passes') : t('pax') }}
-                    </span>
-                  </div>
-                  <div class="text-[11px] mt-0.5 leading-snug" :class="mutedTextClass">
-                    {{ t('roomCapSub') }}
-                  </div>
-                </div>
-                <label class="relative inline-flex items-center cursor-pointer shrink-0">
-                  <input
-                    type="checkbox"
-                    :disabled="!rules.queue.enabled"
-                    v-model="rules.door.venueCapEnabled"
-                    class="sr-only peer"
-                  />
-                  <div :class="toggleTrackClass" />
-                </label>
-              </div>
-
-              <RuleExpand>
-                <div
-                  v-if="rules.door.venueCapEnabled"
-                  class="px-4 pb-3 pt-1 flex flex-wrap items-center justify-between gap-3"
-                >
-                  <span class="text-[11px]" :class="mutedTextClass">
-                    {{ t('roomCapResumeHint') }}
-                  </span>
-                  <div class="flex items-center gap-2 shrink-0">
-                    <div
-                      class="inline-flex items-center h-[32px] rounded-[10px] p-0.5 border-[0.5px]"
-                      :class="isDark ? 'bg-white/[0.06] border-transparent' : 'bg-[#F4F4F6] border-black/[0.07]'"
-                    >
-                      <button
-                        type="button"
-                        :disabled="!rules.queue.enabled"
-                        @click="stepRoomCap(-10)"
-                        class="size-[26px] rounded-[8px] flex items-center justify-center cursor-pointer transition-colors apple-press"
-                        :class="isDark ? 'text-white/70 hover:text-white hover:bg-white/[0.08]' : 'text-[#525252] hover:text-[#111111] hover:bg-white'"
-                      >
-                        <Minus class="w-3 h-3" />
-                      </button>
-                      <input
-                        v-model.number="rules.door.maxInside"
-                        type="number"
-                        min="1"
-                        max="10000"
-                        :disabled="!rules.queue.enabled"
-                        class="no-spinner w-[54px] bg-transparent border-none text-center text-[12.5px] font-medium tabular-nums outline-none"
-                        :class="isDark ? 'text-[#F5F5F5]' : 'text-[#111111]'"
-                      />
-                      <button
-                        type="button"
-                        :disabled="!rules.queue.enabled"
-                        @click="stepRoomCap(10)"
-                        class="size-[26px] rounded-[8px] flex items-center justify-center cursor-pointer transition-colors apple-press"
-                        :class="isDark ? 'text-white/70 hover:text-white hover:bg-white/[0.08]' : 'text-[#525252] hover:text-[#111111] hover:bg-white'"
-                      >
-                        <Plus class="w-3 h-3" />
-                      </button>
-                    </div>
-
-                    <div class="studio-segmented-track w-fit" :class="isDark ? 'is-dark' : ''">
-                      <button
-                        type="button"
-                        :disabled="!rules.queue.enabled"
-                        @click="rules.door.countBy = 'pax'"
-                        class="studio-segmented-tab h-[26px] px-2.5 text-[11.5px] cursor-pointer"
-                        :class="[isDark ? 'is-dark' : '', rules.door.countBy === 'pax' ? 'is-active' : '']"
-                      >
-                        {{ t('pax') }}
-                      </button>
-                      <button
-                        type="button"
-                        :disabled="!rules.queue.enabled"
-                        @click="rules.door.countBy = 'passes'"
-                        class="studio-segmented-tab h-[26px] px-2.5 text-[11.5px] cursor-pointer"
-                        :class="[isDark ? 'is-dark' : '', rules.door.countBy === 'passes' ? 'is-active' : '']"
-                      >
-                        {{ t('passes') }}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </RuleExpand>
-            </div>
-
-            <div
-              class="px-4 py-3 flex flex-wrap items-center justify-between gap-3 transition-opacity duration-200"
-              :class="rules.queue.enabled ? 'opacity-100 pointer-events-auto' : 'opacity-45 pointer-events-none select-none'"
-              :aria-disabled="!rules.queue.enabled"
-            >
-              <div class="min-w-0">
-                <div class="text-[12.5px] font-medium leading-snug inline-flex items-center gap-1.5">
-                  <span>{{ t('standbyAlertTitle') }}</span>
-                  <InfoHint
-                    :text="pick('Example: if set to 5, guest #15 gets alerted when #10 is called.', 'Contoh: jika diisi 5, tamu #15 akan mendapat info saat #10 dipanggil.')"
-                  />
-                </div>
-                <div class="text-[11px] mt-0.5 leading-snug" :class="mutedTextClass">
-                  {{ t('standbyAlertSub') }}
-                </div>
-              </div>
-              <div
-                class="inline-flex items-center h-[32px] rounded-[10px] p-0.5 border-[0.5px] shrink-0"
-                :class="isDark ? 'bg-white/[0.06] border-transparent' : 'bg-[#F4F4F6] border-black/[0.07]'"
-              >
-                <button
-                  type="button"
-                  :disabled="!rules.queue.enabled"
-                  @click="stepQueueField('notifyThreshold', -1, 1, 100)"
-                  class="size-[26px] rounded-[8px] flex items-center justify-center cursor-pointer transition-colors apple-press"
-                  :class="isDark ? 'text-white/70 hover:text-white hover:bg-white/[0.08]' : 'text-[#525252] hover:text-[#111111] hover:bg-white'"
-                >
-                  <Minus class="w-3 h-3" />
-                </button>
-                <input
-                  v-model.number="rules.queue.notifyThreshold"
-                  type="number"
-                  min="1"
-                  max="100"
-                  :disabled="!rules.queue.enabled"
-                  class="no-spinner w-[46px] bg-transparent border-none text-center text-[12.5px] font-medium tabular-nums outline-none"
-                  :class="isDark ? 'text-[#F5F5F5]' : 'text-[#111111]'"
-                />
-                <button
-                  type="button"
-                  :disabled="!rules.queue.enabled"
-                  @click="stepQueueField('notifyThreshold', 1, 1, 100)"
-                  class="size-[26px] rounded-[8px] flex items-center justify-center cursor-pointer transition-colors apple-press"
-                  :class="isDark ? 'text-white/70 hover:text-white hover:bg-white/[0.08]' : 'text-[#525252] hover:text-[#111111] hover:bg-white'"
-                >
-                  <Plus class="w-3 h-3" />
-                </button>
-              </div>
-            </div>
-
-            <div
-              class="px-4 py-3 flex flex-wrap items-center justify-between gap-3 transition-opacity duration-200"
-              :class="rules.queue.enabled ? 'opacity-100 pointer-events-auto' : 'opacity-45 pointer-events-none select-none'"
-              :aria-disabled="!rules.queue.enabled"
-            >
-              <div class="min-w-0">
-                <div class="text-[12.5px] font-medium leading-snug inline-flex items-center gap-1.5">
-                  <span>{{ t('skipLimitTitle') }}</span>
-                  <InfoHint
-                    :text="pick('Example: if set to 3, guest #10 expires once #13 is called.', 'Contoh: jika diisi 3, giliran tamu #10 hangus begitu #13 dipanggil.')"
-                  />
-                </div>
-                <div class="text-[11px] mt-0.5 leading-snug" :class="mutedTextClass">
-                  {{ t('skipLimitSub') }}
-                </div>
-              </div>
-              <div
-                class="inline-flex items-center h-[32px] rounded-[10px] p-0.5 border-[0.5px] shrink-0"
-                :class="isDark ? 'bg-white/[0.06] border-transparent' : 'bg-[#F4F4F6] border-black/[0.07]'"
-              >
-                <button
-                  type="button"
-                  :disabled="!rules.queue.enabled"
-                  @click="stepQueueField('skippedTolerance', -1, 1, 50)"
-                  class="size-[26px] rounded-[8px] flex items-center justify-center cursor-pointer transition-colors apple-press"
-                  :class="isDark ? 'text-white/70 hover:text-white hover:bg-white/[0.08]' : 'text-[#525252] hover:text-[#111111] hover:bg-white'"
-                >
-                  <Minus class="w-3 h-3" />
-                </button>
-                <input
-                  v-model.number="rules.queue.skippedTolerance"
-                  type="number"
-                  min="1"
-                  max="50"
-                  :disabled="!rules.queue.enabled"
-                  class="no-spinner w-[46px] bg-transparent border-none text-center text-[12.5px] font-medium tabular-nums outline-none"
-                  :class="isDark ? 'text-[#F5F5F5]' : 'text-[#111111]'"
-                />
-                <button
-                  type="button"
-                  :disabled="!rules.queue.enabled"
-                  @click="stepQueueField('skippedTolerance', 1, 1, 50)"
-                  class="size-[26px] rounded-[8px] flex items-center justify-center cursor-pointer transition-colors apple-press"
-                  :class="isDark ? 'text-white/70 hover:text-white hover:bg-white/[0.08]' : 'text-[#525252] hover:text-[#111111] hover:bg-white'"
-                >
-                  <Plus class="w-3 h-3" />
-                </button>
-              </div>
-            </div>
-
-            <div
-              class="px-4 py-3 flex items-center justify-between gap-4 transition-opacity duration-200"
-              :class="rules.queue.enabled ? 'opacity-100 pointer-events-auto' : 'opacity-45 pointer-events-none select-none'"
-              :aria-disabled="!rules.queue.enabled"
-            >
-              <div class="min-w-0 flex-1">
-                <div class="text-[12.5px] font-medium leading-snug">{{ t('autoAdvanceTitle') }}</div>
-                <div class="text-[11px] mt-0.5 leading-snug" :class="mutedTextClass">
-                  {{ t('autoAdvanceSub') }}
-                </div>
-              </div>
-              <label class="relative inline-flex items-center cursor-pointer shrink-0">
-                <input
-                  type="checkbox"
-                  :disabled="!rules.queue.enabled"
-                  v-model="rules.queue.autoAdvanceOnScan"
-                  class="sr-only peer"
-                />
-                <div :class="toggleTrackClass" />
-              </label>
-            </div>
-
-            <div
-              class="px-4 py-3 flex items-center justify-between gap-4 transition-opacity duration-200"
-              :class="rules.queue.enabled ? 'opacity-100 pointer-events-auto' : 'opacity-45 pointer-events-none select-none'"
-              :aria-disabled="!rules.queue.enabled"
-            >
-              <div class="min-w-0 flex-1">
-                <div class="text-[12.5px] font-medium leading-snug">{{ t('selfRequeueTitle') }}</div>
-                <div class="text-[11px] mt-0.5 leading-snug" :class="mutedTextClass">
-                  {{ t('selfRequeueSub') }}
-                </div>
-              </div>
-              <label class="relative inline-flex items-center cursor-pointer shrink-0">
-                <input
-                  type="checkbox"
-                  :disabled="!rules.queue.enabled"
-                  v-model="rules.queue.allowSelfRequeue"
-                  class="sr-only peer"
-                />
-                <div :class="toggleTrackClass" />
-              </label>
-            </div>
-          </div>
-        </div>
       </template>
 
       <!-- ============================================================ -->
       <!-- GROUP 4: NOTIFICATIONS                                       -->
       <!-- ============================================================ -->
+      <!-- ============================================================ -->
+      <!-- GROUP 4: NOTIFICATIONS (Ultra-Minimal Channels + Reminder)   -->
+      <!-- ============================================================ -->
       <template v-else-if="activeGroup === 'notifications'">
-        <!-- Section 4A: Channels -->
+        <!-- Section 4A: Delivery Channels -->
         <div class="flex flex-col gap-2">
           <div :class="externalSectionHeaderClass">
             <div class="flex items-center gap-1.5">
@@ -1408,8 +1458,9 @@
           </div>
 
           <div :class="groupedCardClass">
+            <!-- Email Channel Row -->
             <div class="px-4 py-3.5 flex items-center justify-between gap-4">
-              <div class="flex items-center gap-3 min-w-0">
+              <div class="flex items-center gap-3 min-w-0 flex-1">
                 <Mail class="w-4 h-4 shrink-0" :class="form.emailNotificationEnabled !== false ? 'text-[#0D72CB]' : 'opacity-45'" />
                 <div class="min-w-0">
                   <div class="text-[13px] font-medium leading-snug">{{ t('emailChannel') }}</div>
@@ -1418,15 +1469,29 @@
                   </div>
                 </div>
               </div>
-              <label class="relative inline-flex items-center cursor-pointer shrink-0">
-                <input type="checkbox" v-model="form.emailNotificationEnabled" class="sr-only peer" />
-                <div :class="toggleTrackClass" />
-              </label>
+
+              <div class="flex items-center gap-2.5 shrink-0">
+                <button
+                  v-if="form.emailNotificationEnabled !== false"
+                  type="button"
+                  @click="emit('open-email-studio', 'pass')"
+                  class="editor-glass-btn h-[28px] px-3 rounded-full text-[11.5px] font-medium inline-flex items-center gap-1 cursor-pointer apple-press"
+                  :class="isDark ? 'is-dark' : ''"
+                >
+                  <span>{{ t('designInStudio') }}</span>
+                  <ArrowUpRight class="w-3 h-3 text-[#0D72CB]" />
+                </button>
+                <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                  <input type="checkbox" v-model="form.emailNotificationEnabled" class="sr-only peer" />
+                  <div :class="toggleTrackClass" />
+                </label>
+              </div>
             </div>
 
+            <!-- WhatsApp Channel Row -->
             <div class="flex flex-col">
               <div class="px-4 py-3.5 flex items-center justify-between gap-4">
-                <div class="flex items-center gap-3 min-w-0">
+                <div class="flex items-center gap-3 min-w-0 flex-1">
                   <Smartphone class="w-4 h-4 shrink-0" :class="form.waEnabled ? 'text-[#0D72CB]' : 'opacity-45'" />
                   <div class="min-w-0">
                     <div class="text-[13px] font-medium leading-snug">{{ t('whatsappChannel') }}</div>
@@ -1435,10 +1500,22 @@
                     </div>
                   </div>
                 </div>
-                <label class="relative inline-flex items-center cursor-pointer shrink-0">
-                  <input type="checkbox" v-model="form.waEnabled" class="sr-only peer" />
-                  <div :class="toggleTrackClass" />
-                </label>
+                <div class="flex items-center gap-2.5 shrink-0">
+                  <button
+                    v-if="form.waEnabled || form.waConnection?.connected"
+                    type="button"
+                    @click="emit('open-wa-templates', 'welcome')"
+                    class="editor-glass-btn h-[28px] px-3 rounded-full text-[11.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer apple-press"
+                    :class="isDark ? 'is-dark' : ''"
+                  >
+                    <MessageCircle class="w-3 h-3 text-[#25D366]" />
+                    <span>{{ pick('Edit Messages', 'Atur Pesan') }}</span>
+                  </button>
+                  <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input type="checkbox" v-model="form.waEnabled" class="sr-only peer" />
+                    <div :class="toggleTrackClass" />
+                  </label>
+                </div>
               </div>
               <RuleExpand>
                 <div v-if="form.waEnabled || form.waConnection?.connected" :class="nestedWellClass">
@@ -1501,130 +1578,26 @@
                 </div>
               </RuleExpand>
             </div>
-          </div>
-        </div>
 
-        <!-- Section 4B: Auto Messages -->
-        <div class="flex flex-col gap-2">
-          <div :class="externalSectionHeaderClass">
-            <div class="flex items-center gap-1.5">
-              <span :class="externalSectionTitleClass">{{ t('secMessages') }}</span>
-              <div class="relative inline-flex items-center" @click.stop>
-                <button type="button" @click="toggleInfo('sec_triggers')" :class="infoBtnClass">
-                  <Info class="w-3.5 h-3.5" />
-                </button>
-                <div v-if="activeInfoKey === 'sec_triggers'" :class="infoPopoverClass">
-                  {{ t('secMessagesInfo') }}
-                </div>
-              </div>
-            </div>
-            <button
-              type="button"
-              @click="showAllTriggers = !showAllTriggers"
-              class="text-[11.5px] font-medium cursor-pointer transition-colors"
-              :class="isDark ? 'text-white/55 hover:text-white' : 'text-[#6e6e73] hover:text-[#111111]'"
+            <!-- Calm Automatic Delivery Footnote (Replaces the 9 redundant trigger switches!) -->
+            <div
+              class="px-4 py-2.5 flex items-center gap-2 text-[11px]"
+              :class="mutedTextClass"
             >
-              {{ showAllTriggers ? t('relevantOnly') : t('showAll', { n: TRIGGER_DEFINITIONS.length }) }}
-            </button>
-          </div>
-
-          <div :class="groupedCardClass">
-            <div v-for="trig in visibleTriggers" :key="trig.key" class="flex flex-col">
-              <div class="px-4 py-3 flex items-center justify-between gap-3">
-                <button
-                  type="button"
-                  @click="expandedTrigger = expandedTrigger === trig.key ? null : trig.key"
-                  class="flex-1 min-w-0 text-left flex items-center gap-2.5 cursor-pointer"
-                >
-                  <ChevronRight
-                    class="w-3.5 h-3.5 shrink-0 opacity-45 transition-transform duration-200"
-                    :class="expandedTrigger === trig.key ? 'rotate-90' : ''"
-                  />
-                  <div class="min-w-0">
-                    <div class="flex items-center gap-2 flex-wrap">
-                      <span class="text-[13px] font-medium leading-snug truncate">{{ t(trig.titleKey) }}</span>
-                      <span v-if="rules.notifications.triggers[trig.key].enabled" :class="summaryPillClass">
-                        {{ channelBadge(rules.notifications.triggers[trig.key]) }}
-                      </span>
-                    </div>
-                  </div>
-                </button>
-                <label class="relative inline-flex items-center cursor-pointer shrink-0">
-                  <input type="checkbox" v-model="rules.notifications.triggers[trig.key].enabled" class="sr-only peer" />
-                  <div :class="toggleTrackClass" />
-                </label>
-              </div>
-
-              <RuleExpand>
-                <div v-if="expandedTrigger === trig.key" :class="nestedWellClass">
-                  <div class="flex flex-wrap items-center gap-4">
-                    <label class="inline-flex items-center gap-1.5 text-[12px] cursor-pointer">
-                      <input type="checkbox" v-model="rules.notifications.triggers[trig.key].email" class="accent-[#0D72CB]" />
-                      <span>{{ t('emailChannel') }}</span>
-                    </label>
-                    <label class="inline-flex items-center gap-1.5 text-[12px] cursor-pointer">
-                      <input type="checkbox" v-model="rules.notifications.triggers[trig.key].wa" class="accent-[#0D72CB]" />
-                      <span>{{ t('whatsappChannel') }}</span>
-                    </label>
-                    <label v-if="trig.supportsPdf" class="inline-flex items-center gap-1.5 text-[12px] cursor-pointer">
-                      <input type="checkbox" v-model="rules.notifications.triggers[trig.key].attachPdf" class="accent-[#0D72CB]" />
-                      <span>{{ t('attachQrPdf') }}</span>
-                    </label>
-                  </div>
-
-                  <div
-                    v-if="trig.emailTemplateKey && rules.notifications.triggers[trig.key].email"
-                    class="px-3.5 py-2.5 rounded-[12px] border-[0.5px] flex flex-wrap items-center justify-between gap-2.5"
-                    :class="subPillCardClass"
-                  >
-                    <div class="min-w-0 flex-1">
-                      <div class="text-[11.5px] font-medium truncate">
-                        {{ emailSubjectPreview(trig.emailTemplateKey) }}
-                      </div>
-                      <div class="text-[10.5px] mt-0.5 leading-snug" :class="mutedTextClass">
-                        {{ t('studioManagedHint') }}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      @click="emit('open-email-studio', trig.emailTemplateKey)"
-                      class="editor-glass-btn h-[28px] px-3 rounded-full text-[11.5px] font-medium inline-flex items-center gap-1 cursor-pointer apple-press shrink-0"
-                      :class="isDark ? 'is-dark' : ''"
-                    >
-                      <span>{{ t('designInStudio') }}</span>
-                      <ArrowUpRight class="w-3 h-3 text-[#0D72CB]" />
-                    </button>
-                  </div>
-
-                  <div v-if="trig.waTemplateKey && rules.notifications.triggers[trig.key].wa" class="flex flex-col gap-2">
-                    <div class="flex items-center justify-between">
-                      <span class="text-[11px] font-medium" :class="mutedTextClass">{{ t('waCopyLabel') }}</span>
-                      <span class="text-[10.5px] tabular-nums" :class="mutedTextClass">{{ t('chars', { n: (form.waTemplates[trig.waTemplateKey] || '').length }) }}</span>
-                    </div>
-                    <textarea v-model="form.waTemplates[trig.waTemplateKey]" rows="2" :placeholder="t('waPlaceholder')" :class="textareaClass" />
-                    <div class="flex flex-wrap gap-1 items-center">
-                      <button
-                        v-for="tag in ['name', 'campaign', 'access_id', 'queue_number', 'link']"
-                        :key="tag"
-                        type="button"
-                        @click="appendWaVariable(trig.waTemplateKey, tag)"
-                        class="px-2 py-0.5 rounded-[6px] text-[10.5px] font-medium cursor-pointer transition-colors"
-                        :class="isDark ? 'bg-white/10 hover:bg-white/15 text-white/80' : 'bg-black/[0.05] hover:bg-black/[0.09] text-[#333333]'"
-                      >
-                        + {{ waTagLabel(tag) }}
-                      </button>
-                      <InfoHint
-                        :text="pick('Click a chip to insert it. It fills in automatically with each guest’s real details when sent.', 'Klik chip untuk menyisipkan. Akan terisi otomatis dengan data asli masing-masing tamu saat dikirim.')"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </RuleExpand>
+              <Check class="w-3 h-3 shrink-0 text-[#0D72CB]" />
+              <span>
+                {{
+                  pick(
+                    'QR passes, approval updates, waitlists, and queue turns send automatically via your active channels.',
+                    'Tiket QR, persetujuan, daftar tunggu, dan giliran antrean terkirim otomatis lewat saluran yang aktif.'
+                  )
+                }}
+              </span>
             </div>
           </div>
         </div>
 
-        <!-- Section 4C: Event Reminder -->
+        <!-- Section 4B: Event Reminder (Collapses to 1 clean row when OFF!) -->
         <div class="flex flex-col gap-2">
           <div :class="externalSectionHeaderClass">
             <div class="flex items-center gap-1.5">
@@ -1659,143 +1632,137 @@
               </label>
             </div>
 
-            <div
-              class="px-4 py-3.5 flex flex-col gap-3 rounded-b-[16px] transition-opacity duration-200"
-              :class="[
-                rules.notifications.reminder.enabled
-                  ? 'opacity-100 pointer-events-auto'
-                  : 'opacity-45 pointer-events-none select-none',
-                isDark ? 'bg-white/[0.02]' : 'bg-[#F8F8FA]/80'
-              ]"
-              :aria-disabled="!rules.notifications.reminder.enabled"
-            >
-              <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3 items-end">
-                <div class="flex flex-col gap-1">
-                  <span class="text-[11px] font-medium" :class="mutedTextClass">{{ t('eventStarts') }}</span>
-                  <LiquidDateTimePicker
-                    v-model="rules.notifications.reminder.eventStartAt"
-                    :placeholder="t('selectEventStart')"
-                    :dark="isDark"
-                    align="left"
-                  />
-                </div>
-                <div class="flex flex-col gap-1">
-                  <span class="text-[11px] font-medium" :class="mutedTextClass">{{ t('hoursBefore') }}</span>
-                  <div
-                    class="inline-flex items-center h-[34px] rounded-[10px] p-0.5 border-[0.5px]"
-                    :class="isDark ? 'bg-white/[0.06] border-transparent' : 'bg-white border-black/[0.08]'"
-                  >
-                    <button
-                      type="button"
-                      :disabled="!rules.notifications.reminder.enabled"
-                      @click="stepReminderHours(-1)"
-                      class="size-[28px] rounded-[8px] flex items-center justify-center cursor-pointer transition-colors apple-press"
-                      :class="isDark ? 'text-white/70 hover:text-white hover:bg-white/[0.08]' : 'text-[#525252] hover:text-[#111111] hover:bg-black/[0.04]'"
-                    >
-                      <Minus class="w-3 h-3" />
-                    </button>
-                    <input
-                      v-model.number="rules.notifications.reminder.hoursBefore"
-                      type="number"
-                      min="1"
-                      max="168"
-                      :disabled="!rules.notifications.reminder.enabled"
-                      class="no-spinner w-[48px] bg-transparent border-none text-center text-[12.5px] font-medium tabular-nums outline-none"
-                      :class="isDark ? 'text-[#F5F5F5]' : 'text-[#111111]'"
-                    />
-                    <button
-                      type="button"
-                      :disabled="!rules.notifications.reminder.enabled"
-                      @click="stepReminderHours(1)"
-                      class="size-[28px] rounded-[8px] flex items-center justify-center cursor-pointer transition-colors apple-press"
-                      :class="isDark ? 'text-white/70 hover:text-white hover:bg-white/[0.08]' : 'text-[#525252] hover:text-[#111111] hover:bg-black/[0.04]'"
-                    >
-                      <Plus class="w-3 h-3" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <div class="flex flex-wrap items-center gap-4">
-                <label class="inline-flex items-center gap-1.5 text-[12px] cursor-pointer">
-                  <input type="checkbox" :disabled="!rules.notifications.reminder.enabled" v-model="rules.notifications.reminder.email" class="accent-[#0D72CB]" />
-                  <span>{{ t('emailChannel') }}</span>
-                </label>
-                <label class="inline-flex items-center gap-1.5 text-[12px] cursor-pointer">
-                  <input type="checkbox" :disabled="!rules.notifications.reminder.enabled" v-model="rules.notifications.reminder.wa" class="accent-[#0D72CB]" />
-                  <span>{{ t('whatsappChannel') }}</span>
-                </label>
-                <label class="inline-flex items-center gap-1.5 text-[12px] cursor-pointer">
-                  <input type="checkbox" :disabled="!rules.notifications.reminder.enabled" v-model="rules.notifications.reminder.attachPdf" class="accent-[#0D72CB]" />
-                  <span>{{ t('attachQrPdf') }}</span>
-                </label>
-              </div>
-
+            <RuleExpand>
               <div
-                v-if="rules.notifications.reminder.email"
-                class="px-3.5 py-2.5 rounded-[12px] border-[0.5px] flex flex-wrap items-center justify-between gap-2.5"
-                :class="subPillCardClass"
+                v-if="rules.notifications.reminder.enabled"
+                class="px-4 py-3.5 flex flex-col gap-3 rounded-b-[16px]"
+                :class="isDark ? 'bg-white/[0.02]' : 'bg-[#F8F8FA]/80'"
               >
-                <div class="min-w-0 flex-1">
-                  <div class="text-[11.5px] font-medium truncate">
-                    {{ emailSubjectPreview('reminder') }}
+                <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3 items-end">
+                  <div class="flex flex-col gap-1">
+                    <span class="text-[11px] font-medium" :class="mutedTextClass">{{ t('eventStarts') }}</span>
+                    <LiquidDateTimePicker
+                      v-model="rules.notifications.reminder.eventStartAt"
+                      :placeholder="t('selectEventStart')"
+                      :dark="isDark"
+                      align="left"
+                    />
                   </div>
-                  <div class="text-[10.5px] mt-0.5 leading-snug" :class="mutedTextClass">
-                    {{ t('studioManagedHint') }}
+                  <div class="flex flex-col gap-1">
+                    <span class="text-[11px] font-medium" :class="mutedTextClass">{{ t('hoursBefore') }}</span>
+                    <div
+                      class="inline-flex items-center h-[34px] rounded-[10px] p-0.5 border-[0.5px]"
+                      :class="isDark ? 'bg-white/[0.06] border-transparent' : 'bg-white border-black/[0.08]'"
+                    >
+                      <button
+                        type="button"
+                        @click="stepReminderHours(-1)"
+                        class="size-[28px] rounded-[8px] flex items-center justify-center cursor-pointer transition-colors apple-press"
+                        :class="isDark ? 'text-white/70 hover:text-white hover:bg-white/[0.08]' : 'text-[#525252] hover:text-[#111111] hover:bg-black/[0.04]'"
+                      >
+                        <Minus class="w-3 h-3" />
+                      </button>
+                      <input
+                        v-model.number="rules.notifications.reminder.hoursBefore"
+                        type="number"
+                        min="1"
+                        max="168"
+                        class="no-spinner w-[48px] bg-transparent border-none text-center text-[12.5px] font-medium tabular-nums outline-none"
+                        :class="isDark ? 'text-[#F5F5F5]' : 'text-[#111111]'"
+                      />
+                      <button
+                        type="button"
+                        @click="stepReminderHours(1)"
+                        class="size-[28px] rounded-[8px] flex items-center justify-center cursor-pointer transition-colors apple-press"
+                        :class="isDark ? 'text-white/70 hover:text-white hover:bg-white/[0.08]' : 'text-[#525252] hover:text-[#111111] hover:bg-black/[0.04]'"
+                      >
+                        <Plus class="w-3 h-3" />
+                      </button>
+                    </div>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  :disabled="!rules.notifications.reminder.enabled"
-                  @click="emit('open-email-studio', 'reminder')"
-                  class="editor-glass-btn h-[28px] px-3 rounded-full text-[11.5px] font-medium inline-flex items-center gap-1 cursor-pointer apple-press shrink-0"
-                  :class="isDark ? 'is-dark' : ''"
-                >
-                  <span>{{ t('designInStudio') }}</span>
-                  <ArrowUpRight class="w-3 h-3 text-[#0D72CB]" />
-                </button>
-              </div>
 
-              <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                <span class="text-[11px]" :class="mutedTextClass">
-                  <template v-if="rules.notifications.reminder.lastSentAt">
-                    {{ t('sentAt', { time: formatDateTime(rules.notifications.reminder.lastSentAt) }) }}
-                  </template>
-                  <template v-else-if="scheduledReminderLabel">
-                    <span class="font-medium" :class="isDark ? 'text-[#7CC0F7]' : 'text-[#0D72CB]'">{{ t('autoSendsAt', { time: scheduledReminderLabel }) }}</span> · {{ t('orSendManually') }}
-                  </template>
-                  <template v-else>
-                    {{ t('reminderScheduleHint') }}
-                  </template>
-                </span>
-                <button
-                  type="button"
-                  @click="emit('send-reminders')"
-                  :disabled="!rules.notifications.reminder.enabled || sendingReminders"
-                  class="editor-glass-btn h-[28px] px-3 rounded-full text-[11.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer apple-press disabled:opacity-45"
-                  :class="isDark ? 'is-dark' : ''"
+                <div class="flex flex-wrap items-center gap-4">
+                  <label class="inline-flex items-center gap-1.5 text-[12px] cursor-pointer">
+                    <input type="checkbox" v-model="rules.notifications.reminder.email" class="accent-[#0D72CB]" />
+                    <span>{{ t('emailChannel') }}</span>
+                  </label>
+                  <label class="inline-flex items-center gap-1.5 text-[12px] cursor-pointer">
+                    <input type="checkbox" v-model="rules.notifications.reminder.wa" class="accent-[#0D72CB]" />
+                    <span>{{ t('whatsappChannel') }}</span>
+                  </label>
+                  <label class="inline-flex items-center gap-1.5 text-[12px] cursor-pointer">
+                    <input type="checkbox" v-model="rules.notifications.reminder.attachPdf" class="accent-[#0D72CB]" />
+                    <span>{{ t('attachQrPdf') }}</span>
+                  </label>
+                </div>
+
+                <div
+                  v-if="rules.notifications.reminder.email || rules.notifications.reminder.wa"
+                  class="px-3.5 py-2.5 rounded-[12px] border-[0.5px] flex flex-wrap items-center justify-between gap-2.5"
+                  :class="subPillCardClass"
                 >
-                  <Send class="w-3 h-3 text-[#0D72CB]" />
-                  <span>{{ sendingReminders ? t('sending') : t('sendNow') }}</span>
-                </button>
+                  <div class="min-w-0 flex-1">
+                    <div class="text-[11.5px] font-medium truncate">
+                      {{ emailSubjectPreview('reminder') }}
+                    </div>
+                    <div class="text-[10.5px] mt-0.5 leading-snug" :class="mutedTextClass">
+                      {{ t('studioManagedHint') }}
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button
+                      v-if="rules.notifications.reminder.wa"
+                      type="button"
+                      @click="emit('open-wa-templates', 'reminder')"
+                      class="editor-glass-btn h-[28px] px-3 rounded-full text-[11.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer apple-press"
+                      :class="isDark ? 'is-dark' : ''"
+                    >
+                      <MessageCircle class="w-3 h-3 text-[#25D366]" />
+                      <span>{{ pick('WhatsApp Copy', 'Teks WA') }}</span>
+                    </button>
+                    <button
+                      v-if="rules.notifications.reminder.email"
+                      type="button"
+                      @click="emit('open-email-studio', 'reminder')"
+                      class="editor-glass-btn h-[28px] px-3 rounded-full text-[11.5px] font-medium inline-flex items-center gap-1 cursor-pointer apple-press"
+                      :class="isDark ? 'is-dark' : ''"
+                    >
+                      <span>{{ t('designInStudio') }}</span>
+                      <ArrowUpRight class="w-3 h-3 text-[#0D72CB]" />
+                    </button>
+                  </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                  <span class="text-[11px]" :class="mutedTextClass">
+                    <template v-if="rules.notifications.reminder.lastSentAt">
+                      {{ t('sentAt', { time: formatDateTime(rules.notifications.reminder.lastSentAt) }) }}
+                    </template>
+                    <template v-else-if="scheduledReminderLabel">
+                      <span class="font-medium" :class="isDark ? 'text-[#7CC0F7]' : 'text-[#0D72CB]'">{{ t('autoSendsAt', { time: scheduledReminderLabel }) }}</span> · {{ t('orSendManually') }}
+                    </template>
+                    <template v-else>
+                      {{ t('reminderScheduleHint') }}
+                    </template>
+                  </span>
+                  <button
+                    type="button"
+                    @click="emit('send-reminders')"
+                    :disabled="sendingReminders"
+                    class="editor-glass-btn h-[28px] px-3 rounded-full text-[11.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer apple-press disabled:opacity-45"
+                    :class="isDark ? 'is-dark' : ''"
+                  >
+                    <Send class="w-3 h-3 text-[#0D72CB]" />
+                    <span>{{ sendingReminders ? t('sending') : t('sendNow') }}</span>
+                  </button>
+                </div>
               </div>
-            </div>
+            </RuleExpand>
           </div>
         </div>
       </template>
     </section>
-
-    <!-- Right Interactive Live Guest Journey (Flush to Global 24px Right Edge on Desktop) -->
-    <RuleJourneyPreview
-      :rules="rules"
-      :active-group="activeGroup"
-      :email-enabled="form.emailNotificationEnabled !== false"
-      :wa-enabled="Boolean(form.waEnabled)"
-      :wa-connected="Boolean(form.waConnection?.connected)"
-      :allowlist-total="allowlistStats.total"
-      :dark="isDark"
-      @select-group="selectGroup($event)"
-    />
   </div>
 </template>
 
@@ -1809,13 +1776,13 @@ import {
   BellRing,
   CalendarClock,
   Check,
-  ChevronRight,
   Clock,
   FileSpreadsheet,
   History,
   Info,
   Link2,
   Mail,
+  MessageCircle,
   Minus,
   Plus,
   QrCode,
@@ -1823,27 +1790,25 @@ import {
   Send,
   ShieldCheck,
   Smartphone,
-  Upload
+  Upload,
+  Wifi
 } from 'lucide-vue-next';
 import type { ActivationPage, CampaignGoal } from '../../types/editor.ts';
-import InfoHint from '../common/InfoHint.vue';
 import { configuredLimit } from '../../services/places.ts';
-import GuestAccessPreview from './GuestAccessPreview.vue';
+import DoorScannerMiniPreview from './DoorScannerMiniPreview.vue';
+import IPhone17LavenderFrame from '../common/IPhone17LavenderFrame.vue';
 import LiquidDateTimePicker from './LiquidDateTimePicker.vue';
-import PauseBottomSheetPreview from './PauseBottomSheetPreview.vue';
+import MobileArtboard from '../editor/MobileArtboard.vue';
 import RuleExpand from './RuleExpand.vue';
-import RuleJourneyPreview from './RuleJourneyPreview.vue';
 import {
   createDefaultCampaignRules,
   type CampaignRulesConfig,
-  type NotificationTriggerRule,
   type QueueSettingsData
 } from './hubUtils.ts';
 import { useI18n } from '../../i18n/index.ts';
 import { RULES_DICT } from '../../i18n/rules.ts';
 
 type GroupId = 'registration' | 'approval' | 'door' | 'notifications';
-type TriggerKey = keyof CampaignRulesConfig['notifications']['triggers'];
 type EmailTemplateKey = 'applicationReceived' | 'pass' | 'declined' | 'waitlist' | 'promoted' | 'ready' | 'reminder';
 type RulesKey = keyof typeof RULES_DICT.en;
 
@@ -1867,6 +1832,7 @@ const emit = defineEmits<{
   (e: 'open-gateway-modal'): void;
   (e: 'open-test-modal'): void;
   (e: 'open-logs-modal'): void;
+  (e: 'open-wa-templates', initialKey?: 'welcome' | 'approved' | 'approaching' | 'ready' | 'expired' | 'reminder'): void;
   (e: 'open-email-studio', variant?: EmailTemplateKey): void;
   (e: 'send-reminders'): void;
   (e: 'open-allowlist-import'): void;
@@ -1905,11 +1871,43 @@ function selectGroup(id: GroupId) {
   });
 }
 
-const showAllTriggers = ref(false);
-const expandedTrigger = ref<TriggerKey | null>(null);
 const activeInfoKey = ref<string | null>(null);
 const availabilityTab = ref<'window' | 'pause'>('window');
 const windowPreviewPhase = ref<'before' | 'after'>('before');
+const regPreviewMode = ref<'window_before' | 'window_after' | 'pause' | 'access'>('window_before');
+const doorPreviewTab = ref<'entry' | 'crowd'>('entry');
+
+const regPreviewActive = computed(() => {
+  if (regPreviewMode.value === 'access') return rules.value.accessGate.enabled;
+  if (regPreviewMode.value === 'pause') return Boolean(rules.value.window.paused);
+  return rules.value.window.enabled;
+});
+
+const regPreviewLabel = computed(() => {
+  if (!regPreviewActive.value) return pick('Open Page', 'Halaman Terbuka');
+  if (regPreviewMode.value === 'access') return pick('Invite Gate', 'Gerbang Undangan');
+  if (regPreviewMode.value === 'pause') return pick('Paused', 'Dijeda');
+  return regPreviewMode.value === 'window_after' ? pick('After Close', 'Setelah Tutup') : pick('Before Open', 'Sebelum Buka');
+});
+
+const previewCampaignPageIndex = computed(() => {
+  const list = props.pages || [];
+  if (!list.length) return 0;
+  if (regPreviewMode.value === 'access') {
+    const verifyIdx = list.findIndex(p =>
+      p?.kind !== 'email' && p?.kind !== 'ticket' &&
+      (p.widget_tree || []).some(w => w?.type === 'AccessVerification' && !w.isHidden)
+    );
+    if (verifyIdx >= 0) return verifyIdx;
+  }
+  const firstFunnelIdx = list.findIndex(p => p?.kind !== 'email' && p?.kind !== 'ticket');
+  return firstFunnelIdx >= 0 ? firstFunnelIdx : 0;
+});
+
+const previewCampaignPage = computed<ActivationPage | null>(() => {
+  const list = props.pages || [];
+  return list[previewCampaignPageIndex.value] || null;
+});
 const CAPACITY_PRESETS = [50, 100, 200, 500, 1000];
 
 function toggleInfo(key: string) {
@@ -1923,6 +1921,18 @@ const rules = computed<CampaignRulesConfig>(() => {
   return props.form.rules;
 });
 
+// Auto-focus whichever registration modal rule is active when opening the tab
+watch(
+  () => [rules.value.window.paused, rules.value.window.enabled, rules.value.accessGate.enabled] as const,
+  ([paused, winOn, accessOn]) => {
+    if (regPreviewActive.value) return;
+    if (paused) regPreviewMode.value = 'pause';
+    else if (accessOn) regPreviewMode.value = 'access';
+    else if (winOn) regPreviewMode.value = windowPreviewPhase.value === 'after' ? 'window_after' : 'window_before';
+  },
+  { immediate: true }
+);
+
 // Sync legacy fields & keep cross-tab dependent rules automatically aligned (no duplicate toggles)
 watch(() => rules.value.approval.enabled, (v) => {
   props.form.requireApproval = v;
@@ -1932,9 +1942,6 @@ watch(() => rules.value.approval.sendDeclinedEmail, (v) => {
   if (rules.value.notifications?.triggers?.declined) {
     rules.value.notifications.triggers.declined.enabled = v;
   }
-});
-watch(() => rules.value.queue.enabled, (v) => {
-  if (!v) rules.value.door.venueCapEnabled = false;
 });
 watch(() => rules.value.door.maxInside, (v) => { if (Number(v) > 0) props.form.maxCapacity = Number(v); });
 watch(() => rules.value.queue.notifyThreshold, (v) => { if (Number(v) > 0) props.form.notifyThreshold = Number(v); });
@@ -1951,9 +1958,54 @@ function hasActiveInGroup(id: GroupId): boolean {
   const r = rules.value;
   if (id === 'registration') return Boolean(r.window.paused) || r.window.enabled || r.duplicateGuard.enabled || r.accessGate.enabled;
   if (id === 'approval') return r.approval.enabled || r.capacity.enabled;
-  if (id === 'door') return r.door.scanMode !== 'reentry' || r.queue.enabled;
+  if (id === 'door') return r.door.scanMode !== 'reentry' || r.door.venueCapEnabled || r.queue.enabled;
   if (id === 'notifications') return props.form.emailNotificationEnabled !== false || Boolean(props.form.waEnabled);
   return false;
+}
+
+function groupLiveSubtitle(id: GroupId): string {
+  const r = rules.value;
+  if (id === 'registration') {
+    if (r.window.paused) return pick('Paused · Passes active', 'Dijeda · Tiket aktif');
+    const parts: string[] = [];
+    if (r.accessGate.enabled) {
+      parts.push(props.allowlistStats.total > 0
+        ? pick('Invite only ({n})', 'Undangan ({n})', { n: props.allowlistStats.total })
+        : pick('Invite only', 'Khusus undangan'));
+    } else if (r.window.enabled) {
+      parts.push(pick('Scheduled', 'Terjadwal'));
+    } else {
+      parts.push(pick('Open', 'Terbuka'));
+    }
+    if (r.duplicateGuard.enabled) {
+      parts.push(r.duplicateGuard.onDuplicate === 'block' ? pick('1 per guest', '1 per tamu') : pick('Show pass', 'Tampil tiket'));
+    }
+    return parts.join(' · ');
+  }
+  if (id === 'approval') {
+    const cap = r.capacity.enabled
+      ? (r.capacity.limitMode === 'per_option' ? pick('Per option', 'Per pilihan') : pick('Max {n}', 'Maks {n}', { n: r.capacity.maxRegistrations }))
+      : pick('Unlimited', 'Tanpa batas');
+    const mode = r.approval.enabled ? pick('Approval', 'Persetujuan') : pick('Instant pass', 'Tiket langsung');
+    return `${cap} · ${mode}`;
+  }
+  if (id === 'door') {
+    if (isDoorOptionalForGoal.value && !r.door.venueCapEnabled && !r.queue.enabled) {
+      return `${pick('Optional for', 'Opsional untuk')} ${props.campaignGoal === 'announcement' ? pick('Announcement', 'Pengumuman') : pick('Form', 'Formulir')}`;
+    }
+    const parts: string[] = [
+      r.door.scanMode === 'single' ? t('scanSingle') : r.door.scanMode === 'daily' ? t('scanDaily') : t('scanReentry')
+    ];
+    if (r.door.venueCapEnabled) parts.push(pick('Max {n}', 'Maks {n}', { n: r.door.maxInside }));
+    if (r.queue.enabled) parts.push(pick('Queue', 'Antrean'));
+    return parts.join(' · ');
+  }
+  const channels: string[] = [];
+  if (props.form.emailNotificationEnabled !== false) channels.push('Email');
+  if (props.form.waEnabled) channels.push('WhatsApp');
+  if (!channels.length) return pick('Channels paused', 'Saluran nonaktif');
+  if (r.notifications.reminder.enabled) channels.push(pick('Reminder', 'Pengingat'));
+  return channels.join(' · ');
 }
 
 const isDoorOptionalForGoal = computed(() =>
@@ -2009,6 +2061,7 @@ function toggleInvitedOnly(enabled: boolean) {
     rules.value.accessGate.mode = 'allowlist';
     rules.value.accessGate.allowlistMatchBy = 'phone';
     rules.value.accessGate.allowlistAutoFill = false;
+    regPreviewMode.value = 'access';
   }
 }
 
@@ -2095,92 +2148,6 @@ const formOptionQuotas = computed(() => {
   return list;
 });
 
-interface TriggerMeta {
-  key: TriggerKey;
-  titleKey: RulesKey;
-  emailTemplateKey?: EmailTemplateKey;
-  waTemplateKey?: string;
-  supportsPdf?: boolean;
-  isRelevant: () => boolean;
-}
-
-const TRIGGER_DEFINITIONS: TriggerMeta[] = [
-  {
-    key: 'pass',
-    titleKey: 'trigPass',
-    emailTemplateKey: 'pass',
-    waTemplateKey: 'welcome',
-    supportsPdf: true,
-    isRelevant: () => !rules.value.approval.enabled
-  },
-  {
-    key: 'applicationReceived',
-    titleKey: 'trigAppReceived',
-    emailTemplateKey: 'applicationReceived',
-    isRelevant: () => rules.value.approval.enabled
-  },
-  {
-    key: 'approved',
-    titleKey: 'trigApproved',
-    emailTemplateKey: 'pass',
-    waTemplateKey: 'approved',
-    supportsPdf: true,
-    isRelevant: () => rules.value.approval.enabled
-  },
-  {
-    key: 'declined',
-    titleKey: 'trigDeclined',
-    emailTemplateKey: 'declined',
-    isRelevant: () => rules.value.approval.enabled && rules.value.approval.sendDeclinedEmail
-  },
-  {
-    key: 'waitlist',
-    titleKey: 'trigWaitlist',
-    emailTemplateKey: 'waitlist',
-    isRelevant: () => rules.value.capacity.enabled && rules.value.capacity.whenFull === 'waitlist'
-  },
-  {
-    key: 'promoted',
-    titleKey: 'trigPromoted',
-    emailTemplateKey: 'promoted',
-    supportsPdf: true,
-    isRelevant: () => rules.value.capacity.enabled && rules.value.capacity.whenFull === 'waitlist'
-  },
-  {
-    key: 'approaching',
-    titleKey: 'trigApproaching',
-    waTemplateKey: 'approaching',
-    isRelevant: () => rules.value.queue.enabled
-  },
-  {
-    key: 'ready',
-    titleKey: 'trigReady',
-    emailTemplateKey: 'ready',
-    waTemplateKey: 'ready',
-    isRelevant: () => rules.value.queue.enabled
-  },
-  {
-    key: 'expired',
-    titleKey: 'trigExpired',
-    waTemplateKey: 'expired',
-    isRelevant: () => rules.value.queue.enabled
-  }
-];
-
-const visibleTriggers = computed(() => {
-  if (showAllTriggers.value) return TRIGGER_DEFINITIONS;
-  const filtered = TRIGGER_DEFINITIONS.filter(t => t.isRelevant());
-  return filtered.length ? filtered : TRIGGER_DEFINITIONS.slice(0, 3);
-});
-
-function channelBadge(rule: NotificationTriggerRule): string {
-  const parts: string[] = [];
-  if (rule.email) parts.push('Email');
-  if (rule.wa) parts.push('WA');
-  if (rule.attachPdf) parts.push('PDF');
-  return parts.join(' · ');
-}
-
 const DEFAULT_SUBJECT_LABELS: Record<EmailTemplateKey, string> = {
   pass: 'Your 707 ticket for {{campaign}}',
   applicationReceived: 'Application received — {{campaign}}',
@@ -2196,22 +2163,6 @@ function emailSubjectPreview(key: EmailTemplateKey): string {
   const fromStudio = emailPage?.page_settings?.emailDesign?.[key]?.subject?.trim();
   const fromQueue = props.form.emailTemplates?.[key]?.subject?.trim();
   return fromStudio || fromQueue || DEFAULT_SUBJECT_LABELS[key];
-}
-
-function waTagLabel(varName: string): string {
-  switch (varName) {
-    case 'name': return pick('Guest Name', 'Nama Tamu');
-    case 'campaign': return pick('Event Name', 'Nama Acara');
-    case 'access_id': return pick('Pass Code', 'Kode Tiket');
-    case 'queue_number': return pick('Queue #', 'No. Antrean');
-    case 'link': return pick('Pass Link', 'Link Tiket');
-    default: return varName;
-  }
-}
-
-function appendWaVariable(stageKey: string, varName: string) {
-  const cur = props.form.waTemplates[stageKey] || '';
-  props.form.waTemplates[stageKey] = `${cur} {{${varName}}}`.trim();
 }
 
 function formatDateTime(iso: string): string {
@@ -2291,14 +2242,6 @@ const compactInputClass = computed(() =>
     isDark.value
       ? 'bg-white/[0.06] border-transparent text-[#F5F5F5] placeholder:text-white/35 hover:bg-white/[0.085] focus:bg-white/[0.09] focus:border-[#0D72CB]/60'
       : 'bg-white border-black/[0.08] text-[#111111] placeholder:text-black/35 focus:border-[#0D72CB] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_1px_2px_rgba(0,0,0,0.02)]'
-  }`
-);
-
-const textareaClass = computed(() =>
-  `w-full p-2.5 rounded-[10px] border-[0.5px] text-[12px] leading-relaxed font-sans outline-none transition-colors resize-y ${
-    isDark.value
-      ? 'bg-white/[0.06] border-transparent text-[#F5F5F5] placeholder:text-white/35 hover:bg-white/[0.085] focus:bg-white/[0.09] focus:border-[#0D72CB]/60'
-      : 'bg-white border-black/[0.08] text-[#111111] placeholder:text-black/35 focus:border-[#0D72CB]'
   }`
 );
 </script>

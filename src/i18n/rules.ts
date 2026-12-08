@@ -123,7 +123,7 @@ export const RULES_DICT = {
     sendDeclinedSub: 'Politely let guests know when they aren’t selected.',
 
     /* Section 3A: Door Check-In */
-    doorOptionalNote: 'Door check-in and Virtual Queue are optional for {goal} pages — only turn on if you scan guests on-site.',
+    doorOptionalNote: 'Door check-in and Queue Numbers are optional for {goal} pages — only turn on if you scan guests on-site.',
     secDoor: 'Door Check-In',
     secDoorInfo: 'Choose how many times one guest’s QR pass can be scanned at the door. Event dates and approval status are checked automatically.',
     passUsageTitle: 'QR Pass Reuse',
@@ -135,10 +135,10 @@ export const RULES_DICT = {
     scanDailyHint: 'Multi-day QR pass works once each day.',
     autoDoorNote: 'Booked event dates and approval status are checked automatically at the door.',
 
-    /* Section 3B: Virtual Queue */
-    secQueue: 'Virtual Queue',
+    /* Section 3B: Queue Numbers */
+    secQueue: 'Queue Numbers',
     secQueueInfo: 'Great for store drops or tight pop-up spaces that call guests by queue number and notify them when their turn is close.',
-    enableQueueTitle: 'Turn On Virtual Queue',
+    enableQueueTitle: 'Queue Numbers',
     queueOn: 'Give guests live queue numbers with heads-up alerts and skip limits.',
     queueOff: 'Off · Standard QR check-in with no queue numbers.',
     queueNumbering: 'Queue numbers',
@@ -247,7 +247,7 @@ export const RULES_DICT = {
     chipWaitlistAuto: 'Waitlist · Auto',
     chipWaitlist: 'Waitlist',
     chipHardStop: 'Close When Full',
-    chipVirtualQueue: 'Virtual Queue',
+    chipVirtualQueue: 'Queue Numbers',
     chipRoomMax: 'Room max {n}',
     chipStandardScan: 'Standard QR Scan',
     chipReminder: 'Reminder'
@@ -374,7 +374,7 @@ export const RULES_DICT = {
     sendDeclinedSub: 'Beri kabar sopan kepada pendaftar yang belum terpilih.',
 
     /* Section 3A: Door Check-In */
-    doorOptionalNote: 'Check-in pintu dan Antrean Virtual sifatnya opsional untuk halaman {goal} — aktifkan hanya jika ada scan tamu di lokasi.',
+    doorOptionalNote: 'Check-in pintu dan Nomor Antrean sifatnya opsional untuk halaman {goal} — aktifkan hanya jika ada scan tamu di lokasi.',
     secDoor: 'Check-In Pintu',
     secDoorInfo: 'Atur berapa kali satu tiket QR bisa dipindai di pintu masuk. Tanggal acara dan status persetujuan dicek otomatis.',
     passUsageTitle: 'Pemakaian Tiket QR',
@@ -386,10 +386,10 @@ export const RULES_DICT = {
     scanDailyHint: 'Tiket acara multi-hari berlaku 1 kali di setiap harinya.',
     autoDoorNote: 'Tanggal acara dan status persetujuan otomatis dicek saat scan di pintu.',
 
-    /* Section 3B: Virtual Queue */
-    secQueue: 'Antrean Virtual',
+    /* Section 3B: Queue Numbers */
+    secQueue: 'Nomor Antrean',
     secQueueInfo: 'Cocok untuk acara dengan ruang terbatas yang memanggil tamu pakai nomor antrean dan mengirim info saat giliran dekat.',
-    enableQueueTitle: 'Aktifkan Antrean Virtual',
+    enableQueueTitle: 'Nomor Antrean',
     queueOn: 'Berikan nomor antrean langsung lengkap dengan info giliran dan batas terlewat.',
     queueOff: 'Nonaktif · Check-in QR biasa tanpa nomor antrean.',
     queueNumbering: 'Penomoran antrean',
@@ -498,7 +498,7 @@ export const RULES_DICT = {
     chipWaitlistAuto: 'Daftar Tunggu · Auto',
     chipWaitlist: 'Daftar Tunggu',
     chipHardStop: 'Tutup Saat Penuh',
-    chipVirtualQueue: 'Antrean Virtual',
+    chipVirtualQueue: 'Nomor Antrean',
     chipRoomMax: 'Maks ruangan {n}',
     chipStandardScan: 'Scan QR Standar',
     chipReminder: 'Pengingat'

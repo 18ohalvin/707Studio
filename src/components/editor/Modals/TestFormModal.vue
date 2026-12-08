@@ -7,25 +7,19 @@
   >
     <!-- Scaled Fit-to-Screen Hardware Mockup Wrapper -->
     <div 
-      class="flex items-center justify-center shrink-0 origin-center transition-transform duration-150 ease-out"
+      class="flex items-center justify-center shrink-0 origin-center transition-transform duration-150 ease-out animate-apple-pop"
       :style="{
         transform: `scale(${fitScale})`,
         transformOrigin: 'center center'
       }"
     >
-      <!-- True-to-Scale iPhone 16/17 Pro Titanium Hardware Mockup (Exact 393:852 Pro Screen Aspect Ratio) -->
-      <div 
-        class="relative flex flex-col items-center justify-between rounded-[50px] border-[6px] border-[#222225] ring-1 ring-black/40 overflow-hidden animate-apple-pop"
-        :class="[
-          isTicketPreview ? 'bg-[#000000]' : (isEmailPreview ? (isDark ? 'bg-[#1C1C1E]' : 'bg-white') : 'bg-[#f5f5f5]'),
-          isDark
-            ? 'shadow-[0_32px_100px_rgba(0,0,0,0.58),0_0_0_1px_rgba(255,255,255,0.12)]'
-            : 'shadow-[0_24px_70px_rgba(0,0,0,0.20),0_6px_20px_rgba(0,0,0,0.10)]'
-        ]"
-        style="width: 393px; height: 852px;"
+      <!-- True-to-Scale iPhone 17 Lavender Hardware Mockup (Exact 393:852 Screen Aspect Ratio) -->
+      <IPhone17LavenderFrame
+        :scale="1"
+        :dark="isDark"
+        :screen-bg="isTicketPreview ? '#000000' : (isEmailPreview ? (isDark ? '#1C1C1E' : '#FFFFFF') : '#F5F5F5')"
       >
-        <!-- Titanium Outer Light Reflection Bevel -->
-        <div class="absolute inset-0 rounded-[44px] pointer-events-none ring-1 ring-white/10 z-40" />
+        <div class="relative w-full h-full flex flex-col items-center justify-between overflow-hidden">
 
         <!-- MODE A: EMAIL PREVIEW (Authentic Full-Bleed iOS 26 Mail App Screen) -->
         <div
@@ -175,7 +169,8 @@
             <div class="w-[134px] h-[4.5px] bg-black/60 rounded-full" />
           </div>
         </template>
-      </div>
+        </div>
+      </IPhone17LavenderFrame>
     </div>
 
     <!-- Floating Preview Surface Switcher Pill (Jump seamlessly between Funnel Flow, Ticket PDF, and Email) -->
@@ -237,6 +232,7 @@ import { Wifi, Smartphone, Ticket, Mail, Share, Download } from 'lucide-vue-next
 import MobileArtboard from '../MobileArtboard.vue';
 import EmailArtboard from '../EmailArtboard.vue';
 import TicketArtboard from '../TicketArtboard.vue';
+import IPhone17LavenderFrame from '../../common/IPhone17LavenderFrame.vue';
 import { resolveTicketDesign } from '../ticket/ticketDesign.ts';
 import { renderTicketPdf } from '../ticket/ticketPdf.ts';
 

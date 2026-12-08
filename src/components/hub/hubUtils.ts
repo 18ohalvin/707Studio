@@ -222,6 +222,10 @@ export function findGuestsByShortCode(rows: Submission[], query: string, limit =
     if (guestCode.endsWith(key) || guestCode.startsWith(key) || guestCode === key) via = 'code';
     else if (digitsOnly && guestPhone(guest).replace(/\D/g, '').endsWith(key)) via = 'phone';
     else if (/[a-z]/i.test(text) && guestName(guest).toLowerCase().includes(lower)) via = 'name';
+    else if (guest.form_data && typeof guest.form_data === 'object') {
+      const idVal = guest.form_data.ID || guest.form_data['Employee ID'] || guest.form_data.employee_id || guest.form_data.NIP || guest.form_data.NIK;
+      if (idVal && alnum(String(idVal)).includes(key)) via = 'code';
+    }
     if (via) found.push({ guest, via });
   }
   found.sort((a, b) =>
@@ -449,8 +453,8 @@ export function isSubmissionForToday(r: Submission, refDate: Date = new Date()):
     const d = new Date(rawDate);
     if (!isNaN(d.getTime())) {
       return d.getFullYear() === refDate.getFullYear() &&
-             d.getMonth() === refDate.getMonth() &&
-             d.getDate() === refDate.getDate();
+        d.getMonth() === refDate.getMonth() &&
+        d.getDate() === refDate.getDate();
     }
     return false;
   }
@@ -465,8 +469,8 @@ export function isSubmissionForToday(r: Submission, refDate: Date = new Date()):
     const d = new Date(sub);
     if (!isNaN(d.getTime())) {
       return d.getFullYear() === refDate.getFullYear() &&
-             d.getMonth() === refDate.getMonth() &&
-             d.getDate() === refDate.getDate();
+        d.getMonth() === refDate.getMonth() &&
+        d.getDate() === refDate.getDate();
     }
     return false;
   }
@@ -476,8 +480,8 @@ export function isSubmissionForToday(r: Submission, refDate: Date = new Date()):
     const created = new Date(r.created_at);
     if (!isNaN(created.getTime())) {
       return created.getFullYear() === refDate.getFullYear() &&
-             created.getMonth() === refDate.getMonth() &&
-             created.getDate() === refDate.getDate();
+        created.getMonth() === refDate.getMonth() &&
+        created.getDate() === refDate.getDate();
     }
   }
 

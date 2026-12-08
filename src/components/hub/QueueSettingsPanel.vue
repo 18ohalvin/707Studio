@@ -279,6 +279,7 @@
       @open-gateway-modal="openLinkModal"
       @open-test-modal="openTestModal"
       @open-logs-modal="openLogsModal"
+      @open-wa-templates="openWaTemplatesModal($event)"
       @open-email-studio="openEmailDesignInStudio($event)"
       @send-reminders="handleSendReminders"
       @open-allowlist-import="showAllowlistModal = true"
@@ -294,6 +295,19 @@
       @close="showAllowlistModal = false"
       @imported="(res) => { allowlistStats = res.stats; }"
       @toast="(msg) => emit('toast', msg)"
+    />
+
+    <!-- WhatsApp Message Editor + Live iOS Chat Preview Modal -->
+    <WhatsAppTemplatesModal
+      :is-open="showWaTemplatesModal"
+      :wa-templates="form.waTemplates"
+      :rules="form.rules"
+      :campaign-name="campaignTitle"
+      :sender-phone="form.waConnection?.formattedNumber || form.waConnection?.phoneNumber || ''"
+      :initial-key="waTemplatesInitialKey"
+      :dark="isDark"
+      @close="showWaTemplatesModal = false"
+      @open-test-modal="() => { showWaTemplatesModal = false; openTestModal(); }"
     />
 
     <!-- ============================================================== -->
@@ -737,6 +751,7 @@ import type { ActivationPage, CampaignGoal } from '../../types/editor.ts';
 import { glassConfirm } from '../../services/glassDialog.ts';
 import ModularRulesEngine from './ModularRulesEngine.vue';
 import AllowlistImportModal from './AllowlistImportModal.vue';
+import WhatsAppTemplatesModal from './WhatsAppTemplatesModal.vue';
 import {
   fetchQueueSettings,
   saveQueueSettingsApi,
@@ -784,6 +799,21 @@ const emit = defineEmits<{
 const router = useRouter();
 const editorStore = useEditorStore();
 const brandStore = useBrandStore();
+
+const showWaTemplatesModal = ref(false);
+const waTemplatesInitialKey = ref<'welcome' | 'approved' | 'approaching' | 'ready' | 'expired' | 'reminder'>('welcome');
+
+const campaignTitle = computed(() => {
+  const project = editorStore.userProjects.find(
+    p => p.id === props.pageId || (p.pages || []).some(pg => pg.id === props.pageId)
+  );
+  return project?.title || props.pages?.[0]?.title || '707 Event';
+});
+
+function openWaTemplatesModal(initialKey?: 'welcome' | 'approved' | 'approaching' | 'ready' | 'expired' | 'reminder') {
+  waTemplatesInitialKey.value = initialKey || 'welcome';
+  showWaTemplatesModal.value = true;
+}
 
 function openEmailDesignInStudio(variant?: string) {
   const project = editorStore.userProjects.find(

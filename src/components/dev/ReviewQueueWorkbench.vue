@@ -289,46 +289,26 @@
           class="lg:w-[320px] xl:w-[356px] shrink-0 flex flex-col items-center justify-between gap-3 p-4 lg:p-5 border-b-[0.5px] lg:border-b-0 lg:border-r-[0.5px] min-h-[420px] lg:min-h-0"
           :class="dark ? 'border-white/[0.08] bg-white/[0.015]' : 'border-black/[0.07] bg-black/[0.015]'"
         >
-          <!-- Auto-Measured Stage for Exact 405x864 Hardware Mockup Scaling -->
+          <!-- Auto-Measured Stage for Exact iPhone 17 Lavender Hardware Mockup Scaling -->
           <div
             ref="previewStageRef"
             class="w-full flex-1 min-h-0 flex items-center justify-center overflow-hidden"
           >
-            <div
-              class="relative shrink-0 flex items-center justify-center"
-              :style="{
-                width: `${Math.round(MOCKUP_WIDTH * phoneFitScale)}px`,
-                height: `${Math.round(MOCKUP_HEIGHT * phoneFitScale)}px`
-              }"
+            <IPhone17LavenderFrame
+              :scale="phoneFitScale"
+              :dark="dark"
+              :highlighted="isAnyPreviewHighlighted"
+              :screen-bg="activePreviewPage?.kind === 'ticket'
+                ? '#000000'
+                : activePreviewPage?.kind === 'email'
+                  ? (dark ? '#1C1C1E' : '#FFFFFF')
+                  : '#F5F5F5'"
             >
               <div
-                class="origin-top-left absolute top-0 left-0"
-                :style="{
-                  width: `${MOCKUP_WIDTH}px`,
-                  height: `${MOCKUP_HEIGHT}px`,
-                  transform: `scale(${phoneFitScale})`
-                }"
+                ref="phoneViewportRef"
+                class="relative w-full h-full flex flex-col items-center justify-between overflow-hidden select-none isolate"
+                style="transform: translateZ(0);"
               >
-                <!-- Authentic iPhone 16/17 Pro Hardware Frame (Exact TestFormModal Parity, clean corner clip) -->
-                <div
-                  ref="phoneViewportRef"
-                  class="relative flex flex-col items-center justify-between rounded-[50px] border-[6px] border-[#222225] ring-1 overflow-hidden select-none isolate transition-shadow duration-300"
-                  :class="[
-                    activePreviewPage?.kind === 'ticket'
-                      ? 'bg-[#000000]'
-                      : activePreviewPage?.kind === 'email'
-                        ? (dark ? 'bg-[#1C1C1E]' : 'bg-white')
-                        : 'bg-[#f5f5f5]',
-                    isAnyPreviewHighlighted
-                      ? 'ring-[#0D72CB]/70 shadow-[0_24px_64px_rgba(13,114,203,0.34),0_0_28px_rgba(13,114,203,0.28)]'
-                      : dark
-                        ? 'ring-black/40 shadow-[0_24px_64px_rgba(0,0,0,0.65),0_0_0_1px_rgba(255,255,255,0.12)]'
-                        : 'ring-black/40 shadow-[0_20px_54px_rgba(15,23,42,0.22),0_4px_14px_rgba(15,23,42,0.08)]'
-                  ]"
-                  style="width: 405px; height: 864px; transform: translateZ(0);"
-                >
-                  <!-- Outer Titanium Light Bevel -->
-                  <div class="absolute inset-0 rounded-[44px] pointer-events-none ring-1 ring-white/10 z-40" />
 
                   <!-- Page-Level Animated 707 Blue Outline Bar Spotlight (when issue targets whole page or non-widget screen) -->
                   <div
@@ -430,9 +410,8 @@
                     class="pointer-events-none absolute bottom-[8px] left-1/2 -translate-x-1/2 w-[134px] h-[4.5px] rounded-full z-40"
                     :class="activePreviewPage?.kind === 'ticket' ? 'bg-white/70' : 'bg-black/25'"
                   />
-                </div>
               </div>
-            </div>
+            </IPhone17LavenderFrame>
           </div>
 
           <!-- Compact Page Switcher Beneath iPhone Frame -->
@@ -1160,6 +1139,7 @@ import { getCampaignGoalPreset } from '../../utils/campaignGoals.ts';
 import { formatBuildVersion, formatHistoryBuildVersion, formatNextPublishVersion } from '../../utils/buildVersion.ts';
 import { extractCampaignCopyItems, type CopySuggestion, type ExtractedCopyItem } from '../../utils/copyReview.ts';
 import FocusBlueSheenBorder from '../common/FocusBlueSheenBorder.vue';
+import IPhone17LavenderFrame from '../common/IPhone17LavenderFrame.vue';
 import InfoHint from '../common/InfoHint.vue';
 import MobileArtboard from '../editor/MobileArtboard.vue';
 import EmailArtboard from '../editor/EmailArtboard.vue';
@@ -1210,8 +1190,8 @@ const rulesActiveSubCardClass = computed(() =>
 );
 
 // Exact TestFormModal hardware dimensions (393x852 screen + 6px border each side = 405x864)
-const MOCKUP_WIDTH = 405;
-const MOCKUP_HEIGHT = 864;
+const MOCKUP_WIDTH = 409;
+const MOCKUP_HEIGHT = 868;
 
 const previewStageRef = ref<HTMLElement | null>(null);
 const phoneViewportRef = ref<HTMLElement | null>(null);

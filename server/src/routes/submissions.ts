@@ -18,6 +18,12 @@ import {
 } from '../mailer.js';
 import { route, storeFor, unavailable } from '../routeSupport.js';
 import {
+  evaluateDoorScanPolicy,
+  getStartOfDayUtcIso,
+  isGuestCurrentlyInsideToday,
+  isSameCalendarDay
+} from '../doorScanPolicy.js';
+import {
   slotKey,
   poolKey,
   normalizePicks,
@@ -2152,6 +2158,7 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
 
       const project = await findProjectForEntry(row.page_id, store === 'db');
       const eventConfig = project?.event_config || project?.pages?.[0]?.page_settings?.eventConfig;
+      const scanMode = doorRules?.scanMode || 'reentry';
       const isRollingOrMulti = eventConfig?.eventType === 'daily_rolling' || eventConfig?.eventType === 'multiday' || eventConfig?.dailyQueueReset;
       if (isRollingOrMulti || doorRules?.strictEventDate) {
         const rowDate = String(row.form_data?.event_iso_date || row.form_data?.event_date || row.form_data?.eventDate || row.form_data?.['Access Valid For'] || '').trim();
@@ -2166,12 +2173,10 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
           const lower = rowDate.toLowerCase();
           isToday = lower.includes(todayFormatted) || lower.includes(todayShort) || lower.includes(todayIso);
           if (!isToday && !isNaN(new Date(rowDate).getTime())) {
-            const d = new Date(rowDate);
-            isToday = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+            isToday = isSameCalendarDay(rowDate, now);
           }
-        } else if (row.created_at) {
-          const d = new Date(row.created_at);
-          isToday = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+        } else if (eventConfig?.eventType === 'daily_rolling' && scanMode !== 'daily' && row.created_at) {
+          isToday = isSameCalendarDay(row.created_at, now);
         }
         if (!isToday) {
           return res.json({
@@ -2183,35 +2188,34 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
         }
       }
 
-      // Modular Rule: Scan & Re-Entry Policy (single | reentry | daily)
-      const scanMode = doorRules?.scanMode || 'reentry';
-      const isCurrentlyInside = row.checked_in_at && (!row.checked_out_at || new Date(row.checked_out_at) < new Date(row.checked_in_at));
-      if (scanMode === 'single' && row.checked_in_at) {
-        return res.json({ success: false, result: 'already', error: 'Single-entry pass has already been used.', data: normalizeRow(row) });
+      // Modular Rule: Scan & Re-Entry Policy (single | reentry | daily) — multi-day & overnight safe
+      const now = new Date();
+      const scanDecision = evaluateDoorScanPolicy({
+        scanMode,
+        checkedInAt: row.checked_in_at,
+        checkedOutAt: row.checked_out_at,
+        now
+      });
+      if (!scanDecision.allowed) {
+        return res.json({ success: false, result: 'already', error: scanDecision.error, data: normalizeRow(row) });
       }
-      if (scanMode === 'daily' && row.checked_in_at) {
-        const lastIn = new Date(row.checked_in_at);
-        const now = new Date();
-        if (lastIn.getFullYear() === now.getFullYear() && lastIn.getMonth() === now.getMonth() && lastIn.getDate() === now.getDate()) {
-          return res.json({ success: false, result: 'already', error: 'Daily pass has already been scanned today.', data: normalizeRow(row) });
-        }
-      }
-      if (isCurrentlyInside) return res.json({ success: false, result: 'already', data: normalizeRow(row) });
 
-      // Modular Rule: Live Venue Headcount Cap (only enforced when explicitly toggled ON!)
+      // Modular Rule: Live Venue Headcount Cap (counts guests currently inside TODAY so forgotten Day 1 exits never block Day 2)
       const partySize = partySizeInput ?? (row.party_size || 1);
       const venueCapEnabled = Boolean(doorRules?.venueCapEnabled);
       const maxInside = Number(doorRules?.maxInside || qSettings?.maxCapacity || 0);
       if (venueCapEnabled && maxInside > 0) {
         const countByPasses = doorRules?.countBy === 'passes';
+        const startOfTodayIso = getStartOfDayUtcIso(now);
         const insideRes = await pool.query(
           `SELECT ${countByPasses ? 'COUNT(*)' : 'COALESCE(SUM(party_size), 0)'} AS total_inside
              FROM submissions
             WHERE page_id = $1
               AND checked_in_at IS NOT NULL
+              AND checked_in_at >= $3
               AND (checked_out_at IS NULL OR checked_out_at < checked_in_at)
               AND id != $2`,
-          [row.page_id, row.id]
+          [row.page_id, row.id, startOfTodayIso]
         );
         const totalInside = Number(insideRes.rows[0]?.total_inside) || 0;
         const incoming = countByPasses ? 1 : partySize;
@@ -2227,7 +2231,7 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
 
       const upd = await pool.query(
         `UPDATE submissions
-            SET checked_in_at = ${scanMode === 'daily' ? 'NOW()' : 'COALESCE(checked_in_at, NOW())'},
+            SET checked_in_at = ${scanMode === 'single' ? 'COALESCE(checked_in_at, NOW())' : 'NOW()'},
                 checked_in_by = $2,
                 checked_out_at = NULL,
                 party_size = $3,
@@ -2301,6 +2305,7 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
 
     const project = await findProjectForEntry(current.page_id, false);
     const eventConfig = project?.event_config || project?.pages?.[0]?.page_settings?.eventConfig;
+    const scanMode = doorRules?.scanMode || 'reentry';
     const isRollingOrMulti = eventConfig?.eventType === 'daily_rolling' || eventConfig?.eventType === 'multiday' || eventConfig?.dailyQueueReset;
     if (isRollingOrMulti || doorRules?.strictEventDate) {
       const rowDate = String(current.form_data?.event_iso_date || current.form_data?.event_date || current.form_data?.eventDate || current.form_data?.['Access Valid For'] || '').trim();
@@ -2315,12 +2320,10 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
         const lower = rowDate.toLowerCase();
         isToday = lower.includes(todayFormatted) || lower.includes(todayShort) || lower.includes(todayIso);
         if (!isToday && !isNaN(new Date(rowDate).getTime())) {
-          const d = new Date(rowDate);
-          isToday = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+          isToday = isSameCalendarDay(rowDate, now);
         }
-      } else if (current.created_at) {
-        const d = new Date(current.created_at);
-        isToday = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+      } else if (eventConfig?.eventType === 'daily_rolling' && scanMode !== 'daily' && current.created_at) {
+        isToday = isSameCalendarDay(current.created_at, now);
       }
       if (!isToday) {
         return res.json({
@@ -2332,19 +2335,16 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
       }
     }
 
-    const scanMode = doorRules?.scanMode || 'reentry';
-    const isCurrentlyInside = current.checked_in_at && (!current.checked_out_at || new Date(current.checked_out_at) < new Date(current.checked_in_at));
-    if (scanMode === 'single' && current.checked_in_at) {
-      return res.json({ success: false, result: 'already', error: 'Single-entry pass has already been used.', data: normalizeRow(current) });
+    const now = new Date();
+    const scanDecision = evaluateDoorScanPolicy({
+      scanMode,
+      checkedInAt: current.checked_in_at,
+      checkedOutAt: current.checked_out_at,
+      now
+    });
+    if (!scanDecision.allowed) {
+      return res.json({ success: false, result: 'already', error: scanDecision.error, data: normalizeRow(current) });
     }
-    if (scanMode === 'daily' && current.checked_in_at) {
-      const lastIn = new Date(current.checked_in_at);
-      const now = new Date();
-      if (lastIn.getFullYear() === now.getFullYear() && lastIn.getMonth() === now.getMonth() && lastIn.getDate() === now.getDate()) {
-        return res.json({ success: false, result: 'already', error: 'Daily pass has already been scanned today.', data: normalizeRow(current) });
-      }
-    }
-    if (isCurrentlyInside) return res.json({ success: false, result: 'already', data: normalizeRow(current) });
 
     const partySize = partySizeInput ?? current.party_size ?? 1;
     const venueCapEnabled = Boolean(doorRules?.venueCapEnabled);
@@ -2352,7 +2352,7 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
     if (venueCapEnabled && maxInside > 0) {
       const countByPasses = doorRules?.countBy === 'passes';
       const totalInside = inMemorySubmissions
-        .filter(s => s.page_id === current.page_id && s.checked_in_at && (!s.checked_out_at || new Date(s.checked_out_at) < new Date(s.checked_in_at)) && s.id !== current.id)
+        .filter(s => s.page_id === current.page_id && isGuestCurrentlyInsideToday(s.checked_in_at, s.checked_out_at, now) && s.id !== current.id)
         .reduce((sum, s) => sum + (countByPasses ? 1 : (Number(s.party_size) || 1)), 0);
       const incoming = countByPasses ? 1 : partySize;
       if (totalInside + incoming > maxInside) {
@@ -2367,7 +2367,7 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
 
     inMemorySubmissions[idx] = {
       ...current,
-      checked_in_at: scanMode === 'daily' ? new Date().toISOString() : (current.checked_in_at || new Date().toISOString()),
+      checked_in_at: scanMode === 'single' ? (current.checked_in_at || new Date().toISOString()) : new Date().toISOString(),
       checked_in_by: operator,
       checked_out_at: null,
       party_size: partySize,
