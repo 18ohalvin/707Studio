@@ -363,16 +363,23 @@ const currentProject = computed(
 const hasUnpublishedChanges = computed(() => Boolean(currentProject.value?.has_unpublished_changes));
 
 const isRightSidebarOpen = computed(() => {
-  return editorStore.isMediaSidebarOpen ||
-    editorStore.isTextSidebarOpen ||
-    editorStore.isButtonSidebarOpen ||
-    editorStore.isChoiceSidebarOpen ||
-    editorStore.isFormSidebarOpen ||
-    editorStore.isDocumentSidebarOpen ||
-    editorStore.isVerificationSidebarOpen ||
+  const page = editorStore.currentPage;
+  const w = editorStore.selectedWidgetId
+    ? page?.widget_tree?.find(item => item.id === editorStore.selectedWidgetId) || null
+    : null;
+  return (
+    (editorStore.isMediaSidebarOpen && w?.type === 'HeroDrop') ||
+    (editorStore.isTextSidebarOpen && w?.type === 'TextBanner') ||
+    (editorStore.isButtonSidebarOpen && w?.type === 'ActionButton') ||
+    (editorStore.isChoiceSidebarOpen && w?.type === 'MultipleChoice') ||
+    (editorStore.isFormSidebarOpen && (w?.type === 'RegistrationForm' || w?.type === 'RaffleForm')) ||
+    (editorStore.isDocumentSidebarOpen && w?.type === 'RulesAccordion') ||
+    (editorStore.isVerificationSidebarOpen && w?.type === 'AccessVerification') ||
     editorStore.isModalSidebarOpen ||
-    editorStore.isEPassSidebarOpen ||
-    editorStore.isTicketSidebarOpen;
+    (editorStore.isEPassSidebarOpen && (w?.type === 'GuestEPass' || w?.type === 'LiveQueuePass')) ||
+    (editorStore.isTicketSidebarOpen && page?.kind === 'ticket') ||
+    (editorStore.isEmailSidebarOpen && page?.kind === 'email')
+  );
 });
 
 watch(isZoomMenuOpen, (open) => {

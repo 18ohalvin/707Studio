@@ -323,7 +323,7 @@
       <InspectorSection :title="pick('Sending & Reset', 'Pengiriman & Reset')" :default-open="false">
         <div class="content-stretch flex flex-col gap-[12px] items-start p-[24px] shrink-0 w-full">
           <p class="font-707 text-[11.5px] leading-[16px] text-neutral-500">
-            {{ pick('Your email design saves automatically. Manage auto-sending and check delivery history in Hub.', 'Desain email tersimpan otomatis. Atur pengiriman otomatis dan cek riwayat email di Hub.') }}
+            {{ pick('Your email design saves automatically. Configure auto-send channels, WhatsApp copy & event reminders below.', 'Desain email tersimpan otomatis. Atur saluran kirim, pesan WhatsApp & pengingat acara di bawah.') }}
           </p>
 
           <button
@@ -343,13 +343,42 @@
           </button>
         </div>
       </InspectorSection>
+
+      <!-- Distinct RULES Group (Always Last Section, Monochrome 707 Tokens) -->
+      <div v-if="editorStore.currentProjectId && !editorStore.isTemplateMode" class="w-full px-[16px] pt-[12px] pb-[6px] flex flex-col gap-2">
+        <div class="pt-[10px] border-t-[0.5px] border-black/[0.08] flex items-center justify-between gap-2">
+          <span class="inline-flex items-center gap-1.5 font-sans text-[11px] font-semibold tracking-normal text-[#111111]">
+            <SlidersHorizontal class="size-[11.5px] text-black/65" />
+            <span>{{ pick('Rules', 'Aturan') }}</span>
+          </span>
+        </div>
+
+        <button
+          type="button"
+          @click="editorStore.openCampaignRules('notifications')"
+          class="w-full px-3 py-2.5 rounded-[12px] border border-black/[0.09] bg-black/[0.03] hover:bg-black/[0.06] flex items-center justify-between gap-2 transition-colors cursor-pointer text-left"
+        >
+          <div class="flex items-center gap-2 min-w-0">
+            <SlidersHorizontal class="size-[14px] shrink-0 text-[#111111]" />
+            <div class="flex flex-col min-w-0 gap-0.5">
+              <span class="font-sans text-[12px] leading-[15px] font-medium text-[#111111]">
+                {{ pick('Delivery Channels & WhatsApp', 'Saluran Kirim & WhatsApp') }}
+              </span>
+              <span class="font-sans text-[10.5px] leading-[14px] text-neutral-600">
+                {{ pick('Toggle email/WhatsApp, edit WA messages & set reminders', 'Aktifkan email/WA, edit pesan WA & atur pengingat') }}
+              </span>
+            </div>
+          </div>
+          <ArrowRight class="size-[13.5px] shrink-0 text-neutral-400" />
+        </button>
+      </div>
     </div>
   </aside>
 </template>
 
 <script setup lang="ts">
 import { ref, computed } from 'vue';
-import { Mail, X, Upload, Image as ImageIcon } from 'lucide-vue-next';
+import { Mail, X, Upload, Image as ImageIcon, SlidersHorizontal, ArrowRight } from 'lucide-vue-next';
 import { useEditorStore } from '../../stores/editorStore.ts';
 import { uploadMediaDirectly } from '../../services/mediaService.ts';
 import { sizedUrl } from '../../services/responsiveImage.ts';

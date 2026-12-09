@@ -262,7 +262,7 @@
     <Transition name="apple-dock-fade">
       <ViewportControls 
         v-if="!editorStore.isPagesOpen && !editorStore.isPreviewMode && !editorStore.isCropStudioOpen"
-        :is-settings-open="showProjectSettingsModal || editorStore.isProjectSettingsOpen"
+        :is-settings-open="showProjectSettingsModal || editorStore.isProjectSettingsOpen || editorStore.isCampaignRulesOpen"
         :is-shortcuts-open="showShortcutsModal"
         @click.stop
         @open-settings="showProjectSettingsModal = true"
@@ -270,10 +270,29 @@
       />
     </Transition>
 
-    <!-- In-Editor Project Info Settings Modal (Title & Slug) -->
+    <!-- In-Editor Project Info Settings Modal (Unified 3-Tab Settings: Campaign Info | Door & Queue | Delivery) -->
     <ProjectInfoSettingsModal
       :is-open="showProjectSettingsModal || editorStore.isProjectSettingsOpen"
+      :can-switch-to-rules="Boolean(editorStore.currentProjectId && !editorStore.isTemplateMode)"
       @close="showProjectSettingsModal = false; editorStore.isProjectSettingsOpen = false"
+      @switch-to-rules="(sec) => { showProjectSettingsModal = false; editorStore.openCampaignRules(sec || 'door'); }"
+    />
+
+    <!-- Shared Campaign Settings: Rules, Door Check-In & Notifications Modal -->
+    <CampaignRulesModal
+      v-if="editorStore.currentProjectId && !editorStore.isTemplateMode"
+      :is-open="editorStore.isCampaignRulesOpen"
+      :page-id="editorStore.currentProjectId"
+      :campaign-title="editorStore.projectTitle"
+      :pages="editorStore.pages"
+      :campaign-goal="editorStore.campaignGoal"
+      :initial-section="editorStore.campaignRulesSection"
+      :can-switch-to-info="true"
+      :dark="isDark"
+      @close="editorStore.isCampaignRulesOpen = false"
+      @switch-to-info="editorStore.isCampaignRulesOpen = false; editorStore.isProjectSettingsOpen = true"
+      @open-invited-list="openInvitedListInHub"
+      @toast="(msg) => editorStore.showToast(msg)"
     />
 
     <!-- Keyboard Shortcuts Guide Modal -->
@@ -421,18 +440,28 @@ import TicketSetupSidebar from './TicketSetupSidebar.vue';
 import EmailSetupSidebar from './EmailSetupSidebar.vue';
 import LayersSidebar from './LayersSidebar.vue';
 import CommentsPanel from './CommentsPanel.vue';
+import { useRouter } from 'vue-router';
 import ProjectInfoSettingsModal from './Modals/ProjectInfoSettingsModal.vue';
+import CampaignRulesModal from '../hub/CampaignRulesModal.vue';
 import KeyboardShortcutsModal from './Modals/KeyboardShortcutsModal.vue';
 import { useI18n } from '../../i18n/index.ts';
 
 const { pick } = useI18n();
 
+const router = useRouter();
 const editorStore = useEditorStore();
 const themeStore = useThemeStore();
 const isDark = computed(() => themeStore.isDark);
 const canvasRef = ref<HTMLElement | null>(null);
 const showProjectSettingsModal = ref(false);
 const showShortcutsModal = ref(false);
+
+function openInvitedListInHub() {
+  const pid = editorStore.currentProjectId;
+  editorStore.isCampaignRulesOpen = false;
+  if (!pid) return;
+  router.push({ path: '/hub', query: { project: pid, tab: 'guests', filter: 'invited' } });
+}
 const isAddPageHovered = ref(false);
 const addPageSheenTick = ref(0);
 

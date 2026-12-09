@@ -458,6 +458,14 @@ export const useEditorStore = defineStore('editor', () => {
   const isTestFormModalOpen = ref<boolean>(false);
   const isRequestWidgetModalOpen = ref<boolean>(false);
   const isProjectSettingsOpen = ref<boolean>(false);
+  const isCampaignRulesOpen = ref<boolean>(false);
+  const campaignRulesSection = ref<'door' | 'notifications'>('door');
+
+  function openCampaignRules(section: 'door' | 'notifications' = 'door') {
+    isProjectSettingsOpen.value = false;
+    campaignRulesSection.value = section;
+    isCampaignRulesOpen.value = true;
+  }
   const isCropStudioOpen = ref<boolean>(false);
   const isHeroFreeDragActive = ref<boolean>(false);
 
@@ -4898,6 +4906,9 @@ export const useEditorStore = defineStore('editor', () => {
     isTestFormModalOpen,
     isRequestWidgetModalOpen,
     isProjectSettingsOpen,
+    isCampaignRulesOpen,
+    campaignRulesSection,
+    openCampaignRules,
     isProjectLoading,
     triggerProjectLoading,
     canUndo,

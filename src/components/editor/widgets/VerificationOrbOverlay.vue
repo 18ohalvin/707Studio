@@ -2,7 +2,8 @@
   <Transition name="orb-overlay-fade">
     <div
       v-if="isVisible"
-      class="absolute inset-0 z-40 bg-[#f5f5f5] flex flex-col items-center justify-center overflow-hidden select-none pointer-events-auto font-707"
+      class="absolute inset-0 z-40 flex flex-col items-center justify-center overflow-hidden select-none pointer-events-auto font-707"
+      :class="transparentBg ? 'bg-transparent' : 'bg-[#f5f5f5]'"
       role="status"
       aria-live="polite"
     >
@@ -86,10 +87,12 @@ const props = withDefaults(defineProps<{
   checkingLabel?: string;
   verifiedTitle?: string;
   verifiedSubtitle?: string;
+  transparentBg?: boolean;
 }>(), {
   checkingLabel: 'Checking…',
   verifiedTitle: 'Verified',
-  verifiedSubtitle: 'Taking you to the next step…'
+  verifiedSubtitle: 'Taking you to the next step…',
+  transparentBg: false
 });
 
 const canvasRef = ref<HTMLCanvasElement | null>(null);

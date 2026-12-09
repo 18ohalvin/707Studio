@@ -1,18 +1,20 @@
 <template>
   <div
-    class="w-full flex flex-col gap-5 pt-1 pb-20 font-sans font-normal tracking-normal"
+    class="w-full flex flex-col font-sans font-normal tracking-normal"
+    :class="embeddedInModal ? 'flex-1 min-h-0 overflow-hidden' : 'gap-5 pt-1 pb-20'"
     @click="activeInfoKey = null; showPresetsMenu = false"
   >
-    <!-- Single Frameless macOS Settings Header Row (Aligned to Global 24px Grid) -->
-    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+    <!-- Standalone Header Row (Hidden when embedded in unified 3-tab Project Settings modal) -->
+    <div v-if="!embeddedInModal" class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div class="min-w-0">
         <h2
+          v-if="!embeddedInModal"
           class="text-[20px] font-medium tracking-[-0.02em] leading-tight"
           :class="isDark ? 'text-white' : 'text-[#111111]'"
         >
           {{ activePanelTab === 'operations' ? pick('Live Queue & Room', 'Pantau Antrean & Ruangan') : t('pageTitle') }}
         </h2>
-        <p class="text-[12px] mt-1 truncate" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">
+        <p class="text-[12px] truncate" :class="[isDark ? 'text-white/50' : 'text-[#6e6e73]', embeddedInModal ? '' : 'mt-1']">
           {{ liveRulesSummary }}
         </p>
       </div>
@@ -84,6 +86,8 @@
       </div>
     </div>
 
+    <!-- Scrollable Body Container (Matches Campaign Info modal body padding 1:1 when embedded) -->
+    <div :class="embeddedInModal ? 'flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 py-5' : ''">
     <!-- ============================================================== -->
     <!-- TAB 1: LIVE QUEUE & VENUE (Real-Time Operations Monitor)       -->
     <!-- ============================================================== -->
@@ -274,6 +278,8 @@
       :dark="isDark"
       :sending-reminders="isSendingReminders"
       :allowlist-stats="allowlistStats"
+      :initial-group="initialGroup"
+      :hide-nav="embeddedInModal"
       @open-qr-modal="openWhatsAppQrModal"
       @disconnect-wa="disconnectWhatsAppDevice"
       @open-gateway-modal="openLinkModal"
@@ -285,6 +291,93 @@
       @open-allowlist-import="showAllowlistModal = true"
       @open-invited-list="emit('open-invited-list')"
     />
+    </div>
+
+    <!-- Unified Sticky Modal Footer (Pixel-identical to Campaign Info tab) -->
+    <footer
+      v-if="embeddedInModal"
+      class="px-5 sm:px-6 py-3.5 border-t-[0.5px] flex flex-wrap items-center justify-between gap-3 shrink-0 select-none"
+      :class="isDark ? 'border-white/[0.09] bg-[#181818]' : 'border-black/[0.08] bg-[#F2F2F2]'"
+    >
+      <div class="flex items-center gap-2.5 min-w-0 flex-1">
+        <span class="text-[11.5px] truncate" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">
+          {{ liveRulesSummary }}
+        </span>
+
+        <!-- Live Monitor Toggle (only shown when Live Queue is active) -->
+        <button
+          v-if="showLiveMonitorOption"
+          type="button"
+          @click="activePanelTab = activePanelTab === 'operations' ? 'settings' : 'operations'"
+          class="editor-glass-btn h-[28px] px-2.5 rounded-full text-[11.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer apple-press shrink-0"
+          :class="isDark ? 'is-dark' : ''"
+        >
+          <Users v-if="activePanelTab === 'settings'" class="w-3 h-3 text-[#0D72CB]" />
+          <SlidersHorizontal v-else class="w-3 h-3 text-[#0D72CB]" />
+          <span>{{ activePanelTab === 'settings' ? pick('Live Monitor', 'Pantau Langsung') : pick('Edit Rules', 'Edit Aturan') }}</span>
+        </button>
+
+        <!-- Compact Presets Popover (Opens Upward) -->
+        <div v-if="activePanelTab === 'settings'" class="relative shrink-0" @click.stop>
+          <button
+            type="button"
+            @click="showPresetsMenu = !showPresetsMenu"
+            class="editor-glass-btn h-[28px] px-2.5 rounded-full text-[11.5px] font-medium inline-flex items-center gap-1 cursor-pointer apple-press"
+            :class="isDark ? 'is-dark' : ''"
+          >
+            <Sparkles class="w-3 h-3 text-[#0D72CB]" />
+            <span>{{ activePresetLabel || t('presets') }}</span>
+            <ChevronDown class="w-3 h-3 opacity-55 rotate-180" />
+          </button>
+
+          <div
+            v-if="showPresetsMenu"
+            class="editor-glass-popover absolute left-0 bottom-full mb-2 w-[264px] p-1.5 rounded-[16px] z-40 animate-apple-pop flex flex-col gap-0.5"
+            :class="isDark ? 'is-dark text-white' : 'text-[#111111]'"
+          >
+            <div class="px-2.5 pt-1.5 pb-1 text-[10px] uppercase tracking-[0.06em] font-medium" :class="isDark ? 'text-white/40' : 'text-[#6e6e73]'">
+              {{ t('presets') }}
+            </div>
+            <button
+              v-for="preset in EVENT_PRESETS"
+              :key="preset.id"
+              type="button"
+              @click="applyPreset(preset.id)"
+              class="w-full px-2.5 py-2 rounded-[10px] text-left transition-colors cursor-pointer flex flex-col gap-0.5"
+              :class="isDark ? 'hover:bg-white/[0.08]' : 'hover:bg-black/[0.045]'"
+            >
+              <span class="text-[12.5px] font-medium leading-tight">{{ preset.label }}</span>
+              <span class="text-[11px] leading-snug" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">{{ preset.summary }}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button
+          type="button"
+          @click="emit('close')"
+          class="editor-glass-btn h-[32px] px-3.5 rounded-full text-[12px] font-medium cursor-pointer apple-press"
+          :class="isDark ? 'is-dark' : ''"
+        >
+          {{ pick('Close', 'Tutup') }}
+        </button>
+        <button
+          type="button"
+          @click="saveSettings"
+          :disabled="isSaving"
+          class="h-[32px] px-4 rounded-full text-[12px] font-medium cursor-pointer disabled:opacity-40 inline-flex items-center gap-1.5 apple-press transition-all"
+          :class="[
+            hasUnsavedChanges ? 'editor-primary-btn' : 'editor-glass-btn',
+            isDark ? 'is-dark' : ''
+          ]"
+        >
+          <span v-if="hasUnsavedChanges && !isSaving" class="size-1.5 rounded-full bg-[#0D72CB]" />
+          <Check v-else class="w-3.5 h-3.5 opacity-75" />
+          <span>{{ isSaving ? t('saving') : (hasUnsavedChanges ? t('saveChanges') : t('saved')) }}</span>
+        </button>
+      </div>
+    </footer>
 
     <!-- Shared Invited Guest Database Import Modal -->
     <AllowlistImportModal
@@ -776,6 +869,7 @@ import {
   type WhatsAppLogEntry
 } from './hubUtils.ts';
 import { useI18n } from '../../i18n/index.ts';
+import { syncCampaignRulesCache } from '../../composables/useCampaignRules.ts';
 import { RULES_DICT } from '../../i18n/rules.ts';
 
 const props = withDefaults(defineProps<{
@@ -785,12 +879,16 @@ const props = withDefaults(defineProps<{
   campaignGoal?: CampaignGoal;
   pages?: ActivationPage[];
   dark?: boolean;
+  initialGroup?: 'registration' | 'approval' | 'door' | 'notifications';
+  embeddedInModal?: boolean;
 }>(), {
   hasLiveQueue: true,
-  campaignGoal: 'ticketing'
+  campaignGoal: 'ticketing',
+  embeddedInModal: false
 });
 
 const emit = defineEmits<{
+  (e: 'close'): void;
   (e: 'toast', msg: string): void;
   (e: 'rules-updated', rules: CampaignRulesConfig): void;
   (e: 'open-invited-list'): void;
@@ -1325,6 +1423,7 @@ async function loadSettings() {
         hasLiveQueue: props.hasLiveQueue
       });
       savedSnapshot.value = currentEditableSnapshot();
+      syncCampaignRulesCache(props.pageId, data);
       emit('rules-updated', form.rules);
     }
 
@@ -1391,6 +1490,7 @@ async function saveSettings() {
         hasLiveQueue: props.hasLiveQueue
       });
       savedSnapshot.value = currentEditableSnapshot();
+      syncCampaignRulesCache(props.pageId, res);
       emit('rules-updated', form.rules);
       emit('toast', pick('Changes saved.', 'Perubahan tersimpan.'));
     }

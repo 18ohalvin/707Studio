@@ -31,15 +31,22 @@
       </button>
     </div>
 
-    <!-- Single Scrollable Apple Disclosure Body (4 Focused Sections) -->
+    <!-- Single Scrollable Apple Disclosure Body (Personalize → Rules) -->
     <div class="flex-1 overflow-y-auto w-full pb-[24px] no-scrollbar flex flex-col">
+      <!-- Personalize Section Label -->
+      <div class="px-[18px] pt-[12px] pb-[4px] flex items-center justify-between">
+        <span class="font-sans text-[11px] font-medium tracking-normal text-black/45">
+          {{ pick('Personalize', 'Personalisasi') }}
+        </span>
+      </div>
+
       <!-- 1. Verify Guests By (Primary Method — Open by Default) -->
       <InspectorSection
         :title="pick('Verify Guests By', 'Verifikasi Tamu Pakai')"
         :default-open="true"
         :summary="activeMethodBadge"
       >
-        <div class="flex flex-col gap-[12px] px-[20px] py-[14px] w-full border-b border-[#f0f0f0]">
+        <div class="flex flex-col gap-[16px] px-[20px] py-[16px] w-full border-b border-[#f0f0f0]">
           <div class="flex items-center justify-between gap-2">
             <span class="font-707 text-[11px] text-neutral-500 truncate">
               {{
@@ -61,17 +68,47 @@
             </button>
           </div>
 
-          <div class="grid grid-cols-2 gap-1.5 w-full">
-            <button
-              v-for="mode in verifyModeOptions"
-              :key="mode.id"
-              type="button"
-              @click="setVerifyField(mode.id)"
-              :class="activeVerifyField === mode.id ? 'apple-glass-btn-dark font-medium shadow-xs' : 'apple-glass-btn text-neutral-700'"
-              class="h-[32px] px-2.5 rounded-[8px] font-707 text-[11.5px] flex items-center justify-center transition-all cursor-pointer truncate"
-            >
-              {{ mode.label }}
-            </button>
+          <!-- Primary Verification Method Dropdown (Clean single control instead of 4-button grid) -->
+          <div class="flex flex-col gap-[7px] w-full">
+            <span class="font-707 font-medium text-[11.5px] leading-[16px] text-neutral-600">
+              {{ pick('Verification Method', 'Metode Verifikasi') }}
+            </span>
+            <div class="relative w-full" ref="verifyMethodDropdownRef">
+              <button
+                type="button"
+                @click="isVerifyMethodDropdownOpen = !isVerifyMethodDropdownOpen"
+                class="apple-glass-btn flex h-[36px] items-center justify-between px-[12px] py-[6px] rounded-[8px] w-full cursor-pointer bg-white"
+              >
+                <span class="font-707 font-normal text-[12px] leading-[18px] text-black whitespace-nowrap truncate">
+                  {{ activePrimaryMethodLabel }}
+                </span>
+                <ChevronDown
+                  class="w-3.5 h-3.5 text-black transition-transform duration-150 shrink-0 ml-2"
+                  :class="isVerifyMethodDropdownOpen ? 'rotate-180' : ''"
+                />
+              </button>
+
+              <Teleport to="body">
+                <div
+                  v-if="isVerifyMethodDropdownOpen"
+                  ref="verifyMethodMenuRef"
+                  :style="verifyMethodPopoverStyle"
+                  class="editor-glass-popover rounded-[12px] overflow-y-auto py-1 animate-in fade-in duration-150 select-none"
+                >
+                  <button
+                    v-for="mode in verifyModeOptions"
+                    :key="mode.id"
+                    type="button"
+                    @click="setVerifyField(mode.id); isVerifyMethodDropdownOpen = false"
+                    :class="activeVerifyField === mode.id ? 'bg-black/[0.06] font-medium text-[#111111]' : 'text-[#111111]/80 hover:bg-black/[0.04]'"
+                    class="w-full text-left px-3.5 py-2 text-[12.5px] font-sans flex items-center justify-between transition-colors cursor-pointer"
+                  >
+                    <span>{{ mode.label }}</span>
+                    <Check v-if="activeVerifyField === mode.id" class="w-3.5 h-3.5 text-[#0D72CB] shrink-0" />
+                  </button>
+                </div>
+              </Teleport>
+            </div>
           </div>
 
           <!-- Custom Spreadsheet Column Picker -->
@@ -113,7 +150,7 @@
         :default-open="false"
         :summary="contentSectionSummary"
       >
-        <div class="flex flex-col gap-[12px] px-[20px] py-[14px] w-full border-b border-[#f0f0f0]">
+        <div class="flex flex-col gap-[16px] px-[20px] py-[16px] w-full border-b border-[#f0f0f0]">
           <!-- Heading -->
           <div class="flex flex-col gap-[5px] w-full">
             <p class="font-707 font-medium text-[12px] leading-[16px] text-black">
@@ -172,7 +209,7 @@
                     :key="opt.id"
                     type="button"
                     @click="selectHeadingStyle(opt.id)"
-                    :class="activeTitleTypographyId === opt.id ? 'bg-black/5 dark:bg-white/10 font-medium' : 'opacity-85 hover:bg-black/5 dark:hover:bg-white/10'"
+                    :class="activeTitleTypographyId === opt.id ? 'bg-black/[0.06] font-medium text-[#111111]' : 'text-[#111111]/80 hover:bg-black/[0.04]'"
                     class="w-full text-left px-3.5 py-2 text-[12.5px] font-sans flex items-center justify-between transition-colors cursor-pointer"
                   >
                     <div class="flex flex-col">
@@ -421,7 +458,7 @@
         :default-open="false"
         :summary="isConfirmationEnabled ? pick('{n} fields', '{n} kolom', { n: enabledConfirmFieldCount }) : pick('Off', 'Nonaktif')"
       >
-        <div class="flex flex-col gap-[12px] px-[20px] py-[14px] w-full border-b border-[#f0f0f0]">
+        <div class="flex flex-col gap-[16px] px-[20px] py-[16px] w-full border-b border-[#f0f0f0]">
           <!-- Clean Single-Row Toggle -->
           <div class="flex items-center justify-between gap-2 w-full">
             <div class="flex items-center gap-1.5 min-w-0">
@@ -639,7 +676,7 @@
         :default-open="false"
         :summary="isFallbackEnabled ? fallbackMethodBadge : pick('Off', 'Nonaktif')"
       >
-        <div class="flex flex-col gap-[12px] px-[20px] py-[14px] w-full">
+        <div class="flex flex-col gap-[16px] px-[20px] py-[16px] w-full">
           <!-- Clean Single-Row Toggle -->
           <div class="flex items-center justify-between gap-2 w-full">
             <div class="flex items-center gap-1.5 min-w-0">
@@ -664,28 +701,58 @@
           </div>
 
           <template v-if="isFallbackEnabled">
-            <!-- Alternative Method Picker -->
-            <div class="flex flex-col gap-[6px] w-full">
+            <!-- Alternative Method Dropdown (Clean single control instead of 4-button grid) -->
+            <div class="flex flex-col gap-[7px] w-full">
               <p class="font-707 font-medium text-[11.5px] leading-[16px] text-neutral-600">
                 {{ pick('Alternative Method', 'Metode Alternatif') }}
               </p>
-              <div class="grid grid-cols-2 gap-1.5 w-full">
+              <div class="relative w-full" ref="fallbackMethodDropdownRef">
                 <button
-                  v-for="mode in fallbackModeOptions"
-                  :key="'fb-' + mode.id"
                   type="button"
-                  :disabled="mode.id === activeVerifyField && mode.id !== 'custom'"
-                  @click="setFallbackField(mode.id)"
-                  :class="activeFallbackField === mode.id ? 'apple-glass-btn-dark font-medium shadow-xs' : 'apple-glass-btn text-neutral-700'"
-                  class="h-[30px] px-2 rounded-[8px] font-707 text-[11px] flex items-center justify-center transition-all cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed truncate"
+                  @click="isFallbackMethodDropdownOpen = !isFallbackMethodDropdownOpen"
+                  class="apple-glass-btn flex h-[36px] items-center justify-between px-[12px] py-[6px] rounded-[8px] w-full cursor-pointer bg-white"
                 >
-                  {{ mode.label }}
+                  <span class="font-707 font-normal text-[12px] leading-[18px] text-black whitespace-nowrap truncate">
+                    {{ activeFallbackMethodLabel }}
+                  </span>
+                  <ChevronDown
+                    class="w-3.5 h-3.5 text-black transition-transform duration-150 shrink-0 ml-2"
+                    :class="isFallbackMethodDropdownOpen ? 'rotate-180' : ''"
+                  />
                 </button>
+
+                <Teleport to="body">
+                  <div
+                    v-if="isFallbackMethodDropdownOpen"
+                    ref="fallbackMethodMenuRef"
+                    :style="fallbackMethodPopoverStyle"
+                    class="editor-glass-popover rounded-[12px] overflow-y-auto py-1 animate-in fade-in duration-150 select-none"
+                  >
+                    <button
+                      v-for="mode in fallbackModeOptions"
+                      :key="'fb-' + mode.id"
+                      type="button"
+                      :disabled="mode.id === activeVerifyField && mode.id !== 'custom'"
+                      @click="setFallbackField(mode.id); isFallbackMethodDropdownOpen = false"
+                      :class="activeFallbackField === mode.id ? 'bg-black/[0.06] font-medium text-[#111111]' : 'text-[#111111]/80 hover:bg-black/[0.04]'"
+                      class="w-full text-left px-3.5 py-2 text-[12.5px] font-sans flex items-center justify-between transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      <span>{{ mode.label }}</span>
+                      <span
+                        v-if="mode.id === activeVerifyField && mode.id !== 'custom'"
+                        class="text-[10px] text-neutral-400 font-normal"
+                      >
+                        {{ pick('Primary', 'Utama') }}
+                      </span>
+                      <Check v-else-if="activeFallbackField === mode.id" class="w-3.5 h-3.5 text-[#0D72CB] shrink-0" />
+                    </button>
+                  </div>
+                </Teleport>
               </div>
             </div>
 
             <!-- Custom Column Picker for Fallback -->
-            <div v-if="activeFallbackField === 'custom'" class="flex flex-col gap-[6px] w-full">
+            <div v-if="activeFallbackField === 'custom'" class="flex flex-col gap-[8px] w-full">
               <p class="font-707 font-medium text-[11.5px] leading-[16px] text-neutral-600">
                 {{ pick('Fallback Column', 'Kolom Alternatif') }}
               </p>
@@ -780,19 +847,145 @@
           </template>
         </div>
       </InspectorSection>
+
+      <!-- Distinct RULES Group (Always Last Section) -->
+      <template v-if="editorStore.currentProjectId && !editorStore.isTemplateMode">
+        <div class="mx-[16px] mt-[12px] mb-[6px] pt-[12px] border-t-[0.5px] border-black/[0.08] flex items-center justify-between gap-2">
+          <span class="inline-flex items-center gap-1.5 font-sans text-[11px] font-semibold tracking-normal text-[#111111]">
+            <SlidersHorizontal class="size-[11.5px] text-black/65" />
+            <span>{{ pick('Rules', 'Aturan') }}</span>
+          </span>
+          <span class="font-sans text-[10.5px] font-normal text-black/40">
+            {{ rulesSaving ? pick('Saving…', 'Menyimpan…') : pick('Auto-saved', 'Tersimpan') }}
+          </span>
+        </div>
+
+        <InspectorSection
+          :title="pick('Invite-Only Gate', 'Gerbang Undangan')"
+          :default-open="false"
+          tone="rules"
+          :active="campaignRules.accessGate.enabled"
+          :summary="campaignRules.accessGate.enabled
+            ? (allowlistCount > 0 ? pick('{n} guests', '{n} tamu', { n: allowlistCount }) : pick('Active', 'Aktif'))
+            : pick('Off', 'Nonaktif')"
+        >
+        <div class="flex flex-col gap-[16px] px-[20px] py-[16px] w-full border-b border-[#f0f0f0]">
+          <!-- Master Toggle Row -->
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex flex-col gap-[2px] min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="font-707 font-medium text-[12px] leading-[16px] text-black">
+                  {{ pick('Require Invite List', 'Wajib Daftar Undangan') }}
+                </span>
+                <span
+                  v-if="rulesSaving"
+                  class="text-[10px] font-medium text-[#0D72CB]"
+                >
+                  {{ pick('Saving…', 'Menyimpan…') }}
+                </span>
+              </div>
+              <span class="font-707 text-[11px] leading-[15px] text-neutral-500">
+                {{ campaignRules.accessGate.enabled
+                  ? pick('Only guests on your imported list can proceed.', 'Hanya tamu di daftar undangan yang bisa lanjut.')
+                  : pick('Anyone can pass without matching the guest list.', 'Siapa saja bisa lanjut tanpa cocok dengan daftar tamu.') }}
+              </span>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              :aria-checked="campaignRules.accessGate.enabled"
+              @click="toggleInviteOnlyGate"
+              class="apple-glass-switch h-[22px] w-[40px] shrink-0 focus:outline-none cursor-pointer"
+              :class="{ 'is-on': campaignRules.accessGate.enabled }"
+            >
+              <span
+                aria-hidden="true"
+                class="apple-glass-switch-thumb h-[17px] w-[17px]"
+                :class="campaignRules.accessGate.enabled ? 'translate-x-[18px]' : 'translate-x-0'"
+              />
+            </button>
+          </div>
+
+          <template v-if="campaignRules.accessGate.enabled">
+            <!-- Guest List Quick Action Card -->
+            <div class="p-2.5 rounded-[10px] bg-neutral-50 border border-black/[0.07] flex items-center justify-between gap-2">
+              <div class="flex flex-col min-w-0">
+                <span class="font-sans text-[11.5px] font-medium text-black truncate">
+                  {{ allowlistCount > 0 ? pick('{n} invited guests', '{n} tamu diundang', { n: allowlistCount }) : pick('No guest list yet', 'Belum ada daftar tamu') }}
+                </span>
+                <span class="font-sans text-[10.5px] text-neutral-500 truncate">
+                  {{ allowlistCount > 0 ? pick('Excel / CSV synced', 'Excel / CSV tersinkron') : pick('Upload Excel or CSV list', 'Unggah daftar Excel / CSV') }}
+                </span>
+              </div>
+              <button
+                type="button"
+                @click="showAllowlistImportModal = true"
+                class="apple-glass-btn h-[28px] px-2.5 rounded-full text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer shrink-0"
+              >
+                <Upload class="size-3 text-[#0D72CB]" />
+                <span>{{ allowlistCount > 0 ? pick('Update', 'Perbarui') : pick('Upload', 'Unggah') }}</span>
+              </button>
+            </div>
+
+            <!-- Decline Modal Copy (Not on Invited List) -->
+            <div class="flex flex-col gap-2 pt-0.5">
+              <div class="flex flex-col gap-1">
+                <span class="text-[11px] font-medium text-neutral-600">{{ pick('Not-Found Headline', 'Judul Jika Tidak Ditemukan') }}</span>
+                <div class="border-[0.5px] border-[#aaa] focus-within:border-black flex h-[34px] items-center px-[11px] rounded-[8px] bg-white">
+                  <input
+                    :value="campaignRules.accessGate.allowlistNotFoundTitle || ''"
+                    @input="updateDeclineCopy('allowlistNotFoundTitle', ($event.target as HTMLInputElement).value)"
+                    type="text"
+                    :placeholder="pick('Not on Invited List', 'Tidak Ada di Daftar Undangan')"
+                    class="w-full text-[12px] font-707 text-black bg-transparent outline-none placeholder:text-neutral-400"
+                  />
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-1">
+                <span class="text-[11px] font-medium text-neutral-600">{{ pick('Not-Found Message', 'Pesan Jika Tidak Ditemukan') }}</span>
+                <div class="border-[0.5px] border-[#aaa] focus-within:border-black flex min-h-[52px] items-start px-[11px] py-[6px] rounded-[8px] bg-white">
+                  <textarea
+                    :value="campaignRules.accessGate.allowlistNotFoundMessage || ''"
+                    @input="updateDeclineCopy('allowlistNotFoundMessage', ($event.target as HTMLTextAreaElement).value)"
+                    rows="2"
+                    :placeholder="pick('Sorry, your details were not found on our invited guest list.', 'Maaf, datamu tidak ditemukan di daftar tamu undangan kami.')"
+                    class="w-full text-[12px] font-707 text-black bg-transparent outline-none resize-y placeholder:text-neutral-400 leading-[16px]"
+                  />
+                </div>
+              </div>
+            </div>
+          </template>
+        </div>
+      </InspectorSection>
+      </template>
     </div>
+
+    <!-- Direct Guest List Excel/CSV Importer -->
+    <AllowlistImportModal
+      v-if="editorStore.currentProjectId && !editorStore.isTemplateMode"
+      :is-open="showAllowlistImportModal"
+      :page-id="editorStore.currentProjectId"
+      :existing-count="allowlistCount"
+      :existing-columns="allowlistColumns"
+      @close="showAllowlistImportModal = false"
+      @imported="handleAllowlistImported"
+      @toast="(msg) => editorStore.showToast(msg)"
+    />
   </aside>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { X, ChevronDown, ChevronUp, ChevronRight, Check, RefreshCw, Eye, Ticket } from 'lucide-vue-next';
+import { X, ChevronDown, ChevronUp, ChevronRight, Check, RefreshCw, Eye, Ticket, Upload, SlidersHorizontal } from 'lucide-vue-next';
 import { useEditorStore } from '../../stores/editorStore.ts';
 import { useI18n } from '../../i18n/index.ts';
 import { useModalPopover } from '../common/modalPopover.ts';
 import InfoHint from '../common/InfoHint.vue';
 import InspectorSection from './InspectorSection.vue';
 import AiRefineButton from './AiRefineButton.vue';
+import AllowlistImportModal from '../hub/AllowlistImportModal.vue';
+import { useCampaignRules } from '../../composables/useCampaignRules.ts';
 import { getFunnelTargetPages } from './ctaActions.ts';
 import { fetchAllowlistApi, type AllowlistEntry } from '../hub/hubUtils.ts';
 
@@ -813,6 +1006,30 @@ defineEmits<{
 const editorStore = useEditorStore();
 const { pick } = useI18n();
 
+const { rules: campaignRules, isSaving: rulesSaving, patch: patchCampaignRules } = useCampaignRules(
+  () => (editorStore.isTemplateMode ? null : editorStore.currentProjectId)
+);
+const showAllowlistImportModal = ref(false);
+
+function toggleInviteOnlyGate() {
+  const next = !campaignRules.value.accessGate.enabled;
+  patchCampaignRules((draft) => {
+    draft.accessGate.enabled = next;
+    if (next) draft.accessGate.mode = 'allowlist';
+  }, { debounceMs: 120 });
+}
+
+function updateDeclineCopy(field: 'allowlistNotFoundTitle' | 'allowlistNotFoundMessage', val: string) {
+  patchCampaignRules((draft) => {
+    draft.accessGate[field] = val;
+  }, { debounceMs: 450 });
+}
+
+function handleAllowlistImported() {
+  showAllowlistImportModal.value = false;
+  void loadAllowlistSchema(true);
+}
+
 const showHelperCopy = ref(false);
 const showConfirmCopy = ref(false);
 const showFallbackCopy = ref(false);
@@ -831,6 +1048,30 @@ const { style: headingStylePopoverStyle, menuRef: headingStyleMenuRef } = useMod
   headingStyleDropdownRef,
   isHeadingStyleDropdownOpen,
   { matchWidth: true }
+);
+
+const verifyMethodDropdownRef = ref<HTMLElement | null>(null);
+const isVerifyMethodDropdownOpen = ref(false);
+const { style: verifyMethodPopoverStyle, menuRef: verifyMethodMenuRef } = useModalPopover(
+  verifyMethodDropdownRef,
+  isVerifyMethodDropdownOpen,
+  { matchWidth: true }
+);
+
+const fallbackMethodDropdownRef = ref<HTMLElement | null>(null);
+const isFallbackMethodDropdownOpen = ref(false);
+const { style: fallbackMethodPopoverStyle, menuRef: fallbackMethodMenuRef } = useModalPopover(
+  fallbackMethodDropdownRef,
+  isFallbackMethodDropdownOpen,
+  { matchWidth: true }
+);
+
+const activePrimaryMethodLabel = computed(() =>
+  verifyModeOptions.value.find(m => m.id === activeVerifyField.value)?.label || 'WhatsApp'
+);
+
+const activeFallbackMethodLabel = computed(() =>
+  fallbackModeOptions.value.find(m => m.id === activeFallbackField.value)?.label || 'Email'
 );
 
 const allowlistLoading = ref(false);

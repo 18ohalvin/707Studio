@@ -1,10 +1,13 @@
 <template>
   <div
-    class="w-full grid grid-cols-1 md:grid-cols-[260px_minmax(0,1fr)] lg:grid-cols-[276px_minmax(0,1fr)] gap-7 items-start font-sans font-normal tracking-normal"
+    class="w-full font-sans font-normal tracking-normal"
+    :class="hideNav
+      ? 'flex flex-col'
+      : 'grid grid-cols-1 md:grid-cols-[260px_minmax(0,1fr)] lg:grid-cols-[276px_minmax(0,1fr)] gap-7 items-start'"
     @click="activeInfoKey = null"
   >
-    <!-- Frameless macOS Settings Left Rail (Balanced wider 2-column layout with quiet live status) -->
-    <aside class="flex md:flex-col gap-2 overflow-x-auto md:overflow-visible pb-1 md:pb-0 md:sticky md:top-[68px] select-none">
+    <!-- Frameless macOS Settings Left Rail (Hidden when embedded in streamlined 3-tab Project Settings modal) -->
+    <aside v-if="!hideNav" class="flex md:flex-col gap-2 overflow-x-auto md:overflow-visible pb-1 md:pb-0 md:sticky md:top-[68px] select-none">
       <button
         v-for="group in GROUPS"
         :key="group.id"
@@ -48,8 +51,8 @@
       </button>
     </aside>
 
-    <!-- Center Content: Functionally Grouped Settings Sheets (Section title aligned to Registration text baseline) -->
-    <section class="flex flex-col gap-5 min-w-0 md:pt-[16px]">
+    <!-- Center Content: Functionally Grouped Settings Sheets -->
+    <section class="flex flex-col gap-5 min-w-0" :class="hideNav ? 'pt-0' : 'md:pt-[16px]'">
       <!-- ============================================================ -->
       <!-- GROUP 1: REGISTRATION (Left Setup Sheets · Right Live Preview) -->
       <!-- ============================================================ -->
@@ -1033,7 +1036,7 @@
       </template>
 
       <!-- ============================================================ -->
-      <!-- GROUP 3: DOOR & QUEUE (Enlarged iPad Preview + Interactive Tabs) -->
+      <!-- GROUP 3: DOOR & QUEUE (Unified 2-Column Apple Grouped Cards) -->
       <!-- ============================================================ -->
       <template v-else-if="activeGroup === 'door'">
         <div
@@ -1045,7 +1048,271 @@
           <span>{{ t('doorOptionalNote', { goal: campaignGoal === 'announcement' ? pick('Announcement', 'Pengumuman') : pick('Form / Survey', 'Formulir / Survei') }) }}</span>
         </div>
 
-        <div class="flex flex-col gap-2">
+        <!-- Unified 2-Column Layout when embedded in 3-Tab Project Settings (Matches Campaign Info & Delivery 1:1) -->
+        <div
+          v-if="hideNav"
+          class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] gap-5 items-start"
+        >
+          <!-- LEFT COLUMN: Pass Entry Card + Capacity & Queue Card -->
+          <div class="flex flex-col gap-5 min-w-0">
+            <!-- Card 1: Pass Entry Mode -->
+            <div class="flex flex-col gap-2">
+              <div class="h-[30px] px-1 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5">
+                  <span :class="externalSectionTitleClass">{{ pick('Pass Entry', 'Pemakaian Tiket QR') }}</span>
+                  <div class="relative inline-flex items-center" @click.stop>
+                    <button type="button" @click="toggleInfo('sec_validation')" :class="infoBtnClass">
+                      <Info class="w-3.5 h-3.5" />
+                    </button>
+                    <div v-if="activeInfoKey === 'sec_validation'" :class="infoPopoverClass">
+                      {{ t('secDoorInfo') }}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div :class="groupedCardClass">
+                <div class="p-3.5 flex flex-col gap-2.5">
+                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <button
+                      v-for="mode in [
+                        { id: 'single', label: t('scanSingle'), desc: pick('Scan once at the entrance.', 'Scan satu kali di pintu masuk.') },
+                        { id: 'reentry', label: t('scanReentry'), desc: pick('Scan out and come back in.', 'Bisa keluar dan masuk lagi.') },
+                        { id: 'daily', label: t('scanDaily'), desc: pick('One check-in per event day.', 'Sekali masuk per hari acara.') }
+                      ]"
+                      :key="mode.id"
+                      type="button"
+                      @click="rules.door.scanMode = mode.id as any; doorPreviewTab = 'entry'"
+                      class="p-3 rounded-[12px] border text-left transition-all duration-150 cursor-pointer apple-press flex flex-col gap-1.5"
+                      :class="rules.door.scanMode === mode.id
+                        ? (isDark
+                          ? 'bg-[#0D72CB]/[0.14] border-[#0D72CB]/75 text-white'
+                          : 'bg-[#0D72CB]/[0.05] border-[#0D72CB] text-[#111111]')
+                        : (isDark
+                          ? 'bg-white/[0.025] border-white/[0.08] text-white/80 hover:border-white/[0.16]'
+                          : 'bg-[#FAFAFB] border-black/[0.07] text-[#18181b] hover:border-black/[0.16]')"
+                    >
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="text-[12.5px] font-semibold leading-snug">{{ mode.label }}</span>
+                        <span
+                          class="size-4 rounded-full flex items-center justify-center shrink-0 transition-all"
+                          :class="rules.door.scanMode === mode.id
+                            ? 'bg-[#0D72CB] text-white'
+                            : (isDark ? 'border border-white/20' : 'border border-black/15')"
+                        >
+                          <Check v-if="rules.door.scanMode === mode.id" class="w-2.5 h-2.5 stroke-[2.75]" />
+                        </span>
+                      </div>
+                      <span class="text-[11px] leading-snug" :class="mutedTextClass">{{ mode.desc }}</span>
+                    </button>
+                  </div>
+                </div>
+                <div class="px-4 py-2.5 flex items-center gap-2 text-[11px]" :class="mutedTextClass">
+                  <Check class="w-3 h-3 shrink-0 text-[#0D72CB]" />
+                  <span>{{ t('autoDoorNote') }}</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Card 2: Capacity & Queue Numbers -->
+            <div class="flex flex-col gap-2">
+              <div :class="externalSectionHeaderClass">
+                <span :class="externalSectionTitleClass">{{ pick('Capacity & Queue', 'Kapasitas & Antrean') }}</span>
+              </div>
+
+              <div :class="groupedCardClass">
+                <!-- Room Capacity Limit -->
+                <div class="px-4 py-3.5 flex flex-col gap-3">
+                  <div class="flex items-center justify-between gap-4">
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="text-[13px] font-medium leading-snug">{{ pick('Room Capacity Limit', 'Batas Kapasitas Ruangan') }}</span>
+                        <span
+                          v-if="rules.door.venueCapEnabled"
+                          class="px-2 py-0.5 rounded-full text-[10.5px] font-semibold tabular-nums"
+                          :class="isDark ? 'bg-[#0D72CB]/20 text-[#7CC0F7]' : 'bg-[#0D72CB]/10 text-[#0D72CB]'"
+                        >
+                          {{ rules.door.maxInside }} {{ pick('guests', 'tamu') }}
+                        </span>
+                      </div>
+                      <div class="text-[11.5px] mt-0.5 leading-snug" :class="mutedTextClass">
+                        {{ rules.door.venueCapEnabled
+                          ? pick('Pause entry when the room is full — guests scan out to free up spots.', 'Tahan pintu masuk saat ruangan penuh — tamu scan keluar untuk buka slot.')
+                          : pick('No room limit — let everyone with a valid pass walk in.', 'Tanpa batas ruangan — semua tamu dengan tiket sah boleh masuk.') }}
+                      </div>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                      <input
+                        type="checkbox"
+                        v-model="rules.door.venueCapEnabled"
+                        @change="doorPreviewTab = 'crowd'"
+                        class="sr-only peer"
+                      />
+                      <div :class="toggleTrackClass" />
+                    </label>
+                  </div>
+
+                  <RuleExpand>
+                    <div v-if="rules.door.venueCapEnabled" class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                      <span class="text-[12px] font-medium" :class="mutedTextClass">{{ pick('Max inside', 'Maks. di dalam') }}</span>
+                      <div class="flex items-center gap-2">
+                        <div class="inline-flex items-center rounded-full border-[0.5px] p-0.5" :class="isDark ? 'border-white/[0.12] bg-white/[0.04]' : 'border-black/[0.10] bg-white'">
+                          <button type="button" @click="stepRoomCap(-10)" class="size-7 rounded-full flex items-center justify-center cursor-pointer transition-colors" :class="isDark ? 'hover:bg-white/10' : 'hover:bg-black/[0.06]'">
+                            <Minus class="w-3.5 h-3.5" />
+                          </button>
+                          <input
+                            v-model.number="rules.door.maxInside"
+                            type="number"
+                            min="1"
+                            max="50000"
+                            class="w-16 text-center text-[13px] font-semibold tabular-nums bg-transparent outline-none"
+                          />
+                          <button type="button" @click="stepRoomCap(10)" class="size-7 rounded-full flex items-center justify-center cursor-pointer transition-colors" :class="isDark ? 'hover:bg-white/10' : 'hover:bg-black/[0.06]'">
+                            <Plus class="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                        <div class="studio-segmented-track w-fit shrink-0" :class="isDark ? 'is-dark' : ''">
+                          <button type="button" @click="rules.door.countBy = 'pax'" class="studio-segmented-tab h-[26px] px-2.5 text-[11px] cursor-pointer" :class="[isDark ? 'is-dark' : '', rules.door.countBy === 'pax' ? 'is-active' : '']">{{ t('pax') }}</button>
+                          <button type="button" @click="rules.door.countBy = 'passes'" class="studio-segmented-tab h-[26px] px-2.5 text-[11px] cursor-pointer" :class="[isDark ? 'is-dark' : '', rules.door.countBy === 'passes' ? 'is-active' : '']">{{ t('passes') }}</button>
+                        </div>
+                      </div>
+                    </div>
+                  </RuleExpand>
+                </div>
+
+                <!-- Queue Numbers -->
+                <div class="px-4 py-3.5 flex flex-col gap-3">
+                  <div class="flex items-center justify-between gap-4">
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="text-[13px] font-medium leading-snug">{{ pick('Queue Numbers', 'Nomor Antrean') }}</span>
+                        <span
+                          v-if="rules.queue.enabled"
+                          class="px-2 py-0.5 rounded-full text-[10.5px] font-semibold"
+                          :class="isDark ? 'bg-[#0D72CB]/20 text-[#7CC0F7]' : 'bg-[#0D72CB]/10 text-[#0D72CB]'"
+                        >
+                          {{ rules.queue.autoAdvanceOnScan ? pick('Auto-Call', 'Panggil Otomatis') : pick('Manual Call', 'Panggil Manual') }}
+                        </span>
+                      </div>
+                      <div class="text-[11.5px] mt-0.5 leading-snug" :class="mutedTextClass">
+                        {{ rules.queue.enabled
+                          ? pick('Give each guest a numbered turn (#1, #2, #3) and call them via Door Scanner.', 'Beri nomor urut (#1, #2, #3) dan panggil giliran lewat Door Scanner.')
+                          : pick('Off — guests walk straight in without waiting for a queue number.', 'Nonaktif — tamu langsung masuk tanpa menunggu nomor antrean.') }}
+                      </div>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                      <input
+                        type="checkbox"
+                        v-model="rules.queue.enabled"
+                        @change="doorPreviewTab = 'crowd'"
+                        class="sr-only peer"
+                      />
+                      <div :class="toggleTrackClass" />
+                    </label>
+                  </div>
+
+                  <RuleExpand>
+                    <div v-if="rules.queue.enabled" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                      <!-- Calling Mode -->
+                      <div class="p-3 rounded-[12px] border-[0.5px] flex flex-col gap-2" :class="isDark ? 'bg-white/[0.025] border-white/[0.08]' : 'bg-[#FAFAFB] border-black/[0.07]'">
+                        <div class="flex items-center justify-between gap-2">
+                          <span class="text-[11.5px] font-semibold">{{ pick('Calling Mode', 'Cara Panggil') }}</span>
+                          <div class="studio-segmented-track w-fit shrink-0" :class="isDark ? 'is-dark' : ''">
+                            <button type="button" @click="rules.queue.autoAdvanceOnScan = true" class="studio-segmented-tab h-[24px] px-2 text-[10.5px] cursor-pointer" :class="[isDark ? 'is-dark' : '', rules.queue.autoAdvanceOnScan ? 'is-active' : '']">{{ pick('Auto', 'Otomatis') }}</button>
+                            <button type="button" @click="rules.queue.autoAdvanceOnScan = false" class="studio-segmented-tab h-[24px] px-2 text-[10.5px] cursor-pointer" :class="[isDark ? 'is-dark' : '', !rules.queue.autoAdvanceOnScan ? 'is-active' : '']">{{ pick('Manual', 'Manual') }}</button>
+                          </div>
+                        </div>
+                        <p class="text-[10.5px] leading-snug" :class="mutedTextClass">
+                          {{ rules.queue.autoAdvanceOnScan ? pick('Calls next number on every door scan.', 'Otomatis panggil nomor berikutnya saat scan.') : pick('Staff tap Call Next on the scanner.', 'Staf tekan Panggil di scanner.') }}
+                        </p>
+                      </div>
+
+                      <!-- Numbering -->
+                      <div class="p-3 rounded-[12px] border-[0.5px] flex flex-col gap-2" :class="isDark ? 'bg-white/[0.025] border-white/[0.08]' : 'bg-[#FAFAFB] border-black/[0.07]'">
+                        <div class="flex items-center justify-between gap-2">
+                          <span class="text-[11.5px] font-semibold">{{ pick('Numbering', 'Penomoran') }}</span>
+                          <div class="studio-segmented-track w-fit shrink-0" :class="isDark ? 'is-dark' : ''">
+                            <button type="button" @click="rules.queue.numberingMode = 'continuous'" class="studio-segmented-tab h-[24px] px-2 text-[10.5px] cursor-pointer" :class="[isDark ? 'is-dark' : '', rules.queue.numberingMode === 'continuous' ? 'is-active' : '']">{{ pick('Continuous', 'Lanjut') }}</button>
+                            <button type="button" @click="rules.queue.numberingMode = 'daily_reset'" class="studio-segmented-tab h-[24px] px-2 text-[10.5px] cursor-pointer" :class="[isDark ? 'is-dark' : '', rules.queue.numberingMode === 'daily_reset' ? 'is-active' : '']">{{ pick('Daily', 'Harian') }}</button>
+                          </div>
+                        </div>
+                        <p class="text-[10.5px] leading-snug" :class="mutedTextClass">
+                          {{ rules.queue.numberingMode === 'daily_reset' ? pick('Restarts from #1 every day.', 'Mulai ulang dari #1 setiap hari.') : pick('Keeps counting across event days.', 'Terus berlanjut sepanjang acara.') }}
+                        </p>
+                      </div>
+
+                      <!-- Heads-Up Alert -->
+                      <div class="p-3 rounded-[12px] border-[0.5px] flex items-center justify-between gap-2" :class="isDark ? 'bg-white/[0.025] border-white/[0.08]' : 'bg-[#FAFAFB] border-black/[0.07]'">
+                        <div class="min-w-0">
+                          <span class="text-[11.5px] font-semibold block">{{ pick('Heads-Up Alert', 'Info Giliran') }}</span>
+                          <span class="text-[10.5px] block" :class="mutedTextClass">{{ pick('{n} ahead', '{n} sebelum', { n: rules.queue.notifyThreshold }) }}</span>
+                        </div>
+                        <div class="inline-flex items-center rounded-full border-[0.5px] p-0.5 shrink-0" :class="isDark ? 'border-white/[0.12] bg-white/[0.04]' : 'border-black/[0.10] bg-white'">
+                          <button type="button" @click="rules.queue.notifyThreshold = Math.max(1, (rules.queue.notifyThreshold || 1) - 1)" class="size-6 rounded-full flex items-center justify-center cursor-pointer" :class="isDark ? 'hover:bg-white/10' : 'hover:bg-black/[0.06]'"><Minus class="w-3 h-3" /></button>
+                          <input v-model.number="rules.queue.notifyThreshold" type="number" min="1" max="100" class="w-8 text-center text-[12px] font-semibold tabular-nums bg-transparent outline-none" />
+                          <button type="button" @click="rules.queue.notifyThreshold = Math.min(100, (rules.queue.notifyThreshold || 1) + 1)" class="size-6 rounded-full flex items-center justify-center cursor-pointer" :class="isDark ? 'hover:bg-white/10' : 'hover:bg-black/[0.06]'"><Plus class="w-3 h-3" /></button>
+                        </div>
+                      </div>
+
+                      <!-- Missed Turn Grace + Rejoin -->
+                      <div class="p-3 rounded-[12px] border-[0.5px] flex flex-col gap-2" :class="isDark ? 'bg-white/[0.025] border-white/[0.08]' : 'bg-[#FAFAFB] border-black/[0.07]'">
+                        <div class="flex items-center justify-between gap-2">
+                          <span class="text-[11.5px] font-semibold">{{ pick('Missed Grace', 'Batas Lewat') }}</span>
+                          <div class="inline-flex items-center rounded-full border-[0.5px] p-0.5 shrink-0" :class="isDark ? 'border-white/[0.12] bg-white/[0.04]' : 'border-black/[0.10] bg-white'">
+                            <button type="button" @click="rules.queue.skippedTolerance = Math.max(1, (rules.queue.skippedTolerance || 1) - 1)" class="size-6 rounded-full flex items-center justify-center cursor-pointer" :class="isDark ? 'hover:bg-white/10' : 'hover:bg-black/[0.06]'"><Minus class="w-3 h-3" /></button>
+                            <input v-model.number="rules.queue.skippedTolerance" type="number" min="1" max="50" class="w-8 text-center text-[12px] font-semibold tabular-nums bg-transparent outline-none" />
+                            <button type="button" @click="rules.queue.skippedTolerance = Math.min(50, (rules.queue.skippedTolerance || 1) + 1)" class="size-6 rounded-full flex items-center justify-center cursor-pointer" :class="isDark ? 'hover:bg-white/10' : 'hover:bg-black/[0.06]'"><Plus class="w-3 h-3" /></button>
+                          </div>
+                        </div>
+                        <label class="flex items-center justify-between gap-2 cursor-pointer pt-0.5">
+                          <span class="text-[10.5px]" :class="mutedTextClass">{{ pick('Allow rejoin queue', 'Boleh antre ulang') }}</span>
+                          <input type="checkbox" v-model="rules.queue.allowSelfRequeue" class="accent-[#0D72CB] cursor-pointer" />
+                        </label>
+                      </div>
+                    </div>
+                  </RuleExpand>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- RIGHT COLUMN: Sticky Live iPad Scanner Preview Card -->
+          <div class="flex flex-col gap-2 min-w-0 lg:sticky lg:top-0">
+            <div class="h-[30px] px-1 flex items-center justify-between gap-2">
+              <span :class="externalSectionTitleClass">{{ pick('Live Scanner Preview', 'Pratinjau Scanner') }}</span>
+              <div class="studio-segmented-track w-fit" :class="isDark ? 'is-dark' : ''">
+                <button
+                  type="button"
+                  @click="doorPreviewTab = 'entry'"
+                  class="studio-segmented-tab h-[24px] px-2.5 text-[11px] cursor-pointer"
+                  :class="[isDark ? 'is-dark' : '', doorPreviewTab === 'entry' ? 'is-active' : '']"
+                >
+                  {{ pick('Entry', 'Masuk') }}
+                </button>
+                <button
+                  type="button"
+                  @click="doorPreviewTab = 'crowd'"
+                  class="studio-segmented-tab h-[24px] px-2.5 text-[11px] cursor-pointer"
+                  :class="[isDark ? 'is-dark' : '', doorPreviewTab === 'crowd' ? 'is-active' : '']"
+                >
+                  {{ pick('Crowd', 'Antrean') }}
+                </button>
+              </div>
+            </div>
+            <div
+              class="rounded-[16px] border-[0.5px] p-4 flex flex-col items-center justify-center gap-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
+              :class="isDark ? 'bg-[#232323] border-white/[0.09]' : 'bg-white border-black/[0.08]'"
+            >
+              <DoorScannerMiniPreview
+                :rules="rules"
+                :focus-tab="doorPreviewTab"
+                :dark="isDark"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div v-else class="flex flex-col gap-2">
           <div :class="externalSectionHeaderClass">
             <div class="flex items-center gap-1.5">
               <span :class="externalSectionTitleClass">{{ t('secDoor') }}</span>
@@ -1435,12 +1702,10 @@
       </template>
 
       <!-- ============================================================ -->
-      <!-- GROUP 4: NOTIFICATIONS                                       -->
-      <!-- ============================================================ -->
-      <!-- ============================================================ -->
-      <!-- GROUP 4: NOTIFICATIONS (Ultra-Minimal Channels + Reminder)   -->
+      <!-- GROUP 4: NOTIFICATIONS (Unified 2-Column Apple Grouped Cards) -->
       <!-- ============================================================ -->
       <template v-else-if="activeGroup === 'notifications'">
+        <div :class="hideNav ? 'grid grid-cols-1 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] gap-5 items-start' : 'flex flex-col gap-5'">
         <!-- Section 4A: Delivery Channels -->
         <div class="flex flex-col gap-2">
           <div :class="externalSectionHeaderClass">
@@ -1761,6 +2026,7 @@
             </RuleExpand>
           </div>
         </div>
+        </div>
       </template>
     </section>
   </div>
@@ -1819,11 +2085,14 @@ const props = withDefaults(defineProps<{
   dark?: boolean;
   sendingReminders?: boolean;
   allowlistStats?: { total: number; claimed: number };
+  initialGroup?: GroupId;
+  hideNav?: boolean;
 }>(), {
   campaignGoal: 'ticketing',
   dark: false,
   sendingReminders: false,
-  allowlistStats: () => ({ total: 0, claimed: 0 })
+  allowlistStats: () => ({ total: 0, claimed: 0 }),
+  hideNav: false
 });
 
 const emit = defineEmits<{
@@ -1852,7 +2121,12 @@ function loadSavedGroup(): GroupId {
 
 const isDark = computed(() => Boolean(props.dark));
 const { t, pick } = useI18n(RULES_DICT);
-const activeGroup = ref<GroupId>(loadSavedGroup());
+const activeGroup = ref<GroupId>(props.initialGroup && VALID_GROUPS.includes(props.initialGroup) ? props.initialGroup : loadSavedGroup());
+watch(() => props.initialGroup, (next) => {
+  if (next && VALID_GROUPS.includes(next)) {
+    activeGroup.value = next;
+  }
+});
 const bouncingGroup = ref<GroupId | null>(null);
 let bounceTimer: ReturnType<typeof setTimeout> | null = null;
 

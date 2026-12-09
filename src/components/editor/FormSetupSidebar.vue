@@ -37,8 +37,15 @@
       </button>
     </div>
 
-    <!-- Single Scrollable Apple Disclosure Body (Zero Tabs) -->
+    <!-- Single Scrollable Apple Disclosure Body (Personalize → Rules) -->
     <div class="flex-1 overflow-y-auto w-full pb-[24px] no-scrollbar flex flex-col">
+      <!-- Personalize Section Label -->
+      <div class="px-[18px] pt-[12px] pb-[4px] flex items-center justify-between">
+        <span class="font-sans text-[11px] font-medium tracking-normal text-black/45">
+          {{ pick('Personalize', 'Personalisasi') }}
+        </span>
+      </div>
+
       <!-- 0. Raffle Size / Option Picker (Compact & Optional — RaffleForm Only) -->
       <InspectorSection
         v-if="isRaffleForm"
@@ -494,6 +501,308 @@
         </div>
       </div>
       </InspectorSection>
+
+      <!-- Distinct RULES Group (Always Last Section) -->
+      <template v-if="editorStore.currentProjectId && !editorStore.isTemplateMode">
+        <div class="mx-[16px] mt-[12px] mb-[6px] pt-[12px] border-t-[0.5px] border-black/[0.08] flex items-center justify-between gap-2">
+          <span class="inline-flex items-center gap-1.5 font-sans text-[11px] font-semibold tracking-normal text-[#111111]">
+            <SlidersHorizontal class="size-[11.5px] text-black/65" />
+            <span>{{ pick('Rules', 'Aturan') }}</span>
+          </span>
+          <span class="font-sans text-[10.5px] font-normal text-black/40">
+            {{ rulesSaving ? pick('Saving…', 'Menyimpan…') : pick('Auto-saved', 'Tersimpan') }}
+          </span>
+        </div>
+
+        <InspectorSection
+          :title="pick('Spot Limit & Waitlist', 'Kuota & Daftar Tunggu')"
+          :default-open="false"
+          tone="rules"
+          :active="campaignRules.capacity.enabled"
+          :summary="campaignRules.capacity.enabled
+            ? `${campaignRules.capacity.maxRegistrations} ${campaignRules.capacity.countUnit === 'pax' ? pick('guests', 'tamu') : pick('spots', 'slot')}`
+            : pick('Unlimited', 'Tak terbatas')"
+        >
+        <div class="flex flex-col gap-[16px] px-[20px] py-[16px] w-full border-b border-[#f0f0f0]">
+          <!-- Master Toggle -->
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex flex-col gap-[2px] min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="font-707 font-medium text-[12px] leading-[16px] text-black">
+                  {{ pick('Limit Total Spots', 'Batasi Total Kuota') }}
+                </span>
+                <span v-if="rulesSaving" class="text-[10px] font-medium text-[#0D72CB]">{{ pick('Saving…', 'Menyimpan…') }}</span>
+              </div>
+              <span class="font-707 text-[11px] leading-[15px] text-neutral-500">
+                {{ campaignRules.capacity.enabled
+                  ? pick('Caps sign-ups and closes or waitlists extras.', 'Batasi pendaftaran, lalu tutup atau masuk daftar tunggu.')
+                  : pick('Unlimited sign-ups allowed.', 'Pendaftaran tidak dibatasi.') }}
+              </span>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              :aria-checked="campaignRules.capacity.enabled"
+              @click="toggleCapacityEnabled"
+              class="apple-glass-switch h-[22px] w-[40px] shrink-0 focus:outline-none cursor-pointer"
+              :class="{ 'is-on': campaignRules.capacity.enabled }"
+            >
+              <span
+                aria-hidden="true"
+                class="apple-glass-switch-thumb h-[17px] w-[17px]"
+                :class="campaignRules.capacity.enabled ? 'translate-x-[18px]' : 'translate-x-0'"
+              />
+            </button>
+          </div>
+
+          <template v-if="campaignRules.capacity.enabled">
+            <!-- Limit Mode Segmented -->
+            <div class="flex flex-col gap-1.5">
+              <span class="text-[11px] font-medium text-neutral-600">{{ pick('Count Spots By', 'Hitung Kuota Per') }}</span>
+              <div class="grid grid-cols-3 gap-1 p-0.5 rounded-[9px] bg-black/[0.045]">
+                <button
+                  v-for="m in capacityModeOptions"
+                  :key="m.id"
+                  type="button"
+                  @click="setCapacityField('limitMode', m.id)"
+                  class="h-[26px] rounded-[7px] text-[11px] font-medium transition-all cursor-pointer"
+                  :class="campaignRules.capacity.limitMode === m.id ? 'bg-white text-black shadow-xs' : 'text-neutral-600 hover:text-black'"
+                >
+                  {{ m.label }}
+                </button>
+              </div>
+            </div>
+
+            <!-- Total Spots Stepper + Unit Toggle -->
+            <div class="flex flex-col gap-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-medium text-neutral-600">{{ pick('Total Spots', 'Jumlah Kuota') }}</span>
+                <div class="inline-flex p-0.5 rounded-[7px] bg-black/[0.045]">
+                  <button
+                    type="button"
+                    @click="setCapacityField('countUnit', 'entries')"
+                    class="h-[22px] px-2 rounded-[5px] text-[10.5px] font-medium cursor-pointer transition-all"
+                    :class="campaignRules.capacity.countUnit === 'entries' ? 'bg-white text-black shadow-xs' : 'text-neutral-500'"
+                  >{{ pick('Sign-Ups', 'Daftar') }}</button>
+                  <button
+                    type="button"
+                    @click="setCapacityField('countUnit', 'pax')"
+                    class="h-[22px] px-2 rounded-[5px] text-[10.5px] font-medium cursor-pointer transition-all"
+                    :class="campaignRules.capacity.countUnit === 'pax' ? 'bg-white text-black shadow-xs' : 'text-neutral-500'"
+                  >{{ pick('Guests', 'Tamu') }}</button>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  @click="stepCapacity(-10)"
+                  class="apple-glass-btn size-[32px] rounded-[8px] flex items-center justify-center text-[14px] font-medium cursor-pointer shrink-0"
+                >−</button>
+                <input
+                  type="number"
+                  min="1"
+                  :value="campaignRules.capacity.maxRegistrations"
+                  @input="setCapacityNumber(Number(($event.target as HTMLInputElement).value))"
+                  class="flex-1 min-w-0 h-[32px] px-2.5 rounded-[8px] border-[0.5px] border-[#aaa] focus:border-black bg-white text-center font-sans text-[12.5px] font-medium text-black outline-none tabular-nums"
+                />
+                <button
+                  type="button"
+                  @click="stepCapacity(10)"
+                  class="apple-glass-btn size-[32px] rounded-[8px] flex items-center justify-center text-[14px] font-medium cursor-pointer shrink-0"
+                >+</button>
+              </div>
+
+              <div class="flex items-center gap-1 flex-wrap">
+                <button
+                  v-for="preset in [50, 100, 200, 500]"
+                  :key="preset"
+                  type="button"
+                  @click="setCapacityNumber(preset)"
+                  class="px-2 py-0.5 rounded-full text-[10.5px] font-medium transition-colors cursor-pointer"
+                  :class="campaignRules.capacity.maxRegistrations === preset
+                    ? 'bg-[#0D72CB] text-white'
+                    : 'bg-black/[0.05] text-neutral-600 hover:bg-black/[0.09]'"
+                >
+                  {{ preset }}
+                </button>
+              </div>
+            </div>
+
+            <!-- When Full: Close vs Waitlist -->
+            <div class="flex flex-col gap-1.5">
+              <span class="text-[11px] font-medium text-neutral-600">{{ pick('When Spots Run Out', 'Saat Kuota Penuh') }}</span>
+              <div class="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  @click="setCapacityField('whenFull', 'stop')"
+                  class="h-[32px] px-2.5 rounded-[8px] text-[11.5px] font-medium transition-all cursor-pointer"
+                  :class="campaignRules.capacity.whenFull === 'stop' ? 'apple-glass-btn-dark shadow-xs' : 'apple-glass-btn text-neutral-700'"
+                >
+                  {{ pick('Close Form', 'Tutup Form') }}
+                </button>
+                <button
+                  type="button"
+                  @click="setCapacityField('whenFull', 'waitlist')"
+                  class="h-[32px] px-2.5 rounded-[8px] text-[11.5px] font-medium transition-all cursor-pointer"
+                  :class="campaignRules.capacity.whenFull === 'waitlist' ? 'apple-glass-btn-dark shadow-xs' : 'apple-glass-btn text-neutral-700'"
+                >
+                  {{ pick('Waitlist', 'Daftar Tunggu') }}
+                </button>
+              </div>
+            </div>
+
+            <!-- Waitlist Promotion Mode -->
+            <div v-if="campaignRules.capacity.whenFull === 'waitlist'" class="flex items-center justify-between gap-2 pt-0.5">
+              <span class="text-[11px] font-medium text-neutral-600">{{ pick('When a Spot Opens', 'Saat Slot Kosong') }}</span>
+              <div class="inline-flex p-0.5 rounded-[7px] bg-black/[0.045]">
+                <button
+                  type="button"
+                  @click="setCapacityField('waitlistPromotion', 'manual')"
+                  class="h-[24px] px-2.5 rounded-[5px] text-[10.5px] font-medium cursor-pointer transition-all"
+                  :class="campaignRules.capacity.waitlistPromotion === 'manual' ? 'bg-white text-black shadow-xs' : 'text-neutral-500'"
+                >{{ pick('Manual', 'Manual') }}</button>
+                <button
+                  type="button"
+                  @click="setCapacityField('waitlistPromotion', 'auto')"
+                  class="h-[24px] px-2.5 rounded-[5px] text-[10.5px] font-medium cursor-pointer transition-all"
+                  :class="campaignRules.capacity.waitlistPromotion === 'auto' ? 'bg-white text-black shadow-xs' : 'text-neutral-500'"
+                >{{ pick('Auto', 'Otomatis') }}</button>
+              </div>
+            </div>
+          </template>
+        </div>
+      </InspectorSection>
+
+        <!-- 5. Approval & Duplicate Guard -->
+        <InspectorSection
+          :title="pick('Approval & Duplicates', 'Persetujuan & Data Ganda')"
+          :default-open="false"
+          tone="rules"
+          :active="campaignRules.approval.enabled || campaignRules.duplicateGuard.enabled"
+          :summary="approvalAndDupSummary"
+        >
+        <div class="flex flex-col gap-[16px] px-[20px] py-[16px] w-full border-b border-[#f0f0f0]">
+          <!-- One Entry Per Guest (Duplicate Guard) -->
+          <div class="flex flex-col gap-2">
+            <div class="flex items-center justify-between gap-3">
+              <div class="flex flex-col gap-[2px] min-w-0">
+                <span class="font-707 font-medium text-[12px] leading-[16px] text-black">
+                  {{ pick('One Entry Per Guest', 'Satu Pendaftaran Per Tamu') }}
+                </span>
+                <span class="font-707 text-[11px] leading-[15px] text-neutral-500">
+                  {{ pick('Checks matching phone or email.', 'Cek kesamaan nomor HP atau email.') }}
+                </span>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                :aria-checked="campaignRules.duplicateGuard.enabled"
+                @click="toggleDuplicateGuard"
+                class="apple-glass-switch h-[22px] w-[40px] shrink-0 focus:outline-none cursor-pointer"
+                :class="{ 'is-on': campaignRules.duplicateGuard.enabled }"
+              >
+                <span
+                  aria-hidden="true"
+                  class="apple-glass-switch-thumb h-[17px] w-[17px]"
+                  :class="campaignRules.duplicateGuard.enabled ? 'translate-x-[18px]' : 'translate-x-0'"
+                />
+              </button>
+            </div>
+
+            <div v-if="campaignRules.duplicateGuard.enabled" class="grid grid-cols-2 gap-1 p-0.5 rounded-[9px] bg-black/[0.045]">
+              <button
+                type="button"
+                @click="setDuplicateAction('return_existing')"
+                class="h-[26px] rounded-[7px] text-[11px] font-medium transition-all cursor-pointer"
+                :class="campaignRules.duplicateGuard.onDuplicate === 'return_existing' ? 'bg-white text-black shadow-xs' : 'text-neutral-600'"
+              >
+                {{ pick('Show Existing Pass', 'Tampilkan Tiket Lama') }}
+              </button>
+              <button
+                type="button"
+                @click="setDuplicateAction('block')"
+                class="h-[26px] rounded-[7px] text-[11px] font-medium transition-all cursor-pointer"
+                :class="campaignRules.duplicateGuard.onDuplicate === 'block' ? 'bg-white text-black shadow-xs' : 'text-neutral-600'"
+              >
+                {{ pick('Block Entry', 'Tolak Daftar') }}
+              </button>
+            </div>
+          </div>
+
+          <div class="h-[0.5px] bg-black/[0.08] w-full" />
+
+          <!-- Approve Guests First -->
+          <div class="flex flex-col gap-2.5">
+            <div class="flex items-center justify-between gap-3">
+              <div class="flex flex-col gap-[2px] min-w-0">
+                <span class="font-707 font-medium text-[12px] leading-[16px] text-black">
+                  {{ pick('Approve Guests First', 'Setujui Tamu Dulu') }}
+                </span>
+                <span class="font-707 text-[11px] leading-[15px] text-neutral-500">
+                  {{ campaignRules.approval.enabled
+                    ? pick('Hold QR pass until you approve in Hub.', 'Tahan tiket QR hingga kamu setujui di Hub.')
+                    : pick('Guests get their QR pass right away.', 'Tamu langsung dapat tiket QR.') }}
+                </span>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                :aria-checked="campaignRules.approval.enabled"
+                @click="toggleApprovalEnabled"
+                class="apple-glass-switch h-[22px] w-[40px] shrink-0 focus:outline-none cursor-pointer"
+                :class="{ 'is-on': campaignRules.approval.enabled }"
+              >
+                <span
+                  aria-hidden="true"
+                  class="apple-glass-switch-thumb h-[17px] w-[17px]"
+                  :class="campaignRules.approval.enabled ? 'translate-x-[18px]' : 'translate-x-0'"
+                />
+              </button>
+            </div>
+
+            <template v-if="campaignRules.approval.enabled">
+              <div class="grid grid-cols-2 gap-1 p-0.5 rounded-[9px] bg-black/[0.045]">
+                <button
+                  type="button"
+                  @click="setApprovalDispatch('confirm')"
+                  class="h-[26px] rounded-[7px] text-[11px] font-medium transition-all cursor-pointer"
+                  :class="campaignRules.approval.dispatchMode === 'confirm' ? 'bg-white text-black shadow-xs' : 'text-neutral-600'"
+                >
+                  {{ pick('Ask First', 'Tanya Dulu') }}
+                </button>
+                <button
+                  type="button"
+                  @click="setApprovalDispatch('auto')"
+                  class="h-[26px] rounded-[7px] text-[11px] font-medium transition-all cursor-pointer"
+                  :class="campaignRules.approval.dispatchMode === 'auto' ? 'bg-white text-black shadow-xs' : 'text-neutral-600'"
+                >
+                  {{ pick('Send Right Away', 'Langsung Kirim') }}
+                </button>
+              </div>
+
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-medium text-neutral-600">{{ pick('Send not-selected email', 'Kirim email jika tidak terpilih') }}</span>
+                <button
+                  type="button"
+                  role="switch"
+                  :aria-checked="campaignRules.approval.sendDeclinedEmail"
+                  @click="toggleSendDeclinedEmail"
+                  class="apple-glass-switch h-[20px] w-[36px] shrink-0 focus:outline-none cursor-pointer"
+                  :class="{ 'is-on': campaignRules.approval.sendDeclinedEmail }"
+                >
+                  <span
+                    aria-hidden="true"
+                    class="apple-glass-switch-thumb h-[15px] w-[15px]"
+                    :class="campaignRules.approval.sendDeclinedEmail ? 'translate-x-[16px]' : 'translate-x-0'"
+                  />
+                </button>
+              </div>
+            </template>
+          </div>
+        </div>
+      </InspectorSection>
+      </template>
     </div>
   </aside>
 </template>
@@ -508,6 +817,7 @@ import { useModalPopover } from '../common/modalPopover.ts';
 import InfoHint from '../common/InfoHint.vue';
 import InspectorSection from './InspectorSection.vue';
 import AiRefineButton from './AiRefineButton.vue';
+import { useCampaignRules } from '../../composables/useCampaignRules.ts';
 import {
   UPLOAD_FORMAT_CATEGORIES,
   UPLOAD_MAX_SIZE_OPTIONS,
@@ -529,6 +839,83 @@ defineEmits<{
 
 const editorStore = useEditorStore();
 const { pick } = useI18n();
+
+const { rules: campaignRules, isSaving: rulesSaving, patch: patchCampaignRules } = useCampaignRules(
+  () => (editorStore.isTemplateMode ? null : editorStore.currentProjectId)
+);
+
+const capacityModeOptions = computed(() => [
+  { id: 'overall' as const, label: pick('Overall', 'Total') },
+  { id: 'per_day' as const, label: pick('Per Day', 'Per Hari') },
+  { id: 'per_option' as const, label: pick('Per Option', 'Per Opsi') }
+]);
+
+const approvalAndDupSummary = computed(() => {
+  const parts: string[] = [];
+  if (campaignRules.value.approval.enabled) parts.push(pick('Approval', 'Persetujuan'));
+  if (campaignRules.value.duplicateGuard.enabled) parts.push(pick('1/Guest', '1/Tamu'));
+  return parts.length ? parts.join(' · ') : pick('Instant', 'Langsung');
+});
+
+function toggleCapacityEnabled() {
+  const next = !campaignRules.value.capacity.enabled;
+  patchCampaignRules((draft) => {
+    draft.capacity.enabled = next;
+  }, { debounceMs: 120 });
+}
+
+function setCapacityField<K extends 'limitMode' | 'countUnit' | 'whenFull' | 'waitlistPromotion'>(
+  key: K,
+  value: (typeof campaignRules.value.capacity)[K]
+) {
+  patchCampaignRules((draft) => {
+    draft.capacity[key] = value;
+  }, { debounceMs: 120 });
+}
+
+function setCapacityNumber(val: number) {
+  const clean = Math.max(1, Math.round(Number.isFinite(val) ? val : 1));
+  patchCampaignRules((draft) => {
+    draft.capacity.maxRegistrations = clean;
+  }, { debounceMs: 350 });
+}
+
+function stepCapacity(delta: number) {
+  setCapacityNumber((campaignRules.value.capacity.maxRegistrations || 0) + delta);
+}
+
+function toggleDuplicateGuard() {
+  const next = !campaignRules.value.duplicateGuard.enabled;
+  patchCampaignRules((draft) => {
+    draft.duplicateGuard.enabled = next;
+  }, { debounceMs: 120 });
+}
+
+function setDuplicateAction(action: 'return_existing' | 'block') {
+  patchCampaignRules((draft) => {
+    draft.duplicateGuard.onDuplicate = action;
+  }, { debounceMs: 120 });
+}
+
+function toggleApprovalEnabled() {
+  const next = !campaignRules.value.approval.enabled;
+  patchCampaignRules((draft) => {
+    draft.approval.enabled = next;
+  }, { debounceMs: 120 });
+}
+
+function setApprovalDispatch(mode: 'confirm' | 'auto') {
+  patchCampaignRules((draft) => {
+    draft.approval.dispatchMode = mode;
+  }, { debounceMs: 120 });
+}
+
+function toggleSendDeclinedEmail() {
+  const next = !campaignRules.value.approval.sendDeclinedEmail;
+  patchCampaignRules((draft) => {
+    draft.approval.sendDeclinedEmail = next;
+  }, { debounceMs: 120 });
+}
 const sidebarRef = ref<HTMLElement | null>(null);
 const titleDropdownRef = ref<HTMLElement | null>(null);
 const isTitleDropdownOpen = ref(false);

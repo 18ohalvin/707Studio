@@ -13,9 +13,9 @@
       class="h-full w-full min-h-0 grid gap-2.5 sm:gap-3 landscape:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)] portrait:grid-rows-[minmax(0,0.68fr)_minmax(0,1.32fr)]"
     >
       <!-- ================================================================ -->
-      <!-- LEFT PANE: Full-Bleed Camera Viewfinder with Floating Glass HUD  -->
+      <!-- LEFT PANE: Full-Bleed Camera Viewfinder with QR Scan States HUD  -->
       <!-- ================================================================ -->
-      <section class="relative min-h-0 rounded-[20px] bg-[#0b0b0d] text-white border border-white/[0.08] overflow-hidden flex flex-col justify-center items-center shadow-sm">
+      <section class="relative min-h-0 rounded-[20px] bg-[#0b0b0d] text-white border-[0.5px] border-white/[0.10] overflow-hidden flex flex-col justify-center items-center shadow-[0_1px_2px_rgba(0,0,0,0.08)]">
         <video
           v-show="cameraOn"
           ref="videoRef"
@@ -24,17 +24,20 @@
           playsinline
           muted
         />
-        <div class="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_48%,rgba(0,0,0,0.52)_100%)] pointer-events-none" />
+        <div
+          v-if="!cameraOn"
+          class="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.04)_0%,rgba(0,0,0,0.55)_100%)] pointer-events-none"
+        />
 
-        <!-- Top Floating HUD: Read-Only Station Role Pill + Audio/Fullscreen -->
-        <div class="absolute top-3 inset-x-3 z-20 flex items-center justify-between gap-2 pointer-events-none">
+        <!-- Top Floating HUD: Read-Only Locked Station Role Pill + Audio/Fullscreen -->
+        <div class="absolute top-3.5 inset-x-3.5 z-20 flex items-center justify-between gap-2 pointer-events-none">
           <!-- Locked Station Role Badge (Read-only — zero mode switch so staff stay focused) -->
-          <div class="pointer-events-auto inline-flex items-center gap-2 px-3 h-[34px] rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-[12px] font-medium text-white/95 shadow-sm">
+          <div class="pointer-events-auto inline-flex items-center gap-2 px-3 h-[34px] rounded-full bg-black/60 backdrop-blur-xl border border-white/15 text-[12px] font-medium text-white/95 shadow-sm">
             <span
               class="size-2 rounded-full shrink-0"
               :class="[
-                mode === 'out' ? 'bg-amber-400' : 'bg-emerald-400',
-                cameraOn ? 'animate-pulse' : ''
+                mode === 'out' ? 'bg-amber-400' : 'bg-[#38BDF8]',
+                cameraOn && !isChecking ? 'animate-pulse' : ''
               ]"
             />
             <span>{{ stationModeLabel }}</span>
@@ -45,16 +48,16 @@
             <button
               type="button"
               @click="soundOn = !soundOn"
-              class="size-[34px] rounded-full bg-black/55 backdrop-blur-md border border-white/15 hover:bg-black/75 active:scale-95 flex items-center justify-center cursor-pointer text-white/80 hover:text-white transition-all"
+              class="size-[34px] rounded-full bg-black/60 backdrop-blur-xl border border-white/15 hover:bg-black/80 active:scale-95 flex items-center justify-center cursor-pointer text-white/85 hover:text-white transition-all"
               :title="soundOn ? pick('Mute scan sounds', 'Matikan suara scan') : pick('Enable scan sounds', 'Nyalakan suara scan')"
             >
               <Volume2 v-if="soundOn" class="w-4 h-4" />
-              <VolumeX v-else class="w-4 h-4 opacity-60" />
+              <VolumeX v-else class="w-4 h-4 opacity-55" />
             </button>
             <button
               type="button"
               @click="toggleFullscreen"
-              class="size-[34px] rounded-full bg-black/55 backdrop-blur-md border border-white/15 hover:bg-black/75 active:scale-95 flex items-center justify-center cursor-pointer text-white/80 hover:text-white transition-all"
+              class="size-[34px] rounded-full bg-black/60 backdrop-blur-xl border border-white/15 hover:bg-black/80 active:scale-95 flex items-center justify-center cursor-pointer text-white/85 hover:text-white transition-all"
               :title="isFullscreen ? pick('Exit fullscreen', 'Keluar layar penuh') : pick('Fullscreen mode', 'Layar penuh')"
             >
               <Minimize2 v-if="isFullscreen" class="w-4 h-4" />
@@ -63,21 +66,80 @@
           </div>
         </div>
 
-        <!-- Minimal Corner Reticle -->
+        <!-- True Centered Square QR Reticle + Live Scanning Status Pill -->
         <div
-          class="absolute inset-[17%] pointer-events-none transition-opacity duration-300"
-          :class="cameraOn ? 'opacity-100' : 'opacity-25'"
+          v-if="cameraOn || scanVisualState === 'verifying'"
+          class="relative z-10 flex flex-col items-center justify-center pointer-events-none select-none"
         >
-          <span class="hud-corner top-0 left-0 border-t-2 border-l-2 rounded-tl-[12px]" :class="frameColor" />
-          <span class="hud-corner top-0 right-0 border-t-2 border-r-2 rounded-tr-[12px]" :class="frameColor" />
-          <span class="hud-corner bottom-0 left-0 border-b-2 border-l-2 rounded-bl-[12px]" :class="frameColor" />
-          <span class="hud-corner bottom-0 right-0 border-b-2 border-r-2 rounded-br-[12px]" :class="frameColor" />
-          <div v-if="cameraOn && !result && !pending && !isChecking" class="hud-scanline" />
+          <div
+            class="relative w-[clamp(176px,46%,268px)] aspect-square rounded-[22px] shadow-[0_0_0_9999px_rgba(0,0,0,0.44)] transition-transform duration-200 ease-out"
+            :class="scanVisualState === 'verifying' ? 'scale-[0.94]' : 'scale-100'"
+          >
+            <span class="hud-corner top-0 left-0 border-t-[2.5px] border-l-[2.5px] rounded-tl-[18px]" :class="frameColor" />
+            <span class="hud-corner top-0 right-0 border-t-[2.5px] border-r-[2.5px] rounded-tr-[18px]" :class="frameColor" />
+            <span class="hud-corner bottom-0 left-0 border-b-[2.5px] border-l-[2.5px] rounded-bl-[18px]" :class="frameColor" />
+            <span class="hud-corner bottom-0 right-0 border-b-[2.5px] border-r-[2.5px] rounded-br-[18px]" :class="frameColor" />
+
+            <!-- Sweeping Laser Line (Active ONLY in clean scanning state) -->
+            <div
+              v-if="scanVisualState === 'scanning'"
+              class="hud-scanline"
+              :class="mode === 'out' ? 'is-exit' : ''"
+            />
+
+            <!-- Centered Verifying State inside Square Frame -->
+            <div
+              v-if="scanVisualState === 'verifying'"
+              class="absolute inset-0 rounded-[20px] bg-[#0D72CB]/20 backdrop-blur-[2px] flex items-center justify-center"
+            >
+              <div class="size-11 rounded-full bg-black/70 border border-[#0D72CB]/60 flex items-center justify-center shadow-lg">
+                <div class="size-5 border-2 border-white/25 border-t-[#60A5FA] rounded-full animate-spin" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Dynamic QR Scan Status Pill (Anchored right beneath square frame) -->
+          <div
+            class="mt-4 inline-flex items-center gap-2 px-3.5 h-[30px] rounded-full backdrop-blur-xl border text-[12px] font-medium shadow-md transition-all duration-200"
+            :class="scanStatusPill.pillClass"
+          >
+            <span
+              v-if="scanVisualState === 'verifying'"
+              class="size-3 border-[1.5px] border-white/30 border-t-white rounded-full animate-spin shrink-0"
+            />
+            <span
+              v-else
+              class="size-1.5 rounded-full shrink-0"
+              :class="scanStatusPill.dotClass"
+            />
+            <span>{{ scanStatusPill.label }}</span>
+          </div>
         </div>
 
-        <!-- Camera Off Empty State: Centered Primary CTA -->
-        <div v-if="!cameraOn" class="relative z-10 flex flex-col items-center justify-center text-center px-6">
-          <div class="size-12 rounded-[15px] bg-white/[0.06] border border-white/10 flex items-center justify-center text-white/60 mb-3.5">
+        <!-- Camera Error / Permission Denied State -->
+        <div v-if="!cameraOn && scanVisualState !== 'verifying' && cameraError" class="relative z-10 flex flex-col items-center justify-center text-center px-6">
+          <div class="size-12 rounded-[15px] bg-amber-500/15 border border-amber-400/35 flex items-center justify-center text-amber-300 mb-3.5">
+            <TriangleAlert class="w-5 h-5" />
+          </div>
+          <p class="text-[15.5px] text-white font-medium tracking-[-0.015em]">
+            {{ pick('Camera Unavailable', 'Kamera Tidak Tersedia') }}
+          </p>
+          <p class="text-[12px] text-white/55 mt-1 max-w-[270px] leading-relaxed">
+            {{ cameraError }}
+          </p>
+          <button
+            type="button"
+            @click="startCamera()"
+            class="mt-4 h-[38px] px-4 rounded-full bg-white text-[#111111] hover:bg-neutral-100 active:scale-[0.98] text-[12.5px] font-medium inline-flex items-center gap-2 cursor-pointer shadow-lg transition-all"
+          >
+            <RefreshCw class="w-3.5 h-3.5" />
+            <span>{{ pick('Retry Camera', 'Coba Lagi') }}</span>
+          </button>
+        </div>
+
+        <!-- Camera Standby Empty State: Subtle Square Ghost Reticle + Centered CTA -->
+        <div v-else-if="!cameraOn && scanVisualState !== 'verifying'" class="relative z-10 flex flex-col items-center justify-center text-center px-6">
+          <div class="size-12 rounded-[15px] bg-white/[0.06] border border-white/10 flex items-center justify-center text-white/70 mb-3.5">
             <ScanLine class="w-6 h-6" />
           </div>
           <p class="text-[16px] text-white font-medium tracking-[-0.015em]">
@@ -96,17 +158,21 @@
           </button>
         </div>
 
-        <!-- Checking Spinner -->
-        <div v-if="isChecking" class="absolute inset-0 z-20 flex items-center justify-center bg-black/50 backdrop-blur-[2px]">
-          <div class="size-10 border-2 border-white/25 border-t-white rounded-full animate-spin" />
-        </div>
-
         <!-- Bottom Floating Glass Control Dock (Shown when camera is active) -->
         <div
           v-if="cameraOn"
-          class="absolute bottom-3.5 inset-x-3 z-20 flex items-center justify-center gap-2 pointer-events-none"
+          class="absolute bottom-3.5 inset-x-3 z-20 flex flex-col items-center gap-2 pointer-events-none"
         >
-          <div class="pointer-events-auto inline-flex items-center gap-1.5 p-1 rounded-full bg-black/60 backdrop-blur-xl border border-white/15 shadow-lg">
+          <!-- Quiet Last-Scanned Confirmation Memory Pill -->
+          <div
+            v-if="lastScanSummary && !isChecking"
+            class="pointer-events-none inline-flex items-center gap-1.5 px-3 h-[26px] rounded-full bg-black/55 backdrop-blur-md border border-white/10 text-[11px] text-white/80"
+          >
+            <span class="size-1.5 rounded-full shrink-0" :class="lastScanSummary.ok ? 'bg-[#38BDF8]' : 'bg-amber-400'" />
+            <span class="truncate max-w-[220px]">{{ lastScanSummary.text }}</span>
+          </div>
+
+          <div class="pointer-events-auto inline-flex items-center gap-1 p-1 rounded-full bg-black/65 backdrop-blur-xl border border-white/15 shadow-lg">
             <button
               type="button"
               @click="stopCamera"
@@ -141,9 +207,12 @@
         <!-- Subtle Handheld Scanner Footnote when Camera is Off -->
         <div
           v-if="!cameraOn"
-          class="absolute bottom-3 inset-x-0 text-center text-[11px] text-white/35 pointer-events-none"
+          class="absolute bottom-3.5 inset-x-0 flex justify-center pointer-events-none"
         >
-          {{ pick('USB & Bluetooth scanners active automatically', 'Scanner USB & Bluetooth aktif otomatis') }}
+          <span class="inline-flex items-center gap-1.5 px-3 h-[26px] rounded-full bg-white/[0.06] border border-white/[0.08] text-[11px] text-white/50">
+            <span class="size-1.5 rounded-full bg-[#38BDF8]/85" />
+            <span>{{ pick('USB & Bluetooth scanners active automatically', 'Scanner USB & Bluetooth aktif otomatis') }}</span>
+          </span>
         </div>
       </section>
 
@@ -159,11 +228,11 @@
           class="px-4 pt-3.5 pb-3 border-b-[0.5px] flex flex-col gap-3 shrink-0"
           :class="isDark ? 'border-white/[0.08]' : 'border-black/[0.06]'"
         >
-          <!-- Single Sleek Progress Strip -->
-          <div class="flex flex-col gap-1.5">
+          <!-- Single Sleek Apple Stat & Progress Strip -->
+          <div class="flex flex-col gap-2">
             <div class="flex items-baseline justify-between gap-2">
               <div class="flex items-baseline gap-2 min-w-0">
-                <span class="text-[20px] font-semibold leading-none tabular-nums tracking-[-0.02em]">
+                <span class="text-[22px] font-semibold leading-none tabular-nums tracking-[-0.025em]">
                   {{ insideCount }}
                 </span>
                 <span class="text-[12.5px] tabular-nums" :class="mutedClass">
@@ -177,20 +246,32 @@
               </div>
 
               <div class="flex items-center gap-2 text-[11.5px] tabular-nums shrink-0" :class="mutedClass">
-                <span v-if="venueCapEnabled" class="font-medium" :style="{ color: barColor }">
+                <span
+                  v-if="venueCapEnabled"
+                  class="px-2 py-0.5 rounded-full font-medium"
+                  :class="isDark ? 'bg-white/[0.07]' : 'bg-black/[0.045]'"
+                  :style="{ color: barColor }"
+                >
                   {{ pick('{n} open', '{n} kosong', { n: availableSpots }) }}
                 </span>
-                <span v-else-if="expectedCount > 0" class="font-medium" :class="isDark ? 'text-white/75' : 'text-[#1d1d1f]'">
+                <span
+                  v-else-if="expectedCount > 0"
+                  class="px-2 py-0.5 rounded-full font-medium"
+                  :class="isDark ? 'bg-white/[0.08] text-white/85' : 'bg-black/[0.045] text-[#111111]'"
+                >
                   {{ checkInPercent }}%
                 </span>
-                <span v-if="recentArrivals > 0" class="opacity-35">·</span>
-                <span v-if="recentArrivals > 0" class="text-emerald-600 dark:text-emerald-400 font-medium">
-                  +{{ recentArrivals }} <span class="hidden sm:inline font-normal opacity-75">{{ pick('15m', '15m') }}</span>
+                <span
+                  v-if="recentArrivals > 0"
+                  class="font-medium"
+                  :class="isDark ? 'text-[#60A5FA]' : 'text-[#0D72CB]'"
+                >
+                  +{{ recentArrivals }} <span class="hidden sm:inline font-normal opacity-75">15m</span>
                 </span>
               </div>
             </div>
 
-            <div class="w-full h-[4px] rounded-full overflow-hidden" :class="isDark ? 'bg-white/[0.08]' : 'bg-black/[0.07]'">
+            <div class="w-full h-[6px] rounded-full overflow-hidden" :class="isDark ? 'bg-white/[0.08]' : 'bg-black/[0.06]'">
               <div
                 class="h-full rounded-full transition-all duration-500 ease-out"
                 :style="{ width: `${venueCapEnabled ? capacityPercent : checkInPercent}%`, backgroundColor: venueCapEnabled ? barColor : '#0D72CB' }"
@@ -326,6 +407,7 @@
                   <p class="text-[11.5px] leading-tight truncate mt-0.5" :class="mutedClass">
                     <span class="font-mono">···{{ codeTail(m.guest) }}</span>
                     <template v-if="phoneTail(m.guest)"> · WA ···{{ phoneTail(m.guest) }}</template>
+                    <template v-if="guestContextTag(m.guest)"> · {{ guestContextTag(m.guest) }}</template>
                   </p>
                 </div>
                 <span class="shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-medium" :class="matchChipClass(m.guest)">
@@ -378,7 +460,7 @@
                   </div>
                   <span
                     class="px-2 py-0.5 rounded-full text-[10.5px] font-medium shrink-0"
-                    :class="isDark ? 'bg-emerald-500/18 text-emerald-300' : 'bg-emerald-50 text-emerald-700'"
+                    :class="isDark ? 'bg-[#0D72CB]/25 text-[#93C5FD]' : 'bg-[#0D72CB]/10 text-[#0D72CB]'"
                   >
                     {{ pick('Checked In', 'Masuk') }}
                   </span>
@@ -396,28 +478,47 @@
             </template>
           </div>
 
-          <!-- Optional On-Screen Kiosk Keypad (Toggled via Keyboard button) -->
-          <div v-if="showKeypad" class="shrink-0 grid grid-cols-[repeat(20,minmax(0,1fr))] gap-1 pt-1">
+          <!-- Sculpted iPadOS Alphanumeric Kiosk Keypad (No Spacebar — Fast ID/Phone/Name Entry) -->
+          <div
+            v-if="showKeypad"
+            class="shrink-0 p-1.5 rounded-[15px] border-[0.5px] grid grid-cols-[repeat(20,minmax(0,1fr))] gap-1.5"
+            :class="isDark ? 'bg-[#1c1c1e] border-white/[0.08]' : 'bg-[#ececef] border-black/[0.06]'"
+          >
             <template v-for="(row, ri) in KEY_ROWS" :key="ri">
+              <button
+                v-if="ri === KEY_ROWS.length - 1"
+                type="button"
+                @pointerdown.prevent="clearInput"
+                :disabled="!codeInput"
+                class="col-span-3 h-[clamp(42px,6.5vh,54px)] rounded-[10px] text-[11.5px] font-medium flex items-center justify-center cursor-pointer transition-all disabled:opacity-35 disabled:cursor-default active:scale-[0.96]"
+                :class="isDark
+                  ? 'bg-white/[0.11] hover:bg-white/[0.18] text-white/85 shadow-[0_1px_0_rgba(0,0,0,0.4)]'
+                  : 'bg-[#d8d8de] hover:bg-[#ceced5] text-[#111111] shadow-[0_1px_0_rgba(0,0,0,0.16)]'"
+                :title="pick('Clear input', 'Hapus semua')"
+              >{{ pick('Clear', 'Hapus') }}</button>
               <button
                 v-for="(k, ki) in row"
                 :key="k"
                 type="button"
                 @pointerdown.prevent="press(k)"
-                class="col-span-2 h-[clamp(42px,6.8vh,56px)] rounded-[9px] text-[clamp(16px,2.8vh,22px)] font-medium font-mono cursor-pointer transition-colors"
+                class="col-span-2 h-[clamp(42px,6.5vh,54px)] rounded-[10px] text-[clamp(15px,2.6vh,21px)] font-medium font-mono cursor-pointer transition-all active:scale-[0.96]"
                 :class="[
-                  ki === 0 ? KEY_ROW_START[ri] : '',
-                  isDark ? 'bg-white/[0.08] hover:bg-white/15 text-white active:bg-white active:text-black' : 'bg-[#f2f2f7] hover:bg-black/[0.08] text-[#111111] active:bg-[#111111] active:text-white'
+                  ki === 0 && ri !== KEY_ROWS.length - 1 ? KEY_ROW_START[ri] : '',
+                  isDark
+                    ? 'bg-[#2c2c2e] hover:bg-[#3a3a3c] text-white shadow-[0_1px_0_rgba(0,0,0,0.45)] active:bg-white active:text-[#111111]'
+                    : 'bg-white hover:bg-[#f9f9fb] text-[#111111] shadow-[0_1px_0_rgba(0,0,0,0.18)] active:bg-[#111111] active:text-white'
                 ]"
               >{{ k }}</button>
               <button
                 v-if="ri === KEY_ROWS.length - 1"
                 type="button"
                 @pointerdown.prevent="backspace"
-                class="col-span-3 h-[clamp(42px,6.8vh,56px)] rounded-[9px] flex items-center justify-center cursor-pointer transition-colors"
-                :class="isDark ? 'bg-white/[0.12] hover:bg-white/20 text-white active:bg-white active:text-black' : 'bg-black/[0.09] hover:bg-black/[0.14] text-[#111111] active:bg-[#111111] active:text-white'"
+                class="col-span-3 h-[clamp(42px,6.5vh,54px)] rounded-[10px] flex items-center justify-center cursor-pointer transition-all active:scale-[0.96]"
+                :class="isDark
+                  ? 'bg-white/[0.11] hover:bg-white/[0.18] text-white shadow-[0_1px_0_rgba(0,0,0,0.4)] active:bg-white active:text-[#111111]'
+                  : 'bg-[#d8d8de] hover:bg-[#ceced5] text-[#111111] shadow-[0_1px_0_rgba(0,0,0,0.16)] active:bg-[#111111] active:text-white'"
                 :title="pick('Delete', 'Hapus')"
-              ><Delete class="w-5 h-5" /></button>
+              ><Delete class="w-4 h-4" /></button>
             </template>
           </div>
         </div>
@@ -462,10 +563,10 @@
                 @click="autoCallQueue = !autoCallQueue"
                 class="h-[28px] px-2.5 rounded-full text-[11px] font-medium border-[0.5px] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                 :class="autoCallQueue
-                  ? (isDark ? 'bg-emerald-500/18 text-emerald-300 border-emerald-500/35' : 'bg-emerald-50 text-emerald-700 border-emerald-200')
+                  ? (isDark ? 'bg-[#0D72CB]/25 text-[#93C5FD] border-[#0D72CB]/40' : 'bg-[#0D72CB]/10 text-[#0D72CB] border-[#0D72CB]/25')
                   : (isDark ? 'bg-white/[0.04] text-white/55 border-white/12' : 'bg-white text-[#6e6e73] border-black/10')"
               >
-                <span class="size-1.5 rounded-full" :class="autoCallQueue ? 'bg-emerald-500' : 'bg-neutral-400'" />
+                <span class="size-1.5 rounded-full" :class="autoCallQueue ? 'bg-[#0D72CB]' : 'bg-neutral-400'" />
                 <span>{{ pick('Auto-Call', 'Auto') }}</span>
               </button>
 
@@ -486,17 +587,17 @@
           <!-- Ready to Enter + Waiting Line -->
           <div class="flex-1 min-h-0 overflow-y-auto flex flex-col gap-2 pr-0.5">
             <div v-if="currentlyCalledGuests.length" class="flex flex-col gap-1.5">
-              <span class="text-[11px] font-medium px-1 text-emerald-600 dark:text-emerald-400">
+              <span class="text-[11px] font-medium px-1" :class="isDark ? 'text-[#60A5FA]' : 'text-[#0D72CB]'">
                 {{ pick('Ready to Enter ({count})', 'Siap Masuk ({count})', { count: currentlyCalledGuests.length }) }}
               </span>
               <div
                 v-for="guest in currentlyCalledGuests"
                 :key="guest.id"
                 class="w-full flex items-center justify-between gap-2 p-2.5 rounded-[12px] border-[0.5px]"
-                :class="isDark ? 'border-emerald-500/30 bg-emerald-500/[0.08]' : 'border-emerald-200 bg-emerald-50/70'"
+                :class="isDark ? 'border-[#0D72CB]/35 bg-[#0D72CB]/[0.12]' : 'border-[#0D72CB]/25 bg-[#0D72CB]/[0.06]'"
               >
                 <div class="flex items-center gap-2.5 min-w-0">
-                  <span class="size-7 rounded-[8px] bg-emerald-600 text-white font-mono font-medium text-[11.5px] flex items-center justify-center shrink-0">
+                  <span class="size-7 rounded-[8px] bg-[#0D72CB] text-white font-mono font-medium text-[11.5px] flex items-center justify-center shrink-0">
                     #{{ getGuestQueueNumber(guest) }}
                   </span>
                   <div class="min-w-0">
@@ -510,7 +611,7 @@
                 <button
                   type="button"
                   @click="openConfirm(guest)"
-                  class="h-[28px] px-3 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[11.5px] font-medium cursor-pointer shrink-0 transition-colors"
+                  class="h-[28px] px-3 rounded-full bg-[#0D72CB] hover:bg-[#0B62B0] text-white text-[11.5px] font-medium cursor-pointer shrink-0 transition-colors"
                 >
                   {{ pick('Check In', 'Check-In') }}
                 </button>
@@ -643,172 +744,345 @@
     </div>
 
     <!-- ================================================================== -->
-    <!-- CONFIRMATION OVERLAY (Clean Apple Sheet — Nobody Admitted Until OK) -->
+    <!-- CONFIRMATION OVERLAY (Pure White Editorial Card + Huge Confirm CTA) -->
     <!-- ================================================================== -->
     <Transition name="hud-result">
       <div
         v-if="pending"
-        class="absolute inset-0 z-20 rounded-[20px] border-[0.5px] flex flex-col overflow-hidden backdrop-blur-2xl"
-        :class="isDark ? 'bg-[#141416]/98 border-white/15 text-white' : 'bg-white/98 border-black/10 text-[#111111]'"
+        class="absolute inset-0 z-20 rounded-[20px] bg-black/45 backdrop-blur-[6px] flex items-center justify-center p-4 sm:p-6"
+        @click.self="cancelConfirm"
       >
-        <div class="flex-1 min-h-0 flex flex-col items-center justify-center text-center px-6 sm:px-10 py-6 gap-2.5 overflow-y-auto">
-          <div class="flex items-center gap-2">
-            <span
-              class="px-3 py-1 rounded-full text-[11px] font-medium uppercase tracking-[0.06em]"
-              :class="mode === 'out'
-                ? (isDark ? 'bg-amber-500/18 text-amber-300' : 'bg-amber-50 text-amber-700')
-                : (isDark ? 'bg-white/[0.08] text-white/75' : 'bg-[#f2f2f7] text-[#6e6e73]')"
-            >
-              {{ mode === 'in' ? pick('Confirm Check-In', 'Konfirmasi Check-In') : pick('Confirm Check-Out', 'Konfirmasi Check-Out') }}
-            </span>
-            <span
-              v-if="queueEnabled && pending.queue_number"
-              class="px-2.5 py-1 rounded-full font-mono text-[11px] font-medium tabular-nums"
-              :class="isDark ? 'bg-white/10 text-white' : 'bg-black/[0.06] text-[#111111]'"
-            >
-              #{{ pending.queue_number }}
-            </span>
-          </div>
-
-          <p class="text-[clamp(26px,5.2vh,46px)] font-semibold leading-tight tracking-[-0.02em] max-w-full truncate">
-            {{ guestName(pending) }}
-          </p>
-
-          <span
-            v-if="isVip(pending)"
-            class="px-3 py-0.5 rounded-full text-[12px] font-semibold"
-            :class="isDark ? 'bg-white text-[#111111]' : 'bg-[#111111] text-white'"
-          >VIP</span>
-
-          <dl
-            class="mt-3 grid grid-cols-2 gap-x-8 gap-y-3 text-left max-w-[560px] w-full p-4 rounded-[16px] border-[0.5px]"
-            :class="isDark ? 'bg-white/[0.03] border-white/10' : 'bg-[#f5f5f7]/80 border-black/[0.07]'"
-          >
-            <div>
-              <dt class="text-[10.5px] uppercase tracking-[0.05em]" :class="mutedClass">{{ pick('Access ID', 'Access ID') }}</dt>
-              <dd class="text-[17px] font-semibold font-mono mt-0.5">···{{ codeTail(pending) }}</dd>
-            </div>
-            <div v-if="phoneTail(pending)">
-              <dt class="text-[10.5px] uppercase tracking-[0.05em]" :class="mutedClass">WhatsApp</dt>
-              <dd class="text-[17px] font-semibold font-mono mt-0.5">···{{ phoneTail(pending) }}</dd>
-            </div>
-            <div v-if="guestEmail(pending)">
-              <dt class="text-[10.5px] uppercase tracking-[0.05em]" :class="mutedClass">Email</dt>
-              <dd class="text-[14px] truncate mt-0.5">{{ maskEmail(guestEmail(pending)) }}</dd>
-            </div>
-            <div v-if="guestType(pending)">
-              <dt class="text-[10.5px] uppercase tracking-[0.05em]" :class="mutedClass">{{ pick('Pass', 'Tiket') }}</dt>
-              <dd class="text-[14px] mt-0.5">{{ guestType(pending) }}</dd>
-            </div>
-            <div v-if="pendingSessions" class="col-span-2">
-              <dt class="text-[10.5px] uppercase tracking-[0.05em]" :class="mutedClass">{{ pick('Valid for', 'Berlaku untuk') }}</dt>
-              <dd class="text-[14px] mt-0.5">{{ pendingSessions }}</dd>
-            </div>
-            <div v-for="extra in pendingExtraDetails" :key="extra.label">
-              <dt class="text-[10.5px] uppercase tracking-[0.05em]" :class="mutedClass">{{ extra.label }}</dt>
-              <dd class="text-[14px] truncate mt-0.5">{{ extra.value }}</dd>
-            </div>
-          </dl>
-
-          <!-- Party Size Stepper (ONLY shown for Live Queue campaigns or multi-pax passes) -->
-          <div
-            v-if="showPartySizeStepper"
-            class="mt-1 flex items-center justify-between px-4 py-3 rounded-[14px] border-[0.5px] max-w-[560px] w-full"
-            :class="isDark ? 'bg-white/[0.04] border-white/10' : 'bg-[#f5f5f7] border-black/[0.07]'"
-          >
-            <div class="text-left">
-              <p class="text-[11px] uppercase tracking-[0.05em] font-medium" :class="mutedClass">{{ pick('Party Size', 'Jumlah Tamu') }}</p>
-              <p class="text-[12px]" :class="mutedClass">{{ pick('Primary guest plus companions', 'Tamu utama beserta pendamping') }}</p>
-            </div>
-            <div class="flex items-center gap-3">
-              <button
-                type="button"
-                @click="pendingPartySize = Math.max(1, pendingPartySize - 1)"
-                class="size-9 rounded-full border-[0.5px] text-[18px] font-medium flex items-center justify-center cursor-pointer transition-colors"
-                :class="isDark ? 'bg-white/10 border-white/15 text-white hover:bg-white/20' : 'bg-white border-black/12 text-[#111111] hover:bg-black/5'"
-              >−</button>
-              <span class="text-[20px] font-semibold tabular-nums min-w-[28px] text-center font-mono">{{ pendingPartySize }}</span>
-              <button
-                type="button"
-                @click="pendingPartySize = Math.min(10, pendingPartySize + 1)"
-                class="size-9 rounded-full border-[0.5px] text-[18px] font-medium flex items-center justify-center cursor-pointer transition-colors"
-                :class="isDark ? 'bg-white/10 border-white/15 text-white hover:bg-white/20' : 'bg-white border-black/12 text-[#111111] hover:bg-black/5'"
-              >+</button>
-            </div>
-          </div>
-
-          <p
-            v-if="pendingProblem"
-            class="mt-2 px-4 py-3 rounded-[12px] text-[13.5px] font-medium max-w-[560px] w-full"
-            :class="pendingProblem.class"
-          >
-            {{ pendingProblem.text }}
-          </p>
-        </div>
-
-        <div
-          class="shrink-0 flex items-stretch gap-3 px-5 py-4 border-t-[0.5px]"
-          :class="isDark ? 'border-white/10 bg-white/[0.02]' : 'border-black/[0.07] bg-[#fafafa]'"
+        <section
+          class="w-full max-w-[440px] max-h-full rounded-[28px] border-[0.5px] flex flex-col overflow-hidden shadow-[0_32px_90px_rgba(0,0,0,0.28)] animate-apple-pop font-sans"
+          :class="isDark ? 'bg-[#18181a] border-white/[0.12] text-[#F5F5F5]' : 'bg-white border-black/[0.07] text-[#111111]'"
+          role="dialog"
+          aria-modal="true"
         >
-          <button
-            type="button"
-            @click="cancelConfirm"
-            class="flex-1 h-[54px] rounded-full border-[0.5px] text-[15px] font-medium cursor-pointer transition-colors apple-press"
-            :class="isDark ? 'border-white/18 text-white/80 hover:bg-white/10' : 'border-black/15 bg-white text-[#3f3f46] hover:bg-black/5'"
-          >
-            {{ pick('Cancel', 'Batal') }}
-          </button>
-          <button
-            type="button"
-            :disabled="Boolean(pendingProblem) || isChecking"
-            @click="confirmPending"
-            class="flex-[1.6] h-[54px] rounded-full text-[16px] font-medium cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors apple-press"
-            :class="isDark ? 'bg-white text-[#111111] hover:bg-neutral-200' : 'bg-[#111111] text-white hover:bg-neutral-800'"
-          >
-            <component :is="mode === 'in' ? LogIn : LogOut" class="w-5 h-5" />
-            <span>
-              {{
-                mode === 'in'
-                  ? (venueCapEnabled && insideCount + pendingPartySize > maxCapacity
-                    ? pick('Room Full (Blocked)', 'Ruangan Penuh (Ditolak)')
-                    : (pendingPartySize > 1
-                      ? pick('Check In ({count} Guests)', 'Check-In ({count} Orang)', { count: pendingPartySize })
-                      : pick('Confirm Check-In', 'Konfirmasi Check-In')))
-                  : pick('Confirm Check-Out', 'Konfirmasi Check-Out')
-              }}
-            </span>
-          </button>
-        </div>
+          <!-- Pure Frameless Body (Generous Whitespace, Zero Nested Boxes) -->
+          <div class="flex-1 min-h-0 overflow-y-auto px-7 pt-6 pb-2 flex flex-col">
+            <!-- Quiet Top Row: Status Bar Accent + Subtle Close × -->
+            <div class="flex items-center justify-between gap-3">
+              <div class="flex items-center gap-2">
+                <span
+                  class="w-6 h-[3px] rounded-full"
+                  :class="mode === 'out' ? 'bg-amber-500' : 'bg-[#111111]'"
+                  :style="isDark && mode !== 'out' ? { backgroundColor: '#ffffff' } : undefined"
+                />
+                <span
+                  v-if="queueEnabled && pending.queue_number"
+                  class="font-mono text-[11px] font-medium"
+                  :class="mutedClass"
+                >
+                  #{{ pending.queue_number }}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                @click="cancelConfirm"
+                class="size-[28px] rounded-full flex items-center justify-center cursor-pointer transition-colors apple-press shrink-0"
+                :class="isDark ? 'bg-white/[0.10] text-white/70 hover:text-white hover:bg-white/[0.16]' : 'bg-black/[0.16] text-white hover:bg-black/[0.28]'"
+                :aria-label="pick('Close', 'Tutup')"
+              >
+                <X class="w-3.5 h-3.5 stroke-[2.4]" />
+              </button>
+            </div>
+
+            <!-- Monospace Micro-Kicker -->
+            <div class="mt-6 flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.04em]" :class="isDark ? 'text-white/60' : 'text-[#111111]/65'">
+              <span>{{ mode === 'in' ? pick('Confirm Check-In', 'Konfirmasi Check-In') : pick('Confirm Check-Out', 'Konfirmasi Check-Out') }}</span>
+              <span class="opacity-40">·</span>
+              <span>···{{ codeTail(pending) }}</span>
+              <span
+                v-if="isVip(pending)"
+                class="ml-0.5 px-1.5 py-[1px] rounded-[4px] font-sans text-[10px] font-semibold tracking-normal"
+                :class="isDark ? 'bg-white text-[#111111]' : 'bg-[#111111] text-white'"
+              >VIP</span>
+            </div>
+
+            <!-- Big Editorial Guest Name -->
+            <h3 class="mt-2 text-[25px] sm:text-[27px] font-medium leading-[1.18] tracking-[-0.025em] break-words">
+              {{ guestName(pending) }}
+            </h3>
+            <p
+              v-if="pendingIdentitySubtitle"
+              class="mt-1.5 text-[13.5px] leading-snug"
+              :class="mutedClass"
+            >
+              {{ pendingIdentitySubtitle }}
+            </p>
+
+            <!-- Airy Frameless Guest Details (Zero Box-in-Box) -->
+            <div v-if="pendingDetailRows.length" class="mt-6 flex flex-col gap-2.5">
+              <span class="font-mono text-[10.5px] uppercase tracking-[0.04em]" :class="isDark ? 'text-white/35' : 'text-black/35'">
+                {{ pick('Guest Details', 'Detail Tamu') }}
+              </span>
+              <div class="flex flex-col gap-2.5 pt-0.5">
+                <div
+                  v-for="row in pendingDetailRows"
+                  :key="row.label"
+                  class="flex items-baseline justify-between gap-4"
+                >
+                  <span class="text-[13px] shrink-0" :class="mutedClass">{{ row.label }}</span>
+                  <span
+                    class="text-[13.5px] font-medium text-right truncate"
+                    :class="row.mono ? 'font-mono tabular-nums' : ''"
+                  >
+                    {{ row.value }}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Party Size Stepper (ONLY shown for Live Queue / multi-pax) -->
+            <div
+              v-if="showPartySizeStepper"
+              class="mt-5 pt-4 border-t-[0.5px] flex items-center justify-between gap-3"
+              :class="isDark ? 'border-white/[0.08]' : 'border-black/[0.07]'"
+            >
+              <div class="min-w-0">
+                <p class="text-[13px] font-medium">{{ pick('Party Size', 'Jumlah Tamu') }}</p>
+                <p class="text-[11.5px]" :class="mutedClass">{{ pick('Primary guest plus companions', 'Tamu utama beserta pendamping') }}</p>
+              </div>
+              <div
+                class="inline-flex items-center rounded-full border-[0.5px] p-0.5 shrink-0"
+                :class="isDark ? 'border-white/[0.12] bg-white/[0.05]' : 'border-black/[0.09] bg-[#F5F5F7]'"
+              >
+                <button
+                  type="button"
+                  @click="pendingPartySize = Math.max(1, pendingPartySize - 1)"
+                  class="size-8 rounded-full flex items-center justify-center text-[16px] cursor-pointer transition-colors"
+                  :class="isDark ? 'hover:bg-white/10 text-white' : 'hover:bg-white text-[#111111]'"
+                >−</button>
+                <span class="min-w-[30px] text-center text-[14px] font-semibold tabular-nums font-mono">{{ pendingPartySize }}</span>
+                <button
+                  type="button"
+                  @click="pendingPartySize = Math.min(10, pendingPartySize + 1)"
+                  class="size-8 rounded-full flex items-center justify-center text-[16px] cursor-pointer transition-colors"
+                  :class="isDark ? 'hover:bg-white/10 text-white' : 'hover:bg-white text-[#111111]'"
+                >+</button>
+              </div>
+            </div>
+
+            <!-- Inline Warning / Blocked Banner -->
+            <div
+              v-if="pendingProblem"
+              class="mt-5 px-3.5 py-2.5 rounded-[12px] text-[12.5px] font-medium flex items-center gap-2"
+              :class="pendingProblem.class"
+            >
+              <TriangleAlert class="w-4 h-4 shrink-0" />
+              <span>{{ pendingProblem.text }}</span>
+            </div>
+          </div>
+
+          <!-- Huge Direct-Thumb Confirm CTA at Bottom (Zero Divider Clutter) -->
+          <div class="px-7 pt-5 pb-7 flex flex-col gap-2.5 shrink-0 select-none">
+            <button
+              type="button"
+              :disabled="Boolean(pendingProblem) || isChecking"
+              @click="confirmPending"
+              class="w-full h-[58px] rounded-[16px] text-[16px] font-medium cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2 transition-all apple-press"
+              :class="isDark ? 'bg-white text-[#111111] hover:bg-neutral-200' : 'bg-[#111111] text-white hover:bg-[#222222]'"
+            >
+              <component :is="mode === 'in' ? LogIn : LogOut" class="w-[18px] h-[18px]" />
+              <span>
+                {{
+                  mode === 'in'
+                    ? (venueCapEnabled && insideCount + pendingPartySize > maxCapacity
+                      ? pick('Room Full', 'Ruangan Penuh')
+                      : (pendingPartySize > 1
+                        ? pick('Confirm Check-In ({count})', 'Konfirmasi Check-In ({count})', { count: pendingPartySize })
+                        : pick('Confirm Check-In', 'Konfirmasi Check-In')))
+                    : pick('Confirm Check-Out', 'Konfirmasi Check-Out')
+                }}
+              </span>
+            </button>
+          </div>
+        </section>
       </div>
     </Transition>
 
     <!-- ================================================================== -->
-    <!-- RESULT OVERLAY (Unmistakable Full-Screen Feedback, Tap to Dismiss) -->
+    <!-- UNIFIED SEAMLESS VERIFICATION -> RESULT STAGE (#f2f2f2 + Ambience) -->
+    <!-- Single persistent stage: zero flash, orb evaporates into ambient   -->
+    <!-- 707 Blue / semantic glow + bare animated 124px SVG icon!           -->
     <!-- ================================================================== -->
-    <Transition name="hud-result">
+    <Transition name="scanner-stage-fade">
       <div
-        v-if="result"
-        class="absolute inset-0 z-30 rounded-[20px] flex flex-col items-center justify-center text-center px-8 cursor-pointer select-none overflow-hidden"
+        v-if="showTechLoader || result"
+        class="absolute inset-0 z-[45] rounded-[20px] overflow-hidden select-none flex flex-col items-center justify-center text-center"
         :class="[
-          resultTheme.bg,
-          isSuccessResult ? '' : 'animate-apple-shake'
+          isDark ? 'bg-[#121215] text-white' : 'bg-[#f2f2f2] text-[#111111]',
+          result ? 'cursor-pointer' : 'cursor-default'
         ]"
-        @click="dismissResult"
+        @click="result ? dismissResult() : undefined"
       >
-        <div v-if="isSuccessResult" class="absolute size-44 rounded-full border border-white/20 apple-shockwave pointer-events-none" />
-        <div v-if="isSuccessResult" class="absolute size-64 rounded-full border border-white/10 apple-shockwave pointer-events-none" style="animation-delay: 180ms;" />
+        <!-- Layered Ambient Radial Glow (Blooms smoothly from center as orb dissolves!) -->
+        <div
+          class="absolute inset-0 pointer-events-none transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]"
+          :class="result ? 'opacity-100 scale-100' : 'opacity-0 scale-75'"
+          :style="result ? resultTheme.ambienceStyle : undefined"
+        />
+        <!-- Secondary Edge Aura Ring for Depth -->
+        <div
+          class="absolute inset-0 pointer-events-none transition-opacity duration-700 ease-out"
+          :class="result ? 'opacity-100' : 'opacity-0'"
+          :style="result ? resultTheme.edgeGlowStyle : undefined"
+        />
 
-        <div class="relative size-22 rounded-full flex items-center justify-center mb-4 apple-faceid-burst" :class="resultTheme.iconWrap">
-          <component :is="resultTheme.icon" class="w-11 h-11" />
-        </div>
-        <p class="text-[13px] uppercase tracking-[0.08em] font-medium opacity-80">{{ resultTheme.kicker }}</p>
-        <p class="text-[clamp(28px,5.5vh,52px)] font-semibold leading-tight tracking-[-0.02em] mt-2 max-w-full truncate">
-          {{ result.name || resultTheme.title }}
-        </p>
-        <p v-if="result.vip" class="mt-2 px-3 py-0.5 rounded-full bg-white text-[#111111] text-[13px] font-semibold animate-apple-scale">VIP</p>
-        <p class="text-[16px] opacity-90 mt-3">{{ result.detail }}</p>
-        <p v-if="result.tail" class="text-[13.5px] opacity-70 mt-1 font-mono">ID ···{{ result.tail }}</p>
-        <div class="absolute bottom-0 left-0 h-[4px] bg-white/75 hud-countdown" :style="{ animationDuration: `${result.hold}ms` }" />
+        <!-- Phase 1: Official 707 Stippled Particle Orb (Softly dissolves out into Result!) -->
+        <Transition name="orb-dissolve">
+          <div
+            v-if="showTechLoader"
+            class="absolute inset-0 z-10 pointer-events-none"
+          >
+            <VerificationOrbOverlay
+              status="checking"
+              :checking-label="loadingStatusLabel"
+              transparent-bg
+            />
+          </div>
+        </Transition>
+
+        <!-- Phase 2: Seamless Result Reveal (Exact same center coordinates as the Orb!) -->
+        <Transition name="result-bloom">
+          <div
+            v-if="result"
+            :key="`res-${result.kind}-${result.tail}-${result.name}`"
+            class="relative z-20 size-full flex flex-col items-center justify-center px-8"
+            :class="isSuccessResult ? '' : 'animate-apple-shake'"
+          >
+            <!-- Subtle Expanding Ambient Sonar Rings on Success / Check-Out -->
+            <div
+              v-if="isSuccessResult"
+              class="absolute size-56 rounded-full border apple-shockwave pointer-events-none"
+              :class="resultTheme.ringClass"
+            />
+            <div
+              v-if="isSuccessResult"
+              class="absolute size-80 rounded-full border apple-shockwave pointer-events-none"
+              :class="resultTheme.ringSoftClass"
+              style="animation-delay: 200ms;"
+            />
+
+            <!-- Large Bare Premium Animated SVG Icon (Zero Container Box!) -->
+            <div
+              class="relative size-[124px] flex items-center justify-center mb-6 scanner-icon-pop"
+              :style="{ color: resultTheme.accent }"
+            >
+              <!-- 1. ADMITTED (Checkmark Ring Path-Draw in 707 Blue) -->
+              <svg v-if="result.kind === 'admitted'" class="size-full overflow-visible" viewBox="0 0 120 120" fill="none">
+                <circle
+                  cx="60" cy="60" r="50"
+                  stroke="currentColor" stroke-width="3.75" stroke-linecap="round"
+                  class="svg-draw-circle"
+                />
+                <path
+                  d="M36 62 L53 78 L86 43"
+                  stroke="currentColor" stroke-width="5.25" stroke-linecap="round" stroke-linejoin="round"
+                  class="svg-draw-check"
+                />
+              </svg>
+
+              <!-- 2. CHECKED OUT (Door Frame + Sliding Exit Arrow) -->
+              <svg v-else-if="result.kind === 'checked_out'" class="size-full overflow-visible" viewBox="0 0 120 120" fill="none">
+                <path
+                  d="M54 24 H34 C28.5 24 24 28.5 24 34 V86 C24 91.5 28.5 96 34 96 H54"
+                  stroke="currentColor" stroke-width="4.25" stroke-linecap="round" stroke-linejoin="round"
+                  class="svg-draw-stroke"
+                />
+                <g class="svg-slide-out">
+                  <path d="M50 60 H94" stroke="currentColor" stroke-width="4.75" stroke-linecap="round" />
+                  <path d="M77 43 L95 60 L77 77" stroke="currentColor" stroke-width="4.75" stroke-linecap="round" stroke-linejoin="round" />
+                </g>
+              </svg>
+
+              <!-- 3. ALREADY CHECKED IN (Animated Alert Triangle + !) -->
+              <svg v-else-if="result.kind === 'already'" class="size-full overflow-visible" viewBox="0 0 120 120" fill="none">
+                <path
+                  d="M60 18 L106 96 C108 99.5 105.5 104 101.5 104 H18.5 C14.5 104 12 99.5 14 96 L60 18 Z"
+                  stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"
+                  class="svg-draw-circle"
+                />
+                <path d="M60 46 V72" stroke="currentColor" stroke-width="5.25" stroke-linecap="round" class="svg-draw-mark" />
+                <circle cx="60" cy="87" r="3.5" fill="currentColor" class="svg-pop-dot" />
+              </svg>
+
+              <!-- 4. ROOM FULL (Crowd / Barrier) -->
+              <svg v-else-if="result.kind === 'capacity_exceeded'" class="size-full overflow-visible" viewBox="0 0 120 120" fill="none">
+                <circle cx="48" cy="42" r="14" stroke="currentColor" stroke-width="4" class="svg-draw-stroke" />
+                <path d="M22 92 C22 76 33 66 48 66 C63 66 74 76 74 92" stroke="currentColor" stroke-width="4" stroke-linecap="round" class="svg-draw-stroke" />
+                <circle cx="80" cy="46" r="10.5" stroke="currentColor" stroke-width="3.6" stroke-opacity="0.7" class="svg-draw-stroke" />
+                <path d="M98 92 C98 80 90 71 79 69" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-opacity="0.7" class="svg-draw-stroke" />
+                <path d="M22 22 L98 98" stroke="currentColor" stroke-width="4.75" stroke-linecap="round" class="svg-draw-x1" />
+              </svg>
+
+              <!-- 5. WRONG EVENT DAY (Calendar + Drawn X) -->
+              <svg v-else-if="result.kind === 'wrong_date'" class="size-full overflow-visible" viewBox="0 0 120 120" fill="none">
+                <rect x="20" y="28" width="80" height="72" rx="14" stroke="currentColor" stroke-width="4" class="svg-draw-circle" />
+                <path d="M40 18 V34 M80 18 V34 M20 48 H100" stroke="currentColor" stroke-width="4" stroke-linecap="round" />
+                <path d="M46 62 L74 88" stroke="currentColor" stroke-width="4.75" stroke-linecap="round" class="svg-draw-x1" />
+                <path d="M74 62 L46 88" stroke="currentColor" stroke-width="4.75" stroke-linecap="round" class="svg-draw-x2" />
+              </svg>
+
+              <!-- 6. PENDING / WAITLIST (Precision Animated Hourglass) -->
+              <svg v-else-if="result.kind === 'pending' || result.kind === 'waitlisted'" class="size-full overflow-visible" viewBox="0 0 120 120" fill="none">
+                <path d="M32 22 H88 M32 98 H88" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" />
+                <path
+                  d="M38 22 V36 C38 48 52 56 60 60 C68 56 82 48 82 36 V22"
+                  stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"
+                  class="svg-draw-stroke"
+                />
+                <path
+                  d="M38 98 V84 C38 72 52 64 60 60 C68 64 82 72 82 84 V98"
+                  stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"
+                  class="svg-draw-stroke"
+                />
+                <circle cx="60" cy="76" r="4" fill="currentColor" class="scanner-core-pulse" />
+              </svg>
+
+              <!-- 7. INVALID / DECLINED / ERROR (Circle + Sequential Drawn X) -->
+              <svg v-else class="size-full overflow-visible" viewBox="0 0 120 120" fill="none">
+                <circle
+                  cx="60" cy="60" r="50"
+                  stroke="currentColor" stroke-width="3.75" stroke-linecap="round"
+                  class="svg-draw-circle"
+                />
+                <path d="M42 42 L78 78" stroke="currentColor" stroke-width="5.25" stroke-linecap="round" class="svg-draw-x1" />
+                <path d="M78 42 L42 78" stroke="currentColor" stroke-width="5.25" stroke-linecap="round" class="svg-draw-x2" />
+              </svg>
+            </div>
+
+            <!-- Editorial Result Typography -->
+            <span
+              class="font-mono text-[12px] font-medium uppercase tracking-[0.1em]"
+              :style="{ color: resultTheme.accent }"
+            >
+              {{ resultTheme.kicker }}
+            </span>
+            <p class="text-[clamp(28px,5.2vh,50px)] font-semibold leading-tight tracking-[-0.025em] mt-2.5 max-w-full truncate">
+              {{ result.name || resultTheme.title }}
+            </p>
+            <span
+              v-if="result.vip"
+              class="mt-2.5 px-3 py-0.5 rounded-full text-[12px] font-semibold animate-apple-scale"
+              :class="isDark ? 'bg-white text-[#111111]' : 'bg-[#111111] text-white'"
+            >VIP</span>
+            <p class="text-[15.5px] mt-3 max-w-[460px] leading-snug" :class="isDark ? 'text-white/75' : 'text-[#52525b]'">
+              {{ result.detail }}
+            </p>
+            <p v-if="result.tail" class="text-[12.5px] mt-1.5 font-mono" :class="isDark ? 'text-white/45' : 'text-[#86868b]'">
+              ID ···{{ result.tail }}
+            </p>
+            <p class="absolute bottom-5 text-[11.5px]" :class="isDark ? 'text-white/40' : 'text-black/40'">
+              {{ pick('Tap anywhere to scan next', 'Ketuk di mana saja untuk scan berikutnya') }}
+            </p>
+            <div
+              class="absolute bottom-0 left-0 h-[3.5px] hud-countdown"
+              :style="{ animationDuration: `${result.hold}ms`, backgroundColor: resultTheme.accent }"
+            />
+          </div>
+        </Transition>
       </div>
     </Transition>
   </div>
@@ -818,12 +1092,12 @@
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue';
 import {
   LogIn, LogOut, Volume2, VolumeX, Maximize2, Minimize2, ScanLine, Camera, VideoOff, SwitchCamera, Flashlight,
-  CircleCheck, TriangleAlert, OctagonX, DoorOpen, Undo2, X, Delete, Hourglass, Search, Keyboard,
-  RefreshCw, BellRing
+  TriangleAlert, Undo2, X, Delete, Search, Keyboard, RefreshCw, BellRing
 } from 'lucide-vue-next';
 import type { EventConfig } from '../../types/editor.ts';
 import { useThemeStore } from '../../stores/themeStore.ts';
 import { useI18n } from '../../i18n/index.ts';
+import VerificationOrbOverlay from '../editor/widgets/VerificationOrbOverlay.vue';
 import {
   type Submission, type CheckInResult, checkInCode, patchSubmission, guestName, guestType, guestEmail, accessId, initials,
   formatTime, formatValue, normalizeStatus, findGuestsByShortCode, codeTail, phoneTail, maskEmail,
@@ -854,6 +1128,7 @@ const mutedClass = computed(() => isDark.value ? 'text-white/50' : 'text-[#6e6e7
 
 const HOLD_OK_MS = 1400;
 const HOLD_PROBLEM_MS = 3200;
+const MIN_VERIFY_MS = 2000;
 
 const KEY_ROWS = [
   ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'],
@@ -871,6 +1146,16 @@ const activeTab = ref<'lookup' | 'queue' | 'log'>('lookup');
 const mode = ref<'in' | 'out'>('in');
 const codeInput = ref('');
 const isChecking = ref(false);
+const showTechLoader = ref(false);
+const loadingGuestName = ref('');
+const loadingStatusLabel = computed(() => {
+  const base = mode.value === 'out'
+    ? pick('Processing check-out…', 'Memproses check-out…')
+    : pick('Verifying pass…', 'Memverifikasi tiket…');
+  return loadingGuestName.value ? `${base} · ${loadingGuestName.value}` : base;
+});
+const cameraError = ref<string | null>(null);
+const lastScanSummary = ref<{ ok: boolean; text: string } | null>(null);
 const soundOn = ref(true);
 const isFullscreen = ref(false);
 // Always active by default so tablets at the door never pop up the OS keyboard and crush the viewport.
@@ -1123,7 +1408,7 @@ function matchChipClass(g: Submission): string {
   if (isGuestInside(g)) {
     return isDark.value ? 'bg-amber-500/18 text-amber-300' : 'bg-amber-50 text-amber-700';
   }
-  return isDark.value ? 'bg-emerald-500/18 text-emerald-300' : 'bg-emerald-50 text-emerald-700';
+  return isDark.value ? 'bg-[#0D72CB]/25 text-[#93C5FD]' : 'bg-[#0D72CB]/10 text-[#0D72CB]';
 }
 
 function press(key: string) {
@@ -1239,12 +1524,76 @@ const pendingSessions = computed(() => {
 });
 
 const SCANNER_SYSTEM_KEYS = new Set([
-  'fullname', 'name', 'email', 'whatsapp', 'phone', 'mobile', 'hp',
+  'fullname', 'full name', 'name', 'email', 'whatsapp', 'phone', 'mobile', 'hp',
   'access valid for', 'selected_sessions', 'sessions', 'book your spot',
   'spot / session', 'event_date', 'eventdate', 'event_iso_date',
   'guest type', 'queue_number', 'party_size', 'verification_token',
   'passcode', 'access_passcode', 'submittedat'
 ]);
+
+const IDENTITY_SUBTITLE_KEYS = ['job position', 'job_position', 'role', 'title', 'organization', 'company', 'department'];
+
+const pendingIdentitySubtitle = computed(() => {
+  const fd = pending.value?.form_data;
+  if (!fd || typeof fd !== 'object') return '';
+  const parts: string[] = [];
+  const used = new Set<string>();
+  for (const want of IDENTITY_SUBTITLE_KEYS) {
+    if (parts.length >= 2) break;
+    for (const [k, raw] of Object.entries(fd)) {
+      const low = k.trim().toLowerCase();
+      if (low === want && !used.has(low) && raw !== null && raw !== undefined && typeof raw !== 'object') {
+        const val = String(raw).trim();
+        if (val && val.length <= 64) {
+          parts.push(val);
+          used.add(low);
+          break;
+        }
+      }
+    }
+  }
+  return parts.join(' · ');
+});
+
+const pendingDetailRows = computed<Array<{ label: string; value: string; mono?: boolean }>>(() => {
+  const g = pending.value;
+  if (!g) return [];
+  const out: Array<{ label: string; value: string; mono?: boolean }> = [];
+  if (phoneTail(g)) {
+    out.push({ label: 'WhatsApp', value: `···${phoneTail(g)}`, mono: true });
+  }
+  if (guestEmail(g)) {
+    out.push({ label: 'Email', value: maskEmail(guestEmail(g)) });
+  }
+  const gType = guestType(g);
+  if (gType && !isVip(g)) {
+    out.push({ label: pick('Pass', 'Tiket'), value: gType });
+  }
+  if (pendingSessions.value) {
+    out.push({ label: pick('Valid Date', 'Tanggal Berlaku'), value: pendingSessions.value });
+  }
+  const subtitleKeySet = new Set(IDENTITY_SUBTITLE_KEYS);
+  for (const extra of pendingExtraDetails.value) {
+    if (subtitleKeySet.has(extra.label.toLowerCase())) continue;
+    out.push({ label: extra.label, value: extra.value });
+  }
+  return out;
+});
+
+function guestContextTag(g: Submission): string {
+  const fd = g?.form_data;
+  if (!fd || typeof fd !== 'object') return '';
+  const preferredKeys = ['organization', 'company', 'department', 'job position', 'job_position', 'role', 'title', 'employee id', 'employee_id', 'id', 'nik'];
+  for (const want of preferredKeys) {
+    for (const [k, raw] of Object.entries(fd)) {
+      if (k.trim().toLowerCase() === want && raw !== null && raw !== undefined && typeof raw !== 'object') {
+        const val = String(raw).trim();
+        if (val && val.length <= 48) return val;
+      }
+    }
+  }
+  return '';
+}
 
 const pendingExtraDetails = computed<Array<{ label: string; value: string }>>(() => {
   const fd = pending.value?.form_data;
@@ -1262,12 +1611,19 @@ const pendingExtraDetails = computed<Array<{ label: string; value: string }>>(()
   return items;
 });
 
-function confirmPending() {
+async function confirmPending() {
   const g = pending.value;
-  if (!g || pendingProblem.value || isChecking.value) return;
+  if (!g || pendingProblem.value || isChecking.value || showTechLoader.value) return;
+  const guestDisplayName = guestName(g);
   const pSize = showPartySizeStepper.value ? pendingPartySize.value : 1;
   pending.value = null;
-  void submitCode(accessId(g), pSize);
+
+  // Show official 707 stippled orb loading transition before blooming into full-page result
+  loadingGuestName.value = guestDisplayName;
+  showTechLoader.value = true;
+
+  const startedAt = Date.now();
+  await submitCode(accessId(g), pSize, startedAt);
 }
 
 function onEnter() {
@@ -1286,33 +1642,196 @@ function onEnter() {
   void submitCode(raw);
 }
 
-/* ---------- Result Theming ---------- */
+/* ---------- Live QR Scanning Status States & Result Theming ---------- */
+const scanVisualState = computed<'standby' | 'camera_error' | 'scanning' | 'verifying' | 'confirming' | 'result'>(() => {
+  if (result.value) return 'result';
+  if (isChecking.value) return 'verifying';
+  if (pending.value) return 'confirming';
+  if (!cameraOn.value) return cameraError.value ? 'camera_error' : 'standby';
+  return 'scanning';
+});
+
+const scanStatusPill = computed(() => {
+  if (scanVisualState.value === 'verifying') {
+    return {
+      label: pick('Verifying pass…', 'Memverifikasi tiket…'),
+      pillClass: 'bg-[#0D72CB]/85 border-[#60A5FA]/50 text-white',
+      dotClass: 'bg-white'
+    };
+  }
+  if (scanVisualState.value === 'confirming') {
+    return {
+      label: pick('Awaiting confirmation', 'Menunggu konfirmasi'),
+      pillClass: 'bg-black/70 border-white/15 text-white/85',
+      dotClass: 'bg-[#0D72CB]'
+    };
+  }
+  return {
+    label: mode.value === 'out'
+      ? pick('Align QR pass to check out', 'Arahkan QR untuk check-out')
+      : pick('Align QR pass inside frame', 'Arahkan tiket QR di dalam kotak'),
+    pillClass: 'bg-black/65 border-white/15 text-white/95',
+    dotClass: mode.value === 'out' ? 'bg-amber-400 animate-pulse' : 'bg-[#38BDF8] animate-pulse'
+  };
+});
+
 const resultTheme = computed(() => {
+  const dark = isDark.value;
   switch (result.value?.kind) {
     case 'admitted':
-      return { bg: 'bg-moss-600 text-white', iconWrap: 'bg-white text-moss-600', icon: CircleCheck, kicker: pick('Access Granted', 'Akses Diterima'), title: pick('Welcome In', 'Silakan Masuk') };
+      return {
+        accent: dark ? '#60A5FA' : '#0D72CB',
+        ambienceStyle: {
+          background: dark
+            ? 'radial-gradient(ellipse 68% 62% at 50% 42%, rgba(13,114,203,0.42) 0%, rgba(56,189,248,0.14) 44%, transparent 78%)'
+            : 'radial-gradient(ellipse 68% 62% at 50% 42%, rgba(13,114,203,0.22) 0%, rgba(56,189,248,0.10) 45%, transparent 78%)'
+        },
+        edgeGlowStyle: {
+          boxShadow: dark
+            ? 'inset 0 0 90px rgba(13,114,203,0.34)'
+            : 'inset 0 0 90px rgba(13,114,203,0.16)'
+        },
+        ringClass: dark ? 'border-[#60A5FA]/35' : 'border-[#0D72CB]/28',
+        ringSoftClass: dark ? 'border-[#60A5FA]/18' : 'border-[#0D72CB]/14',
+        kicker: pick('Access Granted', 'Akses Diterima'),
+        title: pick('Welcome In', 'Silakan Masuk')
+      };
     case 'checked_out':
-      return { bg: 'bg-neutral-800 text-white', iconWrap: 'bg-white text-black', icon: DoorOpen, kicker: pick('Checked Out', 'Sudah Check-Out'), title: pick('See You Again', 'Sampai Jumpa') };
+      return {
+        accent: dark ? '#E4E4E7' : '#27272A',
+        ambienceStyle: {
+          background: dark
+            ? 'radial-gradient(ellipse 64% 58% at 50% 42%, rgba(255,255,255,0.12) 0%, transparent 72%)'
+            : 'radial-gradient(ellipse 64% 58% at 50% 42%, rgba(17,17,17,0.09) 0%, transparent 72%)'
+        },
+        edgeGlowStyle: {
+          boxShadow: dark ? 'inset 0 0 70px rgba(255,255,255,0.08)' : 'inset 0 0 70px rgba(17,17,17,0.08)'
+        },
+        ringClass: dark ? 'border-white/25' : 'border-black/15',
+        ringSoftClass: dark ? 'border-white/12' : 'border-black/[0.08]',
+        kicker: pick('Checked Out', 'Sudah Check-Out'),
+        title: pick('See You Again', 'Sampai Jumpa')
+      };
     case 'already':
-      return { bg: 'bg-bronze-700 text-white', iconWrap: 'bg-white text-bronze-700', icon: TriangleAlert, kicker: pick('Already Checked In', 'Sudah Check-In'), title: pick('Pass Already Used', 'Tiket Sudah Dipakai') };
+      return {
+        accent: dark ? '#FBBF24' : '#B45309',
+        ambienceStyle: {
+          background: dark
+            ? 'radial-gradient(ellipse 68% 62% at 50% 42%, rgba(245,158,11,0.34) 0%, rgba(217,119,6,0.12) 45%, transparent 78%)'
+            : 'radial-gradient(ellipse 68% 62% at 50% 42%, rgba(245,158,11,0.22) 0%, rgba(251,191,36,0.09) 45%, transparent 78%)'
+        },
+        edgeGlowStyle: {
+          boxShadow: dark ? 'inset 0 0 90px rgba(245,158,11,0.28)' : 'inset 0 0 90px rgba(217,119,6,0.15)'
+        },
+        ringClass: 'border-amber-500/30',
+        ringSoftClass: 'border-amber-500/15',
+        kicker: pick('Already Checked In', 'Sudah Check-In'),
+        title: pick('Pass Already Used', 'Tiket Sudah Dipakai')
+      };
     case 'capacity_exceeded':
-      return { bg: 'bg-oxblood-800 text-white', iconWrap: 'bg-white text-oxblood-800', icon: TriangleAlert, kicker: pick('Room Full', 'Ruangan Penuh'), title: pick('Entry Blocked', 'Masuk Ditolak') };
+      return {
+        accent: dark ? '#FB7185' : '#BE123C',
+        ambienceStyle: {
+          background: dark
+            ? 'radial-gradient(ellipse 68% 62% at 50% 42%, rgba(225,29,72,0.36) 0%, rgba(190,18,60,0.14) 45%, transparent 78%)'
+            : 'radial-gradient(ellipse 68% 62% at 50% 42%, rgba(225,29,72,0.20) 0%, rgba(251,113,133,0.09) 45%, transparent 78%)'
+        },
+        edgeGlowStyle: {
+          boxShadow: dark ? 'inset 0 0 90px rgba(225,29,72,0.32)' : 'inset 0 0 90px rgba(190,18,60,0.16)'
+        },
+        ringClass: 'border-rose-500/30',
+        ringSoftClass: 'border-rose-500/15',
+        kicker: pick('Room Full', 'Ruangan Penuh'),
+        title: pick('Entry Blocked', 'Masuk Ditolak')
+      };
     case 'wrong_date':
-      return { bg: 'bg-oxblood-800 text-white', iconWrap: 'bg-white text-oxblood-800', icon: TriangleAlert, kicker: pick('Wrong Day', 'Salah Hari'), title: pick('Not Valid Today', 'Tidak Berlaku Hari Ini') };
+      return {
+        accent: dark ? '#FB7185' : '#BE123C',
+        ambienceStyle: {
+          background: dark
+            ? 'radial-gradient(ellipse 68% 62% at 50% 42%, rgba(225,29,72,0.36) 0%, rgba(190,18,60,0.14) 45%, transparent 78%)'
+            : 'radial-gradient(ellipse 68% 62% at 50% 42%, rgba(225,29,72,0.20) 0%, rgba(251,113,133,0.09) 45%, transparent 78%)'
+        },
+        edgeGlowStyle: {
+          boxShadow: dark ? 'inset 0 0 90px rgba(225,29,72,0.32)' : 'inset 0 0 90px rgba(190,18,60,0.16)'
+        },
+        ringClass: 'border-rose-500/30',
+        ringSoftClass: 'border-rose-500/15',
+        kicker: pick('Wrong Day', 'Salah Hari'),
+        title: pick('Not Valid Today', 'Tidak Berlaku Hari Ini')
+      };
     case 'pending':
-      return { bg: 'bg-oxblood-700 text-white', iconWrap: 'bg-white text-oxblood-700', icon: Hourglass, kicker: pick('Not Approved', 'Belum Disetujui'), title: pick('Pending Review', 'Menunggu Review') };
+      return {
+        accent: dark ? '#FBBF24' : '#B45309',
+        ambienceStyle: {
+          background: dark
+            ? 'radial-gradient(ellipse 68% 62% at 50% 42%, rgba(245,158,11,0.32) 0%, transparent 76%)'
+            : 'radial-gradient(ellipse 68% 62% at 50% 42%, rgba(245,158,11,0.20) 0%, transparent 76%)'
+        },
+        edgeGlowStyle: {
+          boxShadow: dark ? 'inset 0 0 90px rgba(245,158,11,0.26)' : 'inset 0 0 90px rgba(217,119,6,0.14)'
+        },
+        ringClass: 'border-amber-500/30',
+        ringSoftClass: 'border-amber-500/15',
+        kicker: pick('Not Approved', 'Belum Disetujui'),
+        title: pick('Pending Review', 'Menunggu Review')
+      };
     case 'waitlisted':
-      return { bg: 'bg-oxblood-700 text-white', iconWrap: 'bg-white text-oxblood-700', icon: Hourglass, kicker: pick('Not Admitted', 'Belum Bisa Masuk'), title: pick('On the Waitlist', 'Daftar Tunggu') };
+      return {
+        accent: dark ? '#FBBF24' : '#B45309',
+        ambienceStyle: {
+          background: dark
+            ? 'radial-gradient(ellipse 68% 62% at 50% 42%, rgba(245,158,11,0.32) 0%, transparent 76%)'
+            : 'radial-gradient(ellipse 68% 62% at 50% 42%, rgba(245,158,11,0.20) 0%, transparent 76%)'
+        },
+        edgeGlowStyle: {
+          boxShadow: dark ? 'inset 0 0 90px rgba(245,158,11,0.26)' : 'inset 0 0 90px rgba(217,119,6,0.14)'
+        },
+        ringClass: 'border-amber-500/30',
+        ringSoftClass: 'border-amber-500/15',
+        kicker: pick('On Waitlist', 'Daftar Tunggu'),
+        title: pick('On the Waitlist', 'Daftar Tunggu')
+      };
     case 'declined':
-      return { bg: 'bg-oxblood-700 text-white', iconWrap: 'bg-white text-oxblood-700', icon: OctagonX, kicker: pick('Not Admitted', 'Tidak Dapat Masuk'), title: pick('Declined', 'Ditolak') };
+      return {
+        accent: dark ? '#FB7185' : '#BE123C',
+        ambienceStyle: {
+          background: dark
+            ? 'radial-gradient(ellipse 68% 62% at 50% 42%, rgba(225,29,72,0.36) 0%, transparent 78%)'
+            : 'radial-gradient(ellipse 68% 62% at 50% 42%, rgba(225,29,72,0.20) 0%, transparent 78%)'
+        },
+        edgeGlowStyle: {
+          boxShadow: dark ? 'inset 0 0 90px rgba(225,29,72,0.32)' : 'inset 0 0 90px rgba(190,18,60,0.16)'
+        },
+        ringClass: 'border-rose-500/30',
+        ringSoftClass: 'border-rose-500/15',
+        kicker: pick('Not Admitted', 'Tidak Dapat Masuk'),
+        title: pick('Declined', 'Ditolak')
+      };
     default:
-      return { bg: 'bg-oxblood-700 text-white', iconWrap: 'bg-white text-oxblood-700', icon: OctagonX, kicker: pick('Access Denied', 'Akses Ditolak'), title: pick('Invalid Pass', 'Tiket Tidak Valid') };
+      return {
+        accent: dark ? '#FB7185' : '#BE123C',
+        ambienceStyle: {
+          background: dark
+            ? 'radial-gradient(ellipse 68% 62% at 50% 42%, rgba(225,29,72,0.36) 0%, transparent 78%)'
+            : 'radial-gradient(ellipse 68% 62% at 50% 42%, rgba(225,29,72,0.20) 0%, transparent 78%)'
+        },
+        edgeGlowStyle: {
+          boxShadow: dark ? 'inset 0 0 90px rgba(225,29,72,0.32)' : 'inset 0 0 90px rgba(190,18,60,0.16)'
+        },
+        ringClass: 'border-rose-500/30',
+        ringSoftClass: 'border-rose-500/15',
+        kicker: pick('Access Denied', 'Akses Ditolak'),
+        title: pick('Invalid Pass', 'Tiket Tidak Valid')
+      };
   }
 });
 
 const frameColor = computed(() => {
+  if (scanVisualState.value === 'verifying') return 'border-[#60A5FA]';
+  if (scanVisualState.value === 'confirming') return 'border-[#60A5FA]/80';
   switch (result.value?.kind) {
-    case 'admitted': return 'border-emerald-300';
+    case 'admitted': return 'border-[#38BDF8]';
     case 'already': return 'border-amber-300';
     case 'capacity_exceeded':
     case 'wrong_date':
@@ -1321,7 +1840,7 @@ const frameColor = computed(() => {
     case 'waitlisted':
     case 'declined':
     case 'error': return 'border-rose-300';
-    default: return 'border-white/75';
+    default: return mode.value === 'out' ? 'border-amber-300/90' : 'border-white/90';
   }
 });
 
@@ -1330,12 +1849,26 @@ let resultTimer: ReturnType<typeof setTimeout> | null = null;
 let lastScannedCode = '';
 let lastScannedAt = 0;
 
-async function submitCode(raw: string, partySize: number = 1) {
+async function submitCode(raw: string, partySize: number = 1, loaderStartedAt?: number) {
   const code = raw.trim();
-  if (!code || isChecking.value) return;
-  if (code === lastScannedCode && Date.now() - lastScannedAt < 3500) return;
+  if (!code || isChecking.value) {
+    showTechLoader.value = false;
+    return;
+  }
+  if (code === lastScannedCode && Date.now() - lastScannedAt < 3500) {
+    showTechLoader.value = false;
+    return;
+  }
   lastScannedCode = code;
   lastScannedAt = Date.now();
+
+  const minBeat = async () => {
+    if (!loaderStartedAt) return;
+    const elapsed = Date.now() - loaderStartedAt;
+    if (elapsed < MIN_VERIFY_MS) {
+      await new Promise(resolve => setTimeout(resolve, MIN_VERIFY_MS - elapsed));
+    }
+  };
 
   const matchedInAll = (props.rows || []).find(r =>
     (r.ticket_code && r.ticket_code.toLowerCase() === code.toLowerCase()) ||
@@ -1343,6 +1876,7 @@ async function submitCode(raw: string, partySize: number = 1) {
   );
   if (matchedInAll && isDailyOrMultiday.value && !isSubmissionForToday(matchedInAll)) {
     const passDate = extractSubmissionDate(matchedInAll) || pick('another date', 'tanggal lain');
+    await minBeat();
     showResult({
       kind: 'wrong_date',
       name: guestName(matchedInAll),
@@ -1355,9 +1889,15 @@ async function submitCode(raw: string, partySize: number = 1) {
   }
 
   isChecking.value = true;
+  if (!loaderStartedAt) {
+    loadingGuestName.value = matchedInAll ? guestName(matchedInAll) : '';
+    showTechLoader.value = true;
+    loaderStartedAt = Date.now();
+  }
   codeInput.value = '';
   try {
     const res = await checkInCode(code, props.pageIds, mode.value, effectiveOperator.value, partySize);
+    await minBeat();
     const guest = res.data || null;
     if (guest) emit('updated', [guest]);
     emit('refresh');
@@ -1408,8 +1948,19 @@ async function submitCode(raw: string, partySize: number = 1) {
 }
 
 function showResult(r: ScanResult) {
+  showTechLoader.value = false;
+  loadingGuestName.value = '';
   result.value = r;
   feedback(r.kind);
+  const ok = r.kind === 'admitted' || r.kind === 'checked_out';
+  const label = r.name || r.detail || '';
+  if (label) {
+    const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    lastScanSummary.value = {
+      ok,
+      text: `${ok ? (r.kind === 'checked_out' ? pick('Out', 'Keluar') : pick('In', 'Masuk')) : pick('Blocked', 'Ditolak')} · ${label} · ${nowTime}`
+    };
+  }
   if (resultTimer) clearTimeout(resultTimer);
   resultTimer = setTimeout(dismissResult, r.hold);
 }
@@ -1532,6 +2083,7 @@ async function createDecoder(): Promise<FrameDecoder> {
 
 async function startCamera(nextFacing?: 'environment' | 'user') {
   if (nextFacing) facingMode.value = nextFacing;
+  cameraError.value = null;
   stopCamera();
   try {
     stream = await navigator.mediaDevices.getUserMedia({
@@ -1552,7 +2104,9 @@ async function startCamera(nextFacing?: 'environment' | 'user') {
     decodeFrame = await createDecoder();
     scanLoop();
   } catch {
-    emit('toast', pick('Camera permission denied or unavailable on this device.', 'Izin kamera ditolak atau kamera tidak tersedia di perangkat ini.'));
+    const msg = pick('Camera permission was denied or no camera is available on this device. USB & Bluetooth scanners still work.', 'Izin kamera ditolak atau kamera tidak tersedia di perangkat ini. Scanner USB & Bluetooth tetap aktif.');
+    cameraError.value = msg;
+    emit('toast', pick('Camera unavailable on this device.', 'Kamera tidak tersedia di perangkat ini.'));
     stopCamera();
   }
 }
@@ -1681,13 +2235,109 @@ onUnmounted(() => {
 
 .hud-scanline {
   position: absolute;
-  left: 4%;
-  right: 4%;
+  left: 6%;
+  right: 6%;
   height: 2px;
   border-radius: 2px;
-  background: linear-gradient(90deg, transparent 0%, rgba(52, 211, 153, 0.28) 20%, rgba(255, 255, 255, 0.95) 50%, rgba(52, 211, 153, 0.28) 80%, transparent 100%);
-  box-shadow: 0 0 18px 3px rgba(52, 211, 153, 0.5), 0 0 4px 1px rgba(255, 255, 255, 0.85);
-  animation: hud-sweep 2.2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  background: linear-gradient(90deg, transparent 0%, rgba(56, 189, 248, 0.45) 20%, rgba(255, 255, 255, 0.95) 50%, rgba(56, 189, 248, 0.45) 80%, transparent 100%);
+  box-shadow: 0 0 18px 3px rgba(13, 114, 203, 0.55), 0 0 4px 1px rgba(255, 255, 255, 0.85);
+  animation: hud-sweep 2.1s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+.hud-scanline.is-exit {
+  background: linear-gradient(90deg, transparent 0%, rgba(251, 191, 36, 0.4) 20%, rgba(255, 255, 255, 0.95) 50%, rgba(251, 191, 36, 0.4) 80%, transparent 100%);
+  box-shadow: 0 0 18px 3px rgba(251, 191, 36, 0.5), 0 0 4px 1px rgba(255, 255, 255, 0.85);
+}
+
+/* 707 Tech Loading Dual-Orbit Animations */
+.scanner-orbit-slow {
+  transform-origin: 58px 58px;
+  animation: scanner-spin 10s linear infinite;
+}
+.scanner-orbit-fast {
+  transform-origin: 58px 58px;
+  animation: scanner-spin 0.9s cubic-bezier(0.45, 0.1, 0.55, 0.9) infinite;
+}
+.scanner-orbit-reverse {
+  transform-origin: 58px 58px;
+  animation: scanner-spin-rev 1.35s linear infinite;
+}
+.scanner-core-pulse {
+  transform-origin: 58px 58px;
+  animation: scanner-pulse 1.2s ease-in-out infinite;
+}
+@keyframes scanner-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes scanner-spin-rev {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+@keyframes scanner-pulse {
+  0%, 100% { transform: scale(0.92); opacity: 0.7; }
+  50% { transform: scale(1.22); opacity: 1; }
+}
+
+/* Premium Bare SVG Result Icon Animations */
+.scanner-icon-pop {
+  animation: scanner-spring-pop 460ms cubic-bezier(0.18, 0.9, 0.3, 1.18) both;
+}
+@keyframes scanner-spring-pop {
+  0% { opacity: 0; transform: scale(0.76); }
+  65% { opacity: 1; transform: scale(1.06); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+.svg-draw-circle {
+  stroke-dasharray: 340;
+  stroke-dashoffset: 340;
+  animation: svg-draw 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.svg-draw-check {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: svg-draw 280ms cubic-bezier(0.22, 1, 0.36, 1) 180ms forwards;
+}
+.svg-draw-stroke {
+  stroke-dasharray: 220;
+  stroke-dashoffset: 220;
+  animation: svg-draw 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.svg-draw-mark {
+  stroke-dasharray: 40;
+  stroke-dashoffset: 40;
+  animation: svg-draw 220ms cubic-bezier(0.22, 1, 0.36, 1) 180ms forwards;
+}
+.svg-pop-dot {
+  transform-origin: 60px 87px;
+  opacity: 0;
+  animation: svg-dot-pop 220ms cubic-bezier(0.22, 1, 0.36, 1) 310ms forwards;
+}
+.svg-slide-out {
+  opacity: 0;
+  animation: svg-slide-right 420ms cubic-bezier(0.18, 0.9, 0.3, 1.12) 120ms forwards;
+}
+.svg-draw-x1 {
+  stroke-dasharray: 120;
+  stroke-dashoffset: 120;
+  animation: svg-draw 220ms cubic-bezier(0.22, 1, 0.36, 1) 140ms forwards;
+}
+.svg-draw-x2 {
+  stroke-dasharray: 120;
+  stroke-dashoffset: 120;
+  animation: svg-draw 220ms cubic-bezier(0.22, 1, 0.36, 1) 260ms forwards;
+}
+
+@keyframes svg-draw {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes svg-dot-pop {
+  0% { opacity: 0; transform: scale(0.2); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes svg-slide-right {
+  0% { opacity: 0; transform: translateX(-14px); }
+  100% { opacity: 1; transform: translateX(0); }
 }
 @keyframes hud-sweep {
   0% { top: 4%; opacity: 0; }
@@ -1708,8 +2358,49 @@ onUnmounted(() => {
   to { width: 0%; }
 }
 
-.hud-result-enter-active { transition: opacity 0.14s ease, transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
-.hud-result-leave-active { transition: opacity 0.16s ease; }
-.hud-result-enter-from { opacity: 0; transform: scale(1.02); }
+/* Seamless Stage Cross-Fade + Orb Dissolve -> Result Bloom Choreography */
+.scanner-stage-fade-enter-active {
+  transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.scanner-stage-fade-leave-active {
+  transition: opacity 320ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.scanner-stage-fade-enter-from,
+.scanner-stage-fade-leave-to {
+  opacity: 0;
+}
+
+.orb-dissolve-enter-active {
+  transition: opacity 300ms ease-out, transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.orb-dissolve-leave-active {
+  transition: opacity 420ms cubic-bezier(0.4, 0, 0.2, 1), transform 460ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.orb-dissolve-enter-from {
+  opacity: 0;
+  transform: scale(0.94);
+}
+.orb-dissolve-leave-to {
+  opacity: 0;
+  transform: scale(1.12);
+}
+
+.result-bloom-enter-active {
+  transition: opacity 420ms cubic-bezier(0.16, 1, 0.3, 1) 80ms, transform 480ms cubic-bezier(0.16, 1, 0.3, 1) 80ms;
+}
+.result-bloom-leave-active {
+  transition: opacity 240ms ease;
+}
+.result-bloom-enter-from {
+  opacity: 0;
+  transform: scale(0.94) translateY(6px);
+}
+.result-bloom-leave-to {
+  opacity: 0;
+}
+
+.hud-result-enter-active { transition: opacity 0.2s ease, transform 0.26s cubic-bezier(0.16, 1, 0.3, 1); }
+.hud-result-leave-active { transition: opacity 0.2s ease; }
+.hud-result-enter-from { opacity: 0; transform: scale(0.98); }
 .hud-result-leave-to { opacity: 0; }
 </style>

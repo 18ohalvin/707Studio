@@ -1,15 +1,19 @@
 <template>
   <section
-    class="inspector-disclosure w-full flex flex-col mt-[4px] first:mt-0"
+    class="inspector-disclosure w-full flex flex-col mt-[6px] first:mt-0"
   >
     <!-- Apple Pixelmator Pro Disclosure Header Row (▸ Title ...... Summary) -->
     <button
       type="button"
       @click="toggle"
-      class="mx-[8px] h-[42px] px-[10px] rounded-[11px] flex items-center justify-between gap-2 text-left cursor-pointer transition-colors select-none group"
-      :class="isDark
-        ? 'hover:bg-white/[0.05] active:bg-white/[0.08]'
-        : 'hover:bg-black/[0.04] active:bg-black/[0.06]'"
+      class="mx-[8px] h-[40px] px-[10px] rounded-[11px] flex items-center justify-between gap-2 text-left cursor-pointer transition-colors select-none group"
+      :class="tone === 'rules'
+        ? (isDark
+            ? 'bg-white/[0.05] hover:bg-white/[0.08] active:bg-white/[0.11]'
+            : 'bg-black/[0.035] hover:bg-black/[0.06] active:bg-black/[0.08]')
+        : (isDark
+            ? 'hover:bg-white/[0.05] active:bg-white/[0.08]'
+            : 'hover:bg-black/[0.04] active:bg-black/[0.06]')"
       :aria-expanded="isOpen"
     >
       <span class="flex items-center gap-[7px] min-w-0">
@@ -30,8 +34,10 @@
 
       <span
         v-if="!isOpen && summary"
-        class="font-sans text-[11px] font-normal truncate max-w-[140px] shrink-0"
-        :class="isDark ? 'text-white/45' : 'text-black/45'"
+        class="font-sans text-[11px] truncate max-w-[140px] shrink-0"
+        :class="tone === 'rules' && active
+          ? (isDark ? 'px-2 py-0.5 rounded-full bg-white/[0.12] text-white font-medium' : 'px-2 py-0.5 rounded-full bg-black/[0.07] text-[#111111] font-medium')
+          : (isDark ? 'text-white/45 font-normal' : 'text-black/45 font-normal')"
       >
         {{ summary }}
       </span>
@@ -56,9 +62,13 @@ const props = withDefaults(defineProps<{
   title: string;
   summary?: string;
   defaultOpen?: boolean;
+  tone?: 'default' | 'rules';
+  active?: boolean;
 }>(), {
   summary: '',
-  defaultOpen: false
+  defaultOpen: false,
+  tone: 'default',
+  active: false
 });
 
 const themeStore = useThemeStore();
@@ -77,7 +87,7 @@ function toggle() {
 <style scoped>
 /* Generous, airy vertical rhythm between setup sub-sections inside each disclosure (dividerless) */
 .inspector-disclosure-body {
-  padding-bottom: 14px;
+  padding-bottom: 18px;
 }
 
 .inspector-disclosure-body :deep(> div.p-\[24px\]),

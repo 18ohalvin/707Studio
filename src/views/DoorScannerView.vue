@@ -43,12 +43,10 @@
         <div
           v-else
           class="hidden sm:inline-flex items-center gap-1.5 px-2.5 h-[26px] rounded-full text-[11px] shrink-0 border-[0.5px]"
-          :class="isDark ? 'bg-white/[0.05] border-white/[0.10] text-white/75' : 'bg-black/[0.035] border-black/[0.08] text-[#52525b]'"
+          :class="isDark ? 'bg-white/[0.05] border-white/[0.10] text-white/75' : 'bg-white border-black/[0.08] text-[#52525b] shadow-[0_1px_2px_rgba(0,0,0,0.03)]'"
         >
-          <span class="size-1.5 rounded-full bg-emerald-500" />
-          <span class="font-medium">{{ pick('Live', 'Live') }}</span>
-          <span class="opacity-35">·</span>
-          <span class="tabular-nums">{{ todayFormatted }}</span>
+          <span class="size-1.5 rounded-full bg-[#0D72CB]" />
+          <span class="tabular-nums font-medium">{{ todayFormatted }}</span>
         </div>
       </div>
 
@@ -91,7 +89,7 @@
             />
             <span v-else class="text-[10.5px] font-medium tracking-tight select-none">{{ userInitials }}</span>
             <span
-              class="absolute -bottom-0.5 -right-0.5 size-[7px] rounded-full bg-emerald-500 border"
+              class="absolute -bottom-0.5 -right-0.5 size-[7px] rounded-full bg-[#0D72CB] border"
               :class="isDark ? 'border-[#141416]' : 'border-white'"
             />
           </button>
@@ -141,7 +139,7 @@
         class="fixed top-[62px] left-1/2 -translate-x-1/2 z-[60] bg-[#111111]/95 backdrop-blur-xl text-white rounded-full px-4 py-2.5 shadow-[0_12px_36px_rgba(0,0,0,0.28)] border border-white/10 flex items-center gap-2.5 select-none max-w-[92vw]"
         role="status"
       >
-        <div class="size-2 rounded-full bg-emerald-400 shrink-0" />
+        <div class="size-2 rounded-full bg-[#38BDF8] shrink-0" />
         <p class="font-sans text-[12.5px] font-medium tracking-normal">{{ toastMessage }}</p>
       </div>
     </Transition>

@@ -658,20 +658,47 @@
       </div>
       </InspectorSection>
 
-      <!-- Companion Email Design Shortcut -->
-      <div class="w-full px-[16px] pt-[12px] pb-[6px]">
+      <!-- Distinct RULES & Companion Shortcuts (Always Last Section, Monochrome 707 Tokens) -->
+      <div class="w-full px-[16px] pt-[12px] pb-[6px] flex flex-col gap-2">
+        <div class="pt-[10px] border-t-[0.5px] border-black/[0.08] flex items-center justify-between gap-2">
+          <span class="inline-flex items-center gap-1.5 font-sans text-[11px] font-semibold tracking-normal text-[#111111]">
+            <SlidersHorizontal class="size-[11.5px] text-black/65" />
+            <span>{{ pick('Rules & Delivery', 'Aturan & Kirim') }}</span>
+          </span>
+        </div>
+
+        <button
+          v-if="editorStore.currentProjectId && !editorStore.isTemplateMode"
+          type="button"
+          @click="editorStore.openCampaignRules('door')"
+          class="w-full px-3 py-2.5 rounded-[12px] border border-black/[0.09] bg-black/[0.03] hover:bg-black/[0.06] flex items-center justify-between gap-2 transition-colors cursor-pointer text-left"
+        >
+          <div class="flex items-center gap-2 min-w-0">
+            <SlidersHorizontal class="size-[14px] shrink-0 text-[#111111]" />
+            <div class="flex flex-col min-w-0 gap-0.5">
+              <span class="font-sans text-[12px] leading-[15px] font-medium text-[#111111]">
+                {{ pick('Door Check-In & Queue', 'Check-In Pintu & Antrean') }}
+              </span>
+              <span class="font-sans text-[10.5px] leading-[14px] text-neutral-600">
+                {{ pick('Pass entry mode, room limit & queue numbers', 'Aturan masuk tiket, batas ruangan & nomor antrean') }}
+              </span>
+            </div>
+          </div>
+          <ArrowRight class="size-[13.5px] shrink-0 text-neutral-400" />
+        </button>
+
         <button
           type="button"
           @click="editorStore.addEmailPage()"
-          class="w-full px-3 py-2.5 rounded-[12px] border border-black/[0.09] dark:border-white/[0.12] bg-black/[0.025] hover:bg-black/[0.05] dark:bg-white/[0.04] dark:hover:bg-white/[0.08] flex items-center justify-between gap-2 transition-colors cursor-pointer text-left"
+          class="w-full px-3 py-2.5 rounded-[12px] border border-black/[0.09] bg-black/[0.025] hover:bg-black/[0.05] flex items-center justify-between gap-2 transition-colors cursor-pointer text-left"
         >
           <div class="flex items-center gap-2 min-w-0">
-            <Mail class="size-[14px] shrink-0 text-[#0D72CB]" />
+            <Mail class="size-[14px] shrink-0 text-[#111111]" />
             <div class="flex flex-col min-w-0 gap-0.5">
-              <span class="font-sans text-[12px] leading-[15px] font-medium text-black dark:text-white">
+              <span class="font-sans text-[12px] leading-[15px] font-medium text-[#111111]">
                 {{ editorStore.emailPageIndex >= 0 ? pick('Edit Email Templates', 'Edit Template Email') : pick('Set Up Email Templates', 'Atur Template Email') }}
               </span>
-              <span class="font-sans text-[10.5px] leading-[14px] text-neutral-500 dark:text-white/55">
+              <span class="font-sans text-[10.5px] leading-[14px] text-neutral-600">
                 {{ pick('Customize confirmation & reminder emails', 'Atur email konfirmasi & pengingat tamu') }}
               </span>
             </div>

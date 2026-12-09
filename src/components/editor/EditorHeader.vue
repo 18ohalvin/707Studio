@@ -160,7 +160,7 @@
       </span>
     </div>
 
-    <!-- Right: Notifications, Primary CTA & Profile -->
+    <!-- Right: Share, Notifications, Primary CTA & Profile -->
     <div class="content-stretch flex gap-[10px] sm:gap-[14px] items-center shrink-0">
       <!-- Separated 707 AI APP Liquid Glass Share Capsule & Joined Dynamic Island -->
       <HeaderShareCapsule

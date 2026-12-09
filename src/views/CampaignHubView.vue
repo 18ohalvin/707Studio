@@ -506,6 +506,16 @@
                         <ShieldCheck class="w-4 h-4 opacity-75" />
                         <span>{{ pick('Door Staff', 'Tim Pintu') }}</span>
                       </button>
+                      <button
+                        v-if="!isHubViewer"
+                        type="button"
+                        @click="openCampaignRules('door')"
+                        class="editor-glass-btn h-[36px] px-3.5 rounded-full text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer apple-press"
+                        :class="isDark ? 'is-dark' : ''"
+                      >
+                        <SlidersHorizontal class="w-3.5 h-3.5 opacity-70" />
+                        <span>{{ pick('Gate Rules', 'Aturan Pintu') }}</span>
+                      </button>
                     </div>
                   </div>
 
@@ -552,13 +562,14 @@
                         <ArrowUpRight class="w-3.5 h-3.5 opacity-55" />
                       </router-link>
                       <button
+                        v-if="!isHubViewer"
                         type="button"
-                        @click="setTab('queue')"
+                        @click="switchRulesToProjectInfo"
                         class="editor-glass-btn h-[34px] px-3.5 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer apple-press"
                         :class="isDark ? 'is-dark' : ''"
                       >
                         <SlidersHorizontal class="w-3.5 h-3.5 opacity-70" />
-                        <span>{{ hasLiveQueue ? pick('Queue', 'Antrean') : pick('Rules', 'Aturan') }}</span>
+                        <span>{{ pick('Campaign Settings', 'Pengaturan') }}</span>
                       </button>
                       <button
                         type="button"
@@ -644,20 +655,6 @@
                 @toast="toast"
               />
 
-              <!-- Queue & Capacity / Modular Rules & Notifications Engine -->
-              <QueueSettingsPanel
-                v-else-if="activeTab === 'queue'"
-                :page-id="selectedProjectId"
-                :rows="rows"
-                :has-live-queue="hasLiveQueue"
-                :campaign-goal="effectiveCampaignGoal"
-                :pages="activeProjectPages"
-                :dark="isDark"
-                @rules-updated="onRulesUpdated"
-                @open-invited-list="jumpToGuestFilter('invited')"
-                @toast="toast"
-              />
-
               <!-- Raffle Draw Workspace -->
               <RaffleDraw
                 v-else-if="activeTab === 'raffle'"
@@ -723,7 +720,7 @@
         class="editor-liquid-dock hidden md:flex fixed left-1/2 -translate-x-1/2 bottom-[16px] md:bottom-[20px] z-[60] select-none items-center gap-[6px] p-[5px] font-sans"
         :class="isDark ? 'is-dark' : ''"
       >
-        <!-- Workspace Segmented Tabs: Overview | Guests | Rules | Raffle -->
+        <!-- Workspace Segmented Tabs: Overview | Guests | Raffle -->
         <div
           class="inline-flex items-center p-[2px] rounded-full h-[40px]"
           :class="isDark ? 'bg-white/[0.06]' : 'bg-black/[0.045]'"
@@ -749,7 +746,6 @@
           >
             <LayoutGrid v-if="t.id === 'overview'" class="w-[13.5px] h-[13.5px] stroke-[1.75]" />
             <Users v-else-if="t.id === 'guests'" class="w-[13.5px] h-[13.5px] stroke-[1.75]" />
-            <SlidersHorizontal v-else-if="t.id === 'queue'" class="w-[13.5px] h-[13.5px] stroke-[1.75]" />
             <Sparkles v-else class="w-[13.5px] h-[13.5px] stroke-[1.75]" />
             <span>{{ t.shortLabel }}</span>
             <span
@@ -797,6 +793,38 @@
             :aria-label="pick('Door Staff', 'Tim Pintu')"
           >
             <ShieldCheck class="w-[15px] h-[15px] stroke-[1.8]" />
+          </button>
+        </div>
+      </div>
+
+      <!-- Right Bottom Apple Liquid Glass Settings Dock (Exact 1:1 Pixel Parity with Design Mode ViewportControls) -->
+      <div
+        v-if="!isHubViewer && selectedProject"
+        class="editor-liquid-dock hidden sm:flex fixed right-[12px] sm:right-[16px] md:right-[24px] bottom-[16px] md:bottom-[20px] z-[60] select-none items-center p-[5px] font-sans"
+        :class="isDark ? 'is-dark' : ''"
+      >
+        <div class="flex items-center justify-center relative rounded-full shrink-0 size-[40px] apple-dock-item">
+          <span v-if="!showRulesModal && !showProjectInfoModal" class="dock-tooltip is-align-right" :class="isDark ? 'is-dark' : ''">
+            {{ pick('Campaign Settings', 'Pengaturan Campaign') }}
+          </span>
+          <button
+            type="button"
+            @click="switchRulesToProjectInfo"
+            class="group flex items-center justify-center overflow-clip p-[8px] relative rounded-full shrink-0 size-[40px] apple-press cursor-pointer transition-all duration-200 border-[0.5px]"
+            :class="(showRulesModal || showProjectInfoModal)
+              ? (isDark
+                  ? 'bg-[#363636] text-white border-white/[0.22] shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_4px_12px_rgba(0,0,0,0.45)]'
+                  : 'bg-[#e3e3e6] text-[#111111] border-black/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_3px_10px_rgba(0,0,0,0.12)]')
+              : (isDark
+                  ? 'bg-transparent text-white/80 border-transparent hover:text-white hover:bg-[#2d2d2d] active:bg-[#383838] hover:border-white/[0.14]'
+                  : 'bg-transparent text-[#2c2c2e] border-transparent hover:text-[#111111] hover:bg-[#ebebee] active:bg-[#e1e1e5] hover:border-black/10')"
+            :aria-label="pick('Campaign Settings', 'Pengaturan Campaign')"
+            :aria-pressed="showRulesModal || showProjectInfoModal"
+          >
+            <Settings
+              class="w-[16.5px] h-[16.5px] stroke-[1.65] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
+              :class="(showRulesModal || showProjectInfoModal) ? 'rotate-90' : 'group-hover:rotate-45'"
+            />
           </button>
         </div>
       </div>
@@ -916,6 +944,33 @@
       @close="showAllProjectsModal = false"
       @select-project="handleSelectProjectFromModal"
     />
+
+    <!-- Shared Campaign Settings: Rules & Gate Modal -->
+    <CampaignRulesModal
+      :is-open="showRulesModal"
+      :page-id="selectedProjectId"
+      :campaign-title="selectedProject?.title || ''"
+      :rows="rows"
+      :has-live-queue="hasLiveQueue"
+      :campaign-goal="effectiveCampaignGoal"
+      :pages="activeProjectPages"
+      :initial-section="rulesModalSection"
+      :can-switch-to-info="Boolean(selectedProject)"
+      :dark="isDark"
+      @close="showRulesModal = false"
+      @switch-to-info="switchRulesToProjectInfo"
+      @rules-updated="onRulesUpdated"
+      @open-invited-list="showRulesModal = false; jumpToGuestFilter('invited')"
+      @toast="toast"
+    />
+
+    <!-- Shared Campaign Settings: Project Info Modal (Available in both Design & Hub!) -->
+    <ProjectInfoSettingsModal
+      :is-open="showProjectInfoModal"
+      :can-switch-to-rules="Boolean(selectedProject)"
+      @close="showProjectInfoModal = false"
+      @switch-to-rules="(sec) => { showProjectInfoModal = false; openCampaignRules(sec || 'door'); }"
+    />
   </div>
 </template>
 
@@ -924,7 +979,7 @@ import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
   RefreshCw, ChevronLeft, ChevronsUpDown, Check, Copy, Search, AlertTriangle, ScanLine, ArrowUpRight,
-  ShieldCheck, PenTool, BarChart2, X, User, LayoutGrid, Users, SlidersHorizontal, Sparkles
+  ShieldCheck, PenTool, BarChart2, X, User, LayoutGrid, Users, SlidersHorizontal, Sparkles, Settings
 } from 'lucide-vue-next';
 import GateAccessPanel from '../components/hub/GateAccessPanel.vue';
 import NotificationsMenu from '../components/common/NotificationsMenu.vue';
@@ -943,7 +998,8 @@ import { useBrandStore } from '../stores/brandStore.ts';
 import { useThemeStore } from '../stores/themeStore.ts';
 import GuestDatabaseTable from '../components/hub/GuestDatabaseTable.vue';
 import RaffleDraw from '../components/hub/RaffleDraw.vue';
-import QueueSettingsPanel from '../components/hub/QueueSettingsPanel.vue';
+import CampaignRulesModal, { type RulesSectionId } from '../components/hub/CampaignRulesModal.vue';
+import ProjectInfoSettingsModal from '../components/editor/Modals/ProjectInfoSettingsModal.vue';
 import {
   normalizeStatus, guestName, guestEmail, accessId,
   fetchQueueSettings, type CampaignRulesConfig
@@ -954,8 +1010,29 @@ import { useI18n } from '../i18n/index.ts';
 
 const { pick } = useI18n();
 
-type TabId = 'overview' | 'guests' | 'queue' | 'raffle';
-const TAB_IDS: TabId[] = ['overview', 'guests', 'queue', 'raffle'];
+type TabId = 'overview' | 'guests' | 'raffle';
+const TAB_IDS: TabId[] = ['overview', 'guests', 'raffle'];
+
+const showRulesModal = ref(false);
+const showProjectInfoModal = ref(false);
+const rulesModalSection = ref<RulesSectionId>('door');
+
+function openCampaignRules(section: RulesSectionId = 'door') {
+  rulesModalSection.value = section;
+  showProjectInfoModal.value = false;
+  showRulesModal.value = true;
+}
+
+async function switchRulesToProjectInfo() {
+  if (selectedProject.value && editorStore.currentProjectId !== selectedProject.value.id) {
+    if (!editorStore.userProjects.some(p => p.id === selectedProject.value?.id)) {
+      await editorStore.loadProjects();
+    }
+    editorStore.openProjectById(selectedProject.value.id);
+  }
+  showRulesModal.value = false;
+  showProjectInfoModal.value = true;
+}
 
 const guestViewFilter = ref<'all' | 'checked_in' | 'pending' | 'waitlist' | 'invited'>('all');
 
@@ -1237,28 +1314,11 @@ const hasLiveQueue = computed(() => {
   return false;
 });
 
-const hubTabs = computed(() => {
-  const list: Array<{ id: TabId; label: string; shortLabel: string; badge?: number }> = [
-    { id: 'overview' as TabId, label: pick('Overview', 'Ringkasan'), shortLabel: pick('Overview', 'Ringkasan'), badge: undefined },
-    { id: 'guests' as TabId, label: pick('Guest List', 'Daftar Tamu'), shortLabel: pick('Guests', 'Tamu'), badge: rows.value.length }
-  ];
-  if (selectedProject.value) {
-    list.push({
-      id: 'queue' as TabId,
-      label: hasLiveQueue.value ? pick('Queue & Rules', 'Antrean & Aturan') : pick('Rules & Notifications', 'Aturan & Notifikasi'),
-      shortLabel: hasLiveQueue.value ? pick('Queue', 'Antrean') : pick('Rules', 'Aturan'),
-      badge: undefined
-    });
-  }
-  list.push({ id: 'raffle' as TabId, label: pick('Raffle Draw', 'Undian'), shortLabel: pick('Raffle', 'Undian'), badge: undefined });
-  return list;
-});
-
-watch(selectedProject, (proj) => {
-  if (!proj && activeTab.value === 'queue') {
-    activeTab.value = 'guests';
-  }
-});
+const hubTabs = computed(() => [
+  { id: 'overview' as TabId, label: pick('Overview', 'Ringkasan'), shortLabel: pick('Overview', 'Ringkasan'), badge: undefined },
+  { id: 'guests' as TabId, label: pick('Guest List', 'Daftar Tamu'), shortLabel: pick('Guests', 'Tamu'), badge: rows.value.length },
+  { id: 'raffle' as TabId, label: pick('Raffle Draw', 'Undian'), shortLabel: pick('Raffle', 'Undian'), badge: undefined }
+]);
 
 const lastSyncedLabel = computed(() => {
   if (!lastSyncedAt.value) return pick('now', 'baru saja');
@@ -1312,6 +1372,15 @@ onMounted(() => {
   if (route.query.tab === 'scanner') {
     router.replace({ path: '/hub/scanner', query: route.query.project ? { project: String(route.query.project) } : {} });
     return;
+  }
+  // Backwards compatibility: legacy ?tab=queue links open Campaign Settings modal directly
+  if (route.query.tab === 'queue') {
+    activeTab.value = 'overview';
+    showRulesModal.value = true;
+  }
+  const initialFilter = String(route.query.filter || '');
+  if (initialFilter === 'all' || initialFilter === 'checked_in' || initialFilter === 'pending' || initialFilter === 'waitlist' || initialFilter === 'invited') {
+    guestViewFilter.value = initialFilter;
   }
   document.title = 'Campaign Hub | 707 Design Studio';
   window.addEventListener('keydown', handleGlobalKeydown);

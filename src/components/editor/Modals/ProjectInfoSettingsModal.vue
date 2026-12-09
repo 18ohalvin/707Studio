@@ -2,56 +2,103 @@
   <Transition name="apple-modal-fade" :duration="{ enter: 350, leave: 200 }">
     <div
       v-if="isOpen"
-      class="setup-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 select-none"
-      :class="isDark ? 'is-dark' : 'is-light'"
+      class="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-5 bg-black/45 backdrop-blur-[6px] select-none"
       @click.self="handleBackdropClick"
     >
-      <!-- Centered Wide 3-Column Landscape Apple Liquid Glass Modal (Zero-scroll on desktop screens) -->
+      <!-- Unified 3-Tab Apple System Settings Shell (1:1 Parity with Door & Queue and Delivery) -->
       <section
-        class="setup-modal relative flex flex-col w-full max-w-[1220px] max-h-[calc(100vh-32px)] overflow-y-auto p-[22px] lg:p-[24px] rounded-[24px] font-sans"
-        :class="isDark ? 'setup-modal-dark text-[#f5f5f5]' : 'setup-modal-light text-[#111111]'"
+        class="relative w-full max-w-[1120px] h-[min(740px,calc(100vh-36px))] rounded-[24px] border-[0.5px] overflow-hidden flex flex-col shadow-[0_28px_80px_rgba(0,0,0,0.32)] animate-apple-pop font-sans"
+        :class="isDark
+          ? 'bg-[#181818] border-white/[0.12] text-[#F5F5F5]'
+          : 'bg-[#F2F2F2] border-black/[0.08] text-[#111111]'"
         role="dialog"
         aria-modal="true"
         aria-labelledby="project-settings-title"
       >
-        <!-- Header -->
-        <div
-          class="flex items-start justify-between gap-4 w-full pb-[14px] mb-[16px] border-b-[0.5px]"
-          :class="isDark ? 'border-white/[0.10]' : 'border-[#1b1b1b]/[0.08]'"
+        <!-- Unified Top Bar (Pixel-identical across all 3 Settings tabs) -->
+        <header
+          class="px-5 sm:px-6 py-3.5 border-b-[0.5px] flex flex-wrap items-center justify-between gap-3 shrink-0 select-none"
+          :class="isDark ? 'border-white/[0.09] bg-[#181818]' : 'border-black/[0.08] bg-[#F2F2F2]'"
         >
           <div class="flex flex-col gap-[2px] min-w-0">
             <h2
               id="project-settings-title"
-              class="text-[18px] font-medium leading-[23px] tracking-[-0.015em]"
+              class="text-[17px] font-medium leading-[22px] tracking-[-0.015em] truncate"
               :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'"
             >
               {{ pick('Campaign Settings', 'Pengaturan Campaign') }}
+              <span v-if="title" class="font-normal opacity-50 ml-1">· {{ title }}</span>
             </h2>
             <p
-              class="text-[12px] font-normal leading-[16px]"
-              :class="isDark ? 'text-[#9ca3af]' : 'text-[#6e6e73]'"
+              class="text-[11.5px] font-normal leading-snug truncate"
+              :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'"
             >
-              {{ pick('Update the campaign name, event schedule, back-button behavior, link, and share preview.', 'Atur nama campaign, jadwal acara, tombol kembali, tautan, dan pratinjau bagikan.') }}
+              {{ pick('Manage campaign name, link, event schedule, registration availability, and share preview.', 'Atur nama campaign, tautan, jadwal acara, status pendaftaran, dan pratinjau bagikan.') }}
             </p>
           </div>
 
-          <button
-            type="button"
-            @click="emit('close')"
-            class="setup-close-btn apple-press"
-            :class="isDark ? 'is-dark' : 'is-light'"
-            :title="pick('Close (Esc)', 'Tutup (Esc)')"
-            :aria-label="pick('Close', 'Tutup')"
-          >
-            <X class="w-[14px] h-[14px] stroke-[2]" />
-          </button>
-        </div>
+          <div class="flex items-center gap-3 shrink-0">
+            <!-- Unified 3-Tab Settings Switcher: Campaign Info | Door & Queue | Delivery -->
+            <div
+              v-if="canSwitchToRules"
+              class="studio-segmented-track w-fit"
+              :class="isDark ? 'is-dark' : ''"
+            >
+              <button
+                type="button"
+                class="studio-segmented-tab h-[28px] px-3.5 text-[12px] cursor-default is-active"
+                :class="isDark ? 'is-dark' : ''"
+              >
+                {{ pick('Campaign Info', 'Info Campaign') }}
+              </button>
+              <button
+                type="button"
+                @click="emit('switch-to-rules', 'door')"
+                class="studio-segmented-tab h-[28px] px-3.5 text-[12px] cursor-pointer"
+                :class="isDark ? 'is-dark' : ''"
+              >
+                {{ pick('Door & Queue', 'Pintu & Antrean') }}
+              </button>
+              <button
+                type="button"
+                @click="emit('switch-to-rules', 'notifications')"
+                class="studio-segmented-tab h-[28px] px-3.5 text-[12px] cursor-pointer"
+                :class="isDark ? 'is-dark' : ''"
+              >
+                {{ pick('Delivery', 'Pengiriman') }}
+              </button>
+            </div>
 
-        <!-- Form Body: Balanced 3-Column Landscape Grid (Zero vertical scroll on desktop) -->
-        <form @submit.prevent="handleSave" class="flex flex-col w-full">
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[1.02fr_1.18fr_1fr] gap-[18px] lg:gap-[22px] w-full items-start">
-            <!-- COLUMN 1: Identity, Workspace, Campaign URL & Goal -->
-            <div class="flex flex-col gap-[13px] w-full min-w-0">
+            <button
+              type="button"
+              @click="emit('close')"
+              class="size-[30px] rounded-full flex items-center justify-center cursor-pointer transition-colors apple-press"
+              :class="isDark ? 'bg-white/[0.08] text-white/75 hover:text-white hover:bg-white/[0.14]' : 'bg-black/[0.06] text-[#525252] hover:text-[#111111] hover:bg-black/[0.10]'"
+              :title="pick('Close (Esc)', 'Tutup (Esc)')"
+              :aria-label="pick('Close', 'Tutup')"
+            >
+              <X class="w-[14px] h-[14px] stroke-[2]" />
+            </button>
+          </div>
+        </header>
+
+        <!-- Scrollable 2-Column Apple Grouped Cards Body -->
+        <form @submit.prevent="handleSave" class="flex-1 min-h-0 flex flex-col overflow-hidden">
+          <div class="flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 py-5">
+            <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] gap-5 w-full items-start">
+              <!-- LEFT COLUMN: Identity & Link + Schedule & Flow -->
+              <div class="flex flex-col gap-5 w-full min-w-0">
+                <!-- Card 1: Identity & Link -->
+                <div class="flex flex-col gap-2">
+                  <div class="h-[24px] px-1 flex items-center justify-between gap-2">
+                    <span class="text-[12.5px] font-medium tracking-[-0.01em]" :class="isDark ? 'text-white/90' : 'text-[#111111]'">
+                      {{ pick('Identity & Link', 'Identitas & Tautan') }}
+                    </span>
+                  </div>
+                  <div
+                    class="rounded-[16px] border-[0.5px] p-4 flex flex-col gap-[13px] shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
+                    :class="isDark ? 'bg-[#232323] border-white/[0.09]' : 'bg-white border-black/[0.08]'"
+                  >
               <!-- 1. Project Name -->
               <div class="flex flex-col gap-[6px] w-full">
                 <label
@@ -228,13 +275,18 @@
                   {{ goalPreviewHint }}
                 </p>
               </div>
-            </div>
+                  </div>
+                </div>
 
-            <!-- COLUMN 2: Event Schedule & Back Navigation Guard -->
-            <div
-              class="flex flex-col gap-[15px] w-full min-w-0 md:pl-[18px] lg:pl-[22px] md:border-l-[0.5px]"
-              :class="isDark ? 'md:border-white/[0.10]' : 'md:border-[#1b1b1b]/[0.08]'"
-            >
+                <!-- Card 2: Schedule & Availability -->
+                <div class="flex flex-col gap-2">
+                  <span class="text-[12.5px] font-medium tracking-[-0.01em] px-1" :class="isDark ? 'text-white/90' : 'text-[#111111]'">
+                    {{ pick('Schedule & Flow', 'Jadwal & Alur') }}
+                  </span>
+                  <div
+                    class="rounded-[16px] border-[0.5px] p-4 flex flex-col gap-[16px] shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
+                    :class="isDark ? 'bg-[#232323] border-white/[0.09]' : 'bg-white border-black/[0.08]'"
+                  >
               <!-- 4. Event Format (Sliding Apple 3-Item Segmented Glass Track + AppleGlassDatePicker) -->
               <div class="flex flex-col gap-[7px] w-full">
                 <div class="flex items-center justify-between">
@@ -470,32 +522,126 @@
                   </template>
                 </p>
               </div>
-            </div>
 
-            <!-- COLUMN 3: Link Share Preview (WhatsApp, iMessage, Slack, Telegram) -->
-            <div
-              class="md:col-span-2 lg:col-span-1 pt-[16px] lg:pt-0 border-t-[0.5px] lg:border-t-0 lg:pl-[22px] lg:border-l-[0.5px] w-full flex flex-col gap-[10px] min-w-0"
-              :class="isDark ? 'border-white/[0.10] lg:border-white/[0.10]' : 'border-[#1b1b1b]/[0.08] lg:border-[#1b1b1b]/[0.08]'"
-            >
-              <div class="flex items-center justify-between gap-2">
-                <div class="flex items-center gap-1.5 min-w-0">
+              <!-- 6. Registration Availability (Open Now | Schedule | Pause — Eliminated from separate Rules tab!) -->
+              <div v-if="canSwitchToRules" class="flex flex-col gap-[7px] w-full pt-[2px]">
+                <div class="flex items-center justify-between">
                   <span
-                    class="text-[12px] font-medium leading-[16px]"
+                    class="text-[12px] font-medium leading-[16px] inline-flex items-center gap-1.5"
                     :class="isDark ? 'text-[#d4d4d8]' : 'text-[#404040]'"
                   >
-                    {{ pick('Link share preview', 'Pratinjau tautan') }}
+                    <span>{{ pick('Registration availability', 'Status pendaftaran') }}</span>
+                    <InfoHint
+                      :text="pick('Control whether sign-ups are open right now, scheduled for a specific window, or temporarily paused.', 'Atur apakah pendaftaran terbuka sekarang, terjadwal pada tanggal tertentu, atau dijeda sementara.')"
+                    />
                   </span>
-                  <InfoHint :text="pick('Controls the card shown when this live link is shared on WhatsApp, iMessage, Slack, or Telegram. Leave blank to auto-fill from your campaign.', 'Mengatur tampilan kartu saat tautan live dibagikan ke WhatsApp, iMessage, Slack, atau Telegram. Biarkan kosong untuk otomatis dari campaign.')" />
                 </div>
-                <span
-                  class="text-[10px] font-normal shrink-0"
-                  :class="isDark ? 'text-[#71717a]' : 'text-[#8c8c8c]'"
+
+                <div
+                  class="setup-seg-track relative grid grid-cols-3 p-[4px] rounded-[14px] w-full"
+                  :class="isDark ? 'is-dark' : 'is-light'"
+                  role="radiogroup"
+                  :aria-label="pick('Registration availability', 'Status pendaftaran')"
                 >
-                  {{ pick('WhatsApp · iMessage', 'WhatsApp · iMessage') }}
-                </span>
+                  <div
+                    class="setup-seg-slider"
+                    :class="isDark ? 'is-dark' : 'is-light'"
+                    :style="{ transform: `translateX(${activeAvailabilityIndex * 100}%)` }"
+                    aria-hidden="true"
+                  />
+
+                  <button
+                    type="button"
+                    role="radio"
+                    :aria-checked="availabilityMode === 'open'"
+                    @click="availabilityMode = 'open'"
+                    class="setup-seg-option is-compact apple-press"
+                    :class="[isDark ? 'is-dark' : 'is-light', availabilityMode === 'open' ? 'is-active' : '']"
+                  >
+                    <span class="text-[11.5px] leading-none">{{ pick('Open Now', 'Terbuka') }}</span>
+                    <span class="text-[10px] mt-[3px] opacity-70 leading-none">{{ pick('Always open', 'Langsung buka') }}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="radio"
+                    :aria-checked="availabilityMode === 'schedule'"
+                    @click="availabilityMode = 'schedule'"
+                    class="setup-seg-option is-compact apple-press"
+                    :class="[isDark ? 'is-dark' : 'is-light', availabilityMode === 'schedule' ? 'is-active' : '']"
+                  >
+                    <span class="text-[11.5px] leading-none">{{ pick('Schedule', 'Jadwalkan') }}</span>
+                    <span class="text-[10px] mt-[3px] opacity-70 leading-none">{{ pick('Open & close', 'Buka & tutup') }}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="radio"
+                    :aria-checked="availabilityMode === 'paused'"
+                    @click="availabilityMode = 'paused'"
+                    class="setup-seg-option is-compact apple-press"
+                    :class="[isDark ? 'is-dark' : 'is-light', availabilityMode === 'paused' ? 'is-active' : '']"
+                  >
+                    <span class="text-[11.5px] leading-none">{{ pick('Paused', 'Dijeda') }}</span>
+                    <span class="text-[10px] mt-[3px] opacity-70 leading-none">{{ pick('Hold sign-ups', 'Tahan daftar') }}</span>
+                  </button>
+                </div>
+
+                <!-- Schedule Open/Close Date-Time Inputs -->
+                <div v-if="availabilityMode === 'schedule'" class="grid grid-cols-1 sm:grid-cols-2 gap-[8px] pt-[2px]">
+                  <div class="flex flex-col gap-[4px]">
+                    <span class="text-[10.5px] font-medium" :class="isDark ? 'text-[#9ca3af]' : 'text-[#6e6e73]'">{{ pick('Opens at', 'Buka pada') }}</span>
+                    <input
+                      v-model="regOpenAt"
+                      type="datetime-local"
+                      class="setup-input w-full h-[34px] px-[10px] rounded-[10px] text-[11.5px] outline-none"
+                      :class="isDark ? 'is-dark' : 'is-light'"
+                    />
+                  </div>
+                  <div class="flex flex-col gap-[4px]">
+                    <span class="text-[10.5px] font-medium" :class="isDark ? 'text-[#9ca3af]' : 'text-[#6e6e73]'">{{ pick('Closes at', 'Tutup pada') }}</span>
+                    <input
+                      v-model="regCloseAt"
+                      type="datetime-local"
+                      class="setup-input w-full h-[34px] px-[10px] rounded-[10px] text-[11.5px] outline-none"
+                      :class="isDark ? 'is-dark' : 'is-light'"
+                    />
+                  </div>
+                </div>
+
+                <!-- Paused Message Input -->
+                <div v-else-if="availabilityMode === 'paused'" class="flex flex-col gap-[5px] pt-[2px]">
+                  <input
+                    v-model="regPausedMessage"
+                    type="text"
+                    :placeholder="pick('Registration is temporarily paused. Existing passes remain active.', 'Pendaftaran sedang dijeda sementara. Tiket yang sudah terbit tetap berlaku.')"
+                    class="setup-input w-full h-[34px] px-[11px] rounded-[10px] text-[11.5px] outline-none"
+                    :class="isDark ? 'is-dark' : 'is-light'"
+                  />
+                </div>
+                  </div>
+                </div>
+              </div>
               </div>
 
-              <div class="grid grid-cols-1 md:grid-cols-12 lg:grid-cols-1 gap-[12px] md:gap-[16px] lg:gap-[10px] items-start w-full">
+              <!-- RIGHT COLUMN: Link Share Preview Card -->
+              <div class="flex flex-col gap-2 w-full min-w-0 lg:sticky lg:top-0">
+                <div class="h-[24px] px-1 flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="text-[12.5px] font-medium tracking-[-0.01em]" :class="isDark ? 'text-white/90' : 'text-[#111111]'">
+                      {{ pick('Link Share Preview', 'Pratinjau Tautan') }}
+                    </span>
+                    <InfoHint :text="pick('Controls the card shown when this live link is shared on WhatsApp, iMessage, Slack, or Telegram. Leave blank to auto-fill from your campaign.', 'Mengatur tampilan kartu saat tautan live dibagikan ke WhatsApp, iMessage, Slack, atau Telegram. Biarkan kosong untuk otomatis dari campaign.')" />
+                  </div>
+                  <span class="text-[10.5px] font-normal shrink-0" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">
+                    WhatsApp · iMessage
+                  </span>
+                </div>
+                <div
+                  class="rounded-[16px] border-[0.5px] p-4 flex flex-col gap-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
+                  :class="isDark ? 'bg-[#232323] border-white/[0.09]' : 'bg-white border-black/[0.08]'"
+                >
+                  <div class="flex flex-col gap-3 w-full">
                 <!-- Live Link Card Preview -->
                 <div class="md:col-span-5 lg:col-span-1 flex flex-col gap-[6px] w-full min-w-0">
                   <div
@@ -629,29 +775,36 @@
               </div>
             </div>
           </div>
-
-          <!-- Footer Actions -->
-          <div
-            class="flex items-center justify-end gap-[10px] mt-[16px] pt-[14px] border-t-[0.5px] w-full"
-            :class="isDark ? 'border-white/[0.10]' : 'border-[#1b1b1b]/[0.08]'"
-          >
-            <button
-              type="button"
-              @click="emit('close')"
-              class="setup-secondary-pill apple-press"
-              :class="isDark ? 'is-dark' : 'is-light'"
-            >
-              {{ pick('Cancel', 'Batal') }}
-            </button>
-            <button
-              type="submit"
-              :disabled="!title.trim()"
-              class="setup-primary-pill apple-press flex-1 sm:flex-none"
-              :class="isDark ? 'is-dark' : 'is-light'"
-            >
-              <span>{{ pick('Save Changes', 'Simpan Perubahan') }}</span>
-            </button>
+            </div>
           </div>
+
+          <!-- Unified Sticky Footer (Pixel-identical across all 3 Settings tabs) -->
+          <footer
+            class="px-5 sm:px-6 py-3.5 border-t-[0.5px] flex items-center justify-between gap-3 shrink-0 select-none"
+            :class="isDark ? 'border-white/[0.09] bg-[#181818]' : 'border-black/[0.08] bg-[#F2F2F2]'"
+          >
+            <div class="text-[11.5px] truncate min-w-0" :class="isDark ? 'text-white/45' : 'text-[#6e6e73]'">
+              {{ projectIsLive ? pick('Live', 'Aktif') : pick('Draft', 'Draft') }} · /{{ brandSlug }}/{{ slug || 'drop' }}
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                @click="emit('close')"
+                class="editor-glass-btn h-[32px] px-3.5 rounded-full text-[12px] font-medium cursor-pointer apple-press"
+                :class="isDark ? 'is-dark' : ''"
+              >
+                {{ pick('Cancel', 'Batal') }}
+              </button>
+              <button
+                type="submit"
+                :disabled="!title.trim()"
+                class="editor-primary-btn h-[32px] px-4 rounded-full text-[12px] font-medium cursor-pointer apple-press disabled:opacity-40"
+                :class="isDark ? 'is-dark' : ''"
+              >
+                <span>{{ pick('Save Changes', 'Simpan Perubahan') }}</span>
+              </button>
+            </div>
+          </footer>
         </form>
       </section>
     </div>
@@ -680,13 +833,18 @@ import {
   formatEventConfigDateLabel,
   isStaleEventDatePlaceholder
 } from '../../../utils/eventDate.ts';
+import { useCampaignRules } from '../../../composables/useCampaignRules.ts';
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   isOpen: boolean;
-}>();
+  canSwitchToRules?: boolean;
+}>(), {
+  canSwitchToRules: false
+});
 
 const emit = defineEmits<{
   (e: 'close'): void;
+  (e: 'switch-to-rules', section?: 'door' | 'notifications'): void;
 }>();
 
 const editorStore = useEditorStore();
@@ -721,6 +879,31 @@ const seoDescription = ref('');
 const ogImage = ref('');
 const ogFileInputRef = ref<HTMLInputElement | null>(null);
 const isUploadingOgImage = ref(false);
+
+const { rules: campaignRules, load: loadCampaignRules, patch: patchCampaignRules } = useCampaignRules(
+  () => (editorStore.isTemplateMode ? null : editorStore.currentProjectId)
+);
+const availabilityMode = ref<'open' | 'schedule' | 'paused'>('open');
+const regOpenAt = ref('');
+const regCloseAt = ref('');
+const regPausedMessage = ref('');
+const activeAvailabilityIndex = computed(() =>
+  availabilityMode.value === 'schedule' ? 1 : availabilityMode.value === 'paused' ? 2 : 0
+);
+
+function hydrateAvailabilityFromRules() {
+  const w = campaignRules.value.window;
+  if (w.paused) {
+    availabilityMode.value = 'paused';
+  } else if (w.enabled) {
+    availabilityMode.value = 'schedule';
+  } else {
+    availabilityMode.value = 'open';
+  }
+  regOpenAt.value = w.openAt || '';
+  regCloseAt.value = w.closeAt || '';
+  regPausedMessage.value = w.pausedMessage || '';
+}
 
 const firstHeroWidget = computed(() =>
   editorStore.pages
@@ -1027,6 +1210,10 @@ watch(
   () => props.isOpen,
   (open) => {
     if (open) {
+      hydrateAvailabilityFromRules();
+      if (props.canSwitchToRules && editorStore.currentProjectId && !editorStore.isTemplateMode) {
+        void loadCampaignRules().then(hydrateAvailabilityFromRules);
+      }
       title.value = editorStore.projectTitle;
       const proj = editorStore.projects.find(p => p.id === editorStore.currentProjectId);
       slug.value = proj?.slug || editorStore.pages[0]?.slug || editorStore.currentPage?.slug || '';
@@ -1153,6 +1340,17 @@ function handleSave() {
   }
 
   editorStore.saveCurrentProject();
+  if (props.canSwitchToRules && editorStore.currentProjectId && !editorStore.isTemplateMode) {
+    patchCampaignRules((draft) => {
+      draft.window.paused = availabilityMode.value === 'paused';
+      draft.window.enabled = availabilityMode.value === 'schedule';
+      draft.window.openAt = regOpenAt.value.trim();
+      draft.window.closeAt = regCloseAt.value.trim();
+      if (regPausedMessage.value.trim()) {
+        draft.window.pausedMessage = regPausedMessage.value.trim();
+      }
+    }, { debounceMs: 0 });
+  }
   if (brandChanged && router && route?.name === 'EditorProject' && editorStore.currentProjectId) {
     router.replace(`/editor/${encodeURIComponent(cleanBrand)}/${encodeURIComponent(editorStore.currentProjectId)}`);
   }
