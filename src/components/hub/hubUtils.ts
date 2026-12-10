@@ -310,6 +310,7 @@ export function buildCsv(
     'Status',
     'Checked In At',
     'Checked Out At',
+    'Stay Duration',
     ...normalizedCols.map(c => c.label),
     'Submitted At'
   ];
@@ -323,6 +324,7 @@ export function buildCsv(
     statusLabel(s.status),
     s.checked_in_at ? new Date(s.checked_in_at).toISOString() : '',
     s.checked_out_at ? new Date(s.checked_out_at).toISOString() : '',
+    formatStayDuration(s.checked_in_at, s.checked_out_at),
     ...normalizedCols.map(col => {
       if (col.getValue) return col.getValue(s);
       const v = s.form_data?.[col.key];
