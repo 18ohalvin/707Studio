@@ -49,6 +49,7 @@ export function scrubSubmission(row: any): any {
     ticket_code: row.ticket_code,
     checked_in_at: row.checked_in_at,
     checked_in_by: row.checked_in_by,
+    checked_out_at: row.checked_out_at,
     created_at: row.created_at,
     duplicate_of: row.duplicate_of,
     form_data
@@ -101,10 +102,10 @@ export async function gateGuard(req: Request, res: Response, next: NextFunction)
     return res.status(403).json({ success: false, error: 'This account can only use the door scanner.' });
   }
 
-  // A cancelled admit may only change check-in state, never a guest's status.
+  // A cancelled admit or exit may only change check-in/out state, never a guest's status.
   if (req.method === 'PATCH' && req.body && typeof req.body === 'object') {
-    const { checked_in, operator } = req.body;
-    req.body = { checked_in, operator };
+    const { checked_in, checked_out, operator } = req.body;
+    req.body = { checked_in, checked_out, operator };
   }
 
   const originalJson = res.json.bind(res);

@@ -1048,9 +1048,9 @@ async function switchRulesToProjectInfo() {
   showProjectInfoModal.value = true;
 }
 
-const guestViewFilter = ref<'all' | 'checked_in' | 'pending' | 'waitlist' | 'invited'>('all');
+const guestViewFilter = ref<'all' | 'checked_in' | 'checked_out' | 'pending' | 'waitlist' | 'invited'>('all');
 
-function jumpToGuestFilter(view: 'all' | 'checked_in' | 'pending' | 'waitlist' | 'invited') {
+function jumpToGuestFilter(view: 'all' | 'checked_in' | 'checked_out' | 'pending' | 'waitlist' | 'invited') {
   activeTab.value = 'guests';
   guestViewFilter.value = view;
 }
@@ -1422,7 +1422,7 @@ onMounted(() => {
     showRulesModal.value = true;
   }
   const initialFilter = String(route.query.filter || '');
-  if (initialFilter === 'all' || initialFilter === 'checked_in' || initialFilter === 'pending' || initialFilter === 'waitlist' || initialFilter === 'invited') {
+  if (initialFilter === 'all' || initialFilter === 'checked_in' || initialFilter === 'checked_out' || initialFilter === 'pending' || initialFilter === 'waitlist' || initialFilter === 'invited') {
     guestViewFilter.value = initialFilter;
   }
   document.title = 'Campaign Hub | 707 Design Studio';

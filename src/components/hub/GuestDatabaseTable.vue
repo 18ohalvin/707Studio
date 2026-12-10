@@ -598,29 +598,73 @@
                   </button>
                 </td>
 
-                <!-- 5. Check-in (Quiet Earth Green indicator when checked in; text button when not in) -->
+                <!-- 5. Check-In Time (Quiet Earth Green indicator when checked in; text button when not in) -->
                 <td v-else-if="col.key === 'checked_in_at'" class="px-3.5 whitespace-nowrap" :class="rowPad" @click.stop>
                   <button
                     type="button"
                     @click="toggleCheckIn(s)"
-                    class="inline-flex items-center gap-1.5 text-[11.5px] px-2 py-0.5 rounded-[6px] cursor-pointer transition-colors"
-                    :class="s.checked_in_at ? 'text-moss-400 hover:bg-moss-950/40' : (isDark ? 'text-neutral-400 hover:text-white hover:bg-white/10' : 'text-neutral-400 hover:text-black hover:bg-black/5')"
-                    :title="s.checked_in_at ? pick('Undo check-in', 'Batalkan check-in') : pick('Mark as checked in', 'Tandai sudah check-in')"
+                    class="inline-flex flex-col items-start text-left px-2 py-0.5 rounded-[6px] cursor-pointer transition-colors"
+                    :class="s.checked_in_at
+                      ? (isDark ? 'text-moss-300 hover:bg-moss-950/40' : 'text-moss-700 hover:bg-moss-50')
+                      : (isDark ? 'text-neutral-400 hover:text-white hover:bg-white/10' : 'text-neutral-400 hover:text-black hover:bg-black/5')"
+                    :title="s.checked_in_at
+                      ? `${formatDateTime(s.checked_in_at)}${s.checked_in_by ? ` · ${s.checked_in_by}` : ''} — ${pick('Click to undo check-in', 'Klik untuk batalkan check-in')}`
+                      : pick('Mark as checked in', 'Tandai sudah check-in')"
                   >
-                    <span v-if="s.checked_in_at" class="size-1.5 rounded-full bg-moss-600" />
-                    <span class="tabular-nums font-mono">{{ s.checked_in_at ? formatTime(s.checked_in_at) : pick('Check in', 'Check-in') }}</span>
+                    <span class="inline-flex items-center gap-1.5 text-[11.5px]">
+                      <span
+                        v-if="s.checked_in_at"
+                        class="size-1.5 rounded-full shrink-0"
+                        :class="isGuestInside(s) ? 'bg-moss-600' : 'bg-neutral-400'"
+                      />
+                      <span class="tabular-nums font-mono">{{ s.checked_in_at ? formatTime(s.checked_in_at) : pick('Check in', 'Check-in') }}</span>
+                    </span>
+                    <span
+                      v-if="!compact && s.checked_in_at"
+                      class="text-[10px] leading-tight pl-3 truncate max-w-[140px]"
+                      :class="isDark ? 'text-white/40' : 'text-neutral-400'"
+                    >
+                      {{ formatShortDate(s.checked_in_at) }}<template v-if="s.checked_in_by"> · {{ s.checked_in_by }}</template>
+                    </span>
                   </button>
                 </td>
 
-                <td v-else-if="col.key === 'checked_out_at'" class="px-3.5 whitespace-nowrap text-[11.5px]" :class="rowPad">
-                  <span v-if="s.checked_out_at" class="font-mono tabular-nums" :class="isDark ? 'text-neutral-400' : 'text-neutral-600'">
-                    {{ formatTime(s.checked_out_at) }}
-                  </span>
-                  <span v-else-if="s.checked_in_at" class="inline-flex items-center gap-1 text-[10.5px] font-medium text-moss-700 bg-moss-50 border border-moss-200 px-2 py-0.5 rounded-full">
+                <!-- 6. Check-Out Time (Interactive 1-click check-out when inside, timestamp + stay duration when out) -->
+                <td v-else-if="col.key === 'checked_out_at'" class="px-3.5 whitespace-nowrap text-[11.5px]" :class="rowPad" @click.stop>
+                  <button
+                    v-if="isGuestCheckedOut(s)"
+                    type="button"
+                    @click="toggleCheckOut(s)"
+                    class="inline-flex flex-col items-start text-left px-2 py-0.5 rounded-[6px] cursor-pointer transition-colors"
+                    :class="isDark ? 'text-neutral-300 hover:bg-white/10' : 'text-neutral-700 hover:bg-black/5'"
+                    :title="`${formatDateTime(s.checked_out_at)} — ${pick('Click to undo check-out', 'Klik untuk batalkan check-out')}`"
+                  >
+                    <span class="inline-flex items-center gap-1.5 text-[11.5px]">
+                      <span class="size-1.5 rounded-full shrink-0 bg-neutral-400" />
+                      <span class="font-mono tabular-nums">{{ formatTime(s.checked_out_at) }}</span>
+                    </span>
+                    <span
+                      v-if="!compact"
+                      class="text-[10px] leading-tight pl-3"
+                      :class="isDark ? 'text-white/40' : 'text-neutral-400'"
+                    >
+                      {{ formatShortDate(s.checked_out_at) }}<template v-if="formatStayDuration(s.checked_in_at, s.checked_out_at)"> · {{ formatStayDuration(s.checked_in_at, s.checked_out_at) }}</template>
+                    </span>
+                  </button>
+                  <button
+                    v-else-if="isGuestInside(s)"
+                    type="button"
+                    @click="toggleCheckOut(s)"
+                    class="inline-flex items-center gap-1 text-[10.5px] font-medium px-2 py-0.5 rounded-full border cursor-pointer transition-colors"
+                    :class="isDark
+                      ? 'text-moss-300 bg-moss-500/15 border-moss-500/30 hover:bg-moss-500/25'
+                      : 'text-moss-700 bg-moss-50 border-moss-200 hover:bg-moss-100'"
+                    :title="pick('Currently inside — click to record check-out time', 'Sedang di dalam — klik untuk catat waktu check-out')"
+                  >
                     <span class="size-1 rounded-full bg-moss-600" />
                     {{ pick('Inside', 'Di dalam') }}
-                  </span>
-                  <span v-else class="text-neutral-400">—</span>
+                  </button>
+                  <span v-else class="text-neutral-400 px-2">—</span>
                 </td>
 
                 <td v-else-if="col.key === 'created_at'" class="px-3.5 text-[11.5px] text-neutral-400 whitespace-nowrap tabular-nums" :class="rowPad">{{ formatDateTime(s.created_at) }}</td>
@@ -968,9 +1012,11 @@
                       : pick('Not checked in yet', 'Belum check-in')
                   }}</span>
                 </div>
-                <div v-if="drawerRow.checked_out_at" class="flex items-center gap-2 text-[11px] text-white/70">
+                <div v-if="isGuestCheckedOut(drawerRow)" class="flex items-center gap-2 text-[11px] text-white/70">
                   <span class="size-1.5 rounded-full shrink-0 bg-neutral-400" />
-                  <span class="truncate">{{ pick('Checked out {time}', 'Check-out {time}', { time: formatDateTime(drawerRow.checked_out_at) }) }}</span>
+                  <span class="truncate">
+                    {{ pick('Checked out {time}', 'Check-out {time}', { time: formatDateTime(drawerRow.checked_out_at) }) }}<template v-if="formatStayDuration(drawerRow.checked_in_at, drawerRow.checked_out_at)"> · {{ formatStayDuration(drawerRow.checked_in_at, drawerRow.checked_out_at) }}</template>
+                  </span>
                 </div>
                 <div class="flex items-center justify-between gap-2 text-[11px] text-white/50">
                   <span class="truncate">{{ drawerRow.ticket_emailed_at ? pick('Pass emailed {time}', 'Tiket terkirim {time}', { time: formatDateTime(drawerRow.ticket_emailed_at) }) : pick('Pass not sent yet', 'Tiket belum dikirim') }}</span>
@@ -1096,13 +1142,22 @@
                   <span class="font-medium" :class="isDark ? 'text-white' : 'text-black'">{{ pick('{count} pax', '{count} orang', { count: drawerRow.party_size || 1 }) }}</span>
                 </div>
                 <div class="flex justify-between px-3.5 py-2.5"><span class="font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Event', 'Acara') }}</span><span class="text-right truncate ml-4 font-light" :class="isDark ? 'text-white' : 'text-black'">{{ campaignTitle(drawerRow.page_id) }}</span></div>
-                <div v-if="drawerRow.checked_in_at" class="flex justify-between px-3.5 py-2.5">
-                  <span class="font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Checked In', 'Waktu Check-In') }}</span>
-                  <span class="tabular-nums font-mono font-medium" :class="isDark ? 'text-white' : 'text-black'">{{ formatDateTime(drawerRow.checked_in_at) }}</span>
+                <div class="flex justify-between px-3.5 py-2.5">
+                  <span class="font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Check-In Time', 'Waktu Check-In') }}</span>
+                  <span class="tabular-nums font-mono font-medium" :class="drawerRow.checked_in_at ? (isDark ? 'text-white' : 'text-black') : 'text-neutral-400'">{{ drawerRow.checked_in_at ? formatDateTime(drawerRow.checked_in_at) : '—' }}</span>
                 </div>
-                <div v-if="drawerRow.checked_out_at" class="flex justify-between px-3.5 py-2.5">
-                  <span class="font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Checked Out', 'Waktu Check-Out') }}</span>
-                  <span class="tabular-nums font-mono font-medium" :class="isDark ? 'text-white' : 'text-black'">{{ formatDateTime(drawerRow.checked_out_at) }}</span>
+                <div class="flex justify-between items-center px-3.5 py-2.5">
+                  <span class="font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Check-Out Time', 'Waktu Check-Out') }}</span>
+                  <span v-if="isGuestCheckedOut(drawerRow)" class="tabular-nums font-mono font-medium" :class="isDark ? 'text-white' : 'text-black'">{{ formatDateTime(drawerRow.checked_out_at) }}</span>
+                  <span v-else-if="isGuestInside(drawerRow)" class="inline-flex items-center gap-1 text-[10.5px] font-medium px-2 py-0.5 rounded-full border" :class="isDark ? 'text-moss-300 bg-moss-500/15 border-moss-500/30' : 'text-moss-700 bg-moss-50 border-moss-200'">
+                    <span class="size-1 rounded-full bg-moss-600" />
+                    {{ pick('Inside', 'Di dalam') }}
+                  </span>
+                  <span v-else class="text-neutral-400 font-mono">—</span>
+                </div>
+                <div v-if="formatStayDuration(drawerRow.checked_in_at, drawerRow.checked_out_at)" class="flex justify-between px-3.5 py-2.5">
+                  <span class="font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Duration', 'Durasi') }}</span>
+                  <span class="tabular-nums font-mono font-medium" :class="isDark ? 'text-white' : 'text-black'">{{ formatStayDuration(drawerRow.checked_in_at, drawerRow.checked_out_at) }}</span>
                 </div>
                 <div class="flex justify-between px-3.5 py-2.5"><span class="font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Registered', 'Waktu Daftar') }}</span><span class="tabular-nums font-light" :class="isDark ? 'text-white' : 'text-black'">{{ formatDateTime(drawerRow.created_at) }}</span></div>
                 <div class="flex justify-between px-3.5 py-2.5"><span class="font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Guest ID', 'ID Tamu') }}</span><span class="font-mono text-[11px] truncate ml-4 font-light text-neutral-400">{{ drawerRow.id }}</span></div>
@@ -1501,7 +1556,7 @@ import type { ActivationPage } from '../../types/editor.ts';
 import AllowlistImportModal from './AllowlistImportModal.vue';
 import {
   type Submission, type GuestStatus, type AllowlistEntry, type AllowlistRevisionMeta, STATUS_OPTIONS, normalizeStatus, statusBadgeClass, statusDotClass,
-  guestName, guestEmail, guestPhone, normalizeWhatsAppNumber, customFieldKeys, formatValue, initials, accessId, formatDateTime, formatTime,
+  guestName, guestEmail, guestPhone, normalizeWhatsAppNumber, customFieldKeys, formatValue, initials, accessId, formatDateTime, formatTime, formatShortDate, formatStayDuration, isGuestInside, isGuestCheckedOut,
   buildCsv, downloadText, patchSubmission, bulkSetStatus, bulkDelete,
   fetchAllowlistApi, deleteAllowlistEntriesApi, rollbackAllowlistRevisionApi
 } from './hubUtils.ts';
@@ -1522,7 +1577,7 @@ const props = withDefaults(defineProps<{
   pageId?: string;
   dark?: boolean;
   readOnly?: boolean;
-  externalView?: 'all' | 'checked_in' | 'pending' | 'waitlist' | 'invited';
+  externalView?: 'all' | 'checked_in' | 'checked_out' | 'pending' | 'waitlist' | 'invited';
   approvalDispatchMode?: 'confirm' | 'auto';
 }>(), {
   hasLiveQueue: false,
@@ -1567,7 +1622,7 @@ const emit = defineEmits<{
   (e: 'updated', rows: Submission[]): void;
   (e: 'removed', ids: string[]): void;
   (e: 'toast', msg: string): void;
-  (e: 'view-change', view: 'all' | 'checked_in' | 'pending' | 'waitlist' | 'invited'): void;
+  (e: 'view-change', view: 'all' | 'checked_in' | 'checked_out' | 'pending' | 'waitlist' | 'invited'): void;
 }>();
 
 /* ---------- Walk-In Guest Modal ---------- */
@@ -1707,7 +1762,7 @@ const availableDates = computed(() => {
 
 const isLiveQueueProject = computed(() => props.hasLiveQueue || props.rows.some(r => Number(r.queue_number) > 0));
 
-type PrimaryView = 'all' | 'checked_in' | 'pending' | 'waitlist' | 'invited';
+type PrimaryView = 'all' | 'checked_in' | 'checked_out' | 'pending' | 'waitlist' | 'invited';
 const primaryView = ref<PrimaryView>(props.externalView || 'all');
 
 const allowlistEntries = ref<AllowlistEntry[]>([]);
@@ -1861,6 +1916,7 @@ function exportInvitedCsv() {
 }
 
 const checkedInCount = computed(() => props.rows.filter(r => r.checked_in_at).length);
+const checkedOutCount = computed(() => props.rows.filter(r => isGuestCheckedOut(r)).length);
 const pendingCount = computed(() => Math.max(0, props.rows.length - checkedInCount.value));
 const waitlistCount = computed(() => props.rows.filter(r => normalizeStatus(r.status) === 'waitlisted').length);
 
@@ -1868,6 +1924,9 @@ const primaryTabs = computed(() => {
   const list = [
     { id: 'all' as PrimaryView, label: pick('All', 'Semua'), count: props.rows.length },
     { id: 'checked_in' as PrimaryView, label: pick('Checked In', 'Sudah Check-In'), count: checkedInCount.value },
+    ...(checkedOutCount.value > 0
+      ? [{ id: 'checked_out' as PrimaryView, label: pick('Checked Out', 'Sudah Check-Out'), count: checkedOutCount.value }]
+      : []),
     { id: 'pending' as PrimaryView, label: pick('Not Checked In', 'Belum Check-In'), count: pendingCount.value }
   ];
   if (waitlistCount.value > 0) {
@@ -1887,6 +1946,9 @@ function setPrimaryView(v: PrimaryView, silent = false) {
   } else if (v === 'checked_in') {
     statusFilter.value = 'all';
     checkFilter.value = 'in';
+  } else if (v === 'checked_out') {
+    statusFilter.value = 'all';
+    checkFilter.value = 'checked_out';
   } else if (v === 'pending') {
     statusFilter.value = 'all';
     checkFilter.value = 'out';
@@ -1919,12 +1981,14 @@ const guestLedgerSummary = computed(() => {
     );
   }
   const checkedIn = props.rows.filter(r => Boolean(r.checked_in_at)).length;
+  const checkedOut = props.rows.filter(r => isGuestCheckedOut(r)).length;
   const pendingReview = props.rows.filter(r => normalizeStatus(r.status) === 'pending').length;
   const waitlisted = props.rows.filter(r => normalizeStatus(r.status) === 'waitlisted').length;
   const parts = [
     pick('{count} {unit} registered', '{count} tamu terdaftar', { count: total, unit: total === 1 ? 'guest' : 'guests' }),
     pick('{count} checked in', '{count} sudah check-in', { count: checkedIn })
   ];
+  if (checkedOut > 0) parts.push(pick('{count} checked out', '{count} sudah check-out', { count: checkedOut }));
   if (pendingReview > 0) parts.push(pick('{count} pending approval', '{count} menunggu persetujuan', { count: pendingReview }));
   if (waitlisted > 0) parts.push(pick('{count} on waitlist', '{count} di daftar tunggu', { count: waitlisted }));
   return parts.join(' · ');
@@ -2119,8 +2183,8 @@ const allColumns = computed<Col[]>(() => {
   // Status and attendance timestamps
   cols.push(
     { key: 'status', label: 'Status', sortable: true, group: 'system' },
-    { key: 'checked_in_at', label: 'Check-In', sortable: true, group: 'system' },
-    { key: 'checked_out_at', label: 'Check-Out', sortable: true, group: 'system' },
+    { key: 'checked_in_at', label: pick('Check-In Time', 'Waktu Check-In'), sortable: true, group: 'system' },
+    { key: 'checked_out_at', label: pick('Check-Out Time', 'Waktu Check-Out'), sortable: true, group: 'system' },
     { key: 'created_at', label: pick('Registered', 'Terdaftar'), sortable: true, group: 'system' }
   );
   return cols;
@@ -2191,7 +2255,7 @@ function formatCustomAnswer(s: Submission | null, key: string): string {
   return '';
 }
 
-const DEFAULT_HIDDEN = ['email', 'party_size', 'checked_out_at', 'created_at'];
+const DEFAULT_HIDDEN = ['email', 'party_size', 'created_at'];
 function prefsStorageKey(pageId?: string): string {
   return pageId ? `hub_guest_table_prefs:${pageId}` : 'hub_guest_table_prefs';
 }
@@ -2200,11 +2264,17 @@ function loadTablePrefs(pageId?: string) {
     const raw = localStorage.getItem(prefsStorageKey(pageId)) || localStorage.getItem('hub_guest_table_prefs') || '{}';
     const parsed = JSON.parse(raw);
     if (!parsed.v || parsed.v < 3) {
-      return { hidden: DEFAULT_HIDDEN, compact: !!parsed.compact, v: 3 };
+      return { hidden: DEFAULT_HIDDEN, compact: !!parsed.compact, v: 4 };
+    }
+    if (parsed.v < 4) {
+      const migrated = Array.isArray(parsed.hidden)
+        ? parsed.hidden.filter((k: string) => k !== 'checked_out_at')
+        : DEFAULT_HIDDEN;
+      return { hidden: migrated, compact: !!parsed.compact, v: 4 };
     }
     return parsed;
   } catch {
-    return { hidden: DEFAULT_HIDDEN, compact: false, v: 3 };
+    return { hidden: DEFAULT_HIDDEN, compact: false, v: 4 };
   }
 }
 
@@ -2227,7 +2297,7 @@ watch([hiddenColumns, compact], () => {
     localStorage.setItem(prefsStorageKey(props.pageId), JSON.stringify({
       hidden: [...hiddenColumns.value],
       compact: compact.value,
-      v: 3
+      v: 4
     }));
   } catch { /* ignore */ }
 }, { deep: true });
@@ -2259,7 +2329,7 @@ function toggleSort(key: string) {
     sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc';
   } else {
     sortKey.value = key;
-    sortDir.value = key === 'created_at' || key === 'checked_in_at' ? 'desc' : 'asc';
+    sortDir.value = key === 'created_at' || key === 'checked_in_at' || key === 'checked_out_at' ? 'desc' : 'asc';
   }
 }
 
@@ -2510,7 +2580,7 @@ async function toggleCheckIn(s: Submission) {
     return;
   }
   const checkIn = !s.checked_in_at;
-  emit('updated', [{ ...s, checked_in_at: checkIn ? new Date().toISOString() : null }]);
+  emit('updated', [{ ...s, checked_in_at: checkIn ? new Date().toISOString() : null, checked_out_at: null }]);
   try {
     const updated = await patchSubmission(s.id, { checked_in: checkIn, operator: 'Studio' });
     if (updated) emit('updated', [updated]);

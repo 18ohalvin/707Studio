@@ -256,6 +256,26 @@ export function formatTime(iso?: string | null): string {
   return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 }
 
+export function formatShortDate(iso?: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+}
+
+export function formatStayDuration(inIso?: string | null, outIso?: string | null): string {
+  if (!inIso || !outIso) return '';
+  const inMs = new Date(inIso).getTime();
+  const outMs = new Date(outIso).getTime();
+  if (isNaN(inMs) || isNaN(outMs) || outMs < inMs) return '';
+  const totalMins = Math.floor((outMs - inMs) / 60000);
+  if (totalMins < 1) return '< 1m';
+  const hours = Math.floor(totalMins / 60);
+  const mins = totalMins % 60;
+  if (hours === 0) return `${mins}m`;
+  return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
+}
+
 /* ---------------- CSV export ---------------- */
 
 function csvCell(value: string): string {
@@ -492,6 +512,12 @@ export function isGuestInside(g: Submission): boolean {
   if (!g.checked_in_at) return false;
   if (!g.checked_out_at) return true;
   return new Date(g.checked_out_at).getTime() < new Date(g.checked_in_at).getTime();
+}
+
+export function isGuestCheckedOut(g: Submission): boolean {
+  if (!g.checked_out_at) return false;
+  if (!g.checked_in_at) return true;
+  return new Date(g.checked_out_at).getTime() >= new Date(g.checked_in_at).getTime();
 }
 
 export function totalInsideGuests(rows: Submission[]): number {

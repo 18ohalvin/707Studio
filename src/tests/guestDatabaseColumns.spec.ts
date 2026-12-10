@@ -2,6 +2,10 @@ import { describe, it, expect } from 'vitest';
 import {
   customFieldKeys,
   buildCsv,
+  isGuestInside,
+  isGuestCheckedOut,
+  formatStayDuration,
+  formatShortDate,
   type Submission
 } from '../components/hub/hubUtils.ts';
 import {
@@ -99,21 +103,29 @@ describe('Guest Database Columns & Project Filtering', () => {
       checked_out_at: null
     });
 
-    // Helper predicate matching GuestDatabaseTable filter logic
-    const isInside = (s: Submission) =>
-      Boolean(s.checked_in_at && (!s.checked_out_at || new Date(s.checked_out_at) < new Date(s.checked_in_at)));
+    expect(isGuestInside(insideGuest)).toBe(true);
+    expect(isGuestCheckedOut(insideGuest)).toBe(false);
 
-    const isCheckedOut = (s: Submission) =>
-      Boolean(s.checked_out_at && (!s.checked_in_at || new Date(s.checked_out_at) >= new Date(s.checked_in_at)));
+    expect(isGuestInside(checkedOutGuest)).toBe(false);
+    expect(isGuestCheckedOut(checkedOutGuest)).toBe(true);
 
-    expect(isInside(insideGuest)).toBe(true);
-    expect(isCheckedOut(insideGuest)).toBe(false);
+    expect(isGuestInside(notInGuest)).toBe(false);
+    expect(isGuestCheckedOut(notInGuest)).toBe(false);
 
-    expect(isInside(checkedOutGuest)).toBe(false);
-    expect(isCheckedOut(checkedOutGuest)).toBe(true);
+    // Re-entered guest (checked_in_at newer than older checked_out_at)
+    const reenteredGuest = mockSubmission('4', {}, {
+      checked_in_at: '2026-10-17T13:00:00Z',
+      checked_out_at: '2026-10-17T12:00:00Z'
+    });
+    expect(isGuestInside(reenteredGuest)).toBe(true);
+    expect(isGuestCheckedOut(reenteredGuest)).toBe(false);
 
-    expect(isInside(notInGuest)).toBe(false);
-    expect(isCheckedOut(notInGuest)).toBe(false);
+    // Stay duration & short date helpers
+    expect(formatStayDuration('2026-10-17T11:00:00Z', '2026-10-17T12:30:00Z')).toBe('1h 30m');
+    expect(formatStayDuration('2026-10-17T11:00:00Z', '2026-10-17T11:18:00Z')).toBe('18m');
+    expect(formatStayDuration('2026-10-17T11:00:00Z', '2026-10-17T11:00:25Z')).toBe('< 1m');
+    expect(formatStayDuration('2026-10-17T12:00:00Z', '2026-10-17T11:00:00Z')).toBe('');
+    expect(formatShortDate('2026-10-17T11:00:00Z')).toContain('17');
   });
 
   it('extracts dynamic schema columns across pages in exact Editor order', () => {

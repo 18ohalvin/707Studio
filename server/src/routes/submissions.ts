@@ -3208,9 +3208,9 @@ submissionsRouter.patch('/:id', requireAuth, route('update this guest', async (r
     }
     if (checked_in === true) {
       params.push(String(operator || 'studio').slice(0, 100));
-      sets.push(`checked_in_at = COALESCE(checked_in_at, NOW()), checked_in_by = $${params.length}`);
+      sets.push(`checked_in_at = COALESCE(checked_in_at, NOW()), checked_in_by = $${params.length}, checked_out_at = NULL`);
     } else if (checked_in === false) {
-      sets.push('checked_in_at = NULL, checked_in_by = NULL');
+      sets.push('checked_in_at = NULL, checked_in_by = NULL, checked_out_at = NULL');
     }
     if (checked_out === true) {
       sets.push(`checked_out_at = NOW(), queue_status = 'completed'`);
@@ -3280,9 +3280,11 @@ submissionsRouter.patch('/:id', requireAuth, route('update this guest', async (r
   if (checked_in === true) {
     next.checked_in_at = next.checked_in_at || new Date().toISOString();
     next.checked_in_by = String(operator || 'studio').slice(0, 100);
+    next.checked_out_at = null;
   } else if (checked_in === false) {
     next.checked_in_at = null;
     next.checked_in_by = null;
+    next.checked_out_at = null;
   }
   if (checked_out === true) {
     next.checked_out_at = new Date().toISOString();
