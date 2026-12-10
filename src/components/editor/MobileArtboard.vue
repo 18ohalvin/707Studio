@@ -137,7 +137,7 @@
       @wheel="handleArtboardWheel"
       class="relative flex flex-col overflow-hidden transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
       :class="[
-        'bg-[#f5f5f5]',
+        'bg-[#f2f2f2]',
         isTicketPage
           ? ((isPreviewModal || isLivePage) ? 'w-[340px] h-auto border-none shadow-none' : 'border-[0.5px] w-[340px] h-auto min-h-[240px] rounded-[16px]')
           : isLivePage
@@ -174,10 +174,28 @@
           : (isEditorDark ? 'border-[0.75px] border-white/25' : 'border-[0.75px] border-black/22')"
       />
 
+      <!-- Full-Page Soft Ambient Breathing Background for Active Live Queue Pass (Fills Entire #F2F2F2 Viewport) -->
+      <div
+        v-if="activeLiveQueuePassStatus"
+        class="queue-ambient-page pointer-events-none absolute inset-0 z-0 overflow-hidden bg-[#f2f2f2]"
+        :class="[
+          activeLiveQueuePassStatus.kind === 'calling' ? 'is-calling' : '',
+          activeLiveQueuePassStatus.kind === 'yellow' ? 'is-almost' : '',
+          (activeLiveQueuePassStatus.kind === 'red' || activeLiveQueuePassStatus.kind === 'black') ? 'is-expired' : ''
+        ]"
+        aria-hidden="true"
+      >
+        <div class="queue-ambient-wash" />
+        <div class="queue-ambient-orb queue-ambient-orb-a" />
+        <div class="queue-ambient-orb queue-ambient-orb-b" />
+        <div class="queue-ambient-orb queue-ambient-orb-c" />
+      </div>
+
       <!-- Fixed 48px Header Bar — Rendered ONLY on Cover (Page 1) and Ticket Summary / Confirmation pages -->
       <div 
         v-if="!isTicketPage && isCoverHeaderPage"
-        class="sticky top-0 left-0 right-0 h-[48px] w-full z-30 flex items-center justify-end px-[24px] shrink-0 bg-[#f5f5f5]"
+        class="sticky top-0 left-0 right-0 h-[48px] w-full z-30 flex items-center justify-end px-[24px] shrink-0"
+        :class="activeLiveQueuePassStatus ? 'bg-transparent' : 'bg-[#f2f2f2]'"
       >
         <div class="h-[15px] w-[48px] relative flex items-center justify-end">
           <img 
@@ -197,9 +215,9 @@
         @scroll="handleScroll"
         @wheel.stop="handleArtboardWheel"
         @mousedown="handleArtboardMouseDown"
-        class="artboard-scroll-container flex-1 flex flex-col no-scrollbar px-0 pb-0 relative overscroll-contain will-change-scroll select-none w-full"
+        class="artboard-scroll-container flex-1 flex flex-col no-scrollbar px-0 pb-0 relative z-10 overscroll-contain will-change-scroll select-none w-full"
         :class="[
-          'bg-[#f5f5f5]',
+          activeLiveQueuePassStatus ? 'bg-transparent' : 'bg-[#f2f2f2]',
           isDragOver ? 'bg-neutral-200/60' : '',
           isTicketPage ? '!overflow-visible flex-none pt-[20px] pb-[20px]' : '',
           isSingleFullScreenHero ? 'overflow-hidden cursor-default' : (isArtboardDragging ? 'cursor-grabbing' : (isContentScrollable ? 'cursor-grab' : 'cursor-default')),
@@ -250,9 +268,9 @@
           @click.self="handleArtboardClick"
           class="flex-1 flex flex-col w-full min-h-full cursor-default"
           :class="[
-            (isPreviewModal || isLivePage || isHeroWithButtonOnly || isVerificationFocusedPage) ? '' : 'shrink-0',
+            (isPreviewModal || isLivePage || isHeroWithButtonOnly || isVerificationFocusedPage || isMenuCatalogFocusedPage) ? '' : 'shrink-0',
             isVerificationFocusedPage ? 'h-full justify-center pb-[60px]' : containerBottomPaddingClass,
-            isHeroWithButtonOnly ? 'h-full justify-between' : ''
+            (isHeroWithButtonOnly || isMenuCatalogFocusedPage) ? 'h-full justify-between' : ''
           ]"
         >
           <!-- If widgets are added, render them sequentially -->
@@ -270,12 +288,13 @@
             @dragover.prevent.stop="handleDragOver($event, index)"
             @drop.prevent.stop="handleDrop($event, index)"
             :class="[
-              (widget.type === 'TextBanner' || widget.type === 'MultipleChoice' || widget.type === 'FieldInput' || widget.type === 'RegistrationForm' || widget.type === 'RaffleForm' || widget.type === 'ActionButton' || widget.type === 'DocumentUpload' || widget.type === 'AccessVerification' || widget.type === 'GuestEPass' || widget.type === 'LiveQueuePass') ? 'overflow-visible' : 'overflow-hidden',
+              (widget.type === 'TextBanner' || widget.type === 'MultipleChoice' || widget.type === 'FieldInput' || widget.type === 'RegistrationForm' || widget.type === 'RaffleForm' || widget.type === 'ActionButton' || widget.type === 'DocumentUpload' || widget.type === 'AccessVerification' || widget.type === 'MenuCatalog' || widget.type === 'GuestEPass' || widget.type === 'LiveQueuePass') ? 'overflow-visible' : 'overflow-hidden',
               getWidgetMarginTopClass(index),
               (isHeroWithButtonOnly && widget.type === 'HeroDrop') ? 'h-full min-h-0 flex-1' : '',
+              (isMenuCatalogFocusedPage && widget.type === 'MenuCatalog') ? 'h-full min-h-0 flex-1 flex flex-col' : '',
               (isHeroWithButtonOnly && (widget.type === 'ActionButton' || widget.type === 'TextBanner')) ? 'shrink-0' : '',
               'group relative cursor-pointer w-full transition-opacity duration-300',
-              (isHeroWithButtonOnly && widget.type === 'HeroDrop') ? '' : 'shrink-0',
+              ((isHeroWithButtonOnly && widget.type === 'HeroDrop') || (isMenuCatalogFocusedPage && widget.type === 'MenuCatalog')) ? '' : 'shrink-0',
               copyFocusTarget
                 ? (isWidgetCopyFocused(widget) ? 'z-30 opacity-100' : 'opacity-20')
                 : ''
@@ -1525,6 +1544,48 @@
               />
             </div>
 
+            <!-- 7.7. MenuCatalog Widget (F&B Full-Screen Orbital PNG Turntable & 707 Editorial Tile Grid) -->
+            <div
+              v-else-if="widget.type === 'MenuCatalog'"
+              class="relative w-full h-full flex-1 flex flex-col select-none"
+              @click.stop="handleAdjustWidget(widget)"
+              data-name="Menu Catalog Widget"
+            >
+              <!-- Floating Action Toolbar (Editor Mode) -->
+              <div
+                v-if="!isMiniPreview && !isPreviewModal && !isLivePage && (hoveredWidgetId === widget.id || editorStore.selectedWidgetId === widget.id)"
+                class="absolute top-[8px] right-[12px] z-30 apple-glass-modal flex gap-[4px] items-center p-[4px] rounded-[8px] shadow-[0px_4px_16px_rgba(0,0,0,0.18)] border border-black/10 transition-all animate-in fade-in duration-150 select-none"
+              >
+                <button
+                  v-if="!isWidgetSetupModalOpen(widget)"
+                  @click.stop="handleAdjustWidget(widget)"
+                  class="apple-glass-icon-btn size-[24px] flex items-center justify-center rounded-[6px] text-black cursor-pointer hover:bg-black/10"
+                  :title="pick('Menu Catalog setup', 'Atur Katalog Menu')"
+                >
+                  <SlidersHorizontal class="w-3.5 h-3.5" />
+                </button>
+                <button
+                  @click.stop="editorStore.removeWidget(widget.id)"
+                  class="apple-glass-icon-btn size-[24px] flex items-center justify-center rounded-[6px] text-red-500 cursor-pointer hover:bg-red-50"
+                  :title="pick('Delete', 'Hapus')"
+                >
+                  <Trash2 class="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <MenuCatalogWidget
+                :ref="(el) => setMenuCatalogRef(widget.id, el)"
+                :widget-props="widget.props"
+                :is-selected="editorStore.selectedWidgetId === widget.id"
+                :project-id="submissionPageId || editorStore.currentProjectId || ''"
+                :is-live="isLivePage || isPreviewModal"
+                :initial-wishlist="activeQueueWishlist"
+                :focused-item-id="editorStore.selectedWidgetId === widget.id ? editorStore.focusedMenuCatalogItemId : null"
+                @selection-change="(payload) => handleMenuCatalogSelectionChange(widget.id, payload)"
+                @continue="handleActionButtonClick(widget, 'primary')"
+              />
+            </div>
+
             <!-- 7.5. DocumentUpload Widget (Option A - Luxury Document / File Upload Dropzone) -->
             <div 
               v-else-if="widget.type === 'DocumentUpload'"
@@ -2357,8 +2418,11 @@ more</span>
                 />
               </div>
 
-              <!-- 2. Editorial Headline (Display Step: 24px · Regular 400 · Helvetica Neue · 0 Kerning) -->
-              <div class="flex flex-col gap-[6px]">
+              <!-- 2. Editorial Headline (Standard Pass keeps 24px Display Headline; Live Queue Pass uses quiet Apple-style eyebrow below) -->
+              <div
+                v-if="widget.type !== 'LiveQueuePass' && widget.props?.passMode !== 'queue'"
+                class="flex flex-col gap-[6px]"
+              >
                 <h2 class="font-normal text-[24px] leading-[1.15] uppercase text-black whitespace-pre-line break-words">
                   {{ getPassHeadline(widget) }}
                 </h2>
@@ -2366,96 +2430,320 @@ more</span>
                   Your details are held. We will write to you the moment a place opens — this code does not admit you until then.
                 </p>
               </div>
+              <div
+                v-else-if="isLivePass && livePass!.waitlisted"
+                class="flex flex-col gap-[6px]"
+              >
+                <h2 class="font-normal text-[24px] leading-[1.15] uppercase text-black whitespace-pre-line break-words">
+                  {{ getPassHeadline(widget) }}
+                </h2>
+                <p class="text-[12px] leading-[17px] text-neutral-600">
+                  Your details are held. We will write to you the moment a place opens — this code does not admit you until then.
+                </p>
+              </div>
 
-              <!-- 3a. Live Queue Pass Presentation (Matches Figma Node 328:3545) -->
+              <!-- 3a. Revamped Borderless, Phase-Aware Apple-Style Live Queue Pass -->
               <div 
                 v-if="(widget.type === 'LiveQueuePass' || widget.props?.passMode === 'queue') && !(isLivePass && livePass!.waitlisted)" 
-                class="w-full flex flex-col gap-[16px] pt-[2px]"
+                class="w-full flex flex-col gap-[28px] pt-[4px] text-left"
               >
-                <!-- Standalone Queue Number on canvas background -->
-                <div class="flex items-baseline justify-between w-full">
-                  <div class="flex flex-col">
-                    <span class="font-medium text-[54px] sm:text-[60px] leading-none text-black tabular-nums">
-                      #{{ String(getQueueStatus(widget).myNumber).padStart(3, '0') }}
-                    </span>
-                  </div>
+                <!-- 1. Human-First 707 Headline (Info Icon Flows Inline After Last Word, Even on Line 2) + Clean Subtext -->
+                <div class="flex flex-col items-start gap-[6px]">
+                  <h2
+                    role="button"
+                    tabindex="0"
+                    @click.stop="openQueueStatusInfoSheet(widget)"
+                    @keydown.enter.prevent.stop="openQueueStatusInfoSheet(widget)"
+                    @keydown.space.prevent.stop="openQueueStatusInfoSheet(widget)"
+                    class="font-normal text-[24px] leading-[1.18] uppercase text-black whitespace-pre-line break-words cursor-pointer group select-none transition-opacity hover:opacity-75 text-left"
+                  >
+                    <span>{{ getQueuePhaseCopy(widget).headline }}</span><Info
+                      class="inline-block size-[16px] stroke-[1.75] ml-[7px] -mt-[3px] align-middle transition-colors"
+                      :class="getQueueStatus(widget).kind === 'calling'
+                        ? 'text-[#0D72CB]'
+                        : (getQueueStatus(widget).kind === 'red' || getQueueStatus(widget).kind === 'black'
+                            ? 'text-[#9b0707]/80'
+                            : 'text-black/40 group-hover:text-black')"
+                    />
+                  </h2>
+                  <span
+                    class="font-707 font-normal text-[12.5px] leading-[17px]"
+                    :class="getQueueStatus(widget).kind === 'calling'
+                      ? 'text-[#0D72CB] font-medium'
+                      : (getQueueStatus(widget).kind === 'red' || getQueueStatus(widget).kind === 'black'
+                          ? 'text-[#9b0707]'
+                          : 'text-[#595959]')"
+                  >
+                    {{ getQueuePhaseCopy(widget).subtext }}
+                  </span>
                 </div>
 
-                <!-- Message Info / Live Status Card with agreed color status border -->
-                <div 
-                  class="w-full rounded-[10px] border-[0.5px] border-solid p-[16px] sm:p-[18px] flex flex-col gap-[14px] bg-transparent transition-colors"
-                  :style="{ borderColor: getQueueStatus(widget).accentColor }"
-                >
-                  <div class="flex items-start gap-[10px]">
-                    <div class="relative flex items-center justify-center size-[12px] shrink-0 mt-[5px]">
-                      <span 
-                        class="absolute inline-flex size-full rounded-full opacity-75 pointer-events-none"
-                        :class="getQueueStatus(widget).kind === 'calling' ? 'bullet-radar-ping-fast' : 'bullet-radar-ping'"
-                        :style="{ backgroundColor: getQueueStatus(widget).accentColor }"
-                      />
-                      <span 
-                        class="absolute inline-flex size-[14px] rounded-full opacity-30 blur-[2px] pointer-events-none transition-all"
-                        :style="{ backgroundColor: getQueueStatus(widget).accentColor }"
-                      />
-                      <span 
-                        class="relative inline-flex size-[8px] rounded-full shadow-xs bullet-core-breathe transition-colors"
-                        :style="{ backgroundColor: getQueueStatus(widget).accentColor }"
-                      />
+                <!-- 2. Borderless Hero Zone (Rests Over Full-Page Soft Ambient Motion) -->
+                <div class="w-full">
+                  <!-- PHASE B: YOUR TURN — Centered Scannable QR Focal Point + Clean Details Underneath -->
+                  <div
+                    v-if="getQueueStatus(widget).kind === 'calling'"
+                    class="w-full flex flex-col items-center text-center pt-[4px] gap-[20px]"
+                  >
+                    <div class="size-[208px] shrink-0 flex items-center justify-center bg-transparent">
+                      <template v-if="isLivePass">
+                        <img v-if="livePass!.status === 'ready' && livePassQr" :src="livePassQr" :alt="`QR code for ${livePass!.code}`" class="size-full object-contain [image-rendering:pixelated]" />
+                        <div v-else class="flex flex-col items-center justify-center gap-2">
+                          <span class="size-5 rounded-full border-2 border-black/15 border-t-black animate-spin" />
+                          <span class="text-[10px] text-neutral-500 uppercase">Issuing…</span>
+                        </div>
+                      </template>
+                      <svg v-else class="size-full text-black" viewBox="0 0 100 100" fill="currentColor">
+                        <rect x="6" y="6" width="28" height="28" fill="none" stroke="currentColor" stroke-width="5" />
+                        <rect x="15" y="15" width="10" height="10" />
+                        <rect x="66" y="6" width="28" height="28" fill="none" stroke="currentColor" stroke-width="5" />
+                        <rect x="75" y="15" width="10" height="10" />
+                        <rect x="6" y="66" width="28" height="28" fill="none" stroke="currentColor" stroke-width="5" />
+                        <rect x="15" y="75" width="10" height="10" />
+                        <rect x="42" y="8" width="6" height="6" />
+                        <rect x="52" y="8" width="6" height="6" />
+                        <rect x="42" y="20" width="6" height="12" />
+                        <rect x="52" y="26" width="6" height="6" />
+                        <rect x="8" y="42" width="6" height="6" />
+                        <rect x="20" y="42" width="12" height="6" />
+                        <rect x="38" y="40" width="8" height="8" />
+                        <rect x="52" y="42" width="6" height="6" />
+                        <rect x="66" y="42" width="12" height="6" />
+                        <rect x="84" y="42" width="8" height="8" />
+                        <rect x="8" y="54" width="18" height="6" />
+                        <rect x="32" y="52" width="6" height="12" />
+                        <rect x="44" y="54" width="14" height="6" />
+                        <rect x="64" y="54" width="8" height="14" />
+                        <rect x="78" y="54" width="14" height="6" />
+                        <rect x="42" y="66" width="6" height="8" />
+                        <rect x="52" y="68" width="6" height="6" />
+                        <rect x="78" y="66" width="6" height="14" />
+                        <rect x="42" y="80" width="16" height="6" />
+                        <rect x="64" y="80" width="8" height="12" />
+                        <rect x="86" y="84" width="6" height="8" />
+                      </svg>
                     </div>
-                    <span class="text-[15px] leading-[21px] font-normal text-black">
-                      {{ getQueueStatus(widget).vibingText }}
-                    </span>
-                  </div>
 
-                  <div class="h-[6px] w-full bg-[#d9d9d9] rounded-full overflow-hidden">
-                    <div 
-                      class="h-full rounded-full transition-all duration-500 ease-out"
-                      :style="{ 
-                        backgroundColor: getQueueStatus(widget).accentColor, 
-                        width: `${getQueueStatus(widget).progressPercent}%` 
-                      }"
-                    />
-                  </div>
+                    <div class="w-full flex flex-col items-center gap-[10px]">
+                      <div class="inline-flex items-center justify-center gap-[10px] flex-wrap">
+                        <span class="font-707 font-medium text-[28px] leading-none tracking-[-0.02em] text-black tabular-nums">
+                          #{{ String(getQueueStatus(widget).myNumber).padStart(3, '0') }}
+                        </span>
+                        <button
+                          type="button"
+                          @click.stop="copyAccessId(getAccessId(widget))"
+                          class="inline-flex items-center gap-[5px] px-[8px] py-[4px] rounded-none bg-black text-white font-707 font-medium text-[12px] leading-none uppercase tracking-[0.05em] tabular-nums cursor-pointer border-0"
+                        >
+                          <span>{{ copiedAccessId ? 'COPIED' : getAccessId(widget) }}</span>
+                          <Check v-if="copiedAccessId" class="size-[12px] text-[#60A5FA]" />
+                          <Copy v-else class="size-[11.5px] opacity-75" />
+                        </button>
+                      </div>
 
-                  <div class="grid grid-cols-2 gap-3 w-full pt-1.5 border-t border-black/5">
-                    <div class="flex flex-col gap-[2px] items-start min-w-0">
-                      <span class="text-[10px] uppercase text-black/55 truncate w-full">
-                        NOW CALLING AT GATE
+                      <span class="font-707 font-medium text-[13.5px] leading-[18px] uppercase text-black break-words max-w-[280px]">
+                        {{ getGuestName(widget) }}
                       </span>
-                      <span class="font-medium text-[18px] sm:text-[20px] text-black leading-tight tabular-nums">
+
+                      <span
+                        role="button"
+                        tabindex="0"
+                        @click.stop="openQueuePassDetailsSheet(widget)"
+                        @keydown.enter.prevent.stop="openQueuePassDetailsSheet(widget)"
+                        @keydown.space.prevent.stop="openQueuePassDetailsSheet(widget)"
+                        class="font-707 font-normal text-[11px] leading-[15px] text-[#737373] hover:text-black border-b border-black/25 hover:border-black pb-[2px] cursor-pointer transition-colors select-none mt-[2px]"
+                      >
+                        Full Pass Details
+                      </span>
+                    </div>
+                  </div>
+
+                  <!-- PHASE C: EXPIRED — Big Now Serving Hero + Dark Red Bar + Passed Number Under Bar -->
+                  <div
+                    v-else-if="getQueueStatus(widget).kind === 'red' || getQueueStatus(widget).kind === 'black'"
+                    class="relative z-10 w-full flex flex-col gap-[22px]"
+                  >
+                    <div class="flex flex-col items-start gap-[6px] w-full">
+                      <span class="font-707 font-normal text-[10px] leading-[12px] uppercase tracking-[0.06em] text-[#737373]">
+                        NOW SERVING
+                      </span>
+                      <span class="font-707 font-medium text-[64px] leading-[0.92] tracking-[-0.03em] text-black tabular-nums">
                         #{{ String(getQueueStatus(widget).serving).padStart(3, '0') }}
                       </span>
                     </div>
 
-                    <div class="flex flex-col gap-[2px] items-end text-right min-w-0">
-                      <span class="text-[10px] uppercase text-black/55 truncate w-full">
-                        GUEST AHEAD OF YOU
-                      </span>
-                      <span class="font-medium text-[18px] sm:text-[20px] text-black leading-tight tabular-nums">
-                        {{ getQueueStatus(widget).aheadDisplay }}
-                      </span>
+                    <!-- Dark Red Expired Bar Line -->
+                    <div class="relative h-[3px] w-full bg-[#9b0707] rounded-none overflow-hidden" />
+
+                    <!-- Passed Queue Number & Expired Status Underneath Dark Red Bar -->
+                    <div class="grid grid-cols-2 gap-[16px] w-full">
+                      <div class="flex flex-col gap-[5px] items-start min-w-0">
+                        <span class="font-707 font-normal text-[10px] leading-[12px] uppercase tracking-[0.06em] text-[#737373]">
+                          YOUR PASSED NUMBER
+                        </span>
+                        <span class="font-707 font-medium text-[20px] leading-[24px] text-[#737373] line-through tabular-nums">
+                          #{{ String(getQueueStatus(widget).myNumber).padStart(3, '0') }}
+                        </span>
+                      </div>
+
+                      <div class="flex flex-col gap-[5px] items-end text-right min-w-0">
+                        <span class="font-707 font-normal text-[10px] leading-[12px] uppercase tracking-[0.06em] text-[#737373]">
+                          STATUS
+                        </span>
+                        <span class="font-707 font-medium text-[20px] leading-[24px] text-[#9b0707]">
+                          Expired
+                        </span>
+                      </div>
                     </div>
                   </div>
 
-                  <button
-                    v-if="getQueueStatus(widget).kind === 'black'"
-                    type="button"
-                    @click.stop="isLivePass ? livePass!.retry() : null"
-                    class="mt-1 h-[46px] w-full rounded-none bg-black text-white text-[13px] font-medium uppercase apple-cta-btn apple-cta-btn-dark flex items-center justify-center gap-2 cursor-pointer transition-colors shadow-none"
+                  <!-- PHASE A: WAITING / ALMOST — Borderless Swiss Hero Typography -->
+                  <div
+                    v-else
+                    class="relative z-10 w-full flex flex-col gap-[22px]"
                   >
-                    <RefreshCw class="w-4 h-4" />
-                    <span>Re-Generate Queue Number</span>
-                  </button>
+                    <div class="flex items-end justify-between gap-[16px] w-full">
+                      <span class="font-707 font-medium text-[64px] leading-[0.92] tracking-[-0.03em] text-black tabular-nums">
+                        #{{ String(getQueueStatus(widget).myNumber).padStart(3, '0') }}
+                      </span>
+                    </div>
+
+                    <!-- Razor-Thin Hairline Progress Bar with Subtle Liquid Shimmer -->
+                    <div class="relative h-[3px] w-full bg-black/10 rounded-none overflow-hidden">
+                      <div
+                        class="relative h-full rounded-none transition-all duration-500 ease-out overflow-hidden"
+                        :style="{
+                          backgroundColor: getQueueStatus(widget).kind === 'green' ? '#0D72CB' : getQueueStatus(widget).accentColor,
+                          width: `${getQueueStatus(widget).progressPercent}%`
+                        }"
+                      >
+                        <span
+                          class="queue-bar-shimmer absolute inset-y-0 w-[45%] pointer-events-none"
+                        />
+                      </div>
+                    </div>
+
+                    <!-- Bare Tabular Metrics Pair (No Card Box) -->
+                    <div class="grid grid-cols-2 gap-[16px] w-full">
+                      <div class="flex flex-col gap-[5px] items-start min-w-0">
+                        <span class="font-707 font-normal text-[10px] leading-[12px] uppercase tracking-[0.06em] text-[#737373]">
+                          NOW CALLING
+                        </span>
+                        <span class="font-707 font-medium text-[20px] leading-[24px] text-black tabular-nums">
+                          #{{ String(getQueueStatus(widget).serving).padStart(3, '0') }}
+                        </span>
+                      </div>
+
+                      <div class="flex flex-col gap-[5px] items-end text-right min-w-0">
+                        <span class="font-707 font-normal text-[10px] leading-[12px] uppercase tracking-[0.06em] text-[#737373]">
+                          AHEAD OF YOU
+                        </span>
+                        <span class="font-707 font-medium text-[20px] leading-[24px] text-black tabular-nums">
+                          {{ getQueueStatus(widget).aheadDisplay }}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
                 </div>
 
-                <!-- E-PASS DETAIL Action Button -->
-                <button
-                  type="button"
-                  @click.stop="showEPassDetail = !showEPassDetail"
-                  class="w-full h-[46px] px-[16px] py-[12px] rounded-none border border-black bg-white text-black font-medium text-[13px] leading-[18px] uppercase apple-cta-btn apple-cta-btn-white flex items-center justify-center gap-[10px] cursor-pointer select-none outline-none shadow-none transition-all"
+                <!-- 3. LIVE WISHLIST MODULE (Auto-Appears When Campaign Has a MenuCatalog Widget) -->
+                <div
+                  v-if="campaignMenuCatalogWidget"
+                  class="w-full pt-[26px] border-t border-black/10 flex flex-col gap-[14px]"
+                  @click.stop
                 >
-                  <span class="whitespace-nowrap uppercase">{{ showEPassDetail ? 'HIDE E-PASS DETAIL' : 'E-PASS DETAIL' }}</span>
-                  <ChevronDown class="size-[16px] shrink-0 transition-transform duration-200" :class="{ 'rotate-180': showEPassDetail }" />
+                  <div class="flex items-baseline justify-between gap-[12px]">
+                    <span class="font-707 font-medium text-[10.5px] leading-[14px] uppercase tracking-[0.08em] text-[#737373]">
+                      {{ getQueueStatus(widget).kind === 'calling' ? 'READY TO ORDER' : 'MY WISHLIST' }}<template v-if="activeQueueWishlistTotal > 0"> ({{ activeQueueWishlistTotal }})</template>
+                    </span>
+                  </div>
+
+                  <!-- Populated Wishlist Rows (Borderless, Live Sold-Out Sync — Tap Opens Wishlist Modal) -->
+                  <div
+                    v-if="activeQueueWishlist.length > 0"
+                    class="w-full flex flex-col divide-y divide-black/[0.07]"
+                  >
+                    <button
+                      v-for="wEntry in activeQueueWishlist"
+                      :key="wEntry.key"
+                      type="button"
+                      @click.stop="openQueueWishlistModal()"
+                      class="w-full py-[10px] first:pt-[2px] last:pb-[2px] flex items-center gap-[12px] text-left bg-transparent border-0 rounded-none cursor-pointer group"
+                    >
+                      <img
+                        v-if="wEntry.imageUrl"
+                        :src="wEntry.imageUrl"
+                        :alt="wEntry.itemName"
+                        class="size-[46px] aspect-square object-contain shrink-0 transition-opacity"
+                        :class="isQueueWishlistEntrySoldOut(wEntry) ? 'grayscale opacity-45' : ''"
+                      />
+                      <div class="flex-1 min-w-0 flex flex-col items-start text-left">
+                        <span
+                          class="font-707 font-medium text-[13px] leading-[17px] uppercase tracking-tight line-clamp-1"
+                          :class="isQueueWishlistEntrySoldOut(wEntry) ? 'text-[#737373] line-through' : 'text-black'"
+                        >
+                          {{ wEntry.itemName }}
+                        </span>
+                        <span class="font-707 font-normal text-[11px] leading-[15px] uppercase text-[#737373] mt-[2px]">
+                          {{ wEntry.variantLabel }}
+                        </span>
+                        <span
+                          v-if="isQueueWishlistEntrySoldOut(wEntry)"
+                          class="inline-flex items-center gap-[4px] font-707 font-medium text-[10.5px] leading-[14px] text-[#9b0707] mt-[3px]"
+                        >
+                          <span class="size-[4.5px] rounded-full bg-[#9b0707]" />
+                          <span>Sold Out — Tap to swap</span>
+                        </span>
+                      </div>
+
+                      <div class="shrink-0 flex flex-col items-end text-right">
+                        <span
+                          class="font-707 font-medium text-[13px] leading-[17px] tabular-nums"
+                          :class="isQueueWishlistEntrySoldOut(wEntry) ? 'text-[#737373]' : 'text-[#0D72CB]'"
+                        >
+                          {{ wEntry.qty }}×
+                        </span>
+                        <span
+                          v-if="wEntry.price"
+                          class="font-707 font-normal text-[11.5px] leading-[15px] text-[#404040] tabular-nums mt-[2px]"
+                        >
+                          {{ formatQueueWishlistLinePrice(wEntry.price, wEntry.qty) }}
+                        </span>
+                      </div>
+                    </button>
+                  </div>
+
+                  <!-- Quiet Empty Wishlist Prompt -->
+                  <div
+                    v-else
+                    class="w-full py-[4px] flex flex-col items-start gap-[8px]"
+                  >
+                    <p class="font-707 font-normal text-[12.5px] leading-[18px] text-[#595959]">
+                      Browse today’s menu and save your wishlist while you wait — the cashier will see your picks the moment you scan your QR.
+                    </p>
+                  </div>
+                </div>
+
+                <!-- Structured 707 Pass & QR Details Container (Hidden on Calling Phase Since Centered QR Hero Is Already Shown) -->
+                <button
+                  v-if="getQueueStatus(widget).kind !== 'calling'"
+                  type="button"
+                  @click.stop="openQueuePassDetailsSheet(widget)"
+                  class="w-full px-[16px] py-[14px] rounded-none border border-black/15 hover:border-black/45 bg-black/[0.025] hover:bg-black/[0.045] flex items-center justify-between gap-[12px] cursor-pointer group text-left transition-colors"
+                >
+                  <div class="flex flex-col items-start gap-[5px] min-w-0">
+                    <span class="font-707 font-medium text-[11px] leading-[14px] uppercase tracking-[0.06em] text-[#737373]">
+                      PASS &amp; QR DETAILS
+                    </span>
+                    <div class="inline-flex items-center gap-[8px] min-w-0">
+                      <span class="inline-flex items-center px-[7px] py-[3px] rounded-none bg-black text-white font-707 font-medium text-[11.5px] leading-none uppercase tracking-[0.05em] tabular-nums shrink-0">
+                        {{ getAccessId(widget) }}
+                      </span>
+                      <span class="font-707 font-normal text-[11.5px] leading-[15px] text-[#737373] truncate">
+                        Tap to view QR
+                      </span>
+                    </div>
+                  </div>
+                  <ChevronRight class="size-[16px] stroke-[1.8] text-black/45 group-hover:text-black shrink-0 transition-colors" />
                 </button>
               </div>
 
@@ -2556,9 +2844,9 @@ more</span>
                 </div>
               </div>
 
-              <!-- Collapsible Pass Details (Always visible for Standard Pass; toggleable via [ E-PASS DETAIL ] for Live Queue Pass) -->
+              <!-- Collapsible Pass Details (Standard E-Pass only — Live Queue Pass opens its clean Pass & QR Details Sheet instead) -->
               <div 
-                v-if="(widget.type !== 'LiveQueuePass' && widget.props?.passMode !== 'queue') || showEPassDetail"
+                v-if="(widget.type !== 'LiveQueuePass' && widget.props?.passMode !== 'queue') || (isLivePass && livePass!.waitlisted)"
                 class="w-full flex flex-col gap-[16px] transition-all"
               >
                 <!-- Subtle Perforated Boarding-Pass Divider -->
@@ -2724,7 +3012,7 @@ more</span>
 
           <!-- Physical Bottom Clearance Spacer for Sticky Bottom Button: 64px gap space + 60px button height = 124px clearance -->
           <div 
-            v-if="stickyButtonForThisPage && !isLastWidgetHero" 
+            v-if="stickyButtonForThisPage && !isLastWidgetHero && !isMenuCatalogFocusedPage" 
             class="h-[124px] w-full shrink-0 pointer-events-none" 
             aria-hidden="true" 
           />
@@ -2778,7 +3066,9 @@ more</span>
         @mouseleave="hoveredWidgetId = null"
         class="absolute bottom-0 inset-x-0 z-30 w-full p-0 transition-all duration-300 select-none group/sticky cursor-pointer"
         :class="[
-          isStickyButtonOnDarkBackground ? 'bg-transparent' : 'bg-white border-t border-black/5',
+          isStickyButtonOnDarkBackground
+            ? 'bg-transparent'
+            : (stickyButtonForThisPage.type === 'MenuCatalog' ? 'bg-[#f2f2f2]' : 'bg-white border-t border-black/5'),
           copyFocusTarget
             ? (isStickyCtaCopyFocused ? '!z-40 opacity-100' : 'opacity-20')
             : ''
@@ -2855,8 +3145,8 @@ more</span>
         <button 
           v-if="stickyButtonForThisPage.props?.layoutMode !== 'dual'"
           type="button"
-          @click.stop="handleActionButtonClick(stickyButtonForThisPage, 'primary')"
-          :disabled="isButtonInactive(stickyButtonForThisPage, 'primary') || isDownloadingPass || (stickyButtonForThisPage.type === 'AccessVerification' && (verificationUiState === 'checking' || verificationUiState === 'verified' || verificationUiState === 'exiting'))"
+          @click.stop="handlePrimaryStickyClick(stickyButtonForThisPage)"
+          :disabled="(stickyButtonForThisPage.type === 'MenuCatalog' && stickyButtonForThisPage.props?.layoutMode !== 'grid' && menuCatalogActiveSoldOut[stickyButtonForThisPage.id]) || isButtonInactive(stickyButtonForThisPage, 'primary') || isDownloadingPass || (stickyButtonForThisPage.type === 'AccessVerification' && (verificationUiState === 'checking' || verificationUiState === 'verified' || verificationUiState === 'exiting'))"
           :class="[
             isDownloadingPass && isDownloadPassButton(stickyButtonForThisPage)
               ? 'bg-black text-white/90 cursor-wait transition-colors duration-200'
@@ -2864,7 +3154,7 @@ more</span>
                 ? '!bg-black !text-white transition-colors duration-300'
                 : stickyButtonForThisPage.type === 'AccessVerification' && verificationUiState === 'checking'
                   ? 'bg-black text-white/90 cursor-wait transition-colors duration-300'
-                  : isButtonInactive(stickyButtonForThisPage, 'primary')
+                  : (stickyButtonForThisPage.type === 'MenuCatalog' && stickyButtonForThisPage.props?.layoutMode !== 'grid' && menuCatalogActiveSoldOut[stickyButtonForThisPage.id]) || isButtonInactive(stickyButtonForThisPage, 'primary')
                     ? ((stickyButtonForThisPage.props?.variant === 'white' || stickyButtonForThisPage.props?.buttonVariant === 'white')
                         ? '!bg-[#e5e5e5] !text-[#8e8e93] cursor-not-allowed pointer-events-none'
                         : '!bg-[#262626] !text-[#737373] cursor-not-allowed pointer-events-none')
@@ -2916,8 +3206,25 @@ more</span>
             <template v-else-if="stickyButtonForThisPage.type === 'AccessVerification' && (verificationUiState === 'verified' || verificationUiState === 'exiting')">
               VERIFIED
             </template>
+            <template v-else-if="stickyButtonForThisPage.type === 'MenuCatalog' && stickyButtonForThisPage.props?.layoutMode !== 'grid'">
+              <template v-if="menuCatalogActiveSoldOut[stickyButtonForThisPage.id]">CURRENTLY SOLD OUT</template>
+              <template v-else-if="(menuCatalogActiveQty[stickyButtonForThisPage.id] || 0) > 0">{{ menuCatalogActiveQty[stickyButtonForThisPage.id] }} IN WISHLIST · EDIT</template>
+              <template v-else>ADD TO WISHLIST</template>
+            </template>
+            <template v-else-if="stickyButtonForThisPage.type === 'LiveQueuePass' || stickyButtonForThisPage.props?.passMode === 'queue'">
+              <template v-if="getQueueStatus(stickyButtonForThisPage).kind === 'red' || getQueueStatus(stickyButtonForThisPage).kind === 'black'">
+                RE-GENERATE QUEUE NUMBER
+              </template>
+              <template v-else-if="campaignMenuCatalogWidget">
+                <template v-if="activeQueueWishlistTotal > 0">EDIT WISHLIST ({{ activeQueueWishlistTotal }})</template>
+                <template v-else>BROWSE TODAY'S MENU</template>
+              </template>
+              <template v-else>
+                {{ stickyButtonForThisPage.props?.buttonLabel || stickyButtonForThisPage.props?.label || stickyButtonForThisPage.props?.buttonText || stickyButtonForThisPage.props?.ctaLabel || 'DOWNLOAD PASS' }}
+              </template>
+            </template>
             <template v-else>
-              {{ stickyButtonForThisPage.props?.buttonLabel || stickyButtonForThisPage.props?.label || stickyButtonForThisPage.props?.buttonText || stickyButtonForThisPage.props?.ctaLabel || (stickyButtonForThisPage.type === 'AccessVerification' ? 'VERIFY & CONTINUE' : 'BUTTON CTA') }}
+              {{ stickyButtonForThisPage.props?.buttonLabel || stickyButtonForThisPage.props?.label || stickyButtonForThisPage.props?.buttonText || stickyButtonForThisPage.props?.ctaLabel || (stickyButtonForThisPage.type === 'AccessVerification' ? 'VERIFY & CONTINUE' : (stickyButtonForThisPage.type === 'MenuCatalog' ? 'CONTINUE' : 'BUTTON CTA')) }}<template v-if="stickyButtonForThisPage.type === 'MenuCatalog' && stickyButtonForThisPage.props?.layoutMode === 'grid' && (menuCatalogSelectedCounts[stickyButtonForThisPage.id] || 0) > 0"> ({{ menuCatalogSelectedCounts[stickyButtonForThisPage.id] }})</template>
             </template>
           </span>
         </button>
@@ -2965,7 +3272,7 @@ more</span>
           @click.stop="handleBackdropClick"
         >
           <!-- Frosted Dark Backdrop -->
-          <div class="absolute inset-0 bg-black/40 backdrop-blur-md transition-opacity" />
+          <div class="absolute inset-0 bg-black/45 transition-opacity" />
 
           <!-- Bottom Sheet Card (White background with premium Apple blur transparent effect) -->
           <div 
@@ -3264,7 +3571,7 @@ more</span>
           data-name="Guest Verification Confirmation Modal"
         >
           <!-- Frosted Dark Backdrop -->
-          <div class="absolute inset-0 bg-black/45 backdrop-blur-md transition-opacity" />
+          <div class="absolute inset-0 bg-black/45 transition-opacity" />
 
           <!-- Sticky Bottom Sheet Card -->
           <div
@@ -3387,7 +3694,7 @@ more</span>
           @click.stop="handleVerificationFallbackDismiss"
           data-name="Guest Verification Fallback Modal"
         >
-          <div class="absolute inset-0 bg-black/45 backdrop-blur-md transition-opacity" />
+          <div class="absolute inset-0 bg-black/45 transition-opacity" />
 
           <div
             @click.stop
@@ -3464,7 +3771,7 @@ more</span>
           @click.stop="resolveTrackNotice(false)"
         >
           <!-- Frosted Dark Backdrop -->
-          <div class="absolute inset-0 bg-black/40 backdrop-blur-md transition-opacity" />
+          <div class="absolute inset-0 bg-black/45 transition-opacity" />
 
           <!-- Bottom Sheet Card (Apple frost strong, rounded top, shadow) -->
           <div 
@@ -3519,7 +3826,7 @@ more</span>
           @click.stop="closeCountryCodeSheet"
         >
           <!-- Frosted Dark Backdrop -->
-          <div class="absolute inset-0 bg-black/40 backdrop-blur-md transition-opacity" />
+          <div class="absolute inset-0 bg-black/45 transition-opacity" />
 
           <!-- Bottom Sheet Card (707 Swiss Architectural Monochrome, Sharp 0px Border Radius) -->
           <div 
@@ -3611,7 +3918,7 @@ more</span>
         >
           <!-- Frosted Dark Backdrop -->
           <div 
-            class="absolute inset-0 bg-black/40 backdrop-blur-md transition-opacity" 
+            class="absolute inset-0 bg-black/45 transition-opacity" 
             :style="{ opacity: dateSheetDragY > 0 ? Math.max(0.2, 1 - dateSheetDragY / 260) : undefined }"
           />
 
@@ -3776,7 +4083,7 @@ more</span>
         >
           <!-- Frosted Dark Backdrop -->
           <div
-            class="absolute inset-0 bg-black/40 backdrop-blur-md transition-opacity"
+            class="absolute inset-0 bg-black/45 transition-opacity"
             :style="{ opacity: genderSheetDragY > 0 ? Math.max(0.2, 1 - genderSheetDragY / 260) : undefined }"
           />
 
@@ -3846,6 +4153,600 @@ more</span>
           </div>
         </div>
       </Transition>
+
+      <!-- ═══════════════════════════════════════════════════════════════════════
+           LIVE QUEUE PASS — RE-JOIN QUEUE CONFIRMATION MODAL (Solid #F2F2F2, Pure Dark Scrim)
+           ═══════════════════════════════════════════════════════════════════════ -->
+      <Transition name="apple-bottom-sheet">
+        <div
+          v-if="queueRejoinConfirmWidget"
+          class="absolute inset-0 z-[65] flex flex-col justify-end overflow-hidden"
+          @click.stop="queueRejoinConfirmWidget = null"
+          @touchstart.stop
+          @touchmove.stop
+          @touchend.stop
+        >
+          <div class="absolute inset-0 bg-black/45 transition-opacity" />
+
+          <div
+            @click.stop
+            class="apple-bottom-sheet-card relative z-10 w-full bg-[#f2f2f2] border-t border-black text-black rounded-none shadow-[0px_-8px_30px_rgba(0,0,0,0.12)] flex flex-col overflow-hidden text-left font-707"
+          >
+            <!-- Top Bar (No Divider Line) -->
+            <div class="shrink-0 bg-[#f2f2f2] px-[24px] pt-[28px] pb-[10px] flex items-start justify-between gap-[16px] select-none">
+              <span class="font-707 font-medium text-[17px] leading-[22px] text-black uppercase tracking-tight">
+                RE-JOIN QUEUE?
+              </span>
+              <button
+                type="button"
+                @click.stop="queueRejoinConfirmWidget = null"
+                class="font-707 text-[12px] leading-[22px] font-medium uppercase tracking-wider text-black hover:text-neutral-500 transition-colors cursor-pointer border-none bg-transparent p-0 m-0 shrink-0"
+              >
+                CLOSE
+              </button>
+            </div>
+
+            <!-- Explanation + Existing Registration Summary -->
+            <div class="px-[24px] pt-[4px] pb-[28px] flex flex-col gap-[22px] bg-[#f2f2f2]">
+              <p class="font-707 font-normal text-[13.5px] leading-[20px] text-[#595959]">
+                Confirm to receive a new live queue number using your existing registration details — no need to register again.
+              </p>
+
+              <div class="grid grid-cols-2 gap-[14px] pt-[18px] border-t border-black/10">
+                <div class="flex flex-col gap-[4px] min-w-0">
+                  <span class="text-[10px] uppercase tracking-[0.06em] text-[#737373]">GUEST NAME</span>
+                  <span class="text-[13px] font-medium uppercase text-black break-words leading-[1.35]">
+                    {{ getGuestName(queueRejoinConfirmWidget) }}
+                  </span>
+                </div>
+                <div class="flex flex-col gap-[4px] items-end text-right min-w-0">
+                  <span class="text-[10px] uppercase tracking-[0.06em] text-[#737373]">ACCESS ID</span>
+                  <span class="inline-flex items-center px-[7px] py-[3px] rounded-none bg-black text-white font-medium text-[11.5px] leading-none uppercase tracking-[0.05em] tabular-nums">
+                    {{ getAccessId(queueRejoinConfirmWidget) }}
+                  </span>
+                </div>
+              </div>
+
+              <p
+                v-if="activeQueueWishlistTotal > 0"
+                class="font-707 font-normal text-[12px] leading-[17px] text-[#0D72CB]"
+              >
+                Your saved wishlist ({{ activeQueueWishlistTotal }} {{ activeQueueWishlistTotal === 1 ? 'item' : 'items' }}) will stay attached to your new queue number.
+              </p>
+            </div>
+
+            <!-- Confirm Full-Width Black CTA -->
+            <button
+              type="button"
+              @click.stop="confirmRejoinQueue()"
+              class="w-full h-[60px] shrink-0 rounded-none bg-black hover:bg-[#1f1f1f] text-white font-707 font-medium text-[14px] uppercase tracking-[0.06em] flex items-center justify-center gap-[8px] cursor-pointer border-0 transition-colors"
+            >
+              <RefreshCw class="size-[15px] stroke-[2]" />
+              <span>YES, RE-JOIN QUEUE</span>
+            </button>
+          </div>
+        </div>
+      </Transition>
+
+      <!-- ═══════════════════════════════════════════════════════════════════════
+           LIVE QUEUE PASS — QUEUE STATUS DETAIL BOTTOM SHEET (Solid #F2F2F2, Pure Dark Scrim)
+           ═══════════════════════════════════════════════════════════════════════ -->
+      <Transition name="apple-bottom-sheet">
+        <div
+          v-if="queueStatusInfoWidget"
+          class="absolute inset-0 z-[65] flex flex-col justify-end overflow-hidden"
+          @click.stop="queueStatusInfoWidget = null"
+          @touchstart.stop
+          @touchmove.stop
+          @touchend.stop
+        >
+          <div class="absolute inset-0 bg-black/45 transition-opacity" />
+
+          <div
+            @click.stop
+            class="apple-bottom-sheet-card relative z-10 w-full max-h-[84%] bg-[#f2f2f2] border-t border-black text-black rounded-none shadow-[0px_-8px_30px_rgba(0,0,0,0.12)] flex flex-col overflow-hidden text-left font-707"
+          >
+            <!-- Minimal Modal Top Bar (Current Status Title + Top-Aligned CLOSE for Multi-Line Safety) -->
+            <div class="shrink-0 bg-[#f2f2f2] px-[24px] pt-[30px] pb-[12px] flex items-start justify-between gap-[16px] select-none">
+              <span class="font-707 font-medium text-[17px] leading-[22px] text-black uppercase tracking-tight break-words">
+                {{ getQueuePhaseCopy(queueStatusInfoWidget).headline }}
+              </span>
+              <button
+                type="button"
+                @click.stop="queueStatusInfoWidget = null"
+                class="font-707 text-[12px] leading-[22px] font-medium uppercase tracking-wider text-black hover:text-neutral-500 transition-colors cursor-pointer border-none bg-transparent p-0 m-0 shrink-0"
+              >
+                CLOSE
+              </button>
+            </div>
+
+            <!-- Airy Status Detail Body (Copy ONLY for Current Status + Animated Progressive Stage Bar) -->
+            <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar px-[24px] pt-[4px] pb-[44px] flex flex-col gap-[32px] bg-[#f2f2f2]">
+              <p class="font-707 font-normal text-[13.5px] leading-[21px] text-[#595959]">
+                <template v-if="getQueueStatus(queueStatusInfoWidget).kind === 'calling'">
+                  {{ queueStatusInfoWidget?.props?.queueStyle === 'stay_in_line'
+                    ? 'Your number is being called. Step forward to the counter and show your QR.'
+                    : 'Your number is being called. Walk up to the counter and show your QR.' }}
+                </template>
+                <template v-else-if="getQueueStatus(queueStatusInfoWidget).kind === 'yellow'">
+                  {{ queueStatusInfoWidget?.props?.queueStyle === 'stay_in_line'
+                    ? 'Only a few guests remain ahead of you. Keep your QR and wishlist ready.'
+                    : 'Only a few guests remain ahead of you. Start heading back toward the booth.' }}
+                </template>
+                <template v-else-if="getQueueStatus(queueStatusInfoWidget).kind === 'red' || getQueueStatus(queueStatusInfoWidget).kind === 'black'">
+                  Your turn window has passed. Re-generate a fresh number or check with staff.
+                </template>
+                <template v-else>
+                  {{ queueStatusInfoWidget?.props?.queueStyle === 'stay_in_line'
+                    ? 'Please remain in the queue line — this pass updates live as the queue moves.'
+                    : 'Feel free to explore around — this pass updates live as the queue moves.' }}
+                </template>
+              </p>
+
+              <!-- Animated 3-Stage Progressive Waiting Bar -->
+              <div class="flex flex-col py-[4px]">
+                <div class="grid grid-cols-3 gap-[8px] w-full">
+                  <!-- Stage 1: In Queue -->
+                  <div class="flex flex-col gap-[10px]">
+                    <div class="relative h-[4px] w-full bg-black/10 rounded-none overflow-hidden">
+                      <div
+                        class="relative h-full rounded-none transition-all duration-500 ease-out overflow-hidden"
+                        :style="{
+                          width: getQueueStatus(queueStatusInfoWidget).kind === 'green'
+                            ? `${Math.max(28, Math.min(92, getQueueStatus(queueStatusInfoWidget).progressPercent))}%`
+                            : '100%',
+                          backgroundColor: (getQueueStatus(queueStatusInfoWidget).kind === 'red' || getQueueStatus(queueStatusInfoWidget).kind === 'black')
+                            ? '#9b0707'
+                            : '#0D72CB'
+                        }"
+                      >
+                        <span
+                          v-if="getQueueStatus(queueStatusInfoWidget).kind === 'green'"
+                          class="queue-bar-shimmer absolute inset-y-0 w-[55%] pointer-events-none"
+                        />
+                      </div>
+                    </div>
+                    <span
+                      class="font-707 text-[10px] leading-none uppercase tracking-[0.06em]"
+                      :class="getQueueStatus(queueStatusInfoWidget).kind === 'green' ? 'font-medium text-[#0D72CB]' : 'font-normal text-[#737373]'"
+                    >
+                      IN QUEUE
+                    </span>
+                  </div>
+
+                  <!-- Stage 2: Almost Ready -->
+                  <div class="flex flex-col gap-[10px]">
+                    <div class="relative h-[4px] w-full bg-black/10 rounded-none overflow-hidden">
+                      <div
+                        class="relative h-full rounded-none transition-all duration-500 ease-out overflow-hidden"
+                        :style="{
+                          width: getQueueStatus(queueStatusInfoWidget).kind === 'green'
+                            ? '0%'
+                            : (getQueueStatus(queueStatusInfoWidget).kind === 'yellow' ? '68%' : '100%'),
+                          backgroundColor: getQueueStatus(queueStatusInfoWidget).kind === 'yellow'
+                            ? '#d97706'
+                            : ((getQueueStatus(queueStatusInfoWidget).kind === 'red' || getQueueStatus(queueStatusInfoWidget).kind === 'black')
+                                ? '#9b0707'
+                                : '#0D72CB')
+                        }"
+                      >
+                        <span
+                          v-if="getQueueStatus(queueStatusInfoWidget).kind === 'yellow'"
+                          class="queue-bar-shimmer absolute inset-y-0 w-[55%] pointer-events-none"
+                        />
+                      </div>
+                    </div>
+                    <span
+                      class="font-707 text-[10px] leading-none uppercase tracking-[0.06em] text-center"
+                      :class="getQueueStatus(queueStatusInfoWidget).kind === 'yellow' ? 'font-medium text-[#d97706]' : 'font-normal text-[#737373]'"
+                    >
+                      ALMOST READY
+                    </span>
+                  </div>
+
+                  <!-- Stage 3: Your Turn / Expired -->
+                  <div class="flex flex-col gap-[10px]">
+                    <div class="relative h-[4px] w-full bg-black/10 rounded-none overflow-hidden">
+                      <div
+                        class="relative h-full rounded-none transition-all duration-500 ease-out overflow-hidden"
+                        :style="{
+                          width: (getQueueStatus(queueStatusInfoWidget).kind === 'calling' || getQueueStatus(queueStatusInfoWidget).kind === 'red' || getQueueStatus(queueStatusInfoWidget).kind === 'black')
+                            ? '100%'
+                            : '0%',
+                          backgroundColor: (getQueueStatus(queueStatusInfoWidget).kind === 'red' || getQueueStatus(queueStatusInfoWidget).kind === 'black')
+                            ? '#9b0707'
+                            : '#0D72CB'
+                        }"
+                      >
+                        <span
+                          v-if="getQueueStatus(queueStatusInfoWidget).kind === 'calling'"
+                          class="queue-bar-shimmer absolute inset-y-0 w-[55%] pointer-events-none"
+                        />
+                      </div>
+                    </div>
+                    <span
+                      class="font-707 text-[10px] leading-none uppercase tracking-[0.06em] text-right"
+                      :class="getQueueStatus(queueStatusInfoWidget).kind === 'calling'
+                        ? 'font-medium text-[#0D72CB]'
+                        : ((getQueueStatus(queueStatusInfoWidget).kind === 'red' || getQueueStatus(queueStatusInfoWidget).kind === 'black')
+                            ? 'font-medium text-[#9b0707]'
+                            : 'font-normal text-[#737373]')"
+                    >
+                      {{ (getQueueStatus(queueStatusInfoWidget).kind === 'red' || getQueueStatus(queueStatusInfoWidget).kind === 'black') ? 'EXPIRED' : 'YOUR TURN' }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Live Snapshot Row -->
+              <div class="grid grid-cols-3 gap-[12px] pt-[24px] border-t border-black/10">
+                <div class="flex flex-col gap-[6px]">
+                  <span class="text-[10px] uppercase tracking-[0.06em] text-[#737373]">YOUR NUMBER</span>
+                  <span class="font-medium text-[18px] leading-none text-black tabular-nums">
+                    #{{ String(getQueueStatus(queueStatusInfoWidget).myNumber).padStart(3, '0') }}
+                  </span>
+                </div>
+                <div class="flex flex-col gap-[6px]">
+                  <span class="text-[10px] uppercase tracking-[0.06em] text-[#737373]">NOW CALLING</span>
+                  <span class="font-medium text-[18px] leading-none text-black tabular-nums">
+                    #{{ String(getQueueStatus(queueStatusInfoWidget).serving).padStart(3, '0') }}
+                  </span>
+                </div>
+                <div class="flex flex-col gap-[6px] items-end text-right">
+                  <span class="text-[10px] uppercase tracking-[0.06em] text-[#737373]">AHEAD</span>
+                  <span class="font-medium text-[18px] leading-none text-[#0D72CB] tabular-nums">
+                    {{ getQueueStatus(queueStatusInfoWidget).aheadDisplay }}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </Transition>
+
+      <!-- ═══════════════════════════════════════════════════════════════════════
+           LIVE QUEUE PASS — PASS & QR DETAILS BOTTOM SHEET (Solid #F2F2F2, Pure Dark Scrim)
+           ═══════════════════════════════════════════════════════════════════════ -->
+      <Transition name="apple-bottom-sheet">
+        <div
+          v-if="queuePassDetailsWidget"
+          class="absolute inset-0 z-[65] flex flex-col justify-end overflow-hidden"
+          @click.stop="queuePassDetailsWidget = null"
+          @touchstart.stop
+          @touchmove.stop
+          @touchend.stop
+        >
+          <div class="absolute inset-0 bg-black/45 transition-opacity" />
+
+          <div
+            @click.stop
+            class="apple-bottom-sheet-card relative z-10 w-full max-h-[86%] bg-[#f2f2f2] border-t border-black text-black rounded-none shadow-[0px_-8px_30px_rgba(0,0,0,0.12)] flex flex-col overflow-hidden text-left font-707"
+          >
+            <!-- Sheet Header (Guest Class + Queue #042 Label + CLOSE, No Divider Line) -->
+            <div class="shrink-0 bg-[#f2f2f2] px-[20px] pt-[24px] pb-[10px] flex items-center justify-between select-none">
+              <div class="inline-flex items-baseline gap-[8px]">
+                <span class="font-707 font-medium text-[14px] leading-tight text-black uppercase tracking-[0.04em]">
+                  {{ getGuestType(queuePassDetailsWidget) }}
+                </span>
+                <span class="font-707 font-medium text-[13px] leading-tight text-[#0D72CB] tabular-nums">
+                  #{{ String(getQueueStatus(queuePassDetailsWidget).myNumber).padStart(3, '0') }}
+                </span>
+              </div>
+              <button
+                type="button"
+                @click.stop="queuePassDetailsWidget = null"
+                class="font-707 text-[12px] font-medium uppercase tracking-wider text-black hover:text-neutral-500 transition-colors cursor-pointer border-none bg-transparent p-0 m-0"
+              >
+                CLOSE
+              </button>
+            </div>
+
+            <!-- Scrollable Pass Details Body -->
+            <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar px-[20px] pt-[12px] pb-[28px] flex flex-col gap-[20px] bg-[#f2f2f2]">
+              <!-- Scannable QR + High-Visibility Access ID & Full Guest Name -->
+              <div class="w-full flex items-stretch gap-[18px]">
+                <div class="size-[148px] shrink-0 flex items-center justify-center">
+                  <template v-if="isLivePass">
+                    <img v-if="livePass!.status === 'ready' && livePassQr" :src="livePassQr" :alt="`QR code for ${livePass!.code}`" class="size-full object-contain [image-rendering:pixelated]" />
+                    <div v-else class="flex flex-col items-center justify-center gap-2">
+                      <span class="size-5 rounded-full border-2 border-black/15 border-t-black animate-spin" />
+                      <span class="text-[10px] text-neutral-500 uppercase">Issuing…</span>
+                    </div>
+                  </template>
+                  <svg v-else class="size-full text-black" viewBox="0 0 100 100" fill="currentColor">
+                    <rect x="6" y="6" width="28" height="28" fill="none" stroke="currentColor" stroke-width="5" />
+                    <rect x="15" y="15" width="10" height="10" />
+                    <rect x="66" y="6" width="28" height="28" fill="none" stroke="currentColor" stroke-width="5" />
+                    <rect x="75" y="15" width="10" height="10" />
+                    <rect x="6" y="66" width="28" height="28" fill="none" stroke="currentColor" stroke-width="5" />
+                    <rect x="15" y="75" width="10" height="10" />
+                    <rect x="42" y="8" width="6" height="6" />
+                    <rect x="52" y="8" width="6" height="6" />
+                    <rect x="42" y="20" width="6" height="12" />
+                    <rect x="52" y="26" width="6" height="6" />
+                    <rect x="8" y="42" width="6" height="6" />
+                    <rect x="20" y="42" width="12" height="6" />
+                    <rect x="38" y="40" width="8" height="8" />
+                    <rect x="52" y="42" width="6" height="6" />
+                    <rect x="66" y="42" width="12" height="6" />
+                    <rect x="84" y="42" width="8" height="8" />
+                    <rect x="8" y="54" width="18" height="6" />
+                    <rect x="32" y="52" width="6" height="12" />
+                    <rect x="44" y="54" width="14" height="6" />
+                    <rect x="64" y="54" width="8" height="14" />
+                    <rect x="78" y="54" width="14" height="6" />
+                    <rect x="42" y="66" width="6" height="8" />
+                    <rect x="52" y="68" width="6" height="6" />
+                    <rect x="78" y="66" width="6" height="14" />
+                    <rect x="42" y="80" width="16" height="6" />
+                    <rect x="64" y="80" width="8" height="12" />
+                    <rect x="86" y="84" width="6" height="8" />
+                  </svg>
+                </div>
+
+                <div class="flex-1 min-w-0 flex flex-col justify-between gap-[12px] py-[4px] text-left">
+                  <div class="flex flex-col gap-[4px] min-w-0">
+                    <span class="text-[10px] uppercase tracking-[0.06em] text-[#737373]">
+                      {{ copiedAccessId ? 'COPIED' : 'ACCESS ID' }}
+                    </span>
+                    <button
+                      type="button"
+                      @click.stop="copyAccessId(getAccessId(queuePassDetailsWidget))"
+                      class="self-start inline-flex items-center gap-[8px] bg-transparent border-0 p-0 text-[22px] leading-[26px] font-medium uppercase tracking-[0.03em] text-black tabular-nums cursor-pointer"
+                    >
+                      <span>{{ getAccessId(queuePassDetailsWidget) }}</span>
+                      <Check v-if="copiedAccessId" class="size-[16px] text-[#0D72CB] shrink-0" />
+                      <Copy v-else class="size-[15px] opacity-45 shrink-0" />
+                    </button>
+                  </div>
+
+                  <div class="flex flex-col gap-[3px] min-w-0">
+                    <span class="text-[10px] uppercase tracking-[0.06em] text-[#737373]">GUEST NAME</span>
+                    <span class="text-[13px] font-medium leading-[1.35] uppercase text-black break-words">
+                      {{ getGuestName(queuePassDetailsWidget) }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Clean Venue & Access Valid For Manifest -->
+              <div class="flex flex-col gap-[14px] pt-[16px] border-t border-black/10">
+                <div class="grid grid-cols-2 gap-x-[16px] gap-y-[12px]">
+                  <div
+                    v-for="item in getPassManifestSplit(queuePassDetailsWidget).primary.filter(i => i.key !== 'access_id')"
+                    :key="`qpd-${item.key}`"
+                    class="flex flex-col gap-[2px] min-w-0"
+                    :class="item.spanFull ? 'col-span-2' : 'col-span-1'"
+                  >
+                    <span class="text-[10px] uppercase tracking-[0.06em] text-[#737373] truncate">{{ item.label }}</span>
+                    <span class="text-[12.5px] font-medium text-black uppercase break-words">{{ item.value }}</span>
+                  </div>
+                </div>
+
+                <div v-if="getValidForSessions(queuePassDetailsWidget).length > 0" class="flex flex-col gap-[6px] pt-[12px] border-t border-black/10">
+                  <span class="text-[10px] uppercase tracking-[0.06em] text-[#737373]">ACCESS VALID FOR</span>
+                  <div v-for="(sItem, sIdx) in getValidForSessions(queuePassDetailsWidget)" :key="`qpds-${sIdx}`" class="flex flex-col gap-[3px]">
+                    <span class="text-[12.5px] font-medium leading-[1.35] uppercase text-black break-words">{{ sItem.label }}</span>
+                    <span v-if="sItem.sublabel" class="text-[11px] leading-[1.35] uppercase text-[#737373] tabular-nums">{{ sItem.sublabel }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Optional Download PDF Pass Footer inside Details Sheet -->
+            <button
+              v-if="!(isLivePass && livePass!.waitlisted)"
+              type="button"
+              :disabled="isDownloadingPass"
+              @click.stop="downloadPass(queuePassDetailsWidget)"
+              class="w-full h-[56px] shrink-0 rounded-none bg-black hover:bg-[#1f1f1f] text-white font-707 font-medium text-[13px] uppercase tracking-[0.06em] flex items-center justify-center gap-[8px] cursor-pointer border-0 transition-colors"
+            >
+              <Loader2 v-if="passDownloadStatus === 'preparing'" class="size-[15px] animate-spin" />
+              <Check v-else-if="passDownloadStatus === 'ready'" class="size-[15px] stroke-[2.25]" />
+              <Download v-else class="size-[15px] stroke-[1.9]" />
+              <span>{{ passDownloadStatus === 'preparing' ? 'PREPARING TICKET…' : (passDownloadStatus === 'ready' ? 'TICKET READY' : 'DOWNLOAD PDF PASS') }}</span>
+            </button>
+          </div>
+        </div>
+      </Transition>
+
+      <!-- ═══════════════════════════════════════════════════════════════════════
+           LIVE QUEUE PASS — WISHLIST LIST MODAL (Solid #F2F2F2, Pure Dark Scrim, Edit on Right of Each Card)
+           ═══════════════════════════════════════════════════════════════════════ -->
+      <Transition name="apple-bottom-sheet">
+        <div
+          v-if="queueWishlistModalOpen"
+          class="absolute inset-0 z-[65] flex flex-col justify-end overflow-hidden"
+          @click.stop="queueWishlistModalOpen = false"
+          @touchstart.stop
+          @touchmove.stop
+          @touchend.stop
+        >
+          <div class="absolute inset-0 bg-black/45 transition-opacity" />
+
+          <div
+            @click.stop
+            class="apple-bottom-sheet-card relative z-10 w-full max-h-[85%] bg-[#f2f2f2] border-t border-black text-black rounded-none shadow-[0px_-8px_30px_rgba(0,0,0,0.12)] flex flex-col overflow-hidden text-left font-707"
+          >
+            <!-- Sheet Header (No Divider Line) -->
+            <div class="shrink-0 bg-[#f2f2f2] px-[24px] pt-[26px] pb-[10px] flex items-center justify-between select-none">
+              <span class="font-707 font-medium text-[15px] leading-tight text-black uppercase tracking-tight">
+                MY WISHLIST ({{ activeQueueWishlistTotal }})
+              </span>
+              <button
+                type="button"
+                @click.stop="queueWishlistModalOpen = false"
+                class="font-707 text-[12px] font-medium uppercase tracking-wider text-black hover:text-neutral-500 transition-colors cursor-pointer border-none bg-transparent p-0 m-0"
+              >
+                CLOSE
+              </button>
+            </div>
+
+            <!-- Selected Menu List Cards (With EDIT Button Right-Aligned to CLOSE → Opens Menu Page on Item) -->
+            <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar px-[24px] pt-[8px] pb-[24px] flex flex-col divide-y divide-black/10 bg-[#f2f2f2]">
+              <div
+                v-for="wEntry in activeQueueWishlist"
+                :key="`wm-${wEntry.key}`"
+                class="py-[14px] w-full flex items-center gap-[12px]"
+              >
+                <img
+                  v-if="wEntry.imageUrl"
+                  :src="wEntry.imageUrl"
+                  :alt="wEntry.itemName"
+                  class="size-[52px] aspect-square object-contain shrink-0"
+                  :class="isQueueWishlistEntrySoldOut(wEntry) ? 'grayscale opacity-45' : ''"
+                />
+
+                <div class="flex-1 min-w-0 flex flex-col items-start text-left">
+                  <span
+                    class="font-707 font-medium text-[13px] leading-[17px] uppercase tracking-tight line-clamp-1"
+                    :class="isQueueWishlistEntrySoldOut(wEntry) ? 'text-[#737373] line-through' : 'text-black'"
+                  >
+                    {{ wEntry.itemName }}
+                  </span>
+                  <span class="font-707 font-normal text-[11px] leading-[15px] uppercase text-[#737373] mt-[2px]">
+                    {{ wEntry.variantLabel }}
+                  </span>
+                  <div class="mt-[4px] flex items-center gap-[8px]">
+                    <span
+                      v-if="isQueueWishlistEntrySoldOut(wEntry)"
+                      class="inline-flex items-center gap-[4px] font-707 font-medium text-[10.5px] leading-[14px] text-[#9b0707]"
+                    >
+                      <span class="size-[4.5px] rounded-full bg-[#9b0707]" />
+                      <span>Sold Out</span>
+                    </span>
+                    <template v-else>
+                      <span class="font-707 font-medium text-[12px] leading-[15px] text-[#0D72CB] tabular-nums">
+                        {{ wEntry.qty }}×
+                      </span>
+                      <span
+                        v-if="wEntry.price"
+                        class="font-707 font-normal text-[12px] leading-[15px] text-[#404040] tabular-nums"
+                      >
+                        {{ formatQueueWishlistLinePrice(wEntry.price, wEntry.qty) }}
+                      </span>
+                    </template>
+                  </div>
+                </div>
+
+                <!-- Right-Side Edit Button Aligned Flush to CLOSE → Opens Menu Page Focused on This Item -->
+                <button
+                  type="button"
+                  @click.stop="editWishlistEntryInMenu(wEntry)"
+                  class="shrink-0 pl-[10px] pr-0 py-[6px] rounded-none border-0 bg-transparent font-707 font-medium text-[11.5px] leading-none uppercase tracking-[0.05em] text-[#0D72CB] text-right cursor-pointer transition-opacity hover:opacity-70"
+                >
+                  EDIT
+                </button>
+              </div>
+            </div>
+
+            <!-- Sticky Full-Width Add / Browse More CTA -->
+            <button
+              type="button"
+              @click.stop="openMenuFromWishlistModal()"
+              class="w-full h-[58px] shrink-0 rounded-none bg-black hover:bg-[#1f1f1f] text-white font-707 font-medium text-[13.5px] uppercase tracking-[0.06em] flex items-center justify-center cursor-pointer border-0 transition-colors"
+            >
+              BROWSE MENU
+            </button>
+          </div>
+        </div>
+      </Transition>
+
+      <!-- ═══════════════════════════════════════════════════════════════════════
+           LIVE QUEUE PASS — FULL-SCREEN MENU CATALOG OVERLAY (Slides Up From Bottom / Down on Close)
+           ═══════════════════════════════════════════════════════════════════════ -->
+      <Transition name="menu-overlay-slide">
+        <div
+          v-if="queuePassMenuOverlayOpen && campaignMenuCatalogWidget"
+          class="absolute inset-0 z-[65] flex flex-col bg-[#f2f2f2] text-black overflow-hidden font-707 will-change-transform"
+          @click.stop
+          @touchstart.stop
+        >
+          <!-- Embedded Exact Campaign MenuCatalogWidget (No Top Bar, No Redundant Wishlist Button) -->
+          <div class="flex-1 min-h-0 flex flex-col relative overflow-hidden">
+            <MenuCatalogWidget
+              ref="queueOverlayMenuRef"
+              :widget-props="campaignMenuCatalogWidget.props"
+              :is-selected="false"
+              :project-id="submissionPageId || editorStore.currentProjectId || ''"
+              :is-live="isLivePage || isPreviewModal"
+              :initial-wishlist="activeQueueWishlist"
+              :focused-item-id="overlayFocusedItemId"
+              :hide-wishlist-trigger="true"
+              overlay-action-label="DONE"
+              @selection-change="handleOverlayMenuSelectionChange"
+              @continue="handleOverlayMenuContinue"
+            />
+
+            <!-- Overlay Sticky Bottom Action Bar: Turntable (Inline Quantity Selector + DONE) · Grid (Full-Width DONE) -->
+            <div
+              v-if="!overlayMenuHasOpenModal && campaignMenuCatalogWidget.props?.layoutMode !== 'grid'"
+              class="absolute bottom-0 inset-x-0 z-30 w-full h-[60px] flex items-stretch rounded-none overflow-hidden"
+            >
+              <!-- Left: Direct Thumb-Friendly Quantity Selector (− qty +) or + ADD / SOLD OUT -->
+              <div class="w-[164px] shrink-0 h-full bg-[#f2f2f2] border-t border-r border-black/15 flex items-stretch select-none">
+                <div
+                  v-if="overlayMenuActiveSoldOut"
+                  class="w-full h-full flex items-center justify-center font-707 font-medium text-[11.5px] uppercase tracking-[0.06em] text-[#737373]"
+                >
+                  SOLD OUT
+                </div>
+                <button
+                  v-else-if="overlayMenuActiveQty === 0"
+                  type="button"
+                  @click.stop="incrementOverlayActiveQty()"
+                  class="w-full h-full rounded-none bg-transparent hover:bg-black/[0.05] active:bg-black/[0.09] text-black flex items-center justify-center gap-[6px] font-707 font-medium text-[13.5px] leading-none uppercase tracking-[0.06em] cursor-pointer transition-colors border-0"
+                  aria-label="Add item to wishlist"
+                >
+                  <Plus class="size-[16px] stroke-[2.2]" />
+                  <span>ADD</span>
+                </button>
+                <div
+                  v-else
+                  class="w-full h-full flex items-stretch"
+                >
+                  <button
+                    type="button"
+                    @click.stop="decrementOverlayActiveQty()"
+                    class="w-[56px] h-full rounded-none bg-transparent hover:bg-black/[0.05] active:bg-black/[0.09] text-black flex items-center justify-center cursor-pointer transition-colors border-0"
+                    aria-label="Decrease quantity"
+                  >
+                    <Minus class="size-[18px] stroke-[2]" />
+                  </button>
+                  <span class="flex-1 h-full flex items-center justify-center font-707 font-medium text-[17px] leading-none text-[#0D72CB] tabular-nums">
+                    {{ overlayMenuActiveQty }}
+                  </span>
+                  <button
+                    type="button"
+                    @click.stop="incrementOverlayActiveQty()"
+                    class="w-[56px] h-full rounded-none bg-transparent hover:bg-black/[0.05] active:bg-black/[0.09] text-black flex items-center justify-center cursor-pointer transition-colors border-0"
+                    aria-label="Increase quantity"
+                  >
+                    <Plus class="size-[18px] stroke-[2]" />
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                @click.stop="saveAndCloseQueuePassMenuOverlay()"
+                class="flex-1 h-full rounded-none bg-black hover:bg-[#1f1f1f] text-white font-707 font-medium text-[14px] uppercase tracking-[0.06em] flex items-center justify-center cursor-pointer border-0 transition-colors"
+              >
+                {{ overlayWishlistCount > 0 ? `DONE (${overlayWishlistCount})` : 'DONE' }}
+              </button>
+            </div>
+
+            <button
+              v-else-if="!overlayMenuHasOpenModal"
+              type="button"
+              @click.stop="saveAndCloseQueuePassMenuOverlay()"
+              class="absolute bottom-0 inset-x-0 z-30 w-full h-[60px] rounded-none bg-black hover:bg-[#1f1f1f] text-white font-707 font-medium text-[14px] uppercase tracking-[0.06em] flex items-center justify-center cursor-pointer border-0 transition-colors"
+            >
+              {{ overlayWishlistCount > 0 ? `DONE (${overlayWishlistCount})` : 'DONE' }}
+            </button>
+          </div>
+        </div>
+      </Transition>
     </div>
   </div>
 </template>
@@ -3855,7 +4756,7 @@ import { clampLogoHeight, clampLogoVerticalPosition, logoImageWidth, TICKET_LOGO
 import { ref, reactive, computed, watch, nextTick, onMounted, onUnmounted, inject } from 'vue';
 import QRCode from 'qrcode';
 import { PLACES_KEY, PAUSED_ALERT_KEY, placeStatus, placeKey, configuredLimit, type PlaceStatus } from '../../services/places.ts';
-import { LIVE_PASS_KEY, SESSIONS_ANSWER_KEY, type PassSession } from './livePass.ts';
+import { LIVE_PASS_KEY, SESSIONS_ANSWER_KEY, WISHLIST_ANSWER_KEY, type PassSession, type PassWishlistItem } from './livePass.ts';
 import { normalizeCtaAction, normalizeExternalUrl, resolveTargetPageIndex, resolveChoiceRouteOverride, DEFAULT_CHOICE_ROUTE_MODAL_PROPS } from './ctaActions.ts';
 import { resolveUploadExtensions, formatUploadHelperSummary } from './uploadFieldConfig.ts';
 import { responsiveImgAttrs, placeholderStyle, sizedUrl, isVideoUrl } from '../../services/responsiveImage.ts';
@@ -3880,6 +4781,7 @@ import AccessVerificationWidget, {
   type VerificationConfirmRequestPayload,
   type VerificationFallbackRequestPayload
 } from './widgets/AccessVerificationWidget.vue';
+import MenuCatalogWidget from './widgets/MenuCatalogWidget.vue';
 import VerificationOrbOverlay from './widgets/VerificationOrbOverlay.vue';
 import { FIGMA_ASSETS } from '../../constants/figmaAssets.ts';
 import { COUNTRY_CODES, type CountryCodeItem } from '../../constants/countryCodes.ts';
@@ -3888,11 +4790,14 @@ import {
   Copy, 
   Trash2, 
   Plus, 
+  Minus, 
   Pencil, 
   Check, 
   AlertCircle, 
   ChevronDown, 
   ChevronUp,
+  ChevronLeft,
+  ChevronRight,
   GripVertical,
   LayoutGrid,
   ArrowRight,
@@ -3924,6 +4829,7 @@ import type { ActivationPage } from '../../types/editor.ts';
 const props = withDefaults(defineProps<{
   page?: ActivationPage;
   pageIndex?: number;
+  campaignPages?: ActivationPage[];
   submissionPageId?: string;
   isSelected?: boolean;
   isMiniPreview?: boolean;
@@ -4172,9 +5078,13 @@ const currentPageName = computed(() => {
 });
 
 function handleSelectThisPage() {
-  if (typeof props.pageIndex === 'number' && !props.isSelected) {
-    editorStore.selectPage(props.pageIndex);
-    emit('select-page', props.pageIndex);
+  if (typeof props.pageIndex === 'number') {
+    if (!props.isSelected) {
+      editorStore.selectPage(props.pageIndex);
+      emit('select-page', props.pageIndex);
+    } else if (!props.isPreviewModal && !props.isMiniPreview && !props.isLivePage) {
+      editorStore.focusPage(props.pageIndex);
+    }
   }
 }
 
@@ -4414,7 +5324,7 @@ const artboardScrollContainerStyle = computed<Record<string, string>>(() => {
     msOverflowStyle: 'none',
     WebkitOverflowScrolling: 'touch'
   };
-  if (isTicketPage.value || isCoverHeaderPage.value || isVerificationFocusedPage.value) {
+  if (isTicketPage.value || isCoverHeaderPage.value || isVerificationFocusedPage.value || isMenuCatalogFocusedPage.value) {
     return base;
   }
   // Pages 2+ (no 707 header bar):
@@ -4878,6 +5788,9 @@ function isWidgetSetupModalOpen(widget: any): boolean {
   if (widget.type === 'AccessVerification') {
     return editorStore.isVerificationSidebarOpen;
   }
+  if (widget.type === 'MenuCatalog') {
+    return editorStore.isMenuCatalogSidebarOpen;
+  }
   if (widget.type === 'ModalOverlay') {
     return editorStore.isModalSidebarOpen;
   }
@@ -4892,6 +5805,7 @@ function isWidgetSetupModalOpen(widget: any): boolean {
 
 function handleAdjustWidget(widget: any) {
   if (props.isPreviewModal || props.isMiniPreview || editorStore.isReadOnlyViewer) return;
+  handleSelectThisPage();
   editorStore.selectWidget(widget.id);
   if (widget.type === 'HeroDrop') {
     editorStore.openMediaSidebar(widget.props?.ratio);
@@ -4907,6 +5821,8 @@ function handleAdjustWidget(widget: any) {
     editorStore.openDocumentSidebar();
   } else if (widget.type === 'AccessVerification') {
     editorStore.openVerificationSidebar();
+  } else if (widget.type === 'MenuCatalog') {
+    editorStore.openMenuCatalogSidebar();
   } else if (widget.type === 'ModalOverlay') {
     editorStore.openModalSidebar();
   } else if (widget.type === 'GuestEPass' || widget.type === 'LiveQueuePass') {
@@ -5120,6 +6036,9 @@ function collectPageAnswers(): Record<string, any> {
   if (!formData.phone && userPhone) {
     formData.phone = userPhone;
     formData.whatsapp = userPhone;
+  }
+  if (activeQueueWishlist.value.length > 0) {
+    formData[WISHLIST_ANSWER_KEY] = activeQueueWishlist.value.map(e => ({ ...e }));
   }
   return formData;
 }
@@ -5419,6 +6338,368 @@ function handleVerificationConfirmNo() {
 const isVerificationFocusedPage = computed(() =>
   !isTicketPage.value && (activePage.value?.widget_tree || []).some(w => w.type === 'AccessVerification' && !w.isHidden)
 );
+
+const isMenuCatalogFocusedPage = computed(() =>
+  !isTicketPage.value && (activePage.value?.widget_tree || []).some(w => w.type === 'MenuCatalog' && !w.isHidden)
+);
+
+const menuCatalogSelectedCounts = reactive<Record<string, number>>({});
+const menuCatalogActiveQty = reactive<Record<string, number>>({});
+const menuCatalogActiveSoldOut = reactive<Record<string, boolean>>({});
+const menuCatalogHasOpenModal = reactive<Record<string, boolean>>({});
+const menuCatalogComponentRefs = new Map<
+  string,
+  {
+    openTurntableQtyModal?: () => void;
+    openWishlistSheet?: () => void;
+    incrementActiveQty?: () => void;
+    decrementActiveQty?: () => void;
+  }
+>();
+
+function setMenuCatalogRef(widgetId: string, el: unknown) {
+  if (el && typeof el === 'object') {
+    menuCatalogComponentRefs.set(
+      widgetId,
+      el as {
+        openTurntableQtyModal?: () => void;
+        openWishlistSheet?: () => void;
+        incrementActiveQty?: () => void;
+        decrementActiveQty?: () => void;
+      }
+    );
+  } else {
+    menuCatalogComponentRefs.delete(widgetId);
+  }
+}
+
+function openMenuCatalogQtyModal(widgetId: string) {
+  menuCatalogComponentRefs.get(widgetId)?.openTurntableQtyModal?.();
+}
+
+function handlePrimaryStickyClick(widget: any) {
+  if (widget?.type === 'MenuCatalog' && widget.props?.layoutMode !== 'grid') {
+    if (!menuCatalogActiveSoldOut[widget.id]) {
+      openMenuCatalogQtyModal(widget.id);
+    }
+    return;
+  }
+  if (widget?.type === 'LiveQueuePass' || widget?.props?.passMode === 'queue') {
+    const st = getQueueStatus(widget);
+    if (st.kind === 'red' || st.kind === 'black') {
+      openQueueRejoinConfirmSheet(widget);
+      return;
+    }
+    if (campaignMenuCatalogWidget.value) {
+      if (activeQueueWishlistTotal.value > 0) {
+        openQueueWishlistModal();
+      } else {
+        openQueuePassMenuOverlay();
+      }
+      return;
+    }
+  }
+  handleActionButtonClick(widget, 'primary');
+}
+
+function areWishlistEntriesEqual(a: PassWishlistItem[], b: PassWishlistItem[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i].key !== b[i].key || a[i].qty !== b[i].qty) return false;
+  }
+  return true;
+}
+
+function handleMenuCatalogSelectionChange(
+  widgetId: string,
+  payload: {
+    count: number;
+    itemIds: string[];
+    activeQty?: number;
+    activeSoldOut?: boolean;
+    hasOpenModal?: boolean;
+    entries?: PassWishlistItem[];
+  }
+) {
+  menuCatalogSelectedCounts[widgetId] = payload?.count || 0;
+  menuCatalogActiveQty[widgetId] = payload?.activeQty || 0;
+  menuCatalogActiveSoldOut[widgetId] = Boolean(payload?.activeSoldOut);
+  menuCatalogHasOpenModal[widgetId] = Boolean(payload?.hasOpenModal);
+  if (Array.isArray(payload?.entries) && !areWishlistEntriesEqual(editorStore.draftMenuWishlist || [], payload.entries)) {
+    editorStore.draftMenuWishlist = payload.entries.map(e => ({ ...e }));
+    if (isLivePass.value && livePass?.updateWishlist) {
+      void livePass.updateWishlist(payload.entries);
+    }
+  }
+}
+
+// ── Live Queue Pass Wishlist Module & Full-Screen Menu Catalog Overlay ──────
+const campaignMenuCatalogWidget = computed(() => {
+  const pagesToScan = Array.isArray(props.campaignPages) && props.campaignPages.length > 0
+    ? props.campaignPages
+    : editorStore.pages;
+  for (const p of pagesToScan) {
+    const found = (p?.widget_tree || []).find(w => w.type === 'MenuCatalog' && !w.isHidden);
+    if (found) return found;
+  }
+  return null;
+});
+
+const activeQueueWishlist = computed<PassWishlistItem[]>(() => {
+  if (isLivePass.value && Array.isArray(livePass?.wishlist) && livePass.wishlist.length > 0) {
+    return livePass.wishlist;
+  }
+  return editorStore.draftMenuWishlist || [];
+});
+
+const activeQueueWishlistTotal = computed(() =>
+  activeQueueWishlist.value.reduce((sum, e) => sum + (Number(e.qty) > 0 ? Number(e.qty) : 0), 0)
+);
+
+const activeLiveQueuePassStatus = computed(() => {
+  if (isTicketPage.value) return null;
+  if (isLivePass.value && livePass?.waitlisted) return null;
+  const qWidget = (activePage.value?.widget_tree || []).find(
+    w => !w.isHidden && (w.type === 'LiveQueuePass' || w.props?.passMode === 'queue')
+  );
+  if (!qWidget) return null;
+  return getQueueStatus(qWidget);
+});
+
+const queueStatusInfoWidget = ref<any | null>(null);
+const queueRejoinConfirmWidget = ref<any | null>(null);
+const queuePassDetailsWidget = ref<any | null>(null);
+const queueWishlistModalOpen = ref<boolean>(false);
+const queuePassMenuOverlayOpen = ref<boolean>(false);
+const overlayFocusedItemId = ref<string | null>(null);
+const queueOverlayMenuRef = ref<{
+  openTurntableQtyModal?: () => void;
+  incrementActiveQty?: () => void;
+  decrementActiveQty?: () => void;
+} | null>(null);
+const overlayWishlistDraft = ref<PassWishlistItem[]>([]);
+const overlayWishlistCount = ref<number>(0);
+const overlayMenuActiveQty = ref<number>(0);
+const overlayMenuActiveSoldOut = ref<boolean>(false);
+const overlayMenuHasOpenModal = ref<boolean>(false);
+
+// Live server availability overrides polled while viewing LiveQueuePass so sold-out wishlist rows flag immediately
+const queuePassLiveItemsSoldOut = ref<Record<string, boolean>>({});
+const queuePassLiveVariantsSoldOut = ref<Record<string, boolean>>({});
+let queuePassAvailPollTimer: ReturnType<typeof setInterval> | null = null;
+
+async function fetchQueuePassMenuAvailability() {
+  const pid = props.submissionPageId || editorStore.currentProjectId || '';
+  if (!pid || !campaignMenuCatalogWidget.value) return;
+  if (!(props.isLivePage || props.isPreviewModal)) return;
+  try {
+    const res = await fetch(`/api/menu-availability/${encodeURIComponent(pid)}`, { cache: 'no-store' });
+    if (!res.ok) return;
+    const data = await res.json();
+    queuePassLiveItemsSoldOut.value = { ...(data.items || {}) };
+    queuePassLiveVariantsSoldOut.value = { ...(data.variants || {}) };
+  } catch {
+    // Silent fallback
+  }
+}
+
+watch(
+  () => [props.isLivePage, props.isPreviewModal, Boolean(campaignMenuCatalogWidget.value)] as const,
+  ([live, prev, hasMenu]) => {
+    if (queuePassAvailPollTimer) {
+      clearInterval(queuePassAvailPollTimer);
+      queuePassAvailPollTimer = null;
+    }
+    const pageHasQueuePass = (activePage.value?.widget_tree || []).some(
+      w => !w.isHidden && (w.type === 'LiveQueuePass' || w.props?.passMode === 'queue')
+    );
+    if ((live || prev) && hasMenu && pageHasQueuePass) {
+      void fetchQueuePassMenuAvailability();
+      queuePassAvailPollTimer = setInterval(fetchQueuePassMenuAvailability, 8000);
+    }
+  },
+  { immediate: true }
+);
+
+onUnmounted(() => {
+  if (queuePassAvailPollTimer) {
+    clearInterval(queuePassAvailPollTimer);
+    queuePassAvailPollTimer = null;
+  }
+});
+
+function isQueueWishlistEntrySoldOut(entry: PassWishlistItem): boolean {
+  if (queuePassLiveItemsSoldOut.value[entry.itemId]) return true;
+  if (entry.variantId && queuePassLiveVariantsSoldOut.value[`${entry.itemId}::${entry.variantId}`]) return true;
+  const catalogItems = campaignMenuCatalogWidget.value?.props?.items;
+  if (Array.isArray(catalogItems)) {
+    const item = catalogItems.find((i: any) => i.id === entry.itemId);
+    if (item?.soldOut) return true;
+    if (entry.variantId && Array.isArray(item?.variants)) {
+      const v = item.variants.find((vr: any) => vr.id === entry.variantId);
+      if (v?.soldOut) return true;
+    }
+  }
+  return false;
+}
+
+function formatQueueWishlistLinePrice(rawPrice: string, qty: number): string {
+  const s = (rawPrice || '').trim();
+  if (!s) return '';
+  const kMatch = s.match(/(\d+(?:[.,]\d+)?)\s*k\b/i);
+  let unit: number | null = null;
+  if (kMatch) {
+    const num = Number(kMatch[1].replace(',', '.'));
+    if (Number.isFinite(num)) unit = Math.round(num * 1000);
+  } else {
+    const digits = s.replace(/[^0-9]/g, '');
+    if (digits) {
+      const n = Number(digits);
+      if (Number.isFinite(n) && n > 0) unit = n;
+    }
+  }
+  if (unit !== null && qty >= 1) {
+    return `IDR ${(unit * qty).toLocaleString('id-ID')}`;
+  }
+  return s;
+}
+
+function getQueuePhaseCopy(widget: any): { headline: string; subtext: string } {
+  const kind = getQueueStatus(widget).kind;
+  const phaseKey = kind === 'calling'
+    ? 'calling'
+    : (kind === 'yellow' ? 'almost' : ((kind === 'red' || kind === 'black') ? 'expired' : 'waiting'));
+  const isStayInLine = widget?.props?.queueStyle === 'stay_in_line';
+  const defaults: Record<string, { headline: string; subtext: string }> = isStayInLine
+    ? {
+        waiting: { headline: 'STAY IN LINE', subtext: 'Please remain in the queue area' },
+        almost: { headline: 'GET READY', subtext: 'Have your QR & wishlist ready' },
+        calling: { headline: "IT'S YOUR TURN", subtext: 'Step forward & show your QR' },
+        expired: { headline: 'QUEUE EXPIRED', subtext: 'Your turn has passed' }
+      }
+    : {
+        waiting: { headline: 'RELAX & EXPLORE', subtext: 'You’re in queue' },
+        almost: { headline: 'ALMOST YOUR TURN', subtext: 'Head back toward the booth' },
+        calling: { headline: "IT'S YOUR TURN", subtext: 'Show your QR at the counter' },
+        expired: { headline: 'QUEUE EXPIRED', subtext: 'Your turn has passed' }
+      };
+  const custom = widget?.props?.queueStatusCopy?.[phaseKey];
+  const def = defaults[phaseKey];
+  const headline = typeof custom?.headline === 'string' && custom.headline.trim() ? custom.headline : def.headline;
+  const subtext = typeof custom?.subtext === 'string' && custom.subtext.trim() ? custom.subtext : def.subtext;
+  return { headline, subtext };
+}
+
+function openQueueStatusInfoSheet(widget: any) {
+  queueStatusInfoWidget.value = widget;
+}
+
+function openQueueRejoinConfirmSheet(widget: any) {
+  queueRejoinConfirmWidget.value = widget;
+}
+
+function confirmRejoinQueue() {
+  const widget = queueRejoinConfirmWidget.value;
+  queueRejoinConfirmWidget.value = null;
+  if (!widget) return;
+  if (isLivePass.value && livePass?.retry) {
+    livePass.retry();
+    return;
+  }
+  // In Studio / Preview mode, cleanly transition preview back to Waiting so the full loop is testable
+  editorStore.updateWidgetProps(widget.id, { previewState: 'green' });
+  editorStore.showToast('Re-joined queue with a fresh number (preview).');
+}
+
+function openQueuePassDetailsSheet(widget: any) {
+  queuePassDetailsWidget.value = widget;
+}
+
+function openQueueWishlistModal() {
+  queueWishlistModalOpen.value = true;
+}
+
+function editWishlistEntryInMenu(entry: PassWishlistItem) {
+  queueWishlistModalOpen.value = false;
+  openQueuePassMenuOverlay(entry.itemId);
+}
+
+function openMenuFromWishlistModal() {
+  queueWishlistModalOpen.value = false;
+  openQueuePassMenuOverlay(null);
+}
+
+function openQueuePassMenuOverlay(focusItemId: string | null = null) {
+  if (!campaignMenuCatalogWidget.value) return;
+  overlayFocusedItemId.value = focusItemId;
+  overlayWishlistDraft.value = activeQueueWishlist.value.map(e => ({ ...e }));
+  overlayWishlistCount.value = activeQueueWishlistTotal.value;
+  overlayMenuHasOpenModal.value = false;
+  queuePassMenuOverlayOpen.value = true;
+}
+
+function closeQueuePassMenuOverlay() {
+  queuePassMenuOverlayOpen.value = false;
+}
+
+async function persistOverlayWishlist(entries: PassWishlistItem[]) {
+  const clean = Array.isArray(entries) ? entries.map(e => ({ ...e })) : [];
+  if (areWishlistEntriesEqual(editorStore.draftMenuWishlist || [], clean)) return;
+  editorStore.draftMenuWishlist = clean;
+  if (isLivePass.value && livePass?.updateWishlist) {
+    await livePass.updateWishlist(clean);
+  }
+}
+
+function saveAndCloseQueuePassMenuOverlay() {
+  void persistOverlayWishlist(overlayWishlistDraft.value);
+  queuePassMenuOverlayOpen.value = false;
+}
+
+function handleOverlayMenuSelectionChange(payload: {
+  count: number;
+  activeQty?: number;
+  activeSoldOut?: boolean;
+  hasOpenModal?: boolean;
+  entries?: PassWishlistItem[];
+}) {
+  overlayWishlistCount.value = payload?.count || 0;
+  overlayMenuActiveQty.value = payload?.activeQty || 0;
+  overlayMenuActiveSoldOut.value = Boolean(payload?.activeSoldOut);
+  overlayMenuHasOpenModal.value = Boolean(payload?.hasOpenModal);
+  if (Array.isArray(payload?.entries)) {
+    overlayWishlistDraft.value = payload.entries.map(e => ({ ...e }));
+    void persistOverlayWishlist(payload.entries);
+  }
+}
+
+function handleOverlayMenuContinue(payload: { count: number; entries: PassWishlistItem[] }) {
+  if (Array.isArray(payload?.entries)) {
+    void persistOverlayWishlist(payload.entries);
+  }
+  queuePassMenuOverlayOpen.value = false;
+}
+
+function incrementOverlayActiveQty() {
+  if (!overlayMenuActiveSoldOut.value) {
+    queueOverlayMenuRef.value?.incrementActiveQty?.();
+  }
+}
+
+function decrementOverlayActiveQty() {
+  queueOverlayMenuRef.value?.decrementActiveQty?.();
+}
+
+function handleOverlayBottomCtaClick() {
+  if (!campaignMenuCatalogWidget.value) return;
+  if (campaignMenuCatalogWidget.value.props?.layoutMode !== 'grid') {
+    if (!overlayMenuActiveSoldOut.value) {
+      queueOverlayMenuRef.value?.openTurntableQtyModal?.();
+    }
+    return;
+  }
+  saveAndCloseQueuePassMenuOverlay();
+}
 
 const copyFocusTarget = computed(() =>
   (props.isMiniPreview && editorStore.focusedCopyTarget?.pageId === activePage.value?.id)
@@ -8012,7 +9293,7 @@ function handleRemoveStickyButton(widget: any) {
       positionMode: 'in-flow',
       ctaPositionMode: 'in-flow'
     });
-  } else if (widget.type === 'GuestEPass' || widget.type === 'LiveQueuePass') {
+  } else if (widget.type === 'GuestEPass' || widget.type === 'LiveQueuePass' || widget.type === 'MenuCatalog') {
     editorStore.updateWidgetProps(widget.id, {
       isCtaEnabled: false,
       showButton: false,
@@ -8035,12 +9316,24 @@ const stickyButtonForThisPage = computed(() => {
   if (heroWithStickyCta) return heroWithStickyCta;
 
   // 1b. Check if active page has a visible GuestEPass or LiveQueuePass with sticky CTA (part of E-Pass setup)
-  const epassWithStickyCta = activePage.value.widget_tree.find(w => 
-    !w.isHidden &&
-    (w.type === 'GuestEPass' || w.type === 'LiveQueuePass') && 
-    (w.props?.isCtaEnabled ?? (!!w.props?.buttonText || !!w.props?.ctaLabel || !!w.props?.showButton || !!w.props?.showStickyButton)) && 
-    (w.props?.buttonText || w.props?.ctaLabel || w.props?.showButton || w.props?.showStickyButton)
-  );
+  // Suppress outer sticky CTA while Pass Details Sheet or Full-Screen Menu Overlay is open.
+  // When a campaign includes a MenuCatalog widget, LiveQueuePass always displays its primary Menu/Wishlist CTA.
+  if (queueStatusInfoWidget.value || queueRejoinConfirmWidget.value || queuePassDetailsWidget.value || queueWishlistModalOpen.value || queuePassMenuOverlayOpen.value) {
+    return null;
+  }
+  const epassWithStickyCta = activePage.value.widget_tree.find(w => {
+    if (w.isHidden || (w.type !== 'GuestEPass' && w.type !== 'LiveQueuePass')) return false;
+    if (w.type === 'LiveQueuePass' || w.props?.passMode === 'queue') {
+      if (isLivePass.value && livePass?.waitlisted) return false;
+      const st = getQueueStatus(w);
+      if (st.kind === 'red' || st.kind === 'black') return true;
+      if (campaignMenuCatalogWidget.value) return true;
+    }
+    return Boolean(
+      (w.props?.isCtaEnabled ?? (!!w.props?.buttonText || !!w.props?.ctaLabel || !!w.props?.showButton || !!w.props?.showStickyButton)) &&
+      (w.props?.buttonText || w.props?.ctaLabel || w.props?.showButton || w.props?.showStickyButton)
+    );
+  });
   if (epassWithStickyCta) return epassWithStickyCta;
 
   // 1c. Check if active page has a visible AccessVerification (always uses its built-in sticky-bottom CTA)
@@ -8048,6 +9341,30 @@ const stickyButtonForThisPage = computed(() => {
     !w.isHidden && w.type === 'AccessVerification'
   );
   if (verificationWithStickyCta) return verificationWithStickyCta;
+
+  // 1d. Check if active page has a visible MenuCatalog
+  // Suppress outer sticky CTA while any MenuCatalog bottom sheet is open so modals sit flush to the bottom.
+  // Turntable mode: full-width ADD TO WISHLIST CTA active by default unless turned off.
+  // Tile Grid mode: sticky CONTINUE CTA appears once at least 1 item is selected.
+  const menuCatalogWithStickyCta = activePage.value.widget_tree.find(w => {
+    if (
+      w.isHidden ||
+      w.type !== 'MenuCatalog' ||
+      w.props?.isCtaEnabled === false ||
+      w.props?.showButton === false ||
+      w.props?.showStickyButton === false
+    ) {
+      return false;
+    }
+    if (menuCatalogHasOpenModal[w.id]) {
+      return false;
+    }
+    if (w.props?.layoutMode === 'grid') {
+      return (menuCatalogSelectedCounts[w.id] || 0) > 0;
+    }
+    return true;
+  });
+  if (menuCatalogWithStickyCta) return menuCatalogWithStickyCta;
 
   // 2. Check if active page has an independent visible ActionButton with sticky-bottom
   const localBtn = activePage.value.widget_tree.find(w => !w.isHidden && w.type === 'ActionButton' && w.props?.positionMode === 'sticky-bottom');
@@ -8117,6 +9434,7 @@ const containerBottomPaddingClass = computed(() => {
   const tree = inFlowWidgets.value;
   if (tree.length === 0) return 'pb-0';
   if (isLastWidgetHero.value) return 'pb-0';
+  if (isMenuCatalogFocusedPage.value) return 'pb-0';
   if (stickyButtonForThisPage.value) return 'pb-0';
   if (isHeroWithButtonOnly.value) return 'pb-[16px]';
   if (isLastWidgetButton.value) return 'pb-[24px]';
@@ -9189,5 +10507,232 @@ function handleNoticeLinkClick(token: any, widget?: any) {
   50% {
     opacity: 1;
   }
+}
+
+/* ── Live Queue Pass: Whisper-Soft Silk Blue Ambient Orbital Backdrop on #F2F2F2 ── */
+.queue-ambient-wash {
+  position: absolute;
+  inset: -12%;
+  background: radial-gradient(
+    ellipse 110% 80% at 50% 22%,
+    rgba(13, 114, 203, 0.042) 0%,
+    rgba(59, 155, 240, 0.022) 48%,
+    rgba(13, 114, 203, 0.005) 80%,
+    rgba(13, 114, 203, 0) 100%
+  );
+  animation: queueAmbientWashBreathe 12s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+  will-change: opacity, transform;
+}
+
+.queue-ambient-orb {
+  position: absolute;
+  border-radius: 9999px;
+  will-change: transform, opacity;
+  filter: blur(76px);
+}
+
+.queue-ambient-orb-a {
+  width: 390px;
+  height: 390px;
+  left: -110px;
+  top: -80px;
+  background: radial-gradient(
+    circle at center,
+    rgba(13, 114, 203, 0.07) 0%,
+    rgba(59, 155, 240, 0.032) 46%,
+    rgba(13, 114, 203, 0) 76%
+  );
+  animation: queueAmbientDriftA 14.5s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.queue-ambient-orb-b {
+  width: 370px;
+  height: 380px;
+  right: -120px;
+  top: 22%;
+  background: radial-gradient(
+    circle at center,
+    rgba(59, 155, 240, 0.065) 0%,
+    rgba(13, 114, 203, 0.028) 50%,
+    rgba(13, 114, 203, 0) 78%
+  );
+  animation: queueAmbientDriftB 18.5s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.queue-ambient-orb-c {
+  width: 420px;
+  height: 340px;
+  left: 50%;
+  margin-left: -210px;
+  bottom: -110px;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(13, 114, 203, 0.055) 0%,
+    rgba(59, 155, 240, 0.025) 50%,
+    rgba(13, 114, 203, 0) 78%
+  );
+  animation: queueAmbientDriftC 16s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.queue-ambient-page.is-calling .queue-ambient-wash {
+  background: radial-gradient(
+    ellipse 115% 85% at 50% 24%,
+    rgba(13, 114, 203, 0.07) 0%,
+    rgba(59, 155, 240, 0.038) 50%,
+    rgba(13, 114, 203, 0.008) 84%,
+    rgba(13, 114, 203, 0) 100%
+  );
+  animation-duration: 7s;
+}
+
+.queue-ambient-page.is-calling .queue-ambient-orb-a {
+  animation-duration: 8.5s;
+}
+.queue-ambient-page.is-calling .queue-ambient-orb-b {
+  animation-duration: 10.5s;
+}
+.queue-ambient-page.is-calling .queue-ambient-orb-c {
+  animation-duration: 9.2s;
+}
+
+.queue-ambient-page.is-almost .queue-ambient-wash {
+  background: radial-gradient(
+    ellipse 110% 80% at 50% 24%,
+    rgba(217, 119, 6, 0.09) 0%,
+    rgba(245, 158, 11, 0.045) 48%,
+    rgba(217, 119, 6, 0) 82%
+  );
+  animation-duration: 9.5s;
+}
+
+.queue-ambient-page.is-almost .queue-ambient-orb-a {
+  background: radial-gradient(
+    circle at center,
+    rgba(217, 119, 6, 0.13) 0%,
+    rgba(245, 158, 11, 0.05) 50%,
+    rgba(217, 119, 6, 0) 78%
+  );
+  animation-duration: 10.5s;
+}
+
+.queue-ambient-page.is-almost .queue-ambient-orb-b,
+.queue-ambient-page.is-almost .queue-ambient-orb-c {
+  background: radial-gradient(
+    circle at center,
+    rgba(13, 114, 203, 0.09) 0%,
+    rgba(217, 119, 6, 0.04) 52%,
+    rgba(13, 114, 203, 0) 78%
+  );
+  animation-duration: 12.5s;
+}
+
+.queue-ambient-page.is-expired .queue-ambient-wash {
+  background: radial-gradient(
+    ellipse 110% 75% at 50% 22%,
+    rgba(155, 7, 7, 0.075) 0%,
+    rgba(155, 7, 7, 0) 76%
+  );
+  animation: none;
+}
+
+.queue-ambient-page.is-expired .queue-ambient-orb-a,
+.queue-ambient-page.is-expired .queue-ambient-orb-b,
+.queue-ambient-page.is-expired .queue-ambient-orb-c {
+  background: radial-gradient(
+    circle at center,
+    rgba(155, 7, 7, 0.075) 0%,
+    rgba(155, 7, 7, 0) 72%
+  );
+  animation: none;
+  opacity: 0.6;
+}
+
+@keyframes queueAmbientWashBreathe {
+  0%, 100% {
+    opacity: 0.68;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: translate3d(0, 12px, 0) scale(1.05);
+  }
+}
+
+@keyframes queueAmbientDriftA {
+  0%, 100% {
+    transform: translate3d(0px, 0px, 0) scale(1);
+    opacity: 0.65;
+  }
+  33% {
+    transform: translate3d(88px, 36px, 0) scale(1.12);
+    opacity: 0.95;
+  }
+  66% {
+    transform: translate3d(42px, 96px, 0) scale(0.98);
+    opacity: 0.78;
+  }
+}
+
+@keyframes queueAmbientDriftB {
+  0%, 100% {
+    transform: translate3d(0px, 0px, 0) scale(1.04);
+    opacity: 0.8;
+  }
+  35% {
+    transform: translate3d(-76px, -42px, 0) scale(0.94);
+    opacity: 0.56;
+  }
+  70% {
+    transform: translate3d(-34px, 68px, 0) scale(1.1);
+    opacity: 0.92;
+  }
+}
+
+@keyframes queueAmbientDriftC {
+  0%, 100% {
+    transform: translate3d(0px, 0px, 0) scale(0.96);
+    opacity: 0.58;
+  }
+  40% {
+    transform: translate3d(54px, -62px, 0) scale(1.1);
+    opacity: 0.9;
+  }
+  75% {
+    transform: translate3d(-44px, -28px, 0) scale(1.02);
+    opacity: 0.72;
+  }
+}
+
+.queue-bar-shimmer {
+  left: -45%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.72) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  animation: queueBarShimmer 2.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes queueBarShimmer {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(340%);
+  }
+}
+
+.menu-overlay-slide-enter-active {
+  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+.menu-overlay-slide-leave-active {
+  transition: transform 0.3s cubic-bezier(0.32, 0, 0.67, 0);
+  will-change: transform;
+}
+.menu-overlay-slide-enter-from,
+.menu-overlay-slide-leave-to {
+  transform: translate3d(0, 100%, 0);
 }
 </style>

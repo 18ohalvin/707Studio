@@ -1,10 +1,10 @@
 <template>
-  <div class="public-drop-view min-h-[100dvh] w-full bg-[#f5f5f5] min-[600px]:bg-[#0a0a0c] text-black flex flex-col items-center justify-start relative select-text overflow-x-hidden">
+  <div class="public-drop-view min-h-[100dvh] w-full bg-[#f2f2f2] min-[600px]:bg-[#0a0a0c] text-black flex flex-col items-center justify-start relative select-text overflow-x-hidden">
     <!-- Background subtle ambient lighting for desktop viewers -->
     <div class="absolute inset-0 pointer-events-none opacity-40 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-neutral-800 via-[#0a0a0c] to-[#0a0a0c] hidden min-[600px]:block" />
 
     <!-- Loading State -->
-    <div v-if="isLoading" class="flex-1 w-full min-[600px]:max-w-[393px] min-h-[100dvh] bg-[#f5f5f5] flex flex-col items-center justify-center p-6 text-center shadow-2xl relative z-10">
+    <div v-if="isLoading" class="flex-1 w-full min-[600px]:max-w-[393px] min-h-[100dvh] bg-[#f2f2f2] flex flex-col items-center justify-center p-6 text-center shadow-2xl relative z-10">
       <div class="size-16 rounded-2xl bg-neutral-900 text-white flex items-center justify-center shadow-xl animate-pulse mb-5">
         <span class="font-black text-xl tracking-tight">707</span>
       </div>
@@ -14,7 +14,7 @@
     </div>
 
     <!-- Error / Not Found State -->
-    <div v-else-if="errorMessage || !currentPageData" class="flex-1 w-full min-[600px]:max-w-[393px] min-h-[100dvh] bg-[#f5f5f5] flex flex-col items-center justify-center p-8 text-center shadow-2xl relative z-10">
+    <div v-else-if="errorMessage || !currentPageData" class="flex-1 w-full min-[600px]:max-w-[393px] min-h-[100dvh] bg-[#f2f2f2] flex flex-col items-center justify-center p-8 text-center shadow-2xl relative z-10">
       <div class="size-16 rounded-full bg-neutral-100 border border-neutral-200 flex items-center justify-center mb-5 text-neutral-400">
         <AlertCircle class="w-8 h-8" />
       </div>
@@ -39,7 +39,7 @@
     >
       <!-- Mobile-only experience: full-bleed on phones; on larger screens the same 393x852 phone frame as the editor's mobile preview -->
       <main 
-        class="public-drop-frame w-full min-h-[100dvh] h-[100dvh] bg-[#f5f5f5] flex flex-col relative flex-1 overflow-hidden"
+        class="public-drop-frame w-full min-h-[100dvh] h-[100dvh] bg-[#f2f2f2] flex flex-col relative flex-1 overflow-hidden"
         style="-webkit-overflow-scrolling: touch;"
         @touchstart="handleTouchStart"
         @touchend="handleTouchEnd"
@@ -98,6 +98,7 @@
             :key="currentPageData.id || activePageIndex"
             :page="currentPageData"
             :page-index="activePageIndex"
+            :campaign-pages="projectPages"
             :submission-page-id="submissionPageId"
             :is-selected="false"
             :is-preview-modal="true"
@@ -116,7 +117,7 @@
             class="absolute inset-0 z-50 flex flex-col justify-end"
             role="status"
           >
-            <div class="absolute inset-0 bg-black/30 backdrop-blur-[2px]" />
+            <div class="absolute inset-0 bg-black/45" />
             <div class="apple-bottom-sheet-card relative z-10 w-full apple-frost-strong border-t border-white/60 text-black rounded-t-[20px] shadow-[0px_-10px_40px_rgba(0,0,0,0.16),0_-1px_3px_rgba(0,0,0,0.05)] px-[24px] pt-[24px] pb-[32px] text-left flex flex-col gap-3">
               <div class="flex flex-col gap-1.5">
                 <h2 class="font-707 font-medium text-[18px] leading-[24px] text-black tracking-tight">
@@ -141,7 +142,7 @@
             role="dialog"
             aria-modal="true"
           >
-            <div class="absolute inset-0 bg-black/35 backdrop-blur-[2px]" />
+            <div class="absolute inset-0 bg-black/45" />
             <form
               @submit.prevent="submitPasscodeUnlock"
               class="apple-bottom-sheet-card relative z-10 w-full apple-frost-strong border-t border-white/60 text-black rounded-t-[20px] shadow-[0px_-10px_40px_rgba(0,0,0,0.16),0_-1px_3px_rgba(0,0,0,0.05)] px-[24px] pt-[24px] pb-[28px] text-left flex flex-col gap-4"
@@ -199,7 +200,7 @@ import { ref, reactive, provide, computed, onMounted, onUnmounted, watch } from 
 import { useRoute } from 'vue-router';
 import { AlertCircle } from 'lucide-vue-next';
 import MobileArtboard from '../components/editor/MobileArtboard.vue';
-import { LIVE_PASS_KEY, SESSIONS_ANSWER_KEY, type LivePassState } from '../components/editor/livePass.ts';
+import { LIVE_PASS_KEY, SESSIONS_ANSWER_KEY, WISHLIST_ANSWER_KEY, type LivePassState, type PassWishlistItem } from '../components/editor/livePass.ts';
 import { resolveTicketDesign } from '../components/editor/ticket/ticketDesign.ts';
 import { TICKET_SOURCE_KEY, type TicketSource } from '../components/editor/ticket/ticketFields.ts';
 import { stripTextAnswers } from '../components/editor/guestAnswers.ts';
@@ -923,6 +924,7 @@ async function restorePassFromQuery() {
         livePass.queueNumber = Number(item.queue_number) || Number(recorded.queue_number) || 0;
         livePass.partySize = Number(item.party_size) || Number(recorded.party_size) || 1;
         livePass.pageId = String(submissionPageId.value || item.page_id || '');
+        livePass.wishlist = Array.isArray(recorded[WISHLIST_ANSWER_KEY]) ? recorded[WISHLIST_ANSWER_KEY] : [];
         livePass.status = 'ready';
 
         Object.assign(collectedFormData.value, recorded);
@@ -946,6 +948,23 @@ const livePass = reactive<LivePassState>({
   email: '',
   guestType: '',
   sessions: [],
+  wishlist: [],
+  updateWishlist: async (items: PassWishlistItem[]) => {
+    const clean = Array.isArray(items) ? items.filter(i => i && i.itemId && i.qty > 0) : [];
+    livePass.wishlist = clean;
+    collectedFormData.value[WISHLIST_ANSWER_KEY] = clean;
+    if (livePass.code) {
+      try {
+        await fetch(`/api/submissions/pass/${encodeURIComponent(livePass.code)}/wishlist`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items: clean })
+        });
+      } catch (err) {
+        console.warn('[PublicDropView] Failed to persist live wishlist:', err);
+      }
+    }
+  },
   error: '',
   retry: () => {
     if (livePass.code) {
@@ -1068,6 +1087,9 @@ async function sendSubmission(): Promise<boolean> {
     livePass.waitlisted = outcome.entry.status === 'waitlisted';
     livePass.queueNumber = Number(outcome.entry.queue_number) || Number(recorded.queue_number) || 0;
     livePass.partySize = Number(outcome.entry.party_size) || Number(recorded.party_size) || 1;
+    livePass.wishlist = Array.isArray(recorded[WISHLIST_ANSWER_KEY])
+      ? recorded[WISHLIST_ANSWER_KEY]
+      : (Array.isArray(answers[WISHLIST_ANSWER_KEY]) ? answers[WISHLIST_ANSWER_KEY] : (livePass.wishlist || []));
     livePass.pageId = String(submissionPageId.value || outcome.entry.page_id || '');
     lastSubmittedFingerprint = answersFingerprint;
     livePass.status = 'ready';
@@ -1149,6 +1171,9 @@ async function handleRequeue() {
     livePass.waitlisted = outcome.entry.status === 'waitlisted';
     livePass.queueNumber = Number(outcome.entry.queue_number) || Number(recorded.queue_number) || 0;
     livePass.partySize = Number(outcome.entry.party_size) || Number(recorded.party_size) || 1;
+    livePass.wishlist = Array.isArray(recorded[WISHLIST_ANSWER_KEY])
+      ? recorded[WISHLIST_ANSWER_KEY]
+      : (Array.isArray(answers[WISHLIST_ANSWER_KEY]) ? answers[WISHLIST_ANSWER_KEY] : (livePass.wishlist || []));
     livePass.pageId = String(submissionPageId.value || outcome.entry.page_id || '');
     livePass.status = 'ready';
 

@@ -39,7 +39,7 @@
 
       <!-- Outer Anodized Aluminum iPhone 17 Lavender Chassis -->
       <div
-        class="iphone17-lavender-chassis relative w-full h-full rounded-[55px] p-[4px] transition-shadow duration-300"
+        class="iphone17-lavender-chassis relative w-full h-full rounded-[59px] p-[4px] transition-shadow duration-300"
         :class="highlighted
           ? 'shadow-[0_24px_64px_rgba(13,114,203,0.34),0_0_28px_rgba(13,114,203,0.28)]'
           : (dark
@@ -52,17 +52,18 @@
         <span class="pointer-events-none absolute bottom-[72px] left-0 w-[4px] h-[2px] bg-white/55" aria-hidden="true" />
         <span class="pointer-events-none absolute bottom-[72px] right-0 w-[4px] h-[2px] bg-white/55" aria-hidden="true" />
 
-        <!-- Ultra-Thin Deep Black Ceramic Shield OLED Bezel -->
+        <!-- Full-Edge Deep Black Ceramic Shield OLED Bezel (9px Uniform Matte Black) -->
         <div
-          class="relative w-full h-full rounded-[51px] bg-[#0B0B0D] p-[4px] overflow-hidden isolate"
+          class="relative w-full h-full rounded-[55px] bg-[#08080A] p-[9px] overflow-hidden isolate"
+          style="clip-path: inset(0 round 55px);"
         >
-          <!-- Subtle Glass Rim Reflection -->
-          <div class="pointer-events-none absolute inset-0 rounded-[51px] ring-1 ring-inset ring-white/[0.12] z-40" />
-
-          <!-- True 393 × 852 Screen Viewport -->
+          <!-- True 393 × 852 Screen Viewport (Exact Concentric 46px Radius: 55 - 9 = 46, GPU-clipped) -->
           <div
-            class="relative w-[393px] h-[852px] rounded-[46px] overflow-hidden flex flex-col"
-            :style="{ backgroundColor: screenBg }"
+            class="relative w-[393px] h-[852px] rounded-[46px] overflow-hidden flex flex-col isolate"
+            :style="{
+              backgroundColor: screenBg,
+              clipPath: 'inset(0 round 46px)'
+            }"
           >
             <!-- Optional Built-In Dynamic Island Overlay -->
             <div
@@ -84,8 +85,8 @@
 </template>
 
 <script setup lang="ts">
-const CHASSIS_W = 409; // 393 screen + 8px black bezel + 8px lavender aluminum rail
-const CHASSIS_H = 868; // 852 screen + 8px black bezel + 8px lavender aluminum rail
+const CHASSIS_W = 419; // 393 screen + 18px deep black OLED bezel + 8px lavender aluminum rail
+const CHASSIS_H = 878; // 852 screen + 18px deep black OLED bezel + 8px lavender aluminum rail
 
 withDefaults(defineProps<{
   scale?: number;
@@ -96,7 +97,7 @@ withDefaults(defineProps<{
 }>(), {
   scale: 1,
   dark: false,
-  screenBg: '#F5F5F5',
+  screenBg: '#F2F2F2',
   showDynamicIsland: false,
   highlighted: false
 });

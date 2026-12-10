@@ -167,7 +167,7 @@
                   <!-- ============================================================
                        2. LIVE QUEUE — Cycling Machined Glass Ticket Conveyor
                        ============================================================ -->
-                  <div v-else-if="preset.id === 'queue'" class="visual-stage">
+                  <div v-else-if="preset.id === 'queue' || preset.id === 'fnb_popup'" class="visual-stage">
                     <div class="qq-rig" :class="isDark ? 'is-dark' : 'is-light'">
                       <div class="qq-card qq-c1" :class="isDark ? 'is-dark' : 'is-light'">
                         <span class="qq-sheen" />
@@ -429,6 +429,20 @@ function getLocalizedGoalCopy(goal: CampaignGoal): { title: string; tagline: str
           pick('Queue Number', 'Nomor Antrean')
         ]
       };
+    case 'fnb_popup':
+      return {
+        title: pick('F&B Pop-Up Queue', 'Antrean Pop-Up F&B'),
+        tagline: pick(
+          'Hybrid live queue + menu catalog where guests drop wishlists while waiting.',
+          'Antrean live + katalog menu lengkap dengan wishlist tamu dan status sold-out.'
+        ),
+        steps: [
+          pick('Cover', 'Sampul'),
+          pick('Menu', 'Menu'),
+          pick('Join Queue', 'Daftar'),
+          pick('Queue Pass', 'Antrean')
+        ]
+      };
     case 'raffle':
       return {
         title: pick('Product Raffle', 'Raffle Produk'),
@@ -485,6 +499,7 @@ const blankSatellites = [
 
 const orderedPresets: CampaignGoalPreset[] = [
   CAMPAIGN_GOAL_PRESETS.find(p => p.id === 'ticketing')!,
+  CAMPAIGN_GOAL_PRESETS.find(p => p.id === 'fnb_popup')!,
   CAMPAIGN_GOAL_PRESETS.find(p => p.id === 'queue')!,
   CAMPAIGN_GOAL_PRESETS.find(p => p.id === 'raffle')!,
   CAMPAIGN_GOAL_PRESETS.find(p => p.id === 'form')!,

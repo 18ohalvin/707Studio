@@ -33,8 +33,111 @@
 
     <!-- Single Scrollable Apple Disclosure Body (Zero Tabs) -->
     <div class="flex-1 overflow-y-auto w-full pb-[24px] no-scrollbar flex flex-col">
-      <!-- 1. Pass Details (Open by default) -->
-      <InspectorSection :title="pick('Pass Details', 'Detail Tiket')" :default-open="true">
+      <!-- 0. Live Queue Status Naming & Live Phase Preview (LiveQueuePass Only) -->
+      <InspectorSection
+        v-if="isLiveQueueMode"
+        :title="pick('Status Labels', 'Label Status')"
+        :default-open="true"
+        :summary="activeQueueStatusPhaseLabel"
+      >
+        <div class="flex flex-col gap-[14px] p-[20px] w-full">
+          <!-- Queue Style Toggle: Explore Freely vs Stay in Line -->
+          <div class="flex flex-col gap-[6px] w-full">
+            <div class="flex items-center gap-1.5">
+              <span class="font-sans font-medium text-[11.5px] text-neutral-600">
+                {{ pick('Queue Style', 'Gaya Antrean') }}
+              </span>
+              <InfoHint :text="pick('Choose whether guests can roam around while waiting, or must remain in the physical queue line.', 'Pilih apakah tamu boleh jalan-jalan saat menunggu, atau harus tetap di barisan antrean.')" />
+            </div>
+            <div class="grid grid-cols-2 gap-[4px] p-[3px] rounded-[9px] bg-black/[0.045] border border-black/[0.05]">
+              <button
+                type="button"
+                @click="queueStyle = 'explore'"
+                class="h-[30px] rounded-[7px] font-sans text-[11.5px] font-medium transition-all cursor-pointer flex items-center justify-center"
+                :class="queueStyle === 'explore'
+                  ? 'bg-white text-black shadow-[0_1px_3px_rgba(0,0,0,0.12)]'
+                  : 'text-neutral-500 hover:text-black'"
+              >
+                {{ pick('Explore Freely', 'Bebas Keliling') }}
+              </button>
+              <button
+                type="button"
+                @click="queueStyle = 'stay_in_line'"
+                class="h-[30px] rounded-[7px] font-sans text-[11.5px] font-medium transition-all cursor-pointer flex items-center justify-center"
+                :class="queueStyle === 'stay_in_line'
+                  ? 'bg-white text-black shadow-[0_1px_3px_rgba(0,0,0,0.12)]'
+                  : 'text-neutral-500 hover:text-black'"
+              >
+                {{ pick('Stay in Line', 'Tetap di Antrean') }}
+              </button>
+            </div>
+          </div>
+
+          <!-- 4-State Segmented Switcher (Instantly Previews Each Phase Live on Canvas) -->
+          <div class="grid grid-cols-4 gap-[4px] p-[3px] rounded-[9px] bg-black/[0.045] border border-black/[0.05]">
+            <button
+              v-for="phase in QUEUE_STATUS_PHASES"
+              :key="phase.key"
+              type="button"
+              @click="selectQueueStatusPhase(phase.key)"
+              class="h-[30px] rounded-[7px] font-sans text-[11px] font-medium transition-all cursor-pointer flex items-center justify-center"
+              :class="activeQueueStatusPhase === phase.key
+                ? 'bg-white text-black shadow-[0_1px_3px_rgba(0,0,0,0.12)]'
+                : 'text-neutral-500 hover:text-black'"
+            >
+              {{ pick(phase.enLabel, phase.idLabel) }}
+            </button>
+          </div>
+
+          <!-- Active Phase Naming Inputs (Headline + Subtext Only — Live Syncs to Preview) -->
+          <div class="flex flex-col gap-[12px] w-full">
+            <div class="flex flex-col gap-[5px] w-full">
+              <div class="flex items-center justify-between">
+                <label class="font-sans font-medium text-[11.5px] text-neutral-600">
+                  {{ pick('Headline', 'Judul Status') }}
+                </label>
+                <button
+                  v-if="hasCustomCopyForActivePhase"
+                  type="button"
+                  @click="resetActiveQueueStatusCopy"
+                  class="text-[11px] font-medium text-[#0D72CB] hover:opacity-75 cursor-pointer bg-transparent border-0 p-0"
+                >
+                  {{ pick('Reset', 'Reset') }}
+                </button>
+              </div>
+              <input
+                type="text"
+                :value="activeQueuePhaseHeadline"
+                @focus="syncQueuePreviewToPhase(activeQueueStatusPhase)"
+                @input="updateQueueStatusCopyField('headline', ($event.target as HTMLInputElement).value)"
+                :placeholder="activeQueuePhaseDefaults.headline"
+                class="h-[36px] px-[12px] rounded-[8px] border border-black/15 focus:border-black bg-white text-[12.5px] font-707 uppercase text-black placeholder:text-neutral-400 focus:outline-none transition-colors"
+              />
+            </div>
+
+            <div class="flex flex-col gap-[5px] w-full">
+              <label class="font-sans font-medium text-[11.5px] text-neutral-600">
+                {{ pick('Subtext', 'Subteks') }}
+              </label>
+              <input
+                type="text"
+                :value="activeQueuePhaseSubtext"
+                @focus="syncQueuePreviewToPhase(activeQueueStatusPhase)"
+                @input="updateQueueStatusCopyField('subtext', ($event.target as HTMLInputElement).value)"
+                :placeholder="activeQueuePhaseDefaults.subtext"
+                class="h-[36px] px-[12px] rounded-[8px] border border-black/15 focus:border-black bg-white text-[12.5px] font-sans text-black placeholder:text-neutral-400 focus:outline-none transition-colors"
+              />
+            </div>
+          </div>
+
+          <p class="font-sans text-[11px] leading-[15px] text-neutral-400">
+            {{ pick('Switch states above to customize each label and preview it live on the canvas.', 'Pilih status di atas untuk ubah label dan lihat preview langsung di kanvas.') }}
+          </p>
+        </div>
+      </InspectorSection>
+
+      <!-- 1. Pass Details (Open by default for standard E-Pass; collapsed for Live Queue Pass so Status Labels lead) -->
+      <InspectorSection :title="pick('Pass Details', 'Detail Tiket')" :default-open="!isLiveQueueMode">
       <!-- PDF ticket design (Ticket page) -->
       <div class="content-stretch flex flex-col gap-[12px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
         <div class="flex items-center gap-1.5">
@@ -53,8 +156,8 @@
 
       <!-- Pass Headline & Event Venue Setup -->
       <div class="content-stretch flex flex-col gap-[16px] items-start p-[24px] shrink-0 w-full">
-        <!-- Headline (Responsive Multiline) -->
-        <div class="flex flex-col gap-[6px] w-full">
+        <!-- Headline (Standard E-Pass Only — Live Queue Pass uses Status Labels section above) -->
+        <div v-if="!isLiveQueueMode" class="flex flex-col gap-[6px] w-full">
           <p class="font-707 font-medium text-[12px] leading-[16px] text-neutral-700">
             {{ pick('Heading', 'Judul') }}
           </p>
@@ -123,6 +226,9 @@
               {{ preset.label }}
             </button>
           </div>
+          <p v-if="guestType === 'Public'" class="font-sans text-[11px] leading-[15px] text-neutral-500 mt-0.5">
+            {{ pick('Upload VIP WhatsApp/emails in Campaign Hub → Invited List to auto-upgrade matching guests to VIP on the same public link.', 'Upload nomor WA/email VIP di Campaign Hub → Daftar Undangan untuk otomatis upgrade tamu cocok menjadi VIP di tautan publik yang sama.') }}
+          </p>
         </div>
 
         <!-- Dynamic Info Notice -->
@@ -713,7 +819,7 @@
 <script setup lang="ts">
 import { sizedUrl } from '../../services/responsiveImage.ts';
 import { CTA_ACTION_OPTIONS, normalizeCtaAction } from './ctaActions.ts';
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 import { useEditorStore } from '../../stores/editorStore.ts';
 import { useI18n } from '../../i18n/index.ts';
 import { useModalPopover } from '../common/modalPopover.ts';
@@ -761,6 +867,160 @@ const currentWidget = computed(() => {
 const isLiveQueueMode = computed(() => {
   return currentWidget.value?.type === 'LiveQueuePass' || currentWidget.value?.props?.passMode === 'queue';
 });
+
+type QueueStatusPhaseKey = 'waiting' | 'almost' | 'calling' | 'expired';
+
+const QUEUE_STATUS_PHASES: Array<{
+  key: QueueStatusPhaseKey;
+  previewState: 'green' | 'yellow' | 'calling' | 'black';
+  enLabel: string;
+  idLabel: string;
+  headline: string;
+  subtext: string;
+  stayHeadline: string;
+  staySubtext: string;
+}> = [
+  {
+    key: 'waiting',
+    previewState: 'green',
+    enLabel: 'Waiting',
+    idLabel: 'Tunggu',
+    headline: 'RELAX & EXPLORE',
+    subtext: 'You’re in queue',
+    stayHeadline: 'STAY IN LINE',
+    staySubtext: 'Please remain in the queue area'
+  },
+  {
+    key: 'almost',
+    previewState: 'yellow',
+    enLabel: 'Almost',
+    idLabel: 'Dekat',
+    headline: 'ALMOST YOUR TURN',
+    subtext: 'Head back toward the booth',
+    stayHeadline: 'GET READY',
+    staySubtext: 'Have your QR & wishlist ready'
+  },
+  {
+    key: 'calling',
+    previewState: 'calling',
+    enLabel: 'Turn',
+    idLabel: 'Giliran',
+    headline: "IT'S YOUR TURN",
+    subtext: 'Show your QR at the counter',
+    stayHeadline: "IT'S YOUR TURN",
+    staySubtext: 'Step forward & show your QR'
+  },
+  {
+    key: 'expired',
+    previewState: 'black',
+    enLabel: 'Expired',
+    idLabel: 'Lewat',
+    headline: 'QUEUE EXPIRED',
+    subtext: 'Your turn has passed',
+    stayHeadline: 'QUEUE EXPIRED',
+    staySubtext: 'Your turn has passed'
+  }
+];
+
+const queueStyle = computed<'explore' | 'stay_in_line'>({
+  get: () => (currentWidget.value?.props?.queueStyle === 'stay_in_line' ? 'stay_in_line' : 'explore'),
+  set: (val: 'explore' | 'stay_in_line') => {
+    if (currentWidget.value) {
+      editorStore.updateWidgetProps(currentWidget.value.id, { queueStyle: val });
+    }
+  }
+});
+
+const activeQueueStatusPhase = ref<QueueStatusPhaseKey>('waiting');
+
+function phaseFromPreviewState(st?: string): QueueStatusPhaseKey {
+  if (st === 'yellow') return 'almost';
+  if (st === 'calling') return 'calling';
+  if (st === 'red' || st === 'black') return 'expired';
+  return 'waiting';
+}
+
+watch(
+  () => currentWidget.value?.props?.previewState,
+  (st) => {
+    if (st) {
+      activeQueueStatusPhase.value = phaseFromPreviewState(st);
+    }
+  },
+  { immediate: true }
+);
+
+const activeQueuePhaseDefaults = computed(() => {
+  const base = QUEUE_STATUS_PHASES.find(p => p.key === activeQueueStatusPhase.value) || QUEUE_STATUS_PHASES[0];
+  if (queueStyle.value === 'stay_in_line') {
+    return {
+      ...base,
+      headline: base.stayHeadline,
+      subtext: base.staySubtext
+    };
+  }
+  return base;
+});
+
+const activeQueueStatusPhaseLabel = computed(() =>
+  pick(activeQueuePhaseDefaults.value.enLabel, activeQueuePhaseDefaults.value.idLabel)
+);
+
+const activeQueuePhaseHeadline = computed(() => {
+  const custom = currentWidget.value?.props?.queueStatusCopy?.[activeQueueStatusPhase.value]?.headline;
+  return custom !== undefined ? custom : activeQueuePhaseDefaults.value.headline;
+});
+
+const activeQueuePhaseSubtext = computed(() => {
+  const custom = currentWidget.value?.props?.queueStatusCopy?.[activeQueueStatusPhase.value]?.subtext;
+  return custom !== undefined ? custom : activeQueuePhaseDefaults.value.subtext;
+});
+
+const hasCustomCopyForActivePhase = computed(() => {
+  const entry = currentWidget.value?.props?.queueStatusCopy?.[activeQueueStatusPhase.value];
+  if (!entry) return false;
+  return (
+    (entry.headline !== undefined && entry.headline !== activeQueuePhaseDefaults.value.headline) ||
+    (entry.subtext !== undefined && entry.subtext !== activeQueuePhaseDefaults.value.subtext)
+  );
+});
+
+function syncQueuePreviewToPhase(phaseKey: QueueStatusPhaseKey) {
+  if (!currentWidget.value) return;
+  const meta = QUEUE_STATUS_PHASES.find(p => p.key === phaseKey);
+  if (!meta) return;
+  if (currentWidget.value.props?.previewState !== meta.previewState) {
+    editorStore.updateWidgetProps(currentWidget.value.id, { previewState: meta.previewState });
+  }
+}
+
+function selectQueueStatusPhase(phaseKey: QueueStatusPhaseKey) {
+  activeQueueStatusPhase.value = phaseKey;
+  syncQueuePreviewToPhase(phaseKey);
+}
+
+function updateQueueStatusCopyField(field: 'headline' | 'subtext', value: string) {
+  if (!currentWidget.value) return;
+  syncQueuePreviewToPhase(activeQueueStatusPhase.value);
+  const prevMap = currentWidget.value.props?.queueStatusCopy || {};
+  const prevPhase = prevMap[activeQueueStatusPhase.value] || {};
+  editorStore.updateWidgetProps(currentWidget.value.id, {
+    queueStatusCopy: {
+      ...prevMap,
+      [activeQueueStatusPhase.value]: {
+        ...prevPhase,
+        [field]: value
+      }
+    }
+  });
+}
+
+function resetActiveQueueStatusCopy() {
+  if (!currentWidget.value) return;
+  const prevMap = { ...(currentWidget.value.props?.queueStatusCopy || {}) };
+  delete prevMap[activeQueueStatusPhase.value];
+  editorStore.updateWidgetProps(currentWidget.value.id, { queueStatusCopy: prevMap });
+}
 
 const showCtaButtonClass = computed(() => {
   return isCtaEnabled.value ? 'is-on' : '';

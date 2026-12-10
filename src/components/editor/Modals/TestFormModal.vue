@@ -17,7 +17,7 @@
       <IPhone17LavenderFrame
         :scale="1"
         :dark="isDark"
-        :screen-bg="isTicketPreview ? '#000000' : (isEmailPreview ? (isDark ? '#1C1C1E' : '#FFFFFF') : '#F5F5F5')"
+        :screen-bg="isTicketPreview ? '#000000' : (isEmailPreview ? (isDark ? '#1C1C1E' : '#FFFFFF') : '#F2F2F2')"
       >
         <div class="relative w-full h-full flex flex-col items-center justify-between overflow-hidden">
 
@@ -47,7 +47,7 @@
         <!-- MODE B: TICKET (PDF) PREVIEW (Authentic iOS Black-Backdrop Quick Look PDF Viewer) -->
         <template v-else-if="isTicketPreview && editorStore.currentPage">
           <!-- iOS Dark Status Bar & Dynamic Island -->
-          <div class="sticky top-0 left-0 right-0 h-[46px] w-full bg-[#000000]/95 backdrop-blur-md z-40 flex items-center justify-between px-7 shrink-0 pointer-events-none select-none">
+          <div class="relative h-[46px] w-full bg-[#000000] z-40 flex items-center justify-between px-7 shrink-0 pointer-events-none select-none">
             <span class="font-sans font-semibold text-[13px] text-white tracking-tight">9:41</span>
             <div class="absolute top-[10px] left-1/2 -translate-x-1/2 w-[114px] h-[28px] bg-[#0a0a0c] border border-white/[0.08] rounded-full flex items-center justify-between px-3">
               <div class="size-2.5 rounded-full bg-[#11111a] border border-[#242436]" />
@@ -105,7 +105,7 @@
           </div>
 
           <!-- iOS Quick Look Bottom Action Bar + White Home Indicator -->
-          <div class="w-full bg-[#0a0a0c]/95 backdrop-blur-md border-t border-white/[0.09] pt-[10px] pb-[8px] px-[26px] flex flex-col gap-[10px] shrink-0 z-30">
+          <div class="w-full bg-[#0a0a0c] border-t border-white/[0.09] pt-[10px] pb-[8px] px-[26px] flex flex-col gap-[10px] shrink-0 z-30">
             <div class="flex items-center justify-between text-white/75">
               <button
                 type="button"
@@ -123,8 +123,10 @@
 
         <!-- MODE C: STANDARD FUNNEL PAGE PREVIEW (Interactive Mobile Safari Experience) -->
         <template v-else>
-          <!-- iOS Status Bar & Dynamic Island Header -->
-          <div class="sticky top-0 left-0 right-0 h-[46px] w-full bg-[#f5f5f5]/95 backdrop-blur-md z-40 flex items-center justify-between px-7 shrink-0 pointer-events-none select-none">
+          <!-- iOS Status Bar & Dynamic Island Header (Opaque #F2F2F2 matching global canvas) -->
+          <div
+            class="relative h-[46px] w-full z-40 flex items-center justify-between px-7 shrink-0 pointer-events-none select-none bg-[#f2f2f2]"
+          >
             <span class="font-sans font-semibold text-[13px] text-black tracking-tight">9:41</span>
 
             <div class="absolute top-[10px] left-1/2 -translate-x-1/2 w-[114px] h-[28px] bg-black rounded-full flex items-center justify-between px-3 shadow-md">
@@ -150,7 +152,9 @@
           </div>
 
           <!-- Live Mobile Screen Viewport (Interactive & Realistic) -->
-          <div class="flex-1 w-full h-full min-h-0 flex flex-col overflow-hidden relative bg-[#f5f5f5]">
+          <div
+            class="flex-1 w-full h-full min-h-0 flex flex-col overflow-hidden relative bg-[#f2f2f2]"
+          >
             <Transition name="flow-page-transition" mode="out-in">
               <MobileArtboard 
                 :key="editorStore.currentPage?.id || editorStore.activePageIndex"
@@ -164,8 +168,10 @@
             </Transition>
           </div>
 
-          <!-- iOS Home Bar Indicator (Bottom) -->
-          <div class="sticky bottom-0 left-0 right-0 h-[22px] w-full bg-[#f5f5f5]/95 backdrop-blur-sm z-40 flex items-center justify-center pointer-events-none shrink-0 select-none">
+          <!-- iOS Home Bar Indicator (Bottom — Opaque #F2F2F2 matching global canvas) -->
+          <div
+            class="relative h-[22px] w-full z-40 flex items-center justify-center pointer-events-none shrink-0 select-none bg-[#f2f2f2]"
+          >
             <div class="w-[134px] h-[4.5px] bg-black/60 rounded-full" />
           </div>
         </template>
@@ -292,9 +298,9 @@ async function downloadSampleTicketFromPreview() {
 const windowHeight = ref<number>(typeof window !== 'undefined' ? window.innerHeight : 900);
 const windowWidth = ref<number>(typeof window !== 'undefined' ? window.innerWidth : 1440);
 
-// Hardware mockup dimensions (393x852 screen + 12px outer bezel)
-const MOCKUP_WIDTH = 393 + 12;
-const MOCKUP_HEIGHT = 852 + 12;
+// Hardware mockup dimensions (393x852 screen + 18px black OLED bezel + 8px lavender aluminum frame)
+const MOCKUP_WIDTH = 419;
+const MOCKUP_HEIGHT = 878;
 
 // Real fit-to-screen scale: centered vertically across full viewport with room for floating preview switcher
 const fitScale = computed(() => {

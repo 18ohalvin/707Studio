@@ -10,6 +10,21 @@ export interface PassSession {
 /** Answer key that carries the guest's picked sessions in the submission. */
 export const SESSIONS_ANSWER_KEY = 'Access Valid For';
 
+/** Answer key that carries the guest's F&B menu catalog wishlist in the submission. */
+export const WISHLIST_ANSWER_KEY = 'Menu Wishlist';
+
+/** A single wishlisted item + size + quantity carried into the Queue Pass & Cashier Scanner. */
+export interface PassWishlistItem {
+  key: string;
+  itemId: string;
+  itemName: string;
+  imageUrl?: string;
+  variantId: string | null;
+  variantLabel: string;
+  price: string;
+  qty: number;
+}
+
 /**
  * The guest's real e-pass on a published page, provided by PublicDropView and
  * read by the GuestEPass widget. Kept apart from the widget props so the pass
@@ -31,6 +46,9 @@ export interface LivePassState {
   waitlisted: boolean;
   /** Sessions the guest picked, as recorded — the pass and its PDF print exactly these. */
   sessions: PassSession[];
+  /** Live F&B wishlist attached to this guest's pass (editable while waiting in queue). */
+  wishlist?: PassWishlistItem[];
+  updateWishlist?: (items: PassWishlistItem[]) => Promise<void>;
   queueNumber?: number;
   partySize?: number;
   pageId?: string;

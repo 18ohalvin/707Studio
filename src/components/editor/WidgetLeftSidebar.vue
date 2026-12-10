@@ -491,7 +491,8 @@ import {
   QrCode,
   Rows3,
   Columns2,
-  ShieldCheck
+  ShieldCheck,
+  UtensilsCrossed
 } from 'lucide-vue-next';
 
 defineProps<{
@@ -813,6 +814,14 @@ const interactiveWidgets = computed(() => [
     onClick: () => addLiveQueuePassWidget()
   },
   {
+    id: 'menu-catalog',
+    title: pick('Menu Catalog', 'Katalog Menu'),
+    subtitle: pick('F&B turntable & grid', 'Turntable & grid F&B'),
+    icon: UtensilsCrossed,
+    dragPayload: { type: 'MenuCatalog' as WidgetType, label: 'Menu Catalog' },
+    onClick: () => editorStore.addWidget('MenuCatalog')
+  },
+  {
     id: 'ticket-pdf',
     title: pick('Ticket (PDF)', 'Tiket (PDF)'),
     subtitle: pick('Downloadable pass', 'Tiket siap unduh'),
@@ -870,7 +879,7 @@ const filteredButtons = computed(() => {
 
 const filteredInteractive = computed(() => {
   if (!hasSearch.value && activeCategory.value !== 'all' && activeCategory.value !== 'interactive') return [];
-  return interactiveWidgets.value.filter((i) => matchesQuery(i.title, i.subtitle, 'pass', 'epass', 'qr', 'queue', 'antrean', 'ticket', 'tiket', 'pdf', 'email', 'mail', 'inbox', 'confirmation', 'konfirmasi'));
+  return interactiveWidgets.value.filter((i) => matchesQuery(i.title, i.subtitle, 'pass', 'epass', 'qr', 'queue', 'antrean', 'menu', 'fnb', 'food', 'catalog', 'katalog', 'turntable', 'ticket', 'tiket', 'pdf', 'email', 'mail', 'inbox', 'confirmation', 'konfirmasi'));
 });
 
 const hasAnySearchMatch = computed(() => {

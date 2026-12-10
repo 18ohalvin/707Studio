@@ -375,6 +375,7 @@ const isRightSidebarOpen = computed(() => {
     (editorStore.isFormSidebarOpen && (w?.type === 'RegistrationForm' || w?.type === 'RaffleForm')) ||
     (editorStore.isDocumentSidebarOpen && w?.type === 'RulesAccordion') ||
     (editorStore.isVerificationSidebarOpen && w?.type === 'AccessVerification') ||
+    (editorStore.isMenuCatalogSidebarOpen && w?.type === 'MenuCatalog') ||
     editorStore.isModalSidebarOpen ||
     (editorStore.isEPassSidebarOpen && (w?.type === 'GuestEPass' || w?.type === 'LiveQueuePass')) ||
     (editorStore.isTicketSidebarOpen && page?.kind === 'ticket') ||

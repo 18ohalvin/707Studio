@@ -49,7 +49,7 @@
 
       <!-- Frosted Dim Backdrop -->
       <div
-        class="absolute inset-0 bg-black/30 backdrop-blur-[0.8px] pointer-events-none transition-opacity duration-300"
+        class="absolute inset-0 bg-black/45 pointer-events-none transition-opacity duration-300"
         :class="[
           active ? 'opacity-100 access-backdrop' : 'opacity-20',
           replaying ? 'is-replaying' : ''

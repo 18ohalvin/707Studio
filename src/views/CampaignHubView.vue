@@ -644,6 +644,7 @@
                 :show-campaign-column="false"
                 :export-name="exportBaseName"
                 :has-live-queue="hasLiveQueue"
+                :has-menu-catalog="hasMenuCatalog"
                 :page-id="selectedProject.id"
                 :dark="isDark"
                 :read-only="isHubViewer"
@@ -664,6 +665,17 @@
                 :dark="isDark"
                 :approval-dispatch-mode="approvalDispatchMode"
                 @updated="mergeRows"
+                @toast="toast"
+              />
+
+              <!-- Live Menu Availability Board (F&B Campaigns with MenuCatalog Widget) -->
+              <LiveMenuBoardPanel
+                v-else-if="activeTab === 'menu'"
+                :project-id="selectedProject.id"
+                :campaign-title="campaignTitle"
+                :pages="activeProjectPages"
+                :dark="isDark"
+                :read-only="isHubViewer"
                 @toast="toast"
               />
             </template>
@@ -746,6 +758,7 @@
           >
             <LayoutGrid v-if="t.id === 'overview'" class="w-[13.5px] h-[13.5px] stroke-[1.75]" />
             <Users v-else-if="t.id === 'guests'" class="w-[13.5px] h-[13.5px] stroke-[1.75]" />
+            <UtensilsCrossed v-else-if="t.id === 'menu'" class="w-[13.5px] h-[13.5px] stroke-[1.75]" />
             <Sparkles v-else class="w-[13.5px] h-[13.5px] stroke-[1.75]" />
             <span>{{ t.shortLabel }}</span>
             <span
@@ -979,7 +992,7 @@ import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
   RefreshCw, ChevronLeft, ChevronsUpDown, Check, Copy, Search, AlertTriangle, ScanLine, ArrowUpRight,
-  ShieldCheck, PenTool, BarChart2, X, User, LayoutGrid, Users, SlidersHorizontal, Sparkles, Settings
+  ShieldCheck, PenTool, BarChart2, X, User, LayoutGrid, Users, SlidersHorizontal, Sparkles, Settings, UtensilsCrossed
 } from 'lucide-vue-next';
 import GateAccessPanel from '../components/hub/GateAccessPanel.vue';
 import NotificationsMenu from '../components/common/NotificationsMenu.vue';
@@ -998,6 +1011,7 @@ import { useBrandStore } from '../stores/brandStore.ts';
 import { useThemeStore } from '../stores/themeStore.ts';
 import GuestDatabaseTable from '../components/hub/GuestDatabaseTable.vue';
 import RaffleDraw from '../components/hub/RaffleDraw.vue';
+import LiveMenuBoardPanel from '../components/hub/LiveMenuBoardPanel.vue';
 import CampaignRulesModal, { type RulesSectionId } from '../components/hub/CampaignRulesModal.vue';
 import ProjectInfoSettingsModal from '../components/editor/Modals/ProjectInfoSettingsModal.vue';
 import {
@@ -1010,8 +1024,8 @@ import { useI18n } from '../i18n/index.ts';
 
 const { pick } = useI18n();
 
-type TabId = 'overview' | 'guests' | 'raffle';
-const TAB_IDS: TabId[] = ['overview', 'guests', 'raffle'];
+type TabId = 'overview' | 'guests' | 'raffle' | 'menu';
+const TAB_IDS: TabId[] = ['overview', 'guests', 'raffle', 'menu'];
 
 const showRulesModal = ref(false);
 const showProjectInfoModal = ref(false);
@@ -1314,11 +1328,40 @@ const hasLiveQueue = computed(() => {
   return false;
 });
 
-const hubTabs = computed(() => [
-  { id: 'overview' as TabId, label: pick('Overview', 'Ringkasan'), shortLabel: pick('Overview', 'Ringkasan'), badge: undefined },
-  { id: 'guests' as TabId, label: pick('Guest List', 'Daftar Tamu'), shortLabel: pick('Guests', 'Tamu'), badge: rows.value.length },
-  { id: 'raffle' as TabId, label: pick('Raffle Draw', 'Undian'), shortLabel: pick('Raffle', 'Undian'), badge: undefined }
-]);
+function projectHasMenuCatalog(p?: ProjectItem | null): boolean {
+  if (!p) return false;
+  if (p.id === editorStore.currentProjectId && editorStore.pages?.length) {
+    if (editorStore.pages.some(pg => pg.widget_tree?.some(w => w.type === 'MenuCatalog' && !w.isHidden))) {
+      return true;
+    }
+  }
+  const trees = [p.widget_tree || [], ...(p.pages || []).map(pg => pg.widget_tree || [])];
+  for (const tree of trees) {
+    if (tree.some(w => w.type === 'MenuCatalog' && !w.isHidden)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+const hasMenuCatalog = computed(() => {
+  if (selectedProject.value) {
+    return projectHasMenuCatalog(selectedProject.value);
+  }
+  return false;
+});
+
+const hubTabs = computed(() => {
+  const base = [
+    { id: 'overview' as TabId, label: pick('Overview', 'Ringkasan'), shortLabel: pick('Overview', 'Ringkasan'), badge: undefined as number | undefined },
+    { id: 'guests' as TabId, label: pick('Guest List', 'Daftar Tamu'), shortLabel: pick('Guests', 'Tamu'), badge: rows.value.length as number | undefined }
+  ];
+  if (hasMenuCatalog.value) {
+    base.push({ id: 'menu' as TabId, label: pick('Live Menu', 'Menu Live'), shortLabel: pick('Menu', 'Menu'), badge: undefined });
+  }
+  base.push({ id: 'raffle' as TabId, label: pick('Raffle Draw', 'Undian'), shortLabel: pick('Raffle', 'Undian'), badge: undefined });
+  return base;
+});
 
 const lastSyncedLabel = computed(() => {
   if (!lastSyncedAt.value) return pick('now', 'baru saja');

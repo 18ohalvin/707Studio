@@ -24,7 +24,70 @@ export type WidgetType =
      it is used on a live page. */
   | 'PassCTA'
   | 'DocumentUpload'
-  | 'AccessVerification';
+  | 'AccessVerification'
+  | 'MenuCatalog';
+
+export interface MenuCatalogVariant {
+  id: string;
+  label: string;
+  shortLabel?: string;
+  size?: string;
+  price: string;
+  servings?: string;
+  calories?: string;
+  soldOut?: boolean;
+}
+
+export interface MenuCatalogItem {
+  id: string;
+  name: string;
+  category: string;
+  price?: string;
+  sizeLabel?: string;
+  servings?: string;
+  calories?: string;
+  meta?: string;
+  description?: string;
+  ingredients?: string[];
+  allergens?: string[];
+  careNote?: string;
+  variants?: MenuCatalogVariant[];
+  imageUrl: string;
+  soldOut?: boolean;
+}
+
+export interface MenuCatalogProps {
+  layoutMode: 'turntable' | 'grid';
+  motionPreset: 'spin' | 'tilt';
+  gridColumns: 1 | 2 | 3;
+  surfaceTint: 'white' | 'stone' | 'fog';
+  title?: string;
+  subtitle?: string;
+  titleTypographyStyle?: 'heading-1' | 'heading-2' | 'heading-3';
+  heading?: string;
+  showCategories?: boolean;
+  showPrice?: boolean;
+  showMeta?: boolean;
+  showNutrition?: boolean;
+  enableMyPicks?: boolean;
+  picksDockLabel?: string;
+  soldOutPlacement: 'keep' | 'bottom';
+  notifyQueueOnSoldOut?: boolean;
+  /** Optional wishlist quantity limits (0 / null = unlimited; overridable live in Campaign Hub). */
+  maxTotalPerGuest?: number | null;
+  maxPerItem?: number | null;
+  isCtaEnabled?: boolean;
+  showButton?: boolean;
+  showStickyButton?: boolean;
+  positionMode?: 'sticky-bottom' | 'in-flow';
+  buttonLabel?: string;
+  buttonVariant?: 'black' | 'white';
+  variant?: 'black' | 'white';
+  actionType?: 'submit' | 'link' | 'modal';
+  targetPageId?: string;
+  categories: string[];
+  items: MenuCatalogItem[];
+}
 
 export interface UploadedFileItem {
   url: string;
@@ -190,6 +253,7 @@ export type CampaignGoal =
   | 'ticketing'
   | 'invite_only'
   | 'queue'
+  | 'fnb_popup'
   | 'raffle'
   | 'form'
   | 'announcement';

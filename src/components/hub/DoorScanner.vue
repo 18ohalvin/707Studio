@@ -749,7 +749,7 @@
     <Transition name="hud-result">
       <div
         v-if="pending"
-        class="absolute inset-0 z-20 rounded-[20px] bg-black/45 backdrop-blur-[6px] flex items-center justify-center p-4 sm:p-6"
+        class="absolute inset-0 z-20 rounded-[20px] bg-black/45 flex items-center justify-center p-4 sm:p-6"
         @click.self="cancelConfirm"
       >
         <section
@@ -829,6 +829,66 @@
                     :class="row.mono ? 'font-mono tabular-nums' : ''"
                   >
                     {{ row.value }}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Live Menu Wishlist Manifest (Cashier Fast-Order Handoff) -->
+            <div
+              v-if="pendingWishlistItems.length > 0"
+              class="mt-6 pt-5 border-t-[0.5px] flex flex-col gap-2.5"
+              :class="isDark ? 'border-white/[0.08]' : 'border-black/[0.07]'"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-[10.5px] uppercase tracking-[0.04em]" :class="isDark ? 'text-white/40' : 'text-black/40'">
+                  {{ pick('Menu Wishlist', 'Wishlist Menu') }} ({{ pendingWishlistTotalCount }})
+                </span>
+                <span
+                  v-if="pendingWishlistHasSoldOut"
+                  class="font-mono text-[10px] font-semibold uppercase tracking-[0.04em] text-[#9b0707]"
+                >
+                  {{ pick('Item Sold Out', 'Ada Menu Habis') }}
+                </span>
+              </div>
+
+              <div class="flex flex-col divide-y-[0.5px]" :class="isDark ? 'divide-white/[0.06]' : 'divide-black/[0.06]'">
+                <div
+                  v-for="wItem in pendingWishlistItems"
+                  :key="wItem.key"
+                  class="py-2 first:pt-0.5 last:pb-0 flex items-start justify-between gap-3"
+                >
+                  <div class="flex items-baseline gap-2.5 min-w-0">
+                    <span
+                      class="font-mono text-[13px] font-semibold tabular-nums shrink-0"
+                      :class="isScannerWishlistItemSoldOut(wItem) ? 'text-[#737373] line-through' : 'text-[#0D72CB]'"
+                    >
+                      {{ wItem.qty }}×
+                    </span>
+                    <div class="min-w-0 flex flex-col">
+                      <span
+                        class="text-[13.5px] font-medium leading-snug truncate"
+                        :class="isScannerWishlistItemSoldOut(wItem) ? 'line-through opacity-50' : ''"
+                      >
+                        {{ wItem.itemName }}
+                      </span>
+                      <span v-if="wItem.variantLabel" class="text-[11.5px] leading-tight mt-0.5" :class="mutedClass">
+                        {{ wItem.variantLabel }}
+                      </span>
+                    </div>
+                  </div>
+                  <span
+                    v-if="isScannerWishlistItemSoldOut(wItem)"
+                    class="shrink-0 font-mono text-[10px] font-semibold uppercase tracking-[0.04em] text-[#9b0707] pt-0.5"
+                  >
+                    {{ pick('SOLD OUT', 'HABIS') }}
+                  </span>
+                  <span
+                    v-else-if="wItem.price"
+                    class="shrink-0 text-[12.5px] tabular-nums pt-0.5"
+                    :class="mutedClass"
+                  >
+                    {{ wItem.price }}
                   </span>
                 </div>
               </div>
@@ -1442,6 +1502,86 @@ watch(candidates, (list) => {
   if (typed.length >= 4 && list.length === 1 && list[0].via !== 'name') openConfirm(list[0].guest);
 });
 
+interface ScannerWishlistEntry {
+  key: string;
+  itemId: string;
+  itemName: string;
+  variantId?: string | null;
+  variantLabel?: string;
+  price?: string;
+  qty: number;
+}
+
+const scannerLiveWishlistOverride = ref<ScannerWishlistEntry[] | null>(null);
+const scannerMenuSoldOutItems = ref<Record<string, boolean>>({});
+const scannerMenuSoldOutVariants = ref<Record<string, boolean>>({});
+
+function extractWishlistFromGuest(guest: Submission | null): ScannerWishlistEntry[] {
+  if (!guest) return [];
+  const raw = (guest.form_data as any)?.['Menu Wishlist'];
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((e: any) => e && typeof e === 'object' && e.itemName && Number(e.qty) > 0);
+}
+
+const pendingWishlistItems = computed<ScannerWishlistEntry[]>(() => {
+  if (scannerLiveWishlistOverride.value !== null) return scannerLiveWishlistOverride.value;
+  return extractWishlistFromGuest(pending.value);
+});
+
+const pendingWishlistTotalCount = computed(() =>
+  pendingWishlistItems.value.reduce((sum, e) => sum + (Number(e.qty) > 0 ? Number(e.qty) : 0), 0)
+);
+
+function isScannerWishlistItemSoldOut(entry: ScannerWishlistEntry): boolean {
+  if (entry.itemId && scannerMenuSoldOutItems.value[entry.itemId]) return true;
+  if (entry.itemId && entry.variantId && scannerMenuSoldOutVariants.value[`${entry.itemId}::${entry.variantId}`]) return true;
+  return false;
+}
+
+const pendingWishlistHasSoldOut = computed(() =>
+  pendingWishlistItems.value.some(isScannerWishlistItemSoldOut)
+);
+
+async function refreshPendingWishlistLive(guest: Submission) {
+  const code = String(guest.ticket_code || guest.id || '').trim();
+  const pid = String(guest.page_id || props.pageIds?.[0] || '').trim();
+  try {
+    const tasks: Promise<void>[] = [];
+    if (code) {
+      tasks.push(
+        fetch(`/api/submissions/pass/${encodeURIComponent(code)}`, { cache: 'no-store' })
+          .then(r => (r.ok ? r.json() : null))
+          .then(json => {
+            if (pending.value?.id !== guest.id) return;
+            const liveRaw = json?.data?.form_data?.['Menu Wishlist'];
+            if (Array.isArray(liveRaw)) {
+              scannerLiveWishlistOverride.value = liveRaw.filter(
+                (e: any) => e && typeof e === 'object' && e.itemName && Number(e.qty) > 0
+              );
+            }
+          })
+          .catch(() => {})
+      );
+    }
+    if (pid) {
+      tasks.push(
+        fetch(`/api/menu-availability/${encodeURIComponent(pid)}`, { cache: 'no-store' })
+          .then(r => (r.ok ? r.json() : null))
+          .then(data => {
+            if (data) {
+              scannerMenuSoldOutItems.value = { ...(data.items || {}) };
+              scannerMenuSoldOutVariants.value = { ...(data.variants || {}) };
+            }
+          })
+          .catch(() => {})
+      );
+    }
+    await Promise.all(tasks);
+  } catch {
+    // Silent fallback to snapshot in guest.form_data
+  }
+}
+
 function openConfirm(guest: Submission) {
   if (isDailyOrMultiday.value && !isSubmissionForToday(guest)) {
     const passDate = extractSubmissionDate(guest) || pick('another date', 'tanggal lain');
@@ -1455,8 +1595,10 @@ function openConfirm(guest: Submission) {
     });
     return;
   }
+  scannerLiveWishlistOverride.value = null;
   pending.value = guest;
   pendingPartySize.value = Number(guest.party_size) || 1;
+  void refreshPendingWishlistLive(guest);
 }
 
 function cancelConfirm() {

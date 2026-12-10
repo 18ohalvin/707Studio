@@ -814,6 +814,8 @@ function getWidgetDisplayName(widget: WidgetItem, ticketMode = false): string {
       return pick('File Upload', 'Unggah Dokumen');
     case 'AccessVerification':
       return pick('Invite Check', 'Cek Undangan');
+    case 'MenuCatalog':
+      return pick('Menu Catalog', 'Katalog Menu');
     case 'ModalOverlay':
       return pick('Pop-up', 'Pop-up');
     case 'FieldInput':
@@ -887,6 +889,11 @@ function getWidgetSummary(widget: WidgetItem): string {
       return widget.props.label || widget.props.title || pick('File upload', 'Unggah dokumen');
     case 'AccessVerification':
       return widget.props.title || widget.props.heading || pick('Verify invited guest', 'Verifikasi tamu undangan');
+    case 'MenuCatalog': {
+      const count = Array.isArray(widget.props?.items) ? widget.props.items.length : 0;
+      const mode = widget.props?.layoutMode === 'grid' ? pick('Grid', 'Grid') : pick('Turntable', 'Turntable');
+      return `${mode} · ${count} ${count === 1 ? 'item' : 'items'}`;
+    }
     case 'ModalOverlay':
       return widget.props.title || pick('Pop-up message', 'Pesan pop-up');
     case 'FieldInput':
@@ -929,6 +936,8 @@ function openInspectorFor(pageIndex: number, widget: WidgetItem) {
     editorStore.openDocumentSidebar();
   } else if (widget.type === 'AccessVerification') {
     editorStore.openVerificationSidebar();
+  } else if (widget.type === 'MenuCatalog') {
+    editorStore.openMenuCatalogSidebar();
   } else if (widget.type === 'ModalOverlay') {
     editorStore.openModalSidebar();
   } else if (widget.type === 'GuestEPass' || widget.type === 'LiveQueuePass') {

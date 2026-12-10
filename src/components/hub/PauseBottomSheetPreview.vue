@@ -51,7 +51,7 @@
 
       <!-- Frosted Dim Backdrop -->
       <div
-        class="absolute inset-0 bg-black/30 backdrop-blur-[1px] pointer-events-none transition-opacity duration-300"
+        class="absolute inset-0 bg-black/45 pointer-events-none transition-opacity duration-300"
         :class="[
           active ? 'opacity-100 sheet-backdrop-in' : 'opacity-20',
           replaying ? 'is-replaying' : ''

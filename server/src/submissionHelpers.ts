@@ -9,6 +9,9 @@ export const PLACEHOLDER_EMAIL = 'guest@activation.internal';
 /** Key under which a guest's picked sessions are stored (printed on their pass). */
 export const SESSIONS_KEY = 'Access Valid For';
 
+/** Key under which a guest's live F&B menu catalog wishlist is stored. */
+export const WISHLIST_KEY = 'Menu Wishlist';
+
 /**
  * The normalised email used to recognise the same person registering twice
  * (case and surrounding spaces ignored). null when there is nothing to
@@ -68,7 +71,7 @@ export function phoneKeyOf(input: unknown): string | null {
 }
 
 /** The only parts of an entry a guest's own page gets back — enough to print the pass, nothing else. */
-const PUBLIC_FORM_KEYS = ['fullName', 'email', 'Guest Type', SESSIONS_KEY];
+const PUBLIC_FORM_KEYS = ['fullName', 'email', 'Guest Type', SESSIONS_KEY, WISHLIST_KEY];
 
 /**
  * What the public endpoint returns. A repeat registration with someone's

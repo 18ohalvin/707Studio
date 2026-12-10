@@ -3,7 +3,7 @@
     <Transition name="wa-modal-fade">
       <div
         v-if="isOpen"
-        class="fixed inset-0 z-[120] flex items-center justify-center p-4 sm:p-6 bg-black/45 backdrop-blur-[6px]"
+        class="fixed inset-0 z-[120] flex items-center justify-center p-4 sm:p-6 bg-black/45"
         @click.self="emit('close')"
       >
         <div

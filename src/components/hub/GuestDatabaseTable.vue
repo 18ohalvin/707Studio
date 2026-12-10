@@ -564,6 +564,27 @@
                   <span v-else class="text-neutral-400 text-[11px]">1</span>
                 </td>
 
+                <!-- Auto-Activated Menu Wishlist Column (F&B Campaigns) -->
+                <td
+                  v-else-if="col.key === 'menu_wishlist'"
+                  class="px-3.5 text-[12px] whitespace-nowrap max-w-[240px]"
+                  :class="rowPad"
+                  :title="formatGuestWishlistSummary(s)"
+                >
+                  <div v-if="parseGuestWishlist(s).length" class="flex items-center gap-1.5 min-w-0">
+                    <span
+                      class="inline-flex items-center px-1.5 py-[1px] rounded-[5px] text-[10.5px] font-semibold tabular-nums shrink-0"
+                      :class="isDark ? 'bg-[#0D72CB]/20 text-[#76B8F1]' : 'bg-[#0D72CB]/10 text-[#0D72CB]'"
+                    >
+                      {{ guestWishlistTotalQty(s) }}×
+                    </span>
+                    <span class="truncate text-[12px]" :class="isDark ? 'text-neutral-200' : 'text-neutral-800'">
+                      {{ formatGuestWishlistCompact(s) }}
+                    </span>
+                  </div>
+                  <span v-else class="text-neutral-400 text-[11.5px]">—</span>
+                </td>
+
                 <!-- 4. Status (Quiet earth-green/neutral badge, no dropdown arrows on every row) -->
                 <td v-else-if="col.key === 'status'" class="px-3.5 whitespace-nowrap" :class="rowPad" @click.stop>
                   <button
@@ -1032,6 +1053,36 @@
               </div>
             </div>
 
+            <!-- Menu Wishlist Breakdown (Auto-shown when guest has F&B wishlist items) -->
+            <div v-if="drawerWishlistItems.length" class="flex flex-col gap-2">
+              <div class="flex items-center justify-between">
+                <p class="text-[10.5px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">
+                  {{ pick('Menu Wishlist', 'Wishlist Menu') }}
+                </p>
+                <span class="text-[11px] font-medium tabular-nums text-[#0D72CB]">
+                  {{ guestWishlistTotalQty(drawerRow) }} {{ guestWishlistTotalQty(drawerRow) === 1 ? pick('item', 'item') : pick('items', 'item') }}
+                </span>
+              </div>
+              <div class="rounded-[12px] border divide-y text-[12px]" :class="isDark ? 'border-white/10 bg-white/[0.04] divide-white/10 text-neutral-300' : 'border-black/[0.08] bg-white divide-black/5 text-black'">
+                <div
+                  v-for="(wItem, wi) in drawerWishlistItems"
+                  :key="`${wItem.name}-${wItem.variant || ''}-${wi}`"
+                  class="flex items-baseline justify-between gap-3 px-3.5 py-2.5"
+                >
+                  <div class="flex items-baseline gap-2 min-w-0">
+                    <span class="font-semibold tabular-nums text-[#0D72CB] shrink-0">{{ wItem.qty }}×</span>
+                    <div class="min-w-0">
+                      <p class="font-medium truncate" :class="isDark ? 'text-white' : 'text-black'">{{ wItem.name }}</p>
+                      <p v-if="wItem.variant" class="text-[11px] truncate" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ wItem.variant }}</p>
+                    </div>
+                  </div>
+                  <span v-if="wItem.price" class="font-mono text-[11.5px] shrink-0 tabular-nums" :class="isDark ? 'text-neutral-300' : 'text-neutral-600'">
+                    {{ wItem.price }}
+                  </span>
+                </div>
+              </div>
+            </div>
+
             <!-- Meta -->
             <div class="flex flex-col gap-2">
               <p class="text-[10.5px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Registration details', 'Info pendaftaran') }}</p>
@@ -1202,7 +1253,7 @@
       <Transition name="hub-fade">
         <div
           v-if="docPreview"
-          class="fixed inset-0 z-[95] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 font-sans font-light"
+          class="fixed inset-0 z-[95] bg-black/75 flex items-center justify-center p-4 font-sans font-light"
           @click.self="docPreview = null"
         >
           <div class="relative w-full max-w-[760px] max-h-[88vh] bg-[#111111] border border-white/15 text-white rounded-[16px] overflow-hidden shadow-2xl flex flex-col animate-apple-pop">
@@ -1467,6 +1518,7 @@ const props = withDefaults(defineProps<{
   showCampaignColumn: boolean;
   exportName: string;
   hasLiveQueue?: boolean;
+  hasMenuCatalog?: boolean;
   pageId?: string;
   dark?: boolean;
   readOnly?: boolean;
@@ -1474,6 +1526,7 @@ const props = withDefaults(defineProps<{
   approvalDispatchMode?: 'confirm' | 'auto';
 }>(), {
   hasLiveQueue: false,
+  hasMenuCatalog: false,
   readOnly: false,
   pages: () => [],
   approvalDispatchMode: 'confirm'
@@ -1922,6 +1975,7 @@ const filteredRows = computed(() => {
       guestEmail(s),
       guestPhone(s),
       accessId(s),
+      formatGuestWishlistSummary(s),
       ...schemaFields.value.map(f => formatSchemaAnswer(s, f)),
       ...Object.values(s.form_data || {}).map(formatValue)
     ]
@@ -1943,7 +1997,68 @@ interface Col {
   fieldDef?: FormFieldDef;
 }
 
-const archivedKeys = computed(() => archivedAnswerKeys(props.rows, schemaFields.value));
+interface ParsedWishlistRow {
+  name: string;
+  variant?: string;
+  price?: string;
+  qty: number;
+}
+
+function parseGuestWishlist(s: Submission | null): ParsedWishlistRow[] {
+  if (!s) return [];
+  const raw = (s.form_data as any)?.['Menu Wishlist'];
+  let list: any[] = [];
+  if (Array.isArray(raw)) {
+    list = raw;
+  } else if (typeof raw === 'string' && raw.trim().startsWith('[')) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) list = parsed;
+    } catch { /* ignore */ }
+  }
+  const out: ParsedWishlistRow[] = [];
+  for (const entry of list) {
+    if (!entry || typeof entry !== 'object') continue;
+    const name = String(entry.name || entry.title || '').trim();
+    if (!name) continue;
+    const variant = String(entry.variantLabel || entry.variant || '').trim() || undefined;
+    const price = String(entry.price || '').trim() || undefined;
+    const qty = Math.max(1, Math.floor(Number(entry.qty || entry.quantity || 1) || 1));
+    out.push({ name, variant, price, qty });
+  }
+  return out;
+}
+
+function guestWishlistTotalQty(s: Submission | null): number {
+  return parseGuestWishlist(s).reduce((sum, item) => sum + item.qty, 0);
+}
+
+function formatGuestWishlistSummary(s: Submission | null): string {
+  const items = parseGuestWishlist(s);
+  if (!items.length) return '';
+  return items
+    .map(it => `${it.qty}× ${it.name}${it.variant ? ` (${it.variant})` : ''}`)
+    .join(' · ');
+}
+
+function formatGuestWishlistCompact(s: Submission | null): string {
+  const items = parseGuestWishlist(s);
+  if (!items.length) return '';
+  const first = `${items[0].name}${items[0].variant ? ` (${items[0].variant})` : ''}`;
+  return items.length > 1 ? `${first} +${items.length - 1}` : first;
+}
+
+const isMenuCatalogProject = computed(() => {
+  if (props.hasMenuCatalog) return true;
+  if (props.pages?.some(pg => pg.widget_tree?.some(w => w.type === 'MenuCatalog' && !w.isHidden))) {
+    return true;
+  }
+  return props.rows.some(r => parseGuestWishlist(r).length > 0);
+});
+
+const archivedKeys = computed(() =>
+  archivedAnswerKeys(props.rows, schemaFields.value).filter(k => k !== 'Menu Wishlist')
+);
 
 const dynamicFormFields = computed(() =>
   schemaFields.value.filter(
@@ -1995,6 +2110,11 @@ const allColumns = computed<Col[]>(() => {
       group: 'archived'
     });
   });
+
+  // Auto-activated Menu Wishlist column whenever the campaign has a MenuCatalog widget or wishlist data
+  if (isMenuCatalogProject.value) {
+    cols.push({ key: 'menu_wishlist', label: pick('Menu Wishlist', 'Wishlist Menu'), sortable: true, group: 'system' });
+  }
 
   // Status and attendance timestamps
   cols.push(
@@ -2147,6 +2267,7 @@ function sortValue(s: Submission, key: string): string | number {
   switch (key) {
     case 'queue_number': return Number(s.queue_number) || 999999;
     case 'party_size': return Number(s.party_size) || 1;
+    case 'menu_wishlist': return guestWishlistTotalQty(s);
     case 'guest': return guestName(s).toLowerCase();
     case 'campaign': return props.campaignTitle(s.page_id).toLowerCase();
     case 'status': return STATUS_OPTIONS.findIndex(o => o.value === normalizeStatus(s.status));
@@ -2466,11 +2587,13 @@ function exportCsv(rows: Submission[]) {
   }
   const stamp = new Date().toISOString().slice(0, 10);
   const exportCols = allColumns.value
-    .filter(c => c.group === 'form' || c.group === 'archived')
+    .filter(c => c.group === 'form' || c.group === 'archived' || c.key === 'menu_wishlist')
     .map(c => ({
       key: c.key,
       label: c.label,
-      getValue: (s: Submission) => formatColumnCellText(s, c)
+      getValue: (s: Submission) => c.key === 'menu_wishlist'
+        ? formatGuestWishlistSummary(s)
+        : formatColumnCellText(s, c)
     }));
   downloadText(`707-guests-${props.exportName}-${stamp}.csv`, buildCsv(rows, exportCols, props.campaignTitle));
   emit('toast', pick('Exported {count} {unit} to CSV.', '{count} tamu berhasil diunduh ke CSV.', {
@@ -2489,6 +2612,7 @@ function openDocPreview(docs: DocumentAttachment[], index = 0, title = pick('Doc
 const drawerId = ref<string | null>(null);
 const drawerRow = computed(() => props.rows.find(r => r.id === drawerId.value) || null);
 const drawerIndex = computed(() => sortedRows.value.findIndex(r => r.id === drawerId.value));
+const drawerWishlistItems = computed(() => parseGuestWishlist(drawerRow.value));
 
 const drawerFieldItems = computed(() => {
   const row = drawerRow.value;

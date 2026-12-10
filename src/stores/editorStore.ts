@@ -1,4 +1,5 @@
 import { uploadMediaDirectly } from '../services/mediaService.ts';
+import { createDefaultMenuCatalogProps } from '../utils/menuCatalogDefaults.ts';
 import { apiFetch, apiJson } from '../services/apiClient.ts';
 import { defineStore, acceptHMRUpdate } from 'pinia';
 import { ref, computed, watch, nextTick } from 'vue';
@@ -359,6 +360,18 @@ export const useEditorStore = defineStore('editor', () => {
   const isFormSidebarOpen = ref<boolean>(false);
   const isDocumentSidebarOpen = ref<boolean>(false);
   const isVerificationSidebarOpen = ref<boolean>(false);
+  const isMenuCatalogSidebarOpen = ref<boolean>(false);
+  const focusedMenuCatalogItemId = ref<string | null>(null);
+  const draftMenuWishlist = ref<Array<{
+    key: string;
+    itemId: string;
+    itemName: string;
+    imageUrl?: string;
+    variantId: string | null;
+    variantLabel: string;
+    price: string;
+    qty: number;
+  }>>([]);
   const verificationConfirmPreview = ref<{
     title: string;
     subtitle: string;
@@ -1083,6 +1096,21 @@ export const useEditorStore = defineStore('editor', () => {
       isHeroFreeDragActive.value = false;
     }
     selectedWidgetId.value = id;
+
+    // Auto-focus & smoothly center the canvas onto the page that owns the clicked widget
+    if (id) {
+      const ownerIndex = pages.value.findIndex((p) =>
+        (p.widget_tree || []).some((w) => w.id === id)
+      );
+      if (ownerIndex >= 0) {
+        if (activePageIndex.value !== ownerIndex) {
+          activePageIndex.value = ownerIndex;
+        }
+        if (!isPagesOpen.value && !isPreviewMode.value) {
+          centerCanvasOnPage(ownerIndex);
+        }
+      }
+    }
   }
 
   function setDraggedWidget(type: WidgetType, customProps?: Record<string, any>, label?: string) {
@@ -1312,6 +1340,9 @@ export const useEditorStore = defineStore('editor', () => {
       case 'TicketField':
         defaultProps = { fields: ['guestName'], align: 'left', logoColorMode: 'black' };
         break;
+      case 'MenuCatalog':
+        defaultProps = createDefaultMenuCatalogProps();
+        break;
       case 'GuestEPass':
         defaultProps = {
           passMode: 'ticket',
@@ -1419,6 +1450,8 @@ export const useEditorStore = defineStore('editor', () => {
       openDocumentSidebar();
     } else if (type === 'AccessVerification') {
       openVerificationSidebar();
+    } else if (type === 'MenuCatalog') {
+      openMenuCatalogSidebar();
     } else if (type === 'ModalOverlay') {
       openModalSidebar();
     } else if (type === 'GuestEPass' || type === 'LiveQueuePass') {
@@ -2114,6 +2147,7 @@ export const useEditorStore = defineStore('editor', () => {
     isFormSidebarOpen.value = false;
     isDocumentSidebarOpen.value = false;
     isVerificationSidebarOpen.value = false;
+    isMenuCatalogSidebarOpen.value = false;
     isModalSidebarOpen.value = false;
     isEPassSidebarOpen.value = false;
     isTicketSidebarOpen.value = false;
@@ -2161,6 +2195,7 @@ export const useEditorStore = defineStore('editor', () => {
     isFormSidebarOpen.value = false;
     isDocumentSidebarOpen.value = false;
     isVerificationSidebarOpen.value = false;
+    isMenuCatalogSidebarOpen.value = false;
     isModalSidebarOpen.value = false;
     isEPassSidebarOpen.value = false;
     isTicketSidebarOpen.value = false;
@@ -2331,6 +2366,20 @@ export const useEditorStore = defineStore('editor', () => {
     isVerificationSidebarOpen.value = false;
   }
 
+  function openMenuCatalogSidebar() {
+    isAddMenuOpen.value = false;
+    isWidgetSidebarOpen.value = false;
+    isMediaGalleryOpen.value = false;
+    closeRightInspectorSidebars();
+    closeLeftDrawersOnMobileOnly();
+    isPagesOpen.value = false;
+    isMenuCatalogSidebarOpen.value = true;
+  }
+
+  function closeMenuCatalogSidebar() {
+    isMenuCatalogSidebarOpen.value = false;
+  }
+
   function openModalSidebar() {
     isAddMenuOpen.value = false;
     isWidgetSidebarOpen.value = false;
@@ -2363,7 +2412,7 @@ export const useEditorStore = defineStore('editor', () => {
   // Other right-side inspectors give way so two right inspectors never overlap (Left Layers tree stays open!)
   watch(
     () => [isWidgetSidebarOpen.value, isMediaSidebarOpen.value, isTextSidebarOpen.value, isButtonSidebarOpen.value,
-    isChoiceSidebarOpen.value, isFormSidebarOpen.value, isDocumentSidebarOpen.value, isVerificationSidebarOpen.value, isModalSidebarOpen.value, isEPassSidebarOpen.value, isEmailSidebarOpen.value],
+    isChoiceSidebarOpen.value, isFormSidebarOpen.value, isDocumentSidebarOpen.value, isVerificationSidebarOpen.value, isMenuCatalogSidebarOpen.value, isModalSidebarOpen.value, isEPassSidebarOpen.value, isEmailSidebarOpen.value],
     (open) => {
       if (open.some(Boolean)) isTicketSidebarOpen.value = false;
     }
@@ -2450,6 +2499,7 @@ export const useEditorStore = defineStore('editor', () => {
     isFormSidebarOpen.value = false;
     isDocumentSidebarOpen.value = false;
     isVerificationSidebarOpen.value = false;
+    isMenuCatalogSidebarOpen.value = false;
     isModalSidebarOpen.value = false;
     isLayersOpen.value = false;
     isCommentMode.value = false;
@@ -2998,6 +3048,7 @@ export const useEditorStore = defineStore('editor', () => {
       ticketing: 'Ticketing',
       invite_only: 'VIP / Invite-Only',
       queue: 'Live Queue',
+      fnb_popup: 'F&B Pop-Up Queue',
       raffle: 'Raffle',
       form: 'Form',
       announcement: 'Announcement'
@@ -3092,51 +3143,51 @@ export const useEditorStore = defineStore('editor', () => {
     const newPassWidget: WidgetItem =
       target === 'epass'
         ? {
-            id: `guestepass_${ts}`,
-            type: 'GuestEPass',
-            props: {
-              passMode: 'ticket',
-              showBrandLogo: true,
-              logoColorMode: 'black',
-              showQrCode: true,
-              heading: 'SUCCESS.\nYOUR PASS HAS\nBEEN SENT.',
-              venue: '707 EVENT SPACE',
-              guestType: 'Public',
-              eventTitle: projectTitle.value || '707 Activation',
-              showFooterNotice: true,
-              footerNoticeTitle: "DIDN'T RECEIVE THE EMAIL?",
-              footerNoticeText: 'Check your spam folder or contact support',
-              footerNoticeLinkWords: 'contact support',
-              footerNoticeLinkUrl: '',
-              isCtaEnabled: false,
-              showButton: false,
-              showStickyButton: false
-            }
+          id: `guestepass_${ts}`,
+          type: 'GuestEPass',
+          props: {
+            passMode: 'ticket',
+            showBrandLogo: true,
+            logoColorMode: 'black',
+            showQrCode: true,
+            heading: 'SUCCESS.\nYOUR PASS HAS\nBEEN SENT.',
+            venue: '707 EVENT SPACE',
+            guestType: 'Public',
+            eventTitle: projectTitle.value || '707 Activation',
+            showFooterNotice: true,
+            footerNoticeTitle: "DIDN'T RECEIVE THE EMAIL?",
+            footerNoticeText: 'Check your spam folder or contact support',
+            footerNoticeLinkWords: 'contact support',
+            footerNoticeLinkUrl: '',
+            isCtaEnabled: false,
+            showButton: false,
+            showStickyButton: false
           }
+        }
         : {
-            id: `livequeuepass_${ts}`,
-            type: 'LiveQueuePass',
-            props: {
-              passMode: 'queue',
-              showBrandLogo: true,
-              logoColorMode: 'black',
-              heading: 'SUCCESS.\nYOU ARE IN QUEUE.',
-              sampleQueueNumber: 42,
-              sampleCalledNumber: 23,
-              samplePartySize: 2,
-              previewState: 'green',
-              venue: '707 EVENT SPACE',
-              guestType: 'Public',
-              showFooterNotice: true,
-              footerNoticeTitle: "DIDN'T RECEIVE THE EMAIL?",
-              footerNoticeText: 'Check your spam folder or contact support',
-              footerNoticeLinkWords: 'contact support',
-              footerNoticeLinkUrl: '',
-              isCtaEnabled: false,
-              showButton: false,
-              showStickyButton: false
-            }
-          };
+          id: `livequeuepass_${ts}`,
+          type: 'LiveQueuePass',
+          props: {
+            passMode: 'queue',
+            showBrandLogo: true,
+            logoColorMode: 'black',
+            heading: 'SUCCESS.\nYOU ARE IN QUEUE.',
+            sampleQueueNumber: 42,
+            sampleCalledNumber: 23,
+            samplePartySize: 2,
+            previewState: 'green',
+            venue: '707 EVENT SPACE',
+            guestType: 'Public',
+            showFooterNotice: true,
+            footerNoticeTitle: "DIDN'T RECEIVE THE EMAIL?",
+            footerNoticeText: 'Check your spam folder or contact support',
+            footerNoticeLinkWords: 'contact support',
+            footerNoticeLinkUrl: '',
+            isCtaEnabled: false,
+            showButton: false,
+            showStickyButton: false
+          }
+        };
 
     // Replace existing pass widget (or terminal confirmation text) in-place, and strip any stray forward/CONTINUE CTA
     const existingPassIdx = page.widget_tree.findIndex(
@@ -3719,6 +3770,7 @@ export const useEditorStore = defineStore('editor', () => {
     isFormSidebarOpen.value = false;
     isDocumentSidebarOpen.value = false;
     isVerificationSidebarOpen.value = false;
+    isMenuCatalogSidebarOpen.value = false;
     isModalSidebarOpen.value = false;
     isEPassSidebarOpen.value = false;
     isTicketSidebarOpen.value = false;
@@ -4220,7 +4272,7 @@ export const useEditorStore = defineStore('editor', () => {
               }
             }),
             keepalive: true
-          }).catch(() => {});
+          }).catch(() => { });
         }
       }
       return projectData;
@@ -4880,6 +4932,9 @@ export const useEditorStore = defineStore('editor', () => {
     isFormSidebarOpen,
     isDocumentSidebarOpen,
     isVerificationSidebarOpen,
+    isMenuCatalogSidebarOpen,
+    focusedMenuCatalogItemId,
+    draftMenuWishlist,
     verificationConfirmPreview,
     verificationFallbackPreview,
     verificationDatabaseSample,
@@ -4943,6 +4998,8 @@ export const useEditorStore = defineStore('editor', () => {
     toggleDocumentSidebar,
     openVerificationSidebar,
     closeVerificationSidebar,
+    openMenuCatalogSidebar,
+    closeMenuCatalogSidebar,
     openModalSidebar,
     closeModalSidebar,
     toggleModalSidebar,

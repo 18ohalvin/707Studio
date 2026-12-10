@@ -357,6 +357,13 @@
       @close="editorStore.isVerificationSidebarOpen = false"
     />
 
+    <!-- Menu Catalog Setup Sidebar Drawer -->
+    <MenuCatalogSetupSidebar
+      @click.stop
+      :is-open="editorStore.isMenuCatalogSidebarOpen"
+      @close="editorStore.isMenuCatalogSidebarOpen = false"
+    />
+
     <!-- Pop Up Modal Setup Sidebar Drawer (Figma Node 276:4722) -->
     <ModalSetupSidebar 
       @click.stop
@@ -434,6 +441,7 @@ import ChoiceSetupSidebar from './ChoiceSetupSidebar.vue';
 import FormSetupSidebar from './FormSetupSidebar.vue';
 import DocumentSetupSidebar from './DocumentSetupSidebar.vue';
 import AccessVerificationSetupSidebar from './AccessVerificationSetupSidebar.vue';
+import MenuCatalogSetupSidebar from './MenuCatalogSetupSidebar.vue';
 import ModalSetupSidebar from './ModalSetupSidebar.vue';
 import EPassSetupSidebar from './EPassSetupSidebar.vue';
 import TicketSetupSidebar from './TicketSetupSidebar.vue';

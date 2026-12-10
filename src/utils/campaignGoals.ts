@@ -1,5 +1,6 @@
 import type { ActivationPage, CampaignGoal, EventConfig, WidgetItem } from '../types/editor.ts';
 import { defaultTicketWidgets } from '../components/editor/ticket/ticketFields.ts';
+import { createDefaultMenuCatalogProps } from './menuCatalogDefaults.ts';
 
 export interface CampaignGoalPreset {
   id: CampaignGoal;
@@ -33,6 +34,14 @@ export const CAMPAIGN_GOAL_PRESETS: CampaignGoalPreset[] = [
     shortLabel: 'Live Queue',
     tagline: 'Collect guest contact & issue a real-time numbered queue pass.',
     stepsPreview: ['Cover', 'Check-in Form', 'Queue Pass'],
+    hasStarterFlow: true
+  },
+  {
+    id: 'fnb_popup',
+    label: 'F&B Pop-Up Queue + Menu',
+    shortLabel: 'F&B Pop-Up',
+    tagline: 'Hybrid queue pass with live menu catalog, guest wishlists, and real-time sold-out sync.',
+    stepsPreview: ['Cover', 'Menu Catalog', 'Join Queue', 'Queue Pass'],
     hasStarterFlow: true
   },
   {
@@ -85,6 +94,11 @@ const GOAL_ID_OVERRIDES: Record<CampaignGoal, { label: string; shortLabel: strin
     shortLabel: 'Antrean Live',
     tagline: 'Catat data tamu dan berikan nomor antrean langsung.'
   },
+  fnb_popup: {
+    label: 'Pop-Up F&B + Katalog Menu',
+    shortLabel: 'Pop-Up F&B',
+    tagline: 'Antrean live dengan katalog menu, wishlist tamu, dan status sold-out real-time.'
+  },
   raffle: {
     label: 'Undian / Rilis Produk',
     shortLabel: 'Undian',
@@ -123,6 +137,7 @@ export function inferCampaignGoal(pages: ReadonlyArray<ActivationPage>): Campaig
   let hasEPass = false;
   let hasVerification = false;
   let hasQueuePass = false;
+  let hasMenuCatalog = false;
   let hasRaffleForm = false;
   let hasFormOrInput = false;
   let hasCountdownOrLink = false;
@@ -133,6 +148,7 @@ export function inferCampaignGoal(pages: ReadonlyArray<ActivationPage>): Campaig
       if (w.type === 'AccessVerification') hasVerification = true;
       if (w.type === 'GuestEPass') hasEPass = true;
       if (w.type === 'LiveQueuePass') hasQueuePass = true;
+      if (w.type === 'MenuCatalog') hasMenuCatalog = true;
       if (w.type === 'RaffleForm') hasRaffleForm = true;
       if (
         w.type === 'RegistrationForm' ||
@@ -152,6 +168,7 @@ export function inferCampaignGoal(pages: ReadonlyArray<ActivationPage>): Campaig
   }
 
   if (hasVerification) return 'invite_only';
+  if (hasMenuCatalog && hasQueuePass) return 'fnb_popup';
   if (hasEPass) return 'ticketing';
   if (hasQueuePass) return 'queue';
   if (hasRaffleForm) return 'raffle';
@@ -436,6 +453,87 @@ export function buildGoalStarterPages(
         })),
         { kind: 'ticket' }
       )
+    ];
+  }
+
+  if (goal === 'fnb_popup') {
+    const p1Id = `page_${baseTs}_1`;
+    const p2Id = `page_${baseTs}_2`;
+    const p3Id = `page_${baseTs}_3`;
+    const p4Id = `page_${baseTs}_4`;
+
+    return [
+      makeStarterPage(p1Id, 'Pop-Up Cover', slug, brandSlug, title, [
+        heroCover('1', 'Join the live queue or browse today’s freshly made menu first.'),
+        {
+          id: `actionbutton_${baseTs}_1`,
+          type: 'ActionButton',
+          props: {
+            layoutMode: 'dual',
+            dualOrientation: 'horizontal',
+            label: 'JOIN QUEUE',
+            buttonText: 'JOIN QUEUE',
+            variant: 'black',
+            actionType: 'submit',
+            targetPageId: p3Id,
+            secondaryLabel: 'VIEW MENU',
+            secondaryVariant: 'white',
+            secondaryActionType: 'submit',
+            secondaryTargetPageId: p2Id,
+            positionMode: 'sticky-bottom',
+            stickyScope: 'current',
+            height: 60
+          }
+        }
+      ], { eventConfig, campaignGoal: 'fnb_popup', isRoot: true }),
+      makeStarterPage(p2Id, "Today's Menu", 'menu', brandSlug, title, [
+        {
+          id: `menucatalog_${baseTs}_2`,
+          type: 'MenuCatalog',
+          props: {
+            ...createDefaultMenuCatalogProps(),
+            buttonLabel: 'JOIN QUEUE',
+            targetPageId: p3Id
+          }
+        }
+      ]),
+      makeStarterPage(p3Id, 'Join Queue', 'check-in', brandSlug, title, [
+        {
+          id: `registrationform_${baseTs}_3`,
+          type: 'RegistrationForm',
+          props: {
+            title: 'JOIN THE QUEUE',
+            subtitle: 'Enter your details below — we’ll WhatsApp you when your turn is close.',
+            titleTypographyStyle: 'heading-3',
+            typographyStyle: 'heading-3',
+            fields: [
+              { id: `fld_name_${baseTs}`, name: 'Full Name', placeholder: 'Full Name*', type: 'text', required: true, value: '' },
+              { id: `fld_wa_${baseTs}`, name: 'WhatsApp Number', placeholder: 'WhatsApp Number*', type: 'tel', countryCode: '+62', required: true, value: '' }
+            ]
+          }
+        },
+        stickyCta('3', 'GET QUEUE NUMBER', p4Id)
+      ]),
+      makeStarterPage(p4Id, 'Live Queue Pass', 'queue-pass', brandSlug, title, [
+        {
+          id: `livequeuepass_${baseTs}_4`,
+          type: 'LiveQueuePass',
+          props: {
+            passMode: 'queue',
+            showBrandLogo: true,
+            logoColorMode: 'black',
+            sampleQueueNumber: 42,
+            sampleCalledNumber: 23,
+            samplePartySize: 1,
+            venue: 'POP-UP BOOTH',
+            guestType: 'Public',
+            eventTitle: title,
+            isCtaEnabled: true,
+            showButton: true,
+            showStickyButton: true
+          }
+        }
+      ])
     ];
   }
 

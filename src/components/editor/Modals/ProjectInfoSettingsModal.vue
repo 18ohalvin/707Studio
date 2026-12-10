@@ -2,7 +2,7 @@
   <Transition name="apple-modal-fade" :duration="{ enter: 350, leave: 200 }">
     <div
       v-if="isOpen"
-      class="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-5 bg-black/45 backdrop-blur-[6px] select-none"
+      class="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-5 bg-black/45 select-none"
       @click.self="handleBackdropClick"
     >
       <!-- Unified 3-Tab Apple System Settings Shell (1:1 Parity with Door & Queue and Delivery) -->
@@ -1004,6 +1004,8 @@ function goalOptionLabel(id: CampaignGoal, fallbackLabel: string): string {
       return pick('VIP / Invite-Only', 'VIP / Khusus Undangan');
     case 'queue':
       return pick('Live Queue / Store Drop', 'Antrean Live / Store Drop');
+    case 'fnb_popup':
+      return pick('F&B Pop-Up Queue + Menu', 'Pop-Up F&B + Katalog Menu');
     case 'raffle':
       return pick('Raffle / Product Drop', 'Raffle / Rilis Produk');
     case 'form':

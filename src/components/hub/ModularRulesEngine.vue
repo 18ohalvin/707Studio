@@ -604,7 +604,7 @@
                     class="absolute inset-0 z-30 flex flex-col justify-end pointer-events-none"
                   >
                     <!-- Full-bleed Scrim covering entire screen including bottom CTA -->
-                    <div class="absolute inset-0 bg-black/40 backdrop-blur-[3px]" />
+                    <div class="absolute inset-0 bg-black/45" />
 
                     <!-- Invite-Only Decline Modal -->
                     <div

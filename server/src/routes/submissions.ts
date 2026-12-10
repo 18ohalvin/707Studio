@@ -7,7 +7,7 @@ import { pool, getDbStatus } from '../db.js';
 import { readDataFile, writeDataFile } from '../fileStorage.js';
 import { requireAuth, getClaims, optionalClaims } from '../auth.js';
 import { accessiblePageIds, canViewPublicPage, findProjectForEntry } from '../access.js';
-import { PLACEHOLDER_EMAIL, emailKeyOf, clientKeyOf, phoneKeyOf, publicEntry, stripInternal } from '../submissionHelpers.js';
+import { PLACEHOLDER_EMAIL, WISHLIST_KEY, emailKeyOf, clientKeyOf, phoneKeyOf, publicEntry, stripInternal } from '../submissionHelpers.js';
 import {
   sendPassEmail,
   sendWaitlistEmail,
@@ -1332,6 +1332,36 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
         error: rules.accessGate.allowlistNotFoundMessage?.trim() || 'Sorry, your details were not found on our invited guest list.'
       });
     }
+  } else if (!matchedAllowlistEntry) {
+    // Same-Link Auto-VIP Recognition:
+    // On open public campaigns, if Campaign Hub has an Invited/VIP list seeded,
+    // silently match by exact WhatsApp number or email and auto-upgrade matching guests to VIP
+    // without blocking non-listed public guests.
+    const phoneRaw = extractPhoneNumber(answers) || '';
+    const cleanEmail = email && email !== PLACEHOLDER_EMAIL ? email : '';
+    if (phoneRaw) {
+      matchedAllowlistEntry = await findMatchingAllowlistEntry(
+        pageId,
+        { phone: phoneRaw },
+        'phone',
+        store === 'db'
+      );
+    }
+    if (!matchedAllowlistEntry && cleanEmail) {
+      matchedAllowlistEntry = await findMatchingAllowlistEntry(
+        pageId,
+        { email: cleanEmail },
+        'email',
+        store === 'db'
+      );
+    }
+    if (matchedAllowlistEntry) {
+      const explicitNote = String(matchedAllowlistEntry.note || '').trim();
+      const autoVipTier = explicitNote && /^(vip|vvip|kol|media|press)$/i.test(explicitNote)
+        ? explicitNote.toUpperCase()
+        : 'VIP';
+      answers['Guest Type'] = autoVipTier;
+    }
   }
   const matchedAllowlistEntryId: string | null = matchedAllowlistEntry ? matchedAllowlistEntry.id : null;
 
@@ -1804,6 +1834,60 @@ submissionsRouter.get('/pass/:code', route('fetch pass by code', async (req, res
       String(s.id).toLowerCase() === code
     );
     if (!row) return res.status(404).json({ success: false, error: 'Pass not found' });
+    return res.json({ success: true, data: publicEntry(row) });
+  }
+}));
+
+// PUT /api/submissions/pass/:code/wishlist - Public live wishlist update while waiting in queue
+submissionsRouter.put('/pass/:code/wishlist', route('update pass wishlist', async (req, res) => {
+  const code = String(req.params.code || '').trim().toLowerCase();
+  if (!code) return res.status(400).json({ success: false, error: 'Code is required' });
+
+  const rawItems = Array.isArray(req.body?.items) ? req.body.items : [];
+  const sanitized = rawItems
+    .filter((entry: any) => entry && typeof entry === 'object' && entry.itemId && Number(entry.qty) > 0)
+    .slice(0, 50)
+    .map((entry: any) => ({
+      key: String(entry.key || `${entry.itemId}::${entry.variantId || 'default'}`).slice(0, 120),
+      itemId: String(entry.itemId).slice(0, 80),
+      itemName: String(entry.itemName || '').slice(0, 120),
+      imageUrl: typeof entry.imageUrl === 'string' && entry.imageUrl.length <= 2048 ? entry.imageUrl : undefined,
+      variantId: entry.variantId ? String(entry.variantId).slice(0, 80) : null,
+      variantLabel: String(entry.variantLabel || '').slice(0, 80),
+      price: String(entry.price || '').slice(0, 40),
+      qty: Math.max(1, Math.min(99, Math.floor(Number(entry.qty) || 1)))
+    }));
+
+  const store = await storeFor(res);
+  if (!store) return;
+
+  if (store === 'db') {
+    const found = await pool.query(
+      `SELECT * FROM submissions
+        WHERE LOWER(ticket_code) = $1 OR LOWER(id) = $1
+        ORDER BY created_at DESC LIMIT 1`,
+      [code]
+    );
+    const row = found.rows[0];
+    if (!row) return res.status(404).json({ success: false, error: 'Pass not found' });
+    const prevData = typeof row.form_data === 'string'
+      ? (() => { try { return JSON.parse(row.form_data); } catch { return {}; } })()
+      : (row.form_data || {});
+    const nextData = { ...prevData, [WISHLIST_KEY]: sanitized };
+    const updated = await pool.query(
+      `UPDATE submissions SET form_data = $1::jsonb WHERE id = $2 RETURNING *`,
+      [JSON.stringify(nextData), row.id]
+    );
+    return res.json({ success: true, data: publicEntry(updated.rows[0]) });
+  } else {
+    refreshMemory();
+    const row = inMemorySubmissions.find(s =>
+      String(s.ticket_code || '').toLowerCase() === code ||
+      String(s.id).toLowerCase() === code
+    );
+    if (!row) return res.status(404).json({ success: false, error: 'Pass not found' });
+    row.form_data = { ...(row.form_data || {}), [WISHLIST_KEY]: sanitized };
+    persistMemory();
     return res.json({ success: true, data: publicEntry(row) });
   }
 }));
