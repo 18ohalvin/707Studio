@@ -749,19 +749,40 @@ async function checkApprovalCapacity(
  * told so at once, and the PDF, already stored by then, goes out when they
  * come off the waitlist.
  */
-async function notifyGuest(row: any, kind: 'new' | 'promoted' | 'received' | 'declined', ticketPdf?: Buffer | null) {
+function extractGuestEmailFromForm(form: Record<string, any>): string {
+  const direct = String(form?.email || '').trim();
+  if (direct && direct !== PLACEHOLDER_EMAIL && direct.includes('@')) return direct;
+  if (!form || typeof form !== 'object') return '';
+  for (const [k, raw] of Object.entries(form)) {
+    if (typeof raw !== 'string') continue;
+    const val = raw.trim();
+    if (!val || val === PLACEHOLDER_EMAIL || !val.includes('@')) continue;
+    if (/e-?mail/i.test(k) || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) {
+      return val;
+    }
+  }
+  return '';
+}
+
+async function notifyGuest(row: any, kind: 'new' | 'promoted' | 'received' | 'declined', ticketPdf?: Buffer | null, explicitBaseUrl?: string) {
   try {
     const form = typeof row?.form_data === 'string' ? JSON.parse(row.form_data) : (row?.form_data || {});
-    const email = String(form.email || '').trim();
-    if (!email || email === PLACEHOLDER_EMAIL) return;
+    const email = extractGuestEmailFromForm(form);
+    if (!email) {
+      console.log(`[Submissions] Email skipped (${kind}) for ${row?.id || 'unknown'} — no valid guest email.`);
+      return;
+    }
 
-    const { campaign, liveUrl, liveLabel } = await campaignAndLiveLink(row);
+    const { campaign, liveUrl, liveLabel } = await campaignAndLiveLink(row, explicitBaseUrl);
 
     let pdf = ticketPdf ?? null;
     if (!pdf && kind === 'promoted') pdf = await storedTicket(String(row.id));
 
     const qs = await getQueueSettings(row.page_id);
-    if (qs.emailNotificationEnabled === false) return;
+    if (qs.emailNotificationEnabled === false) {
+      console.log(`[Submissions] Email skipped (${kind}) for ${email} — emailNotificationEnabled is false.`);
+      return;
+    }
     const triggers = qs.rules?.notifications?.triggers;
 
     const guest = {
@@ -789,7 +810,10 @@ async function notifyGuest(row: any, kind: 'new' | 'promoted' | 'received' | 'de
       if (triggers?.waitlist && (!triggers.waitlist.enabled || !triggers.waitlist.email)) return;
       await sendWaitlistEmail(guest, qs.emailTemplates?.waitlist);
     } else {
-      if (triggers?.pass && (!triggers.pass.enabled || !triggers.pass.email)) return;
+      if (triggers?.pass && (!triggers.pass.enabled || !triggers.pass.email)) {
+        console.log(`[Submissions] Pass email skipped for ${email} — pass email trigger is disabled in campaign rules.`);
+        return;
+      }
       const attach = triggers?.pass?.attachPdf !== false;
       await sendPassEmail({ ...guest, ticketPdf: attach ? pdf : null }, qs.emailTemplates?.pass).then(r => markTicketEmailed(row.id, r));
     }
@@ -968,7 +992,7 @@ export interface CampaignPassContext {
 }
 
 /** Resolves campaign metadata and direct live-pass URL in both PostgreSQL and standalone memory mode. */
-export async function resolveCampaignPassContext(row: any): Promise<CampaignPassContext> {
+export async function resolveCampaignPassContext(row: any, explicitBaseUrl?: string): Promise<CampaignPassContext> {
   const result: CampaignPassContext = {
     campaign: '',
     brandSlug: String(row?.brand_slug || ''),
@@ -1021,7 +1045,7 @@ export async function resolveCampaignPassContext(row: any): Promise<CampaignPass
       result.liveLabel = String(queuePass?.props?.trackEmailLabel || '').trim()
         || (queuePass || row?.queue_number ? 'OPEN LIVE QUEUE' : 'OPEN MY PASS');
 
-      const base = publicBaseUrl();
+      const base = explicitBaseUrl || publicBaseUrl();
       if (emailButton && result.slug && base && row?.ticket_code) {
         result.liveUrl = `${base}/${result.brandSlug}/${result.slug}?code=${encodeURIComponent(row.ticket_code)}`;
       }
@@ -1031,8 +1055,8 @@ export async function resolveCampaignPassContext(row: any): Promise<CampaignPass
 }
 
 /** Campaign title and direct link to the guest's live pass / queue page. */
-async function campaignAndLiveLink(row: any): Promise<{ campaign: string; liveUrl: string; liveLabel?: string }> {
-  const ctx = await resolveCampaignPassContext(row);
+async function campaignAndLiveLink(row: any, explicitBaseUrl?: string): Promise<{ campaign: string; liveUrl: string; liveLabel?: string }> {
+  const ctx = await resolveCampaignPassContext(row, explicitBaseUrl);
   return { campaign: ctx.campaign, liveUrl: ctx.liveUrl, liveLabel: ctx.liveLabel };
 }
 
@@ -1047,38 +1071,56 @@ async function markTicketEmailed(id: string, result: { success?: boolean }) {
 }
 
 /** How long a new registration waits for its ticket PDF before the email goes out without it. */
-const TICKET_WAIT_MS = 30_000;
+const TICKET_WAIT_MS = 8_000;
 /** Registrations holding a place whose email is waiting for the PDF, by entry id. */
-const awaitingTicket = new Map<string, { row: any; timer: NodeJS.Timeout }>();
+const awaitingTicket = new Map<string, { row: any; timer: NodeJS.Timeout; baseUrl?: string }>();
 
-/** Entry point for a fresh registration: pending/waitlist notice now, ticket email once the PDF is in (or after the wait). */
-function notifyNewEntry(row: any) {
+/** Entry point for a fresh registration: pending/waitlist notice now, ticket email once the PDF is in (or after the short wait). */
+function notifyNewEntry(row: any, baseUrl?: string) {
   if (row.status === 'pending') {
-    void notifyGuest(row, 'received');
+    void notifyGuest(row, 'received', null, baseUrl);
     return;
   }
   if (row.status === 'waitlisted' || !getDbStatus().isConnected) {
-    void notifyGuest(row, 'new');
+    void notifyGuest(row, 'new', null, baseUrl);
     return;
   }
   const id = String(row.id);
-  const timer = setTimeout(() => {
+  const prev = awaitingTicket.get(id);
+  if (prev) {
+    clearTimeout(prev.timer);
     awaitingTicket.delete(id);
-    void sendIfStillDue(id, null);
-  }, TICKET_WAIT_MS);
-  awaitingTicket.set(id, { row, timer });
+  }
+  // If PDF attachment is disabled in campaign rules, dispatch immediately without waiting.
+  void getQueueSettings(row.page_id).then((qs) => {
+    if (qs.rules?.notifications?.triggers?.pass?.attachPdf === false) {
+      void sendIfStillDue(id, null, baseUrl);
+      return;
+    }
+    const timer = setTimeout(() => {
+      awaitingTicket.delete(id);
+      void sendIfStillDue(id, null, baseUrl);
+    }, TICKET_WAIT_MS);
+    awaitingTicket.set(id, { row, timer, baseUrl });
+  }).catch(() => {
+    const timer = setTimeout(() => {
+      awaitingTicket.delete(id);
+      void sendIfStillDue(id, null, baseUrl);
+    }, TICKET_WAIT_MS);
+    awaitingTicket.set(id, { row, timer, baseUrl });
+  });
 }
 
 /**
  * The guest's ticket email, sent when its wait is over — unless things changed meanwhile:
  * staff may have emailed the ticket themselves, moved the guest to the waitlist, or removed them.
  */
-async function sendIfStillDue(id: string, pdf: Buffer | null) {
+async function sendIfStillDue(id: string, pdf: Buffer | null, baseUrl?: string) {
   try {
     const r = await pool.query('SELECT * FROM submissions WHERE id = $1', [id]);
     const row = r.rows[0];
     if (!row || row.ticket_emailed_at || !HAS_PLACE.includes(String(row.status))) return;
-    await notifyGuest(row, 'new', pdf);
+    await notifyGuest(row, 'new', pdf, baseUrl);
   } catch (err: any) {
     console.warn('[Submissions] Could not send the ticket email:', err?.message || err);
   }
@@ -1120,14 +1162,15 @@ submissionsRouter.put('/:id/ticket-pdf', express.raw({ type: 'application/pdf', 
   }
 
   const saved = await pool.query(
-    'INSERT INTO submission_tickets (submission_id, pdf) VALUES ($1, $2) ON CONFLICT (submission_id) DO NOTHING',
+    `INSERT INTO submission_tickets (submission_id, pdf) VALUES ($1, $2)
+     ON CONFLICT (submission_id) DO UPDATE SET pdf = EXCLUDED.pdf, created_at = NOW()`,
     [id, pdf]
   );
   const waiting = awaitingTicket.get(String(id));
   if (saved.rowCount && waiting) {
     clearTimeout(waiting.timer);
     awaitingTicket.delete(String(id));
-    void sendIfStillDue(String(id), pdf);
+    void sendIfStillDue(String(id), pdf, waiting.baseUrl || publicBaseUrl(req));
   }
   return res.status(204).end();
 }));
@@ -1542,6 +1585,9 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
         error: 'You have already registered for this campaign.'
       });
     }
+    if (!row.ticket_emailed_at && HAS_PLACE.includes(String(row.status)) && !awaitingTicket.has(String(row.id))) {
+      notifyNewEntry(row, publicBaseUrl(req));
+    }
     return res.status(200).json({ success: true, data: publicEntry(row), duplicate: true, message: 'Entry already recorded' });
   };
 
@@ -1606,6 +1652,7 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
                   queue_status = 'waiting',
                   wa_notified_states = '[]'::jsonb,
                   ticket_code = $2,
+                  ticket_emailed_at = NULL,
                   status = 'registered',
                   created_at = CURRENT_TIMESTAMP
             WHERE id = $3
@@ -1614,7 +1661,7 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
         );
         const updatedRow = updatedRes.rows[0] || existing;
         touchAvailability(pageId);
-        notifyNewEntry(updatedRow);
+        notifyNewEntry(updatedRow, publicBaseUrl(req));
 
         const existingForm = typeof existing.form_data === 'string' ? JSON.parse(existing.form_data) : (existing.form_data || {});
         const mergedForm = { ...existingForm, ...answers };
@@ -1686,7 +1733,7 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
         if (matchedAllowlistEntryId && outcome.row?.id) {
           void markAllowlistClaimed(pageId, matchedAllowlistEntryId, String(outcome.row.id), true);
         }
-        notifyNewEntry(outcome.row);
+        notifyNewEntry(outcome.row, publicBaseUrl(req));
 
         // Send Welcome WhatsApp Notification if phone provided and WA notifications enabled
         // (skipped when curated approval is required so pending applicants don't get a pass link yet)
@@ -1770,7 +1817,9 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
       existing.created_at = new Date().toISOString();
       const existingForm = typeof existing.form_data === 'string' ? JSON.parse(existing.form_data) : (existing.form_data || {});
       existing.form_data = { ...existingForm, ...answers };
+      existing.ticket_emailed_at = null;
       persistMemory();
+      notifyNewEntry(existing, publicBaseUrl(req));
 
       const phone = extractPhoneNumber(existing.form_data);
       if (phone) {
@@ -1850,7 +1899,7 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
   if (matchedAllowlistEntryId) {
     void markAllowlistClaimed(pageId, matchedAllowlistEntryId, String(entry.id), false);
   }
-  notifyNewEntry(entry);
+  notifyNewEntry(entry, publicBaseUrl(req));
   return res.status(201).json({ success: true, data: publicEntry(entry), message: 'Entry recorded successfully' });
 }));
 

@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import express from 'express';
 import http from 'http';
 import cors from 'cors';
@@ -5,6 +6,7 @@ import dotenv from 'dotenv';
 import path from 'path';
 import fs from 'fs';
 import { testDbConnection, getDbStatus } from './db.js';
+import { mailerStatus } from './mailer.js';
 import { authRouter, requireAuth, activeAccountGuard } from './auth.js';
 import { brandsRouter } from './routes/brands.js';
 import { usersRouter } from './routes/users.js';
@@ -53,6 +55,7 @@ app.use(cors());
 // timeout, not an artificial byte limit.
 app.use(express.json({ limit: '200mb' }));
 app.use(express.urlencoded({ limit: '200mb', extended: true }));
+app.use((req, _res, next) => { rememberBaseUrl(req); next(); });
 // /uploads/<file>?w=<width> serves a resized AVIF/WebP version (see imageVariants.ts);
 // without ?w the original file. Upload names are unique and never reused, so
 // both can be cached by browsers for a year.
@@ -68,10 +71,15 @@ app.use('/uploads', express.static(uploadDir, {
 // outside while silently dropping every write on restart, so surface it here.
 app.get('/api/health', (req, res) => {
   const db = getDbStatus();
+  const mail = mailerStatus();
   res.json({
     status: db.isConnected ? 'ok' : 'degraded',
     project: '707 Activation Builder API',
     database: db.isConnected ? 'connected' : 'disconnected (in-memory fallback — data will be lost)',
+    mailer: {
+      enabled: mail.enabled,
+      configured: mail.configured
+    },
     timestamp: new Date().toISOString()
   });
 });
@@ -93,7 +101,6 @@ app.use('/api/gate-accounts', requireAuth, gateAccountsRouter);
 app.use('/api/pages', pagesRouter);
 app.use('/api/templates', requireAuth, templatesRouter);
 app.use('/api/submissions', submissionsRouter);
-app.use((req, _res, next) => { rememberBaseUrl(req); next(); });
 app.use('/api/whatsapp', requireAuth, whatsappRouter);
 app.use('/api/menu-availability', menuAvailabilityRouter);
 app.use('/api/wallet', walletRouter);

@@ -32,37 +32,45 @@ const STUDIO_LOGO_ATTACHMENT: Attachment = {
  * misconfigured environment from quietly mailing real guests.
  */
 
-const FROM_EMAIL = process.env.SMTP_FROM_EMAIL || process.env.FROM_EMAIL || 'the707.co@sosco.id';
-const FROM_NAME = process.env.SMTP_FROM_NAME || '707 Events';
-const HOST = process.env.SMTP_HOST || '';
-const PORT = Number(process.env.SMTP_PORT || 587);
-const SECURE = process.env.SMTP_SECURE === 'true';
-const USER = process.env.SMTP_USER || '';
-const PASS = process.env.SMTP_PASS || '';
-
-const ENABLED = process.env.ENABLE_EMAIL_DISPATCH === 'true';
+function readMailerEnv() {
+  return {
+    fromEmail: process.env.SMTP_FROM_EMAIL || process.env.FROM_EMAIL || 'the707.co@sosco.id',
+    fromName: process.env.SMTP_FROM_NAME || '707 Events',
+    host: process.env.SMTP_HOST || '',
+    port: Number(process.env.SMTP_PORT || 587),
+    secure: process.env.SMTP_SECURE === 'true',
+    user: process.env.SMTP_USER || '',
+    pass: process.env.SMTP_PASS || '',
+    enabled: process.env.ENABLE_EMAIL_DISPATCH === 'true'
+  };
+}
 
 let transporter: Transporter | null = null;
+let transporterKey = '';
 
 function getTransporter(): Transporter | null {
-  if (!HOST || !USER) return null;
-  if (!transporter) {
+  const cfg = readMailerEnv();
+  if (!cfg.host || !cfg.user) return null;
+  const key = `${cfg.host}:${cfg.port}:${cfg.secure}:${cfg.user}`;
+  if (!transporter || transporterKey !== key) {
     transporter = nodemailer.createTransport({
-      host: HOST,
-      port: PORT,
-      secure: SECURE,
-      auth: { user: USER, pass: PASS }
+      host: cfg.host,
+      port: cfg.port,
+      secure: cfg.secure,
+      auth: { user: cfg.user, pass: cfg.pass }
     });
+    transporterKey = key;
   }
   return transporter;
 }
 
 export function mailerStatus() {
+  const cfg = readMailerEnv();
   return {
-    enabled: ENABLED,
-    configured: Boolean(HOST && USER),
-    from: FROM_EMAIL,
-    host: HOST
+    enabled: cfg.enabled,
+    configured: Boolean(cfg.host && cfg.user),
+    from: cfg.fromEmail,
+    host: cfg.host
   };
 }
 
@@ -141,7 +149,8 @@ function queued<T>(task: () => Promise<T>): Promise<T> {
 }
 
 async function send(to: string, subject: string, html: string, label: string, attachments: Attachment[] = []) {
-  if (!ENABLED) {
+  const cfg = readMailerEnv();
+  if (!cfg.enabled) {
     console.log(`[Mailer] Disabled (ENABLE_EMAIL_DISPATCH is not "true") — would have sent "${label}" to ${to}`);
     return { success: false, skipped: true };
   }
@@ -153,7 +162,7 @@ async function send(to: string, subject: string, html: string, label: string, at
   }
 
   try {
-    await queued(() => tx.sendMail({ from: `"${FROM_NAME}" <${FROM_EMAIL}>`, to, subject, html, attachments: [LOGO_ATTACHMENT, ...attachments] }));
+    await queued(() => tx.sendMail({ from: `"${cfg.fromName}" <${cfg.fromEmail}>`, to, subject, html, attachments: [LOGO_ATTACHMENT, ...attachments] }));
     console.log(`[Mailer] Sent "${label}" to ${to}`);
     return { success: true };
   } catch (err: any) {
@@ -499,7 +508,8 @@ export async function sendOtpEmail(
   const to = String(email || '').trim().toLowerCase();
   if (!to || !code) return { success: false, error: 'Recipient email and OTP code are required.' };
 
-  if (!ENABLED) {
+  const cfg = readMailerEnv();
+  if (!cfg.enabled) {
     console.log(`[Mailer] Disabled (ENABLE_EMAIL_DISPATCH is not "true") — OTP for ${to} is ${code}`);
     return { success: false, skipped: true, error: 'Email sending is not enabled on this server (ENABLE_EMAIL_DISPATCH).' };
   }
@@ -659,7 +669,7 @@ export async function sendOtpEmail(
   try {
     // Send directly without waiting behind bulk waitlist/reminder queues so login OTP arrives immediately
     await tx.sendMail({
-      from: `"707 Design Studio" <${FROM_EMAIL}>`,
+      from: `"707 Design Studio" <${cfg.fromEmail}>`,
       to,
       subject: 'Verify your work email',
       text: `Hi ${rawFirstName},\n\nYour 707 Design Studio verification code is: ${code}\n\nThis code expires in ${expiresMinutes} minutes.\nNever share this code with anyone — 707 Design Studio staff will never ask for it.\nIf you didn't request access, you can safely ignore this email.`,
