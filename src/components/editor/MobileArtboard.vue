@@ -584,12 +584,12 @@
                 :class="[
                   widget.props.textPosition === 'top' ? ((index === 0 && (widget.props.isBrandLogoEnabled || widget.props.brandLogoUrl)) ? 'top-0 pt-[68px] pb-[24px]' : 'top-0 pt-[36px] pb-[24px]') : 
                   widget.props.textPosition === 'center' ? 'top-1/2 -translate-y-1/2 py-[24px]' : 
-                  (stickyButtonForThisPage ? 'bottom-0 pt-[24px] pb-[124px]' : 'bottom-0 pt-[24px] pb-[64px]'),
+                  (stickyButtonForThisPage ? 'bottom-0 pt-[24px]' : 'bottom-0 pt-[24px] pb-[64px]'),
                   widget.props.textAlign === 'center' ? 'text-center items-center' : 
                   widget.props.textAlign === 'right' ? 'text-right' : 
                   'text-left items-start'
                 ]"
-                :style="widget.props.textPosition === 'top' && index === 0 && (widget.props.isBrandLogoEnabled || widget.props.brandLogoUrl) ? { paddingTop: `${logoVerticalPositionOf(widget) + logoHeightOf(widget) + 4}px` } : undefined"
+                :style="getHeroTextOverlayStyle(widget, index)"
               >
                 <!-- 1. Optional Tag / Badge (Placed on Top of H1 Headline) -->
                 <div 
@@ -3048,6 +3048,7 @@ more</span>
       <!-- Floating Viewport Sticky Bottom Button (Figma Node 244:11560) -->
       <div 
         v-if="stickyButtonForThisPage"
+        ref="stickyButtonBarRef"
         :data-widget-id="stickyButtonForThisPage.id"
         @click.stop="handleStickyWrapperClick(stickyButtonForThisPage)"
         @mouseenter="hoveredWidgetId = stickyButtonForThisPage.id"
@@ -9509,6 +9510,74 @@ const stickyDualButtonStyle = computed(() => {
     : (props.isLivePage ? 'clamp(56px, 7.2dvh, 64px)' : '56px');
   return { height: baseHeight };
 });
+
+// Live measured height of the sticky bottom CTA bar so Hero Banner text always sits
+// cleanly 24px above the button's visual top edge (including stacked dual buttons & transparent mode).
+const stickyButtonBarRef = ref<HTMLElement | null>(null);
+const stickyButtonMeasuredHeight = ref<number>(0);
+let stickyBarResizeObserver: ResizeObserver | null = null;
+
+function detachStickyBarObserver() {
+  if (stickyBarResizeObserver) {
+    stickyBarResizeObserver.disconnect();
+    stickyBarResizeObserver = null;
+  }
+}
+
+watch(stickyButtonBarRef, (el) => {
+  detachStickyBarObserver();
+  if (!el) {
+    stickyButtonMeasuredHeight.value = 0;
+    return;
+  }
+  const updateHeight = () => {
+    stickyButtonMeasuredHeight.value = Math.round(el.getBoundingClientRect().height || el.offsetHeight || 0);
+  };
+  updateHeight();
+  if (typeof ResizeObserver !== 'undefined') {
+    stickyBarResizeObserver = new ResizeObserver(updateHeight);
+    stickyBarResizeObserver.observe(el);
+  }
+}, { flush: 'post' });
+
+onUnmounted(() => {
+  detachStickyBarObserver();
+});
+
+const heroBottomClearancePx = computed(() => {
+  const btn = stickyButtonForThisPage.value;
+  if (!btn) return 64;
+  const isDual = btn.props?.layoutMode === 'dual';
+  const customH = Number(btn.props?.height);
+  const measured = stickyButtonMeasuredHeight.value;
+  let visualButtonTopFromBottom: number;
+
+  if (measured > 0) {
+    // Dual container has p-2.5 (10px top padding above the top button's visual edge)
+    visualButtonTopFromBottom = isDual ? Math.max(0, measured - 10) : measured;
+  } else if (isDual) {
+    const eachBtnH = Number.isFinite(customH) && customH > 48 ? customH : 56;
+    visualButtonTopFromBottom = btn.props?.dualOrientation === 'vertical'
+      ? (10 + eachBtnH + 8 + eachBtnH)
+      : (10 + eachBtnH);
+  } else {
+    visualButtonTopFromBottom = Number.isFinite(customH) && customH > 48 ? customH : 60;
+  }
+
+  // Transparent sticky mode (or any sticky button over Hero): place text cleanly 24px above the button
+  return visualButtonTopFromBottom + 24;
+});
+
+function getHeroTextOverlayStyle(widget: any, index: number): Record<string, string> | undefined {
+  const pos = widget?.props?.textPosition || 'bottom';
+  if (pos === 'top' && index === 0 && (widget?.props?.isBrandLogoEnabled || widget?.props?.brandLogoUrl)) {
+    return { paddingTop: `${logoVerticalPositionOf(widget) + logoHeightOf(widget) + 4}px` };
+  }
+  if (pos !== 'top' && pos !== 'center' && stickyButtonForThisPage.value) {
+    return { paddingBottom: `${heroBottomClearancePx.value}px` };
+  }
+  return undefined;
+}
 
 const containerBottomPaddingClass = computed(() => {
   const tree = inFlowWidgets.value;
