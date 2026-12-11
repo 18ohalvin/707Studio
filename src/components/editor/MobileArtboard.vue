@@ -9525,7 +9525,9 @@ watch(stickyButtonBarRef, (el) => {
     return;
   }
   const updateHeight = () => {
-    stickyButtonMeasuredHeight.value = Math.round(el.getBoundingClientRect().height || el.offsetHeight || 0);
+    // IMPORTANT: use offsetHeight (unscaled CSS layout pixels), NEVER getBoundingClientRect().height
+    // which shrinks with the Editor canvas zoom transform and under-reports button height!
+    stickyButtonMeasuredHeight.value = Math.round(el.offsetHeight || 0);
   };
   updateHeight();
   if (typeof ResizeObserver !== 'undefined') {
