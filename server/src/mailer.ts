@@ -26,7 +26,7 @@ const STUDIO_LOGO_ATTACHMENT: Attachment = {
  * Guest email.
  *
  * Uses the same SMTP settings as the FNF event app — the credentials already in
- * use for the707.co@sosco.id — so nothing new has to be set up or paid for.
+ * use for the707.co@707.co (Workspace primary since 10 Dec 2026; the @sosco.id alias is refused as an SMTP login) — so nothing new has to be set up or paid for.
  *
  * Sending is off unless ENABLE_EMAIL_DISPATCH is "true", which keeps a
  * misconfigured environment from quietly mailing real guests.
@@ -34,7 +34,7 @@ const STUDIO_LOGO_ATTACHMENT: Attachment = {
 
 function readMailerEnv() {
   return {
-    fromEmail: process.env.SMTP_FROM_EMAIL || process.env.FROM_EMAIL || 'the707.co@sosco.id',
+    fromEmail: process.env.SMTP_FROM_EMAIL || process.env.FROM_EMAIL || 'the707.co@707.co',
     fromName: process.env.SMTP_FROM_NAME || '707 Events',
     host: process.env.SMTP_HOST || '',
     port: Number(process.env.SMTP_PORT || 587),
