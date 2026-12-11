@@ -956,12 +956,31 @@ async function notifyApprovedWhatsApp(row: any, baseUrl: string) {
   }
 }
 
-/** Campaign title and, for a queued guest, the link to their live queue page. */
-async function campaignAndLiveLink(row: any): Promise<{ campaign: string; liveUrl: string; liveLabel?: string }> {
-  let campaign = '';
-  let liveUrl = '';
-  let liveLabel: string | undefined;
+export interface CampaignPassContext {
+  campaign: string;
+  brandSlug: string;
+  slug: string;
+  venue: string;
+  eventDate: string;
+  defaultGuestType: string;
+  liveUrl: string;
+  liveLabel?: string;
+}
+
+/** Resolves campaign metadata and direct live-pass URL in both PostgreSQL and standalone memory mode. */
+export async function resolveCampaignPassContext(row: any): Promise<CampaignPassContext> {
+  const result: CampaignPassContext = {
+    campaign: '',
+    brandSlug: String(row?.brand_slug || ''),
+    slug: '',
+    venue: '',
+    eventDate: '',
+    defaultGuestType: 'Public',
+    liveUrl: '',
+    liveLabel: undefined
+  };
   try {
+    let page: any = null;
     if (getDbStatus().isConnected && row?.page_id) {
       const r = await pool.query(
         `SELECT title, brand_slug, slug,
@@ -970,25 +989,51 @@ async function campaignAndLiveLink(row: any): Promise<{ campaign: string; liveUr
            FROM pages WHERE id = $1`,
         [row.page_id]
       );
-      const page = r.rows[0];
-      campaign = page?.title || '';
-
-      // The brand editor sets this on the Live Queue Pass: on/off and the button's wording
+      page = r.rows[0] || null;
+    } else if (row?.page_id) {
+      const pagesFile = path.resolve(process.cwd(), 'data/pages.json');
+      if (fs.existsSync(pagesFile)) {
+        const list = JSON.parse(fs.readFileSync(pagesFile, 'utf-8'));
+        if (Array.isArray(list)) {
+          page = list.find((p: any) => p && String(p.id) === String(row.page_id)) || null;
+        }
+      }
+    }
+    if (page) {
+      result.campaign = String(page.title || '');
+      result.brandSlug = String(page.brand_slug || row.brand_slug || '');
+      result.slug = String(page.slug || '');
+      const funnel = Array.isArray(page.funnel)
+        ? page.funnel
+        : (Array.isArray(page.pages) ? page.pages : []);
       const widgets: any[] = [
-        ...(Array.isArray(page?.widgets) ? page.widgets : []),
-        ...(Array.isArray(page?.funnel) ? page.funnel.flatMap((p: any) => p?.widget_tree || []) : [])
+        ...(Array.isArray(page.widgets) ? page.widgets : (Array.isArray(page.widget_tree) ? page.widget_tree : [])),
+        ...funnel.flatMap((p: any) => (Array.isArray(p?.widget_tree) ? p.widget_tree : []))
       ];
-      const pass = widgets.find(w => w?.type === 'LiveQueuePass' || w?.props?.passMode === 'queue');
-      const emailButton = pass?.props?.trackEmailEnabled !== false;
-      liveLabel = String(pass?.props?.trackEmailLabel || '').trim() || undefined;
+      const queuePass = widgets.find(w => w?.type === 'LiveQueuePass' || w?.props?.passMode === 'queue');
+      const anyPass = queuePass || widgets.find(w => w?.type === 'GuestEPass');
+      if (anyPass) {
+        result.venue = String(anyPass.props?.venue || '').trim();
+        result.eventDate = String(anyPass.props?.eventDate || '').trim();
+        result.defaultGuestType = String(anyPass.props?.guestType || 'Public').trim() || 'Public';
+      }
+      const emailButton = queuePass ? queuePass.props?.trackEmailEnabled !== false : true;
+      result.liveLabel = String(queuePass?.props?.trackEmailLabel || '').trim()
+        || (queuePass || row?.queue_number ? 'OPEN LIVE QUEUE' : 'OPEN MY PASS');
 
       const base = publicBaseUrl();
-      if (emailButton && page?.slug && base && row.queue_number && row.ticket_code) {
-        liveUrl = `${base}/${page.brand_slug || row.brand_slug}/${page.slug}?code=${encodeURIComponent(row.ticket_code)}`;
+      if (emailButton && result.slug && base && row?.ticket_code) {
+        result.liveUrl = `${base}/${result.brandSlug}/${result.slug}?code=${encodeURIComponent(row.ticket_code)}`;
       }
     }
   } catch { /* the title and link are niceties, not a reason to skip the mail */ }
-  return { campaign, liveUrl, liveLabel };
+  return result;
+}
+
+/** Campaign title and direct link to the guest's live pass / queue page. */
+async function campaignAndLiveLink(row: any): Promise<{ campaign: string; liveUrl: string; liveLabel?: string }> {
+  const ctx = await resolveCampaignPassContext(row);
+  return { campaign: ctx.campaign, liveUrl: ctx.liveUrl, liveLabel: ctx.liveLabel };
 }
 
 /** Remembers that a ticket email went out, so a bulk send skips this guest. */
@@ -1810,6 +1855,118 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
 }));
 
 // GET /api/submissions/pass/:code - Public pass lookup for live queue status & requeue
+/** Shared lookup helper used by both GET /pass/:code and Wallet pass generation routes. */
+export async function findSubmissionByCode(rawCode: string): Promise<any | null> {
+  const code = String(rawCode || '').trim().toLowerCase();
+  if (!code) return null;
+  if (getDbStatus().isConnected) {
+    const result = await pool.query(
+      `SELECT * FROM submissions
+        WHERE LOWER(ticket_code) = $1 OR LOWER(id) = $1
+        ORDER BY created_at DESC LIMIT 1`,
+      [code]
+    );
+    return result.rows[0] || null;
+  }
+  refreshMemory();
+  return inMemorySubmissions.find(s =>
+    String(s.ticket_code || '').toLowerCase() === code ||
+    String(s.id).toLowerCase() === code
+  ) || null;
+}
+
+// Simple per-IP rate limiter for public pass lookup (max 25 lookups / 60s)
+const passLookupHits = new Map<string, { count: number; resetAt: number }>();
+function checkPassLookupRateLimit(ip: string): boolean {
+  const now = Date.now();
+  const entry = passLookupHits.get(ip);
+  if (!entry || entry.resetAt <= now) {
+    passLookupHits.set(ip, { count: 1, resetAt: now + 60_000 });
+    return true;
+  }
+  if (entry.count >= 25) return false;
+  entry.count += 1;
+  return true;
+}
+
+// POST /api/submissions/pass-lookup - Public lookup so returning guests can reopen their live queue pass
+// by WhatsApp number, email, or Access ID even after closing Safari/Chrome or switching browsers.
+submissionsRouter.post('/pass-lookup', route('look up existing pass', async (req, res) => {
+  const clientIp = String(req.ip || req.socket?.remoteAddress || 'unknown');
+  if (!checkPassLookupRateLimit(clientIp)) {
+    return res.status(429).json({ success: false, error: 'Too many lookup attempts. Please wait a moment and try again.' });
+  }
+  const pageId = String(req.body?.page_id || '').trim();
+  const rawQuery = String(req.body?.query || '').trim();
+  if (!pageId || !rawQuery) {
+    return res.status(400).json({ success: false, error: 'Enter your WhatsApp number, email, or Access ID.' });
+  }
+
+  const store = await storeFor(res);
+  if (!store) return;
+
+  const lowerQuery = rawQuery.toLowerCase();
+  const normalizedPhone = phoneKeyOf(rawQuery);
+  const normalizedEmail = rawQuery.includes('@') ? emailKeyOf(rawQuery) : null;
+
+  let matched: any = null;
+
+  if (store === 'db') {
+    // 1. Exact Access ID match first
+    const byCode = await pool.query(
+      `SELECT * FROM submissions
+        WHERE page_id = $1 AND status <> 'declined' AND LOWER(ticket_code) = $2
+        ORDER BY created_at DESC LIMIT 1`,
+      [pageId, lowerQuery]
+    );
+    matched = byCode.rows[0] || null;
+
+    // 2. Exact Email match
+    if (!matched && normalizedEmail) {
+      const byEmail = await pool.query(
+        `SELECT * FROM submissions
+          WHERE page_id = $1 AND status <> 'declined' AND LOWER(COALESCE(email_key, form_data->>'email', '')) = $2
+          ORDER BY created_at DESC LIMIT 1`,
+        [pageId, normalizedEmail]
+      );
+      matched = byEmail.rows[0] || null;
+    }
+
+    // 3. Normalized WhatsApp / phone match
+    if (!matched && normalizedPhone) {
+      const candidates = await pool.query(
+        `SELECT * FROM submissions
+          WHERE page_id = $1 AND status <> 'declined'
+          ORDER BY created_at DESC LIMIT 500`,
+        [pageId]
+      );
+      matched = candidates.rows.find((row: any) => {
+        const form = typeof row.form_data === 'string' ? (() => { try { return JSON.parse(row.form_data); } catch { return {}; } })() : (row.form_data || {});
+        return phoneKeyOf(form) === normalizedPhone;
+      }) || null;
+    }
+  } else {
+    refreshMemory();
+    const activeRows = inMemorySubmissions.filter(s => s.page_id === pageId && s.status !== 'declined');
+    matched = activeRows.find(s => String(s.ticket_code || '').toLowerCase() === lowerQuery) || null;
+    if (!matched && normalizedEmail) {
+      matched = activeRows.find(s => emailKeyOf(s.form_data?.email) === normalizedEmail) || null;
+    }
+    if (!matched && normalizedPhone) {
+      matched = activeRows.find(s => phoneKeyOf(s.form_data) === normalizedPhone) || null;
+    }
+  }
+
+  if (!matched) {
+    return res.status(404).json({
+      success: false,
+      error: 'No active pass found for those details. Double-check your WhatsApp number, email, or Access ID.'
+    });
+  }
+
+  return res.json({ success: true, data: publicEntry(matched) });
+}));
+
 submissionsRouter.get('/pass/:code', route('fetch pass by code', async (req, res) => {
   const code = String(req.params.code || '').trim().toLowerCase();
   if (!code) return res.status(400).json({ success: false, error: 'Code is required' });

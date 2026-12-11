@@ -93,6 +93,17 @@
         >
           {{ pick('Submitting…', 'Mengirim jawaban kamu…') }}
         </div>
+        <!-- Quiet Top-Left Live Pass / Queue Resume Trigger (Aligned 1:1 with 707 Header Mark, Zero Overlap on Hero) -->
+        <button
+          v-if="showHeaderResumePassTrigger"
+          type="button"
+          @click="handleHeaderResumePassClick"
+          class="absolute top-[11px] left-[24px] z-[35] h-[26px] px-[10px] rounded-none border-[0.5px] border-black/25 bg-[#f2f2f2]/90 hover:bg-black hover:text-white hover:border-black text-black font-707 font-medium text-[10.5px] uppercase tracking-[0.06em] inline-flex items-center gap-[5px] cursor-pointer transition-colors"
+        >
+          <span v-if="livePass.status === 'ready' && livePass.code" class="size-[5px] rounded-full bg-[#0D72CB] shrink-0" />
+          <span>{{ livePass.status === 'ready' && livePass.code ? (livePass.queueNumber ? `#${String(livePass.queueNumber).padStart(3, '0')}` : pick('MY PASS', 'TIKET SAYA')) : (campaignHasLiveQueue ? pick('MY QUEUE', 'ANTREANKU') : pick('MY PASS', 'TIKET SAYA')) }}</span>
+        </button>
+
         <Transition name="flow-page-transition" mode="out-in">
           <MobileArtboard 
             :key="currentPageData.id || activePageIndex"
@@ -127,10 +138,80 @@
                   {{ pausedAlertState.message }}
                 </p>
               </div>
-              <p class="font-707 text-[11px] leading-[16px] text-neutral-500 pt-2.5 border-t-[0.5px] border-black/10">
-                {{ pick('Existing passes remain active at the door.', 'Tiket yang sudah terbit tetap berlaku di pintu masuk.') }}
-              </p>
+              <div class="flex items-center justify-between gap-3 pt-2.5 border-t-[0.5px] border-black/10">
+                <p class="font-707 text-[11px] leading-[16px] text-neutral-500">
+                  {{ pick('Existing passes remain active at the door.', 'Tiket yang sudah terbit tetap berlaku di pintu masuk.') }}
+                </p>
+                <button
+                  v-if="campaignHasPassPage"
+                  type="button"
+                  @click="openPassLookupSheet"
+                  class="shrink-0 font-707 font-medium text-[11px] uppercase tracking-[0.05em] text-[#0D72CB] hover:opacity-75 cursor-pointer bg-transparent border-0 p-0"
+                >
+                  {{ pick('Open My Pass →', 'Buka Tiket →') }}
+                </button>
+              </div>
             </div>
+          </div>
+        </Transition>
+
+        <!-- Returning Guest Lookup Sheet (Solid #F2F2F2, Pure Dark Scrim — Reopen Pass Anytime Without WhatsApp) -->
+        <Transition name="apple-bottom-sheet">
+          <div
+            v-if="isPassLookupOpen"
+            class="absolute inset-0 z-[60] flex flex-col justify-end"
+            role="dialog"
+            aria-modal="true"
+            @click.self="closePassLookupSheet"
+          >
+            <div class="absolute inset-0 bg-black/45" @click="closePassLookupSheet" />
+            <form
+              @submit.prevent="submitPassLookup"
+              class="apple-bottom-sheet-card relative z-10 w-full bg-[#f2f2f2] border-t border-black text-black rounded-none shadow-[0px_-8px_30px_rgba(0,0,0,0.16)] flex flex-col overflow-hidden text-left"
+              @click.stop
+            >
+              <div class="px-[24px] pt-[24px] pb-[10px] flex items-start justify-between gap-[16px]">
+                <h2 class="font-707 font-medium text-[18px] leading-[23px] uppercase text-black">
+                  {{ campaignHasLiveQueue ? pick('FIND YOUR LIVE QUEUE', 'CEK ANTREAN KAMU') : pick('FIND YOUR PASS', 'CARI TIKET KAMU') }}
+                </h2>
+                <button
+                  type="button"
+                  @click="closePassLookupSheet"
+                  class="font-707 text-[12px] leading-[23px] font-medium uppercase tracking-wider text-black hover:text-neutral-500 cursor-pointer border-0 bg-transparent p-0 shrink-0"
+                >
+                  {{ pick('CLOSE', 'TUTUP') }}
+                </button>
+              </div>
+
+              <div class="px-[24px] pt-[4px] pb-[24px] flex flex-col gap-[16px]">
+                <p class="font-707 text-[12.5px] leading-[19px] text-[#595959]">
+                  {{ pick('Enter your registered WhatsApp number, email, or Access ID to reopen your live pass anytime.', 'Masukkan nomor WhatsApp, email, atau Access ID terdaftar untuk membuka kembali tiket live kamu kapan saja.') }}
+                </p>
+
+                <div class="border-b border-black py-[8px]">
+                  <input
+                    v-model="passLookupQuery"
+                    type="text"
+                    autocomplete="off"
+                    :placeholder="pick('WhatsApp, email, or Access ID*', 'WhatsApp, email, atau Access ID*')"
+                    class="w-full bg-transparent outline-none border-none font-707 text-[14px] leading-[20px] text-black placeholder:text-[#737373]"
+                    :disabled="isLookingUpPass"
+                  />
+                </div>
+
+                <p v-if="passLookupError" class="font-707 text-[11.5px] leading-[16px] text-[#9b0707]">
+                  {{ passLookupError }}
+                </p>
+              </div>
+
+              <button
+                type="submit"
+                :disabled="isLookingUpPass || !passLookupQuery.trim()"
+                class="w-full h-[56px] rounded-none bg-black hover:bg-[#1f1f1f] text-white font-707 font-medium text-[13px] uppercase tracking-[0.06em] flex items-center justify-center gap-2 cursor-pointer border-0 transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
+              >
+                <span>{{ isLookingUpPass ? pick('SEARCHING…', 'MENCARI…') : (campaignHasLiveQueue ? pick('OPEN MY LIVE QUEUE', 'BUKA ANTREAN SAYA') : pick('OPEN MY PASS', 'BUKA TIKET SAYA')) }}</span>
+              </button>
+            </form>
           </div>
         </Transition>
 
@@ -889,55 +970,207 @@ function stopPlacesPolling() {
   placesTimer = null;
 }
 
+function passStorageKey(pageId?: string): string {
+  return pageId ? `707_live_pass:${pageId}` : '';
+}
+
+function buildShareablePassUrl(code: string): string {
+  if (!code || typeof window === 'undefined') return '';
+  try {
+    const u = new URL(window.location.href);
+    u.searchParams.set('code', code);
+    u.searchParams.delete('pass');
+    u.searchParams.delete('access_id');
+    return u.toString();
+  } catch {
+    return '';
+  }
+}
+
+function persistPassCodeLocally(code: string) {
+  if (!code || typeof window === 'undefined') return;
+  const key = passStorageKey(submissionPageId.value);
+  if (key && !isUnpublishedPreview.value) {
+    try {
+      window.localStorage.setItem(key, code);
+    } catch { /* ignore storage quota / private mode */ }
+  }
+  const shareUrl = buildShareablePassUrl(code);
+  livePass.passUrl = shareUrl;
+  if (shareUrl && window.history?.replaceState) {
+    try {
+      window.history.replaceState(window.history.state, '', shareUrl);
+    } catch { /* ignore */ }
+  }
+}
+
+function clearSavedPassCodeLocally() {
+  if (typeof window === 'undefined') return;
+  const key = passStorageKey(submissionPageId.value);
+  if (key) {
+    try {
+      window.localStorage.removeItem(key);
+    } catch { /* ignore */ }
+  }
+}
+
+function hydrateLivePassFromRecord(item: any, fallbackCode: string) {
+  const recorded = item.form_data || {};
+  const finalCode = String(item.ticket_code || fallbackCode || '').trim();
+  livePass.code = finalCode;
+  livePass.guestName = recorded.fullName === 'Guest Participant' ? '' : String(recorded.fullName || recorded.name || '');
+  livePass.email = recorded.email === 'guest@activation.internal' ? '' : String(recorded.email || '');
+  livePass.phone = extractVerifiedPassPhone(recorded);
+  livePass.guestType = String(recorded['Guest Type'] || campaignGuestType() || '');
+  livePass.extraDetails = extractVerifiedPassDetails(recorded);
+  const sessions = recorded[SESSIONS_ANSWER_KEY];
+  const passWidget = projectPages.value.flatMap(p => p.widget_tree || []).find(w => w.type === 'GuestEPass' || w.type === 'LiveQueuePass');
+  const hasChoicePicker = projectPages.value.some(p =>
+    (p.widget_tree || []).some(w => w.type === 'MultipleChoice' && Array.isArray(w.props?.options) && w.props.options.length > 0)
+  );
+  const resolvedCampaignSession = resolveEventSession({
+    eventConfig: resolveCampaignEventConfig(projectPages.value, currentPageData.value, ticketSource.context.eventConfig),
+    passWidget,
+    isLiveSubmission: true
+  });
+  livePass.sessions = reconcileLivePassSessions(
+    Array.isArray(sessions) ? sessions : [],
+    resolvedCampaignSession,
+    hasChoicePicker
+  );
+  livePass.waitlisted = item.status === 'waitlisted';
+  livePass.queueNumber = Number(item.queue_number) || Number(recorded.queue_number) || 0;
+  livePass.partySize = Number(item.party_size) || Number(recorded.party_size) || 1;
+  livePass.pageId = String(submissionPageId.value || item.page_id || '');
+  livePass.wishlist = Array.isArray(recorded[WISHLIST_ANSWER_KEY]) ? recorded[WISHLIST_ANSWER_KEY] : [];
+  livePass.status = 'ready';
+
+  Object.assign(collectedFormData.value, recorded);
+  persistPassCodeLocally(finalCode);
+
+  const passPageIdx = projectPages.value.findIndex(pageHasPass);
+  if (passPageIdx >= 0) {
+    activePageIndex.value = passPageIdx;
+  }
+}
+
 async function restorePassFromQuery() {
-  const code = String(route.query.code || route.query.access_id || '').trim();
+  const queryCode = String(route.query.code || route.query.pass || route.query.access_id || '').trim();
+  let savedCode = '';
+  if (!queryCode && typeof window !== 'undefined' && !isUnpublishedPreview.value) {
+    const key = passStorageKey(submissionPageId.value);
+    if (key) {
+      try {
+        savedCode = String(window.localStorage.getItem(key) || '').trim();
+      } catch { /* ignore */ }
+    }
+  }
+  const code = queryCode || savedCode;
   if (!code) return;
   try {
     const res = await fetch(`/api/submissions/pass/${encodeURIComponent(code)}`);
-    if (res.ok) {
-      const json = await res.json();
-      if (json && json.success && json.data) {
-        const item = json.data;
-        const recorded = item.form_data || {};
-        livePass.code = item.ticket_code || code;
-        livePass.guestName = recorded.fullName === 'Guest Participant' ? '' : String(recorded.fullName || recorded.name || '');
-        livePass.email = recorded.email === 'guest@activation.internal' ? '' : String(recorded.email || '');
-        livePass.phone = extractVerifiedPassPhone(recorded);
-        livePass.guestType = String(recorded['Guest Type'] || campaignGuestType() || '');
-        livePass.extraDetails = extractVerifiedPassDetails(recorded);
-        const sessions = recorded[SESSIONS_ANSWER_KEY];
-        const passWidget = projectPages.value.flatMap(p => p.widget_tree || []).find(w => w.type === 'GuestEPass' || w.type === 'LiveQueuePass');
-        const hasChoicePicker = projectPages.value.some(p =>
-          (p.widget_tree || []).some(w => w.type === 'MultipleChoice' && Array.isArray(w.props?.options) && w.props.options.length > 0)
-        );
-        const resolvedCampaignSession = resolveEventSession({
-          eventConfig: resolveCampaignEventConfig(projectPages.value, currentPageData.value, ticketSource.context.eventConfig),
-          passWidget,
-          isLiveSubmission: true
-        });
-        livePass.sessions = reconcileLivePassSessions(
-          Array.isArray(sessions) ? sessions : [],
-          resolvedCampaignSession,
-          hasChoicePicker
-        );
-        livePass.waitlisted = item.status === 'waitlisted';
-        livePass.queueNumber = Number(item.queue_number) || Number(recorded.queue_number) || 0;
-        livePass.partySize = Number(item.party_size) || Number(recorded.party_size) || 1;
-        livePass.pageId = String(submissionPageId.value || item.page_id || '');
-        livePass.wishlist = Array.isArray(recorded[WISHLIST_ANSWER_KEY]) ? recorded[WISHLIST_ANSWER_KEY] : [];
-        livePass.status = 'ready';
-
-        Object.assign(collectedFormData.value, recorded);
-
-        const passPageIdx = projectPages.value.findIndex(pageHasPass);
-        if (passPageIdx >= 0) {
-          activePageIndex.value = passPageIdx;
-        }
+    if (!res.ok) {
+      if (!queryCode && savedCode) clearSavedPassCodeLocally();
+      return;
+    }
+    const json = await res.json();
+    if (json && json.success && json.data) {
+      const item = json.data;
+      // Guard: never restore a pass belonging to a different campaign or a declined registration
+      if (submissionPageId.value && item.page_id && String(item.page_id) !== String(submissionPageId.value)) {
+        if (!queryCode && savedCode) clearSavedPassCodeLocally();
+        return;
       }
+      if (String(item.status || '').toLowerCase() === 'declined') {
+        if (!queryCode && savedCode) clearSavedPassCodeLocally();
+        return;
+      }
+      hydrateLivePassFromRecord(item, code);
     }
   } catch (err) {
-    console.warn('[PublicDropView] Error restoring pass from query code:', err);
+    console.warn('[PublicDropView] Error restoring pass:', err);
   }
+}
+
+const campaignHasPassPage = computed(() => projectPages.value.some(pageHasPass));
+const campaignHasLiveQueue = computed(() =>
+  projectPages.value.some(p =>
+    (p.widget_tree || []).some(w => !w.isHidden && (w.type === 'LiveQueuePass' || (w.type === 'GuestEPass' && w.props?.passMode === 'queue')))
+  )
+);
+
+const showHeaderResumePassTrigger = computed(() => {
+  if (!currentPageData.value || !campaignHasPassPage.value) return false;
+  if (pageHasPass(currentPageData.value)) return false;
+  if (isUnpublishedPreview.value) return false;
+  return true;
+});
+
+const isPassLookupOpen = ref(false);
+const passLookupQuery = ref('');
+const passLookupError = ref('');
+const isLookingUpPass = ref(false);
+
+function openPassLookupSheet() {
+  passLookupError.value = '';
+  isPassLookupOpen.value = true;
+}
+
+function closePassLookupSheet() {
+  if (isLookingUpPass.value) return;
+  isPassLookupOpen.value = false;
+  passLookupError.value = '';
+}
+
+function handleHeaderResumePassClick() {
+  if (livePass.status === 'ready' && livePass.code) {
+    const passPageIdx = projectPages.value.findIndex(pageHasPass);
+    if (passPageIdx >= 0) {
+      activePageIndex.value = passPageIdx;
+      return;
+    }
+  }
+  openPassLookupSheet();
+}
+
+async function submitPassLookup() {
+  const q = passLookupQuery.value.trim();
+  if (!q || !submissionPageId.value || isLookingUpPass.value) return;
+  isLookingUpPass.value = true;
+  passLookupError.value = '';
+  try {
+    const res = await fetch('/api/submissions/pass-lookup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ page_id: submissionPageId.value, query: q })
+    });
+    const json = await res.json().catch(() => ({}));
+    if (res.ok && json?.success && json?.data) {
+      hydrateLivePassFromRecord(json.data, json.data.ticket_code || q);
+      isPassLookupOpen.value = false;
+      passLookupQuery.value = '';
+    } else {
+      passLookupError.value = json?.error || pick('No active pass found for those details.', 'Tiket aktif dengan data tersebut tidak ditemukan.');
+    }
+  } catch {
+    passLookupError.value = pick('Unable to check right now. Please try again.', 'Gagal memeriksa sekarang. Coba lagi ya.');
+  } finally {
+    isLookingUpPass.value = false;
+  }
+}
+
+async function fetchWalletCapabilities() {
+  try {
+    const res = await fetch('/api/wallet/capabilities');
+    if (!res.ok) return;
+    const json = await res.json();
+    if (json && json.success) {
+      livePass.walletCapabilities = {
+        apple: Boolean(json.apple),
+        google: Boolean(json.google)
+      };
+    }
+  } catch { /* ignore when wallet routes unavailable */ }
 }
 
 const livePass = reactive<LivePassState>({
@@ -949,6 +1182,24 @@ const livePass = reactive<LivePassState>({
   guestType: '',
   sessions: [],
   wishlist: [],
+  passUrl: '',
+  walletCapabilities: { apple: false, google: false },
+  openAppleWallet: () => {
+    if (!livePass.code || typeof window === 'undefined') return;
+    window.location.href = `/api/wallet/apple/${encodeURIComponent(livePass.code)}.pkpass`;
+  },
+  openGoogleWallet: async () => {
+    if (!livePass.code || typeof window === 'undefined') return;
+    try {
+      const res = await fetch(`/api/wallet/google/${encodeURIComponent(livePass.code)}`);
+      const json = await res.json();
+      if (res.ok && json?.success && json?.saveUrl) {
+        window.open(json.saveUrl, '_blank', 'noopener,noreferrer');
+      }
+    } catch (err) {
+      console.warn('[PublicDropView] Failed to open Google Wallet:', err);
+    }
+  },
   updateWishlist: async (items: PassWishlistItem[]) => {
     const clean = Array.isArray(items) ? items.filter(i => i && i.itemId && i.qty > 0) : [];
     livePass.wishlist = clean;
@@ -1094,15 +1345,9 @@ async function sendSubmission(): Promise<boolean> {
     lastSubmittedFingerprint = answersFingerprint;
     livePass.status = 'ready';
     joinWaitlist = false;
-    // Keep ?code= in the address bar so opening the PDF on iOS and tapping Back restores this pass cleanly.
-    if (livePass.code && typeof window !== 'undefined' && window.history?.replaceState) {
-      try {
-        const nextUrl = new URL(window.location.href);
-        if (nextUrl.searchParams.get('code') !== livePass.code) {
-          nextUrl.searchParams.set('code', livePass.code);
-          window.history.replaceState(window.history.state, '', nextUrl.toString());
-        }
-      } catch { /* ignore malformed URL */ }
+    // Persist pass locally & in ?code= URL so closing Safari/Chrome or re-scanning booth QR auto-resumes this exact live pass.
+    if (livePass.code) {
+      persistPassCodeLocally(livePass.code);
     }
     void refreshPlaces();
     void sendTicketCopy(String(outcome.entry.id || ''), entryKeyring.keyFor(answers));
@@ -1177,10 +1422,8 @@ async function handleRequeue() {
     livePass.pageId = String(submissionPageId.value || outcome.entry.page_id || '');
     livePass.status = 'ready';
 
-    if (typeof window !== 'undefined' && window.history && outcome.entry.ticket_code) {
-      const url = new URL(window.location.href);
-      url.searchParams.set('code', outcome.entry.ticket_code);
-      window.history.replaceState({}, '', url.toString());
+    if (outcome.entry.ticket_code) {
+      persistPassCodeLocally(outcome.entry.ticket_code);
     }
     void refreshPlaces();
     return;
@@ -1203,6 +1446,7 @@ function applySeo(page: ActivationPage) {
 }
 
 onMounted(() => {
+  void fetchWalletCapabilities();
   loadPage().then(startPlacesPolling);
   if (typeof window !== 'undefined') {
     window.addEventListener('popstate', handlePopState);

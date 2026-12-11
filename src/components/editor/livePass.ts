@@ -49,6 +49,12 @@ export interface LivePassState {
   /** Live F&B wishlist attached to this guest's pass (editable while waiting in queue). */
   wishlist?: PassWishlistItem[];
   updateWishlist?: (items: PassWishlistItem[]) => Promise<void>;
+  /** Direct shareable URL (?code=...) that reopens this exact live pass anytime. */
+  passUrl?: string;
+  /** Which native Wallet providers have live signing credentials configured on the server. */
+  walletCapabilities?: { apple: boolean; google: boolean };
+  openAppleWallet?: () => void;
+  openGoogleWallet?: () => Promise<void>;
   queueNumber?: number;
   partySize?: number;
   pageId?: string;

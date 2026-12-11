@@ -227,21 +227,31 @@ function ticketMail(guest: GuestMail, title: string, intro: string, template?: E
     ? intro
     : `Hi ${guest.fullName || 'there'}, ${intro}`;
   const showLiveButton = template?.includeLiveTrackingButton !== false && Boolean(guest.liveUrl);
+  const isQueuePass = Boolean(guest.queueNumber && Number(guest.queueNumber) > 0);
+  const infoRows: Array<[string, string]> = [];
+  if (isQueuePass) {
+    infoRows.push(['Queue Number', `#${String(guest.queueNumber).padStart(3, '0')}`]);
+  }
+  if (guest.ticketCode && (!withPdf || isQueuePass)) {
+    infoRows.push(['Access Code', guest.ticketCode]);
+  }
   const footerText = template?.footer?.trim()
-    || (withPdf
-      ? 'Keep this email. Your ticket is the attached PDF.'
-      : 'Keep this email. Your access code is your entry.');
+    || (isQueuePass
+      ? 'Keep this email — you can reopen your live queue pass and menu wishlist anytime using the button above.'
+      : (withPdf
+        ? 'Keep this email. Your ticket is the attached PDF.'
+        : 'Keep this email. Your access code is your entry.'));
   return shell(
     title,
     formattedIntro,
-    withPdf
-      ? []
-      : [['Access code', guest.ticketCode || '']],
+    infoRows,
     footerText,
     showLiveButton ? {
-      label: template?.liveTrackingButtonLabel?.trim() || guest.liveLabel || 'VIEW LIVE QUEUE',
+      label: template?.liveTrackingButtonLabel?.trim() || guest.liveLabel || (isQueuePass ? 'OPEN LIVE QUEUE' : 'OPEN MY PASS'),
       url: guest.liveUrl!,
-      hint: 'Your live position and QR code update automatically on this page.'
+      hint: isQueuePass
+        ? 'Tap anytime to check your live queue position, QR code, and menu wishlist — even if you close your browser.'
+        : 'Tap anytime to reopen your digital pass and QR code.'
     } : undefined,
     template?.bannerUrl
   );
