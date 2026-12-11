@@ -2534,16 +2534,39 @@ more</span>
                         {{ getGuestName(widget) }}
                       </span>
 
-                      <span
-                        role="button"
-                        tabindex="0"
-                        @click.stop="openQueuePassDetailsSheet(widget)"
-                        @keydown.enter.prevent.stop="openQueuePassDetailsSheet(widget)"
-                        @keydown.space.prevent.stop="openQueuePassDetailsSheet(widget)"
-                        class="font-707 font-normal text-[11px] leading-[15px] text-[#737373] hover:text-black border-b border-black/25 hover:border-black pb-[2px] cursor-pointer transition-colors select-none mt-[2px]"
-                      >
-                        Full Pass Details
-                      </span>
+                      <div class="flex items-center justify-center flex-wrap gap-x-[16px] gap-y-[8px] mt-[2px]">
+                        <span
+                          role="button"
+                          tabindex="0"
+                          @click.stop="openQueuePassDetailsSheet(widget)"
+                          @keydown.enter.prevent.stop="openQueuePassDetailsSheet(widget)"
+                          @keydown.space.prevent.stop="openQueuePassDetailsSheet(widget)"
+                          class="font-707 font-normal text-[11px] leading-[15px] text-[#737373] hover:text-black border-b border-black/25 hover:border-black pb-[2px] cursor-pointer transition-colors select-none"
+                        >
+                          Full Pass Details
+                        </span>
+
+                        <button
+                          v-if="showAppleWalletButton"
+                          type="button"
+                          @click.stop="handleWalletLinkClick('apple')"
+                          class="inline-flex items-center gap-[6px] bg-transparent border-0 p-0 font-707 font-medium text-[11.5px] leading-[15px] text-black hover:opacity-70 transition-opacity cursor-pointer select-none"
+                        >
+                          <WalletBrandIcon provider="apple" class="w-[18px] h-[14px]" />
+                          <span class="underline underline-offset-[3px]">Add to Apple Wallet</span>
+                        </button>
+
+                        <button
+                          v-if="showGoogleWalletButton"
+                          type="button"
+                          :disabled="isOpeningGoogleWallet"
+                          @click.stop="handleWalletLinkClick('google')"
+                          class="inline-flex items-center gap-[6px] bg-transparent border-0 p-0 font-707 font-medium text-[11.5px] leading-[15px] text-black hover:opacity-70 transition-opacity cursor-pointer select-none disabled:opacity-45"
+                        >
+                          <WalletBrandIcon provider="google" class="w-[18px] h-[14px]" />
+                          <span class="underline underline-offset-[3px]">{{ isOpeningGoogleWallet ? 'Opening…' : 'Add to Google Wallet' }}</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
 
@@ -2949,6 +2972,44 @@ more</span>
                       </div>
                     </div>
                   </div>
+                </div>
+
+                <!-- 5b. Editorial Wallet Hyperlinks (Apple Wallet / Google Wallet with Authentic Icons + Copy Pass Link) -->
+                <div
+                  v-if="!(isLivePass && livePass!.waitlisted) && (showAppleWalletButton || showGoogleWalletButton || (isLivePass && livePass!.passUrl))"
+                  class="w-full flex flex-wrap items-center gap-x-[18px] gap-y-[10px] pt-[12px] border-t border-black/[0.08]"
+                >
+                  <button
+                    v-if="showAppleWalletButton"
+                    type="button"
+                    @click.stop="handleWalletLinkClick('apple')"
+                    class="inline-flex items-center gap-[7px] bg-transparent border-0 p-0 font-707 font-medium text-[12px] leading-[16px] text-black hover:opacity-70 transition-opacity cursor-pointer select-none"
+                  >
+                    <WalletBrandIcon provider="apple" class="w-[20px] h-[16px]" />
+                    <span class="underline underline-offset-[3px]">Add to Apple Wallet</span>
+                  </button>
+
+                  <button
+                    v-if="showGoogleWalletButton"
+                    type="button"
+                    :disabled="isOpeningGoogleWallet"
+                    @click.stop="handleWalletLinkClick('google')"
+                    class="inline-flex items-center gap-[7px] bg-transparent border-0 p-0 font-707 font-medium text-[12px] leading-[16px] text-black hover:opacity-70 transition-opacity cursor-pointer select-none disabled:opacity-45"
+                  >
+                    <WalletBrandIcon provider="google" class="w-[20px] h-[16px]" />
+                    <span class="underline underline-offset-[3px]">{{ isOpeningGoogleWallet ? 'Opening…' : 'Add to Google Wallet' }}</span>
+                  </button>
+
+                  <button
+                    v-if="isLivePass && livePass!.passUrl"
+                    type="button"
+                    @click.stop="copyLivePassLink(livePass!.passUrl!)"
+                    class="inline-flex items-center gap-[5px] bg-transparent border-0 p-0 font-707 font-normal text-[11.5px] leading-[16px] text-[#595959] hover:text-black transition-colors cursor-pointer select-none"
+                  >
+                    <Check v-if="copiedPassLink" class="size-[13px] text-[#0D72CB] stroke-[2.2]" />
+                    <Link2 v-else class="size-[13px] stroke-[1.8]" />
+                    <span class="underline underline-offset-[3px]">{{ copiedPassLink ? 'Link copied' : 'Copy pass link' }}</span>
+                  </button>
                 </div>
 
                 <!-- 6. Built-In 1-Tap Download PDF Pass Action (Shown when no custom sticky CTA is already pinned) -->
@@ -4519,42 +4580,41 @@ more</span>
                     <span v-if="sItem.sublabel" class="text-[11px] leading-[1.35] uppercase text-[#737373] tabular-nums">{{ sItem.sublabel }}</span>
                   </div>
                 </div>
-                <!-- Live Reopen Link & Native Wallet Actions (Apple Wallet / Google Wallet when configured on server) -->
+                <!-- Editorial Wallet Hyperlinks & Live Pass Link (Apple Wallet / Google Wallet with Authentic Icons) -->
                 <div
-                  v-if="isLivePass && livePass!.status === 'ready' && livePass!.code && !livePass!.waitlisted"
-                  class="flex flex-col gap-[8px] pt-[14px] border-t border-black/10"
+                  v-if="!(isLivePass && livePass!.waitlisted) && (showAppleWalletButton || showGoogleWalletButton || (isLivePass && livePass!.passUrl))"
+                  class="flex flex-wrap items-center gap-x-[18px] gap-y-[10px] pt-[14px] border-t border-black/10"
                 >
                   <button
                     v-if="showAppleWalletButton"
                     type="button"
-                    @click.stop="livePass!.openAppleWallet?.()"
-                    class="w-full h-[46px] rounded-none bg-black hover:bg-[#1f1f1f] text-white font-707 font-medium text-[12px] uppercase tracking-[0.06em] flex items-center justify-center gap-[8px] cursor-pointer border-0 transition-colors"
+                    @click.stop="handleWalletLinkClick('apple')"
+                    class="inline-flex items-center gap-[7px] bg-transparent border-0 p-0 font-707 font-medium text-[12px] leading-[16px] text-black hover:opacity-70 transition-opacity cursor-pointer select-none"
                   >
-                    <Wallet class="size-[15px] stroke-[1.8]" />
-                    <span>ADD TO APPLE WALLET</span>
+                    <WalletBrandIcon provider="apple" class="w-[20px] h-[16px]" />
+                    <span class="underline underline-offset-[3px]">Add to Apple Wallet</span>
                   </button>
 
                   <button
                     v-if="showGoogleWalletButton"
                     type="button"
                     :disabled="isOpeningGoogleWallet"
-                    @click.stop="handleOpenGoogleWallet"
-                    class="w-full h-[46px] rounded-none bg-black hover:bg-[#1f1f1f] text-white font-707 font-medium text-[12px] uppercase tracking-[0.06em] flex items-center justify-center gap-[8px] cursor-pointer border-0 transition-colors disabled:opacity-50"
+                    @click.stop="handleWalletLinkClick('google')"
+                    class="inline-flex items-center gap-[7px] bg-transparent border-0 p-0 font-707 font-medium text-[12px] leading-[16px] text-black hover:opacity-70 transition-opacity cursor-pointer select-none disabled:opacity-45"
                   >
-                    <Loader2 v-if="isOpeningGoogleWallet" class="size-[14px] animate-spin" />
-                    <Wallet v-else class="size-[15px] stroke-[1.8]" />
-                    <span>{{ isOpeningGoogleWallet ? 'OPENING GOOGLE WALLET…' : 'ADD TO GOOGLE WALLET' }}</span>
+                    <WalletBrandIcon provider="google" class="w-[20px] h-[16px]" />
+                    <span class="underline underline-offset-[3px]">{{ isOpeningGoogleWallet ? 'Opening…' : 'Add to Google Wallet' }}</span>
                   </button>
 
                   <button
-                    v-if="livePass!.passUrl"
+                    v-if="isLivePass && livePass!.passUrl"
                     type="button"
                     @click.stop="copyLivePassLink(livePass!.passUrl!)"
-                    class="w-full h-[44px] rounded-none bg-transparent hover:bg-black/5 text-black border-[0.5px] border-solid border-black font-707 font-medium text-[11.5px] uppercase tracking-[0.06em] flex items-center justify-center gap-[7px] cursor-pointer transition-colors"
+                    class="inline-flex items-center gap-[5px] bg-transparent border-0 p-0 font-707 font-normal text-[11.5px] leading-[16px] text-[#595959] hover:text-black transition-colors cursor-pointer select-none"
                   >
-                    <Check v-if="copiedPassLink" class="size-[14px] text-[#0D72CB] stroke-[2.2]" />
-                    <Link2 v-else class="size-[14px] stroke-[1.9]" />
-                    <span>{{ copiedPassLink ? 'LIVE PASS LINK COPIED' : 'COPY LIVE PASS LINK' }}</span>
+                    <Check v-if="copiedPassLink" class="size-[13px] text-[#0D72CB] stroke-[2.2]" />
+                    <Link2 v-else class="size-[13px] stroke-[1.8]" />
+                    <span class="underline underline-offset-[3px]">{{ copiedPassLink ? 'Link copied' : 'Copy pass link' }}</span>
                   </button>
                 </div>
               </div>
@@ -4804,6 +4864,7 @@ import { usePresenceStore } from '../../stores/presenceStore.ts';
 import { useThemeStore } from '../../stores/themeStore.ts';
 import { useI18n } from '../../i18n/index.ts';
 import FocusBlueSheenBorder from '../common/FocusBlueSheenBorder.vue';
+import WalletBrandIcon from '../common/WalletBrandIcon.vue';
 import CanvasCommentLayer from './CanvasCommentLayer.vue';
 import AccessVerificationWidget, {
   type VerificationConfirmRequestPayload,
@@ -4849,7 +4910,6 @@ import {
   Loader2,
   Download,
   Info,
-  Wallet,
   Link2
 } from 'lucide-vue-next';
 import { fetchPublicQueueNow } from '../hub/hubUtils.ts';
@@ -10136,18 +10196,36 @@ const isAndroidBrowser = computed(() => {
 });
 
 const showAppleWalletButton = computed(() => {
-  if (!isLivePass.value || !livePass?.walletCapabilities?.apple) return false;
-  // Show on iOS devices and desktop preview; hide on Android so Android users only see Google Wallet
+  if (isLivePass.value) {
+    if (livePass?.status !== 'ready' || !livePass?.code || !livePass?.walletCapabilities?.apple) return false;
+    return !isAndroidBrowser.value;
+  }
+  // In Studio / Preview canvas, show the real Apple Wallet hyperlink on iOS/macOS/desktop so editors can inspect it
   return !isAndroidBrowser.value;
 });
 
 const showGoogleWalletButton = computed(() => {
-  if (!isLivePass.value || !livePass?.walletCapabilities?.google) return false;
-  // Show on Android devices and desktop preview; hide on iOS so iPhone users only see Apple Wallet
+  if (isLivePass.value) {
+    if (livePass?.status !== 'ready' || !livePass?.code || !livePass?.walletCapabilities?.google) return false;
+    return !isIosBrowser();
+  }
+  // In Studio / Preview canvas, show Google Wallet hyperlink too on non-iOS browsers so editors can inspect both icons
   return !isIosBrowser();
 });
 
-async function handleOpenGoogleWallet() {
+async function handleWalletLinkClick(provider: 'apple' | 'google') {
+  if (!isLivePass.value) {
+    editorStore.showToast(
+      provider === 'apple'
+        ? 'Live guests on iPhone tap this to add their pass directly to Apple Wallet.'
+        : 'Live guests on Android tap this to save their pass directly to Google Wallet.'
+    );
+    return;
+  }
+  if (provider === 'apple') {
+    livePass?.openAppleWallet?.();
+    return;
+  }
   if (!livePass?.openGoogleWallet || isOpeningGoogleWallet.value) return;
   isOpeningGoogleWallet.value = true;
   try {

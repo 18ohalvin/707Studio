@@ -93,17 +93,6 @@
         >
           {{ pick('Submitting…', 'Mengirim jawaban kamu…') }}
         </div>
-        <!-- Quiet Top-Left Live Pass / Queue Resume Trigger (Aligned 1:1 with 707 Header Mark, Zero Overlap on Hero) -->
-        <button
-          v-if="showHeaderResumePassTrigger"
-          type="button"
-          @click="handleHeaderResumePassClick"
-          class="absolute top-[11px] left-[24px] z-[35] h-[26px] px-[10px] rounded-none border-[0.5px] border-black/25 bg-[#f2f2f2]/90 hover:bg-black hover:text-white hover:border-black text-black font-707 font-medium text-[10.5px] uppercase tracking-[0.06em] inline-flex items-center gap-[5px] cursor-pointer transition-colors"
-        >
-          <span v-if="livePass.status === 'ready' && livePass.code" class="size-[5px] rounded-full bg-[#0D72CB] shrink-0" />
-          <span>{{ livePass.status === 'ready' && livePass.code ? (livePass.queueNumber ? `#${String(livePass.queueNumber).padStart(3, '0')}` : pick('MY PASS', 'TIKET SAYA')) : (campaignHasLiveQueue ? pick('MY QUEUE', 'ANTREANKU') : pick('MY PASS', 'TIKET SAYA')) }}</span>
-        </button>
-
         <Transition name="flow-page-transition" mode="out-in">
           <MobileArtboard 
             :key="currentPageData.id || activePageIndex"
@@ -1099,13 +1088,6 @@ const campaignHasLiveQueue = computed(() =>
   )
 );
 
-const showHeaderResumePassTrigger = computed(() => {
-  if (!currentPageData.value || !campaignHasPassPage.value) return false;
-  if (pageHasPass(currentPageData.value)) return false;
-  if (isUnpublishedPreview.value) return false;
-  return true;
-});
-
 const isPassLookupOpen = ref(false);
 const passLookupQuery = ref('');
 const passLookupError = ref('');
@@ -1120,17 +1102,6 @@ function closePassLookupSheet() {
   if (isLookingUpPass.value) return;
   isPassLookupOpen.value = false;
   passLookupError.value = '';
-}
-
-function handleHeaderResumePassClick() {
-  if (livePass.status === 'ready' && livePass.code) {
-    const passPageIdx = projectPages.value.findIndex(pageHasPass);
-    if (passPageIdx >= 0) {
-      activePageIndex.value = passPageIdx;
-      return;
-    }
-  }
-  openPassLookupSheet();
 }
 
 async function submitPassLookup() {
