@@ -544,7 +544,7 @@
               class="p-3 flex flex-col gap-2.5 max-h-[390px] overflow-y-auto no-scrollbar"
             >
               <!-- Layout: Single | Dual (Hidden for Invite Check which uses a single built-in sticky CTA) -->
-              <div v-if="!isInlineButtonVerification" class="flex items-center justify-between gap-2">
+              <div v-if="!isInlineButtonVerification && !isInlineButtonMenuCatalog" class="flex items-center justify-between gap-2">
                 <span class="text-[11px] font-medium" :class="isDark ? 'text-white/65' : 'text-neutral-600'">
                   {{ pick('Layout', 'Tata letak') }}
                 </span>
@@ -1463,9 +1463,10 @@ const inlineButtonWidget = computed(() => {
 
 const isInlineButtonHero = computed(() => inlineButtonWidget.value?.type === 'HeroDrop');
 const isInlineButtonVerification = computed(() => inlineButtonWidget.value?.type === 'AccessVerification');
+const isInlineButtonMenuCatalog = computed(() => inlineButtonWidget.value?.type === 'MenuCatalog');
 
 const inlineButtonLayout = computed<'single' | 'dual'>(() =>
-  !isInlineButtonVerification.value && inlineButtonWidget.value?.props?.layoutMode === 'dual' ? 'dual' : 'single'
+  !isInlineButtonVerification.value && !isInlineButtonMenuCatalog.value && inlineButtonWidget.value?.props?.layoutMode === 'dual' ? 'dual' : 'single'
 );
 
 const inlinePrimaryVariant = computed<'black' | 'white'>(() =>
@@ -1481,6 +1482,9 @@ const inlinePrimaryLabel = computed(() => {
   if (!w) return '';
   if (w.type === 'AccessVerification') {
     return String(w.props?.buttonLabel ?? w.props?.label ?? 'VERIFY & CONTINUE');
+  }
+  if (w.type === 'MenuCatalog') {
+    return String(w.props?.buttonLabel ?? w.props?.label ?? w.props?.ctaLabel ?? 'JOIN QUEUE');
   }
   if (w.type === 'HeroDrop') {
     return String(w.props?.buttonText ?? w.props?.ctaLabel ?? w.props?.label ?? '');
@@ -1514,7 +1518,7 @@ const inlineDestinationOptions = computed(() => {
     const name = p.page_name && p.page_name !== 'Untitled Page' ? p.page_name : inferPageName(p, idx);
     opts.push({ value: `page::${p.id}`, label: pick('Page {n} · {name}', 'Halaman {n} · {name}', { n: idx + 1, name }) });
   });
-  if (!isInlineButtonVerification.value) {
+  if (!isInlineButtonVerification.value && !isInlineButtonMenuCatalog.value) {
     opts.push({ value: 'link', label: pick('External link', 'Tautan eksternal') });
     opts.push({ value: 'modal', label: pick('Pop-up window', 'Jendela pop-up') });
   }
@@ -1524,7 +1528,7 @@ const inlineDestinationOptions = computed(() => {
 const inlinePrimaryActionValue = computed(() => {
   const w = inlineButtonWidget.value;
   if (!w) return 'next';
-  if (w.type === 'AccessVerification') {
+  if (w.type === 'AccessVerification' || w.type === 'MenuCatalog') {
     const target = String(w.props?.targetPageId || w.props?.ctaTargetPageId || '').trim();
     if (target && target !== 'next') return `page::${target}`;
     return 'next';
@@ -1625,7 +1629,7 @@ function setInlineButtonVariant(slot: 'primary' | 'secondary', variant: 'black' 
 
 function onInlinePrimaryLabelInput(e: Event) {
   const val = (e.target as HTMLInputElement).value;
-  if (isInlineButtonVerification.value) {
+  if (isInlineButtonVerification.value || isInlineButtonMenuCatalog.value) {
     patchInlineButton({ buttonLabel: val, label: val });
   } else if (isInlineButtonHero.value) {
     patchInlineButton({ buttonText: val, ctaLabel: val, label: val });
@@ -1640,7 +1644,7 @@ function onInlineSecondaryLabelInput(e: Event) {
 
 function onInlinePrimaryActionChange(e: Event) {
   const val = (e.target as HTMLSelectElement).value;
-  if (isInlineButtonVerification.value) {
+  if (isInlineButtonVerification.value || isInlineButtonMenuCatalog.value) {
     const pid = val.startsWith('page::') ? val.slice(6) : '';
     patchInlineButton({ targetPageId: pid, ctaTargetPageId: pid }, { syncFlowOrder: true });
     return;
@@ -1769,6 +1773,8 @@ function openInlineTargetInFullEditor() {
       editorStore.openMediaSidebar();
     } else if (w?.type === 'AccessVerification') {
       editorStore.openVerificationSidebar();
+    } else if (w?.type === 'MenuCatalog') {
+      editorStore.openMenuCatalogSidebar();
     } else {
       editorStore.openButtonSidebar();
     }
@@ -2166,6 +2172,8 @@ function openEdgeSourceInEditor(edge: FlowEdge) {
         editorStore.openMediaSidebar();
       } else if (w?.type === 'AccessVerification') {
         editorStore.openVerificationSidebar();
+      } else if (w?.type === 'MenuCatalog') {
+        editorStore.openMenuCatalogSidebar();
       } else {
         editorStore.openButtonSidebar();
       }

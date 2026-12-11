@@ -37,9 +37,9 @@
       v-else 
       class="w-full flex-1 flex flex-col items-center justify-start relative z-10"
     >
-      <!-- Mobile-only experience: full-bleed on phones; on larger screens the same 393x852 phone frame as the editor's mobile preview -->
+      <!-- Mobile-only experience: pinned to live visual viewport on phones so sticky CTA never hides behind Chrome/Safari bottom bars; on larger screens the same 393x852 phone frame as the editor's mobile preview -->
       <main 
-        class="public-drop-frame w-full min-h-[100dvh] h-[100dvh] bg-[#f2f2f2] flex flex-col relative flex-1 overflow-hidden"
+        class="public-drop-frame max-[599px]:fixed max-[599px]:inset-0 w-full bg-[#f2f2f2] flex flex-col relative flex-1 overflow-hidden"
         style="-webkit-overflow-scrolling: touch;"
         @touchstart="handleTouchStart"
         @touchend="handleTouchEnd"

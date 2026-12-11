@@ -1875,9 +1875,10 @@ export const useEditorStore = defineStore('editor', () => {
         const isCta =
           w.type === 'ActionButton' ||
           w.type === 'AccessVerification' ||
+          (w.type === 'MenuCatalog' && w.props?.isCtaEnabled !== false && w.props?.showButton !== false && w.props?.showStickyButton !== false) ||
           (w.type === 'HeroDrop' && (w.props?.isCtaEnabled || w.props?.showButton));
         if (!isCta) continue;
-        const action = w.type === 'AccessVerification'
+        const action = (w.type === 'AccessVerification' || w.type === 'MenuCatalog')
           ? 'submit'
           : (normalizeCtaAction(w.props?.actionType ?? w.props?.ctaActionType) || 'submit');
         const explicitTarget = String(w.props?.targetPageId || w.props?.ctaTargetPageId || '').trim();
@@ -1952,11 +1953,14 @@ export const useEditorStore = defineStore('editor', () => {
     const targetLabel = targetPage.page_name || targetPage.title || `Page ${targetIdx + 1}`;
 
     if (port.sourceKind === 'auto-cta') {
-      const existingVerification = sourcePage.widget_tree.find(w => w.type === 'AccessVerification' && !w.isHidden);
-      if (existingVerification) {
-        existingVerification.props = {
-          ...existingVerification.props,
-          targetPageId
+      const existingBuiltInCta = sourcePage.widget_tree.find(
+        w => !w.isHidden && (w.type === 'AccessVerification' || w.type === 'MenuCatalog')
+      );
+      if (existingBuiltInCta) {
+        existingBuiltInCta.props = {
+          ...existingBuiltInCta.props,
+          targetPageId,
+          ...(existingBuiltInCta.type === 'MenuCatalog' ? { ctaTargetPageId: targetPageId } : {})
         };
       } else {
         const existingCta = sourcePage.widget_tree.find(w => w.type === 'ActionButton' && !w.isHidden);
@@ -2804,9 +2808,13 @@ export const useEditorStore = defineStore('editor', () => {
     const now = opts.now || new Date().toISOString();
     const ts = opts.ts || Date.now();
     const visible = (page.widget_tree || []).filter(w => !w.isHidden);
-    const existingVerification = visible.find(w => w.type === 'AccessVerification');
-    if (existingVerification) {
-      existingVerification.props = { ...existingVerification.props, targetPageId };
+    const existingBuiltInCta = visible.find(w => w.type === 'AccessVerification' || w.type === 'MenuCatalog');
+    if (existingBuiltInCta) {
+      existingBuiltInCta.props = {
+        ...existingBuiltInCta.props,
+        targetPageId,
+        ...(existingBuiltInCta.type === 'MenuCatalog' ? { ctaTargetPageId: targetPageId } : {})
+      };
       page.updated_at = now;
       return true;
     }

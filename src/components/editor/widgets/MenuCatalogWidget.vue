@@ -4,37 +4,19 @@
     :class="rootSurfaceClass"
   >
     <!-- ═══════════════════════════════════════════════════════════════════════
-         CONSISTENT 707 WIDGET HEADLINE & SUBTITLE (Top Anchor, Left-Aligned)
-         + Bare Top-Right Wishlist Review Trigger (Appears Once ≥1 Item Added)
+         CONSISTENT 707 WIDGET HEADLINE & SUBTITLE (Pure Editorial Top Anchor)
          ═══════════════════════════════════════════════════════════════════════ -->
     <div
-      v-if="displayTitle || displaySubtitle || (!hideWishlistTrigger && totalWishlistCount > 0)"
+      v-if="displayTitle || displaySubtitle"
       class="w-full px-[24px] pt-[24px] shrink-0 flex flex-col items-start text-left"
     >
-      <div class="w-full flex items-baseline justify-between gap-[12px]">
-        <h3
-          v-if="displayTitle"
-          :class="[titleTypographyClass, (hideWishlistTrigger || totalWishlistCount === 0) ? 'pr-[24px]' : '']"
-          class="font-707 font-medium text-black uppercase tracking-tight break-words whitespace-pre-line text-left"
-        >
-          {{ displayTitle }}
-        </h3>
-        <span v-else class="flex-1" />
-
-        <span
-          v-if="!hideWishlistTrigger && totalWishlistCount > 0"
-          role="button"
-          tabindex="0"
-          @click.stop="openWishlistSheet()"
-          @keydown.enter.prevent.stop="openWishlistSheet()"
-          @keydown.space.prevent.stop="openWishlistSheet()"
-          @pointerdown.stop
-          class="shrink-0 inline-flex items-center gap-[5px] font-707 font-medium text-[11.5px] leading-none uppercase tracking-[0.05em] text-[#0D72CB] hover:opacity-75 transition-opacity cursor-pointer select-none whitespace-nowrap"
-        >
-          <span>WISHLIST ({{ totalWishlistCount }})</span>
-          <ArrowRight class="size-[13px] stroke-[2.2]" />
-        </span>
-      </div>
+      <h3
+        v-if="displayTitle"
+        :class="titleTypographyClass"
+        class="font-707 font-medium text-black uppercase tracking-tight break-words whitespace-pre-line text-left pr-[24px]"
+      >
+        {{ displayTitle }}
+      </h3>
       <p
         v-if="displaySubtitle"
         class="font-707 font-normal text-[12px] leading-[18px] text-[#737373] mt-[6px] pr-[24px] whitespace-pre-line text-left"
@@ -1159,7 +1141,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
-import { ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight, Minus, Plus } from 'lucide-vue-next';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Minus, Plus } from 'lucide-vue-next';
 import type { MenuCatalogItem, MenuCatalogProps, MenuCatalogVariant } from '../../../types/editor.ts';
 import { createDefaultMenuCatalogProps } from '../../../utils/menuCatalogDefaults.ts';
 
@@ -1192,6 +1174,7 @@ const emit = defineEmits<{
       count: number;
       itemIds: string[];
       activeQty: number;
+      activeMaxQty: number;
       activeSoldOut: boolean;
       hasOpenModal: boolean;
       entries: MenuCatalogWishlistEntry[];
@@ -1891,6 +1874,7 @@ function emitSelectionChange() {
     count: totalWishlistCount.value,
     itemIds: selectedItemIds.value,
     activeQty: activeSelectionQty.value,
+    activeMaxQty: activeMaxAllowedQty.value,
     activeSoldOut: isActiveSelectionSoldOut.value,
     hasOpenModal: hasAnyOpenModal.value,
     entries: wishlistEntries.value

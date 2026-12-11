@@ -139,6 +139,11 @@ function findPrimaryCtaWidgets(page: ActivationPage): WidgetItem[] {
   const verificationCtas = widgets.filter(w => w.type === 'AccessVerification' && !w.isHidden);
   if (verificationCtas.length > 0) return verificationCtas;
 
+  const menuCtas = widgets.filter(
+    w => w.type === 'MenuCatalog' && !w.isHidden && w.props?.isCtaEnabled !== false && w.props?.showButton !== false && w.props?.showStickyButton !== false
+  );
+  if (menuCtas.length > 0) return menuCtas;
+
   const actionButtons = widgets.filter(w => w.type === 'ActionButton' && !w.isHidden);
   if (actionButtons.length > 0) return actionButtons;
 
@@ -228,24 +233,55 @@ export function extractPagePorts(
     }
   }
 
-  // 2. CTA Widgets (Single or Dual ActionButton / HeroDrop)
+  // 2. CTA Widgets (Single or Dual ActionButton / HeroDrop / AccessVerification / MenuCatalog)
+  const campaignHasQueue = pages.some(
+    p => p.kind !== 'ticket' && p.kind !== 'email' && (p.widget_tree || []).some(
+      item => !item.isHidden && (item.type === 'LiveQueuePass' || (item.type === 'GuestEPass' && item.props?.passMode === 'queue'))
+    )
+  );
   const ctaWidgets = findPrimaryCtaWidgets(page);
   for (const w of ctaWidgets) {
     const isHero = w.type === 'HeroDrop';
     const isVerification = w.type === 'AccessVerification';
-    const isDual = !isVerification && w.props?.layoutMode === 'dual';
+    const isMenuCatalog = w.type === 'MenuCatalog';
+    const isDual = !isVerification && !isMenuCatalog && w.props?.layoutMode === 'dual';
 
     // Primary button (Top branch when dual)
+    const rawMenuLabel = isMenuCatalog
+      ? String(w.props?.buttonLabel ?? w.props?.label ?? w.props?.buttonText ?? w.props?.ctaLabel ?? '').trim()
+      : '';
+    const effectiveMenuLabel =
+      isMenuCatalog && (!rawMenuLabel || rawMenuLabel.toUpperCase() === 'CONTINUE') && campaignHasQueue
+        ? 'JOIN QUEUE'
+        : rawMenuLabel;
     const primaryLabel = cleanLabel(
       isVerification
         ? (w.props?.buttonLabel ?? w.props?.label ?? w.props?.buttonText ?? w.props?.ctaLabel)
-        : isHero
-          ? (w.props?.buttonText ?? w.props?.ctaLabel ?? w.props?.label)
-          : (w.props?.label ?? w.props?.buttonText ?? w.props?.ctaLabel),
-      isVerification ? 'VERIFY & CONTINUE' : (isDual ? 'YES' : 'CONTINUE')
+        : isMenuCatalog
+          ? effectiveMenuLabel
+          : isHero
+            ? (w.props?.buttonText ?? w.props?.ctaLabel ?? w.props?.label)
+            : (w.props?.label ?? w.props?.buttonText ?? w.props?.ctaLabel),
+      isVerification
+        ? 'VERIFY & CONTINUE'
+        : isMenuCatalog
+          ? (campaignHasQueue ? 'JOIN QUEUE' : 'CONTINUE')
+          : (isDual ? 'YES' : 'CONTINUE')
     );
-    const primaryAction = normalizeCtaAction(w.props?.actionType ?? w.props?.ctaActionType) || 'submit';
-    const primaryTargetRaw = String(w.props?.targetPageId || w.props?.ctaTargetPageId || '').trim();
+    const primaryAction = (isVerification || isMenuCatalog)
+      ? 'submit'
+      : (normalizeCtaAction(w.props?.actionType ?? w.props?.ctaActionType) || 'submit');
+    let primaryTargetRaw = String(w.props?.targetPageId || w.props?.ctaTargetPageId || '').trim();
+    if (isMenuCatalog && !primaryTargetRaw) {
+      const regPage = pages.find(
+        p => p.id !== page.id && p.kind !== 'ticket' && p.kind !== 'email' && (p.widget_tree || []).some(
+          item => !item.isHidden && (item.type === 'RegistrationForm' || item.type === 'RaffleForm' || item.type === 'RsvpForm' || item.type === 'AccessVerification')
+        )
+      );
+      if (regPage) {
+        primaryTargetRaw = regPage.id;
+      }
+    }
 
     ports.push(
       buildCtaPort({

@@ -215,7 +215,7 @@
         @scroll="handleScroll"
         @wheel.stop="handleArtboardWheel"
         @mousedown="handleArtboardMouseDown"
-        class="artboard-scroll-container flex-1 flex flex-col no-scrollbar px-0 pb-0 relative z-10 overscroll-contain will-change-scroll select-none w-full"
+        class="artboard-scroll-container flex-1 min-h-0 flex flex-col no-scrollbar px-0 pb-0 relative z-10 overscroll-contain will-change-scroll select-none w-full"
         :class="[
           activeLiveQueuePassStatus ? 'bg-transparent' : 'bg-[#f2f2f2]',
           isDragOver ? 'bg-neutral-200/60' : '',
@@ -1578,6 +1578,7 @@
                 :project-id="submissionPageId || editorStore.currentProjectId || ''"
                 :is-live="isLivePage || isPreviewModal"
                 :initial-wishlist="activeQueueWishlist"
+                :overlay-action-label="getMenuCatalogContinueLabel(widget)"
                 :focused-item-id="editorStore.selectedWidgetId === widget.id ? editorStore.focusedMenuCatalogItemId : null"
                 @selection-change="(payload) => handleMenuCatalogSelectionChange(widget.id, payload)"
                 @continue="handleActionButtonClick(widget, 'primary')"
@@ -3193,9 +3194,80 @@ more</span>
           </button>
         </div>
 
+        <!-- Option A: Split Sticky Bottom Bar for MenuCatalog Turntable Mode -->
+        <div
+          v-if="stickyButtonForThisPage.type === 'MenuCatalog' && stickyButtonForThisPage.props?.layoutMode !== 'grid'"
+          class="w-full flex items-stretch select-none"
+        >
+          <!-- Left (44%): Sold Out / Inline Stepper (− qty +) / + ADD -->
+          <div
+            :style="stickyButtonStyle"
+            class="w-[44%] shrink-0 bg-[#f2f2f2] border-t-[0.5px] border-r-[0.5px] border-black/15 pt-[12px] pb-[12px] flex items-center justify-center"
+          >
+            <span
+              v-if="menuCatalogActiveSoldOut[stickyButtonForThisPage.id]"
+              class="font-707 font-medium text-[12px] leading-[18px] uppercase tracking-[0.04em] text-[#9b0707]/80 px-2 truncate"
+            >
+              SOLD OUT
+            </span>
+            <div
+              v-else-if="(menuCatalogActiveQty[stickyButtonForThisPage.id] || 0) > 0"
+              class="w-full h-full flex items-center justify-between px-[6px]"
+            >
+              <button
+                type="button"
+                @click.stop="decrementMenuCatalogActiveQty(stickyButtonForThisPage.id)"
+                class="flex-1 h-[36px] bg-transparent hover:bg-black/[0.05] active:bg-black/[0.09] text-black flex items-center justify-center cursor-pointer transition-colors border-0 outline-none"
+                aria-label="Decrease quantity"
+              >
+                <Minus class="size-[15px] stroke-[2]" />
+              </button>
+              <span class="w-[34px] shrink-0 h-[36px] flex items-center justify-center font-707 font-medium text-[15px] leading-none text-[#0D72CB] tabular-nums">
+                {{ menuCatalogActiveQty[stickyButtonForThisPage.id] }}
+              </span>
+              <button
+                type="button"
+                :disabled="(menuCatalogActiveQty[stickyButtonForThisPage.id] || 0) >= (menuCatalogActiveMaxQty[stickyButtonForThisPage.id] ?? 99)"
+                @click.stop="incrementMenuCatalogActiveQty(stickyButtonForThisPage.id)"
+                class="flex-1 h-[36px] bg-transparent hover:bg-black/[0.05] active:bg-black/[0.09] text-black flex items-center justify-center cursor-pointer transition-colors border-0 outline-none disabled:opacity-25 disabled:cursor-not-allowed"
+                aria-label="Increase quantity"
+              >
+                <Plus class="size-[15px] stroke-[2]" />
+              </button>
+            </div>
+            <button
+              v-else
+              type="button"
+              @click.stop="openMenuCatalogQtyModal(stickyButtonForThisPage.id)"
+              class="w-full h-[36px] px-[12px] bg-transparent hover:bg-black/[0.05] active:bg-black/[0.09] text-black font-707 font-medium text-[13.5px] leading-[18px] uppercase tracking-[0.04em] flex items-center justify-center gap-[6px] cursor-pointer transition-colors border-0 outline-none"
+            >
+              <Plus class="size-[14px] stroke-[2.2]" />
+              <span>ADD</span>
+            </button>
+          </div>
+
+          <!-- Right (56%): MY WISHLIST (N) or JOIN QUEUE -->
+          <button
+            type="button"
+            @click.stop="handleMenuCatalogRightCtaClick(stickyButtonForThisPage)"
+            :disabled="isButtonInactive(stickyButtonForThisPage, 'primary')"
+            :style="getButtonCustomStyle(stickyButtonForThisPage, 'primary', stickyButtonStyle)"
+            class="flex-1 min-w-0 px-[14px] py-[12px] rounded-none bg-black hover:bg-[#1f1f1f] text-white apple-cta-btn-dark apple-cta-btn border-0 flex items-center justify-center gap-[8px] font-707 font-medium text-[13.5px] leading-[18px] tracking-[0.04em] uppercase cursor-pointer outline-none shadow-none"
+          >
+            <span class="truncate uppercase">
+              <template v-if="(menuCatalogSelectedCounts[stickyButtonForThisPage.id] || 0) > 0">
+                MY WISHLIST ({{ menuCatalogSelectedCounts[stickyButtonForThisPage.id] }})
+              </template>
+              <template v-else>
+                {{ getMenuCatalogContinueLabel(stickyButtonForThisPage) }}
+              </template>
+            </span>
+          </button>
+        </div>
+
         <!-- Single Sticky Button -->
         <button 
-          v-if="stickyButtonForThisPage.props?.layoutMode !== 'dual'"
+          v-else-if="stickyButtonForThisPage.props?.layoutMode !== 'dual'"
           type="button"
           @click.stop="handlePrimaryStickyClick(stickyButtonForThisPage)"
           :disabled="(stickyButtonForThisPage.type === 'MenuCatalog' && stickyButtonForThisPage.props?.layoutMode !== 'grid' && menuCatalogActiveSoldOut[stickyButtonForThisPage.id]) || isButtonInactive(stickyButtonForThisPage, 'primary') || isDownloadingPass || (stickyButtonForThisPage.type === 'AccessVerification' && (verificationUiState === 'checking' || verificationUiState === 'verified' || verificationUiState === 'exiting'))"
@@ -3264,10 +3336,9 @@ more</span>
             <template v-else-if="stickyButtonForThisPage.type === 'AccessVerification' && (verificationUiState === 'verified' || verificationUiState === 'exiting')">
               VERIFIED
             </template>
-            <template v-else-if="stickyButtonForThisPage.type === 'MenuCatalog' && stickyButtonForThisPage.props?.layoutMode !== 'grid'">
-              <template v-if="menuCatalogActiveSoldOut[stickyButtonForThisPage.id]">CURRENTLY SOLD OUT</template>
-              <template v-else-if="(menuCatalogActiveQty[stickyButtonForThisPage.id] || 0) > 0">{{ menuCatalogActiveQty[stickyButtonForThisPage.id] }} IN WISHLIST · EDIT</template>
-              <template v-else>ADD TO WISHLIST</template>
+            <template v-else-if="stickyButtonForThisPage.type === 'MenuCatalog' && stickyButtonForThisPage.props?.layoutMode === 'grid'">
+              <template v-if="(menuCatalogSelectedCounts[stickyButtonForThisPage.id] || 0) > 0">MY WISHLIST ({{ menuCatalogSelectedCounts[stickyButtonForThisPage.id] }})</template>
+              <template v-else>{{ getMenuCatalogContinueLabel(stickyButtonForThisPage) }}</template>
             </template>
             <template v-else-if="stickyButtonForThisPage.type === 'LiveQueuePass' || stickyButtonForThisPage.props?.passMode === 'queue'">
               <template v-if="getQueueStatus(stickyButtonForThisPage).kind === 'red' || getQueueStatus(stickyButtonForThisPage).kind === 'black'">
@@ -3282,7 +3353,7 @@ more</span>
               </template>
             </template>
             <template v-else>
-              {{ stickyButtonForThisPage.props?.buttonLabel || stickyButtonForThisPage.props?.label || stickyButtonForThisPage.props?.buttonText || stickyButtonForThisPage.props?.ctaLabel || (stickyButtonForThisPage.type === 'AccessVerification' ? 'VERIFY & CONTINUE' : (stickyButtonForThisPage.type === 'MenuCatalog' ? 'CONTINUE' : 'BUTTON CTA')) }}<template v-if="stickyButtonForThisPage.type === 'MenuCatalog' && stickyButtonForThisPage.props?.layoutMode === 'grid' && (menuCatalogSelectedCounts[stickyButtonForThisPage.id] || 0) > 0"> ({{ menuCatalogSelectedCounts[stickyButtonForThisPage.id] }})</template>
+              {{ stickyButtonForThisPage.props?.buttonLabel || stickyButtonForThisPage.props?.label || stickyButtonForThisPage.props?.buttonText || stickyButtonForThisPage.props?.ctaLabel || (stickyButtonForThisPage.type === 'AccessVerification' ? 'VERIFY & CONTINUE' : 'BUTTON CTA') }}
             </template>
           </span>
         </button>
@@ -6435,6 +6506,7 @@ const isMenuCatalogFocusedPage = computed(() =>
 
 const menuCatalogSelectedCounts = reactive<Record<string, number>>({});
 const menuCatalogActiveQty = reactive<Record<string, number>>({});
+const menuCatalogActiveMaxQty = reactive<Record<string, number>>({});
 const menuCatalogActiveSoldOut = reactive<Record<string, boolean>>({});
 const menuCatalogHasOpenModal = reactive<Record<string, boolean>>({});
 const menuCatalogComponentRefs = new Map<
@@ -6467,10 +6539,72 @@ function openMenuCatalogQtyModal(widgetId: string) {
   menuCatalogComponentRefs.get(widgetId)?.openTurntableQtyModal?.();
 }
 
+function openMenuCatalogWishlistSheet(widgetId: string) {
+  menuCatalogComponentRefs.get(widgetId)?.openWishlistSheet?.();
+}
+
+function incrementMenuCatalogActiveQty(widgetId: string) {
+  menuCatalogComponentRefs.get(widgetId)?.incrementActiveQty?.();
+}
+
+function decrementMenuCatalogActiveQty(widgetId: string) {
+  menuCatalogComponentRefs.get(widgetId)?.decrementActiveQty?.();
+}
+
+const campaignHasLiveQueuePass = computed(() => {
+  const pagesToScan = Array.isArray(props.campaignPages) && props.campaignPages.length > 0
+    ? props.campaignPages
+    : editorStore.pages;
+  return pagesToScan.some(
+    p => p.kind !== 'ticket' && p.kind !== 'email' && (p?.widget_tree || []).some(
+      w => !w.isHidden && (w.type === 'LiveQueuePass' || (w.type === 'GuestEPass' && w.props?.passMode === 'queue'))
+    )
+  );
+});
+
+function getMenuCatalogContinueLabel(widget: any): string {
+  const explicit = String(
+    widget?.props?.buttonLabel ||
+    widget?.props?.label ||
+    widget?.props?.buttonText ||
+    widget?.props?.ctaLabel ||
+    ''
+  ).trim();
+  if (explicit && explicit.toUpperCase() !== 'CONTINUE') {
+    return explicit;
+  }
+  if (campaignHasLiveQueuePass.value) {
+    return 'JOIN QUEUE';
+  }
+  return explicit || 'CONTINUE';
+}
+
+function resolveDefaultMenuCatalogTargetPageId(): string | undefined {
+  const pagesToScan = Array.isArray(props.campaignPages) && props.campaignPages.length > 0
+    ? props.campaignPages
+    : editorStore.pages;
+  const regPage = pagesToScan.find(
+    p => p.id !== activePage.value?.id && p.kind !== 'ticket' && p.kind !== 'email' && (p?.widget_tree || []).some(
+      w => !w.isHidden && (w.type === 'RegistrationForm' || w.type === 'RaffleForm' || w.type === 'RsvpForm' || w.type === 'AccessVerification')
+    )
+  );
+  return regPage?.id;
+}
+
+function handleMenuCatalogRightCtaClick(widget: any) {
+  if ((menuCatalogSelectedCounts[widget.id] || 0) > 0) {
+    openMenuCatalogWishlistSheet(widget.id);
+    return;
+  }
+  handleActionButtonClick(widget, 'primary');
+}
+
 function handlePrimaryStickyClick(widget: any) {
-  if (widget?.type === 'MenuCatalog' && widget.props?.layoutMode !== 'grid') {
-    if (!menuCatalogActiveSoldOut[widget.id]) {
-      openMenuCatalogQtyModal(widget.id);
+  if (widget?.type === 'MenuCatalog') {
+    if ((menuCatalogSelectedCounts[widget.id] || 0) > 0) {
+      openMenuCatalogWishlistSheet(widget.id);
+    } else {
+      handleActionButtonClick(widget, 'primary');
     }
     return;
   }
@@ -6506,6 +6640,7 @@ function handleMenuCatalogSelectionChange(
     count: number;
     itemIds: string[];
     activeQty?: number;
+    activeMaxQty?: number;
     activeSoldOut?: boolean;
     hasOpenModal?: boolean;
     entries?: PassWishlistItem[];
@@ -6513,6 +6648,7 @@ function handleMenuCatalogSelectionChange(
 ) {
   menuCatalogSelectedCounts[widgetId] = payload?.count || 0;
   menuCatalogActiveQty[widgetId] = payload?.activeQty || 0;
+  menuCatalogActiveMaxQty[widgetId] = typeof payload?.activeMaxQty === 'number' ? payload.activeMaxQty : 99;
   menuCatalogActiveSoldOut[widgetId] = Boolean(payload?.activeSoldOut);
   menuCatalogHasOpenModal[widgetId] = Boolean(payload?.hasOpenModal);
   if (Array.isArray(payload?.entries) && !areWishlistEntriesEqual(editorStore.draftMenuWishlist || [], payload.entries)) {
@@ -6858,7 +6994,7 @@ function handleButtonClick(widget: any, target: 'primary' | 'secondary' = 'prima
     }
     const baseTargetPageId = target === 'secondary'
       ? widget.props?.secondaryTargetPageId
-      : (widget.props?.targetPageId || widget.props?.ctaTargetPageId);
+      : (widget.props?.targetPageId || widget.props?.ctaTargetPageId || (widget.type === 'MenuCatalog' ? resolveDefaultMenuCatalogTargetPageId() : undefined));
     const targetPageId = choiceOverride?.kind === 'page' ? choiceOverride.targetPageId : baseTargetPageId;
     goToNextPage(props.isLivePage ? collectPageAnswers() : undefined, targetPageId);
   } else if (actionType === 'link') {
@@ -9498,8 +9634,8 @@ const stickyButtonForThisPage = computed(() => {
 
   // 1d. Check if active page has a visible MenuCatalog
   // Suppress outer sticky CTA while any MenuCatalog bottom sheet is open so modals sit flush to the bottom.
-  // Turntable mode: full-width ADD TO WISHLIST CTA active by default unless turned off.
-  // Tile Grid mode: sticky CONTINUE CTA appears once at least 1 item is selected.
+  // Turntable mode: Option A split sticky bar (+ ADD / − qty + left, MY WISHLIST (N) or JOIN QUEUE right).
+  // Tile Grid mode: full-width sticky CTA (MY WISHLIST (N) when items picked, JOIN QUEUE / CONTINUE at 0 items).
   const menuCatalogWithStickyCta = activePage.value.widget_tree.find(w => {
     if (
       w.isHidden ||
@@ -9512,9 +9648,6 @@ const stickyButtonForThisPage = computed(() => {
     }
     if (menuCatalogHasOpenModal[w.id]) {
       return false;
-    }
-    if (w.props?.layoutMode === 'grid') {
-      return (menuCatalogSelectedCounts[w.id] || 0) > 0;
     }
     return true;
   });

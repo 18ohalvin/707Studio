@@ -151,6 +151,7 @@ function pageHasLocalCta(page: ActivationPage): boolean {
     if (w.isHidden) return false;
     if (w.type === 'ActionButton') return true;
     if (w.type === 'AccessVerification') return true;
+    if (w.type === 'MenuCatalog' && w.props?.isCtaEnabled !== false && w.props?.showButton !== false && w.props?.showStickyButton !== false) return true;
     if (w.type === 'HeroDrop' && (w.props?.isCtaEnabled || w.props?.showButton)) return true;
     return false;
   });
@@ -289,7 +290,7 @@ export function auditCampaign(
       const prev = pages[pi];
       if (!prev || prev.kind === 'ticket' || prev.kind === 'email') continue;
       const cta = (prev.widget_tree || []).find(
-        (w: WidgetItem) => !w.isHidden && (w.type === 'ActionButton' || w.type === 'AccessVerification' || (w.type === 'HeroDrop' && (w.props?.isCtaEnabled || w.props?.showButton)))
+        (w: WidgetItem) => !w.isHidden && (w.type === 'ActionButton' || w.type === 'AccessVerification' || w.type === 'MenuCatalog' || (w.type === 'HeroDrop' && (w.props?.isCtaEnabled || w.props?.showButton)))
       );
       if (cta) {
         linkFromPageIndex = pi;
@@ -619,23 +620,27 @@ export function auditCampaign(
         }
       }
 
-      // Check 2c: ActionButton, HeroDrop & AccessVerification CTA routes
+      // Check 2c: ActionButton, HeroDrop, AccessVerification & MenuCatalog CTA routes
       if (
         w.type === 'ActionButton' ||
         w.type === 'AccessVerification' ||
+        (w.type === 'MenuCatalog' && w.props?.isCtaEnabled !== false && w.props?.showButton !== false && w.props?.showStickyButton !== false) ||
         (w.type === 'HeroDrop' && (w.props?.isCtaEnabled || w.props?.showButton))
       ) {
         const isHero = w.type === 'HeroDrop';
         const isVerification = w.type === 'AccessVerification';
-        const isDual = !isVerification && w.props?.layoutMode === 'dual';
+        const isMenuCatalog = w.type === 'MenuCatalog';
+        const isDual = !isVerification && !isMenuCatalog && w.props?.layoutMode === 'dual';
         const primaryLabel = String(
           isVerification
             ? (w.props?.buttonLabel || w.props?.label || 'VERIFY & CONTINUE')
-            : isHero
-              ? (w.props?.buttonText || w.props?.ctaLabel || w.props?.label || 'Button')
-              : (w.props?.label || w.props?.buttonText || 'Button')
+            : isMenuCatalog
+              ? (w.props?.buttonLabel || w.props?.label || w.props?.ctaLabel || 'JOIN QUEUE')
+              : isHero
+                ? (w.props?.buttonText || w.props?.ctaLabel || w.props?.label || 'Button')
+                : (w.props?.label || w.props?.buttonText || 'Button')
         ).trim();
-        const primaryAction = isVerification
+        const primaryAction = (isVerification || isMenuCatalog)
           ? 'submit'
           : (normalizeCtaAction(w.props?.actionType ?? w.props?.ctaActionType) || 'submit');
         const primaryTargetRaw = String(w.props?.targetPageId || w.props?.ctaTargetPageId || '').trim();
