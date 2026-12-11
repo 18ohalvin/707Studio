@@ -4292,9 +4292,7 @@ more</span>
                           width: getQueueStatus(queueStatusInfoWidget).kind === 'green'
                             ? `${Math.max(28, Math.min(92, getQueueStatus(queueStatusInfoWidget).progressPercent))}%`
                             : '100%',
-                          backgroundColor: (getQueueStatus(queueStatusInfoWidget).kind === 'red' || getQueueStatus(queueStatusInfoWidget).kind === 'black')
-                            ? '#9b0707'
-                            : '#0D72CB'
+                          backgroundColor: '#0D72CB'
                         }"
                       >
                         <span
@@ -4320,11 +4318,7 @@ more</span>
                           width: getQueueStatus(queueStatusInfoWidget).kind === 'green'
                             ? '0%'
                             : (getQueueStatus(queueStatusInfoWidget).kind === 'yellow' ? '68%' : '100%'),
-                          backgroundColor: getQueueStatus(queueStatusInfoWidget).kind === 'yellow'
-                            ? '#d97706'
-                            : ((getQueueStatus(queueStatusInfoWidget).kind === 'red' || getQueueStatus(queueStatusInfoWidget).kind === 'black')
-                                ? '#9b0707'
-                                : '#0D72CB')
+                          backgroundColor: '#0D72CB'
                         }"
                       >
                         <span
@@ -4335,7 +4329,7 @@ more</span>
                     </div>
                     <span
                       class="font-707 text-[10px] leading-none uppercase tracking-[0.06em] text-center"
-                      :class="getQueueStatus(queueStatusInfoWidget).kind === 'yellow' ? 'font-medium text-[#d97706]' : 'font-normal text-[#737373]'"
+                      :class="getQueueStatus(queueStatusInfoWidget).kind === 'yellow' ? 'font-medium text-[#0D72CB]' : 'font-normal text-[#737373]'"
                     >
                       ALMOST READY
                     </span>
@@ -4350,9 +4344,7 @@ more</span>
                           width: (getQueueStatus(queueStatusInfoWidget).kind === 'calling' || getQueueStatus(queueStatusInfoWidget).kind === 'red' || getQueueStatus(queueStatusInfoWidget).kind === 'black')
                             ? '100%'
                             : '0%',
-                          backgroundColor: (getQueueStatus(queueStatusInfoWidget).kind === 'red' || getQueueStatus(queueStatusInfoWidget).kind === 'black')
-                            ? '#9b0707'
-                            : '#0D72CB'
+                          backgroundColor: '#0D72CB'
                         }"
                       >
                         <span
