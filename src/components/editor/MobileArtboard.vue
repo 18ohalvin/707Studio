@@ -434,18 +434,21 @@
 
 
 
-            <!-- 1. HeroDrop / Media Banner Widget (Solid space preview blocking #EDEDED or populated media) -->
+            <!-- 1. HeroDrop / Media Banner Widget (Solid space preview blocking #EDEDED, custom solid color, or populated media) -->
             <div 
               v-if="widget.type === 'HeroDrop'" 
               @dblclick.stop="startCanvasHeroDragMode(widget)"
               class="relative overflow-hidden w-full flex flex-col justify-between transition-all"
               :class="[
-                widget.props.isSolidSpace || !widget.props.imageUrl ? 'bg-[#ededed] text-black' : 'bg-black text-white',
+                isHeroSolidColor(widget)
+                  ? (isHeroDarkSurface(widget) ? 'text-white' : 'text-black')
+                  : (widget.props.isSolidSpace || !widget.props.imageUrl ? 'bg-[#ededed] text-black' : 'bg-black text-white'),
                 getRatioClass(heroRatio(widget))
               ]"
+              :style="isHeroSolidColor(widget) ? { backgroundColor: normalizeHex(widget.props.solidBackgroundColor, '#111111') } : undefined"
             >
-              <!-- If image or video is provided and not in solid placeholder mode, display hero media background -->
-              <template v-if="widget.props.imageUrl && !widget.props.isSolidSpace">
+              <!-- If image or video is provided and not in solid color / solid placeholder mode, display hero media background -->
+              <template v-if="widget.props.imageUrl && !widget.props.isSolidSpace && !isHeroSolidColor(widget)">
                 <!-- Ticket page: an <img> placed and sized by hand. The PDF capture draws an <img> from the
                      picture's full resolution, but ignores object-fit, and shrinks a CSS background to
                      screen pixels before stretching it back up (soft, blocky banners). -->
@@ -525,8 +528,8 @@
                 </div>
               </template>
 
-              <!-- Solid space blocking placeholder (#EDEDED for layout preview per Figma Node 134:4207) -->
-              <div v-else class="size-full flex flex-col items-center justify-center p-6 text-center select-none bg-[#ededed] min-h-[160px]">
+              <!-- Solid space blocking placeholder (#EDEDED for layout preview per Figma Node 134:4207 — hidden when Solid Color mode is active) -->
+              <div v-else-if="!isHeroSolidColor(widget)" class="size-full flex flex-col items-center justify-center p-6 text-center select-none bg-[#ededed] min-h-[160px]">
                 <div class="size-[48px] rounded-full bg-black/5 border border-black/5 flex items-center justify-center pointer-events-none shadow-sm">
                   <svg class="size-6 text-black/50" viewBox="0 0 94 94" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <path d="M70.0242 83.1312H20.0926C18.868 83.1338 17.655 82.8946 16.5232 82.4273C15.3913 81.96 14.3628 81.2738 13.4968 80.4081C12.6307 79.5424 11.9441 78.5143 11.4763 77.3826C11.0086 76.2509 10.7688 75.038 10.7709 73.8135V23.9602" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
@@ -565,7 +568,7 @@
                   @click.stop="handleOpenLogoPicker(widget.id)"
                   class="h-[48px] px-3 border border-dashed rounded-[8px] flex items-center gap-1.5 text-[11px] font-707 cursor-pointer transition-colors"
                   :class="[
-                    widget.props.isSolidSpace ? 'bg-black/5 border-black/30 text-black/70' : 'bg-white/20 border-white/40 text-white backdrop-blur-sm',
+                    !isHeroDarkSurface(widget) ? 'bg-black/5 border-black/30 text-black/70' : 'bg-white/20 border-white/40 text-white backdrop-blur-sm',
                     isDragOverLogoSlot === widget.id ? 'border-black ring-2 ring-black' : ''
                   ]"
                   title="Click or drop a brand logo"
@@ -595,7 +598,7 @@
                 >
                   <span 
                     class="inline-block font-bold text-[9px] tracking-widest px-2 py-0.5 uppercase rounded-sm font-707 shadow-sm transition-colors"
-                    :class="widget.props.isSolidSpace ? 'bg-black text-white' : 'bg-white text-black'"
+                    :class="!isHeroDarkSurface(widget) ? 'bg-black text-white' : 'bg-white text-black'"
                   >
                     {{ widget.props.badge }}
                   </span>
@@ -608,7 +611,7 @@
                   class="font-707 whitespace-pre-line" 
                   :class="[
                     getHeroHeadlineClass(widget),
-                    widget.props.isSolidSpace ? 'text-black' : 'text-white'
+                    !isHeroDarkSurface(widget) ? 'text-black' : 'text-white'
                   ]"
                 >
                   {{ widget.props.title || widget.props.headline }}
@@ -618,7 +621,7 @@
                 <p 
                   v-if="(widget.props.showBannerText ?? true) && (widget.props.subtitle || widget.props.subheadline)" 
                   class="font-707 font-medium text-subtext-lead tracking-normal leading-[22px] mt-1.5 whitespace-pre-line" 
-                  :class="widget.props.isSolidSpace ? 'text-neutral-700' : 'text-[#ffffff]'"
+                  :class="!isHeroDarkSurface(widget) ? 'text-neutral-700' : 'text-[#ffffff]'"
                 >
                   {{ widget.props.subtitle || widget.props.subheadline }}
                 </p>
@@ -641,19 +644,10 @@
                     @click.stop="handleHeroCtaClick(widget, 'primary')"
                     :disabled="isButtonInactive(widget, 'primary')"
                     :class="[
-                      isButtonInactive(widget, 'primary')
-                        ? ((widget.props.variant === 'white' || widget.props.buttonVariant === 'white')
-                            ? '!bg-[#e5e5e5] !text-[#8e8e93] cursor-not-allowed pointer-events-none'
-                            : '!bg-[#262626] !text-[#737373] cursor-not-allowed pointer-events-none')
-                        : ((widget.props.variant === 'white' || widget.props.buttonVariant === 'white')
-                            ? 'bg-white text-black shadow-none apple-cta-btn-white apple-cta-btn'
-                            : (widget.props.variant === 'black' || widget.props.buttonVariant === 'black')
-                              ? 'bg-black text-white apple-cta-btn-dark apple-cta-btn'
-                              : (widget.props.isSolidSpace 
-                                  ? 'bg-black text-white apple-cta-btn-dark apple-cta-btn' 
-                                  : 'bg-white text-black shadow-none apple-cta-btn-white apple-cta-btn')),
-                      'font-707 font-medium text-btn h-[48px] px-[16px] py-[12px] cursor-pointer whitespace-nowrap flex items-center justify-center uppercase border-0 border-none outline-none'
+                      getSingleButtonClass(widget, isHeroDarkSurface(widget)),
+                      'font-707 font-medium text-btn h-[48px] px-[16px] py-[12px] cursor-pointer whitespace-nowrap flex items-center justify-center uppercase outline-none'
                     ]"
+                    :style="getButtonCustomStyle(widget, 'primary')"
                   >
                     {{ widget.props.buttonText || widget.props.ctaLabel || widget.props.label || 'Action' }}
                   </button>
@@ -667,7 +661,8 @@
                       type="button"
                       @click.stop="handleHeroCtaClick(widget, 'primary')"
                       :disabled="isButtonInactive(widget, 'primary')"
-                      :class="getDualPrimaryButtonClass(widget, !widget.props.isSolidSpace)"
+                      :class="getDualPrimaryButtonClass(widget, isHeroDarkSurface(widget))"
+                      :style="getButtonCustomStyle(widget, 'primary')"
                       class="w-full h-[48px] px-[12px] py-[12px] rounded-[0px] flex items-center justify-center gap-[8px] font-707 font-medium text-[13px] leading-[18px] tracking-normal cursor-pointer outline-none shadow-none"
                     >
                       <span class="truncate uppercase">{{ widget.props.buttonText || widget.props.ctaLabel || widget.props.label || 'YES' }}</span>
@@ -677,7 +672,8 @@
                       type="button"
                       @click.stop="handleHeroCtaClick(widget, 'secondary')"
                       :disabled="isButtonInactive(widget, 'secondary')"
-                      :class="getDualSecondaryButtonClass(widget, !widget.props.isSolidSpace)"
+                      :class="getDualSecondaryButtonClass(widget, isHeroDarkSurface(widget))"
+                      :style="getButtonCustomStyle(widget, 'secondary')"
                       class="w-full h-[48px] px-[12px] py-[12px] rounded-[0px] flex items-center justify-center gap-[8px] font-707 font-medium text-[13px] leading-[18px] tracking-normal cursor-pointer outline-none shadow-none"
                     >
                       <span class="truncate uppercase">{{ widget.props.secondaryLabel || 'NO' }}</span>
@@ -1845,17 +1841,9 @@
                   type="button"
                   @click.stop="handleActionButtonClick(widget, 'primary')"
                   :disabled="isButtonInactive(widget, 'primary')"
-                  :class="[
-                    isButtonInactive(widget, 'primary')
-                      ? ((widget.props.variant === 'white' || widget.props.buttonVariant === 'white')
-                          ? '!bg-[#e5e5e5] !text-[#8e8e93] cursor-not-allowed pointer-events-none'
-                          : '!bg-[#262626] !text-[#737373] cursor-not-allowed pointer-events-none')
-                      : ((widget.props.variant === 'white' || widget.props.buttonVariant === 'white')
-                          ? 'bg-white text-black apple-cta-btn-white apple-cta-btn'
-                          : 'bg-black text-white apple-cta-btn-dark apple-cta-btn')
-                  ]"
-                  :style="{ height: `${widget.props.height || 48}px` }"
-                  class="w-full px-[16px] py-[12px] rounded-[0px] flex items-center justify-center gap-[10px] font-707 font-medium text-[14px] leading-[18px] tracking-normal cursor-pointer border-0 border-none outline-none shadow-none"
+                  :class="getSingleButtonClass(widget, false)"
+                  :style="getButtonCustomStyle(widget, 'primary', { height: `${widget.props.height || 48}px` })"
+                  class="w-full px-[16px] py-[12px] rounded-[0px] flex items-center justify-center gap-[10px] font-707 font-medium text-[14px] leading-[18px] tracking-normal cursor-pointer outline-none shadow-none"
                 >
                   <span class="whitespace-nowrap uppercase">{{ widget.props.label || 'BUTTON CTA' }}</span>
                 </button>
@@ -1871,7 +1859,7 @@
                     @click.stop="handleActionButtonClick(widget, 'primary')"
                     :disabled="isButtonInactive(widget, 'primary')"
                     :class="getDualPrimaryButtonClass(widget)"
-                    :style="{ height: `${widget.props.height || 48}px` }"
+                    :style="getButtonCustomStyle(widget, 'primary', { height: `${widget.props.height || 48}px` })"
                     class="w-full px-[12px] py-[12px] rounded-[0px] flex items-center justify-center gap-[8px] font-707 font-medium text-[13px] leading-[18px] tracking-normal cursor-pointer outline-none shadow-none"
                   >
                     <span class="truncate uppercase">{{ widget.props.label || 'YES' }}</span>
@@ -1883,7 +1871,7 @@
                     @click.stop="handleActionButtonClick(widget, 'secondary')"
                     :disabled="isButtonInactive(widget, 'secondary')"
                     :class="getDualSecondaryButtonClass(widget)"
-                    :style="{ height: `${widget.props.height || 48}px` }"
+                    :style="getButtonCustomStyle(widget, 'secondary', { height: `${widget.props.height || 48}px` })"
                     class="w-full px-[12px] py-[12px] rounded-[0px] flex items-center justify-center gap-[8px] font-707 font-medium text-[13px] leading-[18px] tracking-normal cursor-pointer outline-none shadow-none"
                   >
                     <span class="truncate uppercase">{{ widget.props.secondaryLabel || 'NO' }}</span>
@@ -3066,9 +3054,9 @@ more</span>
         @mouseleave="hoveredWidgetId = null"
         class="absolute bottom-0 inset-x-0 z-30 w-full p-0 transition-all duration-300 select-none group/sticky cursor-pointer"
         :class="[
-          isStickyButtonOnDarkBackground
+          isStickyBarTransparent
             ? 'bg-transparent'
-            : (stickyButtonForThisPage.type === 'MenuCatalog' ? 'bg-[#f2f2f2]' : 'bg-white border-t border-black/5'),
+            : (stickyButtonForThisPage.type === 'MenuCatalog' ? 'bg-[#f2f2f2]' : 'bg-[#f2f2f2] border-t border-black/5'),
           copyFocusTarget
             ? (isStickyCtaCopyFocused ? '!z-40 opacity-100' : 'opacity-20')
             : ''
@@ -3156,18 +3144,24 @@ more</span>
                   ? 'bg-black text-white/90 cursor-wait transition-colors duration-300'
                   : (stickyButtonForThisPage.type === 'MenuCatalog' && stickyButtonForThisPage.props?.layoutMode !== 'grid' && menuCatalogActiveSoldOut[stickyButtonForThisPage.id]) || isButtonInactive(stickyButtonForThisPage, 'primary')
                     ? ((stickyButtonForThisPage.props?.variant === 'white' || stickyButtonForThisPage.props?.buttonVariant === 'white')
-                        ? '!bg-[#e5e5e5] !text-[#8e8e93] cursor-not-allowed pointer-events-none'
-                        : '!bg-[#262626] !text-[#737373] cursor-not-allowed pointer-events-none')
-                    : ((stickyButtonForThisPage.props?.variant === 'white' || stickyButtonForThisPage.props?.buttonVariant === 'white')
-                        ? 'bg-white text-black apple-cta-btn-white border-t border-black/10 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] apple-cta-btn'
-                        : (stickyButtonForThisPage.props?.variant === 'black' || stickyButtonForThisPage.props?.buttonVariant === 'black')
-                          ? 'bg-black text-white apple-cta-btn-dark apple-cta-btn'
-                          : (isStickyButtonOnDarkBackground
-                              ? 'bg-white text-black apple-cta-btn-white border-t border-black/10 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] apple-cta-btn'
-                              : 'bg-black text-white apple-cta-btn-dark apple-cta-btn'))
+                        ? '!bg-[#e5e5e5] !text-[#8e8e93] border-0 border-none cursor-not-allowed pointer-events-none'
+                        : '!bg-[#262626] !text-[#737373] border-0 border-none cursor-not-allowed pointer-events-none')
+                    : ((stickyButtonForThisPage.props?.variant === 'custom' || stickyButtonForThisPage.props?.buttonVariant === 'custom')
+                        ? 'apple-cta-btn border-0 border-none'
+                        : (stickyButtonForThisPage.props?.variant === 'ghost' || stickyButtonForThisPage.props?.buttonVariant === 'ghost')
+                          ? (isStickyButtonOnDarkBackground
+                              ? 'bg-transparent text-white border-[0.5px] border-solid border-white hover:bg-white/10'
+                              : 'bg-transparent text-black border-[0.5px] border-solid border-black hover:bg-black/5')
+                          : (stickyButtonForThisPage.props?.variant === 'white' || stickyButtonForThisPage.props?.buttonVariant === 'white')
+                            ? 'bg-white text-black apple-cta-btn-white border-t border-black/10 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] apple-cta-btn'
+                            : (stickyButtonForThisPage.props?.variant === 'black' || stickyButtonForThisPage.props?.buttonVariant === 'black')
+                              ? 'bg-black text-white apple-cta-btn-dark border-0 border-none apple-cta-btn'
+                              : (isStickyButtonOnDarkBackground
+                                  ? 'bg-white text-black apple-cta-btn-white border-t border-black/10 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] apple-cta-btn'
+                                  : 'bg-black text-white apple-cta-btn-dark border-0 border-none apple-cta-btn'))
           ]"
-          :style="stickyButtonStyle"
-          class="w-full px-[16px] py-[12px] rounded-none flex items-center justify-center gap-[10px] font-707 font-medium text-[14px] leading-[18px] tracking-normal cursor-pointer border-0 border-none outline-none shadow-none"
+          :style="getButtonCustomStyle(stickyButtonForThisPage, 'primary', stickyButtonStyle)"
+          class="w-full px-[16px] py-[12px] rounded-none flex items-center justify-center gap-[10px] font-707 font-medium text-[14px] leading-[18px] tracking-normal cursor-pointer outline-none shadow-none"
         >
           <!-- Ticket PDF Preparing / Ready Icons -->
           <Loader2
@@ -3235,7 +3229,7 @@ more</span>
           :style="isLivePage ? { paddingBottom: 'calc(10px + env(safe-area-inset-bottom, 0px))' } : undefined"
           :class="[
             stickyButtonForThisPage.props?.dualOrientation === 'vertical' ? 'flex flex-col gap-2 w-full p-2.5' : 'grid grid-cols-2 gap-2.5 w-full p-2.5',
-            isStickyButtonOnDarkBackground ? 'bg-transparent' : 'bg-white border-t border-black/10 shadow-[0_-4px_20px_rgba(0,0,0,0.08)]'
+            isStickyBarTransparent ? 'bg-transparent' : 'bg-[#f2f2f2] border-t border-black/10 shadow-[0_-4px_20px_rgba(0,0,0,0.06)]'
           ]"
         >
           <!-- Primary (Yes / Agree) -->
@@ -3244,7 +3238,7 @@ more</span>
             @click.stop="handleActionButtonClick(stickyButtonForThisPage, 'primary')"
             :disabled="isButtonInactive(stickyButtonForThisPage, 'primary')"
             :class="getDualPrimaryButtonClass(stickyButtonForThisPage, isStickyButtonOnDarkBackground)"
-            :style="stickyDualButtonStyle"
+            :style="getButtonCustomStyle(stickyButtonForThisPage, 'primary', stickyDualButtonStyle)"
             class="w-full px-[12px] py-[12px] rounded-[0px] flex items-center justify-center gap-[8px] font-707 font-medium text-[13px] leading-[18px] tracking-normal cursor-pointer outline-none shadow-none"
           >
             <span class="truncate uppercase">{{ stickyButtonForThisPage.props?.label || stickyButtonForThisPage.props?.buttonText || stickyButtonForThisPage.props?.ctaLabel || 'YES' }}</span>
@@ -3256,7 +3250,7 @@ more</span>
             @click.stop="handleActionButtonClick(stickyButtonForThisPage, 'secondary')"
             :disabled="isButtonInactive(stickyButtonForThisPage, 'secondary')"
             :class="getDualSecondaryButtonClass(stickyButtonForThisPage, isStickyButtonOnDarkBackground)"
-            :style="stickyDualButtonStyle"
+            :style="getButtonCustomStyle(stickyButtonForThisPage, 'secondary', stickyDualButtonStyle)"
             class="w-full px-[12px] py-[12px] rounded-[0px] flex items-center justify-center gap-[8px] font-707 font-medium text-[13px] leading-[18px] tracking-normal cursor-pointer outline-none shadow-none"
           >
             <span class="truncate uppercase">{{ stickyButtonForThisPage.props?.secondaryLabel || 'NO' }}</span>
@@ -4761,6 +4755,7 @@ import { normalizeCtaAction, normalizeExternalUrl, resolveTargetPageIndex, resol
 import { resolveUploadExtensions, formatUploadHelperSummary } from './uploadFieldConfig.ts';
 import { responsiveImgAttrs, placeholderStyle, sizedUrl, isVideoUrl } from '../../services/responsiveImage.ts';
 import { vIosAutoplay } from '../../utils/iosVideoAutoplay.ts';
+import { isLightHex, isValidHex, normalizeHex } from '../../utils/colorUtils.ts';
 import { TICKET_CONTEXT_KEY, TICKET_SOURCE_KEY, TICKET_CANVAS, ticketFieldMeta, type TicketFieldKey } from './ticket/ticketFields.ts';
 import { DEFAULT_TRACK_NOTICE, fillTrackNotice } from './trackNotice.ts';
 import { defaultTicketPage } from './ticket/ticketDesign.ts';
@@ -9097,31 +9092,95 @@ function isButtonInactive(widget: any, target: 'primary' | 'secondary' = 'primar
   return false;
 }
 
+function isHeroSolidColor(widget: any): boolean {
+  return widget?.props?.backgroundMode === 'solid' && isValidHex(widget?.props?.solidBackgroundColor);
+}
+
+function isHeroDarkSurface(widget: any): boolean {
+  if (!widget) return false;
+  if (isHeroSolidColor(widget)) {
+    return !isLightHex(widget.props.solidBackgroundColor);
+  }
+  return !!widget.props?.imageUrl && !widget.props?.isSolidSpace;
+}
+
+function getButtonCustomStyle(
+  widget: any,
+  target: 'primary' | 'secondary' = 'primary',
+  baseStyle?: Record<string, any>
+): Record<string, any> | undefined {
+  const variant = target === 'secondary'
+    ? widget?.props?.secondaryVariant
+    : (widget?.props?.variant || widget?.props?.buttonVariant);
+  if (variant !== 'custom' || isButtonInactive(widget, target)) {
+    return baseStyle;
+  }
+  const rawHex = target === 'secondary'
+    ? widget?.props?.secondaryCustomColor
+    : widget?.props?.customColor;
+  const hex = normalizeHex(rawHex, target === 'secondary' ? '#111111' : '#0D72CB');
+  return {
+    ...(baseStyle || {}),
+    backgroundColor: hex,
+    color: isLightHex(hex) ? '#111111' : '#FFFFFF'
+  };
+}
+
+function getSingleButtonClass(widget: any, onDarkBg = false): string {
+  const variant = widget?.props?.variant || widget?.props?.buttonVariant;
+  if (isButtonInactive(widget, 'primary')) {
+    return variant === 'white'
+      ? '!bg-[#e5e5e5] !text-[#8e8e93] border-0 border-none cursor-not-allowed pointer-events-none'
+      : '!bg-[#262626] !text-[#737373] border-0 border-none cursor-not-allowed pointer-events-none';
+  }
+  if (variant === 'custom') {
+    return 'apple-cta-btn border-0 border-none';
+  }
+  if (variant === 'ghost') {
+    return onDarkBg
+      ? 'bg-transparent text-white border-[0.5px] border-solid border-white hover:bg-white/10'
+      : 'bg-transparent text-black border-[0.5px] border-solid border-black hover:bg-black/5';
+  }
+  if (variant === 'white' || (!variant && onDarkBg)) {
+    return 'bg-white text-black shadow-none apple-cta-btn-white apple-cta-btn border-0 border-none';
+  }
+  return 'bg-black text-white apple-cta-btn-dark apple-cta-btn border-0 border-none';
+}
+
 function getDualPrimaryButtonClass(widget: any, fallbackOnDark = false): string {
   const variant = widget?.props?.variant || widget?.props?.buttonVariant;
   const isWhite = variant === 'white' || (!variant && fallbackOnDark);
   if (isButtonInactive(widget, 'primary')) {
     return isWhite
-      ? '!bg-[#e5e5e5] !text-[#8e8e93] cursor-not-allowed pointer-events-none'
-      : '!bg-[#262626] !text-[#737373] cursor-not-allowed pointer-events-none';
+      ? '!bg-[#e5e5e5] !text-[#8e8e93] border-0 border-none cursor-not-allowed pointer-events-none'
+      : '!bg-[#262626] !text-[#737373] border-0 border-none cursor-not-allowed pointer-events-none';
+  }
+  if (variant === 'custom') {
+    return 'apple-cta-btn border-0 border-none';
+  }
+  if (variant === 'ghost') {
+    return fallbackOnDark
+      ? 'bg-transparent text-white border-[0.5px] border-solid border-white hover:bg-white/10'
+      : 'bg-transparent text-black border-[0.5px] border-solid border-black hover:bg-black/5';
   }
   return isWhite
-    ? 'bg-white text-black apple-cta-btn-white border border-black/10'
-    : 'bg-black text-white apple-cta-btn-dark';
+    ? 'bg-white text-black apple-cta-btn-white border-[0.5px] border-solid border-black/15'
+    : 'bg-black text-white apple-cta-btn-dark border-0 border-none';
 }
 
 function getDualSecondaryButtonClass(widget: any, onDarkBg = false): string {
   if (isButtonInactive(widget, 'secondary')) {
-    return '!bg-[#e5e5e5] !text-[#8e8e93] cursor-not-allowed pointer-events-none';
+    return '!bg-[#e5e5e5] !text-[#8e8e93] border-0 border-none cursor-not-allowed pointer-events-none';
   }
   const sec = widget?.props?.secondaryVariant;
-  if (sec === 'black') return 'bg-black text-white apple-cta-btn-dark';
+  if (sec === 'custom') return 'apple-cta-btn border-0 border-none';
+  if (sec === 'black') return 'bg-black text-white apple-cta-btn-dark border-0 border-none';
   if (sec === 'ghost') {
     return onDarkBg
-      ? 'bg-transparent text-white border border-white/50 hover:bg-white/10'
-      : 'bg-transparent text-black border border-black/25 hover:bg-black/5';
+      ? 'bg-transparent text-white border-[0.5px] border-solid border-white hover:bg-white/10'
+      : 'bg-transparent text-black border-[0.5px] border-solid border-black hover:bg-black/5';
   }
-  return 'bg-white text-black apple-cta-btn-white border border-black/10 hover:bg-neutral-50';
+  return 'bg-white text-black apple-cta-btn-white border-[0.5px] border-solid border-black/15 hover:bg-neutral-50';
 }
 
 const isModalDualButtons = computed(() => {
@@ -9135,7 +9194,7 @@ function getModalButtonClass(style?: string): string {
     return 'apple-cta-btn-white bg-white text-black hover:bg-neutral-50 active:bg-neutral-100 border-[0.5px] border-black/20';
   }
   if (style === 'ghost') {
-    return 'bg-transparent text-black border-[0.5px] border-black/25 hover:bg-black/5 active:bg-black/10';
+    return 'bg-transparent text-black border-[0.5px] border-solid border-black hover:bg-black/5 active:bg-black/10';
   }
   return 'apple-cta-btn apple-cta-btn-dark bg-black text-white hover:bg-neutral-900 active:bg-neutral-800 border-0 border-none';
 }
@@ -9383,24 +9442,45 @@ const stickyButtonForThisPage = computed(() => {
   return null;
 });
 
+const isStickyButtonOverHero = computed(() => {
+  if (!stickyButtonForThisPage.value) return false;
+  if (stickyButtonForThisPage.value.type === 'HeroDrop') return true;
+  const tree = inFlowWidgets.value;
+  return tree.length > 0 && tree[tree.length - 1]?.type === 'HeroDrop';
+});
+
 const isStickyButtonOnDarkBackground = computed(() => {
   if (!stickyButtonForThisPage.value) return false;
 
   // 1. If sticky button is defined on a HeroDrop widget directly:
   if (stickyButtonForThisPage.value.type === 'HeroDrop') {
-    const hero = stickyButtonForThisPage.value;
-    return !!hero.props?.imageUrl && !hero.props?.isSolidSpace;
+    return isHeroDarkSurface(stickyButtonForThisPage.value);
   }
 
   // 2. If it's an ActionButton, check if it sits directly over a Hero banner at the bottom of the page
   const tree = inFlowWidgets.value;
   const bottomHero = tree.length > 0 && tree[tree.length - 1]?.type === 'HeroDrop' ? tree[tree.length - 1] : null;
   if (bottomHero) {
-    return !!bottomHero.props?.imageUrl && !bottomHero.props?.isSolidSpace;
+    return isHeroDarkSurface(bottomHero);
   }
 
   // 3. Fallback to ActionButton variant
   return stickyButtonForThisPage.value.props?.variant === 'white';
+});
+
+const isStickyBarTransparent = computed(() => {
+  const btn = stickyButtonForThisPage.value;
+  if (!btn) return false;
+  if (btn.props?.layoutMode === 'dual') {
+    if (btn.props?.dualBarBackground === 'transparent') return true;
+    if (btn.props?.dualBarBackground === 'solid') return false;
+    // Default: automatically stay transparent when sitting in front of a Hero Banner (photo, video, or solid color)
+    return isStickyButtonOverHero.value || isStickyButtonOnDarkBackground.value;
+  }
+  if (btn.props?.variant === 'ghost' || btn.props?.buttonVariant === 'ghost') {
+    return isStickyButtonOverHero.value || isStickyButtonOnDarkBackground.value;
+  }
+  return isStickyButtonOnDarkBackground.value;
 });
 
 /**
@@ -9494,6 +9574,7 @@ function handleDrop(e: DragEvent, targetIndex?: number) {
           const existingHero = activePage.value.widget_tree[targetIndex!];
           editorStore.updateWidgetProps(existingHero.id, {
             imageUrl: dataUrl,
+            backgroundMode: 'media',
             isSolidSpace: false
           });
           editorStore.selectWidget(existingHero.id);
@@ -9533,6 +9614,7 @@ function handleDrop(e: DragEvent, targetIndex?: number) {
           if (savedMedia?.url && targetId) {
             editorStore.updateWidgetProps(targetId, {
               imageUrl: savedMedia.url,
+              backgroundMode: 'media',
               isSolidSpace: false
             });
           }

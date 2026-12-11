@@ -102,7 +102,11 @@ const targetWidget = computed(() => {
 const styleSummary = computed(() => {
   const p = targetWidget.value?.props;
   if (!p) return '';
-  const variant = p.variant === 'white' ? pick('Light', 'Terang') : pick('Dark', 'Gelap');
+  const variant = p.variant === 'custom' && p.customColor
+    ? String(p.customColor).toUpperCase()
+    : (p.variant === 'ghost'
+        ? pick('Outline', 'Garis')
+        : (p.variant === 'white' ? pick('Light', 'Terang') : pick('Dark', 'Gelap')));
   const isSticky = (p.positionMode || 'in-flow') === 'sticky-bottom';
   const rawH = Number(p.height);
   const height = isSticky

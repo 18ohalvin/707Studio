@@ -29,8 +29,47 @@
     <div class="flex-1 overflow-y-auto w-full pb-[24px] no-scrollbar flex flex-col">
       <!-- 1. Media & Brand Logo (Open by default) -->
       <InspectorSection :title="pick('Banner & Brand Logo', 'Banner & Logo Brand')" :default-open="true">
-      <!-- Upload or Drag Media Section -->
-      <div class="content-stretch flex flex-col items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
+      <!-- Background Type Switcher: Media vs Solid Color -->
+      <div class="content-stretch flex flex-col gap-[12px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
+        <div class="flex items-center justify-between w-full gap-2">
+          <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
+            {{ pick('Background', 'Latar Banner') }}
+          </p>
+          <div class="grid grid-cols-2 gap-[4px] p-[3px] rounded-[8px] bg-black/[0.045] border border-black/[0.05]">
+            <button
+              type="button"
+              @click="setBackgroundMode('media')"
+              class="h-[28px] px-[10px] rounded-[6px] font-sans text-[11.5px] font-medium transition-all cursor-pointer flex items-center justify-center"
+              :class="backgroundMode === 'media'
+                ? 'bg-white text-black shadow-[0_1px_3px_rgba(0,0,0,0.12)]'
+                : 'text-neutral-500 hover:text-black'"
+            >
+              {{ pick('Media', 'Media') }}
+            </button>
+            <button
+              type="button"
+              @click="setBackgroundMode('solid')"
+              class="h-[28px] px-[10px] rounded-[6px] font-sans text-[11.5px] font-medium transition-all cursor-pointer flex items-center justify-center"
+              :class="backgroundMode === 'solid'
+                ? 'bg-white text-black shadow-[0_1px_3px_rgba(0,0,0,0.12)]'
+                : 'text-neutral-500 hover:text-black'"
+            >
+              {{ pick('Solid Color', 'Warna Solid') }}
+            </button>
+          </div>
+        </div>
+
+        <!-- Solid Color Interactive Adobe-Style Picker -->
+        <div v-if="backgroundMode === 'solid'" class="w-full pt-[2px]">
+          <StudioColorPicker
+            v-model="solidBackgroundColor"
+            default-color="#111111"
+            :default-open="true"
+          />
+        </div>
+
+        <!-- Upload or Drag Media Section (Media Mode Only) -->
+        <template v-else>
         <input 
           type="file" 
           ref="fileInputRef" 
@@ -138,6 +177,7 @@
             />
           </button>
         </div>
+        </template>
       </div>
 
       <!-- Ratio Presets -->
@@ -158,7 +198,7 @@
         </div>
 
         <!-- Interactive Crop & Move Studio Button (Images only; video uses Fit/Fill framing) -->
-        <div v-if="currentImageUrl && !isCurrentSolidSpace && !isCurrentMediaVideo" class="w-full flex flex-col gap-2 pt-1">
+        <div v-if="backgroundMode === 'media' && currentImageUrl && !isCurrentSolidSpace && !isCurrentMediaVideo" class="w-full flex flex-col gap-2 pt-1">
           <button
             type="button"
             @click="editorStore.openCropStudio"
@@ -179,8 +219,8 @@
         </div>
       </div>
 
-      <!-- Set Media Fits -->
-      <div class="content-stretch flex flex-col gap-[8px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0] relative">
+      <!-- Set Media Fits (Media Mode Only) -->
+      <div v-if="backgroundMode === 'media'" class="content-stretch flex flex-col gap-[8px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0] relative">
         <div class="flex items-center gap-1.5">
           <p class="font-707 font-medium text-[13px] leading-[18px] text-black whitespace-nowrap">
             {{ pick('Image Fit', 'Posisi Gambar') }}
@@ -755,6 +795,8 @@ import { LOGO_HEIGHT, clampLogoHeight, LOGO_VERTICAL_POSITION, clampLogoVertical
 import { sizedUrl, isVideoUrl, isVideoFile, registerVideoBlobUrl, unregisterVideoBlobUrl } from '../../services/responsiveImage.ts';
 import { vIosAutoplay } from '../../utils/iosVideoAutoplay.ts';
 import StudioRangeSlider from '../common/StudioRangeSlider.vue';
+import StudioColorPicker from '../common/StudioColorPicker.vue';
+import { normalizeHex } from '../../utils/colorUtils.ts';
 import { ref, computed, watch, nextTick } from 'vue';
 import { useEditorStore } from '../../stores/editorStore.ts';
 import { X, AlignLeft, AlignCenter, AlignRight, ChevronDown, Check, Trash2, Plus, Crop, Images, Film, Loader2 } from 'lucide-vue-next';
@@ -849,6 +891,28 @@ function handleSubheadlineInput(e: Event) {
 const isDragOverMedia = ref(false);
 const currentImageUrl = ref('');
 const isCurrentSolidSpace = ref(true);
+const backgroundMode = ref<'media' | 'solid'>('media');
+const solidBackgroundColor = ref('#111111');
+
+function setBackgroundMode(mode: 'media' | 'solid') {
+  backgroundMode.value = mode;
+  if (mode === 'solid') {
+    const hex = normalizeHex(solidBackgroundColor.value, '#111111');
+    solidBackgroundColor.value = hex;
+    isCurrentSolidSpace.value = false;
+    updateHeroProps({
+      backgroundMode: 'solid',
+      solidBackgroundColor: hex,
+      isSolidSpace: false
+    });
+  } else {
+    isCurrentSolidSpace.value = !currentImageUrl.value;
+    updateHeroProps({
+      backgroundMode: 'media',
+      isSolidSpace: !currentImageUrl.value
+    });
+  }
+}
 
 const ratios = ['Full screen landing page', 'Dynamic Fit', '3:4', '4:5', '4:3', '16:9', '9:16', '1:1'];
 // The Ticket page's height follows its content, so screen-sized ratios do not apply there.
@@ -1231,7 +1295,11 @@ watch(targetWidget, (widget) => {
     textAlign.value = widget.props.textAlign || 'left';
     textPosition.value = widget.props.textPosition || 'bottom';
     currentImageUrl.value = widget.props.imageUrl || '';
-    isCurrentSolidSpace.value = widget.props.isSolidSpace ?? (!widget.props.imageUrl);
+    backgroundMode.value = widget.props.backgroundMode === 'solid' ? 'solid' : 'media';
+    solidBackgroundColor.value = normalizeHex(widget.props.solidBackgroundColor, '#111111');
+    isCurrentSolidSpace.value = widget.props.backgroundMode === 'solid'
+      ? false
+      : (widget.props.isSolidSpace ?? (!widget.props.imageUrl));
     selectedMediaFit.value = widget.props.mediaFit || 'Fill the screen';
     imagePositionY.value = typeof widget.props.imagePositionY === 'number' 
       ? widget.props.imagePositionY 
@@ -1258,6 +1326,18 @@ watch(targetWidget, (widget) => {
     });
   }
 }, { immediate: true });
+
+watch(solidBackgroundColor, (newHex) => {
+  if (backgroundMode.value !== 'solid') return;
+  const clean = normalizeHex(newHex, '#111111');
+  if (targetWidget.value?.props?.solidBackgroundColor !== clean || targetWidget.value?.props?.backgroundMode !== 'solid') {
+    updateHeroProps({
+      backgroundMode: 'solid',
+      solidBackgroundColor: clean,
+      isSolidSpace: false
+    });
+  }
+});
 
 watch(isBrandLogoEnabled, (newVal) => {
   updateHeroProps({ isBrandLogoEnabled: newVal });

@@ -114,17 +114,17 @@
     <!-- Style Presets (Single Mode) -->
     <div
       v-if="shouldShowStylePresets && layoutMode === 'single'"
-      class="content-stretch flex flex-col gap-[14px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]"
+      class="content-stretch flex flex-col gap-[12px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]"
     >
       <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
         {{ pick('Button Style', 'Gaya Tombol') }}
       </p>
-      <div class="flex gap-[8px] items-center w-full">
+      <div class="grid grid-cols-4 gap-[6px] items-center w-full">
         <button
           type="button"
           @click="setVariant('black')"
           :class="currentVariant === 'black' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
-          class="flex-1 whitespace-nowrap content-stretch flex h-[36px] items-center justify-center px-[16px] py-[6px] rounded-[8px] text-[12px] font-707 cursor-pointer"
+          class="whitespace-nowrap content-stretch flex h-[34px] items-center justify-center px-[8px] py-[4px] rounded-[8px] text-[11.5px] font-707 cursor-pointer"
         >
           {{ pick('Black', 'Hitam') }}
         </button>
@@ -132,10 +132,39 @@
           type="button"
           @click="setVariant('white')"
           :class="currentVariant === 'white' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
-          class="flex-1 whitespace-nowrap content-stretch flex h-[36px] items-center justify-center px-[16px] py-[6px] rounded-[8px] text-[12px] font-707 cursor-pointer"
+          class="whitespace-nowrap content-stretch flex h-[34px] items-center justify-center px-[8px] py-[4px] rounded-[8px] text-[11.5px] font-707 cursor-pointer"
         >
           {{ pick('White', 'Putih') }}
         </button>
+        <button
+          type="button"
+          @click="setVariant('ghost')"
+          :class="currentVariant === 'ghost' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
+          class="whitespace-nowrap content-stretch flex h-[34px] items-center justify-center px-[8px] py-[4px] rounded-[8px] text-[11.5px] font-707 cursor-pointer"
+        >
+          {{ pick('Outline', 'Garis') }}
+        </button>
+        <button
+          type="button"
+          @click="setVariant('custom')"
+          :class="currentVariant === 'custom' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
+          class="whitespace-nowrap content-stretch flex h-[34px] items-center justify-center gap-[5px] px-[8px] py-[4px] rounded-[8px] text-[11.5px] font-707 cursor-pointer"
+        >
+          <span
+            class="size-[10px] rounded-full border border-black/20 shrink-0"
+            :style="{ backgroundColor: customButtonColor }"
+          />
+          <span>{{ pick('Color', 'Warna') }}</span>
+        </button>
+      </div>
+
+      <!-- Optional Adobe-Style Solid Color Picker for Button -->
+      <div v-if="currentVariant === 'custom'" class="w-full pt-[4px]">
+        <StudioColorPicker
+          v-model="customButtonColor"
+          default-color="#0D72CB"
+          :default-open="true"
+        />
       </div>
     </div>
 
@@ -148,12 +177,12 @@
         <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
           {{ pick('Button 1 Style', 'Gaya Tombol 1') }}
         </p>
-        <div class="flex gap-[8px] items-center w-full">
+        <div class="grid grid-cols-4 gap-[6px] items-center w-full">
           <button
             type="button"
             @click="setVariant('black')"
             :class="currentVariant === 'black' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
-            class="flex-1 whitespace-nowrap content-stretch flex h-[34px] items-center justify-center px-[12px] py-[4px] rounded-[8px] text-[11.5px] font-707 cursor-pointer"
+            class="whitespace-nowrap content-stretch flex h-[34px] items-center justify-center px-[6px] py-[4px] rounded-[8px] text-[11px] font-707 cursor-pointer"
           >
             {{ pick('Black', 'Hitam') }}
           </button>
@@ -161,10 +190,38 @@
             type="button"
             @click="setVariant('white')"
             :class="currentVariant === 'white' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
-            class="flex-1 whitespace-nowrap content-stretch flex h-[34px] items-center justify-center px-[12px] py-[4px] rounded-[8px] text-[11.5px] font-707 cursor-pointer"
+            class="whitespace-nowrap content-stretch flex h-[34px] items-center justify-center px-[6px] py-[4px] rounded-[8px] text-[11px] font-707 cursor-pointer"
           >
             {{ pick('White', 'Putih') }}
           </button>
+          <button
+            type="button"
+            @click="setVariant('ghost')"
+            :class="currentVariant === 'ghost' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
+            class="whitespace-nowrap content-stretch flex h-[34px] items-center justify-center px-[6px] py-[4px] rounded-[8px] text-[11px] font-707 cursor-pointer"
+          >
+            {{ pick('Outline', 'Garis') }}
+          </button>
+          <button
+            type="button"
+            @click="setVariant('custom')"
+            :class="currentVariant === 'custom' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
+            class="whitespace-nowrap content-stretch flex h-[34px] items-center justify-center gap-[4px] px-[6px] py-[4px] rounded-[8px] text-[11px] font-707 cursor-pointer"
+          >
+            <span
+              class="size-[9px] rounded-full border border-black/20 shrink-0"
+              :style="{ backgroundColor: customButtonColor }"
+            />
+            <span>{{ pick('Color', 'Warna') }}</span>
+          </button>
+        </div>
+
+        <div v-if="currentVariant === 'custom'" class="w-full pt-[4px]">
+          <StudioColorPicker
+            v-model="customButtonColor"
+            default-color="#0D72CB"
+            :default-open="true"
+          />
         </div>
       </div>
 
@@ -172,12 +229,12 @@
         <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
           {{ pick('Button 2 Style', 'Gaya Tombol 2') }}
         </p>
-        <div class="grid grid-cols-3 gap-[6px] items-center w-full">
+        <div class="grid grid-cols-4 gap-[6px] items-center w-full">
           <button
             type="button"
             @click="setSecondaryVariant('white')"
             :class="currentSecondaryVariant === 'white' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
-            class="whitespace-nowrap content-stretch flex h-[34px] items-center justify-center px-[8px] py-[4px] rounded-[8px] text-[11.5px] font-707 cursor-pointer"
+            class="whitespace-nowrap content-stretch flex h-[34px] items-center justify-center px-[6px] py-[4px] rounded-[8px] text-[11px] font-707 cursor-pointer"
           >
             {{ pick('White', 'Putih') }}
           </button>
@@ -185,17 +242,68 @@
             type="button"
             @click="setSecondaryVariant('ghost')"
             :class="currentSecondaryVariant === 'ghost' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
-            class="whitespace-nowrap content-stretch flex h-[34px] items-center justify-center px-[8px] py-[4px] rounded-[8px] text-[11.5px] font-707 cursor-pointer"
+            class="whitespace-nowrap content-stretch flex h-[34px] items-center justify-center px-[6px] py-[4px] rounded-[8px] text-[11px] font-707 cursor-pointer"
           >
-            {{ pick('Outline', 'Garis Tepi') }}
+            {{ pick('Outline', 'Garis') }}
           </button>
           <button
             type="button"
             @click="setSecondaryVariant('black')"
             :class="currentSecondaryVariant === 'black' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
-            class="whitespace-nowrap content-stretch flex h-[34px] items-center justify-center px-[8px] py-[4px] rounded-[8px] text-[11.5px] font-707 cursor-pointer"
+            class="whitespace-nowrap content-stretch flex h-[34px] items-center justify-center px-[6px] py-[4px] rounded-[8px] text-[11px] font-707 cursor-pointer"
           >
             {{ pick('Black', 'Hitam') }}
+          </button>
+          <button
+            type="button"
+            @click="setSecondaryVariant('custom')"
+            :class="currentSecondaryVariant === 'custom' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
+            class="whitespace-nowrap content-stretch flex h-[34px] items-center justify-center gap-[4px] px-[6px] py-[4px] rounded-[8px] text-[11px] font-707 cursor-pointer"
+          >
+            <span
+              class="size-[9px] rounded-full border border-black/20 shrink-0"
+              :style="{ backgroundColor: secondaryCustomColor }"
+            />
+            <span>{{ pick('Color', 'Warna') }}</span>
+          </button>
+        </div>
+
+        <div v-if="currentSecondaryVariant === 'custom'" class="w-full pt-[4px]">
+          <StudioColorPicker
+            v-model="secondaryCustomColor"
+            default-color="#111111"
+            :default-open="true"
+          />
+        </div>
+      </div>
+
+      <!-- Sticky Dual Bar Background Mode (Transparent to float over Hero Banner vs Solid Bar) -->
+      <div
+        v-if="currentPositionMode === 'sticky-bottom'"
+        class="flex items-center justify-between w-full pt-3 border-t border-black/5 gap-2"
+      >
+        <div class="flex items-center gap-1.5 min-w-0">
+          <p class="font-707 font-medium text-[12px] text-neutral-800 truncate">
+            {{ pick('Bar Background', 'Latar Bar') }}
+          </p>
+          <InfoHint :text="pick('Transparent floats dual buttons directly over the Hero Banner with no white backdrop.', 'Transparan membuat 2 tombol melayang langsung di depan Hero Banner tanpa latar putih.')" />
+        </div>
+        <div class="flex gap-[6px] items-center shrink-0">
+          <button
+            type="button"
+            @click="setDualBarBackground('transparent')"
+            :class="currentDualBarBackground === 'transparent' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
+            class="px-2.5 h-[28px] rounded-[6px] flex items-center justify-center font-707 text-[11px] cursor-pointer transition-all"
+          >
+            {{ pick('Transparent', 'Transparan') }}
+          </button>
+          <button
+            type="button"
+            @click="setDualBarBackground('solid')"
+            :class="currentDualBarBackground === 'solid' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
+            class="px-2.5 h-[28px] rounded-[6px] flex items-center justify-center font-707 text-[11px] cursor-pointer transition-all"
+          >
+            {{ pick('Solid', 'Solid') }}
           </button>
         </div>
       </div>
@@ -344,7 +452,9 @@ import { useEditorStore } from '../../stores/editorStore.ts';
 import { useI18n } from '../../i18n/index.ts';
 import CtaActionControl from './CtaActionControl.vue';
 import InfoHint from '../common/InfoHint.vue';
+import StudioColorPicker from '../common/StudioColorPicker.vue';
 import AiRefineButton from './AiRefineButton.vue';
+import { normalizeHex } from '../../utils/colorUtils.ts';
 import type { WidgetItem } from '../../types/editor.ts';
 
 const props = withDefaults(defineProps<{
@@ -415,16 +525,59 @@ const currentVariant = computed(() => {
   return props.widget.props?.variant || props.widget.props?.buttonVariant || 'black';
 });
 
-function setVariant(variant: 'black' | 'white') {
-  editorStore.updateWidgetProps(props.widget.id, { variant, buttonVariant: variant });
+const customButtonColor = computed<string>({
+  get: () => normalizeHex(props.widget.props?.customColor, '#0D72CB'),
+  set: (hex: string) => {
+    editorStore.updateWidgetProps(props.widget.id, {
+      variant: 'custom',
+      buttonVariant: 'custom',
+      customColor: normalizeHex(hex, '#0D72CB')
+    });
+  }
+});
+
+function setVariant(variant: 'black' | 'white' | 'ghost' | 'custom') {
+  editorStore.updateWidgetProps(props.widget.id, {
+    variant,
+    buttonVariant: variant,
+    ...(variant === 'custom' && !props.widget.props?.customColor ? { customColor: customButtonColor.value } : {})
+  });
 }
 
 const currentSecondaryVariant = computed(() => {
   return props.widget.props?.secondaryVariant || 'white';
 });
 
-function setSecondaryVariant(v: 'white' | 'black' | 'ghost') {
-  editorStore.updateWidgetProps(props.widget.id, { secondaryVariant: v });
+const secondaryCustomColor = computed<string>({
+  get: () => normalizeHex(props.widget.props?.secondaryCustomColor, '#111111'),
+  set: (hex: string) => {
+    editorStore.updateWidgetProps(props.widget.id, {
+      secondaryVariant: 'custom',
+      secondaryCustomColor: normalizeHex(hex, '#111111')
+    });
+  }
+});
+
+function setSecondaryVariant(v: 'white' | 'black' | 'ghost' | 'custom') {
+  editorStore.updateWidgetProps(props.widget.id, {
+    secondaryVariant: v,
+    ...(v === 'custom' && !props.widget.props?.secondaryCustomColor ? { secondaryCustomColor: secondaryCustomColor.value } : {})
+  });
+}
+
+const pageHasHeroBanner = computed(() => {
+  const tree = editorStore.currentPage?.widget_tree || [];
+  return tree.some(w => !w.isHidden && w.type === 'HeroDrop');
+});
+
+const currentDualBarBackground = computed<'transparent' | 'solid'>(() => {
+  const explicit = props.widget.props?.dualBarBackground;
+  if (explicit === 'transparent' || explicit === 'solid') return explicit;
+  return pageHasHeroBanner.value ? 'transparent' : 'solid';
+});
+
+function setDualBarBackground(mode: 'transparent' | 'solid') {
+  editorStore.updateWidgetProps(props.widget.id, { dualBarBackground: mode });
 }
 
 const positionModes = computed(() => {
