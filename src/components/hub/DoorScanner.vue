@@ -1773,6 +1773,10 @@ function openConfirm(guest: Submission) {
 }
 
 function cancelConfirm() {
+  if (pending.value) {
+    lastCameraCode = accessId(pending.value).toLowerCase();
+    lastCameraAt = Date.now();
+  }
   pending.value = null;
   codeInput.value = '';
   nextTick(() => inputRef.value?.focus());
@@ -1851,11 +1855,12 @@ const pendingSessions = computed(() => {
 });
 
 const SCANNER_SYSTEM_KEYS = new Set([
-  'fullname', 'full name', 'name', 'email', 'whatsapp', 'phone', 'mobile', 'hp',
+  'fullname', 'full name', 'name', 'email', 'email address', 'e-mail',
+  'whatsapp', 'whatsapp number', 'phone', 'phone number', 'mobile', 'hp', 'telp', 'telepon',
   'access valid for', 'selected_sessions', 'sessions', 'book your spot',
   'spot / session', 'event_date', 'eventdate', 'event_iso_date',
   'guest type', 'queue_number', 'party_size', 'verification_token',
-  'passcode', 'access_passcode', 'submittedat'
+  'passcode', 'access_passcode', 'submittedat', 'menu wishlist'
 ]);
 
 const IDENTITY_SUBTITLE_KEYS = ['job position', 'job_position', 'role', 'title', 'organization', 'company', 'department'];
@@ -1941,6 +1946,8 @@ const pendingExtraDetails = computed<Array<{ label: string; value: string }>>(()
 async function confirmPending() {
   const g = pending.value;
   if (!g || pendingProblem.value || isChecking.value || showTechLoader.value) return;
+  lastCameraCode = accessId(g).toLowerCase();
+  lastCameraAt = Date.now();
   const guestDisplayName = guestName(g);
   const pSize = showPartySizeStepper.value ? pendingPartySize.value : 1;
   const actionMode = effectiveScanMode.value;
@@ -2465,16 +2472,74 @@ async function toggleTorch() {
   }
 }
 
+let lastCameraCode = '';
+let lastCameraAt = 0;
+let isResolvingCameraCode = false;
+
+async function handleCameraScan(rawCode: string) {
+  const code = String(rawCode || '').trim();
+  if (!code || isChecking.value || isResolvingCameraCode || pending.value || result.value) return;
+  const codeLower = code.toLowerCase();
+  if (codeLower === lastCameraCode && Date.now() - lastCameraAt < 1800) return;
+  lastCameraCode = codeLower;
+  lastCameraAt = Date.now();
+
+  // 1. Instant local lookup from live campaign guest rows — opens Confirmation Modal immediately
+  const matched = (props.rows || []).find(
+    r =>
+      (r.ticket_code && r.ticket_code.toLowerCase() === codeLower) ||
+      (r.id && r.id.toLowerCase() === codeLower)
+  );
+  if (matched) {
+    openConfirm(matched);
+    return;
+  }
+
+  // 2. Fresh-registration fallback: fetch directly from server in case guest just registered <2.5s ago
+  isResolvingCameraCode = true;
+  try {
+    const res = await fetch(`/api/submissions/pass/${encodeURIComponent(code)}`, { cache: 'no-store' });
+    const json = res.ok ? await res.json().catch(() => null) : null;
+    const fetched = json?.data as Submission | undefined;
+    const allowedPageIds = props.pageIds;
+    const inCampaign = !allowedPageIds || allowedPageIds.length === 0 || (fetched?.page_id && allowedPageIds.includes(String(fetched.page_id)));
+    if (fetched && inCampaign) {
+      emit('updated', [fetched]);
+      openConfirm(fetched);
+      return;
+    }
+    showResult({
+      kind: 'invalid',
+      name: '',
+      detail: pick('No pass matches this QR code for this campaign.', 'Tidak ada tiket yang cocok dengan QR ini untuk campaign ini.'),
+      vip: false,
+      tail: code.slice(-6).toUpperCase(),
+      hold: HOLD_PROBLEM_MS
+    });
+  } catch {
+    showResult({
+      kind: 'error',
+      name: '',
+      detail: pick('Could not reach the server to verify this pass.', 'Tidak dapat terhubung ke server untuk verifikasi tiket.'),
+      vip: false,
+      tail: '',
+      hold: HOLD_PROBLEM_MS
+    });
+  } finally {
+    isResolvingCameraCode = false;
+  }
+}
+
 function scanLoop() {
   scanRaf = requestAnimationFrame(async () => {
     if (!cameraOn.value) return;
     const now = performance.now();
-    // Pause decoding whenever checking, showing result, OR reviewing confirmation modal (`pending`).
-    if (decodeFrame && videoRef.value && videoRef.value.readyState >= 2 && !isChecking.value && !result.value && !pending.value && now - lastDetectAt > 220) {
+    // Pause decoding whenever checking, resolving, showing result, OR reviewing confirmation modal (`pending`).
+    if (decodeFrame && videoRef.value && videoRef.value.readyState >= 2 && !isChecking.value && !isResolvingCameraCode && !result.value && !pending.value && now - lastDetectAt > 220) {
       lastDetectAt = now;
       try {
         const value = await decodeFrame(videoRef.value);
-        if (value) submitCode(extractCode(value));
+        if (value) void handleCameraScan(extractCode(value));
       } catch { /* frame not ready */ }
     }
     scanLoop();
