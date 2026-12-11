@@ -45,6 +45,25 @@ function getStoredProjects(): ProjectItem[] {
   return [];
 }
 
+function formatAutoHeading(raw: unknown, maxLen = 26): string {
+  const cleaned = String(raw || '').replace(/\s+/g, ' ').trim();
+  const lower = cleaned.toLowerCase();
+  if (
+    !cleaned ||
+    cleaned.length > maxLen ||
+    lower.includes('untitled') ||
+    lower === 'write your text here' ||
+    lower === 'tulis teks di sini'
+  ) {
+    return '';
+  }
+  // Convert pure ALL-CAPS widget headlines (e.g. "TODAY'S MENU") to clean Title Case ("Today's Menu")
+  if (cleaned === cleaned.toUpperCase() && /[A-Z]/.test(cleaned)) {
+    return cleaned.toLowerCase().replace(/(^|[\s/&(-])([a-z])/g, (_, sep, ch) => `${sep}${ch.toUpperCase()}`);
+  }
+  return cleaned;
+}
+
 /**
  * Intelligently infers a human-readable, brand-standard page purpose
  * based on the widgets placed on the page and its position in the activation flow.
@@ -53,66 +72,83 @@ export function inferPageName(page: ActivationPage, pageIndex: number): string {
   if (page.kind === 'ticket') return 'Ticket (PDF)';
   if (page.kind === 'email') return 'Guest Email';
 
-  const tree = page.widget_tree || [];
+  const tree = (page.widget_tree || []).filter(w => !w.isHidden);
 
   // 1. Pass & E-Ticket
-  if (tree.some(w => w.type === 'LiveQueuePass')) return 'Live Queue Pass';
+  if (tree.some(w => w.type === 'LiveQueuePass' || (w.type === 'GuestEPass' && w.props?.passMode === 'queue'))) {
+    return 'Live Queue Pass';
+  }
   if (tree.some(w => w.type === 'GuestEPass' || w.type === 'PassCTA')) return 'Pass & Confirmation';
 
-  // 2. Forms, Verification & Registration
+  // 2. F&B Menu Catalog
+  const menuCat = tree.find(w => w.type === 'MenuCatalog');
+  if (menuCat) {
+    return formatAutoHeading(menuCat.props?.title || menuCat.props?.heading, 26) || 'Menu Catalog';
+  }
+
+  // 3. Forms, Verification & Registration
   if (tree.some(w => w.type === 'AccessVerification')) return 'Invite Check';
   if (tree.some(w => w.type === 'RaffleForm')) return 'Raffle Registration';
   if (tree.some(w => w.type === 'RsvpForm')) return 'RSVP Form';
   const regForm = tree.find(w => w.type === 'RegistrationForm');
   if (regForm) {
-    const heading = String(regForm.props?.heading || regForm.props?.title || '').trim();
-    if (heading && heading.length <= 24 && !heading.toLowerCase().includes('untitled')) {
-      return heading;
-    }
-    return 'Guest Registration';
+    return formatAutoHeading(regForm.props?.heading || regForm.props?.title, 24) || 'Guest Registration';
   }
 
-  // 3. Selection & Option Picker
+  // 4. Selection & Option Picker
   const choice = tree.find(w => w.type === 'MultipleChoice');
   if (choice) {
-    const title = String(choice.props?.heading || choice.props?.title || choice.props?.question || '').trim();
-    if (title && title.length <= 22 && !title.toLowerCase().includes('untitled')) {
-      return title;
-    }
-    return 'Selection & Options';
+    return formatAutoHeading(choice.props?.heading || choice.props?.title || choice.props?.question, 22) || 'Selection & Options';
   }
 
-  // 4. Rules & Terms
+  // 5. Document Upload & Standalone Form Inputs
+  if (tree.some(w => w.type === 'DocumentUpload')) {
+    const doc = tree.find(w => w.type === 'DocumentUpload');
+    return formatAutoHeading(doc?.props?.title || doc?.props?.heading, 24) || 'Document Upload';
+  }
+  if (tree.some(w => w.type === 'FieldInput')) {
+    const banner = tree.find(w => w.type === 'TextBanner');
+    return formatAutoHeading(banner?.props?.title || banner?.props?.headline, 24) || 'Guest Registration';
+  }
+
+  // 6. Rules & Terms
   if (tree.some(w => w.type === 'RulesAccordion') && tree.length <= 3) {
     return 'Rules & Terms';
   }
 
-  // 5. Lookbook & Product Showcase
+  // 7. Lookbook & Product Showcase
   if (tree.some(w => w.type === 'LookbookCarousel' || w.type === 'ProductGrid')) {
     return 'Product Showcase';
   }
 
-  // 6. Location & Venue
+  // 8. Location & Venue
   if (tree.some(w => w.type === 'LocationCard')) {
     return 'Venue & Location';
   }
 
-  // 7. Video Experience
+  // 9. Video Experience
   if (tree.some(w => w.type === 'VideoPlayer') && tree.length <= 2) {
     return 'Media Experience';
   }
 
-  // 8. Hero Drop
+  // 10. Hero Drop
   if (tree.some(w => w.type === 'HeroDrop')) {
     return pageIndex === 0 ? 'Landing Page' : 'Cover & Overview';
   }
 
-  // 9. Countdown Timer
+  // 11. Countdown Timer
   if (tree.some(w => w.type === 'CountdownTimer') && tree.length <= 2) {
     return 'Drop Countdown';
   }
 
-  // 10. Default Funnel Milestone by Page Index (Zero-confusion fallback)
+  // 12. Standalone Text / Editorial Information Page
+  const textBanner = tree.find(w => w.type === 'TextBanner');
+  if (textBanner) {
+    const heading = formatAutoHeading(textBanner.props?.title || textBanner.props?.headline, 24);
+    if (heading) return heading;
+  }
+
+  // 13. Default Funnel Milestone by Page Index (Zero-confusion fallback)
   if (pageIndex === 0) return 'Landing Page';
   if (pageIndex === 1) return 'Guest Registration';
   if (pageIndex === 2) return 'Pass & Confirmation';
@@ -1023,6 +1059,7 @@ export const useEditorStore = defineStore('editor', () => {
     if (pages.value[0] !== oldRoot) {
       transferRootCampaignMetadata(oldRoot, pages.value[0]);
     }
+    pages.value.forEach((p, idx) => syncPageName(p, idx));
 
     activePageIndex.value = clampedTo;
     if (!isPagesOpen.value) {
@@ -1041,6 +1078,7 @@ export const useEditorStore = defineStore('editor', () => {
     if (index === 0 && pages.value[0]) {
       transferRootCampaignMetadata(oldRoot, pages.value[0]);
     }
+    pages.value.forEach((p, idx) => syncPageName(p, idx));
     if (activePageIndex.value >= pages.value.length) {
       activePageIndex.value = pages.value.length - 1;
     }
@@ -1543,6 +1581,7 @@ export const useEditorStore = defineStore('editor', () => {
       selectedWidgetId.value = null;
     }
     page.updated_at = new Date().toISOString();
+    syncPageName(page, pageIndex);
     pushHistory();
   }
 
@@ -1644,6 +1683,7 @@ export const useEditorStore = defineStore('editor', () => {
     targetPage.widget_tree.push(clonedWidget);
     activePageIndex.value = pIdx;
     selectedWidgetId.value = newId;
+    syncPageName(targetPage, pIdx);
     pushHistory();
     showToast(`Pasted onto Page ${pIdx + 1}`);
   }
@@ -1705,6 +1745,8 @@ export const useEditorStore = defineStore('editor', () => {
     targetPage.widget_tree.splice(insertAt, 0, foundWidget);
     targetPage.updated_at = new Date().toISOString();
     pages.value[sourcePageIdx].updated_at = new Date().toISOString();
+    syncPageName(pages.value[sourcePageIdx], sourcePageIdx);
+    syncPageName(targetPage, targetPageIndex);
     activePageIndex.value = targetPageIndex;
     selectedWidgetId.value = widgetId;
     pushHistory();
@@ -1724,6 +1766,7 @@ export const useEditorStore = defineStore('editor', () => {
           JSON.stringify((prevProps.options || []).map((o: any) => [o?.id, o?.routeAction, o?.routeTargetPageId])));
 
       widget.props = { ...prevProps, ...newProps };
+      syncPageName(currentPage.value, activePageIndex.value);
       if (routePropsChanged) {
         syncCanvasPageOrderToFlow();
       }
@@ -1744,6 +1787,7 @@ export const useEditorStore = defineStore('editor', () => {
     if (!widget) return;
     widget.props = { ...widget.props, ...newProps };
     page.updated_at = new Date().toISOString();
+    syncPageName(page, pageIndex);
     if (opts.syncFlowOrder) {
       syncCanvasPageOrderToFlow();
     }
@@ -1756,9 +1800,11 @@ export const useEditorStore = defineStore('editor', () => {
     if (!page) return;
     const cleaned = String(rawName || '').trim();
     const nextName = cleaned || inferPageName(page, pageIndex);
-    if (page.page_name === nextName && page.title === nextName) return;
+    const nextIsCustom = Boolean(cleaned);
+    if (page.page_name === nextName && page.title === `Page ${pageIndex + 1}: ${nextName}` && page.is_custom_name === nextIsCustom) return;
     page.page_name = nextName;
-    page.title = nextName;
+    page.is_custom_name = nextIsCustom;
+    page.title = `Page ${pageIndex + 1}: ${nextName}`;
     page.updated_at = new Date().toISOString();
     pushHistory();
   }
