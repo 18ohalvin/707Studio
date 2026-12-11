@@ -375,9 +375,9 @@
     >
       <div
         class="flex-1 overflow-y-auto px-[24px] pt-[18px] no-scrollbar"
-        :class="totalWishlistCount > 0 && hasStickyCta ? 'pb-[88px]' : 'pb-[24px]'"
+        :class="hasStickyCta ? 'pb-[88px]' : 'pb-[24px]'"
       >
-        <!-- 1-Column Wide Horizontal Cards (Borderless on #F2F2F2, Full Subtext Description, Bare Blue Checkmark / Qty) -->
+        <!-- 1-Column Wide Horizontal Cards (Borderless on #F2F2F2, Full Subtext Description, Bare Blue Checkmark / Qty when Wishlist ON) -->
         <div
           v-if="gridColumns === 1"
           class="flex flex-col gap-[14px]"
@@ -390,14 +390,14 @@
             @pointerdown.stop
             class="group relative w-full flex items-start gap-[14px] p-[10px] text-left rounded-none border-[1.5px] bg-[#f2f2f2] transition-colors duration-150 cursor-pointer overflow-hidden"
             :class="[
-              isGridItemSelected(item.id)
+              wishlistEnabled && isGridItemSelected(item.id)
                 ? 'border-[#0D72CB]'
                 : ['border-transparent', isItemUnavailable(item) ? 'opacity-60' : 'hover:bg-black/[0.025]']
             ]"
           >
-            <!-- Top-Right Bare 707 Blue Checkmark (1×) or Qty (2×+) — Zero Container -->
+            <!-- Top-Right Bare 707 Blue Checkmark (1×) or Qty (2×+) — Zero Container (Wishlist Mode Only) -->
             <span
-              v-if="getItemTotalQty(item.id) > 0"
+              v-if="wishlistEnabled && getItemTotalQty(item.id) > 0"
               class="pointer-events-none absolute top-[8px] right-[8px] z-20 px-[2px] text-[#0D72CB] flex items-center justify-center"
             >
               <Check v-if="getItemTotalQty(item.id) === 1" class="size-[16px] stroke-[2.5]" />
@@ -470,14 +470,14 @@
             @pointerdown.stop
             class="group relative flex flex-col items-stretch text-left rounded-none border-[1.5px] bg-[#f2f2f2] transition-colors duration-150 cursor-pointer overflow-hidden"
             :class="[
-              isGridItemSelected(item.id)
+              wishlistEnabled && isGridItemSelected(item.id)
                 ? 'border-[#0D72CB]'
                 : ['border-transparent', isItemUnavailable(item) ? 'opacity-60' : 'hover:bg-black/[0.025]']
             ]"
           >
-            <!-- Top-Right Bare 707 Blue Checkmark (1×) or Qty (2×+) — Zero Container -->
+            <!-- Top-Right Bare 707 Blue Checkmark (1×) or Qty (2×+) — Zero Container (Wishlist Mode Only) -->
             <span
-              v-if="getItemTotalQty(item.id) > 0"
+              v-if="wishlistEnabled && getItemTotalQty(item.id) > 0"
               class="pointer-events-none absolute top-[6px] right-[6px] z-20 px-[2px] text-[#0D72CB] flex items-center justify-center"
             >
               <Check v-if="getItemTotalQty(item.id) === 1" class="size-[15px] stroke-[2.5]" />
@@ -755,8 +755,8 @@
             </div>
           </div>
 
-          <!-- Split Sticky Bottom Bar Inside Detail Sheet (− 1 + | ADD / UPDATE / REMOVE) -->
-          <div class="shrink-0 w-full border-t border-black/15 bg-[#f2f2f2]">
+          <!-- Split Sticky Bottom Bar Inside Detail Sheet (− 1 + | ADD / UPDATE / REMOVE) — Shown ONLY when Guest Wishlist is enabled -->
+          <div v-if="wishlistEnabled" class="shrink-0 w-full border-t border-black/15 bg-[#f2f2f2]">
             <div
               v-if="isDetailSelectionSoldOut"
               class="w-full h-[60px] bg-black/10 text-[#737373] font-707 font-medium text-[13.5px] uppercase tracking-[0.06em] flex items-center justify-center"
@@ -924,7 +924,7 @@
          ═══════════════════════════════════════════════════════════════════════ -->
     <Transition name="sheet-slide">
       <div
-        v-if="turntableQtyModalOpen && activeItem"
+        v-if="wishlistEnabled && turntableQtyModalOpen && activeItem"
         class="absolute inset-0 z-[60] flex flex-col justify-end overflow-hidden"
         @click.stop="turntableQtyModalOpen = false"
         @pointerdown.stop
@@ -1292,6 +1292,7 @@ const showCategories = computed(() => props.widgetProps?.showCategories === true
 const showPrice = computed(() => props.widgetProps?.showPrice !== false);
 const showMeta = computed(() => props.widgetProps?.showMeta !== false);
 const showNutrition = computed(() => props.widgetProps?.showNutrition !== false);
+const wishlistEnabled = computed(() => props.widgetProps?.wishlistEnabled === true);
 const hasStickyCta = computed(() =>
   props.widgetProps?.isCtaEnabled !== false &&
   props.widgetProps?.showButton !== false &&
@@ -1909,7 +1910,7 @@ watch(
 );
 
 function openTurntableQtyModal() {
-  if (!activeItem.value || isActiveSelectionSoldOut.value) return;
+  if (!wishlistEnabled.value || !activeItem.value || isActiveSelectionSoldOut.value) return;
   openSizePopoverId.value = null;
   const maxCap = activeMaxAllowedQty.value;
   turntableDraftQty.value = activeSelectionQty.value > 0
@@ -1935,7 +1936,7 @@ function commitTurntableQtyModal() {
 }
 
 function openWishlistSheet() {
-  if (totalWishlistCount.value <= 0) return;
+  if (!wishlistEnabled.value || totalWishlistCount.value <= 0) return;
   openSizePopoverId.value = null;
   wishlistSheetOpen.value = true;
 }

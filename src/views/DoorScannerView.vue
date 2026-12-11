@@ -196,7 +196,7 @@ const { rows, loadError, selectedProjectId, selectedProject, pageIds, refresh, m
 
 const hasMenuCatalog = computed(() => {
   const pages = selectedProject.value?.pages || [];
-  return pages.some(p => (p?.widget_tree || []).some(w => !w.isHidden && w.type === 'MenuCatalog'));
+  return pages.some(p => (p?.widget_tree || []).some(w => !w.isHidden && w.type === 'MenuCatalog' && w.props?.wishlistEnabled === true));
 });
 
 const menuItemImages = computed<Record<string, string>>(() => {

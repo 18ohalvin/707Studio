@@ -84,8 +84,9 @@
       </div>
     </div>
 
-    <!-- Live Guest Quantity Limit Strip (Instant Mid-Day Cap Override) -->
+    <!-- Live Guest Quantity Limit Strip (Only shown when Guest Wishlist mode is enabled) -->
     <div
+      v-if="isWishlistEnabled"
       class="rounded-[18px] border px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 transition-colors"
       :class="dark
         ? 'bg-[#141416] border-white/[0.08] text-white'
@@ -440,6 +441,12 @@ const lastAlertSentCount = ref(0);
 const pendingSoldOutMap = ref<Record<string, string>>({});
 const showMessagePreview = ref(false);
 const draftMessage = ref('');
+
+const isWishlistEnabled = computed(() =>
+  (props.pages || []).some(p =>
+    (p?.widget_tree || []).some((w: any) => w?.type === 'MenuCatalog' && !w.isHidden && w.props?.wishlistEnabled === true)
+  )
+);
 
 const menuItems = computed<MenuCatalogItem[]>(() => {
   const collected: MenuCatalogItem[] = [];

@@ -667,6 +667,26 @@
                 />
                 <span class="relative w-[34px] h-[20px] rounded-full bg-black/15 peer-checked:bg-[#0D72CB] transition-colors after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:size-[16px] after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:after:translate-x-[14px]" />
               </label>
+
+              <div class="pt-2.5 border-t border-black/[0.06]">
+                <label class="flex items-start justify-between gap-3 cursor-pointer">
+                  <div class="flex flex-col gap-[2px] min-w-0">
+                    <span class="text-[12px] font-medium text-black">{{ pick('Guest Wishlist', 'Wishlist Tamu') }}</span>
+                    <span class="text-[11px] text-neutral-500 leading-[1.35]">
+                      {{ wishlistEnabled
+                        ? pick('Guests can pre-select items & quantities before joining the queue.', 'Tamu bisa pilih menu & jumlah sebelum masuk antrean.')
+                        : pick('Off (Catalog Only) — guests browse menu details, then join queue.', 'Mati (Katalog Saja) — tamu cek detail menu, lalu masuk antrean.') }}
+                    </span>
+                  </div>
+                  <input
+                    type="checkbox"
+                    :checked="wishlistEnabled"
+                    @change="updateProp('wishlistEnabled', ($event.target as HTMLInputElement).checked)"
+                    class="sr-only peer"
+                  />
+                  <span class="relative shrink-0 mt-0.5 w-[34px] h-[20px] rounded-full bg-black/15 peer-checked:bg-[#0D72CB] transition-colors after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:size-[16px] after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:after:translate-x-[14px]" />
+                </label>
+              </div>
             </div>
           </div>
         </InspectorSection>
@@ -799,8 +819,8 @@
               <span class="relative shrink-0 w-[34px] h-[20px] rounded-full bg-black/15 peer-checked:bg-[#0D72CB] transition-colors after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:size-[16px] after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:after:translate-x-[14px]" />
             </label>
 
-            <!-- Wishlist Quantity Caps (Overridable Live in Campaign Hub) -->
-            <div class="pt-3 border-t border-black/[0.06] flex flex-col gap-[10px]">
+            <!-- Wishlist Quantity Caps (Only shown when Guest Wishlist is enabled) -->
+            <div v-if="wishlistEnabled" class="pt-3 border-t border-black/[0.06] flex flex-col gap-[10px]">
               <div class="flex flex-col gap-[2px]">
                 <span class="font-sans font-medium text-[12px] text-black">
                   {{ pick('Quantity Limits per Guest', 'Batas Jumlah per Tamu') }}
@@ -896,6 +916,7 @@ const gridColumns = computed<1 | 2 | 3>(() => {
 const showCategories = computed(() => widget.value?.props?.showCategories === true);
 const showPrice = computed(() => widget.value?.props?.showPrice !== false);
 const showNutrition = computed(() => widget.value?.props?.showNutrition !== false);
+const wishlistEnabled = computed(() => widget.value?.props?.wishlistEnabled === true);
 const soldOutPlacement = computed<'keep' | 'bottom'>(() =>
   widget.value?.props?.soldOutPlacement === 'bottom' ? 'bottom' : 'keep'
 );

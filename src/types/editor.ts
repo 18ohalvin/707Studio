@@ -69,6 +69,8 @@ export interface MenuCatalogProps {
   showPrice?: boolean;
   showMeta?: boolean;
   showNutrition?: boolean;
+  /** When true, guests can add items & quantities to a pre-order wishlist; when false (default), pure read-only Catalog Only mode. */
+  wishlistEnabled?: boolean;
   enableMyPicks?: boolean;
   picksDockLabel?: string;
   soldOutPlacement: 'keep' | 'bottom';

@@ -644,7 +644,7 @@
                 :show-campaign-column="false"
                 :export-name="exportBaseName"
                 :has-live-queue="hasLiveQueue"
-                :has-menu-catalog="hasMenuCatalog"
+                :has-menu-catalog="hasMenuWishlist"
                 :event-config="selectedProject.event_config || selectedProject.pages?.[0]?.page_settings?.eventConfig"
                 :page-id="selectedProject.id"
                 :dark="isDark"
@@ -1350,6 +1350,11 @@ const hasMenuCatalog = computed(() => {
     return projectHasMenuCatalog(selectedProject.value);
   }
   return false;
+});
+
+const hasMenuWishlist = computed(() => {
+  const pages = activeProjectPages.value || [];
+  return pages.some(p => (p?.widget_tree || []).some(w => !w.isHidden && w.type === 'MenuCatalog' && w.props?.wishlistEnabled === true));
 });
 
 const hubTabs = computed(() => {

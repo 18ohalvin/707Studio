@@ -2659,9 +2659,9 @@ more</span>
                   </div>
                 </div>
 
-                <!-- 3. LIVE WISHLIST MODULE (Auto-Appears When Campaign Has a MenuCatalog Widget) -->
+                <!-- 3. LIVE WISHLIST MODULE (Shown Only When Campaign Has MenuCatalog With Guest Wishlist Enabled) -->
                 <div
-                  v-if="campaignMenuCatalogWidget"
+                  v-if="campaignMenuCatalogWidget && campaignWishlistEnabled"
                   class="w-full pt-[26px] border-t border-black/10 flex flex-col gap-[14px]"
                   @click.stop
                 >
@@ -3194,9 +3194,9 @@ more</span>
           </button>
         </div>
 
-        <!-- Option A: Split Sticky Bottom Bar for MenuCatalog Turntable Mode -->
+        <!-- Option A: Split Sticky Bottom Bar for MenuCatalog Turntable Mode (Wishlist Mode Only) -->
         <div
-          v-if="stickyButtonForThisPage.type === 'MenuCatalog' && stickyButtonForThisPage.props?.layoutMode !== 'grid'"
+          v-if="stickyButtonForThisPage.type === 'MenuCatalog' && stickyButtonForThisPage.props?.layoutMode !== 'grid' && isMenuWishlistEnabled(stickyButtonForThisPage)"
           class="w-full flex items-stretch select-none"
         >
           <!-- Left (44%): Sold Out / Inline Stepper (− qty +) / + ADD -->
@@ -3270,7 +3270,7 @@ more</span>
           v-else-if="stickyButtonForThisPage.props?.layoutMode !== 'dual'"
           type="button"
           @click.stop="handlePrimaryStickyClick(stickyButtonForThisPage)"
-          :disabled="(stickyButtonForThisPage.type === 'MenuCatalog' && stickyButtonForThisPage.props?.layoutMode !== 'grid' && menuCatalogActiveSoldOut[stickyButtonForThisPage.id]) || isButtonInactive(stickyButtonForThisPage, 'primary') || isDownloadingPass || (stickyButtonForThisPage.type === 'AccessVerification' && (verificationUiState === 'checking' || verificationUiState === 'verified' || verificationUiState === 'exiting'))"
+          :disabled="isButtonInactive(stickyButtonForThisPage, 'primary') || isDownloadingPass || (stickyButtonForThisPage.type === 'AccessVerification' && (verificationUiState === 'checking' || verificationUiState === 'verified' || verificationUiState === 'exiting'))"
           :class="[
             isDownloadingPass && isDownloadPassButton(stickyButtonForThisPage)
               ? 'bg-black text-white/90 cursor-wait transition-colors duration-200'
@@ -3278,7 +3278,7 @@ more</span>
                 ? '!bg-black !text-white transition-colors duration-300'
                 : stickyButtonForThisPage.type === 'AccessVerification' && verificationUiState === 'checking'
                   ? 'bg-black text-white/90 cursor-wait transition-colors duration-300'
-                  : (stickyButtonForThisPage.type === 'MenuCatalog' && stickyButtonForThisPage.props?.layoutMode !== 'grid' && menuCatalogActiveSoldOut[stickyButtonForThisPage.id]) || isButtonInactive(stickyButtonForThisPage, 'primary')
+                  : isButtonInactive(stickyButtonForThisPage, 'primary')
                     ? ((stickyButtonForThisPage.props?.variant === 'white' || stickyButtonForThisPage.props?.buttonVariant === 'white')
                         ? '!bg-[#e5e5e5] !text-[#8e8e93] border-0 border-none cursor-not-allowed pointer-events-none'
                         : '!bg-[#262626] !text-[#737373] border-0 border-none cursor-not-allowed pointer-events-none')
@@ -3336,8 +3336,8 @@ more</span>
             <template v-else-if="stickyButtonForThisPage.type === 'AccessVerification' && (verificationUiState === 'verified' || verificationUiState === 'exiting')">
               VERIFIED
             </template>
-            <template v-else-if="stickyButtonForThisPage.type === 'MenuCatalog' && stickyButtonForThisPage.props?.layoutMode === 'grid'">
-              <template v-if="(menuCatalogSelectedCounts[stickyButtonForThisPage.id] || 0) > 0">MY WISHLIST ({{ menuCatalogSelectedCounts[stickyButtonForThisPage.id] }})</template>
+            <template v-else-if="stickyButtonForThisPage.type === 'MenuCatalog'">
+              <template v-if="isMenuWishlistEnabled(stickyButtonForThisPage) && (menuCatalogSelectedCounts[stickyButtonForThisPage.id] || 0) > 0">MY WISHLIST ({{ menuCatalogSelectedCounts[stickyButtonForThisPage.id] }})</template>
               <template v-else>{{ getMenuCatalogContinueLabel(stickyButtonForThisPage) }}</template>
             </template>
             <template v-else-if="stickyButtonForThisPage.type === 'LiveQueuePass' || stickyButtonForThisPage.props?.passMode === 'queue'">
@@ -3345,7 +3345,7 @@ more</span>
                 RE-GENERATE QUEUE NUMBER
               </template>
               <template v-else-if="campaignMenuCatalogWidget">
-                <template v-if="activeQueueWishlistTotal > 0">EDIT WISHLIST ({{ activeQueueWishlistTotal }})</template>
+                <template v-if="campaignWishlistEnabled && activeQueueWishlistTotal > 0">EDIT WISHLIST ({{ activeQueueWishlistTotal }})</template>
                 <template v-else>BROWSE TODAY'S MENU</template>
               </template>
               <template v-else>
@@ -4837,9 +4837,9 @@ more</span>
               @continue="handleOverlayMenuContinue"
             />
 
-            <!-- Overlay Sticky Bottom Action Bar: Turntable (Inline Quantity Selector + DONE) · Grid (Full-Width DONE) -->
+            <!-- Overlay Sticky Bottom Action Bar: Wishlist ON (Turntable Split Stepper / Grid DONE) · Catalog Only (Clean Full-Width BACK TO QUEUE) -->
             <div
-              v-if="!overlayMenuHasOpenModal && campaignMenuCatalogWidget.props?.layoutMode !== 'grid'"
+              v-if="campaignWishlistEnabled && !overlayMenuHasOpenModal && campaignMenuCatalogWidget.props?.layoutMode !== 'grid'"
               class="absolute bottom-0 inset-x-0 z-30 w-full h-[60px] flex items-stretch rounded-none overflow-hidden"
             >
               <!-- Left: Direct Thumb-Friendly Quantity Selector (− qty +) or + ADD / SOLD OUT -->
@@ -4899,9 +4899,10 @@ more</span>
               v-else-if="!overlayMenuHasOpenModal"
               type="button"
               @click.stop="saveAndCloseQueuePassMenuOverlay()"
+              :style="isLivePage ? { minHeight: 'calc(60px + env(safe-area-inset-bottom, 0px))', paddingBottom: 'env(safe-area-inset-bottom, 0px)' } : undefined"
               class="absolute bottom-0 inset-x-0 z-30 w-full h-[60px] rounded-none bg-black hover:bg-[#1f1f1f] text-white font-707 font-medium text-[14px] uppercase tracking-[0.06em] flex items-center justify-center cursor-pointer border-0 transition-colors"
             >
-              {{ overlayWishlistCount > 0 ? `DONE (${overlayWishlistCount})` : 'DONE' }}
+              {{ campaignWishlistEnabled ? (overlayWishlistCount > 0 ? `DONE (${overlayWishlistCount})` : 'DONE') : 'BACK TO QUEUE' }}
             </button>
           </div>
         </div>
@@ -6592,8 +6593,16 @@ function resolveDefaultMenuCatalogTargetPageId(): string | undefined {
   return regPage?.id;
 }
 
+function isMenuWishlistEnabled(widget: any): boolean {
+  return widget?.props?.wishlistEnabled === true;
+}
+
+const campaignWishlistEnabled = computed(() =>
+  isMenuWishlistEnabled(campaignMenuCatalogWidget.value)
+);
+
 function handleMenuCatalogRightCtaClick(widget: any) {
-  if ((menuCatalogSelectedCounts[widget.id] || 0) > 0) {
+  if (isMenuWishlistEnabled(widget) && (menuCatalogSelectedCounts[widget.id] || 0) > 0) {
     openMenuCatalogWishlistSheet(widget.id);
     return;
   }
@@ -6602,7 +6611,7 @@ function handleMenuCatalogRightCtaClick(widget: any) {
 
 function handlePrimaryStickyClick(widget: any) {
   if (widget?.type === 'MenuCatalog') {
-    if ((menuCatalogSelectedCounts[widget.id] || 0) > 0) {
+    if (isMenuWishlistEnabled(widget) && (menuCatalogSelectedCounts[widget.id] || 0) > 0) {
       openMenuCatalogWishlistSheet(widget.id);
     } else {
       handleActionButtonClick(widget, 'primary');
@@ -6616,7 +6625,7 @@ function handlePrimaryStickyClick(widget: any) {
       return;
     }
     if (campaignMenuCatalogWidget.value) {
-      if (activeQueueWishlistTotal.value > 0) {
+      if (campaignWishlistEnabled.value && activeQueueWishlistTotal.value > 0) {
         openQueueWishlistModal();
       } else {
         openQueuePassMenuOverlay();
