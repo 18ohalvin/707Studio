@@ -1114,6 +1114,51 @@
               </div>
             </div>
 
+            <!-- Card 1b: Scanner & Exit Flow (Global for all campaigns — Counter Redeem / Smart Door / Separate Gates) -->
+            <div class="flex flex-col gap-2">
+              <div :class="externalSectionHeaderClass">
+                <span :class="externalSectionTitleClass">{{ pick('Scanner & Exit Flow', 'Alur Scanner & Keluar') }}</span>
+              </div>
+
+              <div :class="groupedCardClass">
+                <div class="p-3.5 flex flex-col gap-2.5">
+                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <button
+                      v-for="flow in [
+                        { id: 'counter_redeem', label: pick('Counter Redeem', 'Counter / 1-Scan'), desc: pick('1 scan logs check-in & exit together. Ideal for F&B counters.', '1 scan catat masuk & keluar sekaligus. Ideal untuk booth F&B.') },
+                        { id: 'smart_single', label: pick('Smart Single Door', '1 Pintu Pintar'), desc: pick('1 tablet auto-detects Check-In first, then Check-Out on rescan.', '1 tablet otomatis deteksi Masuk dulu, lalu Keluar saat scan ulang.') },
+                        { id: 'separate', label: pick('Entry & Exit Gates', 'Pintu Masuk & Keluar'), desc: pick('Separate Entrance & Exit scanners to track guests inside.', 'Scanner Masuk & Keluar terpisah untuk pantau jumlah di dalam.') }
+                      ]"
+                      :key="flow.id"
+                      type="button"
+                      @click="rules.door.doorFlowMode = flow.id as any; doorPreviewTab = 'entry'"
+                      class="p-3 rounded-[12px] border text-left transition-all duration-150 cursor-pointer apple-press flex flex-col gap-1.5"
+                      :class="(rules.door.doorFlowMode || 'separate') === flow.id
+                        ? (isDark
+                          ? 'bg-[#0D72CB]/[0.14] border-[#0D72CB]/75 text-white'
+                          : 'bg-[#0D72CB]/[0.05] border-[#0D72CB] text-[#111111]')
+                        : (isDark
+                          ? 'bg-white/[0.025] border-white/[0.08] text-white/80 hover:border-white/[0.16]'
+                          : 'bg-[#FAFAFB] border-black/[0.07] text-[#18181b] hover:border-black/[0.16]')"
+                    >
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="text-[12.5px] font-semibold leading-snug">{{ flow.label }}</span>
+                        <span
+                          class="size-4 rounded-full flex items-center justify-center shrink-0 transition-all"
+                          :class="(rules.door.doorFlowMode || 'separate') === flow.id
+                            ? 'bg-[#0D72CB] text-white'
+                            : (isDark ? 'border border-white/20' : 'border border-black/15')"
+                        >
+                          <Check v-if="(rules.door.doorFlowMode || 'separate') === flow.id" class="w-2.5 h-2.5 stroke-[2.75]" />
+                        </span>
+                      </div>
+                      <span class="text-[11px] leading-snug" :class="mutedTextClass">{{ flow.desc }}</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
             <!-- Card 2: Capacity & Queue Numbers -->
             <div class="flex flex-col gap-2">
               <div :class="externalSectionHeaderClass">
@@ -1413,6 +1458,60 @@
                     {{ mode.desc }}
                   </span>
                 </button>
+              </div>
+
+              <!-- Global Scanner & Exit Flow Selector (Works for any campaign) -->
+              <div class="pt-3 border-t-[0.5px] flex flex-col gap-2" :class="isDark ? 'border-white/[0.07]' : 'border-black/[0.06]'">
+                <span class="text-[11px] font-medium uppercase tracking-[0.04em]" :class="mutedTextClass">
+                  {{ pick('Scanner & Exit Flow', 'Alur Scanner & Keluar') }}
+                </span>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <button
+                    v-for="flow in [
+                      {
+                        id: 'counter_redeem',
+                        label: pick('Counter Redeem', 'Counter / 1-Scan'),
+                        desc: pick('1 scan logs check-in & exit together. No exit gate needed.', '1 scan catat masuk & keluar sekaligus. Tanpa pintu keluar.')
+                      },
+                      {
+                        id: 'smart_single',
+                        label: pick('Smart Single Door', '1 Pintu Pintar'),
+                        desc: pick('Auto-switches Check-In → Check-Out on the same device.', 'Otomatis ubah Masuk → Keluar di perangkat yang sama.')
+                      },
+                      {
+                        id: 'separate',
+                        label: pick('Entry & Exit Gates', 'Pintu Masuk & Keluar'),
+                        desc: pick('Separate Entrance & Exit gate scanners.', 'Scanner pintu Masuk & Keluar terpisah.')
+                      }
+                    ]"
+                    :key="flow.id"
+                    type="button"
+                    @click="rules.door.doorFlowMode = flow.id as any"
+                    class="p-3 rounded-[12px] border text-left transition-all duration-150 cursor-pointer apple-press flex flex-col gap-1.5"
+                    :class="(rules.door.doorFlowMode || 'separate') === flow.id
+                      ? (isDark
+                        ? 'bg-[#0D72CB]/[0.14] border-[#0D72CB]/75 text-white'
+                        : 'bg-[#0D72CB]/[0.05] border-[#0D72CB] text-[#111111]')
+                      : (isDark
+                        ? 'bg-white/[0.025] border-white/[0.08] text-white/80 hover:border-white/[0.16]'
+                        : 'bg-[#FAFAFB] border-black/[0.07] text-[#18181b] hover:border-black/[0.16]')"
+                  >
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-[12.5px] font-semibold leading-snug">{{ flow.label }}</span>
+                      <span
+                        class="size-4 rounded-full flex items-center justify-center shrink-0 transition-all"
+                        :class="(rules.door.doorFlowMode || 'separate') === flow.id
+                          ? 'bg-[#0D72CB] text-white'
+                          : (isDark ? 'border border-white/20' : 'border border-black/15')"
+                      >
+                        <Check v-if="(rules.door.doorFlowMode || 'separate') === flow.id" class="w-2.5 h-2.5 stroke-[2.75]" />
+                      </span>
+                    </div>
+                    <span class="text-[11px] leading-snug" :class="mutedTextClass">
+                      {{ flow.desc }}
+                    </span>
+                  </button>
+                </div>
               </div>
             </div>
 

@@ -4541,10 +4541,10 @@ more</span>
 
           <div
             @click.stop
-            class="apple-bottom-sheet-card relative z-10 w-full max-h-[86%] bg-[#f2f2f2] border-t border-black text-black rounded-none shadow-[0px_-8px_30px_rgba(0,0,0,0.12)] flex flex-col overflow-hidden text-left font-707"
+            class="apple-bottom-sheet-card relative z-10 w-full max-h-[90%] bg-[#f2f2f2] border-t border-black text-black rounded-none shadow-[0px_-8px_30px_rgba(0,0,0,0.12)] flex flex-col overflow-hidden text-left font-707"
           >
             <!-- Sheet Header (Guest Class + Queue #042 Label + CLOSE, No Divider Line) -->
-            <div class="shrink-0 bg-[#f2f2f2] px-[20px] pt-[24px] pb-[10px] flex items-center justify-between select-none">
+            <div class="shrink-0 bg-[#f2f2f2] px-[24px] pt-[26px] pb-[18px] flex items-center justify-between select-none">
               <div class="inline-flex items-baseline gap-[8px]">
                 <span class="font-707 font-medium text-[14px] leading-tight text-black uppercase tracking-[0.04em]">
                   {{ getGuestType(queuePassDetailsWidget) }}
@@ -4562,11 +4562,11 @@ more</span>
               </button>
             </div>
 
-            <!-- Scrollable Pass Details Body -->
-            <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar px-[20px] pt-[12px] pb-[28px] flex flex-col gap-[20px] bg-[#f2f2f2]">
+            <!-- Scrollable Pass Details Body (Generous 707 Editorial Breathing Room) -->
+            <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar px-[24px] pt-[6px] pb-[32px] flex flex-col gap-[26px] bg-[#f2f2f2]">
               <!-- Scannable QR + High-Visibility Access ID & Full Guest Name -->
-              <div class="w-full flex items-stretch gap-[18px]">
-                <div class="size-[148px] shrink-0 flex items-center justify-center">
+              <div class="w-full flex items-stretch gap-[20px]">
+                <div class="size-[144px] shrink-0 flex items-center justify-center">
                   <template v-if="isLivePass">
                     <img v-if="livePass!.status === 'ready' && livePassQr" :src="livePassQr" :alt="`QR code for ${livePass!.code}`" class="size-full object-contain [image-rendering:pixelated]" />
                     <div v-else class="flex flex-col items-center justify-center gap-2">
@@ -4605,8 +4605,8 @@ more</span>
                   </svg>
                 </div>
 
-                <div class="flex-1 min-w-0 flex flex-col justify-between gap-[12px] py-[4px] text-left">
-                  <div class="flex flex-col gap-[4px] min-w-0">
+                <div class="flex-1 min-w-0 flex flex-col justify-center gap-[20px] py-[4px] text-left">
+                  <div class="flex flex-col gap-[6px] min-w-0">
                     <span class="text-[10px] uppercase tracking-[0.06em] text-[#737373]">
                       {{ copiedAccessId ? 'COPIED' : 'ACCESS ID' }}
                     </span>
@@ -4621,9 +4621,9 @@ more</span>
                     </button>
                   </div>
 
-                  <div class="flex flex-col gap-[3px] min-w-0">
+                  <div class="flex flex-col gap-[5px] min-w-0">
                     <span class="text-[10px] uppercase tracking-[0.06em] text-[#737373]">GUEST NAME</span>
-                    <span class="text-[13px] font-medium leading-[1.35] uppercase text-black break-words">
+                    <span class="text-[13px] font-medium leading-[1.4] uppercase text-black break-words">
                       {{ getGuestName(queuePassDetailsWidget) }}
                     </span>
                   </div>
@@ -4631,36 +4631,36 @@ more</span>
               </div>
 
               <!-- Clean Venue & Access Valid For Manifest -->
-              <div class="flex flex-col gap-[14px] pt-[16px] border-t border-black/10">
-                <div class="grid grid-cols-2 gap-x-[16px] gap-y-[12px]">
+              <div class="flex flex-col gap-[22px] pt-[22px] border-t border-black/10">
+                <div class="grid grid-cols-2 gap-x-[20px] gap-y-[20px]">
                   <div
                     v-for="item in getPassManifestSplit(queuePassDetailsWidget).primary.filter(i => i.key !== 'access_id')"
                     :key="`qpd-${item.key}`"
-                    class="flex flex-col gap-[2px] min-w-0"
+                    class="flex flex-col gap-[5px] min-w-0"
                     :class="item.spanFull ? 'col-span-2' : 'col-span-1'"
                   >
                     <span class="text-[10px] uppercase tracking-[0.06em] text-[#737373] truncate">{{ item.label }}</span>
-                    <span class="text-[12.5px] font-medium text-black uppercase break-words">{{ item.value }}</span>
+                    <span class="text-[13px] font-medium leading-[1.4] text-black uppercase break-words">{{ item.value }}</span>
                   </div>
                 </div>
 
-                <div v-if="getValidForSessions(queuePassDetailsWidget).length > 0" class="flex flex-col gap-[6px] pt-[12px] border-t border-black/10">
+                <div v-if="getValidForSessions(queuePassDetailsWidget).length > 0" class="flex flex-col gap-[8px] pt-[22px] border-t border-black/10">
                   <span class="text-[10px] uppercase tracking-[0.06em] text-[#737373]">ACCESS VALID FOR</span>
-                  <div v-for="(sItem, sIdx) in getValidForSessions(queuePassDetailsWidget)" :key="`qpds-${sIdx}`" class="flex flex-col gap-[3px]">
-                    <span class="text-[12.5px] font-medium leading-[1.35] uppercase text-black break-words">{{ sItem.label }}</span>
-                    <span v-if="sItem.sublabel" class="text-[11px] leading-[1.35] uppercase text-[#737373] tabular-nums">{{ sItem.sublabel }}</span>
+                  <div v-for="(sItem, sIdx) in getValidForSessions(queuePassDetailsWidget)" :key="`qpds-${sIdx}`" class="flex flex-col gap-[5px]">
+                    <span class="text-[13px] font-medium leading-[1.4] uppercase text-black break-words">{{ sItem.label }}</span>
+                    <span v-if="sItem.sublabel" class="text-[11.5px] leading-[1.4] uppercase text-[#737373] tabular-nums">{{ sItem.sublabel }}</span>
                   </div>
                 </div>
-                <!-- Editorial Wallet Hyperlinks & Live Pass Link (Apple Wallet / Google Wallet with Authentic Icons) -->
+                <!-- Device-Matched Editorial Wallet Hyperlink & Live Pass Link -->
                 <div
                   v-if="!(isLivePass && livePass!.waitlisted) && (showAppleWalletButton || showGoogleWalletButton || (isLivePass && livePass!.passUrl))"
-                  class="flex flex-wrap items-center gap-x-[18px] gap-y-[10px] pt-[14px] border-t border-black/10"
+                  class="flex flex-wrap items-center justify-between gap-x-[18px] gap-y-[12px] pt-[22px] border-t border-black/10"
                 >
                   <button
                     v-if="showAppleWalletButton"
                     type="button"
                     @click.stop="handleWalletLinkClick('apple')"
-                    class="inline-flex items-center gap-[7px] bg-transparent border-0 p-0 font-707 font-medium text-[12px] leading-[16px] text-black hover:opacity-70 transition-opacity cursor-pointer select-none"
+                    class="inline-flex items-center gap-[8px] bg-transparent border-0 py-[4px] px-0 font-707 font-medium text-[12.5px] leading-[16px] text-black hover:opacity-70 transition-opacity cursor-pointer select-none"
                   >
                     <WalletBrandIcon provider="apple" class="w-[20px] h-[16px]" />
                     <span class="underline underline-offset-[3px]">Add to Apple Wallet</span>
@@ -4671,7 +4671,7 @@ more</span>
                     type="button"
                     :disabled="isOpeningGoogleWallet"
                     @click.stop="handleWalletLinkClick('google')"
-                    class="inline-flex items-center gap-[7px] bg-transparent border-0 p-0 font-707 font-medium text-[12px] leading-[16px] text-black hover:opacity-70 transition-opacity cursor-pointer select-none disabled:opacity-45"
+                    class="inline-flex items-center gap-[8px] bg-transparent border-0 py-[4px] px-0 font-707 font-medium text-[12.5px] leading-[16px] text-black hover:opacity-70 transition-opacity cursor-pointer select-none disabled:opacity-45"
                   >
                     <WalletBrandIcon provider="google" class="w-[20px] h-[16px]" />
                     <span class="underline underline-offset-[3px]">{{ isOpeningGoogleWallet ? 'Opening…' : 'Add to Google Wallet' }}</span>
@@ -4681,7 +4681,7 @@ more</span>
                     v-if="isLivePass && livePass!.passUrl"
                     type="button"
                     @click.stop="copyLivePassLink(livePass!.passUrl!)"
-                    class="inline-flex items-center gap-[5px] bg-transparent border-0 p-0 font-707 font-normal text-[11.5px] leading-[16px] text-[#595959] hover:text-black transition-colors cursor-pointer select-none"
+                    class="inline-flex items-center gap-[5px] bg-transparent border-0 py-[4px] px-0 font-707 font-normal text-[11.5px] leading-[16px] text-[#595959] hover:text-black transition-colors cursor-pointer select-none"
                   >
                     <Check v-if="copiedPassLink" class="size-[13px] text-[#0D72CB] stroke-[2.2]" />
                     <Link2 v-else class="size-[13px] stroke-[1.8]" />
@@ -4697,7 +4697,8 @@ more</span>
               type="button"
               :disabled="isDownloadingPass"
               @click.stop="downloadPass(queuePassDetailsWidget)"
-              class="w-full h-[56px] shrink-0 rounded-none bg-black hover:bg-[#1f1f1f] text-white font-707 font-medium text-[13px] uppercase tracking-[0.06em] flex items-center justify-center gap-[8px] cursor-pointer border-0 transition-colors"
+              :style="isLivePage ? { minHeight: 'calc(58px + env(safe-area-inset-bottom, 0px))', paddingBottom: 'env(safe-area-inset-bottom, 0px)' } : undefined"
+              class="w-full h-[58px] shrink-0 rounded-none bg-black hover:bg-[#1f1f1f] text-white font-707 font-medium text-[13px] uppercase tracking-[0.06em] flex items-center justify-center gap-[8px] cursor-pointer border-0 transition-colors"
             >
               <Loader2 v-if="passDownloadStatus === 'preparing'" class="size-[15px] animate-spin" />
               <Check v-else-if="passDownloadStatus === 'ready'" class="size-[15px] stroke-[2.25]" />
@@ -10323,27 +10324,28 @@ const copiedPassLink = ref(false);
 let copiedPassLinkTimer: ReturnType<typeof setTimeout> | null = null;
 const isOpeningGoogleWallet = ref(false);
 
-const isAndroidBrowser = computed(() => {
+const isAppleEcosystemDevice = computed(() => {
   if (typeof navigator === 'undefined') return false;
-  return /Android/i.test(navigator.userAgent || '');
+  if (isIosBrowser()) return true;
+  const ua = navigator.userAgent || '';
+  const platform = navigator.platform || '';
+  return /Macintosh|MacIntel|MacPPC|Mac68K/i.test(platform) || /Mac OS X/i.test(ua);
 });
 
 const showAppleWalletButton = computed(() => {
+  if (!isAppleEcosystemDevice.value) return false;
   if (isLivePass.value) {
-    if (livePass?.status !== 'ready' || !livePass?.code || !livePass?.walletCapabilities?.apple) return false;
-    return !isAndroidBrowser.value;
+    return livePass?.status === 'ready' && Boolean(livePass?.code) && Boolean(livePass?.walletCapabilities?.apple);
   }
-  // In Studio / Preview canvas, show the real Apple Wallet hyperlink on iOS/macOS/desktop so editors can inspect it
-  return !isAndroidBrowser.value;
+  return true;
 });
 
 const showGoogleWalletButton = computed(() => {
+  if (isAppleEcosystemDevice.value) return false;
   if (isLivePass.value) {
-    if (livePass?.status !== 'ready' || !livePass?.code || !livePass?.walletCapabilities?.google) return false;
-    return !isIosBrowser();
+    return livePass?.status === 'ready' && Boolean(livePass?.code) && Boolean(livePass?.walletCapabilities?.google);
   }
-  // In Studio / Preview canvas, show Google Wallet hyperlink too on non-iOS browsers so editors can inspect both icons
-  return !isIosBrowser();
+  return true;
 });
 
 async function handleWalletLinkClick(provider: 'apple' | 'google') {

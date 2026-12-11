@@ -117,6 +117,8 @@
         :operator="operatorName"
         :assigned-mode="authStore.currentUser?.stationMode"
         :event-config="selectedProject.event_config || selectedProject.pages?.[0]?.page_settings?.eventConfig"
+        :has-menu-catalog="hasMenuCatalog"
+        :menu-item-images="menuItemImages"
         :dark="isDark"
         standalone
         @updated="mergeRows"
@@ -191,6 +193,28 @@ function handleSignOut() {
 const todayFormatted = computed(() => getTodayDateStrings().formattedShort);
 
 const { rows, loadError, selectedProjectId, selectedProject, pageIds, refresh, mergeRows } = useCampaignGuests({ pollMs: 2500, requireProject: true });
+
+const hasMenuCatalog = computed(() => {
+  const pages = selectedProject.value?.pages || [];
+  return pages.some(p => (p?.widget_tree || []).some(w => !w.isHidden && w.type === 'MenuCatalog'));
+});
+
+const menuItemImages = computed<Record<string, string>>(() => {
+  const map: Record<string, string> = {};
+  const pages = selectedProject.value?.pages || [];
+  for (const p of pages) {
+    for (const w of p?.widget_tree || []) {
+      if (w.type === 'MenuCatalog' && Array.isArray(w.props?.items)) {
+        for (const item of w.props.items) {
+          if (item?.id && item?.imageUrl) {
+            map[item.id] = item.imageUrl;
+          }
+        }
+      }
+    }
+  }
+  return map;
+});
 
 /** Door security is tied to one campaign by the server; here it is simply fixed and the way out is signing out. */
 const isGate = computed(() => authStore.currentUser?.role === 'gate');

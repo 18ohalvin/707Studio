@@ -101,6 +101,7 @@ export interface CampaignRulesConfig {
     maxInside: number;
     countBy: 'passes' | 'pax';
     scanMode: 'single' | 'reentry' | 'daily';
+    doorFlowMode?: 'separate' | 'counter_redeem' | 'smart_single';
     strictEventDate: boolean;
     strictStatus: boolean;
     doorHoursEnabled: boolean;
@@ -188,6 +189,7 @@ export const DEFAULT_CAMPAIGN_RULES: CampaignRulesConfig = {
     maxInside: 50,
     countBy: 'pax',
     scanMode: 'reentry',
+    doorFlowMode: 'separate',
     strictEventDate: false,
     strictStatus: false,
     doorHoursEnabled: false,

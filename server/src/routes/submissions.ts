@@ -2442,10 +2442,11 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
       }
 
       // Modular Rule: Live Venue Headcount Cap (counts guests currently inside TODAY so forgotten Day 1 exits never block Day 2)
+      const isCounterRedeem = doorRules?.doorFlowMode === 'counter_redeem';
       const partySize = partySizeInput ?? (row.party_size || 1);
       const venueCapEnabled = Boolean(doorRules?.venueCapEnabled);
       const maxInside = Number(doorRules?.maxInside || qSettings?.maxCapacity || 0);
-      if (venueCapEnabled && maxInside > 0) {
+      if (!isCounterRedeem && venueCapEnabled && maxInside > 0) {
         const countByPasses = doorRules?.countBy === 'passes';
         const startOfTodayIso = getStartOfDayUtcIso(now);
         const insideRes = await pool.query(
@@ -2474,9 +2475,9 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
         `UPDATE submissions
             SET checked_in_at = ${scanMode === 'single' ? 'COALESCE(checked_in_at, NOW())' : 'NOW()'},
                 checked_in_by = $2,
-                checked_out_at = NULL,
+                checked_out_at = ${isCounterRedeem ? 'NOW()' : 'NULL'},
                 party_size = $3,
-                queue_status = 'admitted'
+                queue_status = ${isCounterRedeem ? "'completed'" : "'admitted'"}
           WHERE id = $1
           RETURNING *`,
         [row.id, operator, partySize]
@@ -2495,7 +2496,8 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
 
       return res.json({
         success: true,
-        result: 'admitted',
+        result: isCounterRedeem ? 'redeemed' : 'admitted',
+        counterRedeem: isCounterRedeem,
         currentCalledNumber: updatedCalledNumber,
         data: normalizeRow(upd.rows[0])
       });
@@ -2587,10 +2589,11 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
       return res.json({ success: false, result: 'already', error: scanDecision.error, data: normalizeRow(current) });
     }
 
+    const isCounterRedeem = doorRules?.doorFlowMode === 'counter_redeem';
     const partySize = partySizeInput ?? current.party_size ?? 1;
     const venueCapEnabled = Boolean(doorRules?.venueCapEnabled);
     const maxInside = Number(doorRules?.maxInside || qSettings?.maxCapacity || 0);
-    if (venueCapEnabled && maxInside > 0) {
+    if (!isCounterRedeem && venueCapEnabled && maxInside > 0) {
       const countByPasses = doorRules?.countBy === 'passes';
       const totalInside = inMemorySubmissions
         .filter(s => s.page_id === current.page_id && isGuestCurrentlyInsideToday(s.checked_in_at, s.checked_out_at, now) && s.id !== current.id)
@@ -2606,13 +2609,14 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
       }
     }
 
+    const nowIso = new Date().toISOString();
     inMemorySubmissions[idx] = {
       ...current,
-      checked_in_at: scanMode === 'single' ? (current.checked_in_at || new Date().toISOString()) : new Date().toISOString(),
+      checked_in_at: scanMode === 'single' ? (current.checked_in_at || nowIso) : nowIso,
       checked_in_by: operator,
-      checked_out_at: null,
+      checked_out_at: isCounterRedeem ? nowIso : null,
       party_size: partySize,
-      queue_status: 'admitted'
+      queue_status: isCounterRedeem ? 'completed' : 'admitted'
     };
     persistMemory();
 
@@ -2628,7 +2632,8 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
 
     return res.json({
       success: true,
-      result: 'admitted',
+      result: isCounterRedeem ? 'redeemed' : 'admitted',
+      counterRedeem: isCounterRedeem,
       currentCalledNumber: updatedCalledNumber,
       data: normalizeRow(inMemorySubmissions[idx])
     });

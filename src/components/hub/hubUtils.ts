@@ -268,6 +268,7 @@ export function formatStayDuration(inIso?: string | null, outIso?: string | null
   const inMs = new Date(inIso).getTime();
   const outMs = new Date(outIso).getTime();
   if (isNaN(inMs) || isNaN(outMs) || outMs < inMs) return '';
+  if (outMs - inMs < 5000) return 'Counter';
   const totalMins = Math.floor((outMs - inMs) / 60000);
   if (totalMins < 1) return '< 1m';
   const hours = Math.floor(totalMins / 60);
@@ -395,7 +396,7 @@ export async function bulkDelete(ids: string[]): Promise<string[]> {
   return Array.isArray(json?.ids) ? json.ids : ids;
 }
 
-export type CheckInResult = 'admitted' | 'already' | 'invalid' | 'checked_out' | 'capacity_exceeded' | 'wrong_date';
+export type CheckInResult = 'admitted' | 'redeemed' | 'already' | 'invalid' | 'checked_out' | 'capacity_exceeded' | 'wrong_date';
 
 /** Formats today's date into ISO, full British English, and short formats for strict date matching. */
 export function getTodayDateStrings(refDate: Date = new Date()): {
@@ -531,7 +532,7 @@ export function totalInsideGuests(rows: Submission[]): number {
   }, 0);
 }
 
-export async function checkInCode(code: string, pageIds: string[] | null, mode: 'in' | 'out', operator: string, partySize?: number): Promise<{ result: CheckInResult; data?: Submission; currentCalledNumber?: number; error?: string }> {
+export async function checkInCode(code: string, pageIds: string[] | null, mode: 'in' | 'out', operator: string, partySize?: number): Promise<{ result: CheckInResult; counterRedeem?: boolean; data?: Submission; currentCalledNumber?: number; error?: string }> {
   return apiJson('/api/submissions/check-in', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -677,6 +678,7 @@ export interface CampaignRulesConfig {
     maxInside: number;
     countBy: 'passes' | 'pax';
     scanMode: 'single' | 'reentry' | 'daily';
+    doorFlowMode?: 'separate' | 'counter_redeem' | 'smart_single';
     strictEventDate: boolean;
     strictStatus: boolean;
     doorHoursEnabled: boolean;
@@ -765,6 +767,7 @@ export function createDefaultCampaignRules(): CampaignRulesConfig {
       maxInside: 50,
       countBy: 'pax',
       scanMode: 'reentry',
+      doorFlowMode: 'separate',
       strictEventDate: false,
       strictStatus: false,
       doorHoursEnabled: false,

@@ -753,210 +753,334 @@
         @click.self="cancelConfirm"
       >
         <section
-          class="w-full max-w-[440px] max-h-full rounded-[28px] border-[0.5px] flex flex-col overflow-hidden shadow-[0_32px_90px_rgba(0,0,0,0.28)] animate-apple-pop font-sans"
-          :class="isDark ? 'bg-[#18181a] border-white/[0.12] text-[#F5F5F5]' : 'bg-white border-black/[0.07] text-[#111111]'"
+          class="w-full max-h-[92dvh] rounded-[28px] border-[0.5px] flex flex-col overflow-hidden shadow-[0_32px_90px_rgba(0,0,0,0.28)] animate-apple-pop font-sans"
+          :class="[
+            isLandscapeMenuModal ? 'max-w-[900px] md:grid md:grid-cols-[minmax(320px,42%)_1fr]' : 'max-w-[440px]',
+            isDark ? 'bg-[#18181a] border-white/[0.12] text-[#F5F5F5]' : 'bg-white border-black/[0.07] text-[#111111]'
+          ]"
           role="dialog"
           aria-modal="true"
         >
-          <!-- Pure Frameless Body (Generous Whitespace, Zero Nested Boxes) -->
-          <div class="flex-1 min-h-0 overflow-y-auto px-7 pt-6 pb-2 flex flex-col">
-            <!-- Quiet Top Row: Status Bar Accent + Subtle Close × -->
-            <div class="flex items-center justify-between gap-3">
-              <div class="flex items-center gap-2">
-                <span
-                  class="w-6 h-[3px] rounded-full"
-                  :class="mode === 'out' ? 'bg-amber-500' : 'bg-[#111111]'"
-                  :style="isDark && mode !== 'out' ? { backgroundColor: '#ffffff' } : undefined"
-                />
-                <span
-                  v-if="queueEnabled && pending.queue_number"
-                  class="font-mono text-[11px] font-medium"
-                  :class="mutedClass"
+          <!-- LEFT COLUMN: Guest Identity, Details & Primary Confirm Action -->
+          <div class="flex flex-col min-h-0 max-h-full overflow-hidden">
+            <div class="flex-1 min-h-0 overflow-y-auto px-7 pt-6 pb-3 flex flex-col">
+              <!-- Quiet Top Row: Status Bar Accent + Queue # + Close × (mobile or non-landscape) -->
+              <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2">
+                  <span
+                    class="w-6 h-[3px] rounded-full"
+                    :class="effectiveScanMode === 'out' ? 'bg-amber-500' : (doorFlowMode === 'counter_redeem' ? 'bg-[#0D72CB]' : 'bg-[#111111]')"
+                    :style="isDark && effectiveScanMode !== 'out' && doorFlowMode !== 'counter_redeem' ? { backgroundColor: '#ffffff' } : undefined"
+                  />
+                  <span
+                    v-if="queueEnabled && pending.queue_number"
+                    class="font-mono text-[12px] font-semibold"
+                    :class="isDark ? 'text-white/80' : 'text-[#111111]'"
+                  >
+                    #{{ pending.queue_number }}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  @click="cancelConfirm"
+                  class="size-[28px] rounded-full flex items-center justify-center cursor-pointer transition-colors apple-press shrink-0"
+                  :class="[
+                    isLandscapeMenuModal ? 'md:hidden' : '',
+                    isDark ? 'bg-white/[0.10] text-white/70 hover:text-white hover:bg-white/[0.16]' : 'bg-black/[0.16] text-white hover:bg-black/[0.28]'
+                  ]"
+                  :aria-label="pick('Close', 'Tutup')"
                 >
-                  #{{ pending.queue_number }}
-                </span>
+                  <X class="w-3.5 h-3.5 stroke-[2.4]" />
+                </button>
               </div>
 
+              <!-- Monospace Micro-Kicker -->
+              <div class="mt-5 flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.04em]" :class="isDark ? 'text-white/60' : 'text-[#111111]/65'">
+                <span>
+                  {{
+                    effectiveScanMode === 'out'
+                      ? pick('Confirm Check-Out', 'Konfirmasi Check-Out')
+                      : (doorFlowMode === 'counter_redeem'
+                        ? pick('Counter Redeem · Check-In & Exit', 'Counter · Masuk & Keluar')
+                        : pick('Confirm Check-In', 'Konfirmasi Check-In'))
+                  }}
+                </span>
+                <span class="opacity-40">·</span>
+                <span>···{{ codeTail(pending) }}</span>
+                <span
+                  v-if="isVip(pending)"
+                  class="ml-0.5 px-1.5 py-[1px] rounded-[4px] font-sans text-[10px] font-semibold tracking-normal"
+                  :class="isDark ? 'bg-white text-[#111111]' : 'bg-[#111111] text-white'"
+                >VIP</span>
+              </div>
+
+              <!-- Big Editorial Guest Name -->
+              <h3 class="mt-2 text-[25px] sm:text-[27px] font-medium leading-[1.18] tracking-[-0.025em] break-words">
+                {{ guestName(pending) }}
+              </h3>
+              <p
+                v-if="pendingIdentitySubtitle"
+                class="mt-1.5 text-[13.5px] leading-snug"
+                :class="mutedClass"
+              >
+                {{ pendingIdentitySubtitle }}
+              </p>
+
+              <!-- Airy Frameless Guest Details -->
+              <div v-if="pendingDetailRows.length" class="mt-6 flex flex-col gap-2.5">
+                <span class="font-mono text-[10.5px] uppercase tracking-[0.04em]" :class="isDark ? 'text-white/35' : 'text-black/35'">
+                  {{ pick('Guest Details', 'Detail Tamu') }}
+                </span>
+                <div class="flex flex-col gap-2.5 pt-0.5">
+                  <div
+                    v-for="row in pendingDetailRows"
+                    :key="row.label"
+                    class="flex items-baseline justify-between gap-4"
+                  >
+                    <span class="text-[13px] shrink-0" :class="mutedClass">{{ row.label }}</span>
+                    <span
+                      class="text-[13.5px] font-medium text-right truncate"
+                      :class="row.mono ? 'font-mono tabular-nums' : ''"
+                    >
+                      {{ row.value }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Party Size Stepper (ONLY shown for Live Queue / multi-pax when not Counter Redeem) -->
+              <div
+                v-if="showPartySizeStepper"
+                class="mt-5 pt-4 border-t-[0.5px] flex items-center justify-between gap-3"
+                :class="isDark ? 'border-white/[0.08]' : 'border-black/[0.07]'"
+              >
+                <div class="min-w-0">
+                  <p class="text-[13px] font-medium">{{ pick('Party Size', 'Jumlah Tamu') }}</p>
+                  <p class="text-[11.5px]" :class="mutedClass">{{ pick('Primary guest plus companions', 'Tamu utama beserta pendamping') }}</p>
+                </div>
+                <div
+                  class="inline-flex items-center rounded-full border-[0.5px] p-0.5 shrink-0"
+                  :class="isDark ? 'border-white/[0.12] bg-white/[0.05]' : 'border-black/[0.09] bg-[#F5F5F7]'"
+                >
+                  <button
+                    type="button"
+                    @click="pendingPartySize = Math.max(1, pendingPartySize - 1)"
+                    class="size-8 rounded-full flex items-center justify-center text-[16px] cursor-pointer transition-colors"
+                    :class="isDark ? 'hover:bg-white/10 text-white' : 'hover:bg-white text-[#111111]'"
+                  >−</button>
+                  <span class="min-w-[30px] text-center text-[14px] font-semibold tabular-nums font-mono">{{ pendingPartySize }}</span>
+                  <button
+                    type="button"
+                    @click="pendingPartySize = Math.min(10, pendingPartySize + 1)"
+                    class="size-8 rounded-full flex items-center justify-center text-[16px] cursor-pointer transition-colors"
+                    :class="isDark ? 'hover:bg-white/10 text-white' : 'hover:bg-white text-[#111111]'"
+                  >+</button>
+                </div>
+              </div>
+
+              <!-- Inline Warning / Blocked Banner -->
+              <div
+                v-if="pendingProblem"
+                class="mt-5 px-3.5 py-2.5 rounded-[12px] text-[12.5px] font-medium flex items-center gap-2"
+                :class="pendingProblem.class"
+              >
+                <TriangleAlert class="w-4 h-4 shrink-0" />
+                <span>{{ pendingProblem.text }}</span>
+              </div>
+            </div>
+
+            <!-- Huge Direct-Thumb Confirm CTA at Bottom -->
+            <div class="px-7 pt-4 pb-6 flex flex-col gap-2 shrink-0 select-none">
               <button
                 type="button"
-                @click="cancelConfirm"
-                class="size-[28px] rounded-full flex items-center justify-center cursor-pointer transition-colors apple-press shrink-0"
-                :class="isDark ? 'bg-white/[0.10] text-white/70 hover:text-white hover:bg-white/[0.16]' : 'bg-black/[0.16] text-white hover:bg-black/[0.28]'"
-                :aria-label="pick('Close', 'Tutup')"
+                :disabled="Boolean(pendingProblem) || isChecking"
+                @click="confirmPending"
+                class="w-full h-[58px] rounded-[16px] text-[15.5px] font-medium cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2 transition-all apple-press"
+                :class="isDark ? 'bg-white text-[#111111] hover:bg-neutral-200' : 'bg-[#111111] text-white hover:bg-[#222222]'"
               >
-                <X class="w-3.5 h-3.5 stroke-[2.4]" />
+                <component :is="effectiveScanMode === 'out' ? LogOut : LogIn" class="w-[18px] h-[18px]" />
+                <span>
+                  {{
+                    effectiveScanMode === 'in'
+                      ? (doorFlowMode === 'counter_redeem'
+                        ? pick('Confirm & Complete', 'Konfirmasi & Selesai')
+                        : (venueCapEnabled && insideCount + pendingPartySize > maxCapacity
+                          ? pick('Room Full', 'Ruangan Penuh')
+                          : (pendingPartySize > 1
+                            ? pick('Confirm Check-In ({count})', 'Konfirmasi Check-In ({count})', { count: pendingPartySize })
+                            : pick('Confirm Check-In', 'Konfirmasi Check-In'))))
+                      : pick('Confirm Check-Out', 'Konfirmasi Check-Out')
+                  }}
+                </span>
               </button>
-            </div>
-
-            <!-- Monospace Micro-Kicker -->
-            <div class="mt-6 flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.04em]" :class="isDark ? 'text-white/60' : 'text-[#111111]/65'">
-              <span>{{ mode === 'in' ? pick('Confirm Check-In', 'Konfirmasi Check-In') : pick('Confirm Check-Out', 'Konfirmasi Check-Out') }}</span>
-              <span class="opacity-40">·</span>
-              <span>···{{ codeTail(pending) }}</span>
-              <span
-                v-if="isVip(pending)"
-                class="ml-0.5 px-1.5 py-[1px] rounded-[4px] font-sans text-[10px] font-semibold tracking-normal"
-                :class="isDark ? 'bg-white text-[#111111]' : 'bg-[#111111] text-white'"
-              >VIP</span>
-            </div>
-
-            <!-- Big Editorial Guest Name -->
-            <h3 class="mt-2 text-[25px] sm:text-[27px] font-medium leading-[1.18] tracking-[-0.025em] break-words">
-              {{ guestName(pending) }}
-            </h3>
-            <p
-              v-if="pendingIdentitySubtitle"
-              class="mt-1.5 text-[13.5px] leading-snug"
-              :class="mutedClass"
-            >
-              {{ pendingIdentitySubtitle }}
-            </p>
-
-            <!-- Airy Frameless Guest Details (Zero Box-in-Box) -->
-            <div v-if="pendingDetailRows.length" class="mt-6 flex flex-col gap-2.5">
-              <span class="font-mono text-[10.5px] uppercase tracking-[0.04em]" :class="isDark ? 'text-white/35' : 'text-black/35'">
-                {{ pick('Guest Details', 'Detail Tamu') }}
-              </span>
-              <div class="flex flex-col gap-2.5 pt-0.5">
-                <div
-                  v-for="row in pendingDetailRows"
-                  :key="row.label"
-                  class="flex items-baseline justify-between gap-4"
-                >
-                  <span class="text-[13px] shrink-0" :class="mutedClass">{{ row.label }}</span>
-                  <span
-                    class="text-[13.5px] font-medium text-right truncate"
-                    :class="row.mono ? 'font-mono tabular-nums' : ''"
-                  >
-                    {{ row.value }}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Live Menu Wishlist Manifest (Cashier Fast-Order Handoff) -->
-            <div
-              v-if="pendingWishlistItems.length > 0"
-              class="mt-6 pt-5 border-t-[0.5px] flex flex-col gap-2.5"
-              :class="isDark ? 'border-white/[0.08]' : 'border-black/[0.07]'"
-            >
-              <div class="flex items-center justify-between gap-2">
-                <span class="font-mono text-[10.5px] uppercase tracking-[0.04em]" :class="isDark ? 'text-white/40' : 'text-black/40'">
-                  {{ pick('Menu Wishlist', 'Wishlist Menu') }} ({{ pendingWishlistTotalCount }})
-                </span>
-                <span
-                  v-if="pendingWishlistHasSoldOut"
-                  class="font-mono text-[10px] font-semibold uppercase tracking-[0.04em] text-[#9b0707]"
-                >
-                  {{ pick('Item Sold Out', 'Ada Menu Habis') }}
-                </span>
-              </div>
-
-              <div class="flex flex-col divide-y-[0.5px]" :class="isDark ? 'divide-white/[0.06]' : 'divide-black/[0.06]'">
-                <div
-                  v-for="wItem in pendingWishlistItems"
-                  :key="wItem.key"
-                  class="py-2 first:pt-0.5 last:pb-0 flex items-start justify-between gap-3"
-                >
-                  <div class="flex items-baseline gap-2.5 min-w-0">
-                    <span
-                      class="font-mono text-[13px] font-semibold tabular-nums shrink-0"
-                      :class="isScannerWishlistItemSoldOut(wItem) ? 'text-[#737373] line-through' : 'text-[#0D72CB]'"
-                    >
-                      {{ wItem.qty }}×
-                    </span>
-                    <div class="min-w-0 flex flex-col">
-                      <span
-                        class="text-[13.5px] font-medium leading-snug truncate"
-                        :class="isScannerWishlistItemSoldOut(wItem) ? 'line-through opacity-50' : ''"
-                      >
-                        {{ wItem.itemName }}
-                      </span>
-                      <span v-if="wItem.variantLabel" class="text-[11.5px] leading-tight mt-0.5" :class="mutedClass">
-                        {{ wItem.variantLabel }}
-                      </span>
-                    </div>
-                  </div>
-                  <span
-                    v-if="isScannerWishlistItemSoldOut(wItem)"
-                    class="shrink-0 font-mono text-[10px] font-semibold uppercase tracking-[0.04em] text-[#9b0707] pt-0.5"
-                  >
-                    {{ pick('SOLD OUT', 'HABIS') }}
-                  </span>
-                  <span
-                    v-else-if="wItem.price"
-                    class="shrink-0 text-[12.5px] tabular-nums pt-0.5"
-                    :class="mutedClass"
-                  >
-                    {{ wItem.price }}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Party Size Stepper (ONLY shown for Live Queue / multi-pax) -->
-            <div
-              v-if="showPartySizeStepper"
-              class="mt-5 pt-4 border-t-[0.5px] flex items-center justify-between gap-3"
-              :class="isDark ? 'border-white/[0.08]' : 'border-black/[0.07]'"
-            >
-              <div class="min-w-0">
-                <p class="text-[13px] font-medium">{{ pick('Party Size', 'Jumlah Tamu') }}</p>
-                <p class="text-[11.5px]" :class="mutedClass">{{ pick('Primary guest plus companions', 'Tamu utama beserta pendamping') }}</p>
-              </div>
-              <div
-                class="inline-flex items-center rounded-full border-[0.5px] p-0.5 shrink-0"
-                :class="isDark ? 'border-white/[0.12] bg-white/[0.05]' : 'border-black/[0.09] bg-[#F5F5F7]'"
-              >
-                <button
-                  type="button"
-                  @click="pendingPartySize = Math.max(1, pendingPartySize - 1)"
-                  class="size-8 rounded-full flex items-center justify-center text-[16px] cursor-pointer transition-colors"
-                  :class="isDark ? 'hover:bg-white/10 text-white' : 'hover:bg-white text-[#111111]'"
-                >−</button>
-                <span class="min-w-[30px] text-center text-[14px] font-semibold tabular-nums font-mono">{{ pendingPartySize }}</span>
-                <button
-                  type="button"
-                  @click="pendingPartySize = Math.min(10, pendingPartySize + 1)"
-                  class="size-8 rounded-full flex items-center justify-center text-[16px] cursor-pointer transition-colors"
-                  :class="isDark ? 'hover:bg-white/10 text-white' : 'hover:bg-white text-[#111111]'"
-                >+</button>
-              </div>
-            </div>
-
-            <!-- Inline Warning / Blocked Banner -->
-            <div
-              v-if="pendingProblem"
-              class="mt-5 px-3.5 py-2.5 rounded-[12px] text-[12.5px] font-medium flex items-center gap-2"
-              :class="pendingProblem.class"
-            >
-              <TriangleAlert class="w-4 h-4 shrink-0" />
-              <span>{{ pendingProblem.text }}</span>
             </div>
           </div>
 
-          <!-- Huge Direct-Thumb Confirm CTA at Bottom (Zero Divider Clutter) -->
-          <div class="px-7 pt-5 pb-7 flex flex-col gap-2.5 shrink-0 select-none">
-            <button
-              type="button"
-              :disabled="Boolean(pendingProblem) || isChecking"
-              @click="confirmPending"
-              class="w-full h-[58px] rounded-[16px] text-[16px] font-medium cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2 transition-all apple-press"
-              :class="isDark ? 'bg-white text-[#111111] hover:bg-neutral-200' : 'bg-[#111111] text-white hover:bg-[#222222]'"
+          <!-- RIGHT COLUMN (Landscape Cashier Menu Manifest — Full Readability) -->
+          <div
+            v-if="isLandscapeMenuModal"
+            class="flex flex-col min-h-0 max-h-[42dvh] md:max-h-[92dvh] border-t md:border-t-0 md:border-l-[0.5px]"
+            :class="isDark ? 'bg-white/[0.03] border-white/[0.09]' : 'bg-[#F7F7F8] border-black/[0.07]'"
+          >
+            <!-- Right Panel Header -->
+            <div
+              class="px-7 pt-6 pb-4 flex items-center justify-between gap-3 shrink-0 border-b-[0.5px]"
+              :class="isDark ? 'border-white/[0.07]' : 'border-black/[0.06]'"
             >
-              <component :is="mode === 'in' ? LogIn : LogOut" class="w-[18px] h-[18px]" />
-              <span>
-                {{
-                  mode === 'in'
-                    ? (venueCapEnabled && insideCount + pendingPartySize > maxCapacity
-                      ? pick('Room Full', 'Ruangan Penuh')
-                      : (pendingPartySize > 1
-                        ? pick('Confirm Check-In ({count})', 'Konfirmasi Check-In ({count})', { count: pendingPartySize })
-                        : pick('Confirm Check-In', 'Konfirmasi Check-In')))
-                    : pick('Confirm Check-Out', 'Konfirmasi Check-Out')
-                }}
+              <div class="flex items-center gap-2.5 min-w-0">
+                <UtensilsCrossed class="w-4 h-4 shrink-0 text-[#0D72CB]" />
+                <span class="font-mono text-[11.5px] font-semibold uppercase tracking-[0.06em]" :class="isDark ? 'text-white/75' : 'text-[#111111]/80'">
+                  {{ pick('Selected Menu', 'Menu Pilihan') }}
+                </span>
+                <span
+                  v-if="pendingWishlistTotalCount > 0"
+                  class="px-2 py-0.5 rounded-full font-mono text-[11px] font-semibold tabular-nums"
+                  :class="isDark ? 'bg-[#0D72CB]/20 text-[#7CC0F7]' : 'bg-[#0D72CB]/10 text-[#0D72CB]'"
+                >
+                  {{ pendingWishlistTotalCount }} {{ pendingWishlistTotalCount === 1 ? pick('ITEM', 'ITEM') : pick('ITEMS', 'ITEM') }}
+                </span>
+              </div>
+
+              <div class="flex items-center gap-2.5 shrink-0">
+                <span
+                  v-if="pendingWishlistHasSoldOut"
+                  class="px-2 py-0.5 rounded-[6px] bg-[#9b0707]/12 font-mono text-[10px] font-semibold uppercase tracking-[0.04em] text-[#9b0707]"
+                >
+                  {{ pick('Item Sold Out', 'Ada Menu Habis') }}
+                </span>
+                <button
+                  type="button"
+                  @click="cancelConfirm"
+                  class="hidden md:flex size-[28px] rounded-full items-center justify-center cursor-pointer transition-colors apple-press shrink-0"
+                  :class="isDark ? 'bg-white/[0.10] text-white/70 hover:text-white hover:bg-white/[0.16]' : 'bg-black/[0.12] text-[#111111] hover:bg-black/[0.20]'"
+                  :aria-label="pick('Close', 'Tutup')"
+                >
+                  <X class="w-3.5 h-3.5 stroke-[2.4]" />
+                </button>
+              </div>
+            </div>
+
+            <!-- Right Panel Detailed Items List -->
+            <div class="flex-1 min-h-0 overflow-y-auto px-7 py-4">
+              <div
+                v-if="pendingWishlistItems.length > 0"
+                class="flex flex-col divide-y-[0.5px]"
+                :class="isDark ? 'divide-white/[0.07]' : 'divide-black/[0.07]'"
+              >
+                <div
+                  v-for="wItem in pendingWishlistItems"
+                  :key="wItem.key"
+                  class="py-3.5 first:pt-1 last:pb-1 flex items-start gap-3.5"
+                >
+                  <!-- Dish Thumbnail -->
+                  <div
+                    class="size-[56px] rounded-[12px] shrink-0 overflow-hidden flex items-center justify-center border-[0.5px] p-1"
+                    :class="isDark ? 'bg-white/[0.06] border-white/[0.08]' : 'bg-white border-black/[0.07]'"
+                  >
+                    <img
+                      v-if="resolveScannerItemImage(wItem)"
+                      :src="resolveScannerItemImage(wItem)"
+                      :alt="wItem.itemName"
+                      class="w-full h-full object-contain"
+                      :class="isScannerWishlistItemSoldOut(wItem) ? 'opacity-35 grayscale' : ''"
+                    />
+                    <UtensilsCrossed v-else class="w-5 h-5 opacity-25" />
+                  </div>
+
+                  <!-- Prominent Quantity Badge -->
+                  <span
+                    class="font-mono text-[19px] font-semibold tabular-nums shrink-0 min-w-[34px] pt-0.5 leading-tight"
+                    :class="isScannerWishlistItemSoldOut(wItem) ? 'text-[#737373] line-through' : 'text-[#0D72CB]'"
+                  >
+                    {{ wItem.qty }}×
+                  </span>
+
+                  <!-- Full Unwrapped Dish Name + Variant Pill -->
+                  <div class="flex-1 min-w-0 flex flex-col gap-1">
+                    <span
+                      class="text-[15px] font-semibold leading-snug break-words"
+                      :class="isScannerWishlistItemSoldOut(wItem) ? 'line-through opacity-50' : ''"
+                    >
+                      {{ wItem.itemName }}
+                    </span>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span
+                        v-if="wItem.variantLabel"
+                        class="inline-flex items-center px-2 py-0.5 rounded-[6px] font-mono text-[11px] font-medium uppercase tracking-[0.03em]"
+                        :class="isDark ? 'bg-white/[0.08] text-white/75' : 'bg-black/[0.06] text-[#262626]'"
+                      >
+                        {{ wItem.variantLabel }}
+                      </span>
+                      <span
+                        v-if="wItem.qty > 1 && wItem.price && !isScannerWishlistItemSoldOut(wItem)"
+                        class="text-[11.5px] tabular-nums"
+                        :class="mutedClass"
+                      >
+                        {{ wItem.price }} {{ pick('ea', '/pcs') }}
+                      </span>
+                    </div>
+                  </div>
+
+                  <!-- Line Subtotal / Sold Out Status -->
+                  <div class="shrink-0 text-right pt-0.5">
+                    <span
+                      v-if="isScannerWishlistItemSoldOut(wItem)"
+                      class="inline-flex px-2 py-0.5 rounded-[5px] bg-[#9b0707]/12 font-mono text-[10.5px] font-semibold uppercase tracking-[0.04em] text-[#9b0707]"
+                    >
+                      {{ pick('SOLD OUT', 'HABIS') }}
+                    </span>
+                    <span
+                      v-else-if="wItem.price"
+                      class="text-[14.5px] font-semibold tabular-nums whitespace-nowrap"
+                    >
+                      {{ formatScannerLineSubtotal(wItem.price, wItem.qty) }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Empty Wishlist State (When Campaign Has Menu Catalog But Guest Hasn't Picked Yet) -->
+              <div
+                v-else
+                class="h-full min-h-[180px] flex flex-col items-center justify-center text-center px-4 py-8 gap-2"
+              >
+                <div
+                  class="size-11 rounded-full flex items-center justify-center"
+                  :class="isDark ? 'bg-white/[0.06] text-white/40' : 'bg-black/[0.05] text-black/35'"
+                >
+                  <UtensilsCrossed class="w-5 h-5" />
+                </div>
+                <p class="text-[14px] font-medium mt-1">
+                  {{ pick('No pre-selected menu', 'Belum ada menu dipilih') }}
+                </p>
+                <p class="text-[12.5px] max-w-[260px] leading-snug" :class="mutedClass">
+                  {{ pick('Guest has not saved a wishlist — they will order directly at the counter.', 'Tamu belum menyimpan wishlist — akan pesan langsung di kasir.') }}
+                </p>
+              </div>
+            </div>
+
+            <!-- Pinned Order Summary Footer -->
+            <div
+              v-if="pendingWishlistItems.length > 0"
+              class="px-7 py-4 border-t-[0.5px] flex items-center justify-between gap-4 shrink-0"
+              :class="isDark ? 'border-white/[0.08] bg-white/[0.02]' : 'border-black/[0.07] bg-white/70'"
+            >
+              <div class="flex flex-col">
+                <span class="font-mono text-[10.5px] uppercase tracking-[0.05em]" :class="mutedClass">
+                  {{ pick('Estimated Total', 'Estimasi Total') }}
+                </span>
+                <span class="text-[12px]" :class="mutedClass">
+                  {{ pendingWishlistTotalCount }} {{ pendingWishlistTotalCount === 1 ? pick('item selected', 'item dipilih') : pick('items selected', 'item dipilih') }}
+                </span>
+              </div>
+              <span
+                v-if="pendingWishlistEstimatedTotal"
+                class="text-[20px] font-semibold tabular-nums tracking-[-0.02em]"
+              >
+                {{ pendingWishlistEstimatedTotal }}
               </span>
-            </button>
+            </div>
           </div>
         </section>
       </div>
@@ -1152,7 +1276,7 @@
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue';
 import {
   LogIn, LogOut, Volume2, VolumeX, Maximize2, Minimize2, ScanLine, Camera, VideoOff, SwitchCamera, Flashlight,
-  TriangleAlert, Undo2, X, Delete, Search, Keyboard, RefreshCw, BellRing
+  TriangleAlert, Undo2, X, Delete, Search, Keyboard, RefreshCw, BellRing, UtensilsCrossed
 } from 'lucide-vue-next';
 import type { EventConfig } from '../../types/editor.ts';
 import { useThemeStore } from '../../stores/themeStore.ts';
@@ -1172,6 +1296,8 @@ const props = defineProps<{
   eventConfig?: EventConfig;
   standalone?: boolean;
   assignedMode?: 'in' | 'out' | 'both';
+  hasMenuCatalog?: boolean;
+  menuItemImages?: Record<string, string>;
   dark?: boolean;
 }>();
 
@@ -1224,7 +1350,11 @@ const showKeypad = ref(true);
 /* ---------- Station Mode (Strictly locked to staff assignment) ---------- */
 const isSyncingLog = ref(false);
 
+const doorFlowMode = ref<'separate' | 'counter_redeem' | 'smart_single'>('separate');
+
 const stationModeLabel = computed(() => {
+  if (doorFlowMode.value === 'counter_redeem') return pick('Counter Redeem', 'Counter / 1-Scan');
+  if (doorFlowMode.value === 'smart_single') return pick('Smart Gate (In/Out)', 'Pintu Pintar (In/Out)');
   if (props.assignedMode === 'out' || mode.value === 'out') return pick('Exit Gate', 'Pintu Keluar');
   if (props.assignedMode === 'both') return pick('Entry & Exit', 'Masuk & Keluar');
   return pick('Entrance Gate', 'Pintu Masuk');
@@ -1283,6 +1413,8 @@ async function loadCapacitySettings() {
     const rulesVenueCapOn = s?.rules?.door?.venueCapEnabled;
     queueEnabled.value = rulesQueueOn !== undefined ? Boolean(rulesQueueOn) : false;
     venueCapEnabled.value = rulesVenueCapOn !== undefined ? Boolean(rulesVenueCapOn) : false;
+    const flowMode = s?.rules?.door?.doorFlowMode;
+    doorFlowMode.value = flowMode === 'counter_redeem' || flowMode === 'smart_single' ? flowMode : 'separate';
 
     const rulesAutoAdvance = s?.rules?.queue?.autoAdvanceOnScan;
     if (rulesAutoAdvance !== undefined) {
@@ -1506,6 +1638,7 @@ interface ScannerWishlistEntry {
   key: string;
   itemId: string;
   itemName: string;
+  imageUrl?: string;
   variantId?: string | null;
   variantLabel?: string;
   price?: string;
@@ -1541,6 +1674,44 @@ function isScannerWishlistItemSoldOut(entry: ScannerWishlistEntry): boolean {
 const pendingWishlistHasSoldOut = computed(() =>
   pendingWishlistItems.value.some(isScannerWishlistItemSoldOut)
 );
+
+const isLandscapeMenuModal = computed(() =>
+  Boolean(props.hasMenuCatalog) || pendingWishlistItems.value.length > 0
+);
+
+function resolveScannerItemImage(entry: ScannerWishlistEntry): string {
+  if (entry.imageUrl) return entry.imageUrl;
+  if (entry.itemId && props.menuItemImages?.[entry.itemId]) return props.menuItemImages[entry.itemId];
+  return '';
+}
+
+function parseScannerPrice(raw?: string): number {
+  if (!raw) return 0;
+  const cleaned = String(raw).replace(/[^0-9]/g, '');
+  const n = Number(cleaned);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function formatIdrPrice(amount: number): string {
+  if (!Number.isFinite(amount) || amount <= 0) return '';
+  return `IDR ${Math.round(amount).toLocaleString('id-ID')}`;
+}
+
+function formatScannerLineSubtotal(price?: string, qty: number = 1): string {
+  const unit = parseScannerPrice(price);
+  if (unit <= 0) return price || '';
+  return formatIdrPrice(unit * Math.max(1, qty));
+}
+
+const pendingWishlistEstimatedTotal = computed(() => {
+  let total = 0;
+  for (const entry of pendingWishlistItems.value) {
+    if (isScannerWishlistItemSoldOut(entry)) continue;
+    const unit = parseScannerPrice(entry.price);
+    if (unit > 0) total += unit * Math.max(1, Number(entry.qty) || 1);
+  }
+  return total > 0 ? formatIdrPrice(total) : '';
+});
 
 async function refreshPendingWishlistLive(guest: Submission) {
   const code = String(guest.ticket_code || guest.id || '').trim();
@@ -1607,9 +1778,22 @@ function cancelConfirm() {
   nextTick(() => inputRef.value?.focus());
 }
 
-/** Only show Party Size stepper on Live Queue campaigns or when the guest explicitly has >1 pax. */
+/** Effective scan mode for the current pending confirmation (handles Smart Single Door & Counter Redeem). */
+const effectiveScanMode = computed<'in' | 'out'>(() => {
+  if (doorFlowMode.value === 'counter_redeem') return 'in';
+  if (doorFlowMode.value === 'smart_single' && pending.value) {
+    return isGuestInside(pending.value) ? 'out' : 'in';
+  }
+  return mode.value;
+});
+
+/** Only show Party Size stepper on Live Queue campaigns or when the guest explicitly has >1 pax (hidden in 1-scan Counter Redeem unless >1 pax). */
 const showPartySizeStepper = computed(() =>
-  Boolean(pending.value) && mode.value === 'in' && (queueEnabled.value || Number(pending.value?.party_size) > 1)
+  Boolean(pending.value) &&
+  effectiveScanMode.value === 'in' &&
+  (doorFlowMode.value === 'counter_redeem'
+    ? Number(pending.value?.party_size) > 1
+    : (queueEnabled.value || Number(pending.value?.party_size) > 1))
 );
 
 const pendingProblem = computed<{ text: string; class: string } | null>(() => {
@@ -1627,7 +1811,8 @@ const pendingProblem = computed<{ text: string; class: string } | null>(() => {
   if (status === 'waitlisted') return { text: pick('On the waitlist: no spot yet. Please direct guest to the event team.', 'Masuk daftar tunggu: belum dapat slot. Arahkan tamu ke tim event.'), class: isDark.value ? 'bg-rose-500/15 text-rose-300' : 'bg-rose-50 text-rose-700' };
   if (status === 'declined') return { text: pick('This registration was declined.', 'Pendaftaran ini ditolak.'), class: isDark.value ? 'bg-rose-500/15 text-rose-300' : 'bg-rose-50 text-rose-700' };
   const inside = isGuestInside(g);
-  if (mode.value === 'in') {
+  const scanModeForPending = effectiveScanMode.value;
+  if (scanModeForPending === 'in') {
     if (inside) {
       return {
         text: g.checked_in_by
@@ -1636,8 +1821,8 @@ const pendingProblem = computed<{ text: string; class: string } | null>(() => {
         class: isDark.value ? 'bg-amber-500/15 text-amber-300 border border-amber-500/25' : 'bg-amber-50 text-amber-800 border border-amber-200'
       };
     }
-    // Enforce room capacity ONLY when "Max people inside at once" (`venueCapEnabled`) is enabled in Rules!
-    if (venueCapEnabled.value && insideCount.value + pendingPartySize.value > maxCapacity.value) {
+    // Enforce room capacity ONLY when "Max people inside at once" (`venueCapEnabled`) is enabled AND not Counter Redeem!
+    if (doorFlowMode.value !== 'counter_redeem' && venueCapEnabled.value && insideCount.value + pendingPartySize.value > maxCapacity.value) {
       const over = insideCount.value + pendingPartySize.value - maxCapacity.value;
       return {
         text: pick(
@@ -1649,7 +1834,7 @@ const pendingProblem = computed<{ text: string; class: string } | null>(() => {
       };
     }
   }
-  if (mode.value === 'out' && !inside) {
+  if (scanModeForPending === 'out' && !inside) {
     return {
       text: pick('This guest has not checked in yet.', 'Tamu ini belum check-in.'),
       class: isDark.value ? 'bg-amber-500/15 text-amber-300 border border-amber-500/25' : 'bg-amber-50 text-amber-800 border border-amber-200'
@@ -1758,6 +1943,7 @@ async function confirmPending() {
   if (!g || pendingProblem.value || isChecking.value || showTechLoader.value) return;
   const guestDisplayName = guestName(g);
   const pSize = showPartySizeStepper.value ? pendingPartySize.value : 1;
+  const actionMode = effectiveScanMode.value;
   pending.value = null;
 
   // Show official 707 stippled orb loading transition before blooming into full-page result
@@ -1765,7 +1951,7 @@ async function confirmPending() {
   showTechLoader.value = true;
 
   const startedAt = Date.now();
-  await submitCode(accessId(g), pSize, startedAt);
+  await submitCode(accessId(g), pSize, startedAt, actionMode);
 }
 
 function onEnter() {
@@ -1991,7 +2177,7 @@ let resultTimer: ReturnType<typeof setTimeout> | null = null;
 let lastScannedCode = '';
 let lastScannedAt = 0;
 
-async function submitCode(raw: string, partySize: number = 1, loaderStartedAt?: number) {
+async function submitCode(raw: string, partySize: number = 1, loaderStartedAt?: number, overrideMode?: 'in' | 'out') {
   const code = raw.trim();
   if (!code || isChecking.value) {
     showTechLoader.value = false;
@@ -2038,18 +2224,26 @@ async function submitCode(raw: string, partySize: number = 1, loaderStartedAt?: 
   }
   codeInput.value = '';
   try {
-    const res = await checkInCode(code, props.pageIds, mode.value, effectiveOperator.value, partySize);
+    const resolvedMode: 'in' | 'out' = overrideMode
+      ?? (doorFlowMode.value === 'smart_single' && matchedInAll && isGuestInside(matchedInAll)
+        ? 'out'
+        : (doorFlowMode.value === 'counter_redeem' ? 'in' : mode.value));
+    const res = await checkInCode(code, props.pageIds, resolvedMode, effectiveOperator.value, partySize);
     await minBeat();
     const guest = res.data || null;
     if (guest) emit('updated', [guest]);
     emit('refresh');
-    const kind = res.result as ScanKind;
+    const rawKind = res.result as ScanKind;
+    const isRedeemed = rawKind === 'redeemed' || Boolean(res.counterRedeem);
+    const kind: ScanKind = isRedeemed ? 'admitted' : rawKind;
     let detail = '';
     if (kind === 'admitted') {
       const partyCount = guest?.party_size && Number(guest.party_size) > 1 ? Number(guest.party_size) : 0;
-      detail = partyCount
-        ? pick('Checked in at {time} ({count} guests)', 'Check-in pukul {time} ({count} orang)', { time: formatTime(guest?.checked_in_at), count: partyCount })
-        : pick('Checked in at {time}', 'Check-in pukul {time}', { time: formatTime(guest?.checked_in_at) });
+      detail = isRedeemed
+        ? pick('Checked in & completed at {time}', 'Masuk & selesai pukul {time}', { time: formatTime(guest?.checked_in_at) })
+        : (partyCount
+          ? pick('Checked in at {time} ({count} guests)', 'Check-in pukul {time} ({count} orang)', { time: formatTime(guest?.checked_in_at), count: partyCount })
+          : pick('Checked in at {time}', 'Check-in pukul {time}', { time: formatTime(guest?.checked_in_at) }));
 
       const serverCalled = Number(res.currentCalledNumber);
       const qNum = guest ? getGuestQueueNumber(guest) : 0;
