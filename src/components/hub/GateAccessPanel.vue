@@ -68,7 +68,7 @@
         </div>
 
         <!-- Body -->
-        <div class="px-6 py-4 overflow-y-auto flex flex-col gap-4">
+        <div class="px-6 py-4 overflow-y-auto flex flex-col gap-4" @scroll.passive="closeAllPopovers">
           <!-- Access Code Banner: Shown once upon account create or code reset -->
           <div v-if="credentials" class="rounded-[12px] bg-black text-white p-4 flex flex-col gap-3 shadow-md animate-apple-pop">
             <div class="flex items-center justify-between">
@@ -239,105 +239,13 @@
                     <div class="relative overflow-menu-container">
                       <button
                         type="button"
-                        @click.stop="openMenuId = openMenuId === a.id ? null : a.id"
+                        @click.stop="toggleAccountMenu(a, $event)"
                         class="size-[24px] rounded-[5px] flex items-center justify-center cursor-pointer transition-colors"
                         :class="isDark ? 'hover:bg-white/10 text-neutral-400 hover:text-white' : 'hover:bg-neutral-100 text-neutral-400 hover:text-black'"
                         :title="pick('More options', 'Opsi lainnya')"
                       >
                         <MoreHorizontal class="w-3.5 h-3.5" />
                       </button>
-
-                      <!-- Dropdown Popover -->
-                      <div
-                        v-if="openMenuId === a.id"
-                        class="absolute right-0 top-[calc(100%+4px)] z-30 w-[185px] rounded-[10px] p-1 flex flex-col gap-0.5 text-[11.5px] animate-apple-pop"
-                        :class="isDark ? 'bg-[#1e1e1e] border border-white/15 shadow-[0_12px_30px_rgba(0,0,0,0.6)] text-white' : 'bg-white border border-black/10 shadow-[0_12px_30px_rgba(0,0,0,0.12)] text-black'"
-                        @click.stop
-                      >
-                        <button
-                          type="button"
-                          @click="startEditPic(a); openMenuId = null"
-                          class="w-full px-2.5 py-1.5 rounded-[6px] text-left flex items-center gap-2 cursor-pointer"
-                          :class="isDark ? 'hover:bg-white/10 text-neutral-200' : 'hover:bg-neutral-100 text-neutral-700 hover:text-black'"
-                        >
-                          <Edit3 class="w-3.5 h-3.5 text-neutral-400" />
-                          <span>{{ pick('Edit Staff Name', 'Ubah Nama Staf') }}</span>
-                        </button>
-
-                        <div class="h-px my-0.5" :class="isDark ? 'bg-white/10' : 'bg-black/5'" />
-                        <p class="px-2.5 pt-1 text-[9.5px] uppercase tracking-normal text-neutral-400 font-medium">{{ pick('Gate Mode', 'Mode Pintu') }}</p>
-                        <button
-                          type="button"
-                          @click="updateStationMode(a, 'in'); openMenuId = null"
-                          class="w-full px-2.5 py-1 rounded-[5px] text-left flex items-center justify-between text-[11px] cursor-pointer"
-                          :class="a.stationMode === 'in' ? (isDark ? 'font-medium text-white bg-white/10' : 'font-medium text-black bg-neutral-100') : (isDark ? 'text-neutral-300 hover:bg-white/5' : 'text-neutral-600 hover:bg-neutral-100')"
-                        >
-                          <span>{{ pick('Entrance (In)', 'Masuk (In)') }}</span>
-                          <Check v-if="a.stationMode === 'in'" class="w-3 h-3" :class="isDark ? 'text-white' : 'text-black'" />
-                        </button>
-                        <button
-                          type="button"
-                          @click="updateStationMode(a, 'out'); openMenuId = null"
-                          class="w-full px-2.5 py-1 rounded-[5px] text-left flex items-center justify-between text-[11px] cursor-pointer"
-                          :class="a.stationMode === 'out' ? (isDark ? 'font-medium text-white bg-white/10' : 'font-medium text-black bg-neutral-100') : (isDark ? 'text-neutral-300 hover:bg-white/5' : 'text-neutral-600 hover:bg-neutral-100')"
-                        >
-                          <span>{{ pick('Exit (Out)', 'Keluar (Out)') }}</span>
-                          <Check v-if="a.stationMode === 'out'" class="w-3 h-3" :class="isDark ? 'text-white' : 'text-black'" />
-                        </button>
-                        <button
-                          type="button"
-                          @click="updateStationMode(a, 'both'); openMenuId = null"
-                          class="w-full px-2.5 py-1 rounded-[5px] text-left flex items-center justify-between text-[11px] cursor-pointer"
-                          :class="a.stationMode === 'both' ? (isDark ? 'font-medium text-white bg-white/10' : 'font-medium text-black bg-neutral-100') : (isDark ? 'text-neutral-300 hover:bg-white/5' : 'text-neutral-600 hover:bg-neutral-100')"
-                        >
-                          <span>{{ pick('Entrance & Exit', 'Masuk & Keluar') }}</span>
-                          <Check v-if="a.stationMode === 'both'" class="w-3 h-3" :class="isDark ? 'text-white' : 'text-black'" />
-                        </button>
-
-                        <div class="h-px my-0.5" :class="isDark ? 'bg-white/10' : 'bg-black/5'" />
-
-                        <button
-                          type="button"
-                          @click="extendHours(a, 8); openMenuId = null"
-                          class="w-full px-2.5 py-1.5 rounded-[6px] text-left flex items-center gap-2 cursor-pointer"
-                          :class="isDark ? 'hover:bg-white/10 text-neutral-200' : 'hover:bg-neutral-100 text-neutral-700 hover:text-black'"
-                        >
-                          <Clock class="w-3.5 h-3.5 text-neutral-400" />
-                          <span>{{ pick('Extend +8 Hours', 'Perpanjang +8 Jam') }}</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          @click="resetPassword(a); openMenuId = null"
-                          class="w-full px-2.5 py-1.5 rounded-[6px] text-left flex items-center gap-2 cursor-pointer"
-                          :class="isDark ? 'hover:bg-white/10 text-neutral-200' : 'hover:bg-neutral-100 text-neutral-700 hover:text-black'"
-                        >
-                          <KeyRound class="w-3.5 h-3.5 text-neutral-400" />
-                          <span>{{ pick('New Access Code', 'Buat Kode Baru') }}</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          @click="toggleSuspend(a); openMenuId = null"
-                          class="w-full px-2.5 py-1.5 rounded-[6px] text-left flex items-center gap-2 cursor-pointer"
-                          :class="isDark ? 'hover:bg-white/10 text-neutral-200' : 'hover:bg-neutral-100 text-neutral-700 hover:text-black'"
-                        >
-                          <Shield class="w-3.5 h-3.5 text-neutral-400" />
-                          <span>{{ a.status === 'suspended' ? pick('Reactivate Access', 'Aktifkan Lagi') : pick('Pause Access', 'Nonaktifkan Sementara') }}</span>
-                        </button>
-
-                        <div class="h-px my-0.5" :class="isDark ? 'bg-white/10' : 'bg-black/5'" />
-
-                        <button
-                          type="button"
-                          @click="remove(a); openMenuId = null"
-                          class="w-full px-2.5 py-1.5 rounded-[6px] text-left flex items-center gap-2 cursor-pointer"
-                          :class="isDark ? 'hover:bg-red-950/40 text-red-400' : 'hover:bg-oxblood-50 text-oxblood-700'"
-                        >
-                          <Trash2 class="w-3.5 h-3.5" :class="isDark ? 'text-red-400' : 'text-oxblood-600'" />
-                          <span>{{ pick('Remove Access', 'Hapus Akses') }}</span>
-                        </button>
-                      </div>
                     </div>
                   </div>
                 </div>
@@ -446,7 +354,7 @@
                 <label class="text-[11px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-400'">{{ pick('Gate Mode', 'Mode Pintu') }}</label>
                 <button
                   type="button"
-                  @click="roleDropdownOpen = !roleDropdownOpen; shiftDropdownOpen = false"
+                  @click.stop="toggleRoleDropdown($event)"
                   class="w-full h-[38px] px-3 rounded-[8px] border flex items-center justify-between gap-2 text-[13px] font-medium transition-colors cursor-pointer select-none"
                   :class="[
                     isDark ? 'bg-white/[0.06] border-white/15 text-white hover:bg-white/10' : 'bg-neutral-50 hover:bg-neutral-100/80 border-black/15 text-black',
@@ -463,63 +371,6 @@
                   </div>
                   <ChevronDown class="w-3.5 h-3.5 text-neutral-400 shrink-0 transition-transform duration-200" :class="roleDropdownOpen ? 'rotate-180' : ''" />
                 </button>
-
-                <!-- Role Dropdown Menu Popup -->
-                <Transition name="apple-pop">
-                  <div
-                    v-if="roleDropdownOpen"
-                    class="absolute top-full left-0 right-0 mt-1 z-30 rounded-[10px] p-1 flex flex-col gap-0.5 border"
-                    :class="isDark ? 'bg-[#1e1e1e] border-white/15 shadow-[0px_8px_24px_rgba(0,0,0,0.6)] text-white' : 'bg-white border-black/10 shadow-[0px_8px_24px_rgba(0,0,0,0.12)] text-black'"
-                  >
-                    <button
-                      type="button"
-                      @click="selectRole('in')"
-                      class="w-full px-2.5 py-2 rounded-[7px] text-left flex items-center justify-between text-[12.5px] cursor-pointer transition-colors"
-                      :class="stationMode === 'in' ? (isDark ? 'bg-white/10 font-medium text-white' : 'bg-black/5 font-medium text-black') : (isDark ? 'hover:bg-white/5 text-neutral-200' : 'hover:bg-neutral-50 text-neutral-700')"
-                    >
-                      <div class="flex items-center gap-2">
-                        <LogIn class="w-3.5 h-3.5 text-moss-500 shrink-0" />
-                        <div>
-                          <p class="leading-none text-[12.5px]">{{ pick('Entrance', 'Pintu Masuk') }}</p>
-                          <p class="text-[10.5px] text-neutral-400 mt-0.5 leading-none">{{ pick('Scan guests coming in', 'Scan tamu yang masuk') }}</p>
-                        </div>
-                      </div>
-                      <Check v-if="stationMode === 'in'" class="w-3.5 h-3.5 shrink-0" :class="isDark ? 'text-white' : 'text-black'" />
-                    </button>
-
-                    <button
-                      type="button"
-                      @click="selectRole('out')"
-                      class="w-full px-2.5 py-2 rounded-[7px] text-left flex items-center justify-between text-[12.5px] cursor-pointer transition-colors"
-                      :class="stationMode === 'out' ? (isDark ? 'bg-white/10 font-medium text-white' : 'bg-black/5 font-medium text-black') : (isDark ? 'hover:bg-white/5 text-neutral-200' : 'hover:bg-neutral-50 text-neutral-700')"
-                    >
-                      <div class="flex items-center gap-2">
-                        <LogOut class="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                        <div>
-                          <p class="leading-none text-[12.5px]">{{ pick('Exit', 'Pintu Keluar') }}</p>
-                          <p class="text-[10.5px] text-neutral-400 mt-0.5 leading-none">{{ pick('Scan guests heading out', 'Scan tamu yang keluar') }}</p>
-                        </div>
-                      </div>
-                      <Check v-if="stationMode === 'out'" class="w-3.5 h-3.5 shrink-0" :class="isDark ? 'text-white' : 'text-black'" />
-                    </button>
-
-                    <button
-                      type="button"
-                      @click="selectRole('both')"
-                      class="w-full px-2.5 py-2 rounded-[7px] text-left flex items-center justify-between text-[12.5px] cursor-pointer transition-colors"
-                      :class="stationMode === 'both' ? (isDark ? 'bg-white/10 font-medium text-white' : 'bg-black/5 font-medium text-black') : (isDark ? 'hover:bg-white/5 text-neutral-200' : 'hover:bg-neutral-50 text-neutral-700')"
-                    >
-                      <div class="flex items-center gap-2">
-                        <ArrowLeftRight class="w-3.5 h-3.5 shrink-0" :class="isDark ? 'text-neutral-300' : 'text-neutral-700'" />
-                        <div>
-                          <p class="leading-none text-[12.5px]">{{ pick('Entrance & Exit', 'Masuk & Keluar') }}</p>
-                          <p class="text-[10.5px] text-neutral-400 mt-0.5 leading-none">{{ pick('Scan both ways on one tablet', 'Scan masuk & keluar di satu tablet') }}</p>
-                        </div>
-                      </div>
-                      <Check v-if="stationMode === 'both'" class="w-3.5 h-3.5 shrink-0" :class="isDark ? 'text-white' : 'text-black'" />
-                    </button>
-                  </div>
-                </Transition>
               </div>
             </div>
 
@@ -532,7 +383,7 @@
 
               <button
                 type="button"
-                @click="shiftDropdownOpen = !shiftDropdownOpen; roleDropdownOpen = false"
+                @click.stop="toggleShiftDropdown($event)"
                 class="w-full h-[38px] px-3 rounded-[8px] border flex items-center justify-between gap-2 text-[13px] font-medium transition-colors cursor-pointer select-none"
                 :class="[
                   isDark ? 'bg-white/[0.06] border-white/15 text-white hover:bg-white/10' : 'bg-neutral-50 hover:bg-neutral-100/80 border-black/15 text-black',
@@ -545,30 +396,6 @@
                 </div>
                 <ChevronDown class="w-3.5 h-3.5 text-neutral-400 shrink-0 transition-transform duration-200" :class="shiftDropdownOpen ? 'rotate-180' : ''" />
               </button>
-
-              <!-- Shift Dropdown Menu Popup -->
-              <Transition name="apple-pop">
-                <div
-                  v-if="shiftDropdownOpen"
-                  class="absolute top-full left-0 right-0 mt-1 z-30 rounded-[10px] p-1 flex flex-col gap-0.5 border"
-                  :class="isDark ? 'bg-[#1e1e1e] border-white/15 shadow-[0px_8px_24px_rgba(0,0,0,0.6)] text-white' : 'bg-white border-black/10 shadow-[0px_8px_24px_rgba(0,0,0,0.12)] text-black'"
-                >
-                  <button
-                    v-for="p in shiftPresets"
-                    :key="p.id"
-                    type="button"
-                    @click="selectShift(p.id)"
-                    class="w-full px-2.5 py-2 rounded-[7px] text-left flex items-center justify-between text-[12.5px] cursor-pointer transition-colors"
-                    :class="selectedPreset === p.id ? (isDark ? 'bg-white/10 font-medium text-white' : 'bg-black/5 font-medium text-black') : (isDark ? 'hover:bg-white/5 text-neutral-200' : 'hover:bg-neutral-50 text-neutral-700')"
-                  >
-                    <div class="flex items-center gap-2">
-                      <Clock class="w-3.5 h-3.5 text-neutral-400 shrink-0" />
-                      <span>{{ p.label }}</span>
-                    </div>
-                    <Check v-if="selectedPreset === p.id" class="w-3.5 h-3.5 shrink-0" :class="isDark ? 'text-white' : 'text-black'" />
-                  </button>
-                </div>
-              </Transition>
 
               <!-- Custom datetime input (if custom chosen) -->
               <div v-if="selectedPreset === 'custom'" class="mt-1">
@@ -601,6 +428,178 @@
           </form>
         </div>
       </div>
+    </div>
+
+    <!-- Teleported Floating Popovers (Never clipped by modal overflow!) -->
+    <div
+      v-if="openMenuAccount"
+      class="gate-floating-popover fixed z-[140] w-[196px] rounded-[12px] p-1.5 flex flex-col gap-0.5 text-[11.5px] font-sans animate-apple-pop"
+      :class="isDark ? 'bg-[#1e1e1e] border border-white/15 shadow-[0_16px_40px_rgba(0,0,0,0.65)] text-white' : 'bg-white border border-black/10 shadow-[0_16px_40px_rgba(0,0,0,0.16)] text-black'"
+      :style="accountMenuStyle"
+      @click.stop
+    >
+      <button
+        type="button"
+        @click="startEditPic(openMenuAccount); openMenuId = null"
+        class="w-full px-2.5 py-1.5 rounded-[7px] text-left flex items-center gap-2 cursor-pointer"
+        :class="isDark ? 'hover:bg-white/10 text-neutral-200' : 'hover:bg-neutral-100 text-neutral-700 hover:text-black'"
+      >
+        <Edit3 class="w-3.5 h-3.5 text-neutral-400" />
+        <span>{{ pick('Edit Staff Name', 'Ubah Nama Staf') }}</span>
+      </button>
+
+      <div class="h-px my-0.5" :class="isDark ? 'bg-white/10' : 'bg-black/5'" />
+      <p class="px-2.5 pt-1 text-[9.5px] uppercase tracking-normal text-neutral-400 font-medium">{{ pick('Gate Mode', 'Mode Pintu') }}</p>
+      <button
+        type="button"
+        @click="updateStationMode(openMenuAccount, 'in'); openMenuId = null"
+        class="w-full px-2.5 py-1 rounded-[6px] text-left flex items-center justify-between text-[11px] cursor-pointer"
+        :class="openMenuAccount.stationMode === 'in' ? (isDark ? 'font-medium text-white bg-white/10' : 'font-medium text-black bg-neutral-100') : (isDark ? 'text-neutral-300 hover:bg-white/5' : 'text-neutral-600 hover:bg-neutral-100')"
+      >
+        <span>{{ pick('Entrance (In)', 'Masuk (In)') }}</span>
+        <Check v-if="openMenuAccount.stationMode === 'in'" class="w-3 h-3" :class="isDark ? 'text-white' : 'text-black'" />
+      </button>
+      <button
+        type="button"
+        @click="updateStationMode(openMenuAccount, 'out'); openMenuId = null"
+        class="w-full px-2.5 py-1 rounded-[6px] text-left flex items-center justify-between text-[11px] cursor-pointer"
+        :class="openMenuAccount.stationMode === 'out' ? (isDark ? 'font-medium text-white bg-white/10' : 'font-medium text-black bg-neutral-100') : (isDark ? 'text-neutral-300 hover:bg-white/5' : 'text-neutral-600 hover:bg-neutral-100')"
+      >
+        <span>{{ pick('Exit (Out)', 'Keluar (Out)') }}</span>
+        <Check v-if="openMenuAccount.stationMode === 'out'" class="w-3 h-3" :class="isDark ? 'text-white' : 'text-black'" />
+      </button>
+      <button
+        type="button"
+        @click="updateStationMode(openMenuAccount, 'both'); openMenuId = null"
+        class="w-full px-2.5 py-1 rounded-[6px] text-left flex items-center justify-between text-[11px] cursor-pointer"
+        :class="openMenuAccount.stationMode === 'both' ? (isDark ? 'font-medium text-white bg-white/10' : 'font-medium text-black bg-neutral-100') : (isDark ? 'text-neutral-300 hover:bg-white/5' : 'text-neutral-600 hover:bg-neutral-100')"
+      >
+        <span>{{ pick('Entrance & Exit', 'Masuk & Keluar') }}</span>
+        <Check v-if="openMenuAccount.stationMode === 'both'" class="w-3 h-3" :class="isDark ? 'text-white' : 'text-black'" />
+      </button>
+
+      <div class="h-px my-0.5" :class="isDark ? 'bg-white/10' : 'bg-black/5'" />
+
+      <button
+        type="button"
+        @click="extendHours(openMenuAccount, 8); openMenuId = null"
+        class="w-full px-2.5 py-1.5 rounded-[7px] text-left flex items-center gap-2 cursor-pointer"
+        :class="isDark ? 'hover:bg-white/10 text-neutral-200' : 'hover:bg-neutral-100 text-neutral-700 hover:text-black'"
+      >
+        <Clock class="w-3.5 h-3.5 text-neutral-400" />
+        <span>{{ pick('Extend +8 Hours', 'Perpanjang +8 Jam') }}</span>
+      </button>
+
+      <button
+        type="button"
+        @click="resetPassword(openMenuAccount); openMenuId = null"
+        class="w-full px-2.5 py-1.5 rounded-[7px] text-left flex items-center gap-2 cursor-pointer"
+        :class="isDark ? 'hover:bg-white/10 text-neutral-200' : 'hover:bg-neutral-100 text-neutral-700 hover:text-black'"
+      >
+        <KeyRound class="w-3.5 h-3.5 text-neutral-400" />
+        <span>{{ pick('New Access Code', 'Buat Kode Baru') }}</span>
+      </button>
+
+      <button
+        type="button"
+        @click="toggleSuspend(openMenuAccount); openMenuId = null"
+        class="w-full px-2.5 py-1.5 rounded-[7px] text-left flex items-center gap-2 cursor-pointer"
+        :class="isDark ? 'hover:bg-white/10 text-neutral-200' : 'hover:bg-neutral-100 text-neutral-700 hover:text-black'"
+      >
+        <Shield class="w-3.5 h-3.5 text-neutral-400" />
+        <span>{{ openMenuAccount.status === 'suspended' ? pick('Reactivate Access', 'Aktifkan Lagi') : pick('Pause Access', 'Nonaktifkan Sementara') }}</span>
+      </button>
+
+      <div class="h-px my-0.5" :class="isDark ? 'bg-white/10' : 'bg-black/5'" />
+
+      <button
+        type="button"
+        @click="remove(openMenuAccount); openMenuId = null"
+        class="w-full px-2.5 py-1.5 rounded-[7px] text-left flex items-center gap-2 cursor-pointer"
+        :class="isDark ? 'hover:bg-red-950/40 text-red-400' : 'hover:bg-oxblood-50 text-oxblood-700'"
+      >
+        <Trash2 class="w-3.5 h-3.5" :class="isDark ? 'text-red-400' : 'text-oxblood-600'" />
+        <span>{{ pick('Remove Access', 'Hapus Akses') }}</span>
+      </button>
+    </div>
+
+    <div
+      v-if="roleDropdownOpen"
+      class="gate-floating-popover fixed z-[140] rounded-[12px] p-1 flex flex-col gap-0.5 border font-sans animate-apple-pop"
+      :class="isDark ? 'bg-[#1e1e1e] border-white/15 shadow-[0px_14px_34px_rgba(0,0,0,0.65)] text-white' : 'bg-white border-black/10 shadow-[0px_14px_34px_rgba(0,0,0,0.15)] text-black'"
+      :style="roleDropdownStyle"
+      @click.stop
+    >
+      <button
+        type="button"
+        @click="selectRole('in')"
+        class="w-full px-2.5 py-2 rounded-[7px] text-left flex items-center justify-between text-[12.5px] cursor-pointer transition-colors"
+        :class="stationMode === 'in' ? (isDark ? 'bg-white/10 font-medium text-white' : 'bg-black/5 font-medium text-black') : (isDark ? 'hover:bg-white/5 text-neutral-200' : 'hover:bg-neutral-50 text-neutral-700')"
+      >
+        <div class="flex items-center gap-2">
+          <LogIn class="w-3.5 h-3.5 text-moss-500 shrink-0" />
+          <div>
+            <p class="leading-none text-[12.5px]">{{ pick('Entrance', 'Pintu Masuk') }}</p>
+            <p class="text-[10.5px] text-neutral-400 mt-0.5 leading-none">{{ pick('Scan guests coming in', 'Scan tamu yang masuk') }}</p>
+          </div>
+        </div>
+        <Check v-if="stationMode === 'in'" class="w-3.5 h-3.5 shrink-0" :class="isDark ? 'text-white' : 'text-black'" />
+      </button>
+
+      <button
+        type="button"
+        @click="selectRole('out')"
+        class="w-full px-2.5 py-2 rounded-[7px] text-left flex items-center justify-between text-[12.5px] cursor-pointer transition-colors"
+        :class="stationMode === 'out' ? (isDark ? 'bg-white/10 font-medium text-white' : 'bg-black/5 font-medium text-black') : (isDark ? 'hover:bg-white/5 text-neutral-200' : 'hover:bg-neutral-50 text-neutral-700')"
+      >
+        <div class="flex items-center gap-2">
+          <LogOut class="w-3.5 h-3.5 text-amber-500 shrink-0" />
+          <div>
+            <p class="leading-none text-[12.5px]">{{ pick('Exit', 'Pintu Keluar') }}</p>
+            <p class="text-[10.5px] text-neutral-400 mt-0.5 leading-none">{{ pick('Scan guests heading out', 'Scan tamu yang keluar') }}</p>
+          </div>
+        </div>
+        <Check v-if="stationMode === 'out'" class="w-3.5 h-3.5 shrink-0" :class="isDark ? 'text-white' : 'text-black'" />
+      </button>
+
+      <button
+        type="button"
+        @click="selectRole('both')"
+        class="w-full px-2.5 py-2 rounded-[7px] text-left flex items-center justify-between text-[12.5px] cursor-pointer transition-colors"
+        :class="stationMode === 'both' ? (isDark ? 'bg-white/10 font-medium text-white' : 'bg-black/5 font-medium text-black') : (isDark ? 'hover:bg-white/5 text-neutral-200' : 'hover:bg-neutral-50 text-neutral-700')"
+      >
+        <div class="flex items-center gap-2">
+          <ArrowLeftRight class="w-3.5 h-3.5 shrink-0" :class="isDark ? 'text-neutral-300' : 'text-neutral-700'" />
+          <div>
+            <p class="leading-none text-[12.5px]">{{ pick('Entrance & Exit', 'Masuk & Keluar') }}</p>
+            <p class="text-[10.5px] text-neutral-400 mt-0.5 leading-none">{{ pick('Scan both ways on one tablet', 'Scan masuk & keluar di satu tablet') }}</p>
+          </div>
+        </div>
+        <Check v-if="stationMode === 'both'" class="w-3.5 h-3.5 shrink-0" :class="isDark ? 'text-white' : 'text-black'" />
+      </button>
+    </div>
+
+    <div
+      v-if="shiftDropdownOpen"
+      class="gate-floating-popover fixed z-[140] rounded-[12px] p-1 flex flex-col gap-0.5 border font-sans animate-apple-pop"
+      :class="isDark ? 'bg-[#1e1e1e] border-white/15 shadow-[0px_14px_34px_rgba(0,0,0,0.65)] text-white' : 'bg-white border-black/10 shadow-[0px_14px_34px_rgba(0,0,0,0.15)] text-black'"
+      :style="shiftDropdownStyle"
+      @click.stop
+    >
+      <button
+        v-for="p in shiftPresets"
+        :key="p.id"
+        type="button"
+        @click="selectShift(p.id)"
+        class="w-full px-2.5 py-2 rounded-[7px] text-left flex items-center justify-between text-[12.5px] cursor-pointer transition-colors"
+        :class="selectedPreset === p.id ? (isDark ? 'bg-white/10 font-medium text-white' : 'bg-black/5 font-medium text-black') : (isDark ? 'hover:bg-white/5 text-neutral-200' : 'hover:bg-neutral-50 text-neutral-700')"
+      >
+        <div class="flex items-center gap-2">
+          <Clock class="w-3.5 h-3.5 text-neutral-400 shrink-0" />
+          <span>{{ p.label }}</span>
+        </div>
+        <Check v-if="selectedPreset === p.id" class="w-3.5 h-3.5 shrink-0" :class="isDark ? 'text-white' : 'text-black'" />
+      </button>
     </div>
   </Teleport>
 </template>
@@ -669,7 +668,94 @@ const loading = ref(true);
 const busy = ref(false);
 const error = ref('');
 const openMenuId = ref<string | null>(null);
+const accountMenuStyle = ref<Record<string, string>>({});
+const roleDropdownStyle = ref<Record<string, string>>({});
+const shiftDropdownStyle = ref<Record<string, string>>({});
+const openMenuAccount = computed(() =>
+  openMenuId.value ? accounts.value.find(a => a.id === openMenuId.value) || null : null
+);
 const credentials = ref<CredentialsState | null>(null);
+
+function computeFloatingMenuStyle(
+  triggerEl: HTMLElement,
+  opts: { width?: number; estimatedHeight: number; alignRight?: boolean }
+): Record<string, string> {
+  const rect = triggerEl.getBoundingClientRect();
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const width = opts.width ?? rect.width;
+  const gap = 6;
+  const spaceBelow = vh - rect.bottom - 12;
+  const openUpward = spaceBelow < opts.estimatedHeight && rect.top > spaceBelow;
+  const rawLeft = opts.alignRight ? rect.right - width : rect.left;
+  const clampedLeft = Math.max(12, Math.min(rawLeft, vw - width - 12));
+  const style: Record<string, string> = {
+    left: `${Math.round(clampedLeft)}px`,
+    width: `${Math.round(width)}px`
+  };
+  if (openUpward) {
+    style.bottom = `${Math.round(vh - rect.top + gap)}px`;
+  } else {
+    style.top = `${Math.round(rect.bottom + gap)}px`;
+  }
+  return style;
+}
+
+function toggleAccountMenu(account: GateAccount, event: MouseEvent) {
+  roleDropdownOpen.value = false;
+  shiftDropdownOpen.value = false;
+  if (openMenuId.value === account.id) {
+    openMenuId.value = null;
+    return;
+  }
+  const el = event.currentTarget as HTMLElement | null;
+  if (el) {
+    accountMenuStyle.value = computeFloatingMenuStyle(el, {
+      width: 196,
+      estimatedHeight: 310,
+      alignRight: true
+    });
+  }
+  openMenuId.value = account.id;
+}
+
+function toggleRoleDropdown(event: MouseEvent) {
+  openMenuId.value = null;
+  shiftDropdownOpen.value = false;
+  if (roleDropdownOpen.value) {
+    roleDropdownOpen.value = false;
+    return;
+  }
+  const el = event.currentTarget as HTMLElement | null;
+  if (el) {
+    roleDropdownStyle.value = computeFloatingMenuStyle(el, {
+      estimatedHeight: 168
+    });
+  }
+  roleDropdownOpen.value = true;
+}
+
+function toggleShiftDropdown(event: MouseEvent) {
+  openMenuId.value = null;
+  roleDropdownOpen.value = false;
+  if (shiftDropdownOpen.value) {
+    shiftDropdownOpen.value = false;
+    return;
+  }
+  const el = event.currentTarget as HTMLElement | null;
+  if (el) {
+    shiftDropdownStyle.value = computeFloatingMenuStyle(el, {
+      estimatedHeight: 176
+    });
+  }
+  shiftDropdownOpen.value = true;
+}
+
+function closeAllPopovers() {
+  openMenuId.value = null;
+  roleDropdownOpen.value = false;
+  shiftDropdownOpen.value = false;
+}
 
 // Form state
 const selectedDeviceType = ref<'tab' | 'ipad'>('tab');
@@ -1036,6 +1122,7 @@ async function copyCredentials() {
 
 function handleDocClick(e: MouseEvent) {
   const target = e.target as HTMLElement;
+  if (target.closest('.gate-floating-popover')) return;
   if (openMenuId.value && !target.closest('.overflow-menu-container')) {
     openMenuId.value = null;
   }
@@ -1047,12 +1134,20 @@ function handleDocClick(e: MouseEvent) {
   }
 }
 
+function handleKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape') closeAllPopovers();
+}
+
 onMounted(() => {
   document.addEventListener('click', handleDocClick);
+  window.addEventListener('keydown', handleKeydown);
+  window.addEventListener('resize', closeAllPopovers);
   load();
 });
 
 onUnmounted(() => {
   document.removeEventListener('click', handleDocClick);
+  window.removeEventListener('keydown', handleKeydown);
+  window.removeEventListener('resize', closeAllPopovers);
 });
 </script>
