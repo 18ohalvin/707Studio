@@ -645,6 +645,7 @@
                 :export-name="exportBaseName"
                 :has-live-queue="hasLiveQueue"
                 :has-menu-catalog="hasMenuCatalog"
+                :event-config="selectedProject.event_config || selectedProject.pages?.[0]?.page_settings?.eventConfig"
                 :page-id="selectedProject.id"
                 :dark="isDark"
                 :read-only="isHubViewer"

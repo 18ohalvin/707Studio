@@ -15,6 +15,164 @@
       </div>
 
       <div class="flex items-center gap-2 shrink-0 flex-wrap">
+        <!-- Calendar Day Picker Popover (Multi-day, Daily Rolling, & Per-Day Filtering) -->
+        <div v-if="primaryView !== 'invited'" class="relative" ref="calendarMenuRef">
+          <button
+            type="button"
+            @click="toggleCalendarPopover"
+            class="editor-glass-btn h-[32px] px-3 rounded-full flex items-center gap-1.5 text-[12px] font-medium cursor-pointer apple-press"
+            :class="[
+              isDark ? 'is-dark' : '',
+              dateFilter !== 'all'
+                ? (isDark ? '!border-[#0D72CB]/60 !bg-[#0D72CB]/15 !text-[#7CC0F7]' : '!border-[#0D72CB]/40 !bg-[#0D72CB]/[0.07] !text-[#0D72CB]')
+                : ''
+            ]"
+            :title="pick('Filter guests by day', 'Filter tamu berdasarkan tanggal')"
+          >
+            <Calendar class="w-3.5 h-3.5 shrink-0" />
+            <span class="whitespace-nowrap">{{ activeDateButtonLabel }}</span>
+            <span
+              v-if="dateFilter !== 'all'"
+              class="px-1.5 py-[0.5px] rounded-full text-[10px] font-semibold tabular-nums"
+              :class="isDark ? 'bg-[#0D72CB]/30 text-white' : 'bg-[#0D72CB]/15 text-[#0D72CB]'"
+            >
+              {{ dayScopedRows.length }}
+            </span>
+            <span
+              v-if="dateFilter !== 'all'"
+              role="button"
+              tabindex="0"
+              @click.stop="selectCalendarDay('all')"
+              @keydown.enter.prevent.stop="selectCalendarDay('all')"
+              class="ml-0.5 size-4 rounded-full inline-flex items-center justify-center transition-colors"
+              :class="isDark ? 'hover:bg-white/15' : 'hover:bg-black/10'"
+              :aria-label="pick('Clear date filter', 'Hapus filter tanggal')"
+            >
+              <X class="w-3 h-3" />
+            </span>
+          </button>
+
+          <Transition name="hub-pop">
+            <div
+              v-if="isCalendarOpen"
+              class="editor-glass-popover absolute right-0 top-[calc(100%+6px)] z-40 w-[296px] rounded-[18px] p-3 font-sans font-normal tracking-normal select-none"
+              :class="isDark ? 'is-dark text-white' : 'text-[#111111]'"
+            >
+              <!-- Top Quick Pills: All Days + Today -->
+              <div class="flex items-center gap-1.5 pb-2.5 mb-2.5 border-b-[0.5px]" :class="isDark ? 'border-white/10' : 'border-black/[0.06]'">
+                <button
+                  type="button"
+                  @click="selectCalendarDay('all')"
+                  class="flex-1 h-[28px] px-2.5 rounded-[9px] text-[11.5px] font-medium cursor-pointer transition-colors flex items-center justify-center gap-1.5"
+                  :class="dateFilter === 'all'
+                    ? 'bg-[#0D72CB] text-white'
+                    : (isDark ? 'bg-white/[0.07] hover:bg-white/[0.12] text-white/80' : 'bg-black/[0.05] hover:bg-black/[0.09] text-[#111111]')"
+                >
+                  <span>{{ pick('All Days', 'Semua Hari') }}</span>
+                  <span class="text-[10px] opacity-75 tabular-nums">({{ props.rows.length }})</span>
+                </button>
+                <button
+                  type="button"
+                  @click="selectCalendarDay(todayIsoKey)"
+                  class="h-[28px] px-2.5 rounded-[9px] text-[11.5px] font-medium cursor-pointer transition-colors flex items-center justify-center gap-1"
+                  :class="dateFilter === todayIsoKey
+                    ? 'bg-[#0D72CB] text-white'
+                    : (isDark ? 'bg-white/[0.07] hover:bg-white/[0.12] text-white/80' : 'bg-black/[0.05] hover:bg-black/[0.09] text-[#111111]')"
+                >
+                  <span>{{ pick('Today', 'Hari Ini') }}</span>
+                  <span v-if="dayCountsMap[todayIsoKey]" class="text-[10px] opacity-75 tabular-nums">({{ dayCountsMap[todayIsoKey] }})</span>
+                </button>
+              </div>
+
+              <!-- Month Navigation Header -->
+              <div class="flex items-center justify-between px-1 mb-2">
+                <button
+                  type="button"
+                  @click="stepCalendarMonth(-1)"
+                  class="size-7 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors"
+                  :class="isDark ? 'hover:bg-white/10 text-white/75' : 'hover:bg-black/[0.06] text-[#52525b]'"
+                  :aria-label="pick('Previous month', 'Bulan sebelumnya')"
+                >
+                  <ChevronLeft class="w-4 h-4" />
+                </button>
+                <span class="text-[12.5px] font-semibold tracking-[-0.01em]">
+                  {{ calendarMonthHeading }}
+                </span>
+                <button
+                  type="button"
+                  @click="stepCalendarMonth(1)"
+                  class="size-7 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors"
+                  :class="isDark ? 'hover:bg-white/10 text-white/75' : 'hover:bg-black/[0.06] text-[#52525b]'"
+                  :aria-label="pick('Next month', 'Bulan berikutnya')"
+                >
+                  <ChevronRight class="w-4 h-4" />
+                </button>
+              </div>
+
+              <!-- Weekday Labels (Mon–Sun) -->
+              <div class="grid grid-cols-7 gap-1 mb-1">
+                <span
+                  v-for="wk in calendarWeekdayLabels"
+                  :key="wk"
+                  class="h-6 flex items-center justify-center text-[10px] font-medium uppercase tracking-[0.04em] opacity-45"
+                >
+                  {{ wk }}
+                </span>
+              </div>
+
+              <!-- Interactive Calendar Grid -->
+              <div class="grid grid-cols-7 gap-1">
+                <button
+                  v-for="cell in calendarGridCells"
+                  :key="cell.iso"
+                  type="button"
+                  @click="selectCalendarDay(cell.iso)"
+                  :title="cell.count > 0 ? `${formatIsoDateShort(cell.iso)} · ${cell.count} ${pick(cell.count === 1 ? 'guest' : 'guests', 'tamu')}` : formatIsoDateShort(cell.iso)"
+                  class="relative h-[34px] rounded-[9px] flex flex-col items-center justify-center text-[12px] tabular-nums cursor-pointer transition-all"
+                  :class="[
+                    dateFilter === cell.iso
+                      ? 'bg-[#0D72CB] text-white font-semibold shadow-xs'
+                      : cell.inCampaignRange
+                        ? (isDark ? 'bg-[#0D72CB]/15 text-white hover:bg-[#0D72CB]/25' : 'bg-[#0D72CB]/[0.08] text-[#111111] hover:bg-[#0D72CB]/[0.15]')
+                        : (isDark ? 'hover:bg-white/10 text-white/90' : 'hover:bg-black/[0.06] text-[#111111]'),
+                    !cell.inCurrentMonth && dateFilter !== cell.iso ? 'opacity-30' : '',
+                    cell.isToday && dateFilter !== cell.iso
+                      ? (isDark ? 'ring-1 ring-inset ring-white/35 font-semibold' : 'ring-1 ring-inset ring-black/25 font-semibold')
+                      : ''
+                  ]"
+                >
+                  <span class="leading-none">{{ cell.dayNum }}</span>
+                  <span
+                    v-if="cell.count > 0"
+                    class="mt-[3px] size-[4px] rounded-full"
+                    :class="dateFilter === cell.iso ? 'bg-white' : 'bg-[#0D72CB]'"
+                  />
+                </button>
+              </div>
+
+              <!-- Footer Summary & Quick Active Days Strip -->
+              <div class="mt-2.5 pt-2.5 border-t-[0.5px] flex items-center justify-between gap-2 text-[11px]" :class="isDark ? 'border-white/10 text-white/55' : 'border-black/[0.06] text-[#6e6e73]'">
+                <span v-if="dateFilter !== 'all'" class="truncate">
+                  {{ formatIsoDateShort(dateFilter) }} · <strong :class="isDark ? 'text-white' : 'text-[#111111]'">{{ dayScopedRows.length }}</strong> {{ pick(dayScopedRows.length === 1 ? 'guest' : 'guests', 'tamu') }}
+                </span>
+                <span v-else class="inline-flex items-center gap-1.5 truncate">
+                  <span class="size-[5px] rounded-full bg-[#0D72CB] shrink-0" />
+                  <span>{{ pick('Blue dot = days with guests', 'Titik biru = hari dengan tamu') }}</span>
+                </span>
+                <button
+                  v-if="dateFilter !== 'all'"
+                  type="button"
+                  @click="selectCalendarDay('all')"
+                  class="shrink-0 font-medium cursor-pointer"
+                  :class="isDark ? 'text-[#7CC0F7] hover:text-white' : 'text-[#0D72CB] hover:text-black'"
+                >
+                  {{ pick('Reset', 'Reset') }}
+                </button>
+              </div>
+            </div>
+          </Transition>
+        </div>
+
         <!-- Columns & Display Popover -->
         <div class="relative" ref="columnsMenuRef">
           <button
@@ -47,18 +205,6 @@
                 >
                   {{ pick('Reset', 'Reset') }}
                 </button>
-              </div>
-
-              <div v-if="availableDates.length > 1" class="pb-2 mb-2 border-b-[0.5px]" :class="isDark ? 'border-white/10' : 'border-black/[0.06]'">
-                <p class="px-2 text-[10px] uppercase tracking-[0.06em] opacity-55 mb-1">{{ pick('Event Date', 'Tanggal Acara') }}</p>
-                <select
-                  v-model="dateFilter"
-                  class="w-full h-[30px] px-2 rounded-[7px] text-[11.5px] font-sans focus:outline-none cursor-pointer border-0"
-                  :class="isDark ? 'bg-white/10 text-white' : 'bg-[#F2F2F2] text-black'"
-                >
-                  <option value="all">{{ pick('All Dates ({count})', 'Semua Tanggal ({count})', { count: props.rows.length }) }}</option>
-                  <option v-for="d in availableDates" :key="d" :value="d">{{ d }}</option>
-                </select>
               </div>
 
               <div v-if="duplicateCount > 0" class="pb-2 mb-2 border-b-[0.5px]" :class="isDark ? 'border-white/10' : 'border-black/[0.06]'">
@@ -1543,7 +1689,7 @@
 import { glassConfirm } from '../../services/glassDialog.ts';
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue';
 import {
-  Search, X, Download, ArrowUpDown, ArrowUp, ArrowDown, ChevronDown, ChevronUp,
+  Search, X, Download, ArrowUpDown, ArrowUp, ArrowDown, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Calendar,
   Check, Users, Trash2, Copy, LogIn, LogOut, Mail, RotateCw, RotateCcw, History, UserPlus, SlidersHorizontal,
   FileText, ExternalLink, FileSpreadsheet, Upload
 } from 'lucide-vue-next';
@@ -1552,7 +1698,7 @@ import InfoHint from '../common/InfoHint.vue';
 import { useTicketSender } from './useTicketSender.ts';
 import { useAuthStore } from '../../stores/authStore.ts';
 import { apiJson } from '../../services/apiClient.ts';
-import type { ActivationPage } from '../../types/editor.ts';
+import type { ActivationPage, EventConfig } from '../../types/editor.ts';
 import AllowlistImportModal from './AllowlistImportModal.vue';
 import {
   type Submission, type GuestStatus, type AllowlistEntry, type AllowlistRevisionMeta, STATUS_OPTIONS, normalizeStatus, statusBadgeClass, statusDotClass,
@@ -1574,6 +1720,7 @@ const props = withDefaults(defineProps<{
   exportName: string;
   hasLiveQueue?: boolean;
   hasMenuCatalog?: boolean;
+  eventConfig?: EventConfig;
   pageId?: string;
   dark?: boolean;
   readOnly?: boolean;
@@ -1728,36 +1875,171 @@ function setFieldFilter(fieldKey: string, val: string) {
   fieldFilters.value = next;
 }
 
-function formatCreatedDateLabel(created: Date): string {
-  const enMonths = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  const idMonths = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-  const months = isId.value ? idMonths : enMonths;
-  return `${created.getDate()} ${months[created.getMonth()]} ${created.getFullYear()}`;
+function toLocalIsoDate(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function parseIsoDayKey(raw?: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const s = raw.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  if (/^\d{4}-\d{2}-\d{2}T/.test(s)) {
+    const parsed = new Date(s);
+    if (!isNaN(parsed.getTime())) return toLocalIsoDate(parsed);
+    return s.slice(0, 10);
+  }
+  return '';
+}
+
+function extractGuestIsoDay(r: Submission): string {
+  const explicitIso = parseIsoDayKey(r.form_data?.event_iso_date);
+  if (explicitIso) return explicitIso;
+  if (r.created_at) {
+    const created = new Date(r.created_at);
+    if (!isNaN(created.getTime())) return toLocalIsoDate(created);
+  }
+  const rawDate = String(r.form_data?.event_date || r.form_data?.eventDate || '').trim();
+  if (rawDate && !rawDate.includes('–') && !rawDate.includes(' - ')) {
+    const parsed = new Date(rawDate);
+    if (!isNaN(parsed.getTime())) return toLocalIsoDate(parsed);
+  }
+  return '';
+}
+
+function formatIsoDateShort(iso: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+  const [y, m, d] = iso.split('-').map(Number);
+  const enShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const idShort = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  const months = isId.value ? idShort : enShort;
+  return `${d} ${months[(m || 1) - 1]} ${y}`;
 }
 
 function matchesDate(r: Submission, targetDate: string): boolean {
-  const d = String(r.form_data?.event_date || r.form_data?.eventDate || r.form_data?.['Access Valid For'] || '');
-  if (d.toLowerCase().includes(targetDate.toLowerCase())) return true;
-  if (r.created_at) {
-    const created = new Date(r.created_at);
-    const formatted = formatCreatedDateLabel(created);
-    if (formatted.toLowerCase().includes(targetDate.toLowerCase())) return true;
+  if (!targetDate || targetDate === 'all') return true;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(targetDate)) {
+    return extractGuestIsoDay(r) === targetDate;
   }
-  return false;
+  const d = String(r.form_data?.event_date || r.form_data?.eventDate || r.form_data?.['Access Valid For'] || '');
+  return d.toLowerCase().includes(targetDate.toLowerCase());
 }
 
-const availableDates = computed(() => {
-  void isId.value;
-  const dates = new Set<string>();
-  props.rows.forEach(r => {
-    const d = r.form_data?.event_date || r.form_data?.eventDate || r.form_data?.['Access Valid For'];
-    if (typeof d === 'string' && d.trim()) {
-      dates.add(d.trim());
-    } else if (r.created_at) {
-      dates.add(formatCreatedDateLabel(new Date(r.created_at)));
+const todayIsoKey = computed(() => toLocalIsoDate(new Date()));
+
+const dayCountsMap = computed<Record<string, number>>(() => {
+  const counts: Record<string, number> = {};
+  for (const r of props.rows) {
+    const iso = extractGuestIsoDay(r);
+    if (iso) counts[iso] = (counts[iso] || 0) + 1;
+  }
+  return counts;
+});
+
+const dayScopedRows = computed(() => {
+  if (dateFilter.value === 'all') return props.rows;
+  return props.rows.filter(r => matchesDate(r, dateFilter.value));
+});
+
+const isCalendarOpen = ref(false);
+const calendarMenuRef = ref<HTMLElement | null>(null);
+const calendarCursorYear = ref<number>(new Date().getFullYear());
+const calendarCursorMonth = ref<number>(new Date().getMonth());
+
+function syncCalendarCursorTo(iso: string) {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+    const [y, m] = iso.split('-').map(Number);
+    if (y && m) {
+      calendarCursorYear.value = y;
+      calendarCursorMonth.value = m - 1;
     }
-  });
-  return Array.from(dates);
+  }
+}
+
+function toggleCalendarPopover() {
+  isCalendarOpen.value = !isCalendarOpen.value;
+  if (isCalendarOpen.value) {
+    isColumnsOpen.value = false;
+    if (dateFilter.value !== 'all') {
+      syncCalendarCursorTo(dateFilter.value);
+    } else {
+      const startIso = parseIsoDayKey(props.eventConfig?.startDate);
+      const guestDays = Object.keys(dayCountsMap.value).sort();
+      const latestGuestDay = guestDays.length ? guestDays[guestDays.length - 1] : '';
+      syncCalendarCursorTo(latestGuestDay || startIso || todayIsoKey.value);
+    }
+  }
+}
+
+function selectCalendarDay(iso: string) {
+  dateFilter.value = iso;
+  if (iso !== 'all') syncCalendarCursorTo(iso);
+  isCalendarOpen.value = false;
+}
+
+function stepCalendarMonth(delta: number) {
+  const next = new Date(calendarCursorYear.value, calendarCursorMonth.value + delta, 1);
+  calendarCursorYear.value = next.getFullYear();
+  calendarCursorMonth.value = next.getMonth();
+}
+
+const activeDateButtonLabel = computed(() => {
+  if (dateFilter.value === 'all') return pick('All Days', 'Semua Hari');
+  if (dateFilter.value === todayIsoKey.value) return pick('Today', 'Hari Ini');
+  return formatIsoDateShort(dateFilter.value);
+});
+
+const calendarMonthHeading = computed(() => {
+  const enMonths = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const idMonths = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  const months = isId.value ? idMonths : enMonths;
+  return `${months[calendarCursorMonth.value]} ${calendarCursorYear.value}`;
+});
+
+const calendarWeekdayLabels = computed(() =>
+  isId.value
+    ? ['Sn', 'Sl', 'Rb', 'Km', 'Jm', 'Sb', 'Mg']
+    : ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']
+);
+
+const campaignRangeBounds = computed<{ start: string; end: string }>(() => {
+  const s = parseIsoDayKey(props.eventConfig?.startDate);
+  const e = parseIsoDayKey(props.eventConfig?.endDate) || s;
+  if (!s) return { start: '', end: '' };
+  return s <= e ? { start: s, end: e } : { start: e, end: s };
+});
+
+const calendarGridCells = computed(() => {
+  const year = calendarCursorYear.value;
+  const month = calendarCursorMonth.value;
+  const firstOfMonth = new Date(year, month, 1);
+  const startDow = (firstOfMonth.getDay() + 6) % 7; // Monday = 0
+  const gridStart = new Date(year, month, 1 - startDow);
+  const today = todayIsoKey.value;
+  const { start, end } = campaignRangeBounds.value;
+  const cells: Array<{
+    iso: string;
+    dayNum: number;
+    inCurrentMonth: boolean;
+    isToday: boolean;
+    inCampaignRange: boolean;
+    count: number;
+  }> = [];
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + i);
+    const iso = toLocalIsoDate(d);
+    cells.push({
+      iso,
+      dayNum: d.getDate(),
+      inCurrentMonth: d.getMonth() === month,
+      isToday: iso === today,
+      inCampaignRange: Boolean(start && end && iso >= start && iso <= end),
+      count: dayCountsMap.value[iso] || 0
+    });
+  }
+  return cells;
 });
 
 const isLiveQueueProject = computed(() => props.hasLiveQueue || props.rows.some(r => Number(r.queue_number) > 0));
@@ -1907,7 +2189,7 @@ function exportInvitedCsv() {
       esc(e.claimed_at || '')
     ].join(','))
   ];
-  const stamp = new Date().toISOString().slice(0, 10);
+  const stamp = dateFilter.value !== 'all' ? dateFilter.value : new Date().toISOString().slice(0, 10);
   downloadText(`707-invited-${props.exportName}-${stamp}.csv`, lines.join('\n'));
   emit('toast', pick('Exported {count} invited {unit} to CSV.', '{count} tamu undangan berhasil diunduh ke CSV.', {
     count: filteredAllowlist.value.length,
@@ -1969,25 +2251,35 @@ watch(
 );
 
 const hasFieldFilter = computed(() => Object.keys(fieldFilters.value).length > 0 || uploadFilter.value !== 'all');
-const hasSecondaryFilters = computed(() => dateFilter.value !== 'all' || duplicatesOnly.value);
-const hasActiveFilters = computed(() => !!search.value.trim() || primaryView.value !== 'all' || hasSecondaryFilters.value || hasFieldFilter.value);
+const hasSecondaryFilters = computed(() => duplicatesOnly.value);
+const hasActiveFilters = computed(() => !!search.value.trim() || primaryView.value !== 'all' || dateFilter.value !== 'all' || hasSecondaryFilters.value || hasFieldFilter.value);
 
 const guestLedgerSummary = computed(() => {
-  const total = props.rows.length;
+  const source = dayScopedRows.value;
+  const total = source.length;
   if (!total) {
+    if (dateFilter.value !== 'all') {
+      return pick(
+        'No guests recorded on {date}.',
+        'Belum ada tamu tercatat pada {date}.',
+        { date: formatIsoDateShort(dateFilter.value) }
+      );
+    }
     return pick(
       'No guests yet — new sign-ups and walk-ins will appear here.',
       'Belum ada tamu — pendaftar baru dan tamu walk-in akan muncul di sini.'
     );
   }
-  const checkedIn = props.rows.filter(r => Boolean(r.checked_in_at)).length;
-  const checkedOut = props.rows.filter(r => isGuestCheckedOut(r)).length;
-  const pendingReview = props.rows.filter(r => normalizeStatus(r.status) === 'pending').length;
-  const waitlisted = props.rows.filter(r => normalizeStatus(r.status) === 'waitlisted').length;
-  const parts = [
+  const checkedIn = source.filter(r => Boolean(r.checked_in_at)).length;
+  const checkedOut = source.filter(r => isGuestCheckedOut(r)).length;
+  const pendingReview = source.filter(r => normalizeStatus(r.status) === 'pending').length;
+  const waitlisted = source.filter(r => normalizeStatus(r.status) === 'waitlisted').length;
+  const parts: string[] = [];
+  if (dateFilter.value !== 'all') parts.push(formatIsoDateShort(dateFilter.value));
+  parts.push(
     pick('{count} {unit} registered', '{count} tamu terdaftar', { count: total, unit: total === 1 ? 'guest' : 'guests' }),
     pick('{count} checked in', '{count} sudah check-in', { count: checkedIn })
-  ];
+  );
   if (checkedOut > 0) parts.push(pick('{count} checked out', '{count} sudah check-out', { count: checkedOut }));
   if (pendingReview > 0) parts.push(pick('{count} pending approval', '{count} menunggu persetujuan', { count: pendingReview }));
   if (waitlisted > 0) parts.push(pick('{count} on waitlist', '{count} di daftar tunggu', { count: waitlisted }));
@@ -2288,6 +2580,8 @@ watch(() => props.pageId, (nextId) => {
   const prefs = loadTablePrefs(nextId);
   hiddenColumns.value = new Set(prefs.hidden ?? DEFAULT_HIDDEN);
   compact.value = !!prefs.compact;
+  dateFilter.value = 'all';
+  isCalendarOpen.value = false;
   fieldFilters.value = {};
   uploadFilter.value = 'all';
 });
@@ -2655,7 +2949,7 @@ function exportCsv(rows: Submission[]) {
     emit('toast', pick('Nothing to export.', 'Tidak ada data untuk diunduh.'));
     return;
   }
-  const stamp = new Date().toISOString().slice(0, 10);
+  const stamp = dateFilter.value !== 'all' ? dateFilter.value : new Date().toISOString().slice(0, 10);
   const exportCols = allColumns.value
     .filter(c => c.group === 'form' || c.group === 'archived' || c.key === 'menu_wishlist')
     .map(c => ({
@@ -2745,6 +3039,8 @@ async function copy(text: string) {
 
 function handleEscape() {
   if (docPreview.value) docPreview.value = null;
+  else if (isCalendarOpen.value) isCalendarOpen.value = false;
+  else if (isColumnsOpen.value) isColumnsOpen.value = false;
   else if (statusMenu.value) statusMenu.value = null;
   else if (drawerId.value) drawerId.value = null;
   else if (selected.value.size) selected.value = new Set();
@@ -2772,6 +3068,7 @@ function handleDocClick(e: MouseEvent) {
   const t = e.target as Node;
   if (statusMenu.value && statusMenuRef.value && !statusMenuRef.value.contains(t)) statusMenu.value = null;
   if (isColumnsOpen.value && columnsMenuRef.value && !columnsMenuRef.value.contains(t)) isColumnsOpen.value = false;
+  if (isCalendarOpen.value && calendarMenuRef.value && !calendarMenuRef.value.contains(t)) isCalendarOpen.value = false;
 }
 
 function closeFloating() {
