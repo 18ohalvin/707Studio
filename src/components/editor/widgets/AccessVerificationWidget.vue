@@ -4,8 +4,8 @@
     :class="[isShaking ? 'animate-luxury-jitter' : '']"
   >
     <div class="w-full flex flex-col items-start justify-center">
-      <!-- 1. Header Stack (Exact 707 RegistrationForm Title + Subtitle Layout) -->
-      <div class="flex flex-col items-start w-full">
+      <!-- 1. Header Stack (Exact 707 RegistrationForm Title + Subtitle Layout, 48px right edge clearance) -->
+      <div class="flex flex-col items-start w-full pr-[24px]">
         <h3
           v-if="displayTitle"
           :class="titleTypographyClass"

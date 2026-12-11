@@ -156,19 +156,19 @@
             <p class="font-707 font-medium text-[12px] leading-[16px] text-black">
               {{ pick('Heading', 'Judul') }}
             </p>
-            <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[36px] items-center px-[12px] rounded-[8px] w-full bg-white transition-colors">
-              <input
-                :value="widget.props.title || ''"
-                @input="updateProp('title', ($event.target as HTMLInputElement).value)"
-                type="text"
+            <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex min-h-[36px] items-start px-[12px] py-[7px] rounded-[8px] w-full bg-white transition-colors">
+              <AutoGrowTextarea
+                :model-value="widget.props.title || ''"
+                @update:model-value="updateProp('title', $event)"
                 :placeholder="defaultTitleForMethod"
-                class="w-full pr-[28px] text-[12.5px] font-707 text-black bg-transparent outline-none placeholder:text-neutral-400 uppercase tracking-tight"
+                input-class="pr-[28px] text-[12.5px] leading-[19px] font-707 text-black placeholder:text-neutral-400 uppercase tracking-tight"
               />
               <AiRefineButton
                 :text="widget.props.title"
                 field-role="heading"
                 widget-type="AccessVerification"
                 :sibling-context="widget.props.subtitle"
+                :multiline="true"
                 @apply="updateProp('title', $event)"
               />
             </div>
@@ -982,6 +982,7 @@ import { useEditorStore } from '../../stores/editorStore.ts';
 import { useI18n } from '../../i18n/index.ts';
 import { useModalPopover } from '../common/modalPopover.ts';
 import InfoHint from '../common/InfoHint.vue';
+import AutoGrowTextarea from '../common/AutoGrowTextarea.vue';
 import InspectorSection from './InspectorSection.vue';
 import AiRefineButton from './AiRefineButton.vue';
 import AllowlistImportModal from '../hub/AllowlistImportModal.vue';

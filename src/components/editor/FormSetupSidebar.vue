@@ -392,17 +392,18 @@
           <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
             {{ pick('Heading', 'Judul') }}
           </p>
-          <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
-            <input 
+          <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex min-h-[38px] items-start px-[14px] py-[8px] rounded-[8px] w-full bg-white transition-colors">
+            <AutoGrowTextarea
               v-model="title"
               :placeholder="pick('e.g. REGISTRATION FORM', 'cth. FORMULIR REGISTRASI')"
-              class="w-full pr-[30px] text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 uppercase tracking-tight"
+              input-class="pr-[30px] text-[13px] leading-[20px] font-707 text-black placeholder:text-neutral-400 uppercase tracking-tight"
             />
             <AiRefineButton
               :text="title"
               field-role="heading"
               :widget-type="currentWidget?.type"
               :sibling-context="subtitle"
+              :multiline="true"
               @apply="title = $event"
             />
           </div>
@@ -463,17 +464,18 @@
           <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
             {{ pick('Subtitle', 'Subjudul') }}
           </p>
-          <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
-            <input 
+          <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex min-h-[38px] items-start px-[14px] py-[8px] rounded-[8px] w-full bg-white transition-colors">
+            <AutoGrowTextarea
               v-model="subtitle"
               :placeholder="pick('e.g. Fill in your details below to register.', 'cth. Isi data dirimu di bawah untuk mendaftar.')"
-              class="w-full pr-[30px] text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400"
+              input-class="pr-[30px] text-[13px] leading-[20px] font-707 text-black placeholder:text-neutral-400"
             />
             <AiRefineButton
               :text="subtitle"
               field-role="subtitle"
               :widget-type="currentWidget?.type"
               :sibling-context="title"
+              :multiline="true"
               @apply="subtitle = $event"
             />
           </div>
@@ -815,6 +817,7 @@ import type { FormFieldItem } from '../../types/editor.ts';
 import { X, ChevronDown, GripVertical, Trash2, Plus, SlidersHorizontal, Check } from 'lucide-vue-next';
 import { useModalPopover } from '../common/modalPopover.ts';
 import InfoHint from '../common/InfoHint.vue';
+import AutoGrowTextarea from '../common/AutoGrowTextarea.vue';
 import InspectorSection from './InspectorSection.vue';
 import AiRefineButton from './AiRefineButton.vue';
 import { useCampaignRules } from '../../composables/useCampaignRules.ts';

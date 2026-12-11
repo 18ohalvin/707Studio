@@ -105,28 +105,30 @@
                   {{ pick('Reset', 'Reset') }}
                 </button>
               </div>
-              <input
-                type="text"
-                :value="activeQueuePhaseHeadline"
-                @focus="syncQueuePreviewToPhase(activeQueueStatusPhase)"
-                @input="updateQueueStatusCopyField('headline', ($event.target as HTMLInputElement).value)"
-                :placeholder="activeQueuePhaseDefaults.headline"
-                class="h-[36px] px-[12px] rounded-[8px] border border-black/15 focus:border-black bg-white text-[12.5px] font-707 uppercase text-black placeholder:text-neutral-400 focus:outline-none transition-colors"
-              />
+              <div class="min-h-[36px] px-[12px] py-[7px] rounded-[8px] border border-black/15 focus-within:border-black bg-white transition-colors">
+                <AutoGrowTextarea
+                  :model-value="activeQueuePhaseHeadline"
+                  @focus="syncQueuePreviewToPhase(activeQueueStatusPhase)"
+                  @update:model-value="updateQueueStatusCopyField('headline', $event)"
+                  :placeholder="activeQueuePhaseDefaults.headline"
+                  input-class="text-[12.5px] leading-[19px] font-707 uppercase text-black placeholder:text-neutral-400"
+                />
+              </div>
             </div>
 
             <div class="flex flex-col gap-[5px] w-full">
               <label class="font-sans font-medium text-[11.5px] text-neutral-600">
                 {{ pick('Subtext', 'Subteks') }}
               </label>
-              <input
-                type="text"
-                :value="activeQueuePhaseSubtext"
-                @focus="syncQueuePreviewToPhase(activeQueueStatusPhase)"
-                @input="updateQueueStatusCopyField('subtext', ($event.target as HTMLInputElement).value)"
-                :placeholder="activeQueuePhaseDefaults.subtext"
-                class="h-[36px] px-[12px] rounded-[8px] border border-black/15 focus:border-black bg-white text-[12.5px] font-sans text-black placeholder:text-neutral-400 focus:outline-none transition-colors"
-              />
+              <div class="min-h-[36px] px-[12px] py-[7px] rounded-[8px] border border-black/15 focus-within:border-black bg-white transition-colors">
+                <AutoGrowTextarea
+                  :model-value="activeQueuePhaseSubtext"
+                  @focus="syncQueuePreviewToPhase(activeQueueStatusPhase)"
+                  @update:model-value="updateQueueStatusCopyField('subtext', $event)"
+                  :placeholder="activeQueuePhaseDefaults.subtext"
+                  input-class="text-[12.5px] leading-[19px] font-sans text-black placeholder:text-neutral-400"
+                />
+              </div>
             </div>
           </div>
 
@@ -824,6 +826,7 @@ import { useEditorStore } from '../../stores/editorStore.ts';
 import { useI18n } from '../../i18n/index.ts';
 import { useModalPopover } from '../common/modalPopover.ts';
 import InfoHint from '../common/InfoHint.vue';
+import AutoGrowTextarea from '../common/AutoGrowTextarea.vue';
 import InspectorSection from './InspectorSection.vue';
 import AiRefineButton from './AiRefineButton.vue';
 import {

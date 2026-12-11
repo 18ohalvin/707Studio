@@ -14,7 +14,7 @@
       <div class="w-full flex items-baseline justify-between gap-[12px]">
         <h3
           v-if="displayTitle"
-          :class="titleTypographyClass"
+          :class="[titleTypographyClass, (hideWishlistTrigger || totalWishlistCount === 0) ? 'pr-[24px]' : '']"
           class="font-707 font-medium text-black uppercase tracking-tight break-words whitespace-pre-line text-left"
         >
           {{ displayTitle }}
@@ -37,7 +37,7 @@
       </div>
       <p
         v-if="displaySubtitle"
-        class="font-707 font-normal text-[12px] leading-[18px] text-[#737373] mt-[6px] whitespace-pre-line text-left"
+        class="font-707 font-normal text-[12px] leading-[18px] text-[#737373] mt-[6px] pr-[24px] whitespace-pre-line text-left"
       >
         {{ displaySubtitle }}
       </p>

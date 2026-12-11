@@ -37,17 +37,18 @@
           <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
             {{ pick('Title', 'Judul') }}
           </p>
-          <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
-            <input 
+          <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex min-h-[38px] items-start px-[14px] py-[8px] rounded-[8px] w-full bg-white transition-colors">
+            <AutoGrowTextarea
               v-model="title"
               :placeholder="pick('e.g. UPLOAD ID', 'cth. UNGGAH KTP')"
-              class="w-full pr-[30px] text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 uppercase tracking-tight"
+              input-class="pr-[30px] text-[13px] leading-[20px] font-707 text-black placeholder:text-neutral-400 uppercase tracking-tight"
             />
             <AiRefineButton
               :text="title"
               field-role="heading"
               widget-type="DocumentUpload"
               :sibling-context="subtitle"
+              :multiline="true"
               @apply="title = $event"
             />
           </div>
@@ -257,6 +258,7 @@ import { ref, computed } from 'vue';
 import { useEditorStore } from '../../stores/editorStore.ts';
 import { useI18n } from '../../i18n/index.ts';
 import InfoHint from '../common/InfoHint.vue';
+import AutoGrowTextarea from '../common/AutoGrowTextarea.vue';
 import InspectorSection from './InspectorSection.vue';
 import AiRefineButton from './AiRefineButton.vue';
 import {

@@ -611,7 +611,8 @@
                   class="font-707 whitespace-pre-line" 
                   :class="[
                     getHeroHeadlineClass(widget),
-                    !isHeroDarkSurface(widget) ? 'text-black' : 'text-white'
+                    !isHeroDarkSurface(widget) ? 'text-black' : 'text-white',
+                    (!widget.props.textAlign || widget.props.textAlign === 'left') ? 'pr-[24px]' : ''
                   ]"
                 >
                   {{ widget.props.title || widget.props.headline }}
@@ -621,7 +622,10 @@
                 <p 
                   v-if="(widget.props.showBannerText ?? true) && (widget.props.subtitle || widget.props.subheadline)" 
                   class="font-707 font-medium text-subtext-lead tracking-normal leading-[22px] mt-1.5 whitespace-pre-line" 
-                  :class="!isHeroDarkSurface(widget) ? 'text-neutral-700' : 'text-[#ffffff]'"
+                  :class="[
+                    !isHeroDarkSurface(widget) ? 'text-neutral-700' : 'text-[#ffffff]',
+                    (!widget.props.textAlign || widget.props.textAlign === 'left') ? 'pr-[24px]' : ''
+                  ]"
                 >
                   {{ widget.props.subtitle || widget.props.subheadline }}
                 </p>
@@ -890,6 +894,7 @@
                 <div 
                   v-if="isMiniPreview || isPreviewModal"
                   class="flex flex-col gap-[6px] w-full min-w-0 max-w-full select-none pointer-events-none"
+                  :class="(!widget.props.textAlign || widget.props.textAlign === 'left') ? 'pr-[24px]' : ''"
                 >
                   <p 
                     class="w-full min-w-0 max-w-full bg-transparent font-707 m-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere]"
@@ -918,6 +923,7 @@
                 <div 
                   v-else
                   class="flex flex-col gap-[6px] w-full min-w-0 max-w-full"
+                  :class="(!widget.props.textAlign || widget.props.textAlign === 'left') ? 'pr-[24px]' : ''"
                 >
                   <div class="grid w-full min-w-0 max-w-full relative">
                     <!-- Invisible sizing twin: expands the grid row to the exact wrapped text height -->
@@ -928,9 +934,7 @@
                         widget.props.textAlign === 'center' ? 'text-center' : (widget.props.textAlign === 'right' ? 'text-right' : 'text-left')
                       ]"
                       aria-hidden="true"
-                    >
-                      {{ widget.props.text || widget.props.placeholder || 'WRITE YOUR TEXT HERE' }}
-                    </div>
+                    >{{ (widget.props.text || widget.props.placeholder || 'WRITE YOUR TEXT HERE') + '\u200B' }}</div>
 
                     <!-- Real Textarea overlaid in same grid cell: 100% width and height -->
                     <textarea
@@ -960,9 +964,7 @@
                         widget.props.textAlign === 'center' ? 'text-center' : (widget.props.textAlign === 'right' ? 'text-right' : 'text-left')
                       ]"
                       aria-hidden="true"
-                    >
-                      {{ widget.props.bodyText || widget.props.bodyPlaceholder || 'Write body text here...' }}
-                    </div>
+                    >{{ (widget.props.bodyText || widget.props.bodyPlaceholder || 'Write body text here...') + '\u200B' }}</div>
                     <textarea
                       :value="widget.props.bodyText || ''"
                       :placeholder="widget.props.bodyPlaceholder || 'Write body text here...'"
@@ -1184,8 +1186,8 @@
                 </button>
               </div>
 
-              <!-- Form Header Stack: Title + Subtitle -->
-              <div class="flex flex-col items-start w-full">
+              <!-- Form Header Stack: Title + Subtitle (48px right clearance from page edge: 24px outer + 24px inner) -->
+              <div class="flex flex-col items-start w-full pr-[24px]">
                 <h3 
                   v-if="widget.props.title || widget.props.heading" 
                   :class="getTitleTypographyClass(widget.props.titleTypographyStyle || widget.props.typographyStyle || 'heading-3')"
@@ -1953,9 +1955,9 @@
                 </button>
               </div>
 
-              <!-- Title & Subtitle Header (Figma: Title with preset, Subtitle with Body Text style: 12px, 8px gap, 24px bottom spacing) -->
-              <div v-if="widget.props.title || widget.props.subtitle" class="w-full flex flex-col gap-[8px] items-start mb-[24px]">
-                <h3 v-if="widget.props.title" class="font-707" :class="getChoiceTitleTypographyClass(widget)">
+              <!-- Title & Subtitle Header (Figma: Title with preset, Subtitle with Body Text style: 12px, 8px gap, 24px bottom spacing, 48px right edge clearance) -->
+              <div v-if="widget.props.title || widget.props.subtitle" class="w-full flex flex-col gap-[8px] items-start mb-[24px] pr-[24px]">
+                <h3 v-if="widget.props.title" class="font-707 whitespace-pre-line" :class="getChoiceTitleTypographyClass(widget)">
                   {{ widget.props.title }}<span v-if="widget.props.required" class="text-neutral-400 text-[18px] ml-0.5">*</span>
                 </h3>
                 <p v-if="widget.props.subtitle" class="font-707 font-normal text-bodytext text-[12px] leading-[18px] text-neutral-700 whitespace-pre-line">
@@ -2436,7 +2438,7 @@ more</span>
                 class="w-full flex flex-col gap-[28px] pt-[4px] text-left"
               >
                 <!-- 1. Human-First 707 Headline (Info Icon Flows Inline After Last Word, Even on Line 2) + Clean Subtext -->
-                <div class="flex flex-col items-start gap-[6px]">
+                <div class="flex flex-col items-start gap-[6px] pr-[24px]">
                   <h2
                     role="button"
                     tabindex="0"
@@ -2455,7 +2457,7 @@ more</span>
                     />
                   </h2>
                   <span
-                    class="font-707 font-normal text-[12.5px] leading-[17px]"
+                    class="font-707 font-normal text-[12.5px] leading-[17px] whitespace-pre-line"
                     :class="getQueueStatus(widget).kind === 'calling'
                       ? 'text-[#0D72CB] font-medium'
                       : (getQueueStatus(widget).kind === 'red' || getQueueStatus(widget).kind === 'black'

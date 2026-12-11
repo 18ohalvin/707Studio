@@ -493,13 +493,14 @@
               <label class="font-sans font-medium text-[11.5px] text-neutral-600">
                 {{ pick('Headline', 'Judul Utama') }}
               </label>
-              <input
-                type="text"
-                :value="title"
-                @input="updateProp('title', ($event.target as HTMLInputElement).value)"
-                placeholder="TODAY'S MENU"
-                class="h-[34px] px-[10px] rounded-[8px] border border-black/12 bg-white text-[12px] text-black focus:outline-none focus:border-black/40"
-              />
+              <div class="min-h-[34px] px-[10px] py-[7px] rounded-[8px] border border-black/12 focus-within:border-black/40 bg-white transition-colors">
+                <AutoGrowTextarea
+                  :model-value="title"
+                  @update:model-value="updateProp('title', $event)"
+                  placeholder="TODAY'S MENU"
+                  input-class="text-[12px] leading-[18px] text-black uppercase"
+                />
+              </div>
             </div>
 
             <div class="flex flex-col gap-[6px]">
@@ -848,6 +849,7 @@ import { ChevronLeft, ChevronRight, Plus, Trash2, Upload, X } from 'lucide-vue-n
 import { useEditorStore } from '../../stores/editorStore.ts';
 import { useI18n } from '../../i18n/index.ts';
 import InspectorSection from './InspectorSection.vue';
+import AutoGrowTextarea from '../common/AutoGrowTextarea.vue';
 import type { MenuCatalogItem, MenuCatalogVariant } from '../../types/editor.ts';
 import {
   createDefaultMenuCatalogProps,
