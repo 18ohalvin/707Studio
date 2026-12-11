@@ -695,7 +695,7 @@ const shiftPresets = computed<{ id: ShiftPreset; label: string }[]>(() => [
 const selectedPreset = ref<ShiftPreset>('eod');
 const customExpires = ref(getPresetExpiry('eod'));
 
-const loginUrl = computed(() => `${window.location.origin}/login`);
+const loginUrl = computed(() => `${window.location.origin}/login?mode=gate`);
 
 const nextTabNumber = computed(() => getNextDeviceNumber('tab'));
 const nextIpadNumber = computed(() => getNextDeviceNumber('ipad'));

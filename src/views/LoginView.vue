@@ -128,10 +128,10 @@
       </Transition>
 
       <!-- ====================================================================
-           STEP 1 & STEP 2A: EMAIL + PASSWORD CARD
+           STEP 1, STEP 2A & GATE SCANNER: EMAIL + PASSWORD / ACCESS CODE CARD
            ==================================================================== -->
       <section
-        v-if="currentStep === 'email' || currentStep === 'password'"
+        v-if="currentStep === 'email' || currentStep === 'password' || currentStep === 'gate'"
         class="login-card"
         :class="{
           'is-intro-reveal': introCardReveal,
@@ -142,10 +142,18 @@
       >
         <div class="login-heading-wrap">
           <h1 class="login-title">
-            {{ currentStep === 'password' ? t.passTitle : t.emailTitle }}
+            {{
+              currentStep === 'gate'
+                ? (lang === 'id' ? 'Akses Door Scanner.' : 'Door Scanner Access.')
+                : (currentStep === 'password' ? t.passTitle : t.emailTitle)
+            }}
           </h1>
           <p class="login-subtitle">
-            {{ currentStep === 'password' ? t.passSub : t.emailSub }}
+            {{
+              currentStep === 'gate'
+                ? (lang === 'id' ? 'Masukkan Kode Akses 12 karakter dari Campaign Hub.' : 'Enter the 12-character Access Code from Campaign Hub.')
+                : (currentStep === 'password' ? t.passSub : t.emailSub)
+            }}
           </p>
         </div>
 
@@ -184,7 +192,7 @@
             </p>
           </div>
 
-          <div class="login-actions-stack">
+          <div class="login-actions-stack items-center">
             <button
               type="submit"
               :disabled="isLoading || !email.trim()"
@@ -192,6 +200,82 @@
             >
               <span v-if="isLoading" class="login-spinner" />
               <span v-else>{{ t.btnContinue }}</span>
+            </button>
+
+            <button
+              type="button"
+              class="login-text-btn"
+              @click="transitionToStep('gate', 220)"
+            >
+              {{ lang === 'id' ? 'Staf Door Scanner? Masuk dengan Kode Akses' : 'Door Scanner Staff? Sign in with Access Code' }}
+            </button>
+          </div>
+        </form>
+
+        <!-- Gate Scanner: Single-Field Access Code Sign-In -->
+        <form
+          v-else-if="currentStep === 'gate'"
+          class="login-form"
+          novalidate
+          @submit.prevent="handleGateCodeSubmit"
+        >
+          <div class="login-field-wrap">
+            <div class="login-input-row">
+              <input
+                id="gate-access-code"
+                ref="gateCodeInput"
+                v-model="gateCode"
+                :type="showGateCode ? 'text' : 'password'"
+                autocomplete="one-time-code"
+                autocapitalize="none"
+                autocorrect="off"
+                spellcheck="false"
+                placeholder=" "
+                class="login-floating-input has-toggle font-mono tracking-[0.06em]"
+                :class="{ 'is-error': Boolean(errorMessage) }"
+                :disabled="isLoading"
+                @input="errorMessage = ''; clearStatusBanner()"
+              />
+              <label
+                for="gate-access-code"
+                class="login-floating-label"
+                :class="{ 'is-active': gateCode.length > 0 }"
+              >
+                {{ lang === 'id' ? 'Kode Akses Scanner' : 'Scanner Access Code' }}
+              </label>
+              <button
+                type="button"
+                class="login-eye-btn"
+                tabindex="-1"
+                :aria-label="showGateCode ? 'Hide access code' : 'Show access code'"
+                @click="showGateCode = !showGateCode"
+              >
+                <EyeOff v-if="showGateCode" class="w-4 h-4" />
+                <Eye v-else class="w-4 h-4" />
+              </button>
+            </div>
+
+            <p v-if="errorMessage" class="login-error-text" role="alert">
+              {{ errorMessage }}
+            </p>
+          </div>
+
+          <div class="login-actions-stack items-center">
+            <button
+              type="submit"
+              :disabled="isLoading || !gateCode.trim()"
+              class="login-primary-btn"
+            >
+              <span v-if="isLoading" class="login-spinner" />
+              <span v-else>{{ lang === 'id' ? 'Buka Door Scanner' : 'Open Door Scanner' }}</span>
+            </button>
+
+            <button
+              type="button"
+              class="login-text-btn"
+              @click="transitionToStep('email', 220)"
+            >
+              {{ lang === 'id' ? 'Masuk dengan Email Studio' : 'Sign in with Studio Email' }}
             </button>
           </div>
         </form>
@@ -871,6 +955,7 @@ type Lang = 'en' | 'id';
 type FlowStep =
   | 'email'
   | 'password'
+  | 'gate'
   | 'onboarding_name'
   | 'onboarding_password'
   | 'onboarding_brand'
@@ -1112,6 +1197,7 @@ function transitionToStep(nextStep: FlowStep, delayMs = 300) {
 function focusStepInput(step: FlowStep) {
   if (step === 'email') emailInput.value?.focus();
   if (step === 'password') passwordInput.value?.focus();
+  if (step === 'gate') gateCodeInput.value?.focus();
   if (step === 'onboarding_name') nameInput.value?.focus();
   if (step === 'onboarding_password') passwordStepInput.value?.focus();
   if (step === 'it_req_identity') itNameInput.value?.focus();
@@ -1122,6 +1208,8 @@ function focusStepInput(step: FlowStep) {
 const email = ref('');
 const password = ref('');
 const showPassword = ref(false);
+const gateCode = ref('');
+const showGateCode = ref(true);
 const errorMessage = ref('');
 const isLoading = ref(false);
 
@@ -1193,6 +1281,7 @@ const cleanEmailPreview = computed(() => (email.value.trim() || 'member@sosco.id
 // Refs
 const emailInput = ref<HTMLInputElement | null>(null);
 const passwordInput = ref<HTMLInputElement | null>(null);
+const gateCodeInput = ref<HTMLInputElement | null>(null);
 const nameInput = ref<HTMLInputElement | null>(null);
 const passwordStepInput = ref<HTMLInputElement | null>(null);
 const itNameInput = ref<HTMLInputElement | null>(null);
@@ -1278,18 +1367,23 @@ onMounted(() => {
   window.addEventListener('keydown', handleKeydown);
   brandStore.loadBrands();
 
-  // Optional step jump query for QA
+  // Optional step jump query for QA & direct Door Scanner mode (?mode=gate)
+  const isGateModeQuery = route.query.mode === 'gate' || route.query.gate === '1';
   const qStep = String(route.query.step || '') as FlowStep;
   const allowedSteps = new Set<FlowStep>([
-    'email', 'password', 'onboarding_name', 'onboarding_password',
+    'email', 'password', 'gate', 'onboarding_name', 'onboarding_password',
     'onboarding_brand', 'onboarding_success'
   ]);
-  if (allowedSteps.has(qStep)) {
+  if (isGateModeQuery) {
+    currentStep.value = 'gate';
+    nextTick(() => gateCodeInput.value?.focus());
+  } else if (allowedSteps.has(qStep)) {
     currentStep.value = qStep;
     if (qStep === 'onboarding_success') resetAndFocusOtp();
+    if (qStep === 'gate') nextTick(() => gateCodeInput.value?.focus());
   }
 
-  // Opening Animation: only if the user has never seen the 2.0 intro yet (skipped on ?from=signout or reduced motion; replayable via ?intro=1)
+  // Opening Animation: only if the user has never seen the 2.0 intro yet (skipped on ?from=signout, ?mode=gate, or reduced motion; replayable via ?intro=1)
   const prefersReduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const fromSignOut = route.query.from === 'signout';
   if (fromSignOut) {
@@ -1305,7 +1399,7 @@ onMounted(() => {
       localStorage.getItem('707_studio_2_0_launch_seen') === '1';
   } catch { /* ignore */ }
 
-  if (!prefersReduced && !fromSignOut && (forceIntro || !introAlreadySeen)) {
+  if (!prefersReduced && !fromSignOut && !isGateModeQuery && currentStep.value !== 'gate' && (forceIntro || !introAlreadySeen)) {
     try {
       sessionStorage.setItem('707_studio_intro_played', '1');
       localStorage.setItem('707_studio_2_0_launch_seen', '1');
@@ -1313,7 +1407,9 @@ onMounted(() => {
     runIntroSequence();
   } else {
     pulseAmbience(680);
-    maybeOpenInternalNotice();
+    if (!isGateModeQuery && currentStep.value !== 'gate') {
+      maybeOpenInternalNotice();
+    }
   }
 });
 
@@ -1396,7 +1492,8 @@ function startManualItRequest() {
 // Step 1: Verify Email
 async function handleEmailSubmit() {
   errorMessage.value = '';
-  const cleanEmail = email.value.trim().toLowerCase();
+  const rawInput = email.value.trim();
+  const cleanEmail = rawInput.toLowerCase();
 
   if (!cleanEmail) {
     errorMessage.value = t.value.errEmptyField;
@@ -1409,14 +1506,35 @@ async function handleEmailSubmit() {
     cleanEmail === 'superadmin' ||
     cleanEmail === 'admin@707designstudio.internal';
 
-  if (!cleanEmail.includes('@') && !isAdminAlias) {
-    errorMessage.value = t.value.errInvalidEmail;
-    emailInput.value?.focus();
+  if (isAdminAlias) {
+    transitionToStep('password', 260);
     return;
   }
 
-  if (isAdminAlias) {
-    transitionToStep('password', 260);
+  // Support Door Scanner staff even if they type their Staff Username OR paste their Access Code here!
+  if (!cleanEmail.includes('@')) {
+    isLoading.value = true;
+    try {
+      const checkRes = await authStore.checkEmail(cleanEmail);
+      if (checkRes.exists) {
+        transitionToStep('password', 260);
+        return;
+      }
+      if (/^[A-Za-z0-9]{8,20}$/.test(rawInput)) {
+        const gateRes = await authStore.signInWithGateCode(rawInput);
+        if (gateRes.success) {
+          editorStore.showToast(`Door Scanner ready · ${authStore.currentUser?.deviceLabel || authStore.currentUser?.name || 'Gate'}`);
+          router.replace('/scanner');
+          return;
+        }
+      }
+      errorMessage.value = t.value.errInvalidEmail;
+      emailInput.value?.focus();
+    } catch (err: any) {
+      errorMessage.value = err?.message || 'Verification failed. Please try again.';
+    } finally {
+      isLoading.value = false;
+    }
     return;
   }
 
@@ -1448,6 +1566,33 @@ async function handleEmailSubmit() {
   }
 }
 
+// Gate Scanner: Single-Field Access Code Sign-In
+async function handleGateCodeSubmit() {
+  errorMessage.value = '';
+  const cleanCode = gateCode.value.trim();
+  if (!cleanCode) {
+    errorMessage.value = lang.value === 'id' ? 'Masukkan Kode Akses scanner.' : 'Please enter the scanner Access Code.';
+    gateCodeInput.value?.focus();
+    return;
+  }
+
+  isLoading.value = true;
+  try {
+    const res = await authStore.signInWithGateCode(cleanCode);
+    if (res.success) {
+      editorStore.showToast(`Door Scanner ready · ${authStore.currentUser?.deviceLabel || authStore.currentUser?.name || 'Gate'}`);
+      router.replace('/scanner');
+    } else {
+      errorMessage.value = res.error || (lang.value === 'id' ? 'Kode Akses tidak valid.' : 'Invalid scanner Access Code.');
+      gateCodeInput.value?.focus();
+    }
+  } catch (err: any) {
+    errorMessage.value = err?.message || 'Sign in failed. Please try again.';
+  } finally {
+    isLoading.value = false;
+  }
+}
+
 // Step 2A: Password Sign-In
 async function handlePasswordSubmit() {
   errorMessage.value = '';
@@ -1461,6 +1606,11 @@ async function handlePasswordSubmit() {
   try {
     const res = await authStore.signIn(email.value.trim().toLowerCase(), password.value);
     if (res.success) {
+      if (authStore.currentUser?.role === 'gate') {
+        editorStore.showToast(`Door Scanner ready · ${authStore.currentUser?.deviceLabel || authStore.currentUser?.name || 'Gate'}`);
+        router.replace('/scanner');
+        return;
+      }
       editorStore.showToast(`Welcome back, ${authStore.currentUser?.name || 'Designer'}`);
       const redirect = route.query.redirect as string;
       const isAdminOnlyRedirect = Boolean(

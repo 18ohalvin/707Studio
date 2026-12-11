@@ -450,7 +450,8 @@ authRouter.post('/check-email', async (req: Request, res: Response) => {
   const matched = candidates.find(
     (c) =>
       String(c.email || '').toLowerCase() === email ||
-      String(c.id || '').toLowerCase() === email
+      String(c.id || '').toLowerCase() === email ||
+      (String(c.role || '') === 'gate' && String(c.name || '').toLowerCase() === email)
   );
 
   if (matched) {
@@ -459,6 +460,7 @@ authRouter.post('/check-email', async (req: Request, res: Response) => {
       exists: true,
       name: matched.name,
       email: matched.email,
+      role: String(matched.role || 'editor'),
       status: String(matched.status || 'active'),
       emailVerified: isAccountEmailVerified(matched)
     });
@@ -894,6 +896,117 @@ authRouter.post('/signin', async (req: Request, res: Response) => {
   }
 
   return res.status(401).json({ success: false, error: 'Incorrect master passkey PIN for Superadmin.' });
+});
+
+// Rate limit for single-code gate scanner login (prevents brute-force guessing across active gate codes)
+const gateLoginAttempts = new Map<string, { count: number; resetAt: number }>();
+function checkGateLoginRateLimit(ip: string): boolean {
+  const now = Date.now();
+  const entry = gateLoginAttempts.get(ip);
+  if (!entry || entry.resetAt <= now) {
+    gateLoginAttempts.set(ip, { count: 1, resetAt: now + 60_000 });
+    return true;
+  }
+  if (entry.count >= 25) return false;
+  entry.count += 1;
+  return true;
+}
+
+/**
+ * POST /api/auth/gate-signin { code }
+ * Lets Door Scanner tablets sign in directly with the 12-character Access Code shown in
+ * Campaign Hub (no studio @sosco.id email or username required).
+ */
+authRouter.post('/gate-signin', async (req: Request, res: Response) => {
+  const clientIp = String(req.ip || req.socket?.remoteAddress || 'unknown');
+  if (!checkGateLoginRateLimit(clientIp)) {
+    return res.status(429).json({
+      success: false,
+      error: 'Too many sign-in attempts. Please wait a minute and try again.'
+    });
+  }
+
+  const code = String(req.body?.code ?? '').trim();
+  if (!code || code.length < 6) {
+    return res.status(400).json({
+      success: false,
+      error: 'Please enter the scanner Access Code.'
+    });
+  }
+
+  let gateAccounts: Account[] = [];
+  if (getDbStatus().isConnected) {
+    try {
+      const result = await pool.query(
+        "SELECT * FROM users WHERE role = 'gate' ORDER BY created_at DESC LIMIT 200"
+      );
+      gateAccounts = result.rows;
+    } catch (err: any) {
+      console.warn('[Auth] Could not query gate accounts:', err.message);
+    }
+  } else {
+    gateAccounts = readDataFile<any[]>('users.json', []).filter(u => String(u.role) === 'gate');
+  }
+
+  const matched = gateAccounts.find((c) => {
+    const hash = String(c.password || '');
+    return Boolean(hash && verifyPassword(code, hash));
+  });
+
+  if (!matched) {
+    return res.status(401).json({
+      success: false,
+      error: 'Invalid scanner Access Code. Check the code and try again.'
+    });
+  }
+
+  if (String(matched.status || 'active') === 'suspended') {
+    return res.status(403).json({
+      success: false,
+      error: 'This scanner access has been suspended by the campaign manager.'
+    });
+  }
+
+  if (String(matched.status || 'active') !== 'active') {
+    return res.status(403).json({
+      success: false,
+      error: 'This scanner access is no longer active.'
+    });
+  }
+
+  if (!String(matched.assigned_project ?? matched.assignedProject ?? '').trim()) {
+    return res.status(403).json({
+      success: false,
+      error: 'This scanner has no campaign assigned. Please contact the campaign manager.'
+    });
+  }
+
+  if (accountExpired(matched)) {
+    return res.status(403).json({
+      success: false,
+      error: 'This scanner Access Code has expired. Ask the campaign manager to reset or create a new one.'
+    });
+  }
+
+  const stored = String(matched.password || '');
+  if (!isHashed(stored)) {
+    await upgradeStoredPassword(matched, code);
+  }
+
+  const clientUser = toClientUser(matched);
+  return res.json({
+    success: true,
+    token: issueToken({
+      sub: String(matched.id),
+      email: String(matched.email || ''),
+      role: 'gate',
+      brands: [],
+      project: String(clientUser.assignedProject || '')
+    }),
+    user: clientUser,
+    isSuperAdmin: false,
+    expiresInMs: SESSION_TTL_MS
+  });
 });
 
 // Tokens are stateless, so signing out is a client-side discard. Kept as an

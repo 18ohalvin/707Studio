@@ -149,7 +149,9 @@ export const useAuthStore = defineStore('auth', () => {
       }
 
       applySession(data.user as UserAccount, Boolean(data.isSuperAdmin), data.token);
-      await loadUsers();
+      if (data.user?.role !== 'gate') {
+        await loadUsers();
+      }
       return { success: true };
     } catch {
       // Unit tests only: they run without a server and register mock users in
@@ -173,7 +175,29 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  async function checkEmail(email: string): Promise<{ exists: boolean; name?: string; status?: string; emailVerified?: boolean; error?: string }> {
+  async function signInWithGateCode(code: string): Promise<{ success: boolean; error?: string }> {
+    const cleanCode = (code || '').trim();
+    if (!cleanCode) {
+      return { success: false, error: 'Please enter the scanner Access Code.' };
+    }
+    try {
+      const res = await fetch('/api/auth/gate-signin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: cleanCode })
+      });
+      const data = await res.json().catch(() => ({} as any));
+      if (!res.ok || !data?.success || !data?.token) {
+        return { success: false, error: data?.error || 'Invalid scanner Access Code.' };
+      }
+      applySession(data.user as UserAccount, false, data.token);
+      return { success: true };
+    } catch {
+      return { success: false, error: 'Cannot reach the server. Check your connection and try again.' };
+    }
+  }
+
+  async function checkEmail(email: string): Promise<{ exists: boolean; name?: string; role?: string; status?: string; emailVerified?: boolean; error?: string }> {
     const clean = (email || '').trim().toLowerCase();
     if (!clean) return { exists: false, error: 'Please enter your email.' };
 
@@ -188,6 +212,7 @@ export const useAuthStore = defineStore('auth', () => {
         return {
           exists: Boolean(data.exists),
           name: data.name,
+          role: data.role,
           status: data.status,
           emailVerified: data.emailVerified
         };
@@ -493,6 +518,7 @@ export const useAuthStore = defineStore('auth', () => {
     loadUsers,
     verifySuperAdmin,
     signIn,
+    signInWithGateCode,
     checkEmail,
     registerRequest,
     resendEmailOtp,

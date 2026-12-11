@@ -234,7 +234,7 @@ async function leave() {
   if (!confirmed) return;
   await logout();
   authStore.signOut();
-  router.replace({ path: '/login', query: { from: 'signout' } });
+  router.replace({ path: '/login', query: { mode: 'gate', from: 'signout' } });
 }
 
 const operatorName = computed(() => {
