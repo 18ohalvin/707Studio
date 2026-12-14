@@ -205,6 +205,15 @@
                   :placeholder="pick('Field name', 'Nama kolom')"
                 />
 
+                <AiRefineButton
+                  :text="field.name"
+                  field-role="form field label"
+                  :widget-type="currentWidget?.type"
+                  :sibling-context="title"
+                  placement="inline"
+                  @apply="field.name = $event; updateFieldLabel(index, $event)"
+                />
+
                 <!-- Delete Field Button -->
                 <button 
                   type="button"
@@ -261,12 +270,19 @@
                   <span class="font-707 text-[11px] font-medium text-neutral-600">{{ pick('Helper Text', 'Teks Bantuan') }}</span>
                   <InfoHint :text="pick('Short note shown under the upload box. Leave blank to auto-show accepted types and size.', 'Catatan singkat di bawah kotak unggah. Kosongkan agar jenis file dan ukuran tampil otomatis.')" />
                 </div>
-                <div class="border-[0.5px] border-[#ccc] focus-within:border-black rounded-[6px] px-2.5 h-[32px] flex items-center bg-white transition-colors">
+                <div class="relative border-[0.5px] border-[#ccc] focus-within:border-black rounded-[6px] px-2.5 h-[32px] flex items-center bg-white transition-colors">
                   <input
                     :value="field.placeholder || ''"
                     @input="updateFileFieldProps(index, { placeholder: ($event.target as HTMLInputElement).value })"
                     :placeholder="getUploadHelperPlaceholder(field)"
-                    class="w-full font-707 text-[11.5px] text-black focus:outline-none placeholder:text-neutral-400"
+                    class="w-full pr-[28px] font-707 text-[11.5px] text-black focus:outline-none placeholder:text-neutral-400"
+                  />
+                  <AiRefineButton
+                    :text="field.placeholder"
+                    field-role="upload helper text"
+                    :widget-type="currentWidget?.type"
+                    :sibling-context="field.name"
+                    @apply="updateFileFieldProps(index, { placeholder: $event })"
                   />
                 </div>
               </div>

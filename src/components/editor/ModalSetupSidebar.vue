@@ -131,11 +131,18 @@
           <p class="font-707 text-[12px] text-neutral-600">
             {{ pick('Placeholder Text', 'Teks Contoh') }}
           </p>
-          <div class="border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
+          <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
             <input 
               v-model="fieldPlaceholder"
               :placeholder="fieldType === 'tel' || fieldType === 'whatsapp' ? '81234567890' : (fieldType === 'text' ? pick('Your answer*', 'Jawaban kamu*') : 'Email*')"
-              class="w-full text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400"
+              class="w-full pr-[28px] text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400"
+            />
+            <AiRefineButton
+              :text="fieldPlaceholder"
+              field-role="input placeholder"
+              widget-type="Modal"
+              :sibling-context="modalTitle"
+              @apply="fieldPlaceholder = $event"
             />
           </div>
         </div>
@@ -201,12 +208,19 @@
                 {{ idx + 1 }}
               </span>
 
-              <div class="border-[0.5px] border-[#ccc] focus-within:border-black rounded-[6px] px-2.5 h-[32px] flex items-center flex-1 bg-white transition-colors">
+              <div class="relative border-[0.5px] border-[#ccc] focus-within:border-black rounded-[6px] px-2.5 h-[32px] flex items-center flex-1 bg-white transition-colors">
                 <input 
                   v-model="opt.label" 
                   @input="handleOptionsUpdate"
                   :placeholder="currentVariant === 'choice-detailed' ? pick('Pass Option {n}', 'Pilihan Tiket {n}', { n: idx + 1 }) : pick('Option {n}', 'Pilihan {n}', { n: idx + 1 })"
-                  class="w-full font-707 text-[12px] font-medium text-black focus:outline-none placeholder:text-neutral-400"
+                  class="w-full pr-[28px] font-707 text-[12px] font-medium text-black focus:outline-none placeholder:text-neutral-400"
+                />
+                <AiRefineButton
+                  :text="opt.label"
+                  field-role="option label"
+                  widget-type="Modal"
+                  :sibling-context="modalTitle"
+                  @apply="opt.label = $event; handleOptionsUpdate()"
                 />
               </div>
 
@@ -284,13 +298,23 @@
 
             <!-- Detailed Choice: Description Textarea -->
             <div v-if="currentVariant === 'choice-detailed'" class="pl-7">
-              <textarea 
-                v-model="opt.description"
-                rows="2"
-                @input="handleOptionsUpdate"
-                :placeholder="pick('Event details...', 'Detail acara...')"
-                class="w-full font-707 text-[11px] text-neutral-700 focus:outline-none border-[0.5px] border-[#ccc] focus:border-black rounded-[6px] p-1.5 resize-none leading-relaxed bg-white"
-              />
+              <div class="relative">
+                <textarea 
+                  v-model="opt.description"
+                  rows="2"
+                  @input="handleOptionsUpdate"
+                  :placeholder="pick('Event details...', 'Detail acara...')"
+                  class="w-full pr-[28px] font-707 text-[11px] text-neutral-700 focus:outline-none border-[0.5px] border-[#ccc] focus:border-black rounded-[6px] p-1.5 resize-none leading-relaxed bg-white"
+                />
+                <AiRefineButton
+                  :text="opt.description"
+                  field-role="option description"
+                  widget-type="Modal"
+                  :sibling-context="opt.label"
+                  :multiline="true"
+                  @apply="opt.description = $event; handleOptionsUpdate()"
+                />
+              </div>
             </div>
 
             <!-- Simple Choice: Right Sublabel -->
@@ -301,12 +325,19 @@
                   <InfoHint :text="pick('Short detail shown on the right side of this row (e.g. location or date).', 'Info singkat yang muncul di sisi kanan baris ini (mis. lokasi atau tanggal).')" />
                 </span>
               </div>
-              <div class="border-[0.5px] border-[#ccc] focus-within:border-black rounded-[6px] px-2.5 h-[30px] flex items-center bg-white">
+              <div class="relative border-[0.5px] border-[#ccc] focus-within:border-black rounded-[6px] px-2.5 h-[30px] flex items-center bg-white">
                 <input 
                   v-model="opt.sublabel" 
                   @input="handleOptionsUpdate"
                   :placeholder="pick('e.g. Jakarta / 2 Sept', 'mis. Jakarta / 2 Sept')"
-                  class="w-full font-707 text-[11px] font-medium text-black focus:outline-none placeholder:text-neutral-400"
+                  class="w-full pr-[28px] font-707 text-[11px] font-medium text-black focus:outline-none placeholder:text-neutral-400"
+                />
+                <AiRefineButton
+                  :text="opt.sublabel"
+                  field-role="side note"
+                  widget-type="Modal"
+                  :sibling-context="opt.label"
+                  @apply="opt.sublabel = $event; handleOptionsUpdate()"
                 />
               </div>
             </div>
@@ -485,11 +516,18 @@
           <p class="font-707 text-[12px] text-neutral-600 font-medium">
             {{ pick('Button Label', 'Label Tombol') }}
           </p>
-          <div class="border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
+          <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
             <input 
               v-model="buttonText"
               :placeholder="isDualMessageAlert ? pick('e.g. Confirm', 'mis. Lanjut') : pick('e.g. Done', 'mis. Selesai')"
-              class="w-full text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 tracking-tight"
+              class="w-full pr-[30px] text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 tracking-tight"
+            />
+            <AiRefineButton
+              :text="buttonText"
+              field-role="primary button"
+              widget-type="Modal"
+              :sibling-context="modalTitle"
+              @apply="buttonText = $event"
             />
           </div>
         </div>
@@ -628,11 +666,18 @@
           <p class="font-707 text-[12px] text-neutral-600 font-medium">
             {{ pick('Button Label', 'Label Tombol') }}
           </p>
-          <div class="border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
+          <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
             <input 
               v-model="secondaryButtonText"
               :placeholder="pick('e.g. Cancel', 'mis. Batal')"
-              class="w-full text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 tracking-tight"
+              class="w-full pr-[30px] text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 tracking-tight"
+            />
+            <AiRefineButton
+              :text="secondaryButtonText"
+              field-role="secondary button"
+              widget-type="Modal"
+              :sibling-context="buttonText || modalTitle"
+              @apply="secondaryButtonText = $event"
             />
           </div>
         </div>

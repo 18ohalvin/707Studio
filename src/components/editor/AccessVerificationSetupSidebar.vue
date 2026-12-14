@@ -252,13 +252,20 @@
             <p class="font-707 font-medium text-[12px] leading-[16px] text-black">
               {{ pick('Input Placeholder', 'Contoh Isian') }}
             </p>
-            <div class="border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[36px] items-center px-[12px] rounded-[8px] w-full bg-white transition-colors">
+            <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[36px] items-center px-[12px] rounded-[8px] w-full bg-white transition-colors">
               <input
                 :value="widget.props.placeholder || ''"
                 @input="updateProp('placeholder', ($event.target as HTMLInputElement).value)"
                 type="text"
                 :placeholder="defaultPlaceholderForMethod"
-                class="w-full text-[12.5px] font-707 text-black bg-transparent outline-none placeholder:text-neutral-400"
+                class="w-full pr-[28px] text-[12.5px] font-707 text-black bg-transparent outline-none placeholder:text-neutral-400"
+              />
+              <AiRefineButton
+                :text="widget.props.placeholder"
+                field-role="input placeholder"
+                widget-type="AccessVerification"
+                :sibling-context="widget.props.title"
+                @apply="updateProp('placeholder', $event)"
               />
             </div>
           </div>
@@ -521,13 +528,22 @@
                   </button>
 
                   <div class="flex-1 min-w-0 flex flex-col">
-                    <input
-                      :value="item.label"
-                      @input="updateConfirmFieldLabel(item.key, ($event.target as HTMLInputElement).value)"
-                      type="text"
-                      class="w-full text-[11.5px] font-medium text-black bg-transparent outline-none border-b border-transparent focus:border-black/25 truncate leading-[16px]"
-                      :placeholder="item.sourceColumn"
-                    />
+                    <div class="flex items-center gap-1 min-w-0">
+                      <input
+                        :value="item.label"
+                        @input="updateConfirmFieldLabel(item.key, ($event.target as HTMLInputElement).value)"
+                        type="text"
+                        class="flex-1 min-w-0 text-[11.5px] font-medium text-black bg-transparent outline-none border-b border-transparent focus:border-black/25 truncate leading-[16px]"
+                        :placeholder="item.sourceColumn"
+                      />
+                      <AiRefineButton
+                        :text="item.label"
+                        field-role="field label"
+                        widget-type="AccessVerification"
+                        placement="inline"
+                        @apply="updateConfirmFieldLabel(item.key, $event)"
+                      />
+                    </div>
                     <span v-if="sampleValueFor(item.key)" class="text-[10px] text-neutral-400 truncate leading-[13px]">
                       {{ sampleValueFor(item.key) }}
                     </span>
@@ -931,26 +947,41 @@
             <div class="flex flex-col gap-2 pt-0.5">
               <div class="flex flex-col gap-1">
                 <span class="text-[11px] font-medium text-neutral-600">{{ pick('Not-Found Headline', 'Judul Jika Tidak Ditemukan') }}</span>
-                <div class="border-[0.5px] border-[#aaa] focus-within:border-black flex h-[34px] items-center px-[11px] rounded-[8px] bg-white">
+                <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black flex h-[34px] items-center px-[11px] rounded-[8px] bg-white">
                   <input
                     :value="campaignRules.accessGate.allowlistNotFoundTitle || ''"
                     @input="updateDeclineCopy('allowlistNotFoundTitle', ($event.target as HTMLInputElement).value)"
                     type="text"
                     :placeholder="pick('Not on Invited List', 'Tidak Ada di Daftar Undangan')"
-                    class="w-full text-[12px] font-707 text-black bg-transparent outline-none placeholder:text-neutral-400"
+                    class="w-full pr-[28px] text-[12px] font-707 text-black bg-transparent outline-none placeholder:text-neutral-400"
+                  />
+                  <AiRefineButton
+                    :text="campaignRules.accessGate.allowlistNotFoundTitle"
+                    field-role="decline headline"
+                    widget-type="AccessVerification"
+                    :sibling-context="campaignRules.accessGate.allowlistNotFoundMessage"
+                    @apply="updateDeclineCopy('allowlistNotFoundTitle', $event)"
                   />
                 </div>
               </div>
 
               <div class="flex flex-col gap-1">
                 <span class="text-[11px] font-medium text-neutral-600">{{ pick('Not-Found Message', 'Pesan Jika Tidak Ditemukan') }}</span>
-                <div class="border-[0.5px] border-[#aaa] focus-within:border-black flex min-h-[52px] items-start px-[11px] py-[6px] rounded-[8px] bg-white">
+                <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black flex min-h-[52px] items-start px-[11px] py-[6px] rounded-[8px] bg-white">
                   <textarea
                     :value="campaignRules.accessGate.allowlistNotFoundMessage || ''"
                     @input="updateDeclineCopy('allowlistNotFoundMessage', ($event.target as HTMLTextAreaElement).value)"
                     rows="2"
                     :placeholder="pick('Sorry, your details were not found on our invited guest list.', 'Maaf, datamu tidak ditemukan di daftar tamu undangan kami.')"
-                    class="w-full text-[12px] font-707 text-black bg-transparent outline-none resize-y placeholder:text-neutral-400 leading-[16px]"
+                    class="w-full pr-[28px] text-[12px] font-707 text-black bg-transparent outline-none resize-y placeholder:text-neutral-400 leading-[16px]"
+                  />
+                  <AiRefineButton
+                    :text="campaignRules.accessGate.allowlistNotFoundMessage"
+                    field-role="decline message"
+                    widget-type="AccessVerification"
+                    :sibling-context="campaignRules.accessGate.allowlistNotFoundTitle"
+                    :multiline="true"
+                    @apply="updateDeclineCopy('allowlistNotFoundMessage', $event)"
                   />
                 </div>
               </div>

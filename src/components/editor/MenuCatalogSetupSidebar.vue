@@ -87,26 +87,44 @@
               <label class="font-sans font-medium text-[11px] text-neutral-500">
                 {{ pick('Item Name', 'Nama Menu') }}
               </label>
-              <input
-                type="text"
-                :value="editingItem.name"
-                @input="updateItemField(editingIndex, 'name', ($event.target as HTMLInputElement).value)"
-                :placeholder="pick('e.g. Classic Banana Pudding', 'mis. Classic Banana Pudding')"
-                class="h-[34px] px-[10px] rounded-[8px] border border-black/12 bg-white text-[12.5px] text-black focus:outline-none focus:border-black/40"
-              />
+              <div class="relative w-full">
+                <input
+                  type="text"
+                  :value="editingItem.name"
+                  @input="updateItemField(editingIndex, 'name', ($event.target as HTMLInputElement).value)"
+                  :placeholder="pick('e.g. Classic Banana Pudding', 'mis. Classic Banana Pudding')"
+                  class="w-full h-[34px] pl-[10px] pr-[30px] rounded-[8px] border border-black/12 bg-white text-[12.5px] text-black focus:outline-none focus:border-black/40"
+                />
+                <AiRefineButton
+                  :text="editingItem.name"
+                  field-role="menu item name"
+                  widget-type="MenuCatalog"
+                  :sibling-context="editingItem.description"
+                  @apply="updateItemField(editingIndex, 'name', $event)"
+                />
+              </div>
             </div>
 
             <div class="flex flex-col gap-[5px]">
               <label class="font-sans font-medium text-[11px] text-neutral-500">
                 {{ pick('Category', 'Kategori') }}
               </label>
-              <input
-                type="text"
-                :value="editingItem.category || ''"
-                @input="updateItemField(editingIndex, 'category', ($event.target as HTMLInputElement).value)"
-                :placeholder="pick('e.g. Banana Pudding Bar', 'mis. Banana Pudding Bar')"
-                class="h-[32px] px-[10px] rounded-[8px] border border-black/12 bg-white text-[12px] text-black focus:outline-none focus:border-black/40"
-              />
+              <div class="relative w-full">
+                <input
+                  type="text"
+                  :value="editingItem.category || ''"
+                  @input="updateItemField(editingIndex, 'category', ($event.target as HTMLInputElement).value)"
+                  :placeholder="pick('e.g. Banana Pudding Bar', 'mis. Banana Pudding Bar')"
+                  class="w-full h-[32px] pl-[10px] pr-[30px] rounded-[8px] border border-black/12 bg-white text-[12px] text-black focus:outline-none focus:border-black/40"
+                />
+                <AiRefineButton
+                  :text="editingItem.category"
+                  field-role="menu category"
+                  widget-type="MenuCatalog"
+                  :sibling-context="editingItem.name"
+                  @apply="updateItemField(editingIndex, 'category', $event)"
+                />
+              </div>
             </div>
           </div>
         </div>
@@ -116,13 +134,23 @@
           <label class="font-sans font-medium text-[11px] text-neutral-500">
             {{ pick('Description', 'Deskripsi') }}
           </label>
-          <textarea
-            rows="3"
-            :value="editingItem.description || ''"
-            @input="updateItemField(editingIndex, 'description', ($event.target as HTMLTextAreaElement).value)"
-            :placeholder="pick('Short tasting notes shown below the dish…', 'Catatan rasa singkat di bawah foto…')"
-            class="p-[10px] rounded-[9px] border border-black/12 bg-white text-[12px] leading-[1.5] text-black resize-none focus:outline-none focus:border-black/40"
-          />
+          <div class="relative w-full">
+            <textarea
+              rows="3"
+              :value="editingItem.description || ''"
+              @input="updateItemField(editingIndex, 'description', ($event.target as HTMLTextAreaElement).value)"
+              :placeholder="pick('Short tasting notes shown below the dish…', 'Catatan rasa singkat di bawah foto…')"
+              class="w-full p-[10px] pr-[34px] rounded-[9px] border border-black/12 bg-white text-[12px] leading-[1.5] text-black resize-none focus:outline-none focus:border-black/40"
+            />
+            <AiRefineButton
+              :text="editingItem.description"
+              field-role="menu item description"
+              widget-type="MenuCatalog"
+              :sibling-context="editingItem.name"
+              :multiline="true"
+              @apply="updateItemField(editingIndex, 'description', $event)"
+            />
+          </div>
         </div>
 
         <!-- 3. Pricing, Size & Nutrition (Single vs Multiple Sizes — Zero Duplicate Fields) -->
@@ -349,26 +377,45 @@
             <label class="font-sans font-medium text-[11px] text-neutral-500">
               {{ pick('Ingredients', 'Komposisi Bahan') }}
             </label>
-            <textarea
-              rows="2"
-              :value="(editingItem.ingredients || []).join(', ')"
-              @input="updateItemListField(editingIndex, 'ingredients', ($event.target as HTMLTextAreaElement).value)"
-              :placeholder="pick('Vanilla Pudding, Vanilla Wafers, Fresh Bananas', 'Puding Vanila, Wafer Vanila, Pisang Segar')"
-              class="p-[10px] rounded-[8px] border border-black/12 bg-white text-[11.5px] leading-[1.45] text-black resize-none focus:outline-none focus:border-black/40"
-            />
+            <div class="relative w-full">
+              <textarea
+                rows="2"
+                :value="(editingItem.ingredients || []).join(', ')"
+                @input="updateItemListField(editingIndex, 'ingredients', ($event.target as HTMLTextAreaElement).value)"
+                :placeholder="pick('Vanilla Pudding, Vanilla Wafers, Fresh Bananas', 'Puding Vanila, Wafer Vanila, Pisang Segar')"
+                class="w-full p-[10px] pr-[34px] rounded-[8px] border border-black/12 bg-white text-[11.5px] leading-[1.45] text-black resize-none focus:outline-none focus:border-black/40"
+              />
+              <AiRefineButton
+                :text="(editingItem.ingredients || []).join(', ')"
+                field-role="ingredients list"
+                widget-type="MenuCatalog"
+                :sibling-context="editingItem.name"
+                :multiline="true"
+                @apply="updateItemListField(editingIndex, 'ingredients', $event)"
+              />
+            </div>
           </div>
 
           <div class="flex flex-col gap-[5px]">
             <label class="font-sans font-medium text-[11px] text-neutral-500">
               {{ pick('Serving & Storage Note', 'Catatan Penyimpanan') }}
             </label>
-            <input
-              type="text"
-              :value="editingItem.careNote || ''"
-              @input="updateItemField(editingIndex, 'careNote', ($event.target as HTMLInputElement).value)"
-              :placeholder="pick('Keep refrigerated. Best enjoyed within 24 hours.', 'Simpan di kulkas. Nikmati dalam 24 jam.')"
-              class="h-[34px] px-[10px] rounded-[8px] border border-black/12 bg-white text-[11.5px] text-black focus:outline-none focus:border-black/40"
-            />
+            <div class="relative w-full">
+              <input
+                type="text"
+                :value="editingItem.careNote || ''"
+                @input="updateItemField(editingIndex, 'careNote', ($event.target as HTMLInputElement).value)"
+                :placeholder="pick('Keep refrigerated. Best enjoyed within 24 hours.', 'Simpan di kulkas. Nikmati dalam 24 jam.')"
+                class="w-full h-[34px] pl-[10px] pr-[30px] rounded-[8px] border border-black/12 bg-white text-[11.5px] text-black focus:outline-none focus:border-black/40"
+              />
+              <AiRefineButton
+                :text="editingItem.careNote"
+                field-role="serving note"
+                widget-type="MenuCatalog"
+                :sibling-context="editingItem.name"
+                @apply="updateItemField(editingIndex, 'careNote', $event)"
+              />
+            </div>
           </div>
         </div>
 
@@ -493,12 +540,20 @@
               <label class="font-sans font-medium text-[11.5px] text-neutral-600">
                 {{ pick('Headline', 'Judul Utama') }}
               </label>
-              <div class="min-h-[34px] px-[10px] py-[7px] rounded-[8px] border border-black/12 focus-within:border-black/40 bg-white transition-colors">
+              <div class="relative min-h-[34px] px-[10px] py-[7px] rounded-[8px] border border-black/12 focus-within:border-black/40 bg-white transition-colors">
                 <AutoGrowTextarea
                   :model-value="title"
                   @update:model-value="updateProp('title', $event)"
                   placeholder="TODAY'S MENU"
-                  input-class="text-[12px] leading-[18px] text-black uppercase"
+                  input-class="pr-[30px] text-[12px] leading-[18px] text-black uppercase"
+                />
+                <AiRefineButton
+                  :text="title"
+                  field-role="heading"
+                  widget-type="MenuCatalog"
+                  :sibling-context="subtitle"
+                  :multiline="true"
+                  @apply="updateProp('title', $event)"
                 />
               </div>
             </div>
@@ -507,13 +562,23 @@
               <label class="font-sans font-medium text-[11.5px] text-neutral-600">
                 {{ pick('Subtitle', 'Subjudul') }}
               </label>
-              <textarea
-                rows="2"
-                :value="subtitle"
-                @input="updateProp('subtitle', ($event.target as HTMLTextAreaElement).value)"
-                placeholder="Explore freshly made items available while you wait."
-                class="p-[10px] rounded-[8px] border border-black/12 bg-white text-[12px] text-black resize-none focus:outline-none focus:border-black/40"
-              />
+              <div class="relative w-full">
+                <textarea
+                  rows="2"
+                  :value="subtitle"
+                  @input="updateProp('subtitle', ($event.target as HTMLTextAreaElement).value)"
+                  placeholder="Explore freshly made items available while you wait."
+                  class="w-full p-[10px] pr-[34px] rounded-[8px] border border-black/12 bg-white text-[12px] text-black resize-none focus:outline-none focus:border-black/40"
+                />
+                <AiRefineButton
+                  :text="subtitle"
+                  field-role="subtitle"
+                  widget-type="MenuCatalog"
+                  :sibling-context="title"
+                  :multiline="true"
+                  @apply="updateProp('subtitle', $event)"
+                />
+              </div>
             </div>
 
             <div class="flex flex-col gap-[6px]">
@@ -714,13 +779,22 @@
                 <label class="font-sans font-medium text-[11.5px] text-neutral-600">
                   {{ pick('Button Label', 'Teks Tombol') }}
                 </label>
-                <input
-                  type="text"
-                  :value="buttonLabel"
-                  @input="updateProp('buttonLabel', ($event.target as HTMLInputElement).value)"
-                  placeholder="CONTINUE"
-                  class="h-[34px] px-[10px] rounded-[8px] border border-black/12 bg-white text-[12px] text-black focus:outline-none focus:border-black/40"
-                />
+                <div class="relative w-full">
+                  <input
+                    type="text"
+                    :value="buttonLabel"
+                    @input="updateProp('buttonLabel', ($event.target as HTMLInputElement).value)"
+                    placeholder="CONTINUE"
+                    class="w-full h-[34px] pl-[10px] pr-[30px] rounded-[8px] border border-black/12 bg-white text-[12px] text-black focus:outline-none focus:border-black/40"
+                  />
+                  <AiRefineButton
+                    :text="buttonLabel"
+                    field-role="button"
+                    widget-type="MenuCatalog"
+                    :sibling-context="title"
+                    @apply="updateProp('buttonLabel', $event)"
+                  />
+                </div>
               </div>
 
               <div class="flex flex-col gap-[6px]">
@@ -869,6 +943,7 @@ import { ChevronLeft, ChevronRight, Plus, Trash2, Upload, X } from 'lucide-vue-n
 import { useEditorStore } from '../../stores/editorStore.ts';
 import { useI18n } from '../../i18n/index.ts';
 import InspectorSection from './InspectorSection.vue';
+import AiRefineButton from './AiRefineButton.vue';
 import AutoGrowTextarea from '../common/AutoGrowTextarea.vue';
 import type { MenuCatalogItem, MenuCatalogVariant } from '../../types/editor.ts';
 import {

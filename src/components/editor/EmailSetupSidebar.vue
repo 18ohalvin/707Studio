@@ -197,13 +197,20 @@
             <p class="font-707 font-medium text-[12px] leading-[16px] text-neutral-700">
               {{ pick('Footer Note', 'Catatan Bawah') }}
             </p>
-            <div class="border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
+            <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
               <input
                 type="text"
                 :value="activeTemplate.footer || ''"
                 @input="patchTemplate({ footer: ($event.target as HTMLInputElement).value })"
                 :placeholder="pick('Keep this email. Your ticket is attached as a PDF.', 'Simpan email ini. Tiket kamu terlampir dalam bentuk PDF.')"
-                class="w-full text-[12.5px] font-707 text-black focus:outline-none placeholder:text-neutral-400"
+                class="w-full pr-[30px] text-[12.5px] font-707 text-black focus:outline-none placeholder:text-neutral-400"
+              />
+              <AiRefineButton
+                :text="activeTemplate.footer"
+                field-role="email footer note"
+                widget-type="Email"
+                :sibling-context="activeTemplate.subject"
+                @apply="patchTemplate({ footer: $event })"
               />
             </div>
           </div>
@@ -306,13 +313,20 @@
             <p class="font-707 font-medium text-[12px] leading-[16px] text-neutral-700">
               {{ pick('Button Label', 'Label Tombol') }}
             </p>
-            <div class="border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
+            <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
               <input
                 type="text"
                 :value="activeTemplate.liveTrackingButtonLabel || ''"
                 @input="patchTemplate({ liveTrackingButtonLabel: ($event.target as HTMLInputElement).value })"
                 :placeholder="activeVariant === 'ready' ? pick('VIEW LIVE QUEUE', 'LIHAT ANTREAN') : pick('VIEW QR PASS', 'LIHAT TIKET QR')"
-                class="w-full text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 uppercase tracking-tight"
+                class="w-full pr-[30px] text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 uppercase tracking-tight"
+              />
+              <AiRefineButton
+                :text="activeTemplate.liveTrackingButtonLabel"
+                field-role="email button"
+                widget-type="Email"
+                :sibling-context="activeTemplate.heading || activeTemplate.subject"
+                @apply="patchTemplate({ liveTrackingButtonLabel: $event })"
               />
             </div>
           </div>

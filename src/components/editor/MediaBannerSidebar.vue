@@ -613,12 +613,19 @@
                   {{ pick('Remove', 'Hapus') }}
                 </button>
               </div>
-              <div class="border border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
+              <div class="relative border border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
                 <input 
                   ref="badgeInputRef"
                   v-model="badge"
                   :placeholder="pick('e.g. EXCLUSIVE, NEW DROP', 'mis. EKSKLUSIF, RILIS BARU')"
-                  class="w-full text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400"
+                  class="w-full pr-[30px] text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400"
+                />
+                <AiRefineButton
+                  :text="badge"
+                  field-role="badge tag"
+                  widget-type="HeroDrop"
+                  :sibling-context="headline"
+                  @apply="badge = $event"
                 />
               </div>
             </div>

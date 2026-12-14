@@ -105,13 +105,21 @@
                   {{ pick('Reset', 'Reset') }}
                 </button>
               </div>
-              <div class="min-h-[36px] px-[12px] py-[7px] rounded-[8px] border border-black/15 focus-within:border-black bg-white transition-colors">
+              <div class="relative min-h-[36px] px-[12px] py-[7px] rounded-[8px] border border-black/15 focus-within:border-black bg-white transition-colors">
                 <AutoGrowTextarea
                   :model-value="activeQueuePhaseHeadline"
                   @focus="syncQueuePreviewToPhase(activeQueueStatusPhase)"
                   @update:model-value="updateQueueStatusCopyField('headline', $event)"
                   :placeholder="activeQueuePhaseDefaults.headline"
-                  input-class="text-[12.5px] leading-[19px] font-707 uppercase text-black placeholder:text-neutral-400"
+                  input-class="pr-[30px] text-[12.5px] leading-[19px] font-707 uppercase text-black placeholder:text-neutral-400"
+                />
+                <AiRefineButton
+                  :text="activeQueuePhaseHeadline"
+                  field-role="queue status headline"
+                  widget-type="LiveQueuePass"
+                  :sibling-context="activeQueuePhaseSubtext"
+                  :multiline="true"
+                  @apply="updateQueueStatusCopyField('headline', $event)"
                 />
               </div>
             </div>
@@ -120,13 +128,21 @@
               <label class="font-sans font-medium text-[11.5px] text-neutral-600">
                 {{ pick('Subtext', 'Subteks') }}
               </label>
-              <div class="min-h-[36px] px-[12px] py-[7px] rounded-[8px] border border-black/15 focus-within:border-black bg-white transition-colors">
+              <div class="relative min-h-[36px] px-[12px] py-[7px] rounded-[8px] border border-black/15 focus-within:border-black bg-white transition-colors">
                 <AutoGrowTextarea
                   :model-value="activeQueuePhaseSubtext"
                   @focus="syncQueuePreviewToPhase(activeQueueStatusPhase)"
                   @update:model-value="updateQueueStatusCopyField('subtext', $event)"
                   :placeholder="activeQueuePhaseDefaults.subtext"
-                  input-class="text-[12.5px] leading-[19px] font-sans text-black placeholder:text-neutral-400"
+                  input-class="pr-[30px] text-[12.5px] leading-[19px] font-sans text-black placeholder:text-neutral-400"
+                />
+                <AiRefineButton
+                  :text="activeQueuePhaseSubtext"
+                  field-role="queue status subtext"
+                  widget-type="LiveQueuePass"
+                  :sibling-context="activeQueuePhaseHeadline"
+                  :multiline="true"
+                  @apply="updateQueueStatusCopyField('subtext', $event)"
                 />
               </div>
             </div>
@@ -185,11 +201,18 @@
           <p class="font-707 font-medium text-[12px] leading-[16px] text-neutral-700">
             {{ pick('Venue', 'Lokasi Acara') }}
           </p>
-          <div class="border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
+          <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
             <input 
               v-model="venue"
               :placeholder="pick('e.g. PLAZA SENAYAN 4th FLOOR', 'mis. PLAZA SENAYAN LANTAI 4')"
-              class="w-full text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 uppercase tracking-tight"
+              class="w-full pr-[30px] text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 uppercase tracking-tight"
+            />
+            <AiRefineButton
+              :text="venue"
+              field-role="event venue"
+              :widget-type="passMode === 'queue' ? 'LiveQueuePass' : 'GuestEPass'"
+              :sibling-context="eventDate"
+              @apply="venue = $event"
             />
           </div>
         </div>
@@ -199,11 +222,18 @@
           <p class="font-707 font-medium text-[12px] leading-[16px] text-neutral-700">
             {{ pick('Event Date', 'Tanggal Acara') }}
           </p>
-          <div class="border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
+          <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
             <input 
               v-model="eventDate"
               :placeholder="pick('e.g. 24 October 2026', 'mis. 24 Oktober 2026')"
-              class="w-full text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 uppercase tracking-tight"
+              class="w-full pr-[30px] text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 uppercase tracking-tight"
+            />
+            <AiRefineButton
+              :text="eventDate"
+              field-role="event date"
+              :widget-type="passMode === 'queue' ? 'LiveQueuePass' : 'GuestEPass'"
+              :sibling-context="venue"
+              @apply="eventDate = $event"
             />
           </div>
         </div>
@@ -407,11 +437,18 @@
         >
           <div v-if="isCtaEnabled" class="flex flex-col gap-[16px] w-full">
             <!-- Button Text Input -->
-            <div class="border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
+            <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
               <input 
                 v-model="buttonText"
                 :placeholder="pick('Button label (e.g. DOWNLOAD PASS)', 'Label tombol (mis. UNDUH TIKET)')"
-                class="w-full text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 uppercase"
+                class="w-full pr-[30px] text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 uppercase"
+              />
+              <AiRefineButton
+                :text="buttonText"
+                field-role="button"
+                :widget-type="passMode === 'queue' ? 'LiveQueuePass' : 'GuestEPass'"
+                :sibling-context="heading"
+                @apply="buttonText = $event"
               />
             </div>
 

@@ -66,13 +66,20 @@
           <!-- Pass Title -->
           <div class="flex flex-col gap-[6px] w-full">
             <p class="font-707 font-medium text-[12px] leading-[16px] text-neutral-700">{{ pick('Ticket Title', 'Judul Tiket') }}</p>
-            <div class="border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
+            <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
               <input
                 type="text"
                 :value="design.title"
                 @input="patch({ title: ($event.target as HTMLInputElement).value })"
                 :placeholder="pick('ACCESS PASS', 'TIKET MASUK')"
-                class="w-full text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 uppercase"
+                class="w-full pr-[30px] text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 uppercase"
+              />
+              <AiRefineButton
+                :text="design.title"
+                field-role="ticket title"
+                widget-type="TicketPDF"
+                :sibling-context="design.badgeLabel"
+                @apply="patch({ title: $event })"
               />
             </div>
           </div>
@@ -83,13 +90,20 @@
               <p class="font-707 font-medium text-[12px] leading-[16px] text-neutral-700">{{ pick('Top Tag', 'Label Atas') }}</p>
               <InfoHint :text="pick('Small label in the top-right corner of the ticket. Leave empty to hide.', 'Label kecil di pojok kanan atas tiket. Kosongkan jika tidak perlu.')" />
             </div>
-            <div class="border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
+            <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
               <input
                 type="text"
                 :value="design.badgeLabel"
                 @input="patch({ badgeLabel: ($event.target as HTMLInputElement).value })"
                 :placeholder="pick('OFFICIAL PASS', 'TIKET RESMI')"
-                class="w-full text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 uppercase"
+                class="w-full pr-[30px] text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 uppercase"
+              />
+              <AiRefineButton
+                :text="design.badgeLabel"
+                field-role="badge tag"
+                widget-type="TicketPDF"
+                :sibling-context="design.title"
+                @apply="patch({ badgeLabel: $event })"
               />
             </div>
           </div>
@@ -277,13 +291,23 @@
         <div class="content-stretch flex flex-col gap-[14px] items-start p-[24px] shrink-0 w-full">
           <div class="flex flex-col gap-[6px] w-full">
             <p class="font-707 font-medium text-[12px] leading-[16px] text-neutral-700">{{ pick('Footer Note', 'Catatan Bawah') }}</p>
-            <textarea
-              rows="2"
-              :value="design.footerNote || ''"
-              @input="patch({ footerNote: ($event.target as HTMLTextAreaElement).value })"
-              :placeholder="pick('Show this ticket at the entrance for check-in.', 'Tunjukkan tiket ini di pintu masuk untuk check-in.')"
-              class="w-full p-[12px] rounded-[8px] border-[0.5px] border-[#aaa] focus:border-black bg-white text-[12.5px] font-707 text-black focus:outline-none placeholder:text-neutral-400 resize-none leading-[1.45]"
-            />
+            <div class="relative w-full">
+              <textarea
+                rows="2"
+                :value="design.footerNote || ''"
+                @input="patch({ footerNote: ($event.target as HTMLTextAreaElement).value })"
+                :placeholder="pick('Show this ticket at the entrance for check-in.', 'Tunjukkan tiket ini di pintu masuk untuk check-in.')"
+                class="w-full p-[12px] pr-[34px] rounded-[8px] border-[0.5px] border-[#aaa] focus:border-black bg-white text-[12.5px] font-707 text-black focus:outline-none placeholder:text-neutral-400 resize-none leading-[1.45]"
+              />
+              <AiRefineButton
+                :text="design.footerNote"
+                field-role="ticket footer note"
+                widget-type="TicketPDF"
+                :sibling-context="design.title"
+                :multiline="true"
+                @apply="patch({ footerNote: $event })"
+              />
+            </div>
           </div>
 
           <button
@@ -345,6 +369,7 @@ import { Ticket, X, Sun, Moon, Upload, Image as ImageIcon, Download, Trash2, Sli
 import { useEditorStore } from '../../stores/editorStore.ts';
 import type { TicketDesignConfig } from '../../types/editor.ts';
 import InspectorSection from './InspectorSection.vue';
+import AiRefineButton from './AiRefineButton.vue';
 import InfoHint from '../common/InfoHint.vue';
 import StudioRangeSlider from '../common/StudioRangeSlider.vue';
 import { resolveTicketDesign, resolveTicketDesignConfig } from './ticket/ticketDesign.ts';

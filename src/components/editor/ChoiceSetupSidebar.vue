@@ -177,12 +177,19 @@
               </span>
 
               <!-- Editable Custom Option Title Input -->
-              <div class="border border-[#ccc] focus-within:border-black rounded-[6px] px-2.5 h-[32px] flex items-center flex-1 bg-white transition-colors">
+              <div class="relative border border-[#ccc] focus-within:border-black rounded-[6px] px-2.5 h-[32px] flex items-center flex-1 bg-white transition-colors">
                 <input 
                   :value="opt.label"
                   @input="updateOptionLabel(idx, ($event.target as HTMLInputElement).value)"
                   :placeholder="getAutomaticOptionLabel(variant, idx)"
-                  class="w-full font-707 text-[12px] font-medium text-black focus:outline-none placeholder:text-neutral-400"
+                  class="w-full pr-[28px] font-707 text-[12px] font-medium text-black focus:outline-none placeholder:text-neutral-400"
+                />
+                <AiRefineButton
+                  :text="opt.label"
+                  field-role="choice option"
+                  widget-type="MultipleChoice"
+                  :sibling-context="title"
+                  @apply="updateOptionLabel(idx, $event)"
                 />
               </div>
 
@@ -362,12 +369,22 @@
 
             <!-- Description field (for detailed-card) -->
             <div v-if="variant === 'detailed-card'" class="pl-7">
-              <textarea 
-                v-model="opt.description"
-                rows="2"
-                :placeholder="pick('Short details for this option...', 'Deskripsi singkat pilihan ini...')"
-                class="w-full font-707 text-[11px] text-neutral-700 focus:outline-none border border-[#ccc] focus:border-black rounded-[6px] p-1.5 resize-none leading-relaxed bg-white"
-              />
+              <div class="relative">
+                <textarea 
+                  v-model="opt.description"
+                  rows="2"
+                  :placeholder="pick('Short details for this option...', 'Deskripsi singkat pilihan ini...')"
+                  class="w-full pr-[28px] font-707 text-[11px] text-neutral-700 focus:outline-none border border-[#ccc] focus:border-black rounded-[6px] p-1.5 resize-none leading-relaxed bg-white"
+                />
+                <AiRefineButton
+                  :text="opt.description"
+                  field-role="option description"
+                  widget-type="MultipleChoice"
+                  :sibling-context="opt.label"
+                  :multiline="true"
+                  @apply="updateOptionField(idx, { description: $event })"
+                />
+              </div>
             </div>
 
             <!-- Image Selector & Dropzone (for image-grid) -->
