@@ -71,6 +71,8 @@ function formatAutoHeading(raw: unknown, maxLen = 26): string {
 export function inferPageName(page: ActivationPage, pageIndex: number): string {
   if (page.kind === 'ticket') return 'Ticket (PDF)';
   if (page.kind === 'email') return 'Guest Email';
+  if (page.audience === 'vip' && page.vipRole === 'cover') return 'VIP Cover';
+  if (page.audience === 'vip' && page.vipRole === 'form') return 'VIP Registration';
 
   const tree = (page.widget_tree || []).filter(w => !w.isHidden);
 
@@ -690,38 +692,52 @@ export const useEditorStore = defineStore('editor', () => {
 
     const clampedIdx = Math.max(0, Math.min(index, pages.value.length - 1));
     const funnelEntries = pages.value
-      .map((p, idx) => ({ idx, w: 393, companion: isCompanionPage(p) }))
-      .filter(e => !e.companion);
+      .map((p, idx) => ({ idx, w: 393, companion: isCompanionPage(p), vip: p.audience === 'vip' }))
+      .filter(e => !e.companion && !e.vip);
+    const vipEntries = pages.value
+      .map((p, idx) => ({ idx, w: 393, companion: isCompanionPage(p), vip: p.audience === 'vip' }))
+      .filter(e => !e.companion && e.vip);
     const companionEntries = pages.value
       .map((p, idx) => ({ idx, w: p.kind === 'ticket' ? 340 : EMAIL_ARTBOARD_WIDTH, companion: isCompanionPage(p) }))
       .filter(e => e.companion);
 
+    const hasVip = vipEntries.length > 0;
     const hasCompanions = companionEntries.length > 0;
     const addBlockWidth = isReadOnlyViewer.value ? 0 : (funnelEntries.length > 0 ? GAP + ADD_PAGE_WIDTH : ADD_PAGE_WIDTH);
     const zone1Width =
       funnelEntries.reduce((sum, e) => sum + e.w, 0) +
       Math.max(0, funnelEntries.length - 1) * GAP +
       addBlockWidth;
+    const vipZoneWidth = hasVip
+      ? vipEntries.reduce((sum, e) => sum + e.w, 0) + Math.max(0, vipEntries.length - 1) * GAP
+      : 0;
     const zone2Width = hasCompanions
       ? companionEntries.reduce((sum, e) => sum + e.w, 0) + Math.max(0, companionEntries.length - 1) * GAP
       : 0;
 
-    const totalWidth = hasCompanions
-      ? zone1Width + ZONE_DIVIDER_WIDTH + zone2Width
-      : zone1Width;
+    let totalWidth = zone1Width;
+    if (hasVip) totalWidth += ZONE_DIVIDER_WIDTH + vipZoneWidth;
+    if (hasCompanions) totalWidth += ZONE_DIVIDER_WIDTH + zone2Width;
 
     let pageCenterX = 0;
     const funnelPos = funnelEntries.findIndex(e => e.idx === clampedIdx);
+    const vipPos = vipEntries.findIndex(e => e.idx === clampedIdx);
     if (funnelPos >= 0) {
       let leftX = 0;
       for (let i = 0; i < funnelPos; i++) {
         leftX += funnelEntries[i].w + GAP;
       }
       pageCenterX = leftX + funnelEntries[funnelPos].w / 2;
+    } else if (vipPos >= 0) {
+      let leftX = zone1Width + ZONE_DIVIDER_WIDTH;
+      for (let i = 0; i < vipPos; i++) {
+        leftX += vipEntries[i].w + GAP;
+      }
+      pageCenterX = leftX + vipEntries[vipPos].w / 2;
     } else {
       const compPos = companionEntries.findIndex(e => e.idx === clampedIdx);
       if (compPos < 0) return 0;
-      let leftX = zone1Width + ZONE_DIVIDER_WIDTH;
+      let leftX = zone1Width + (hasVip ? ZONE_DIVIDER_WIDTH + vipZoneWidth : 0) + ZONE_DIVIDER_WIDTH;
       for (let i = 0; i < compPos; i++) {
         leftX += companionEntries[i].w + GAP;
       }
@@ -786,6 +802,188 @@ export const useEditorStore = defineStore('editor', () => {
 
   /** Index of the Guest Email design page, or -1. */
   const emailPageIndex = computed(() => pages.value.findIndex(p => p.kind === 'email'));
+
+  /** Index of the Custom VIP Cover page, or -1. */
+  const vipCoverPageIndex = computed(() => pages.value.findIndex(p => p.audience === 'vip' && p.vipRole === 'cover'));
+
+  /** Index of the Custom VIP Registration Form page, or -1. */
+  const vipFormPageIndex = computed(() => pages.value.findIndex(p => p.audience === 'vip' && p.vipRole === 'form'));
+
+  function cloneWidgetTreeFresh(tree: WidgetItem[], suffix: string): WidgetItem[] {
+    const stamp = Date.now();
+    return (tree || []).map((w, i) => ({
+      ...JSON.parse(JSON.stringify(w)),
+      id: `${String(w.type || 'widget').toLowerCase()}_${suffix}_${stamp}_${i}`
+    }));
+  }
+
+  /** Creates a dedicated Custom VIP Cover page (cloning existing cover layout when present). Returns its page index. */
+  function ensureVipCoverPage(): number {
+    if (vipCoverPageIndex.value >= 0) return vipCoverPageIndex.value;
+    const now = new Date().toISOString();
+    const base = pages.value[0];
+    const existingCover = pages.value.find(
+      p => !isCompanionPage(p) && p.audience !== 'vip' && (p.widget_tree || []).some(w => w.type === 'HeroDrop')
+    );
+
+    let widgetTree: WidgetItem[];
+    if (existingCover) {
+      widgetTree = cloneWidgetTreeFresh(existingCover.widget_tree || [], 'vipcover');
+      const hero = widgetTree.find(w => w.type === 'HeroDrop');
+      if (hero?.props) {
+        hero.props.badge = 'VIP ACCESS';
+        if (!hero.props.headline) hero.props.headline = 'VIP INVITATION';
+        if (!hero.props.subheadline) hero.props.subheadline = 'Welcome — you have priority access to this event.';
+        if (hero.props.targetPageId) hero.props.targetPageId = '';
+      }
+      const cta = widgetTree.find(w => w.type === 'ActionButton');
+      if (cta?.props) {
+        if (cta.props.targetPageId) cta.props.targetPageId = '';
+        if (cta.props.secondaryTargetPageId) cta.props.secondaryTargetPageId = '';
+      }
+    } else {
+      const ts = Date.now();
+      const brandLogoUrl = pages.value
+        .flatMap(p => p.widget_tree || [])
+        .find(w => w.type === 'HeroDrop' && w.props?.brandLogoUrl)?.props?.brandLogoUrl || '';
+      widgetTree = [
+        {
+          id: `herodrop_vipcover_${ts}_0`,
+          type: 'HeroDrop',
+          props: {
+            ratio: 'Full Screen',
+            headline: 'VIP INVITATION',
+            subheadline: 'Welcome — you have priority access to this event.',
+            badge: 'VIP ACCESS',
+            showBannerText: true,
+            showButton: true,
+            buttonLabel: 'CLAIM VIP ACCESS',
+            buttonVariant: 'black',
+            actionType: 'next-page',
+            brandLogoUrl
+          }
+        }
+      ];
+    }
+
+    const insertAt = vipFormPageIndex.value >= 0 ? vipFormPageIndex.value : firstCompanionPageIndex.value;
+    pages.value.splice(insertAt, 0, {
+      id: `page_vip_cover_${Date.now()}`,
+      audience: 'vip',
+      vipRole: 'cover',
+      brand_id: base?.brand_id || '1',
+      brand_slug: base?.brand_slug || 'atmos',
+      title: 'VIP Cover',
+      page_name: 'VIP Cover',
+      is_custom_name: true,
+      slug: 'vip-cover',
+      description: 'Private cover page shown only via the VIP invite link',
+      status: 'draft',
+      current_version: 1,
+      widget_tree: widgetTree,
+      page_settings: {
+        ...(base?.page_settings ? JSON.parse(JSON.stringify(base.page_settings)) : { seoTitle: 'VIP Access', seoDescription: '', theme: 'the-707-standard' }),
+        seoTitle: 'VIP Access'
+      },
+      created_at: now,
+      updated_at: now
+    });
+    pushHistory();
+    return insertAt;
+  }
+
+  /** Creates a dedicated Custom VIP Registration Form page (cloning existing form fields when present). Returns its page index. */
+  function ensureVipFormPage(): number {
+    if (vipFormPageIndex.value >= 0) return vipFormPageIndex.value;
+    const now = new Date().toISOString();
+    const base = pages.value[0];
+    const existingForm = pages.value.find(
+      p => !isCompanionPage(p) && p.audience !== 'vip' && (p.widget_tree || []).some(w => w.type === 'RegistrationForm' || w.type === 'RaffleForm')
+    );
+
+    let widgetTree: WidgetItem[];
+    if (existingForm) {
+      widgetTree = cloneWidgetTreeFresh(existingForm.widget_tree || [], 'vipform');
+      const formW = widgetTree.find(w => w.type === 'RegistrationForm' || w.type === 'RaffleForm');
+      if (formW?.props) {
+        formW.props.title = 'VIP REGISTRATION';
+        formW.props.heading = 'VIP REGISTRATION';
+        formW.props.subtitle = 'Confirm your details below to receive your VIP pass.';
+      }
+      const cta = widgetTree.find(w => w.type === 'ActionButton');
+      if (cta?.props) {
+        if (cta.props.targetPageId) cta.props.targetPageId = '';
+        if (cta.props.secondaryTargetPageId) cta.props.secondaryTargetPageId = '';
+      }
+    } else {
+      const ts = Date.now();
+      widgetTree = [
+        {
+          id: `registrationform_vipform_${ts}_0`,
+          type: 'RegistrationForm',
+          props: {
+            title: 'VIP REGISTRATION',
+            subtitle: 'Confirm your details below to receive your VIP pass.',
+            fields: [
+              { id: `vip_name_${ts}`, name: 'Full Name', type: 'text', required: true, value: '' },
+              { id: `vip_wa_${ts}`, name: 'WhatsApp Number', type: 'tel', required: true, value: '' },
+              { id: `vip_email_${ts}`, name: 'Email Address', type: 'email', required: false, value: '' }
+            ]
+          }
+        },
+        {
+          id: `actionbutton_vipform_${ts}_1`,
+          type: 'ActionButton',
+          props: {
+            label: 'GET MY VIP PASS',
+            variant: 'black',
+            positionMode: 'sticky-bottom',
+            actionType: 'submit'
+          }
+        }
+      ];
+    }
+
+    const insertAt = vipCoverPageIndex.value >= 0 ? vipCoverPageIndex.value + 1 : firstCompanionPageIndex.value;
+    pages.value.splice(insertAt, 0, {
+      id: `page_vip_form_${Date.now()}`,
+      audience: 'vip',
+      vipRole: 'form',
+      brand_id: base?.brand_id || '1',
+      brand_slug: base?.brand_slug || 'atmos',
+      title: 'VIP Registration',
+      page_name: 'VIP Registration',
+      is_custom_name: true,
+      slug: 'vip-registration',
+      description: 'Private registration form shown only via the VIP invite link',
+      status: 'draft',
+      current_version: 1,
+      widget_tree: widgetTree,
+      page_settings: {
+        ...(base?.page_settings ? JSON.parse(JSON.stringify(base.page_settings)) : { seoTitle: 'VIP Registration', seoDescription: '', theme: 'the-707-standard' }),
+        seoTitle: 'VIP Registration'
+      },
+      created_at: now,
+      updated_at: now
+    });
+    pushHistory();
+    return insertAt;
+  }
+
+  /** Removes a Custom VIP override page ('cover' or 'form'). */
+  function removeVipPage(role: 'cover' | 'form'): boolean {
+    if (isReadOnlyViewer.value) return false;
+    const idx = pages.value.findIndex(p => p.audience === 'vip' && p.vipRole === role);
+    if (idx < 0) return false;
+    pages.value.splice(idx, 1);
+    if (activePageIndex.value >= pages.value.length) {
+      activePageIndex.value = Math.max(0, pages.value.length - 1);
+    } else if (activePageIndex.value > idx) {
+      activePageIndex.value = Math.max(0, activePageIndex.value - 1);
+    }
+    pushHistory();
+    return true;
+  }
 
   /** First companion page index (Ticket PDF or Guest Email) — funnel pages always live before this index. */
   const firstCompanionPageIndex = computed(() => {
@@ -5121,6 +5319,11 @@ export const useEditorStore = defineStore('editor', () => {
     removeTicketPage,
     updateTicketDesign,
     ticketPageIndex,
+    vipCoverPageIndex,
+    vipFormPageIndex,
+    ensureVipCoverPage,
+    ensureVipFormPage,
+    removeVipPage,
     isTicketSidebarOpen,
     openTicketSidebar,
     ensureEmailPage,

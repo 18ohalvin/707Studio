@@ -88,8 +88,18 @@
             <GripVertical class="w-[12.5px] h-[12.5px] stroke-[2]" />
           </span>
 
+          <span
+            v-if="page?.audience === 'vip'"
+            class="inline-flex items-center px-[5px] py-[1px] rounded-full font-mono text-[9px] font-semibold uppercase tracking-[0.06em] shrink-0"
+            :class="editorStore.isCanvasSpotlightActive && isSelected
+              ? (isEditorDark ? 'bg-[#0D72CB] text-white' : 'bg-[#0D72CB] text-white')
+              : (isEditorDark ? 'bg-[#0D72CB]/25 text-[#6BB6F6]' : 'bg-[#0D72CB]/12 text-[#0D72CB]')"
+          >
+            VIP
+          </span>
           <p class="font-sans font-normal text-[11.5px] tracking-[-0.01em] whitespace-nowrap">
             <template v-if="isTicketPage">{{ pick('Ticket · PDF — height fits its content; not shown as a funnel page', 'Tiket · PDF — tinggi otomatis ikut isi; tidak tampil sebagai halaman biasa') }}</template>
+            <template v-else-if="page?.audience === 'vip'">{{ currentPageName }}</template>
             <template v-else>{{ pick('Page', 'Halaman') }} {{ pageNumber }}: {{ currentPageName }}</template>
           </p>
           <Pencil v-if="!isTicketPage" class="w-2.5 h-2.5 opacity-0 group-hover:opacity-65 transition-opacity" />
@@ -10810,6 +10820,9 @@ function getAccessId(widget: any) {
 
 function getGuestType(widget: any) {
   if (isLivePass.value && livePass!.guestType) return livePass!.guestType.toUpperCase();
+  if (widget.props?.vipAccessEnabled) {
+    return String(widget.props?.vipPreviewTier || 'Public').toUpperCase();
+  }
   return String(widget.props?.guestType || 'Public').toUpperCase();
 }
 

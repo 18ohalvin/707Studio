@@ -302,6 +302,10 @@ import {
   resolveEventSession,
   reconcileLivePassSessions
 } from '../utils/eventDate.ts';
+import {
+  assembleFunnelPagesForAudience,
+  extractCampaignVipConfig
+} from '../utils/vipAccess.ts';
 
 const route = useRoute();
 const editorStore = useEditorStore();
@@ -318,6 +322,8 @@ const submissionPageId = ref<string>('');
 const campaignBrandSlug = ref<string>('');
 const campaignStatus = ref<string>('');
 const lastSubmissionErrorCode = ref<string>('');
+const isVipSession = ref<boolean>(false);
+const activeVipToken = ref<string>('');
 
 /**
  * Campaign back-navigation policy configured in Project Settings:
@@ -373,10 +379,13 @@ async function loadPage() {
   livePass.error = '';
   lastSubmissionErrorCode.value = '';
   campaignStatus.value = '';
+  isVipSession.value = false;
+  activeVipToken.value = '';
   entryKeyring.reset();
 
   const brandSlug = String(route.params.brandSlug || '');
   const pageSlug = String(route.params.pageSlug || '');
+  const rawVipParam = String(route.query.vip || '').trim();
   campaignBrandSlug.value = brandSlug;
 
   if (!brandSlug || !pageSlug) {
@@ -389,7 +398,8 @@ async function loadPage() {
   try {
     // The token lets an owner or superadmin open a campaign before it is
     // published; visitors without one only ever see live campaigns.
-    const res = await fetch(`/api/pages/${encodeURIComponent(brandSlug)}/${encodeURIComponent(pageSlug)}`, { headers: staffAuthHeaders() });
+    const vipQuery = rawVipParam ? `?vip=${encodeURIComponent(rawVipParam)}` : '';
+    const res = await fetch(`/api/pages/${encodeURIComponent(brandSlug)}/${encodeURIComponent(pageSlug)}${vipQuery}`, { headers: staffAuthHeaders() });
     if (res.ok) {
       const json = await res.json();
       if (json && json.success && json.data) {
@@ -397,6 +407,8 @@ async function loadPage() {
         submissionPageId.value = item.id || '';
         campaignStatus.value = item.status || 'published';
         campaignBrandSlug.value = item.brand_slug || brandSlug;
+        isVipSession.value = Boolean(item.vip_verified);
+        activeVipToken.value = isVipSession.value ? rawVipParam : '';
 
         const finalizePageLoad = async (initialIdx: number) => {
           activePageIndex.value = initialIdx >= 0 ? initialIdx : 0;
@@ -407,7 +419,9 @@ async function loadPage() {
 
         if (Array.isArray(item.pages) && item.pages.length > 0) {
           setCampaignPages(item.pages, item.title);
-          const matchIdx = projectPages.value.findIndex((p: any) => normalize(p.slug) === normalize(pageSlug));
+          const matchIdx = isVipSession.value
+            ? 0
+            : projectPages.value.findIndex((p: any) => normalize(p.slug) === normalize(pageSlug));
           await finalizePageLoad(matchIdx);
           return;
         }
@@ -465,6 +479,9 @@ async function loadPage() {
     submissionPageId.value = localMatch.id;
     campaignStatus.value = localMatch.status || 'draft';
     if (localMatch.pages && localMatch.pages.length > 0) {
+      const localVip = extractCampaignVipConfig(localMatch.pages, localMatch.widget_tree);
+      isVipSession.value = Boolean(localVip.enabled && localVip.token && rawVipParam && rawVipParam === localVip.token);
+      activeVipToken.value = isVipSession.value ? rawVipParam : '';
       setCampaignPages(JSON.parse(JSON.stringify(localMatch.pages)), localMatch.title);
       await finalizeLocalLoad(0);
       return;
@@ -477,8 +494,11 @@ async function loadPage() {
       normalize(editorStore.currentPage.slug) === normalize(pageSlug)) {
     submissionPageId.value = editorStore.currentProjectId;
     campaignStatus.value = editorStore.currentPage.status || 'draft';
+    const editorVip = extractCampaignVipConfig(editorStore.pages);
+    isVipSession.value = Boolean(editorVip.enabled && editorVip.token && rawVipParam && rawVipParam === editorVip.token);
+    activeVipToken.value = isVipSession.value ? rawVipParam : '';
     setCampaignPages(JSON.parse(JSON.stringify(editorStore.pages)), editorStore.projectTitle);
-    await finalizeLocalLoad(editorStore.activePageIndex || 0);
+    await finalizeLocalLoad(isVipSession.value ? 0 : (editorStore.activePageIndex || 0));
     return;
   }
 
@@ -597,7 +617,7 @@ provide(TICKET_SOURCE_KEY, ticketSource);
 function setCampaignPages(pages: ActivationPage[], title?: string) {
   // A guest's form always starts empty, whatever a project saved earlier holds.
   stripTextAnswers(pages);
-  projectPages.value = pages.filter(p => p.kind !== 'ticket' && p.kind !== 'email');
+  projectPages.value = assembleFunnelPagesForAudience(pages, isVipSession.value);
   const design = resolveTicketDesign(pages, title || '', campaignBrandSlug.value);
   ticketSource.page = design.page;
   ticketSource.context = design.context;
@@ -613,9 +633,13 @@ function hasAnswers(): boolean {
 
 /** The pass type (VIP / Public) the campaign's Ticket Summary issues. */
 function campaignGuestType(): string {
+  if (isVipSession.value) return 'VIP';
   for (const page of projectPages.value) {
     const pass = page.widget_tree?.find(w => w.type === 'GuestEPass' || w.type === 'LiveQueuePass');
-    if (pass) return String(pass.props?.guestType || 'Public');
+    if (pass) {
+      if (pass.props?.vipAccessEnabled) return 'Public';
+      return String(pass.props?.guestType || 'Public');
+    }
   }
   return '';
 }
@@ -1286,7 +1310,8 @@ async function sendSubmission(): Promise<boolean> {
       slot_picks: picks,
       waitlist: joinWaitlist || wantsWaitlist(picks, places.value),
       ...(verifiedAccessToken.value ? { verification_token: verifiedAccessToken.value } : {}),
-      ...(verifiedPasscode.value ? { passcode: verifiedPasscode.value } : {})
+      ...(verifiedPasscode.value ? { passcode: verifiedPasscode.value } : {}),
+      ...(activeVipToken.value ? { vip_token: activeVipToken.value } : {})
     },
     entryKeyring.keyFor(answers),
     { headers: staffAuthHeaders() }
@@ -1370,7 +1395,8 @@ async function handleRequeue() {
       slot_picks: collectPicks(projectPages.value),
       waitlist: false,
       requeue: true,
-      ticket_code: livePass.code
+      ticket_code: livePass.code,
+      ...(activeVipToken.value ? { vip_token: activeVipToken.value } : {})
     },
     entryKeyring.keyFor(answers),
     { headers: staffAuthHeaders() }
@@ -1432,7 +1458,7 @@ onUnmounted(() => {
 });
 
 watch(
-  () => [route.params.brandSlug, route.params.pageSlug],
+  () => [route.params.brandSlug, route.params.pageSlug, route.query.vip],
   () => {
     loadPage().then(startPlacesPolling);
   }

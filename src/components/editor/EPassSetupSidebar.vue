@@ -238,29 +238,170 @@
           </div>
         </div>
 
-        <!-- Guest Type Preset -->
-        <div class="flex flex-col gap-[6px] w-full pt-1 border-t border-[#f0f0f0]">
-          <div class="flex items-center gap-1.5">
-            <p class="font-707 font-medium text-[12px] leading-[16px] text-neutral-700">
-              {{ pick('Guest Type', 'Tipe Tamu') }}
-            </p>
-            <InfoHint :text="pick('Badge shown on the pass (like VIP or Public).', 'Label tier yang tampil di tiket (mis. VIP atau Umum).')" />
-          </div>
-          <div class="grid grid-cols-2 gap-1.5 w-full">
+        <!-- VIP Access Experience Toggle (Replaces Static Public/VIP Preset) -->
+        <div class="flex flex-col gap-[10px] w-full pt-2.5 border-t border-[#f0f0f0]">
+          <div class="flex items-start justify-between gap-3 w-full">
+            <div class="flex flex-col gap-[2px] min-w-0">
+              <div class="flex items-center gap-1.5">
+                <p class="font-707 font-medium text-[12.5px] leading-[16px] text-black">
+                  {{ pick('VIP Access', 'Akses VIP') }}
+                </p>
+                <InfoHint :text="pick('Enable a private VIP invite link and VIP pass tier alongside your public flow. Public guests still get a Public pass.', 'Aktifkan tautan khusus VIP dan tier tiket VIP berdampingan dengan alur publik. Tamu publik tetap mendapat tiket Umum.')" />
+              </div>
+              <p class="font-sans text-[11px] leading-[15px] text-neutral-500">
+                {{ vipAccessEnabled
+                  ? pick('Private VIP link active alongside public sign-ups.', 'Tautan VIP privat aktif berdampingan dengan pendaftaran umum.')
+                  : pick('Public only. Turn on for a private VIP invite link & flow.', 'Khusus publik. Aktifkan untuk tautan & alur khusus VIP.') }}
+              </p>
+            </div>
             <button
-              v-for="preset in guestTypePresets"
-              :key="preset.value"
               type="button"
-              @click="guestType = preset.value"
-              :class="guestType === preset.value ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
-              class="h-[38px] rounded-[8px] text-[12px] font-707 flex flex-col items-center justify-center cursor-pointer transition-all"
+              role="switch"
+              :aria-checked="vipAccessEnabled"
+              @click="toggleVipAccess"
+              class="apple-glass-switch h-[22px] w-[40px] shrink-0 mt-0.5 focus:outline-none cursor-pointer"
+              :class="{ 'is-on': vipAccessEnabled }"
+              :title="pick('Toggle VIP Access', 'Aktifkan/matikan Akses VIP')"
             >
-              {{ preset.label }}
+              <span
+                aria-hidden="true"
+                class="apple-glass-switch-thumb h-[17px] w-[17px]"
+                :class="vipAccessEnabled ? 'translate-x-[18px]' : 'translate-x-0'"
+              />
             </button>
           </div>
-          <p v-if="guestType === 'Public'" class="font-sans text-[11px] leading-[15px] text-neutral-500 mt-0.5">
-            {{ pick('Upload VIP WhatsApp/emails in Campaign Hub → Invited List to auto-upgrade matching guests to VIP on the same public link.', 'Upload nomor WA/email VIP di Campaign Hub → Daftar Undangan untuk otomatis upgrade tamu cocok menjadi VIP di tautan publik yang sama.') }}
-          </p>
+
+          <Transition
+            enter-active-class="transition duration-200 ease-out"
+            enter-from-class="transform opacity-0 -translate-y-1.5"
+            enter-to-class="transform opacity-100 translate-y-0"
+            leave-active-class="transition duration-150 ease-in"
+            leave-from-class="transform opacity-100 translate-y-0"
+            leave-to-class="transform opacity-0 -translate-y-1.5"
+          >
+            <div v-if="vipAccessEnabled" class="flex flex-col gap-[12px] p-3 rounded-[10px] bg-black/[0.025] border border-black/[0.07] w-full">
+              <!-- Canvas Preview Badge Selector -->
+              <div class="flex items-center justify-between gap-2 w-full">
+                <span class="font-sans text-[11px] font-medium text-neutral-600">
+                  {{ pick('Preview Badge', 'Pratinjau Label') }}
+                </span>
+                <div class="grid grid-cols-2 gap-1 p-0.5 rounded-[7px] bg-black/[0.05] w-[132px]">
+                  <button
+                    type="button"
+                    @click="vipPreviewTier = 'Public'"
+                    class="h-[24px] rounded-[5px] text-[11px] font-medium transition-all cursor-pointer"
+                    :class="vipPreviewTier === 'Public' ? 'bg-white text-black shadow-xs' : 'text-neutral-500 hover:text-black'"
+                  >
+                    {{ pick('Public', 'Umum') }}
+                  </button>
+                  <button
+                    type="button"
+                    @click="vipPreviewTier = 'VIP'"
+                    class="h-[24px] rounded-[5px] text-[11px] font-medium transition-all cursor-pointer"
+                    :class="vipPreviewTier === 'VIP' ? 'bg-white text-[#0D72CB] shadow-xs' : 'text-neutral-500 hover:text-black'"
+                  >
+                    VIP
+                  </button>
+                </div>
+              </div>
+
+              <!-- Optional Custom VIP Cover Page -->
+              <div class="flex items-start justify-between gap-2.5 pt-2.5 border-t border-black/[0.06] w-full">
+                <div class="flex flex-col gap-[2px] min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="font-sans font-medium text-[12px] leading-[16px] text-black">
+                      {{ pick('Custom VIP Cover', 'Halaman Cover VIP') }}
+                    </span>
+                    <button
+                      v-if="hasVipCoverPage"
+                      type="button"
+                      @click="focusVipPage('cover')"
+                      class="text-[10.5px] font-medium text-[#0D72CB] hover:underline cursor-pointer bg-transparent border-0 p-0"
+                    >
+                      {{ pick('Edit →', 'Edit →') }}
+                    </button>
+                  </div>
+                  <span class="font-sans text-[10.5px] leading-[14px] text-neutral-500">
+                    {{ pick('Dedicated welcome screen for VIP invite link.', 'Halaman sambutan khusus untuk tamu tautan VIP.') }}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  :aria-checked="hasVipCoverPage"
+                  @click="toggleVipCoverPage"
+                  class="apple-glass-switch h-[20px] w-[36px] shrink-0 mt-0.5 focus:outline-none cursor-pointer"
+                  :class="{ 'is-on': hasVipCoverPage }"
+                >
+                  <span
+                    aria-hidden="true"
+                    class="apple-glass-switch-thumb h-[15px] w-[15px]"
+                    :class="hasVipCoverPage ? 'translate-x-[16px]' : 'translate-x-0'"
+                  />
+                </button>
+              </div>
+
+              <!-- Optional Custom VIP Registration Form Page -->
+              <div class="flex items-start justify-between gap-2.5 pt-2.5 border-t border-black/[0.06] w-full">
+                <div class="flex flex-col gap-[2px] min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="font-sans font-medium text-[12px] leading-[16px] text-black">
+                      {{ pick('Custom VIP Form', 'Formulir Khusus VIP') }}
+                    </span>
+                    <button
+                      v-if="hasVipFormPage"
+                      type="button"
+                      @click="focusVipPage('form')"
+                      class="text-[10.5px] font-medium text-[#0D72CB] hover:underline cursor-pointer bg-transparent border-0 p-0"
+                    >
+                      {{ pick('Edit →', 'Edit →') }}
+                    </button>
+                  </div>
+                  <span class="font-sans text-[10.5px] leading-[14px] text-neutral-500">
+                    {{ pick('Separate registration form shown only to VIPs.', 'Formulir pendaftaran khusus hanya untuk tamu VIP.') }}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  :aria-checked="hasVipFormPage"
+                  @click="toggleVipFormPage"
+                  class="apple-glass-switch h-[20px] w-[36px] shrink-0 mt-0.5 focus:outline-none cursor-pointer"
+                  :class="{ 'is-on': hasVipFormPage }"
+                >
+                  <span
+                    aria-hidden="true"
+                    class="apple-glass-switch-thumb h-[15px] w-[15px]"
+                    :class="hasVipFormPage ? 'translate-x-[16px]' : 'translate-x-0'"
+                  />
+                </button>
+              </div>
+
+              <!-- Quick Private VIP Link Controls -->
+              <div v-if="studioVipUrl" class="flex items-center gap-1.5 pt-2.5 border-t border-black/[0.06] w-full">
+                <button
+                  type="button"
+                  @click="copyStudioVipUrl"
+                  class="apple-glass-btn flex-1 h-[32px] px-2.5 rounded-[8px] text-[11.5px] font-medium text-black flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Check v-if="copiedVipLink" class="size-3.5 text-[#0D72CB] stroke-[2.2]" />
+                  <Copy v-else class="size-3.5 text-[#0D72CB]" />
+                  <span>{{ copiedVipLink ? pick('VIP Link Copied', 'Tautan VIP Disalin') : pick('Copy VIP Link', 'Salin Tautan VIP') }}</span>
+                </button>
+                <button
+                  type="button"
+                  @click="regenerateStudioVipToken"
+                  class="apple-glass-btn size-[32px] rounded-[8px] flex items-center justify-center text-neutral-600 hover:text-black cursor-pointer shrink-0"
+                  :title="pick('Generate new VIP link (invalidates old link)', 'Buat tautan VIP baru (tautan lama nonaktif)')"
+                >
+                  <RefreshCw class="size-3.5" />
+                </button>
+              </div>
+              <p class="font-sans text-[10.5px] leading-[14.5px] text-neutral-500">
+                {{ pick('Also available in Campaign Hub as Copy VIP Link once published. Public guests never see VIP pages.', 'Juga tersedia di Campaign Hub sebagai Salin Tautan VIP setelah tayang. Tamu publik tidak melihat halaman VIP.') }}
+              </p>
+            </div>
+          </Transition>
         </div>
 
         <!-- Dynamic Info Notice -->
@@ -871,6 +1012,8 @@ import {
   formatEventConfigDateLabel,
   isStaleEventDatePlaceholder
 } from '../../utils/eventDate.ts';
+import { buildVipCampaignUrl, generateVipToken } from '../../utils/vipAccess.ts';
+import { liveLinkFor } from '../../services/campaignLink.ts';
 import { 
   X,
   Ticket, 
@@ -878,6 +1021,8 @@ import {
   Users,
   ChevronDown, 
   Check, 
+  Copy,
+  RefreshCw,
   ArrowRight, 
   SlidersHorizontal,
   LayoutGrid, 
@@ -1127,21 +1272,103 @@ function openTicketDesign() {
   editorStore.focusPage(editorStore.ticketPageIndex);
 }
 
-// Guest type preset (VIP / Public). Passes saved earlier already carry
-// guestType 'VIP' explicitly; an unset value means Public, as on the live pass.
-const guestTypePresets = computed(() => [
-  { label: 'VIP', value: 'VIP' as const },
-  { label: pick('Public', 'Umum'), value: 'Public' as const }
-]);
+// VIP Access Experience (Private VIP Link + Optional Custom VIP Cover & VIP Form)
+const vipAccessEnabled = computed(() => Boolean(currentWidget.value?.props?.vipAccessEnabled));
+const hasVipCoverPage = computed(() => editorStore.vipCoverPageIndex >= 0);
+const hasVipFormPage = computed(() => editorStore.vipFormPageIndex >= 0);
 
-const guestType = computed({
-  get: () => (String(currentWidget.value?.props?.guestType || '').toLowerCase() === 'vip' ? 'VIP' : 'Public'),
-  set: (val: string) => {
+const vipPreviewTier = computed<'Public' | 'VIP'>({
+  get: () => (String(currentWidget.value?.props?.vipPreviewTier || '').toLowerCase() === 'vip' ? 'VIP' : 'Public'),
+  set: (val: 'Public' | 'VIP') => {
     if (currentWidget.value) {
-      editorStore.updateWidgetProps(currentWidget.value.id, { guestType: val });
+      editorStore.updateWidgetProps(currentWidget.value.id, { vipPreviewTier: val });
     }
   }
 });
+
+function toggleVipAccess() {
+  if (!currentWidget.value) return;
+  const next = !vipAccessEnabled.value;
+  const existingToken = String(currentWidget.value.props?.vipToken || '').trim();
+  if (next) {
+    editorStore.updateWidgetProps(currentWidget.value.id, {
+      vipAccessEnabled: true,
+      vipToken: existingToken || generateVipToken(),
+      guestType: 'Public',
+      vipPreviewTier: currentWidget.value.props?.vipPreviewTier || 'VIP'
+    });
+  } else {
+    editorStore.updateWidgetProps(currentWidget.value.id, {
+      vipAccessEnabled: false,
+      guestType: 'Public',
+      vipPreviewTier: 'Public'
+    });
+  }
+}
+
+function toggleVipCoverPage() {
+  if (hasVipCoverPage.value) {
+    editorStore.removeVipPage('cover');
+    editorStore.showToast(pick('Custom VIP Cover removed.', 'Halaman Cover VIP dihapus.'));
+  } else {
+    const idx = editorStore.ensureVipCoverPage();
+    if (idx >= 0) {
+      editorStore.focusPage(idx);
+      editorStore.showToast(pick('VIP Cover added — customize your exclusive VIP welcome screen.', 'Cover VIP ditambahkan — sesuaikan tampilan khusus tamu VIP.'));
+    }
+  }
+}
+
+function toggleVipFormPage() {
+  if (hasVipFormPage.value) {
+    editorStore.removeVipPage('form');
+    editorStore.showToast(pick('Custom VIP Form removed.', 'Formulir Khusus VIP dihapus.'));
+  } else {
+    const idx = editorStore.ensureVipFormPage();
+    if (idx >= 0) {
+      editorStore.focusPage(idx);
+      editorStore.showToast(pick('VIP Registration Form added — customize fields for VIP guests.', 'Formulir VIP ditambahkan — sesuaikan kolom untuk tamu VIP.'));
+    }
+  }
+}
+
+function focusVipPage(role: 'cover' | 'form') {
+  const idx = role === 'cover' ? editorStore.vipCoverPageIndex : editorStore.vipFormPageIndex;
+  if (idx >= 0) {
+    editorStore.closeAllSidebars();
+    editorStore.focusPage(idx);
+  }
+}
+
+const studioVipUrl = computed(() => {
+  const token = String(currentWidget.value?.props?.vipToken || '').trim();
+  if (!vipAccessEnabled.value || !token) return '';
+  const project = editorStore.currentProject;
+  const publicUrl = project ? liveLinkFor(project) : '';
+  return buildVipCampaignUrl(publicUrl, token);
+});
+
+const copiedVipLink = ref(false);
+let copiedVipTimer: ReturnType<typeof setTimeout> | null = null;
+
+function copyStudioVipUrl() {
+  if (!studioVipUrl.value) return;
+  try {
+    navigator.clipboard?.writeText(studioVipUrl.value).catch(() => {});
+  } catch { /* ignore */ }
+  copiedVipLink.value = true;
+  editorStore.showToast(pick('VIP invite link copied.', 'Tautan undangan VIP disalin.'));
+  if (copiedVipTimer) clearTimeout(copiedVipTimer);
+  copiedVipTimer = setTimeout(() => { copiedVipLink.value = false; }, 1800);
+}
+
+function regenerateStudioVipToken() {
+  if (!currentWidget.value) return;
+  editorStore.updateWidgetProps(currentWidget.value.id, {
+    vipToken: generateVipToken()
+  });
+  editorStore.showToast(pick('New VIP link generated. Publish update to apply live.', 'Tautan VIP baru dibuat. Terbitkan pembaruan agar aktif.'));
+}
 
 // 2. Headline & Venue Metadata
 const heading = computed({

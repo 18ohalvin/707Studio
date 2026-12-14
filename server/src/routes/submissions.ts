@@ -8,6 +8,7 @@ import { readDataFile, writeDataFile } from '../fileStorage.js';
 import { requireAuth, getClaims, optionalClaims } from '../auth.js';
 import { accessiblePageIds, canViewPublicPage, findProjectForEntry } from '../access.js';
 import { PLACEHOLDER_EMAIL, WISHLIST_KEY, emailKeyOf, clientKeyOf, phoneKeyOf, publicEntry, stripInternal } from '../submissionHelpers.js';
+import { extractProjectVipConfig, isValidVipToken } from '../vipAccess.js';
 import {
   sendPassEmail,
   sendWaitlistEmail,
@@ -1039,7 +1040,9 @@ export async function resolveCampaignPassContext(row: any, explicitBaseUrl?: str
       if (anyPass) {
         result.venue = String(anyPass.props?.venue || '').trim();
         result.eventDate = String(anyPass.props?.eventDate || '').trim();
-        result.defaultGuestType = String(anyPass.props?.guestType || 'Public').trim() || 'Public';
+        result.defaultGuestType = anyPass.props?.vipAccessEnabled
+          ? 'Public'
+          : (String(anyPass.props?.guestType || 'Public').trim() || 'Public');
       }
       const emailButton = queuePass ? queuePass.props?.trackEmailEnabled !== false : true;
       result.liveLabel = String(queuePass?.props?.trackEmailLabel || '').trim()
@@ -1450,6 +1453,26 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
         : 'VIP';
       answers['Guest Type'] = autoVipTier;
     }
+  }
+
+  // Server-Authoritative Private VIP Link Verification:
+  // When VIP Access is enabled on the campaign, only a valid signed ?vip=<token> (or allowlist match)
+  // can grant the VIP tier. Public visitors cannot spoof 'Guest Type': 'VIP' in raw payloads.
+  const vipSourceProject = (project as any)?.live_snapshot || project;
+  const campaignVipCfg = extractProjectVipConfig(vipSourceProject);
+  const submittedVipToken = String(req.body?.vip_token || '').trim();
+  const verifiedViaVipLink = Boolean(
+    campaignVipCfg.enabled &&
+    campaignVipCfg.token &&
+    submittedVipToken &&
+    isValidVipToken(submittedVipToken, campaignVipCfg.token)
+  );
+  if (verifiedViaVipLink) {
+    if (!matchedAllowlistEntry || !answers['Guest Type'] || String(answers['Guest Type']).toLowerCase() === 'public') {
+      answers['Guest Type'] = 'VIP';
+    }
+  } else if (campaignVipCfg.enabled && !matchedAllowlistEntry) {
+    answers['Guest Type'] = 'Public';
   }
   const matchedAllowlistEntryId: string | null = matchedAllowlistEntry ? matchedAllowlistEntry.id : null;
 

@@ -815,7 +815,7 @@ export function buildPageFlowLayout(pages: ReadonlyArray<ActivationPage>): PageF
         isTicket: page.kind === 'ticket',
         isEmail: page.kind === 'email',
         isEntry: false,
-        isOrphan: page.kind !== 'ticket' && page.kind !== 'email',
+        isOrphan: page.kind !== 'ticket' && page.kind !== 'email' && page.audience !== 'vip',
         role: detectPageRole(page, false),
         col: oIdx,
         row: 1,

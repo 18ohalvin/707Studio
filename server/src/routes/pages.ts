@@ -10,6 +10,13 @@ import {
   rowToProject, forClient, liveView, isLive, listHistory,
   submitForReview, publishProject, declineProject, discardChanges, restoreFromHistory, unpublishProject
 } from '../publishing.js';
+import {
+  extractProjectVipConfig,
+  generateServerVipToken,
+  isValidVipToken,
+  sanitizePublicProjectForAudience,
+  setVipTokenInContainer
+} from '../vipAccess.js';
 
 export const pagesRouter = Router();
 
@@ -611,17 +618,90 @@ pagesRouter.get('/:brandSlug/:pageSlug', async (req: Request, res: Response) => 
   const project = rowToProject(row);
   const claims = optionalClaims(req);
   const isStaff = Boolean(claims && canAccessProject(claims, project));
+  const rawVipQuery = String(req.query?.vip || '').trim();
 
   if (isLive(project)) {
-    const live = forClient(liveView(project));
-    if (isStaff) return res.json({ success: true, data: live });
-    // Visitors get the page, not who on the team made it or who collaborates on it.
+    const liveRaw = liveView(project);
+    const vipCfg = extractProjectVipConfig(liveRaw);
+    const vipVerified = Boolean(vipCfg.enabled && vipCfg.token && rawVipQuery && isValidVipToken(rawVipQuery, vipCfg.token));
+    const live = forClient(liveRaw);
+    if (isStaff) return res.json({ success: true, data: { ...live, vip_verified: vipVerified } });
+    // Visitors get the page, not who on the team made it or who collaborates on it,
+    // and never receive the secret VIP token or private VIP pages without a verified ?vip= token.
     const { owner_id, owner_email, created_by, published_by, collaborators, access_mode, comments, ...publicPage } = live;
-    return res.json({ success: true, data: publicPage });
+    return res.json({ success: true, data: sanitizePublicProjectForAudience(publicPage, vipVerified) });
   }
 
   if (!isStaff) return res.status(404).json({ success: false, error: 'Activation page not found' });
-  return res.json({ success: true, data: forClient(project) });
+  const draftVipCfg = extractProjectVipConfig(project);
+  const draftVipVerified = Boolean(draftVipCfg.enabled && draftVipCfg.token && rawVipQuery && isValidVipToken(rawVipQuery, draftVipCfg.token));
+  return res.json({ success: true, data: { ...forClient(project), vip_verified: draftVipVerified } });
+});
+
+// POST /api/pages/:id/vip-token/regenerate - Rotate the campaign's private VIP invite token immediately (working + live)
+pagesRouter.post('/:id/vip-token/regenerate', requireAuth, async (req: Request, res: Response) => {
+  const id = String(req.params.id || '');
+  if (await denyIfReadOnly(res, id)) return;
+  const project = await findProject(id);
+  if (!project) return res.status(404).json({ success: false, error: 'Project not found.' });
+
+  const nextToken = generateServerVipToken();
+  const now = new Date().toISOString();
+
+  if (getDbStatus().isConnected) {
+    try {
+      const existing = await pool.query('SELECT * FROM pages WHERE id = $1', [id]);
+      const row = existing.rows[0];
+      if (!row) return res.status(404).json({ success: false, error: 'Project not found.' });
+      const parsed = rowToProject(row);
+      const nextWorking = {
+        pages: Array.isArray(parsed.pages) ? JSON.parse(JSON.stringify(parsed.pages)) : [],
+        widget_tree: Array.isArray(parsed.widget_tree) ? JSON.parse(JSON.stringify(parsed.widget_tree)) : []
+      };
+      setVipTokenInContainer(nextWorking, nextToken);
+
+      let nextLiveSnapshot = row.live_snapshot ? JSON.parse(JSON.stringify(row.live_snapshot)) : null;
+      if (nextLiveSnapshot && typeof nextLiveSnapshot === 'object') {
+        setVipTokenInContainer(nextLiveSnapshot, nextToken);
+      }
+
+      const result = await pool.query(
+        `UPDATE pages SET pages = $1, widget_tree = $2, live_snapshot = $3, updated_at = $4 WHERE id = $5 RETURNING *`,
+        [
+          JSON.stringify(nextWorking.pages),
+          JSON.stringify(nextWorking.widget_tree),
+          nextLiveSnapshot ? JSON.stringify(nextLiveSnapshot) : null,
+          now,
+          id
+        ]
+      );
+      return res.json({
+        success: true,
+        vip_token: nextToken,
+        data: forClient(rowToProject(result.rows[0]))
+      });
+    } catch (err: any) {
+      console.error('[VIP] Error regenerating VIP token in DB:', err.message);
+      return res.status(500).json({ success: false, error: 'Could not regenerate VIP link.' });
+    }
+  }
+
+  inMemoryPages = readDataFile<any[]>('pages.json', inMemoryPages);
+  const idx = inMemoryPages.findIndex(p => p.id === id);
+  if (idx < 0) return res.status(404).json({ success: false, error: 'Project not found.' });
+  const copy = JSON.parse(JSON.stringify(inMemoryPages[idx]));
+  setVipTokenInContainer(copy, nextToken);
+  if (copy.live_snapshot && typeof copy.live_snapshot === 'object') {
+    setVipTokenInContainer(copy.live_snapshot, nextToken);
+  }
+  copy.updated_at = now;
+  inMemoryPages[idx] = copy;
+  writeDataFile('pages.json', inMemoryPages);
+  return res.json({
+    success: true,
+    vip_token: nextToken,
+    data: forClient(rowToProject(copy))
+  });
 });
 
 /**

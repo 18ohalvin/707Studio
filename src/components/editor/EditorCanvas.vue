@@ -128,6 +128,63 @@
               </div>
             </div>
 
+            <!-- VIP FLOW ZONE (Shown only when Custom VIP Cover or Custom VIP Form is active) -->
+            <template v-if="vipPageEntries.length > 0">
+              <div
+                class="w-[128px] shrink-0 flex items-center justify-center self-stretch pointer-events-none select-none"
+                aria-hidden="true"
+              >
+                <div
+                  class="w-[1px] h-[560px] rounded-full"
+                  :class="isDark
+                    ? 'bg-gradient-to-b from-transparent via-white/[0.12] to-transparent'
+                    : 'bg-gradient-to-b from-transparent via-black/[0.10] to-transparent'"
+                />
+              </div>
+
+              <div class="relative flex flex-col shrink-0">
+                <div
+                  class="absolute bottom-full left-0 mb-[48px] flex items-center gap-[6px] select-none pointer-events-none whitespace-nowrap"
+                  :style="{
+                    transform: `scale(${100 / editorStore.zoomLevel})`,
+                    transformOrigin: 'bottom left'
+                  }"
+                >
+                  <span
+                    class="inline-flex items-center px-[6px] py-[1.5px] rounded-full font-mono text-[9.5px] font-semibold uppercase tracking-[0.08em]"
+                    :class="isDark ? 'bg-[#0D72CB]/25 text-[#6BB6F6]' : 'bg-[#0D72CB]/12 text-[#0D72CB]'"
+                  >
+                    VIP
+                  </span>
+                  <span
+                    class="font-sans text-[10.5px] font-semibold uppercase tracking-[0.09em]"
+                    :class="isDark ? 'text-white/55' : 'text-black/55'"
+                  >
+                    {{ pick('VIP Pages', 'Halaman VIP') }}
+                  </span>
+                  <span
+                    class="font-sans text-[10.5px]"
+                    :class="isDark ? 'text-white/25' : 'text-black/28'"
+                  >
+                    · {{ pick('Private VIP link only', 'Hanya lewat tautan VIP') }}
+                  </span>
+                </div>
+
+                <div class="flex items-center justify-center gap-[64px] shrink-0 min-h-[900px]">
+                  <MobileArtboard
+                    v-for="entry in vipPageEntries"
+                    :key="entry.page.id"
+                    :page="entry.page"
+                    :page-index="entry.index"
+                    :is-selected="editorStore.activePageIndex === entry.index"
+                    :dragging-page-index="null"
+                    :page-drop-side="null"
+                    @select-page="editorStore.selectPage(entry.index)"
+                  />
+                </div>
+              </div>
+            </template>
+
             <!-- VERTICAL ZONE SEPARATOR (128px breathing space + subtle vertical hairline) -->
             <div
               v-if="companionPageEntries.length > 0"
@@ -476,7 +533,13 @@ const addPageSheenTick = ref(0);
 const funnelPageEntries = computed(() =>
   editorStore.pages
     .map((page, index) => ({ page, index }))
-    .filter(({ page }) => page.kind !== 'ticket' && page.kind !== 'email')
+    .filter(({ page }) => page.kind !== 'ticket' && page.kind !== 'email' && page.audience !== 'vip')
+);
+
+const vipPageEntries = computed(() =>
+  editorStore.pages
+    .map((page, index) => ({ page, index }))
+    .filter(({ page }) => page.kind !== 'ticket' && page.kind !== 'email' && page.audience === 'vip')
 );
 
 const companionPageEntries = computed(() =>

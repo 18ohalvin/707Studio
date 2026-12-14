@@ -295,6 +295,13 @@ export interface ActivationPage {
    * Neither is part of the interactive guest funnel; unset means a normal funnel page.
    */
   kind?: 'ticket' | 'email';
+  /**
+   * 'vip' marks a private VIP-only override page (e.g. Custom VIP Cover or Custom VIP Form)
+   * shown only when guests open the campaign via its verified VIP link.
+   */
+  audience?: 'public' | 'vip';
+  /** Role of a VIP override page in the guest funnel. */
+  vipRole?: 'cover' | 'form';
   brand_id: string;
   brand_slug: string;
   title: string;

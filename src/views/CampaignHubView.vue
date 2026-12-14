@@ -276,6 +276,20 @@
             <span class="whitespace-nowrap">{{ copiedPublicLink ? pick('Link Copied', 'Tautan Disalin') : pick('Copy Link', 'Salin Tautan') }}</span>
           </button>
 
+          <!-- Copy VIP Link Pill (Shown alongside Copy Link when VIP Access is enabled) -->
+          <button
+            v-if="isCampaignLive && vipCampaignUrl"
+            type="button"
+            @click="copyVipCampaignUrl"
+            class="editor-glass-btn inline-flex items-center justify-center gap-1.5 h-[30px] px-[12px] sm:px-[14px] rounded-full text-[12px] font-medium cursor-pointer apple-press"
+            :class="isDark ? 'is-dark !text-[#76B8F1]' : '!text-[#0D72CB]'"
+            :title="pick('Copy private VIP invite link: {url}', 'Salin tautan khusus VIP: {url}', { url: vipCampaignUrl })"
+          >
+            <Check v-if="copiedVipLink" class="w-3.5 h-3.5 text-[#0D72CB] stroke-[2]" />
+            <Sparkles v-else class="w-3 h-3 text-[#0D72CB]" />
+            <span class="whitespace-nowrap">{{ copiedVipLink ? pick('VIP Copied', 'VIP Disalin') : pick('VIP Link', 'Link VIP') }}</span>
+          </button>
+
           <!-- 707 AI APP Liquid Glass Share & Collaborators Capsule (Exact EditorHeader Parity) -->
           <HeaderShareCapsule
             v-if="selectedProject"
@@ -552,6 +566,32 @@
                         <Copy class="w-3.5 h-3.5 text-[#0D72CB]" />
                         <span>{{ copiedPublicLink ? pick('Link Copied', 'Tautan Disalin') : pick('Copy Sign-Up Link', 'Salin Link Daftar') }}</span>
                       </button>
+                      <div
+                        v-if="isCampaignLive && vipCampaignUrl"
+                        class="inline-flex items-center gap-1"
+                      >
+                        <button
+                          type="button"
+                          @click="copyVipCampaignUrl"
+                          class="editor-glass-btn h-[34px] px-4 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer apple-press"
+                          :class="isDark ? 'is-dark !text-[#76B8F1]' : '!text-[#0D72CB]'"
+                        >
+                          <Check v-if="copiedVipLink" class="w-3.5 h-3.5 text-[#0D72CB] stroke-[2.2]" />
+                          <Sparkles v-else class="w-3.5 h-3.5 text-[#0D72CB]" />
+                          <span>{{ copiedVipLink ? pick('VIP Link Copied', 'Link VIP Disalin') : pick('Copy VIP Link', 'Salin Link VIP') }}</span>
+                        </button>
+                        <button
+                          v-if="!isHubViewer"
+                          type="button"
+                          @click="regenerateHubVipToken"
+                          :disabled="regeneratingVipLink"
+                          class="editor-glass-btn size-[34px] rounded-full inline-flex items-center justify-center cursor-pointer apple-press disabled:opacity-45"
+                          :class="isDark ? 'is-dark' : ''"
+                          :title="pick('Rotate VIP link (invalidates previous link immediately)', 'Buat ulang tautan VIP (tautan lama langsung nonaktif)')"
+                        >
+                          <RefreshCw class="w-3.5 h-3.5 opacity-70" :class="regeneratingVipLink ? 'animate-spin' : ''" />
+                        </button>
+                      </div>
                       <router-link
                         v-else-if="!isHubViewer"
                         :to="publishHref"
@@ -1021,6 +1061,8 @@ import {
 } from '../components/hub/hubUtils.ts';
 import { resolveEffectiveCampaignGoal } from '../utils/campaignGoals.ts';
 import { liveLinkFor, isProjectLive } from '../services/campaignLink.ts';
+import { extractCampaignVipConfig, buildVipCampaignUrl } from '../utils/vipAccess.ts';
+import { apiFetch } from '../services/apiClient.ts';
 import { useI18n } from '../i18n/index.ts';
 
 const { pick } = useI18n();
@@ -1213,6 +1255,15 @@ const publicCampaignUrl = computed(() => {
   return liveLinkFor(selectedProject.value);
 });
 
+const vipAccessConfig = computed(() =>
+  extractCampaignVipConfig(activeProjectPages.value, selectedProject.value?.widget_tree)
+);
+
+const vipCampaignUrl = computed(() => {
+  if (!vipAccessConfig.value.enabled || !vipAccessConfig.value.token || !publicCampaignUrl.value) return '';
+  return buildVipCampaignUrl(publicCampaignUrl.value, vipAccessConfig.value.token);
+});
+
 const copiedPublicLink = ref(false);
 let copiedLinkTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -1225,6 +1276,55 @@ function copyPublicCampaignUrl() {
   toast(pick('Sign-up link copied.', 'Tautan pendaftaran disalin.'));
   if (copiedLinkTimer) clearTimeout(copiedLinkTimer);
   copiedLinkTimer = setTimeout(() => { copiedPublicLink.value = false; }, 1800);
+}
+
+const copiedVipLink = ref(false);
+const regeneratingVipLink = ref(false);
+let copiedVipTimer: ReturnType<typeof setTimeout> | null = null;
+
+function copyVipCampaignUrl() {
+  if (!vipCampaignUrl.value) return;
+  try {
+    navigator.clipboard?.writeText(vipCampaignUrl.value).catch(() => {});
+  } catch { /* ignore */ }
+  copiedVipLink.value = true;
+  toast(pick('Private VIP invite link copied.', 'Tautan undangan VIP disalin.'));
+  if (copiedVipTimer) clearTimeout(copiedVipTimer);
+  copiedVipTimer = setTimeout(() => { copiedVipLink.value = false; }, 1800);
+}
+
+async function regenerateHubVipToken() {
+  const pid = selectedProject.value?.id;
+  if (!pid || regeneratingVipLink.value) return;
+  const confirmed = typeof window !== 'undefined'
+    ? window.confirm(pick(
+        'Generate a new VIP link? Anyone using the previous VIP link will be treated as a Public guest.',
+        'Buat tautan VIP baru? Tamu yang membuka tautan VIP lama akan masuk sebagai tamu Umum.'
+      ))
+    : true;
+  if (!confirmed) return;
+
+  regeneratingVipLink.value = true;
+  try {
+    const res = await apiFetch(`/api/pages/${encodeURIComponent(pid)}/vip-token/regenerate`, {
+      method: 'POST'
+    });
+    const json = await res.json().catch(() => ({}));
+    if (res.ok && json?.success && json?.data) {
+      editorStore.applyServerProject(json.data);
+      const nextUrl = buildVipCampaignUrl(publicCampaignUrl.value, json.vip_token || '');
+      if (nextUrl) {
+        try { navigator.clipboard?.writeText(nextUrl).catch(() => {}); } catch { /* ignore */ }
+      }
+      toast(pick('New VIP link generated & copied.', 'Tautan VIP baru dibuat & disalin.'));
+    } else {
+      toast(json?.error || pick('Could not regenerate VIP link.', 'Gagal membuat ulang tautan VIP.'));
+    }
+  } catch {
+    toast(pick('Could not regenerate VIP link.', 'Gagal membuat ulang tautan VIP.'));
+  } finally {
+    regeneratingVipLink.value = false;
+  }
 }
 
 const nowTick = ref(Date.now());
