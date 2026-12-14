@@ -1485,7 +1485,7 @@
               <!-- Optional "Why we need this" Helper Link Trigger (Matches Invite Check 1:1) -->
               <div
                 v-if="widget.props?.showWhyWeNeedThis === true"
-                class="pt-[24px] w-full flex items-center"
+                class="pt-[64px] w-full flex items-center"
               >
                 <button
                   type="button"
