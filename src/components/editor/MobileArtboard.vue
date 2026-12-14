@@ -5036,6 +5036,7 @@ const props = withDefaults(defineProps<{
   isMiniPreview?: boolean;
   isPreviewModal?: boolean;
   isLivePage?: boolean;
+  interceptPreviewSubmit?: boolean;
   draggingPageIndex?: number | null;
   pageDropSide?: 'left' | 'right' | null;
 }>(), {
@@ -5043,6 +5044,7 @@ const props = withDefaults(defineProps<{
   isMiniPreview: false,
   isPreviewModal: false,
   isLivePage: false,
+  interceptPreviewSubmit: false,
   draggingPageIndex: null,
   pageDropSide: null
 });
@@ -5050,6 +5052,7 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
   (e: 'select-page', index: number): void;
   (e: 'next-page', formData?: Record<string, any>, targetPageId?: string): void;
+  (e: 'preview-submit', payload: { nextIdx: number; isQueue: boolean; isPass: boolean }): void;
   (e: 'prev-page'): void;
   (e: 'access-verified', payload: {
     verificationToken: string;
@@ -6114,6 +6117,15 @@ function goToNextPage(formData?: Record<string, any>, targetPageId?: string) {
   // The Ticket page is the PDF design, not a step: the funnel ends before it.
   const nextIdx = resolveTargetPageIndex(editorStore.pages, currentIdx, targetPageId);
   if (nextIdx >= 0) {
+    const targetPage = editorStore.pages[nextIdx];
+    const currentPage = editorStore.pages[currentIdx];
+    const targetHasPass = Boolean(targetPage?.widget_tree?.some(w => !w.isHidden && (w.type === 'GuestEPass' || w.type === 'LiveQueuePass')));
+    const targetHasQueue = Boolean(targetPage?.widget_tree?.some(w => !w.isHidden && (w.type === 'LiveQueuePass' || (w.type === 'GuestEPass' && w.props?.passMode === 'queue'))));
+    const currentHasForm = Boolean(currentPage?.widget_tree?.some(w => !w.isHidden && (w.type === 'RegistrationForm' || w.type === 'RaffleForm' || w.type === 'MultipleChoice')));
+    if (props.interceptPreviewSubmit && (targetHasPass || (currentHasForm && nextIdx === editorStore.pages.filter(p => p.kind !== 'ticket' && p.kind !== 'email' && p.audience !== 'vip').length - 1))) {
+      emit('preview-submit', { nextIdx, isQueue: targetHasQueue, isPass: targetHasPass });
+      return;
+    }
     editorStore.selectPage(nextIdx);
   } else {
     editorStore.isTestFormModalOpen = true;

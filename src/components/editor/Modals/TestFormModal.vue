@@ -163,9 +163,21 @@
                 :is-selected="false"
                 :is-preview-modal="true"
                 :is-live-page="false"
+                :intercept-preview-submit="true"
                 class="w-full h-full min-h-0 flex-1"
+                @preview-submit="handlePreviewSubmitTransition"
               />
             </Transition>
+
+            <!-- Studio Preview Registration Submission Orb Transition -->
+            <VerificationOrbOverlay
+              v-if="previewOrbState !== 'idle'"
+              class="!z-[55]"
+              :status="previewOrbState"
+              :checking-label="previewOrbCheckingLabel"
+              :verified-title="previewOrbVerifiedTitle"
+              :verified-subtitle="previewOrbVerifiedSubtitle"
+            />
           </div>
 
           <!-- iOS Home Bar Indicator (Bottom — Opaque #F2F2F2 matching global canvas) -->
@@ -236,6 +248,7 @@ import { useThemeStore } from '../../../stores/themeStore.ts';
 import { useI18n } from '../../../i18n/index.ts';
 import { Wifi, Smartphone, Ticket, Mail, Share, Download } from 'lucide-vue-next';
 import MobileArtboard from '../MobileArtboard.vue';
+import VerificationOrbOverlay from '../widgets/VerificationOrbOverlay.vue';
 import EmailArtboard from '../EmailArtboard.vue';
 import TicketArtboard from '../TicketArtboard.vue';
 import IPhone17LavenderFrame from '../../common/IPhone17LavenderFrame.vue';
@@ -245,6 +258,50 @@ import { renderTicketPdf } from '../ticket/ticketPdf.ts';
 const editorStore = useEditorStore();
 const themeStore = useThemeStore();
 const { pick } = useI18n();
+
+const previewOrbState = ref<'idle' | 'checking' | 'verified' | 'exiting' | 'error'>('idle');
+const previewOrbCheckingLabel = ref('');
+const previewOrbVerifiedTitle = ref('');
+const previewOrbVerifiedSubtitle = ref('');
+let previewOrbRunId = 0;
+
+function sleepPreview(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function handlePreviewSubmitTransition(payload: { nextIdx: number; isQueue: boolean; isPass: boolean }) {
+  if (previewOrbState.value !== 'idle') return;
+  const runId = ++previewOrbRunId;
+
+  previewOrbCheckingLabel.value = payload.isQueue
+    ? pick('Securing your queue number…', 'Mengambil nomor antrean kamu…')
+    : payload.isPass
+      ? pick('Preparing your e-pass…', 'Menyiapkan e-pass kamu…')
+      : pick('Confirming your registration…', 'Mengonfirmasi pendaftaran kamu…');
+  previewOrbVerifiedTitle.value = payload.isQueue
+    ? pick("You're in Queue", 'Masuk Antrean')
+    : pick('Registration Confirmed', 'Pendaftaran Berhasil');
+  previewOrbVerifiedSubtitle.value = payload.isQueue
+    ? pick('Opening your live queue…', 'Membuka antrean live kamu…')
+    : payload.isPass
+      ? pick('Opening your pass…', 'Membuka tiket kamu…')
+      : pick('Taking you to the next step…', 'Mengalihkan ke halaman berikutnya…');
+
+  previewOrbState.value = 'checking';
+  await sleepPreview(1550);
+  if (runId !== previewOrbRunId) return;
+
+  previewOrbState.value = 'verified';
+  await sleepPreview(1250);
+  if (runId !== previewOrbRunId) return;
+
+  editorStore.selectPage(payload.nextIdx);
+  previewOrbState.value = 'exiting';
+  await sleepPreview(320);
+  if (runId === previewOrbRunId) {
+    previewOrbState.value = 'idle';
+  }
+}
 const isDark = computed(() => themeStore.isDark);
 
 const isEmailPreview = computed(() => editorStore.currentPage?.kind === 'email');
@@ -329,6 +386,8 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  previewOrbRunId++;
+  previewOrbState.value = 'idle';
   window.removeEventListener('keydown', handleKeyDown);
   window.removeEventListener('resize', handleResize);
 });

@@ -87,7 +87,7 @@
           </button>
         </div>
         <div
-          v-if="livePass.status === 'pending' && !pageHasPass(currentPageData)"
+          v-if="livePass.status === 'pending' && !pageHasPass(currentPageData) && submissionOrbState === 'idle'"
           class="sticky top-0 z-40 w-full px-4 py-2.5 bg-neutral-900 text-white font-707 text-[11.5px] leading-[16px] text-center"
           role="status"
         >
@@ -109,6 +109,16 @@
             @access-verified="handleAccessVerified"
           />
         </Transition>
+
+        <!-- Fullscreen Monochrome Stippled Particle Orb Submission Transition -->
+        <VerificationOrbOverlay
+          v-if="submissionOrbState !== 'idle'"
+          class="!z-[55]"
+          :status="submissionOrbState"
+          :checking-label="submissionOrbCheckingLabel"
+          :verified-title="submissionOrbVerifiedTitle"
+          :verified-subtitle="submissionOrbVerifiedSubtitle"
+        />
 
         <!-- Pause / Registration Window: Official 707 Sticky Bottom Modal -->
         <Transition name="apple-bottom-sheet">
@@ -324,6 +334,76 @@ const campaignStatus = ref<string>('');
 const lastSubmissionErrorCode = ref<string>('');
 const isVipSession = ref<boolean>(false);
 const activeVipToken = ref<string>('');
+const submissionOrbState = ref<'idle' | 'checking' | 'verified' | 'exiting' | 'error'>('idle');
+const submissionOrbCheckingLabel = ref('');
+const submissionOrbVerifiedTitle = ref('');
+const submissionOrbVerifiedSubtitle = ref('');
+let submissionOrbRunId = 0;
+
+function sleepMs(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function pageHasLiveQueue(page?: ActivationPage | null): boolean {
+  return Boolean(
+    page?.widget_tree?.some(
+      (w) => !w.isHidden && (w.type === 'LiveQueuePass' || (w.type === 'GuestEPass' && w.props?.passMode === 'queue'))
+    )
+  );
+}
+
+async function submitWithOrbTransition(targetIdx: number | null, targetPage?: ActivationPage | null): Promise<boolean> {
+  const runId = ++submissionOrbRunId;
+  const isQueue = pageHasLiveQueue(targetPage);
+  const isPass = pageHasPass(targetPage);
+
+  submissionOrbCheckingLabel.value = isQueue
+    ? pick('Securing your queue number…', 'Mengambil nomor antrean kamu…')
+    : isPass
+      ? pick('Preparing your e-pass…', 'Menyiapkan e-pass kamu…')
+      : pick('Confirming your registration…', 'Mengonfirmasi pendaftaran kamu…');
+  submissionOrbVerifiedTitle.value = isQueue
+    ? pick("You're in Queue", 'Masuk Antrean')
+    : pick('Registration Confirmed', 'Pendaftaran Berhasil');
+  submissionOrbVerifiedSubtitle.value = isQueue
+    ? pick('Opening your live queue…', 'Membuka antrean live kamu…')
+    : isPass
+      ? pick('Opening your pass…', 'Membuka tiket kamu…')
+      : pick('Taking you to the next step…', 'Mengalihkan ke halaman berikutnya…');
+
+  submissionOrbState.value = 'checking';
+
+  const [ok] = await Promise.all([
+    sendSubmission(),
+    sleepMs(1550)
+  ]);
+
+  if (runId !== submissionOrbRunId) return ok;
+
+  if (!ok) {
+    submissionOrbState.value = 'idle';
+    return false;
+  }
+
+  if (livePass.waitlisted) {
+    submissionOrbVerifiedTitle.value = pick('Added to Waitlist', 'Masuk Daftar Tunggu');
+  }
+
+  submissionOrbState.value = 'verified';
+  await sleepMs(1250);
+  if (runId !== submissionOrbRunId) return true;
+
+  if (targetIdx !== null && targetIdx >= 0 && targetIdx < projectPages.value.length && targetIdx !== activePageIndex.value) {
+    goToPage(targetIdx);
+  }
+
+  submissionOrbState.value = 'exiting';
+  await sleepMs(320);
+  if (runId === submissionOrbRunId) {
+    submissionOrbState.value = 'idle';
+  }
+  return true;
+}
 
 /**
  * Campaign back-navigation policy configured in Project Settings:
@@ -381,6 +461,8 @@ async function loadPage() {
   campaignStatus.value = '';
   isVipSession.value = false;
   activeVipToken.value = '';
+  submissionOrbRunId++;
+  submissionOrbState.value = 'idle';
   entryKeyring.reset();
 
   const brandSlug = String(route.params.brandSlug || '');
@@ -533,7 +615,7 @@ function handleTouchEnd(e: TouchEvent) {
 
 async function handleNextPage(pageFormData?: Record<string, any>, targetPageId?: string) {
   // A tap while the answers are being recorded must not start a second advance.
-  if (livePass.status === 'pending' && !pageHasPass(currentPageData.value)) return;
+  if ((livePass.status === 'pending' || submissionOrbState.value !== 'idle') && !pageHasPass(currentPageData.value)) return;
   if (pageFormData && typeof pageFormData === 'object') {
     const prevMap = (collectedFormData.value._field_map || {}) as Record<string, string>;
     const nextMap = (pageFormData._field_map || {}) as Record<string, string>;
@@ -567,18 +649,15 @@ async function handleNextPage(pageFormData?: Record<string, any>, targetPageId?:
       answers: collectedFormData.value,
     });
 
-    if (mustRecord && !pageHasPass(targetPage)) {
-      // No pass to show "Issuing…" on: the next page is a "Thank you" screen.
-      // Record the entry BEFORE showing it, so a guest who closes the tab or
-      // taps an outbound link right away is never told "received" for an
-      // entry the server never got. On failure they stay on the form with Retry.
+    if (mustRecord) {
+      // Play the signature 707 particle orb verification transition while recording the
+      // registration on the server so the summary / pass screen opens fully populated.
       advanceAfterRecordIdx = nextIdx;
-      if (await sendSubmission()) goToPage(nextIdx);
+      await submitWithOrbTransition(nextIdx, targetPage);
       return;
     }
 
     goToPage(nextIdx);
-    if (mustRecord) sendSubmission();
   } else if (hasAnswers() || projectPages.value.some(pageHasPass)) {
     // Already on the final page: execute final submission
     sendSubmission();
@@ -600,8 +679,9 @@ function goToPage(nextIdx: number) {
 }
 
 async function retrySubmission() {
-  const ok = await sendSubmission();
-  if (ok && advanceAfterRecordIdx !== null) goToPage(advanceAfterRecordIdx);
+  const targetIdx = advanceAfterRecordIdx;
+  const targetPage = targetIdx !== null ? projectPages.value[targetIdx] : null;
+  await submitWithOrbTransition(targetIdx, targetPage);
 }
 
 /**
@@ -1451,6 +1531,8 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  submissionOrbRunId++;
+  submissionOrbState.value = 'idle';
   stopPlacesPolling();
   if (typeof window !== 'undefined') {
     window.removeEventListener('popstate', handlePopState);
