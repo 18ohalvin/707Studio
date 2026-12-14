@@ -10927,7 +10927,7 @@ function parseNoticeTokens(widget: any): NoticeToken[] {
 }
 
 function openFormWhySheet(widget: any) {
-  if (!isLivePage.value && !isPreviewModal.value) return;
+  if (!props.isLivePage && !props.isPreviewModal) return;
   const title = String(widget?.props?.whyWeNeedThisLabel || '').trim() || 'Why we need this';
   const body = String(widget?.props?.whyWeNeedThisBody || '').trim()
     || 'We only use your contact details to deliver your e-pass and send live event updates. Your information stays private and will never be shared.';
