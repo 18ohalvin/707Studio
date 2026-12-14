@@ -859,10 +859,10 @@
         <h2 id="org-modal-title" class="gate-modal-title">{{ t.orgModalTitle }}</h2>
         <p class="gate-modal-sub max-w-[340px]">
           <template v-if="lang === 'id'">
-            <strong>{{ cleanEmailPreview }}</strong> bukan email kantor <strong>@sosco.id</strong>. Masuk dengan email kantor kamu, atau minta tim IT membuatkan akun secara manual.
+            <strong>{{ cleanEmailPreview }}</strong> bukan email kantor <strong>@707.co</strong>. Masuk dengan email kantor kamu, atau minta tim IT membuatkan akun secara manual.
           </template>
           <template v-else>
-            <strong>{{ cleanEmailPreview }}</strong> isn't a <strong>@sosco.id</strong> work email. Sign in with your work email, or request access from IT.
+            <strong>{{ cleanEmailPreview }}</strong> isn't a <strong>@707.co</strong> work email. Sign in with your work email, or request access from IT.
           </template>
         </p>
 
@@ -991,7 +991,7 @@ function setLang(next: Lang) {
 const COPY = {
   en: {
     emailTitle: "Let's get you inside.",
-    emailSub: 'Use your @sosco.id work email.',
+    emailSub: 'Use your @707.co work email.',
     passTitle: 'Welcome back.',
     passSub: 'Enter your password to continue.',
     labelEmail: 'Your email *',
@@ -1016,7 +1016,7 @@ const COPY = {
     otpResentToast: 'New 6-digit code sent.',
     orgModalTitle: 'Use your work email.',
     orgTryAgain: 'Use Work Email',
-    orgGateLink: 'No @sosco.id email? Request access →',
+    orgGateLink: 'No @707.co email? Request access →',
     returnSignIn: 'Use a different email',
     errEmptyField: 'Please fill out this field.',
     errInvalidEmail: 'Please enter a valid email address.',
@@ -1060,7 +1060,7 @@ const COPY = {
   },
   id: {
     emailTitle: 'Masuk ke Studio.',
-    emailSub: 'Gunakan email kantor @sosco.id kamu.',
+    emailSub: 'Gunakan email kantor @707.co kamu.',
     passTitle: 'Selamat datang kembali.',
     passSub: 'Masukkan kata sandi kamu untuk lanjut.',
     labelEmail: 'Email kamu *',
@@ -1085,7 +1085,7 @@ const COPY = {
     otpResentToast: 'Kode verifikasi 6 digit baru telah dikirim.',
     orgModalTitle: 'Gunakan email kantor kamu.',
     orgTryAgain: 'Pakai Email Kantor',
-    orgGateLink: 'Belum punya email @sosco.id? Ajukan akses →',
+    orgGateLink: 'Belum punya email @707.co? Ajukan akses →',
     returnSignIn: 'Gunakan email lain',
     errEmptyField: 'Harap isi kolom ini.',
     errInvalidEmail: 'Masukkan alamat email yang valid.',
@@ -1131,7 +1131,8 @@ const COPY = {
 
 const t = computed(() => COPY[lang.value]);
 
-const ORG_WORKSPACE_DOMAINS = new Set(['sosco.id', '707-demo.example']);
+// 10 Dec 2026: Workspace primary domain is now 707.co; sosco.id stays as an alias of the same mailboxes.
+const ORG_WORKSPACE_DOMAINS = new Set(['707.co', 'sosco.id', '707-demo.example']);
 const IT_ACCESS_TYPES = [
   'Agency Partner',
   'Freelance Designer',
@@ -1276,7 +1277,7 @@ const liveBrandNames = computed(() => {
 
 const itBrandChoices = computed(() => [...liveBrandNames.value, 'All Brands (Group)']);
 
-const cleanEmailPreview = computed(() => (email.value.trim() || 'member@sosco.id').toLowerCase());
+const cleanEmailPreview = computed(() => (email.value.trim() || 'member@707.co').toLowerCase());
 
 // Refs
 const emailInput = ref<HTMLInputElement | null>(null);
