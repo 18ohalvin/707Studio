@@ -543,8 +543,8 @@
               v-if="inlineSetup.kind === 'button' && inlineButtonWidget"
               class="p-3 flex flex-col gap-2.5 max-h-[390px] overflow-y-auto no-scrollbar"
             >
-              <!-- Layout: Single | Dual (Hidden for Invite Check which uses a single built-in sticky CTA) -->
-              <div v-if="!isInlineButtonVerification && !isInlineButtonMenuCatalog" class="flex items-center justify-between gap-2">
+              <!-- Layout: Single | Dual (Hidden for Invite Check / Menu Catalog / Custom Engraving built-in CTAs) -->
+              <div v-if="!isInlineButtonVerification && !isInlineButtonMenuCatalog && !isInlineButtonEngraving" class="flex items-center justify-between gap-2">
                 <span class="text-[11px] font-medium" :class="isDark ? 'text-white/65' : 'text-neutral-600'">
                   {{ pick('Layout', 'Tata letak') }}
                 </span>
@@ -1464,14 +1464,18 @@ const inlineButtonWidget = computed(() => {
 const isInlineButtonHero = computed(() => inlineButtonWidget.value?.type === 'HeroDrop');
 const isInlineButtonVerification = computed(() => inlineButtonWidget.value?.type === 'AccessVerification');
 const isInlineButtonMenuCatalog = computed(() => inlineButtonWidget.value?.type === 'MenuCatalog');
+const isInlineButtonEngraving = computed(() => inlineButtonWidget.value?.type === 'EngravingOrder');
 
 const inlineButtonLayout = computed<'single' | 'dual'>(() =>
-  !isInlineButtonVerification.value && !isInlineButtonMenuCatalog.value && inlineButtonWidget.value?.props?.layoutMode === 'dual' ? 'dual' : 'single'
+  !isInlineButtonVerification.value && !isInlineButtonMenuCatalog.value && !isInlineButtonEngraving.value && inlineButtonWidget.value?.props?.layoutMode === 'dual' ? 'dual' : 'single'
 );
 
-const inlinePrimaryVariant = computed<'black' | 'white'>(() =>
-  (inlineButtonWidget.value?.props?.buttonVariant || inlineButtonWidget.value?.props?.variant) === 'white' ? 'white' : 'black'
-);
+const inlinePrimaryVariant = computed<'black' | 'white'>(() => {
+  if (isInlineButtonEngraving.value) {
+    return inlineButtonWidget.value?.props?.primaryButtonVariant === 'white' ? 'white' : 'black';
+  }
+  return (inlineButtonWidget.value?.props?.buttonVariant || inlineButtonWidget.value?.props?.variant) === 'white' ? 'white' : 'black';
+});
 
 const inlineSecondaryVariant = computed<'black' | 'white'>(() =>
   inlineButtonWidget.value?.props?.secondaryVariant === 'black' ? 'black' : 'white'
@@ -1485,6 +1489,9 @@ const inlinePrimaryLabel = computed(() => {
   }
   if (w.type === 'MenuCatalog') {
     return String(w.props?.buttonLabel ?? w.props?.label ?? w.props?.ctaLabel ?? 'JOIN QUEUE');
+  }
+  if (w.type === 'EngravingOrder') {
+    return String(w.props?.confirmLabel ?? 'CONFIRM');
   }
   if (w.type === 'HeroDrop') {
     return String(w.props?.buttonText ?? w.props?.ctaLabel ?? w.props?.label ?? '');
@@ -1518,7 +1525,7 @@ const inlineDestinationOptions = computed(() => {
     const name = p.page_name && p.page_name !== 'Untitled Page' ? p.page_name : inferPageName(p, idx);
     opts.push({ value: `page::${p.id}`, label: pick('Page {n} · {name}', 'Halaman {n} · {name}', { n: idx + 1, name }) });
   });
-  if (!isInlineButtonVerification.value && !isInlineButtonMenuCatalog.value) {
+  if (!isInlineButtonVerification.value && !isInlineButtonMenuCatalog.value && !isInlineButtonEngraving.value) {
     opts.push({ value: 'link', label: pick('External link', 'Tautan eksternal') });
     opts.push({ value: 'modal', label: pick('Pop-up window', 'Jendela pop-up') });
   }
@@ -1528,7 +1535,7 @@ const inlineDestinationOptions = computed(() => {
 const inlinePrimaryActionValue = computed(() => {
   const w = inlineButtonWidget.value;
   if (!w) return 'next';
-  if (w.type === 'AccessVerification' || w.type === 'MenuCatalog') {
+  if (w.type === 'AccessVerification' || w.type === 'MenuCatalog' || w.type === 'EngravingOrder') {
     const target = String(w.props?.targetPageId || w.props?.ctaTargetPageId || '').trim();
     if (target && target !== 'next') return `page::${target}`;
     return 'next';
@@ -1620,7 +1627,9 @@ function setInlineButtonVariant(slot: 'primary' | 'secondary', variant: 'black' 
     patchInlineButton(
       isInlineButtonVerification.value
         ? { buttonVariant: variant, variant }
-        : { variant }
+        : isInlineButtonEngraving.value
+          ? { primaryButtonVariant: variant }
+          : { variant }
     );
   } else {
     patchInlineButton({ secondaryVariant: variant });
@@ -1631,6 +1640,8 @@ function onInlinePrimaryLabelInput(e: Event) {
   const val = (e.target as HTMLInputElement).value;
   if (isInlineButtonVerification.value || isInlineButtonMenuCatalog.value) {
     patchInlineButton({ buttonLabel: val, label: val });
+  } else if (isInlineButtonEngraving.value) {
+    patchInlineButton({ confirmLabel: val });
   } else if (isInlineButtonHero.value) {
     patchInlineButton({ buttonText: val, ctaLabel: val, label: val });
   } else {
@@ -1644,7 +1655,7 @@ function onInlineSecondaryLabelInput(e: Event) {
 
 function onInlinePrimaryActionChange(e: Event) {
   const val = (e.target as HTMLSelectElement).value;
-  if (isInlineButtonVerification.value || isInlineButtonMenuCatalog.value) {
+  if (isInlineButtonVerification.value || isInlineButtonMenuCatalog.value || isInlineButtonEngraving.value) {
     const pid = val.startsWith('page::') ? val.slice(6) : '';
     patchInlineButton({ targetPageId: pid, ctaTargetPageId: pid }, { syncFlowOrder: true });
     return;
@@ -1775,6 +1786,8 @@ function openInlineTargetInFullEditor() {
       editorStore.openVerificationSidebar();
     } else if (w?.type === 'MenuCatalog') {
       editorStore.openMenuCatalogSidebar();
+    } else if (w?.type === 'EngravingOrder') {
+      editorStore.openEngravingSidebar();
     } else {
       editorStore.openButtonSidebar();
     }
@@ -2174,6 +2187,8 @@ function openEdgeSourceInEditor(edge: FlowEdge) {
         editorStore.openVerificationSidebar();
       } else if (w?.type === 'MenuCatalog') {
         editorStore.openMenuCatalogSidebar();
+      } else if (w?.type === 'EngravingOrder') {
+        editorStore.openEngravingSidebar();
       } else {
         editorStore.openButtonSidebar();
       }

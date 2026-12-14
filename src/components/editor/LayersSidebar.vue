@@ -816,6 +816,8 @@ function getWidgetDisplayName(widget: WidgetItem, ticketMode = false): string {
       return pick('Invite Check', 'Cek Undangan');
     case 'MenuCatalog':
       return pick('Menu Catalog', 'Katalog Menu');
+    case 'EngravingOrder':
+      return pick('Custom Engraving', 'Ukir Kustom');
     case 'ModalOverlay':
       return pick('Pop-up', 'Pop-up');
     case 'FieldInput':
@@ -894,6 +896,10 @@ function getWidgetSummary(widget: WidgetItem): string {
       const mode = widget.props?.layoutMode === 'grid' ? pick('Grid', 'Grid') : pick('Turntable', 'Turntable');
       return `${mode} · ${count} ${count === 1 ? 'item' : 'items'}`;
     }
+    case 'EngravingOrder': {
+      const maxChars = Number(widget.props?.maxChars) || 7;
+      return pick(`5 fonts · max ${maxChars} chars`, `5 font · maks ${maxChars} karakter`);
+    }
     case 'ModalOverlay':
       return widget.props.title || pick('Pop-up message', 'Pesan pop-up');
     case 'FieldInput':
@@ -938,6 +944,8 @@ function openInspectorFor(pageIndex: number, widget: WidgetItem) {
     editorStore.openVerificationSidebar();
   } else if (widget.type === 'MenuCatalog') {
     editorStore.openMenuCatalogSidebar();
+  } else if (widget.type === 'EngravingOrder') {
+    editorStore.openEngravingSidebar();
   } else if (widget.type === 'ModalOverlay') {
     editorStore.openModalSidebar();
   } else if (widget.type === 'GuestEPass' || widget.type === 'LiveQueuePass') {

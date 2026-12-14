@@ -8,6 +8,15 @@ import {
   type QueueSettingsData
 } from '../components/hub/hubUtils.ts';
 
+async function getActivityStore() {
+  try {
+    const { useEditorStore } = await import('../stores/editorStore.ts');
+    return useEditorStore();
+  } catch {
+    return null;
+  }
+}
+
 interface RulesBucket {
   loaded: boolean;
   isLoading: boolean;
@@ -58,6 +67,11 @@ export async function loadCampaignRules(pageId: string, force = false): Promise<
 
   const p = (async () => {
     bucket.isLoading = true;
+    const actId = `rules-load:${pageId}`;
+    let actTimer: ReturnType<typeof setTimeout> | null = setTimeout(async () => {
+      const st = await getActivityStore();
+      if (bucket.isLoading && st) st.startActivity('Loading setup…', { id: actId });
+    }, 280);
     try {
       const data = await fetchQueueSettings(pageId);
       if (data) {
@@ -68,8 +82,11 @@ export async function loadCampaignRules(pageId: string, force = false): Promise<
     } catch (err) {
       console.warn('[useCampaignRules] Failed to load rules:', err);
     } finally {
+      if (actTimer) clearTimeout(actTimer);
       bucket.isLoading = false;
       inflightLoads.delete(pageId);
+      const st = await getActivityStore();
+      st?.finishActivity(actId);
     }
   })();
 
@@ -81,6 +98,9 @@ export async function loadCampaignRules(pageId: string, force = false): Promise<
 async function flushSave(pageId: string): Promise<void> {
   const bucket = ensureBucket(pageId);
   bucket.isSaving = true;
+  const actId = `rules-save:${pageId}`;
+  const st = await getActivityStore();
+  st?.startActivity('Saving setup…', { id: actId });
   try {
     const syncedRules = mergeFrontendCampaignRules(bucket.rules, {
       requireApproval: bucket.rules.approval.enabled,
@@ -102,8 +122,10 @@ async function flushSave(pageId: string): Promise<void> {
       syncCampaignRulesCache(pageId, res);
       bucket.lastSavedAt = Date.now();
     }
+    st?.finishActivity(actId, 'Setup saved');
   } catch (err) {
     console.warn('[useCampaignRules] Failed to save rules:', err);
+    st?.failActivity(actId);
   } finally {
     bucket.isSaving = false;
   }

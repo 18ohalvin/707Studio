@@ -25,7 +25,67 @@ export type WidgetType =
   | 'PassCTA'
   | 'DocumentUpload'
   | 'AccessVerification'
-  | 'MenuCatalog';
+  | 'MenuCatalog'
+  | 'EngravingOrder';
+
+export interface EngravingFontOption {
+  id: string;
+  name: string;
+  fontFamily: string;
+  fontWeight?: number | string;
+  fontStyle?: 'normal' | 'italic';
+  letterSpacing?: string;
+  previewScale?: number;
+  summaryScale?: number;
+}
+
+export interface EngravingOrderItem {
+  id: string;
+  text: string;
+  fontId: string;
+  fontName: string;
+  fontFamily: string;
+}
+
+export interface EngravingOrderProps {
+  /** Standard widget heading (same pattern as AccessVerification / MenuCatalog). */
+  title?: string;
+  /** Legacy alias kept in sync with title. */
+  headline: string;
+  /** Optional subtitle displayed directly beneath the heading. */
+  subtitle?: string;
+  /** Standard Studio typography preset for the heading. */
+  titleTypographyStyle?: 'headline-1' | 'heading-1' | 'heading-2' | 'heading-3' | 'heading-4';
+  /** Header text alignment ('center' | 'left'). */
+  headerAlign?: 'center' | 'left';
+  previewPlaceholder: string;
+  inputPlaceholder: string;
+  fontPickerLabel: string;
+  summaryTitle: string;
+  addAnotherLabel: string;
+  submitLabel: string;
+  confirmLabel: string;
+  returnLabel: string;
+  /** Built-in primary action button style (Submit / Confirm). */
+  primaryButtonVariant?: 'black' | 'white' | 'ghost' | 'custom';
+  primaryButtonColor?: string;
+  /** Built-in secondary action button style (Engrave Another / Return). */
+  secondaryButtonVariant?: 'black' | 'white' | 'ghost' | 'custom';
+  secondaryButtonColor?: string;
+  /** Button placement: pinned to bottom of screen (default) or inline inside page. */
+  positionMode?: 'sticky-bottom' | 'in-flow';
+  maxChars: number;
+  maxItems: number;
+  allowSpaces?: boolean;
+  allowNumbers?: boolean;
+  /** Which sub-step to preview while designing inside Studio ('configure' | 'summary'). */
+  editorPreviewStep?: 'configure' | 'summary';
+  /** Action triggered when the guest confirms their engraving summary. */
+  actionType?: 'submit' | 'next_page';
+  targetPageId?: string;
+  /** Optional override labels for the 5 fixed preset fonts. */
+  fontLabelOverrides?: Record<string, string>;
+}
 
 export interface MenuCatalogVariant {
   id: string;

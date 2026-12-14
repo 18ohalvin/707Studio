@@ -81,8 +81,8 @@
         />
       </div>
 
-      <!-- 2. BRAND HEADER (Follows Global Hero Banner Alignment & Size) + REGULAR HEADLINE (+16px Airy Gap) -->
-      <div class="px-[24px] pt-[24px] pb-[18px] flex flex-col gap-[30px]">
+      <!-- 2. BRAND HEADER (Optional Brand Logo) + REGULAR HEADLINE -->
+      <div class="px-[24px] pt-[24px] pb-[18px] flex flex-col gap-[24px]">
         <!-- Top Brand Logo Header Row (Full-Width Alignment: Left / Center / Right) -->
         <div
           v-if="design.showBrandLogo && effectiveLogoUrl"
@@ -97,45 +97,24 @@
             :style="logoInlineStyle"
           />
         </div>
-        <div
-          v-else
-          class="w-full flex items-center"
-          :class="effectiveLogoAlign === 'center' ? 'justify-center' : effectiveLogoAlign === 'right' ? 'justify-end' : 'justify-start'"
-        >
-          <span
-            class="text-[11px] font-medium uppercase truncate"
-            :class="isDarkTicket ? 'text-white/55' : 'text-black/50'"
-          >
-            {{ displayCampaignTitle }}
-          </span>
-        </div>
 
         <!-- Editorial Pass Title (Regular Weight 400 · Helvetica Neue · 0 Kerning) + Optional Micro-Badge -->
-        <div class="flex flex-col gap-[4px]">
-          <div class="flex items-start justify-between gap-2.5">
-            <h1
-              class="text-[22px] font-normal leading-[1.14] uppercase break-words min-w-0"
-              :class="isDarkTicket ? 'text-white' : 'text-[#111111]'"
-            >
-              {{ design.title || 'ACCESS PASS' }}
-            </h1>
-            <span
-              v-if="design.badgeLabel.trim()"
-              class="shrink-0 inline-flex items-center h-[21px] px-[8px] rounded-[6px] text-[9.5px] font-normal uppercase border mt-[2px]"
-              :class="isDarkTicket
-                ? 'bg-white/[0.06] border-white/[0.14] text-white/75'
-                : 'bg-[#F5F5F7] border-black/[0.09] text-[#111111]/75'"
-            >
-              {{ design.badgeLabel }}
-            </span>
-          </div>
-          <p
-            v-if="design.showBrandLogo && effectiveLogoUrl && displayCampaignTitle"
-            class="text-[11px] font-normal truncate"
-            :class="isDarkTicket ? 'text-white/48' : 'text-black/48'"
+        <div class="flex items-start justify-between gap-2.5">
+          <h1
+            class="text-[22px] font-normal leading-[1.14] uppercase break-words min-w-0"
+            :class="isDarkTicket ? 'text-white' : 'text-[#111111]'"
           >
-            {{ displayCampaignTitle }}
-          </p>
+            {{ design.title || 'ACCESS PASS' }}
+          </h1>
+          <span
+            v-if="design.badgeLabel.trim()"
+            class="shrink-0 inline-flex items-center h-[21px] px-[8px] rounded-[6px] text-[9.5px] font-normal uppercase border mt-[2px]"
+            :class="isDarkTicket
+              ? 'bg-white/[0.06] border-white/[0.14] text-white/75'
+              : 'bg-[#F5F5F7] border-black/[0.09] text-[#111111]/75'"
+          >
+            {{ design.badgeLabel }}
+          </span>
         </div>
       </div>
 
@@ -358,6 +337,7 @@ import {
   reconcileLivePassSessions
 } from '../../utils/eventDate.ts';
 import { useI18n } from '../../i18n/index.ts';
+import { formatAccessCode } from '../hub/hubUtils.ts';
 
 const { pick } = useI18n();
 
@@ -391,12 +371,6 @@ const passWidget = computed(() =>
 );
 const hasLiveQueue = computed(() =>
   passWidget.value?.type === 'LiveQueuePass'
-);
-
-const displayCampaignTitle = computed(() =>
-  injectedContext?.campaignTitle ||
-  editorStore.projectTitle ||
-  '707 ACTIVATION'
 );
 
 const effectiveBannerUrl = computed(() => {
@@ -475,7 +449,7 @@ const displayGuestType = computed(() =>
 );
 
 const displayAccessId = computed(() =>
-  livePass?.code || '707-K92F'
+  livePass?.code ? (formatAccessCode(livePass.code) || livePass.code) : '707-K92'
 );
 
 const displayVenue = computed(() =>
@@ -598,7 +572,7 @@ watch(
   [displayAccessId, isDarkTicket],
   async ([code, dark]) => {
     try {
-      qrDataUrl.value = await QRCode.toDataURL(code || '707-K92F', {
+      qrDataUrl.value = await QRCode.toDataURL(code || '707-K92', {
         margin: 0,
         width: 320,
         errorCorrectionLevel: 'M',

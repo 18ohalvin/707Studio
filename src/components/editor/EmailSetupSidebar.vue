@@ -11,7 +11,7 @@
     <div class="sm:hidden w-10 h-1 bg-black/20 rounded-full mx-auto mt-2.5 mb-1 shrink-0 self-center" />
 
     <!-- Compact Pixelmator Single-Row Header -->
-    <div class="flex items-center justify-between gap-2 px-[16px] pt-[14px] pb-[11px] shrink-0 w-full border-b-[0.5px] border-[#f0f0f0]">
+    <div class="flex items-center justify-between gap-2 px-[24px] pt-[18px] pb-[14px] shrink-0 w-full">
       <div class="flex items-center gap-2 min-w-0">
         <Mail class="size-[14.5px] text-black shrink-0 opacity-75" />
         <p class="font-sans font-medium text-[14px] leading-[18px] tracking-[-0.012em] text-black whitespace-nowrap">
@@ -359,10 +359,10 @@
       </InspectorSection>
 
       <!-- Distinct RULES Group (Always Last Section, Monochrome 707 Tokens) -->
-      <div v-if="editorStore.currentProjectId && !editorStore.isTemplateMode" class="w-full px-[16px] pt-[12px] pb-[6px] flex flex-col gap-2">
-        <div class="pt-[10px] border-t-[0.5px] border-black/[0.08] flex items-center justify-between gap-2">
-          <span class="inline-flex items-center gap-1.5 font-sans text-[11px] font-semibold tracking-normal text-[#111111]">
-            <SlidersHorizontal class="size-[11.5px] text-black/65" />
+      <div v-if="editorStore.currentProjectId && !editorStore.isTemplateMode" class="w-full px-[24px] mt-[24px] pt-[12px] pb-[12px] flex flex-col gap-3">
+        <div class="inspector-group-header pb-[10px] mb-[6px] flex items-center justify-between gap-2">
+          <span class="inline-flex items-center gap-1.5 font-sans text-[13.5px] font-semibold tracking-[-0.01em] text-black">
+            <SlidersHorizontal class="size-[13px] text-black/75" />
             <span>{{ pick('Rules', 'Aturan') }}</span>
           </span>
         </div>

@@ -143,6 +143,75 @@ export async function apiJson<T = any>(path: string, options: RequestInit = {}):
   return res.json() as Promise<T>;
 }
 
+/**
+ * Streams a binary or JSON upload with real browser `xhr.upload.onprogress` callbacks
+ * so the editor can show accurate percentage feedback on large hi-res uploads.
+ */
+export async function apiUploadWithProgress(
+  path: string,
+  options: {
+    method?: string;
+    headers?: Record<string, string>;
+    body: Document | XMLHttpRequestBodyInit;
+    onProgress?: (percent: number) => void;
+  }
+): Promise<Response> {
+  if (typeof XMLHttpRequest === 'undefined') {
+    return apiFetch(path, {
+      method: options.method || 'POST',
+      headers: options.headers,
+      body: options.body as BodyInit
+    });
+  }
+
+  const token = getToken();
+  const url = resolveUrl(path);
+
+  return new Promise<Response>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open(options.method || 'POST', url, true);
+    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    if (options.headers) {
+      for (const [k, v] of Object.entries(options.headers)) {
+        xhr.setRequestHeader(k, v);
+      }
+    }
+
+    if (xhr.upload && options.onProgress) {
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable && ev.total > 0) {
+          options.onProgress!(Math.min(99, Math.max(0, Math.round((ev.loaded / ev.total) * 100))));
+        }
+      };
+    }
+
+    xhr.onload = () => {
+      if (xhr.status === 401) {
+        if (token) {
+          handleUnauthorized();
+          reject(new ApiError('Unauthorized or session expired.', 401));
+          return;
+        }
+        reject(new ApiError('Sign-in required.', 401));
+        return;
+      }
+      options.onProgress?.(100);
+      const safeStatus = xhr.status >= 200 && xhr.status <= 599 ? xhr.status : 500;
+      const bodyInit = safeStatus === 204 || safeStatus === 304 ? null : (xhr.responseText || null);
+      resolve(
+        new Response(bodyInit, {
+          status: safeStatus,
+          statusText: xhr.statusText || ''
+        })
+      );
+    };
+
+    xhr.onerror = () => reject(new Error('Network upload failed'));
+    xhr.onabort = () => reject(new Error('Upload aborted'));
+    xhr.send(options.body);
+  });
+}
+
 export async function login(password: string): Promise<{ success: boolean; error?: string }> {
   const trimmed = (password || '').trim();
 

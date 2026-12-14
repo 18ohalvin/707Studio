@@ -278,9 +278,9 @@
           @click.self="handleArtboardClick"
           class="flex-1 flex flex-col w-full min-h-full cursor-default"
           :class="[
-            (isPreviewModal || isLivePage || isHeroWithButtonOnly || isVerificationFocusedPage || isMenuCatalogFocusedPage) ? '' : 'shrink-0',
+            (isPreviewModal || isLivePage || isHeroWithButtonOnly || isVerificationFocusedPage || isMenuCatalogFocusedPage || isEngravingFocusedPage) ? '' : 'shrink-0',
             isVerificationFocusedPage ? 'h-full justify-center pb-[60px]' : containerBottomPaddingClass,
-            (isHeroWithButtonOnly || isMenuCatalogFocusedPage) ? 'h-full justify-between' : ''
+            (isHeroWithButtonOnly || isMenuCatalogFocusedPage || isEngravingFocusedPage) ? 'h-full justify-between' : ''
           ]"
         >
           <!-- If widgets are added, render them sequentially -->
@@ -298,13 +298,13 @@
             @dragover.prevent.stop="handleDragOver($event, index)"
             @drop.prevent.stop="handleDrop($event, index)"
             :class="[
-              (widget.type === 'TextBanner' || widget.type === 'MultipleChoice' || widget.type === 'FieldInput' || widget.type === 'RegistrationForm' || widget.type === 'RaffleForm' || widget.type === 'ActionButton' || widget.type === 'DocumentUpload' || widget.type === 'AccessVerification' || widget.type === 'MenuCatalog' || widget.type === 'GuestEPass' || widget.type === 'LiveQueuePass') ? 'overflow-visible' : 'overflow-hidden',
+              (widget.type === 'TextBanner' || widget.type === 'MultipleChoice' || widget.type === 'FieldInput' || widget.type === 'RegistrationForm' || widget.type === 'RaffleForm' || widget.type === 'ActionButton' || widget.type === 'DocumentUpload' || widget.type === 'AccessVerification' || widget.type === 'MenuCatalog' || widget.type === 'EngravingOrder' || widget.type === 'GuestEPass' || widget.type === 'LiveQueuePass') ? 'overflow-visible' : 'overflow-hidden',
               getWidgetMarginTopClass(index),
               (isHeroWithButtonOnly && widget.type === 'HeroDrop') ? 'h-full min-h-0 flex-1' : '',
-              (isMenuCatalogFocusedPage && widget.type === 'MenuCatalog') ? 'h-full min-h-0 flex-1 flex flex-col' : '',
+              ((isMenuCatalogFocusedPage && widget.type === 'MenuCatalog') || (isEngravingFocusedPage && widget.type === 'EngravingOrder')) ? 'h-full min-h-0 flex-1 flex flex-col' : '',
               (isHeroWithButtonOnly && (widget.type === 'ActionButton' || widget.type === 'TextBanner')) ? 'shrink-0' : '',
               'group relative cursor-pointer w-full transition-opacity duration-300',
-              ((isHeroWithButtonOnly && widget.type === 'HeroDrop') || (isMenuCatalogFocusedPage && widget.type === 'MenuCatalog')) ? '' : 'shrink-0',
+              ((isHeroWithButtonOnly && widget.type === 'HeroDrop') || (isMenuCatalogFocusedPage && widget.type === 'MenuCatalog') || (isEngravingFocusedPage && widget.type === 'EngravingOrder')) ? '' : 'shrink-0',
               copyFocusTarget
                 ? (isWidgetCopyFocused(widget) ? 'z-30 opacity-100' : 'opacity-20')
                 : ''
@@ -1623,6 +1623,49 @@
               />
             </div>
 
+            <!-- 7.8. EngravingOrder Widget (Live Font Preview, Multi-Item Builder & Order Summary) -->
+            <div
+              v-else-if="widget.type === 'EngravingOrder'"
+              class="relative w-full h-full flex-1 flex flex-col select-none"
+              @click.stop="handleAdjustWidget(widget)"
+              data-name="Engraving Order Widget"
+            >
+              <!-- Floating Action Toolbar (Editor Mode) -->
+              <div
+                v-if="!isMiniPreview && !isPreviewModal && !isLivePage && (hoveredWidgetId === widget.id || editorStore.selectedWidgetId === widget.id)"
+                class="absolute top-[8px] right-[12px] z-30 apple-glass-modal flex gap-[4px] items-center p-[4px] rounded-[8px] shadow-[0px_4px_16px_rgba(0,0,0,0.18)] border border-black/10 transition-all animate-in fade-in duration-150 select-none"
+              >
+                <button
+                  v-if="!isWidgetSetupModalOpen(widget)"
+                  @click.stop="handleAdjustWidget(widget)"
+                  class="apple-glass-icon-btn size-[24px] flex items-center justify-center rounded-[6px] text-black cursor-pointer hover:bg-black/10"
+                  :title="pick('Custom Engraving setup', 'Atur Ukir Kustom')"
+                >
+                  <SlidersHorizontal class="w-3.5 h-3.5" />
+                </button>
+                <button
+                  @click.stop="editorStore.removeWidget(widget.id)"
+                  class="apple-glass-icon-btn size-[24px] flex items-center justify-center rounded-[6px] text-red-500 cursor-pointer hover:bg-red-50"
+                  :title="pick('Delete', 'Hapus')"
+                >
+                  <Trash2 class="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <EngravingOrderWidget
+                :ref="(el) => setEngravingRef(widget.id, el)"
+                :widget-props="widget.props"
+                :is-selected="editorStore.selectedWidgetId === widget.id"
+                :is-live="isLivePage || isPreviewModal"
+                :hide-in-flow-button="widget.props?.positionMode !== 'in-flow'"
+                :initial-items="activeQueueEngravingOrder"
+                :submitting="Boolean(livePass && livePass.status === 'pending')"
+                @change="(items) => handleEngravingOrderChange(items)"
+                @confirm="(items) => handleEngravingOrderConfirm(widget, items)"
+                @ui-state="(st) => handleEngravingUiState(widget.id, st)"
+              />
+            </div>
+
             <!-- 7.5. DocumentUpload Widget (Option A - Luxury Document / File Upload Dropzone) -->
             <div 
               v-else-if="widget.type === 'DocumentUpload'"
@@ -2500,7 +2543,7 @@ more</span>
                 v-if="(widget.type === 'LiveQueuePass' || widget.props?.passMode === 'queue') && !(isLivePass && livePass!.waitlisted)" 
                 class="w-full flex flex-col gap-[28px] pt-[4px] text-left"
               >
-                <!-- 1. Human-First 707 Headline (Info Icon Flows Inline After Last Word, Even on Line 2) + Clean Subtext -->
+                <!-- 1. Human-First 707 Headline + Clean Subtext -->
                 <div class="flex flex-col items-start gap-[6px] pr-[24px]">
                   <h2
                     role="button"
@@ -2519,8 +2562,9 @@ more</span>
                             : 'text-black/40 group-hover:text-black')"
                     />
                   </h2>
+
                   <span
-                    class="font-707 font-normal text-[12.5px] leading-[17px] whitespace-pre-line"
+                    class="font-707 font-normal text-[14px] leading-[19px] whitespace-pre-line"
                     :class="getQueueStatus(widget).kind === 'calling'
                       ? 'text-[#0D72CB] font-medium'
                       : (getQueueStatus(widget).kind === 'red' || getQueueStatus(widget).kind === 'black'
@@ -2577,38 +2621,19 @@ more</span>
                       </svg>
                     </div>
 
-                    <div class="w-full flex flex-col items-center gap-[10px]">
-                      <div class="inline-flex items-center justify-center gap-[10px] flex-wrap">
-                        <span class="font-707 font-medium text-[28px] leading-none tracking-[-0.02em] text-black tabular-nums">
-                          #{{ String(getQueueStatus(widget).myNumber).padStart(3, '0') }}
-                        </span>
-                        <button
-                          type="button"
-                          @click.stop="copyAccessId(getAccessId(widget))"
-                          class="inline-flex items-center gap-[5px] px-[8px] py-[4px] rounded-none bg-black text-white font-707 font-medium text-[12px] leading-none uppercase tracking-[0.05em] tabular-nums cursor-pointer border-0"
-                        >
-                          <span>{{ copiedAccessId ? 'COPIED' : getAccessId(widget) }}</span>
-                          <Check v-if="copiedAccessId" class="size-[12px] text-[#60A5FA]" />
-                          <Copy v-else class="size-[11.5px] opacity-75" />
-                        </button>
-                      </div>
+                    <div class="relative z-10 w-full flex flex-col items-center gap-[8px]">
+                      <span class="font-707 font-medium text-[28px] leading-none text-black tabular-nums">
+                        #{{ String(getQueueStatus(widget).myNumber).padStart(3, '0') }}
+                      </span>
 
                       <span class="font-707 font-medium text-[13.5px] leading-[18px] uppercase text-black break-words max-w-[280px]">
                         {{ getGuestName(widget) }}
                       </span>
 
-                      <div class="flex items-center justify-center flex-wrap gap-x-[16px] gap-y-[8px] mt-[2px]">
-                        <span
-                          role="button"
-                          tabindex="0"
-                          @click.stop="openQueuePassDetailsSheet(widget)"
-                          @keydown.enter.prevent.stop="openQueuePassDetailsSheet(widget)"
-                          @keydown.space.prevent.stop="openQueuePassDetailsSheet(widget)"
-                          class="font-707 font-normal text-[11px] leading-[15px] text-[#737373] hover:text-black border-b border-black/25 hover:border-black pb-[2px] cursor-pointer transition-colors select-none"
-                        >
-                          Full Pass Details
-                        </span>
-
+                      <div
+                        v-if="showAppleWalletButton || showGoogleWalletButton"
+                        class="flex items-center justify-center flex-wrap gap-x-[16px] gap-y-[8px] mt-[2px]"
+                      >
                         <button
                           v-if="showAppleWalletButton"
                           type="button"
@@ -2724,7 +2749,7 @@ more</span>
                 <!-- 3. LIVE WISHLIST MODULE (Shown Only When Campaign Has MenuCatalog With Guest Wishlist Enabled) -->
                 <div
                   v-if="campaignMenuCatalogWidget && campaignWishlistEnabled"
-                  class="w-full pt-[26px] border-t border-black/10 flex flex-col gap-[14px]"
+                  class="w-full pt-[28px] border-t border-black/10 flex flex-col gap-[14px]"
                   @click.stop
                 >
                   <div class="flex items-baseline justify-between gap-[12px]">
@@ -2799,28 +2824,41 @@ more</span>
                   </div>
                 </div>
 
-                <!-- Structured 707 Pass & QR Details Container (Hidden on Calling Phase Since Centered QR Hero Is Already Shown) -->
-                <button
-                  v-if="getQueueStatus(widget).kind !== 'calling'"
-                  type="button"
-                  @click.stop="openQueuePassDetailsSheet(widget)"
-                  class="w-full px-[16px] py-[14px] rounded-none border border-black/15 hover:border-black/45 bg-black/[0.025] hover:bg-black/[0.045] flex items-center justify-between gap-[12px] cursor-pointer group text-left transition-colors"
+                <!-- 3b. ENGRAVING ORDER SUMMARY MODULE (Clean Borderless Hairline Rows) -->
+                <div
+                  v-if="showQueueEngravingModule"
+                  class="w-full pt-[28px] border-t border-black/10 flex flex-col gap-[10px]"
+                  @click.stop
                 >
-                  <div class="flex flex-col items-start gap-[5px] min-w-0">
-                    <span class="font-707 font-medium text-[11px] leading-[14px] uppercase tracking-[0.06em] text-[#737373]">
-                      PASS &amp; QR DETAILS
+                  <div class="flex items-baseline justify-between gap-[12px]">
+                    <span class="font-707 font-medium text-[10.5px] leading-[14px] uppercase text-[#737373]">
+                      {{ getQueueStatus(widget).kind === 'calling' ? 'READY TO ENGRAVE' : 'YOUR ENGRAVING ORDER' }}<template v-if="displayQueueEngravingItems.length > 0"> ({{ displayQueueEngravingItems.length }})</template>
                     </span>
-                    <div class="inline-flex items-center gap-[8px] min-w-0">
-                      <span class="inline-flex items-center px-[7px] py-[3px] rounded-none bg-black text-white font-707 font-medium text-[11.5px] leading-none uppercase tracking-[0.05em] tabular-nums shrink-0">
-                        {{ getAccessId(widget) }}
-                      </span>
-                      <span class="font-707 font-normal text-[11.5px] leading-[15px] text-[#737373] truncate">
-                        Tap to view QR
+                  </div>
+
+                  <div class="w-full flex flex-col divide-y-[0.5px] divide-black/10">
+                    <div
+                      v-for="(eItem, eIdx) in displayQueueEngravingItems"
+                      :key="`${eItem.id}-${eIdx}`"
+                      class="w-full py-[12px] flex items-baseline justify-between gap-[12px]"
+                    >
+                      <div class="flex items-baseline gap-[10px] min-w-0">
+                        <span class="font-707 text-[11px] font-medium tabular-nums text-black/40 shrink-0">
+                          {{ eIdx + 1 }}.
+                        </span>
+                        <span
+                          class="text-black leading-[1.15] truncate"
+                          :style="getQueueEngravingItemStyle(eItem)"
+                        >
+                          {{ eItem.text }}
+                        </span>
+                      </div>
+                      <span class="font-707 text-[10px] uppercase text-[#737373] shrink-0">
+                        {{ eItem.fontName }}
                       </span>
                     </div>
                   </div>
-                  <ChevronRight class="size-[16px] stroke-[1.8] text-black/45 group-hover:text-black shrink-0 transition-colors" />
-                </button>
+                </div>
               </div>
 
               <!-- 3b. Standard E-Pass Swiss Editorial Manifest (Fits One Screen: Banner -> Headline -> Full-Width Guest Name -> 2-Col Details -> Simplified Valid For -> Access ID + Corner QR) -->
@@ -2839,7 +2877,7 @@ more</span>
                       <span class="text-[9.5px] font-normal text-black/45 uppercase leading-[1.3]">
                         GUEST NAME
                       </span>
-                      <span class="text-[14px] font-medium leading-[1.28] text-black uppercase break-words">
+                      <span class="text-[12px] font-medium leading-[1.32] text-black uppercase break-words">
                         {{ getGuestName(widget) }}
                       </span>
                     </div>
@@ -2918,7 +2956,7 @@ more</span>
                       :key="sessionItem.id || sIdx"
                       class="w-full select-none py-[4px] first:pt-0 last:pb-0 flex flex-col gap-[2px]"
                     >
-                      <span class="font-medium text-[12.5px] leading-[1.3] uppercase text-black break-words">
+                      <span class="font-medium text-[12px] leading-[1.32] uppercase text-black break-words">
                         {{ sessionItem.label }}
                       </span>
                       <span
@@ -3266,6 +3304,32 @@ more</span>
           </button>
         </div>
 
+        <!-- Live Queue Pass + MenuCatalog Dual Sticky Bar: Pass & QR (42%) + Menu / Wishlist (58%) -->
+        <div
+          v-else-if="(stickyButtonForThisPage.type === 'LiveQueuePass' || stickyButtonForThisPage.props?.passMode === 'queue') && campaignMenuCatalogWidget && getQueueStatus(stickyButtonForThisPage).kind !== 'red' && getQueueStatus(stickyButtonForThisPage).kind !== 'black'"
+          class="w-full flex items-stretch gap-0"
+          :style="stickyButtonStyle"
+        >
+          <button
+            type="button"
+            @click.stop="openQueuePassDetailsSheet(stickyButtonForThisPage)"
+            class="w-[42%] shrink-0 px-[10px] py-[12px] rounded-none bg-white hover:bg-[#f7f7f7] text-black border-t-[0.5px] border-r-[0.5px] border-solid border-black/15 flex items-center justify-center gap-[6px] font-707 font-medium text-[12px] leading-[18px] uppercase cursor-pointer outline-none shadow-none transition-colors"
+          >
+            <QrCode class="size-[14px] shrink-0 stroke-[1.85]" />
+            <span class="truncate uppercase">PASS &amp; QR</span>
+          </button>
+          <button
+            type="button"
+            @click.stop="handlePrimaryStickyClick(stickyButtonForThisPage)"
+            class="flex-1 min-w-0 px-[12px] py-[12px] rounded-none bg-black hover:bg-[#1f1f1f] text-white apple-cta-btn-dark apple-cta-btn border-0 flex items-center justify-center gap-[8px] font-707 font-medium text-[13px] leading-[18px] uppercase cursor-pointer outline-none shadow-none"
+          >
+            <span class="truncate uppercase">
+              <template v-if="campaignWishlistEnabled && activeQueueWishlistTotal > 0">EDIT WISHLIST ({{ activeQueueWishlistTotal }})</template>
+              <template v-else>BROWSE TODAY'S MENU</template>
+            </span>
+          </button>
+        </div>
+
         <!-- Single Sticky Button (Also handles Standard E-Pass single CTA → opens Save Pass Sheet for Wallet + PDF) -->
         <button 
           v-else-if="stickyButtonForThisPage.props?.layoutMode !== 'dual'"
@@ -3283,15 +3347,15 @@ more</span>
                     ? ((stickyButtonForThisPage.props?.variant === 'white' || stickyButtonForThisPage.props?.buttonVariant === 'white')
                         ? '!bg-[#e5e5e5] !text-[#8e8e93] border-0 border-none cursor-not-allowed pointer-events-none'
                         : '!bg-[#262626] !text-[#737373] border-0 border-none cursor-not-allowed pointer-events-none')
-                    : ((stickyButtonForThisPage.props?.variant === 'custom' || stickyButtonForThisPage.props?.buttonVariant === 'custom')
+                    : ((stickyButtonForThisPage.props?.variant === 'custom' || stickyButtonForThisPage.props?.buttonVariant === 'custom' || (stickyButtonForThisPage.type === 'EngravingOrder' && stickyButtonForThisPage.props?.primaryButtonVariant === 'custom'))
                         ? 'apple-cta-btn border-0 border-none'
-                        : (stickyButtonForThisPage.props?.variant === 'ghost' || stickyButtonForThisPage.props?.buttonVariant === 'ghost')
+                        : (stickyButtonForThisPage.props?.variant === 'ghost' || stickyButtonForThisPage.props?.buttonVariant === 'ghost' || (stickyButtonForThisPage.type === 'EngravingOrder' && stickyButtonForThisPage.props?.primaryButtonVariant === 'ghost'))
                           ? (isStickyButtonOnDarkBackground
                               ? 'bg-transparent text-white border-[0.5px] border-solid border-white hover:bg-white/10'
                               : 'bg-transparent text-black border-[0.5px] border-solid border-black hover:bg-black/5')
-                          : (stickyButtonForThisPage.props?.variant === 'white' || stickyButtonForThisPage.props?.buttonVariant === 'white')
+                          : (stickyButtonForThisPage.props?.variant === 'white' || stickyButtonForThisPage.props?.buttonVariant === 'white' || (stickyButtonForThisPage.type === 'EngravingOrder' && stickyButtonForThisPage.props?.primaryButtonVariant === 'white'))
                             ? 'bg-white text-black apple-cta-btn-white border-t border-black/10 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] apple-cta-btn'
-                            : (stickyButtonForThisPage.props?.variant === 'black' || stickyButtonForThisPage.props?.buttonVariant === 'black')
+                            : (stickyButtonForThisPage.props?.variant === 'black' || stickyButtonForThisPage.props?.buttonVariant === 'black' || (stickyButtonForThisPage.type === 'EngravingOrder' && (!stickyButtonForThisPage.props?.primaryButtonVariant || stickyButtonForThisPage.props?.primaryButtonVariant === 'black')))
                               ? 'bg-black text-white apple-cta-btn-dark border-0 border-none apple-cta-btn'
                               : (isStickyButtonOnDarkBackground
                                   ? 'bg-white text-black apple-cta-btn-white border-t border-black/10 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] apple-cta-btn'
@@ -3318,10 +3382,15 @@ more</span>
             v-else-if="stickyButtonForThisPage.type === 'AccessVerification' && verificationUiState === 'verified'"
             class="size-[16px] shrink-0 stroke-[2.25]"
           />
-          <!-- Action Icon (E-Pass / Queue Pass download buttons only) -->
+          <!-- Live Queue Pass QR / Pass Details Icon -->
+          <QrCode
+            v-else-if="(stickyButtonForThisPage.type === 'LiveQueuePass' || stickyButtonForThisPage.props?.passMode === 'queue') && getQueueStatus(stickyButtonForThisPage).kind !== 'red' && getQueueStatus(stickyButtonForThisPage).kind !== 'black'"
+            class="size-[15px] shrink-0 stroke-[1.85]"
+          />
+          <!-- Action Icon (Standard E-Pass download buttons only) -->
           <component
             :is="getButtonIcon(stickyButtonForThisPage)"
-            v-else-if="(stickyButtonForThisPage.type === 'GuestEPass' || stickyButtonForThisPage.type === 'LiveQueuePass') && stickyButtonForThisPage.props?.showIcon"
+            v-else-if="stickyButtonForThisPage.type === 'GuestEPass' && stickyButtonForThisPage.props?.showIcon"
             class="size-[16px] shrink-0"
           />
           <span class="whitespace-nowrap uppercase">
@@ -3345,12 +3414,20 @@ more</span>
               <template v-if="getQueueStatus(stickyButtonForThisPage).kind === 'red' || getQueueStatus(stickyButtonForThisPage).kind === 'black'">
                 RE-GENERATE QUEUE NUMBER
               </template>
-              <template v-else-if="campaignMenuCatalogWidget">
-                <template v-if="campaignWishlistEnabled && activeQueueWishlistTotal > 0">EDIT WISHLIST ({{ activeQueueWishlistTotal }})</template>
-                <template v-else>BROWSE TODAY'S MENU</template>
+              <template v-else-if="getQueueStatus(stickyButtonForThisPage).kind === 'calling'">
+                FULL PASS DETAILS
               </template>
               <template v-else>
-                {{ stickyButtonForThisPage.props?.buttonLabel || stickyButtonForThisPage.props?.label || stickyButtonForThisPage.props?.buttonText || stickyButtonForThisPage.props?.ctaLabel || 'DOWNLOAD PASS' }}
+                PASS &amp; QR DETAILS
+              </template>
+            </template>
+            <template v-else-if="stickyButtonForThisPage.type === 'EngravingOrder'">
+              <template v-if="engravingUiStates[stickyButtonForThisPage.id]?.isEditing">SAVE &amp; REVIEW</template>
+              <template v-else>
+                {{ stickyButtonForThisPage.props?.submitLabel || 'REVIEW' }}
+                <template v-if="(isLivePage || isPreviewModal) && (engravingUiStates[stickyButtonForThisPage.id]?.pendingCount || 0) > 0">
+                  ({{ engravingUiStates[stickyButtonForThisPage.id]?.pendingCount }})
+                </template>
               </template>
             </template>
             <template v-else>
@@ -3961,7 +4038,7 @@ more</span>
           <!-- Bottom Sheet Card (707 Swiss Architectural Monochrome, Sharp 0px Border Radius) -->
           <div 
             @click.stop
-            class="relative z-10 w-full bg-white border-t border-black text-black rounded-none max-h-[85%] h-[520px] flex flex-col overflow-hidden shadow-[0px_-8px_30px_rgba(0,0,0,0.12)]"
+            class="relative z-10 w-full bg-white border-t border-black/10 text-black rounded-t-[20px] max-h-[85%] h-[520px] flex flex-col overflow-hidden shadow-[0px_-10px_40px_rgba(0,0,0,0.16),0_-1px_3px_rgba(0,0,0,0.05)]"
             data-name="Country Code Selector Bottom Sheet"
           >
             <!-- Sheet Header -->
@@ -4059,7 +4136,7 @@ more</span>
             @touchmove="handleDateSheetTouchMove"
             @touchend.stop="handleDateSheetTouchEnd"
             @touchcancel.stop="handleDateSheetTouchEnd"
-            class="apple-bottom-sheet-card relative z-10 w-full bg-white border-t border-black text-black rounded-none shadow-[0px_-8px_30px_rgba(0,0,0,0.12)] flex flex-col overflow-hidden"
+            class="apple-bottom-sheet-card relative z-10 w-full bg-white border-t border-black/10 text-black rounded-t-[20px] shadow-[0px_-10px_40px_rgba(0,0,0,0.16),0_-1px_3px_rgba(0,0,0,0.05)] flex flex-col overflow-hidden"
             :class="isDateSheetDragging ? 'transition-none' : 'transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]'"
             :style="{ transform: dateSheetDragY > 0 ? `translateY(${dateSheetDragY}px)` : undefined }"
             data-name="Interactive Date Selector Bottom Sheet"
@@ -4224,7 +4301,7 @@ more</span>
             @touchmove="handleGenderSheetTouchMove"
             @touchend.stop="handleGenderSheetTouchEnd"
             @touchcancel.stop="handleGenderSheetTouchEnd"
-            class="apple-bottom-sheet-card relative z-10 w-full max-h-[85%] bg-white border-t border-black text-black rounded-none shadow-[0px_-8px_30px_rgba(0,0,0,0.12)] flex flex-col overflow-hidden"
+            class="apple-bottom-sheet-card relative z-10 w-full max-h-[85%] bg-white border-t border-black/10 text-black rounded-t-[20px] shadow-[0px_-10px_40px_rgba(0,0,0,0.16),0_-1px_3px_rgba(0,0,0,0.05)] flex flex-col overflow-hidden"
             :class="isGenderSheetDragging ? 'transition-none' : 'transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]'"
             :style="{ transform: genderSheetDragY > 0 ? `translateY(${genderSheetDragY}px)` : undefined }"
             data-name="Gender Selector Bottom Sheet"
@@ -4300,7 +4377,7 @@ more</span>
 
           <div
             @click.stop
-            class="apple-bottom-sheet-card relative z-10 w-full bg-[#f2f2f2] border-t border-black text-black rounded-none shadow-[0px_-8px_30px_rgba(0,0,0,0.12)] flex flex-col overflow-hidden text-left font-707"
+            class="apple-bottom-sheet-card relative z-10 w-full bg-[#f2f2f2] border-t border-black/10 text-black rounded-t-[20px] shadow-[0px_-10px_40px_rgba(0,0,0,0.16),0_-1px_3px_rgba(0,0,0,0.05)] flex flex-col overflow-hidden text-left font-707"
           >
             <!-- Top Bar (No Divider Line) -->
             <div class="shrink-0 bg-[#f2f2f2] px-[24px] pt-[28px] pb-[10px] flex items-start justify-between gap-[16px] select-none">
@@ -4374,7 +4451,7 @@ more</span>
 
           <div
             @click.stop
-            class="apple-bottom-sheet-card relative z-10 w-full max-h-[84%] bg-[#f2f2f2] border-t border-black text-black rounded-none shadow-[0px_-8px_30px_rgba(0,0,0,0.12)] flex flex-col overflow-hidden text-left font-707"
+            class="apple-bottom-sheet-card relative z-10 w-full max-h-[84%] bg-[#f2f2f2] border-t border-black/10 text-black rounded-t-[20px] shadow-[0px_-10px_40px_rgba(0,0,0,0.16),0_-1px_3px_rgba(0,0,0,0.05)] flex flex-col overflow-hidden text-left font-707"
           >
             <!-- Minimal Modal Top Bar (Current Status Title + Top-Aligned CLOSE for Multi-Line Safety) -->
             <div class="shrink-0 bg-[#f2f2f2] px-[24px] pt-[30px] pb-[12px] flex items-start justify-between gap-[16px] select-none">
@@ -4532,7 +4609,7 @@ more</span>
       <Transition name="apple-bottom-sheet">
         <div
           v-if="savePassSheetWidget"
-          class="absolute inset-0 z-[65] flex flex-col justify-end overflow-hidden"
+          class="absolute inset-0 z-[70] flex flex-col justify-end overflow-hidden"
           @click.stop="savePassSheetWidget = null"
           @touchstart.stop
           @touchmove.stop
@@ -4542,7 +4619,7 @@ more</span>
 
           <div
             @click.stop
-            class="apple-bottom-sheet-card relative z-10 w-full bg-[#f2f2f2] border-t border-black text-black rounded-none shadow-[0px_-8px_30px_rgba(0,0,0,0.12)] flex flex-col overflow-hidden text-left font-707"
+            class="apple-bottom-sheet-card relative z-10 w-full bg-[#f2f2f2] border-t border-black/10 text-black rounded-t-[20px] shadow-[0px_-10px_40px_rgba(0,0,0,0.16),0_-1px_3px_rgba(0,0,0,0.05)] flex flex-col overflow-hidden text-left font-707"
             :style="isLivePage ? { paddingBottom: 'env(safe-area-inset-bottom, 0px)' } : undefined"
           >
             <!-- Sheet Header -->
@@ -4640,12 +4717,12 @@ more</span>
 
           <div
             @click.stop
-            class="apple-bottom-sheet-card relative z-10 w-full max-h-[90%] bg-[#f2f2f2] border-t border-black text-black rounded-none shadow-[0px_-8px_30px_rgba(0,0,0,0.12)] flex flex-col overflow-hidden text-left font-707"
+            class="apple-bottom-sheet-card relative z-10 w-full max-h-[90%] bg-[#f2f2f2] border-t border-black/10 text-black rounded-t-[20px] shadow-[0px_-10px_40px_rgba(0,0,0,0.16),0_-1px_3px_rgba(0,0,0,0.05)] flex flex-col overflow-hidden text-left font-707"
           >
             <!-- Sheet Header (Guest Class + Queue #042 Label + CLOSE, No Divider Line) -->
             <div class="shrink-0 bg-[#f2f2f2] px-[24px] pt-[26px] pb-[18px] flex items-center justify-between select-none">
               <div class="inline-flex items-baseline gap-[8px]">
-                <span class="font-707 font-medium text-[14px] leading-tight text-black uppercase tracking-[0.04em]">
+                <span class="font-707 font-medium text-[14px] leading-tight text-black uppercase">
                   {{ getGuestType(queuePassDetailsWidget) }}
                 </span>
                 <span class="font-707 font-medium text-[13px] leading-tight text-[#0D72CB] tabular-nums">
@@ -4655,17 +4732,17 @@ more</span>
               <button
                 type="button"
                 @click.stop="queuePassDetailsWidget = null"
-                class="font-707 text-[12px] font-medium uppercase tracking-wider text-black hover:text-neutral-500 transition-colors cursor-pointer border-none bg-transparent p-0 m-0"
+                class="font-707 text-[12px] font-medium uppercase text-black hover:text-neutral-500 transition-colors cursor-pointer border-none bg-transparent p-0 m-0"
               >
                 CLOSE
               </button>
             </div>
 
-            <!-- Scrollable Pass Details Body (Generous 707 Editorial Breathing Room) -->
-            <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar px-[24px] pt-[6px] pb-[32px] flex flex-col gap-[26px] bg-[#f2f2f2]">
-              <!-- Scannable QR + High-Visibility Access ID & Full Guest Name -->
-              <div class="w-full flex items-stretch gap-[20px]">
-                <div class="size-[144px] shrink-0 flex items-center justify-center">
+            <!-- Scrollable Pass Details Body (Centered QR + Code, Info Manifest Below) -->
+            <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar px-[24px] pt-[8px] pb-[32px] flex flex-col gap-[26px] bg-[#f2f2f2]">
+              <!-- Centered Scannable QR + Access ID Code Directly Beneath -->
+              <div class="w-full flex flex-col items-center justify-center text-center pt-[4px] pb-[4px] gap-[14px]">
+                <div class="size-[164px] shrink-0 flex items-center justify-center">
                   <template v-if="isLivePass">
                     <img v-if="livePass!.status === 'ready' && livePassQr" :src="livePassQr" :alt="`QR code for ${livePass!.code}`" class="size-full object-contain [image-rendering:pixelated]" />
                     <div v-else class="flex flex-col items-center justify-center gap-2">
@@ -4704,83 +4781,63 @@ more</span>
                   </svg>
                 </div>
 
-                <div class="flex-1 min-w-0 flex flex-col justify-center gap-[20px] py-[4px] text-left">
-                  <div class="flex flex-col gap-[6px] min-w-0">
-                    <span class="text-[10px] uppercase tracking-[0.06em] text-[#737373]">
-                      {{ copiedAccessId ? 'COPIED' : 'ACCESS ID' }}
-                    </span>
-                    <button
-                      type="button"
-                      @click.stop="copyAccessId(getAccessId(queuePassDetailsWidget))"
-                      class="self-start inline-flex items-center gap-[8px] bg-transparent border-0 p-0 text-[22px] leading-[26px] font-medium uppercase tracking-[0.03em] text-black tabular-nums cursor-pointer"
-                    >
-                      <span>{{ getAccessId(queuePassDetailsWidget) }}</span>
-                      <Check v-if="copiedAccessId" class="size-[16px] text-[#0D72CB] shrink-0" />
-                      <Copy v-else class="size-[15px] opacity-45 shrink-0" />
-                    </button>
-                  </div>
-
-                  <div class="flex flex-col gap-[5px] min-w-0">
-                    <span class="text-[10px] uppercase tracking-[0.06em] text-[#737373]">GUEST NAME</span>
-                    <span class="text-[13px] font-medium leading-[1.4] uppercase text-black break-words">
-                      {{ getGuestName(queuePassDetailsWidget) }}
-                    </span>
-                  </div>
+                <div class="flex flex-col items-center gap-[4px]">
+                  <span class="text-[10px] uppercase text-[#737373]">
+                    {{ copiedAccessId ? 'COPIED ACCESS ID' : 'ACCESS ID' }}
+                  </span>
+                  <button
+                    type="button"
+                    @click.stop="copyAccessId(getAccessId(queuePassDetailsWidget))"
+                    class="inline-flex items-center justify-center gap-[8px] bg-transparent border-0 p-0 text-[22px] leading-[26px] font-medium uppercase text-black tabular-nums cursor-pointer"
+                  >
+                    <span>{{ getAccessId(queuePassDetailsWidget) }}</span>
+                    <Check v-if="copiedAccessId" class="size-[16px] text-[#0D72CB] shrink-0" />
+                    <Copy v-else class="size-[15px] opacity-45 shrink-0" />
+                  </button>
                 </div>
               </div>
 
-              <!-- Clean Venue & Access Valid For Manifest -->
-              <div class="flex flex-col gap-[22px] pt-[22px] border-t border-black/10">
-                <div class="grid grid-cols-2 gap-x-[20px] gap-y-[20px]">
+              <!-- Info Manifest: Guest Name above Venue & Contact + Access Valid For -->
+              <div class="flex flex-col gap-[20px] pt-[22px] border-t border-black/10">
+                <div class="flex flex-col gap-[4px] min-w-0">
+                  <span class="text-[10px] uppercase text-[#737373]">GUEST NAME</span>
+                  <span class="text-[13px] font-medium leading-[1.35] uppercase text-black break-words">
+                    {{ getGuestName(queuePassDetailsWidget) }}
+                  </span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-x-[20px] gap-y-[18px]">
                   <div
                     v-for="item in getPassManifestSplit(queuePassDetailsWidget).primary.filter(i => i.key !== 'access_id')"
                     :key="`qpd-${item.key}`"
-                    class="flex flex-col gap-[5px] min-w-0"
+                    class="flex flex-col gap-[4px] min-w-0"
                     :class="item.spanFull ? 'col-span-2' : 'col-span-1'"
                   >
-                    <span class="text-[10px] uppercase tracking-[0.06em] text-[#737373] truncate">{{ item.label }}</span>
-                    <span class="text-[13px] font-medium leading-[1.4] text-black uppercase break-words">{{ item.value }}</span>
+                    <span class="text-[10px] uppercase text-[#737373] truncate">{{ item.label }}</span>
+                    <span
+                      class="text-[13px] font-medium leading-[1.35] text-black tabular-nums"
+                      :class="item.lowercase ? 'lowercase break-all' : 'uppercase break-words'"
+                    >{{ item.value }}</span>
                   </div>
                 </div>
 
-                <div v-if="getValidForSessions(queuePassDetailsWidget).length > 0" class="flex flex-col gap-[8px] pt-[22px] border-t border-black/10">
-                  <span class="text-[10px] uppercase tracking-[0.06em] text-[#737373]">ACCESS VALID FOR</span>
-                  <div v-for="(sItem, sIdx) in getValidForSessions(queuePassDetailsWidget)" :key="`qpds-${sIdx}`" class="flex flex-col gap-[5px]">
-                    <span class="text-[13px] font-medium leading-[1.4] uppercase text-black break-words">{{ sItem.label }}</span>
-                    <span v-if="sItem.sublabel" class="text-[11.5px] leading-[1.4] uppercase text-[#737373] tabular-nums">{{ sItem.sublabel }}</span>
+                <div v-if="getValidForSessions(queuePassDetailsWidget).length > 0" class="flex flex-col gap-[6px] pt-[20px] border-t border-black/10">
+                  <span class="text-[10px] uppercase text-[#737373]">ACCESS VALID FOR</span>
+                  <div v-for="(sItem, sIdx) in getValidForSessions(queuePassDetailsWidget)" :key="`qpds-${sIdx}`" class="flex flex-col gap-[4px]">
+                    <span class="text-[13px] font-medium leading-[1.35] uppercase text-black break-words">{{ sItem.label }}</span>
+                    <span v-if="sItem.sublabel" class="text-[11.5px] leading-[1.35] uppercase text-[#737373] tabular-nums">{{ sItem.sublabel }}</span>
                   </div>
                 </div>
-                <!-- Device-Matched Editorial Wallet Hyperlink & Live Pass Link -->
+
+                <!-- Live Pass Share Link (when issued on live page) -->
                 <div
-                  v-if="!(isLivePass && livePass!.waitlisted) && (showAppleWalletButton || showGoogleWalletButton || (isLivePass && livePass!.passUrl))"
-                  class="flex flex-wrap items-center justify-between gap-x-[18px] gap-y-[12px] pt-[22px] border-t border-black/10"
+                  v-if="!(isLivePass && livePass!.waitlisted) && isLivePass && livePass!.passUrl"
+                  class="flex items-center pt-[18px] border-t border-black/10"
                 >
                   <button
-                    v-if="showAppleWalletButton"
-                    type="button"
-                    @click.stop="handleWalletLinkClick('apple')"
-                    class="inline-flex items-center gap-[8px] bg-transparent border-0 py-[4px] px-0 font-707 font-medium text-[12.5px] leading-[16px] text-black hover:opacity-70 transition-opacity cursor-pointer select-none"
-                  >
-                    <WalletBrandIcon provider="apple" class="w-[20px] h-[16px]" />
-                    <span class="underline underline-offset-[3px]">Add to Apple Wallet</span>
-                  </button>
-
-                  <button
-                    v-if="showGoogleWalletButton"
-                    type="button"
-                    :disabled="isOpeningGoogleWallet"
-                    @click.stop="handleWalletLinkClick('google')"
-                    class="inline-flex items-center gap-[8px] bg-transparent border-0 py-[4px] px-0 font-707 font-medium text-[12.5px] leading-[16px] text-black hover:opacity-70 transition-opacity cursor-pointer select-none disabled:opacity-45"
-                  >
-                    <WalletBrandIcon provider="google" class="w-[20px] h-[16px]" />
-                    <span class="underline underline-offset-[3px]">{{ isOpeningGoogleWallet ? 'Opening…' : 'Add to Google Wallet' }}</span>
-                  </button>
-
-                  <button
-                    v-if="isLivePass && livePass!.passUrl"
                     type="button"
                     @click.stop="copyLivePassLink(livePass!.passUrl!)"
-                    class="inline-flex items-center gap-[5px] bg-transparent border-0 py-[4px] px-0 font-707 font-normal text-[11.5px] leading-[16px] text-[#595959] hover:text-black transition-colors cursor-pointer select-none"
+                    class="inline-flex items-center gap-[5px] bg-transparent border-0 py-[2px] px-0 font-707 font-normal text-[11.5px] leading-[16px] text-[#595959] hover:text-black transition-colors cursor-pointer select-none"
                   >
                     <Check v-if="copiedPassLink" class="size-[13px] text-[#0D72CB] stroke-[2.2]" />
                     <Link2 v-else class="size-[13px] stroke-[1.8]" />
@@ -4790,19 +4847,19 @@ more</span>
               </div>
             </div>
 
-            <!-- Optional Download PDF Pass Footer inside Details Sheet -->
+            <!-- Unified Save Pass Footer CTA (Opens Wallet / PDF Sheet just like Standard E-Pass) -->
             <button
               v-if="!(isLivePass && livePass!.waitlisted)"
               type="button"
               :disabled="isDownloadingPass"
-              @click.stop="downloadPass(queuePassDetailsWidget)"
+              @click.stop="triggerPassSaveAction(queuePassDetailsWidget, true)"
               :style="isLivePage ? { minHeight: 'calc(58px + env(safe-area-inset-bottom, 0px))', paddingBottom: 'env(safe-area-inset-bottom, 0px)' } : undefined"
-              class="w-full h-[58px] shrink-0 rounded-none bg-black hover:bg-[#1f1f1f] text-white font-707 font-medium text-[13px] uppercase tracking-[0.06em] flex items-center justify-center gap-[8px] cursor-pointer border-0 transition-colors"
+              class="w-full h-[58px] shrink-0 rounded-none bg-black hover:bg-[#1f1f1f] text-white font-707 font-medium text-[13px] uppercase flex items-center justify-center gap-[8px] cursor-pointer border-0 transition-colors"
             >
               <Loader2 v-if="passDownloadStatus === 'preparing'" class="size-[15px] animate-spin" />
               <Check v-else-if="passDownloadStatus === 'ready'" class="size-[15px] stroke-[2.25]" />
               <Download v-else class="size-[15px] stroke-[1.9]" />
-              <span>{{ passDownloadStatus === 'preparing' ? 'PREPARING TICKET…' : (passDownloadStatus === 'ready' ? 'TICKET READY' : 'DOWNLOAD PDF PASS') }}</span>
+              <span>{{ passDownloadStatus === 'preparing' ? 'PREPARING TICKET…' : (passDownloadStatus === 'ready' ? 'TICKET READY' : 'SAVE E-PASS') }}</span>
             </button>
           </div>
         </div>
@@ -4824,7 +4881,7 @@ more</span>
 
           <div
             @click.stop
-            class="apple-bottom-sheet-card relative z-10 w-full max-h-[85%] bg-[#f2f2f2] border-t border-black text-black rounded-none shadow-[0px_-8px_30px_rgba(0,0,0,0.12)] flex flex-col overflow-hidden text-left font-707"
+            class="apple-bottom-sheet-card relative z-10 w-full max-h-[85%] bg-[#f2f2f2] border-t border-black/10 text-black rounded-t-[20px] shadow-[0px_-10px_40px_rgba(0,0,0,0.16),0_-1px_3px_rgba(0,0,0,0.05)] flex flex-col overflow-hidden text-left font-707"
           >
             <!-- Sheet Header (No Divider Line) -->
             <div class="shrink-0 bg-[#f2f2f2] px-[24px] pt-[26px] pb-[10px] flex items-center justify-between select-none">
@@ -5015,7 +5072,7 @@ import { clampLogoHeight, clampLogoVerticalPosition, logoImageWidth, TICKET_LOGO
 import { ref, reactive, computed, watch, nextTick, onMounted, onUnmounted, inject } from 'vue';
 import QRCode from 'qrcode';
 import { PLACES_KEY, PAUSED_ALERT_KEY, placeStatus, placeKey, configuredLimit, type PlaceStatus } from '../../services/places.ts';
-import { LIVE_PASS_KEY, SESSIONS_ANSWER_KEY, WISHLIST_ANSWER_KEY, type PassSession, type PassWishlistItem } from './livePass.ts';
+import { LIVE_PASS_KEY, SESSIONS_ANSWER_KEY, WISHLIST_ANSWER_KEY, ENGRAVING_ANSWER_KEY, type PassSession, type PassWishlistItem, type PassEngravingItem } from './livePass.ts';
 import { normalizeCtaAction, normalizeExternalUrl, resolveTargetPageIndex, resolveChoiceRouteOverride, DEFAULT_CHOICE_ROUTE_MODAL_PROPS } from './ctaActions.ts';
 import { resolveUploadExtensions, formatUploadHelperSummary } from './uploadFieldConfig.ts';
 import { responsiveImgAttrs, placeholderStyle, sizedUrl, isVideoUrl } from '../../services/responsiveImage.ts';
@@ -5043,6 +5100,8 @@ import AccessVerificationWidget, {
   type VerificationFallbackRequestPayload
 } from './widgets/AccessVerificationWidget.vue';
 import MenuCatalogWidget from './widgets/MenuCatalogWidget.vue';
+import EngravingOrderWidget from './widgets/EngravingOrderWidget.vue';
+import { ENGRAVING_SAMPLE_ITEMS, resolveEngravingFont } from '../../utils/engravingDefaults.ts';
 import VerificationOrbOverlay from './widgets/VerificationOrbOverlay.vue';
 import { FIGMA_ASSETS } from '../../constants/figmaAssets.ts';
 import { COUNTRY_CODES, type CountryCodeItem } from '../../constants/countryCodes.ts';
@@ -5081,10 +5140,11 @@ import {
   Paperclip,
   Loader2,
   Download,
+  QrCode,
   Info,
   Link2
 } from 'lucide-vue-next';
-import { fetchPublicQueueNow } from '../hub/hubUtils.ts';
+import { fetchPublicQueueNow, formatAccessCode } from '../hub/hubUtils.ts';
 import { uploadMediaDirectly } from '../../services/mediaService.ts';
 import type { ActivationPage } from '../../types/editor.ts';
 
@@ -6056,6 +6116,9 @@ function isWidgetSetupModalOpen(widget: any): boolean {
   if (widget.type === 'MenuCatalog') {
     return editorStore.isMenuCatalogSidebarOpen;
   }
+  if (widget.type === 'EngravingOrder') {
+    return editorStore.isEngravingSidebarOpen;
+  }
   if (widget.type === 'ModalOverlay') {
     return editorStore.isModalSidebarOpen;
   }
@@ -6088,6 +6151,8 @@ function handleAdjustWidget(widget: any) {
     editorStore.openVerificationSidebar();
   } else if (widget.type === 'MenuCatalog') {
     editorStore.openMenuCatalogSidebar();
+  } else if (widget.type === 'EngravingOrder') {
+    editorStore.openEngravingSidebar();
   } else if (widget.type === 'ModalOverlay') {
     editorStore.openModalSidebar();
   } else if (widget.type === 'GuestEPass' || widget.type === 'LiveQueuePass') {
@@ -6186,7 +6251,7 @@ function goToNextPage(formData?: Record<string, any>, targetPageId?: string) {
     const currentPage = editorStore.pages[currentIdx];
     const targetHasPass = Boolean(targetPage?.widget_tree?.some(w => !w.isHidden && (w.type === 'GuestEPass' || w.type === 'LiveQueuePass')));
     const targetHasQueue = Boolean(targetPage?.widget_tree?.some(w => !w.isHidden && (w.type === 'LiveQueuePass' || (w.type === 'GuestEPass' && w.props?.passMode === 'queue'))));
-    const currentHasForm = Boolean(currentPage?.widget_tree?.some(w => !w.isHidden && (w.type === 'RegistrationForm' || w.type === 'RaffleForm' || w.type === 'MultipleChoice')));
+    const currentHasForm = Boolean(currentPage?.widget_tree?.some(w => !w.isHidden && (w.type === 'RegistrationForm' || w.type === 'RaffleForm' || w.type === 'MultipleChoice' || w.type === 'EngravingOrder')));
     if (props.interceptPreviewSubmit && (targetHasPass || (currentHasForm && nextIdx === editorStore.pages.filter(p => p.kind !== 'ticket' && p.kind !== 'email' && p.audience !== 'vip').length - 1))) {
       emit('preview-submit', { nextIdx, isQueue: targetHasQueue, isPass: targetHasPass });
       return;
@@ -6317,6 +6382,9 @@ function collectPageAnswers(): Record<string, any> {
   }
   if (activeQueueWishlist.value.length > 0) {
     formData[WISHLIST_ANSWER_KEY] = activeQueueWishlist.value.map(e => ({ ...e }));
+  }
+  if (activeQueueEngravingOrder.value.length > 0) {
+    formData[ENGRAVING_ANSWER_KEY] = activeQueueEngravingOrder.value.map(item => ({ ...item }));
   }
   return formData;
 }
@@ -6621,6 +6689,76 @@ const isMenuCatalogFocusedPage = computed(() =>
   !isTicketPage.value && (activePage.value?.widget_tree || []).some(w => w.type === 'MenuCatalog' && !w.isHidden)
 );
 
+const isEngravingFocusedPage = computed(() =>
+  !isTicketPage.value && (activePage.value?.widget_tree || []).some(w => w.type === 'EngravingOrder' && !w.isHidden)
+);
+
+const campaignEngravingWidget = computed(() => {
+  const pagesToScan = Array.isArray(props.campaignPages) && props.campaignPages.length > 0
+    ? props.campaignPages
+    : editorStore.pages;
+  for (const p of pagesToScan) {
+    const found = (p?.widget_tree || []).find(w => w.type === 'EngravingOrder' && !w.isHidden);
+    if (found) return found;
+  }
+  return null;
+});
+
+const activeQueueEngravingOrder = computed<PassEngravingItem[]>(() => {
+  if (isLivePass.value && Array.isArray(livePass?.engravingOrder) && livePass.engravingOrder.length > 0) {
+    return livePass.engravingOrder;
+  }
+  return editorStore.draftEngravingOrder || [];
+});
+
+const displayQueueEngravingItems = computed<PassEngravingItem[]>(() => {
+  if (activeQueueEngravingOrder.value.length > 0) return activeQueueEngravingOrder.value;
+  if (!props.isLivePage && !props.isPreviewModal && campaignEngravingWidget.value) {
+    return ENGRAVING_SAMPLE_ITEMS.slice(0, 3);
+  }
+  return [];
+});
+
+const showQueueEngravingModule = computed(() =>
+  displayQueueEngravingItems.value.length > 0
+);
+
+function getQueueEngravingItemStyle(item: PassEngravingItem) {
+  const font = resolveEngravingFont(item.fontId, campaignEngravingWidget.value?.props?.fontLabelOverrides);
+  const scale = font.summaryScale ?? 1;
+  return {
+    fontFamily: item.fontFamily || font.fontFamily,
+    fontWeight: font.fontWeight ?? 400,
+    fontStyle: font.fontStyle ?? 'normal',
+    letterSpacing: font.letterSpacing ?? '0.02em',
+    fontSize: `${Math.round(20 * scale)}px`
+  };
+}
+
+function handleEngravingOrderChange(items: PassEngravingItem[]) {
+  editorStore.draftEngravingOrder = (items || []).map(item => ({ ...item }));
+}
+
+function handleEngravingOrderConfirm(widget: any, items: PassEngravingItem[]) {
+  handleEngravingOrderChange(items);
+  handleActionButtonClick(widget, 'primary');
+}
+
+const engravingComponentRefs = new Map<string, { triggerPrimaryAction?: () => void }>();
+const engravingUiStates = reactive<Record<string, { pendingCount: number; isEditing: boolean; sheetOpen: boolean }>>({});
+
+function setEngravingRef(widgetId: string, el: unknown) {
+  if (el && typeof el === 'object') {
+    engravingComponentRefs.set(widgetId, el as { triggerPrimaryAction?: () => void });
+  } else {
+    engravingComponentRefs.delete(widgetId);
+  }
+}
+
+function handleEngravingUiState(widgetId: string, st: { pendingCount: number; isEditing: boolean; sheetOpen: boolean }) {
+  engravingUiStates[widgetId] = st;
+}
+
 const menuCatalogSelectedCounts = reactive<Record<string, number>>({});
 const menuCatalogActiveQty = reactive<Record<string, number>>({});
 const menuCatalogActiveMaxQty = reactive<Record<string, number>>({});
@@ -6725,6 +6863,14 @@ function handleMenuCatalogRightCtaClick(widget: any) {
 }
 
 function handlePrimaryStickyClick(widget: any) {
+  if (widget?.type === 'EngravingOrder') {
+    if (!props.isLivePage && !props.isPreviewModal) {
+      handleActionButtonClick(widget, 'primary');
+    } else {
+      engravingComponentRefs.get(widget.id)?.triggerPrimaryAction?.();
+    }
+    return;
+  }
   if (widget?.type === 'MenuCatalog') {
     if (isMenuWishlistEnabled(widget) && (menuCatalogSelectedCounts[widget.id] || 0) > 0) {
       openMenuCatalogWishlistSheet(widget.id);
@@ -6747,6 +6893,8 @@ function handlePrimaryStickyClick(widget: any) {
       }
       return;
     }
+    openQueuePassDetailsSheet(widget);
+    return;
   }
   handleActionButtonClick(widget, 'primary');
 }
@@ -7191,12 +7339,13 @@ function handleButtonClick(widget: any, target: 'primary' | 'secondary' = 'prima
   }
 }
 
-function triggerPassSaveAction(widget: any) {
+function triggerPassSaveAction(widget: any, allowLiveQueueDetails = false) {
   const passWidget = findPassWidget(widget) || widget;
   const isStandardEPass = passWidget?.type === 'GuestEPass' && passWidget?.props?.passMode !== 'queue';
+  const canShowSaveSheet = isStandardEPass || (allowLiveQueueDetails && isQueuePass(passWidget));
   const walletEnabled = passWidget?.props?.showWalletOption !== false && passWidget?.props?.showWalletButton !== false;
   const hasDeviceWallet = showAppleWalletButton.value || showGoogleWalletButton.value;
-  if (isStandardEPass && walletEnabled && hasDeviceWallet && !(isLivePass.value && livePass?.waitlisted)) {
+  if (canShowSaveSheet && walletEnabled && hasDeviceWallet && !(isLivePass.value && livePass?.waitlisted)) {
     savePassSheetWidget.value = passWidget;
     return;
   }
@@ -9441,6 +9590,7 @@ function modalRequiresFormValidation(widget: any, target: 'primary' | 'secondary
 
 function isButtonInactive(widget: any, target: 'primary' | 'secondary' = 'primary'): boolean {
   if (!widget) return false;
+  if (widget.type === 'EngravingOrder') return false;
   if (widget.props?.disabled) return true;
   const fallbackPrimary = (widget.type === 'GuestEPass' || widget.type === 'LiveQueuePass') ? 'download-pass' : 'submit';
   const rawAction = target === 'secondary'
@@ -9481,13 +9631,13 @@ function getButtonCustomStyle(
 ): Record<string, any> | undefined {
   const variant = target === 'secondary'
     ? widget?.props?.secondaryVariant
-    : (widget?.props?.variant || widget?.props?.buttonVariant);
+    : (widget?.props?.variant || widget?.props?.buttonVariant || (widget?.type === 'EngravingOrder' ? widget?.props?.primaryButtonVariant : undefined));
   if (variant !== 'custom' || isButtonInactive(widget, target)) {
     return baseStyle;
   }
   const rawHex = target === 'secondary'
     ? widget?.props?.secondaryCustomColor
-    : widget?.props?.customColor;
+    : (widget?.props?.customColor || (widget?.type === 'EngravingOrder' ? widget?.props?.primaryButtonColor : undefined));
   const hex = normalizeHex(rawHex, target === 'secondary' ? '#111111' : '#0D72CB');
   return {
     ...(baseStyle || {}),
@@ -9754,9 +9904,7 @@ const stickyButtonForThisPage = computed(() => {
     if (w.isHidden || (w.type !== 'GuestEPass' && w.type !== 'LiveQueuePass')) return false;
     if (w.type === 'LiveQueuePass' || w.props?.passMode === 'queue') {
       if (isLivePass.value && livePass?.waitlisted) return false;
-      const st = getQueueStatus(w);
-      if (st.kind === 'red' || st.kind === 'black') return true;
-      if (campaignMenuCatalogWidget.value) return true;
+      return true;
     }
     return Boolean(
       (w.props?.isCtaEnabled ?? (!!w.props?.buttonText || !!w.props?.ctaLabel || !!w.props?.showButton || !!w.props?.showStickyButton)) &&
@@ -9791,6 +9939,16 @@ const stickyButtonForThisPage = computed(() => {
     return true;
   });
   if (menuCatalogWithStickyCta) return menuCatalogWithStickyCta;
+
+  // 1e. Check if active page has a visible EngravingOrder with sticky-bottom (default)
+  // Suppress outer sticky CTA while its internal Order List & Confirm Sheet is open
+  const engravingWithStickyCta = activePage.value.widget_tree.find(w =>
+    !w.isHidden &&
+    w.type === 'EngravingOrder' &&
+    w.props?.positionMode !== 'in-flow' &&
+    !engravingUiStates[w.id]?.sheetOpen
+  );
+  if (engravingWithStickyCta) return engravingWithStickyCta;
 
   // 2. Check if active page has an independent visible ActionButton with sticky-bottom
   const localBtn = activePage.value.widget_tree.find(w => !w.isHidden && w.type === 'ActionButton' && w.props?.positionMode === 'sticky-bottom');
@@ -10970,12 +11128,12 @@ function getAccessId(widget: any) {
   // On a live page only the server-issued code is real; the widget's own value
   // is the editor placeholder and must never be shown to a guest as theirs.
   if (isLivePass.value) {
-    if (livePass!.status === 'ready') return livePass!.code;
+    if (livePass!.status === 'ready') return formatAccessCode(livePass!.code) || livePass!.code;
     return livePass!.status === 'error' ? '—' : 'ISSUING…';
   }
   // Editor: the system issues a fresh ID per guest at submission. Show one in
   // the same format so the design reads like a real pass, never a fixed code.
-  return sampleAccessId;
+  return formatAccessCode(sampleAccessId);
 }
 
 function getGuestType(widget: any) {

@@ -435,7 +435,7 @@ const samplePdfFilename = computed(() => {
     .replace(/[^a-z0-9]+/gi, '-')
     .replace(/(^-|-$)/g, '')
     .toLowerCase() || 'ticket';
-  return `${slug}-707-K92F.pdf`;
+  return `${slug}-707-K92.pdf`;
 });
 
 function handleSelectEmailPage() {

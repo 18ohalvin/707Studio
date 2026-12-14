@@ -12,7 +12,7 @@
     <div class="sm:hidden w-10 h-1 bg-black/20 rounded-full mx-auto mt-2.5 mb-1 shrink-0 self-center" />
 
     <!-- Compact Pixelmator Single-Row Header -->
-    <div class="flex items-center justify-between gap-2 px-[16px] pt-[14px] pb-[11px] shrink-0 w-full border-b-[0.5px] border-[#f0f0f0]">
+    <div class="flex items-center justify-between gap-2 px-[24px] pt-[18px] pb-[14px] shrink-0 w-full">
       <div class="flex items-center gap-2 min-w-0">
         <p class="font-sans font-medium text-[14px] leading-[18px] tracking-[-0.012em] text-black whitespace-nowrap">
           {{ isRaffleForm ? pick('Raffle Setup', 'Pengaturan Undian') : pick('Form Setup', 'Pengaturan Formulir') }}
@@ -39,9 +39,9 @@
 
     <!-- Single Scrollable Apple Disclosure Body (Personalize → Rules) -->
     <div class="flex-1 overflow-y-auto w-full pb-[24px] no-scrollbar flex flex-col">
-      <!-- Personalize Section Label -->
-      <div class="px-[18px] pt-[12px] pb-[4px] flex items-center justify-between">
-        <span class="font-sans text-[11px] font-medium tracking-normal text-black/45">
+      <!-- Personalize Group Label (Only group headers carry a crisp bottom divider) -->
+      <div class="inspector-group-header mx-[24px] pt-[18px] pb-[10px] mb-[6px] flex items-center justify-between">
+        <span class="font-sans text-[13.5px] font-semibold tracking-[-0.01em] text-black">
           {{ pick('Personalize', 'Personalisasi') }}
         </span>
       </div>
@@ -53,7 +53,7 @@
         :default-open="true"
         :summary="showSizePicker ? (raffleSizeSystem && raffleSizeSystem !== 'Custom' ? `${raffleSizeSystem} · ${raffleSizes.length}` : pick('{count} options', '{count} opsi', { count: raffleSizes.length })) : pick('Off', 'Nonaktif')"
       >
-        <div class="flex flex-col gap-[14px] px-[20px] py-[16px] w-full border-b border-[#f0f0f0]">
+        <div class="flex flex-col gap-[32px] px-[20px] py-[16px] w-full border-b border-[#f0f0f0]">
           <!-- 1-Tap On/Off Switch -->
           <div class="flex items-center justify-between gap-3 w-full">
             <div class="flex flex-col min-w-0">
@@ -177,15 +177,9 @@
       <!-- 1. Fields Manager (Open by default) -->
       <InspectorSection :title="isRaffleForm ? pick('Guest Details', 'Data Peserta') : pick('Fields', 'Kolom Formulir')" :default-open="true" :summary="pick('{count} active', '{count} aktif', { count: fields.length })">
       <!-- Section: Form Fields Manager -->
-      <div class="content-stretch flex flex-col gap-[14px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
-        <div class="flex items-center justify-between w-full">
-          <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-            {{ pick('Fields ({count})', 'Kolom ({count})', { count: fields.length }) }}
-          </p>
-        </div>
-
-        <!-- Minimalist 2-Row Fields List (Full-width field label, zero clipping) -->
-        <div class="flex flex-col gap-[8px] w-full">
+      <div class="content-stretch flex flex-col gap-[24px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
+        <!-- Minimalist 2-Row Fields List (16px Crisp Card Gap) -->
+        <div class="flex flex-col gap-[16px] w-full">
           <div 
             v-for="(field, index) in fields" 
             :key="field.id"
@@ -379,7 +373,7 @@
         </div>
       </div>
 
-      <!-- Section: Add Preset Fields -->
+        <!-- Section: Add Preset Fields -->
       <div class="content-stretch flex flex-col gap-[12px] items-start p-[24px] shrink-0 w-full">
         <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
           {{ pick('Add Field', 'Tambah Kolom') }}
@@ -396,82 +390,13 @@
             <span>{{ preset.displayLabel }}</span>
           </button>
         </div>
-
-        <!-- Inline "Why we need this" Helper Link Toggle + Copy Editor -->
-        <div class="flex flex-col gap-[8px] w-full pt-4 mt-2 border-t border-[#f0f0f0]">
-          <div class="flex items-center justify-between gap-2 w-full">
-            <div class="flex items-center gap-1.5 min-w-0">
-              <span class="font-707 font-medium text-[12px] leading-[16px] text-black truncate">
-                {{ pick('"Why we need this" link', 'Tautan "Kenapa diperlukan"') }}
-              </span>
-              <InfoHint :text="pick('Shows a subtle helper link below the form fields that opens a bottom sheet explaining why guest details are requested.', 'Menampilkan tautan kecil di bawah kolom formulir yang membuka pop-up penjelasan kenapa data tamu diminta.')" />
-            </div>
-            <div class="flex items-center gap-2 shrink-0">
-              <button
-                v-if="showWhyWeNeedThis"
-                type="button"
-                @click="showWhyHelperCopy = !showWhyHelperCopy"
-                class="inline-flex items-center gap-0.5 text-[11px] font-medium text-[#0D72CB] hover:underline bg-transparent border-0 p-0 cursor-pointer"
-              >
-                <span>{{ showWhyHelperCopy ? pick('Hide', 'Tutup') : pick('Edit', 'Ubah') }}</span>
-              </button>
-              <button
-                type="button"
-                role="switch"
-                :aria-checked="showWhyWeNeedThis"
-                @click="toggleShowWhyWeNeedThis"
-                class="apple-glass-switch h-[20px] w-[36px] focus:outline-none cursor-pointer"
-                :class="{ 'is-on': showWhyWeNeedThis }"
-              >
-                <span
-                  aria-hidden="true"
-                  class="apple-glass-switch-thumb size-[16px]"
-                  :class="showWhyWeNeedThis ? 'translate-x-[16px]' : 'translate-x-0'"
-                />
-              </button>
-            </div>
-          </div>
-
-          <div v-if="showWhyWeNeedThis && showWhyHelperCopy" class="flex flex-col gap-[8px] pt-1">
-            <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black flex h-[34px] items-center px-[11px] rounded-[8px] bg-white transition-colors">
-              <input
-                v-model="whyWeNeedThisLabel"
-                type="text"
-                :placeholder="pick('Why we need this', 'Kenapa data ini diperlukan')"
-                class="w-full pr-[28px] text-[12px] font-707 text-black bg-transparent outline-none placeholder:text-neutral-400"
-              />
-              <AiRefineButton
-                :text="whyWeNeedThisLabel"
-                field-role="notice link"
-                :widget-type="currentWidget?.type || 'RegistrationForm'"
-                @apply="whyWeNeedThisLabel = $event"
-              />
-            </div>
-            <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black flex min-h-[68px] items-start px-[11px] py-[7px] rounded-[8px] bg-white transition-colors">
-              <textarea
-                v-model="whyWeNeedThisBody"
-                rows="3"
-                :placeholder="pick('We only use your contact details to deliver your e-pass and send live event updates. Your information stays private and will never be shared.', 'Kami hanya menggunakan data kontakmu untuk mengirim tiket dan pembaruan acara. Datamu dijaga privasinya dan tidak akan dibagikan.')"
-                class="w-full pr-[28px] text-[12px] font-707 text-black bg-transparent outline-none resize-y placeholder:text-neutral-400 leading-[17px]"
-              />
-              <AiRefineButton
-                :text="whyWeNeedThisBody"
-                field-role="modal body"
-                :widget-type="currentWidget?.type || 'RegistrationForm'"
-                :sibling-context="whyWeNeedThisLabel"
-                :multiline="true"
-                @apply="whyWeNeedThisBody = $event"
-              />
-            </div>
-          </div>
-        </div>
       </div>
       </InspectorSection>
 
       <!-- 2. Heading & Typography -->
       <InspectorSection :title="pick('Heading & Text Style', 'Judul & Gaya Teks')" :summary="title || pick('Heading', 'Judul')">
       <!-- Title & Subtitle Input -->
-      <div class="content-stretch flex flex-col gap-[14px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
+      <div class="content-stretch flex flex-col gap-[32px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
         <!-- Widget Title -->
         <div class="flex flex-col gap-[6px] w-full">
           <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
@@ -568,13 +493,51 @@
       </div>
       </InspectorSection>
 
+      <!-- 2b. Toggle-to-Expand: "Why we need this" Helper Note -->
+      <InspectorSection
+        :title="pick('&quot;Why we need this&quot; Note', 'Catatan &quot;Kenapa diperlukan&quot;')"
+        :subtitle="pick('Helper link below fields explaining data privacy.', 'Tautan kecil di bawah kolom untuk jelaskan privasi data.')"
+        :toggleable="true"
+        :enabled="showWhyWeNeedThis"
+        @toggle="toggleShowWhyWeNeedThis"
+      >
+        <div class="flex flex-col gap-[8px] w-full">
+          <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black flex h-[34px] items-center px-[11px] rounded-[8px] bg-white transition-colors">
+            <input
+              v-model="whyWeNeedThisLabel"
+              type="text"
+              :placeholder="pick('Why we need this', 'Kenapa data ini diperlukan')"
+              class="w-full pr-[28px] text-[12px] font-707 text-black bg-transparent outline-none placeholder:text-neutral-400"
+            />
+            <AiRefineButton
+              :text="whyWeNeedThisLabel"
+              field-role="notice link"
+              :widget-type="currentWidget?.type || 'RegistrationForm'"
+              @apply="whyWeNeedThisLabel = $event"
+            />
+          </div>
+          <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black flex min-h-[68px] items-start px-[11px] py-[7px] rounded-[8px] bg-white transition-colors">
+            <textarea
+              v-model="whyWeNeedThisBody"
+              rows="3"
+              :placeholder="pick('We only use your contact details to deliver your e-pass and send live event updates. Your information stays private and will never be shared.', 'Kami hanya menggunakan data kontakmu untuk mengirim tiket dan pembaruan acara. Datamu dijaga privasinya dan tidak akan dibagikan.')"
+              class="w-full pr-[28px] text-[12px] font-707 text-black bg-transparent outline-none resize-y placeholder:text-neutral-400 leading-[17px]"
+            />
+            <AiRefineButton
+              :text="whyWeNeedThisBody"
+              field-role="modal body"
+              :widget-type="currentWidget?.type || 'RegistrationForm'"
+              :sibling-context="whyWeNeedThisLabel"
+              :multiline="true"
+              @apply="whyWeNeedThisBody = $event"
+            />
+          </div>
+        </div>
+      </InspectorSection>
+
       <!-- 3. Validation Summary (RegistrationForm only — keeps Raffle Setup compact to 3 calm sections) -->
       <InspectorSection v-if="!isRaffleForm" :title="pick('Field Rules', 'Ringkasan Kolom')" :summary="pick('{req}/{total} required', '{req}/{total} wajib', { req: requiredFieldsCount, total: fields.length })">
-      <div class="content-stretch flex flex-col gap-[14px] items-start p-[24px] shrink-0 w-full">
-        <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-          {{ pick('Field Summary', 'Ringkasan Kolom') }}
-        </p>
-
+      <div class="content-stretch flex flex-col gap-[24px] items-start p-[24px] shrink-0 w-full">
         <!-- Stats Overview Cards -->
         <div class="grid grid-cols-2 gap-2.5 w-full">
           <div class="p-3 rounded-[8px] bg-neutral-50 border border-neutral-200/80 flex flex-col gap-0.5">
@@ -589,60 +552,29 @@
       </div>
       </InspectorSection>
 
-      <!-- Distinct RULES Group (Always Last Section) -->
+      <!-- Distinct RULES Group (Only group headers carry a crisp bottom divider) -->
       <template v-if="editorStore.currentProjectId && !editorStore.isTemplateMode">
-        <div class="mx-[16px] mt-[12px] mb-[6px] pt-[12px] border-t-[0.5px] border-black/[0.08] flex items-center justify-between gap-2">
-          <span class="inline-flex items-center gap-1.5 font-sans text-[11px] font-semibold tracking-normal text-[#111111]">
-            <SlidersHorizontal class="size-[11.5px] text-black/65" />
+        <div class="inspector-group-header mx-[24px] mt-[24px] pt-[12px] pb-[10px] mb-[6px] flex items-center justify-between gap-2">
+          <span class="inline-flex items-center gap-1.5 font-sans text-[13.5px] font-semibold tracking-[-0.01em] text-black">
+            <SlidersHorizontal class="size-[13px] text-black/75" />
             <span>{{ pick('Rules', 'Aturan') }}</span>
           </span>
-          <span class="font-sans text-[10.5px] font-normal text-black/40">
+          <span class="font-sans text-[11px] font-normal text-black/45">
             {{ rulesSaving ? pick('Saving…', 'Menyimpan…') : pick('Auto-saved', 'Tersimpan') }}
           </span>
         </div>
 
+        <!-- Rule 1: Spot Limit & Waitlist (Toggle-to-Expand) -->
         <InspectorSection
           :title="pick('Spot Limit & Waitlist', 'Kuota & Daftar Tunggu')"
-          :default-open="false"
-          tone="rules"
-          :active="campaignRules.capacity.enabled"
-          :summary="campaignRules.capacity.enabled
-            ? `${campaignRules.capacity.maxRegistrations} ${campaignRules.capacity.countUnit === 'pax' ? pick('guests', 'tamu') : pick('spots', 'slot')}`
-            : pick('Unlimited', 'Tak terbatas')"
+          :subtitle="campaignRules.capacity.enabled
+            ? pick('Caps sign-ups and closes or waitlists extras.', 'Batasi pendaftaran, lalu tutup atau masuk daftar tunggu.')
+            : pick('Unlimited sign-ups allowed.', 'Pendaftaran tidak dibatasi.')"
+          :toggleable="true"
+          :enabled="campaignRules.capacity.enabled"
+          @toggle="toggleCapacityEnabled"
         >
-        <div class="flex flex-col gap-[16px] px-[20px] py-[16px] w-full border-b border-[#f0f0f0]">
-          <!-- Master Toggle -->
-          <div class="flex items-center justify-between gap-3">
-            <div class="flex flex-col gap-[2px] min-w-0">
-              <div class="flex items-center gap-1.5">
-                <span class="font-707 font-medium text-[12px] leading-[16px] text-black">
-                  {{ pick('Limit Total Spots', 'Batasi Total Kuota') }}
-                </span>
-                <span v-if="rulesSaving" class="text-[10px] font-medium text-[#0D72CB]">{{ pick('Saving…', 'Menyimpan…') }}</span>
-              </div>
-              <span class="font-707 text-[11px] leading-[15px] text-neutral-500">
-                {{ campaignRules.capacity.enabled
-                  ? pick('Caps sign-ups and closes or waitlists extras.', 'Batasi pendaftaran, lalu tutup atau masuk daftar tunggu.')
-                  : pick('Unlimited sign-ups allowed.', 'Pendaftaran tidak dibatasi.') }}
-              </span>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              :aria-checked="campaignRules.capacity.enabled"
-              @click="toggleCapacityEnabled"
-              class="apple-glass-switch h-[22px] w-[40px] shrink-0 focus:outline-none cursor-pointer"
-              :class="{ 'is-on': campaignRules.capacity.enabled }"
-            >
-              <span
-                aria-hidden="true"
-                class="apple-glass-switch-thumb h-[17px] w-[17px]"
-                :class="campaignRules.capacity.enabled ? 'translate-x-[18px]' : 'translate-x-0'"
-              />
-            </button>
-          </div>
-
-          <template v-if="campaignRules.capacity.enabled">
+          <div class="flex flex-col gap-[32px] w-full">
             <!-- Limit Mode Segmented -->
             <div class="flex flex-col gap-1.5">
               <span class="text-[11px] font-medium text-neutral-600">{{ pick('Count Spots By', 'Hitung Kuota Per') }}</span>
@@ -757,138 +689,86 @@
                 >{{ pick('Auto', 'Otomatis') }}</button>
               </div>
             </div>
-          </template>
-        </div>
-      </InspectorSection>
+          </div>
+        </InspectorSection>
 
-        <!-- 5. Approval & Duplicate Guard -->
+        <!-- Rule 2: One Entry Per Guest (Toggle-to-Expand) -->
         <InspectorSection
-          :title="pick('Approval & Duplicates', 'Persetujuan & Data Ganda')"
-          :default-open="false"
-          tone="rules"
-          :active="campaignRules.approval.enabled || campaignRules.duplicateGuard.enabled"
-          :summary="approvalAndDupSummary"
+          :title="pick('One Entry Per Guest', 'Satu Pendaftaran Per Tamu')"
+          :subtitle="pick('Checks matching phone or email.', 'Cek kesamaan nomor HP atau email.')"
+          :toggleable="true"
+          :enabled="campaignRules.duplicateGuard.enabled"
+          @toggle="toggleDuplicateGuard"
         >
-        <div class="flex flex-col gap-[16px] px-[20px] py-[16px] w-full border-b border-[#f0f0f0]">
-          <!-- One Entry Per Guest (Duplicate Guard) -->
-          <div class="flex flex-col gap-2">
-            <div class="flex items-center justify-between gap-3">
-              <div class="flex flex-col gap-[2px] min-w-0">
-                <span class="font-707 font-medium text-[12px] leading-[16px] text-black">
-                  {{ pick('One Entry Per Guest', 'Satu Pendaftaran Per Tamu') }}
-                </span>
-                <span class="font-707 text-[11px] leading-[15px] text-neutral-500">
-                  {{ pick('Checks matching phone or email.', 'Cek kesamaan nomor HP atau email.') }}
-                </span>
-              </div>
+          <div class="grid grid-cols-2 gap-1 p-0.5 rounded-[9px] bg-black/[0.045] w-full">
+            <button
+              type="button"
+              @click="setDuplicateAction('return_existing')"
+              class="h-[28px] rounded-[7px] text-[11px] font-medium transition-all cursor-pointer"
+              :class="campaignRules.duplicateGuard.onDuplicate === 'return_existing' ? 'bg-white text-black shadow-xs' : 'text-neutral-600'"
+            >
+              {{ pick('Show Existing Pass', 'Tampilkan Tiket Lama') }}
+            </button>
+            <button
+              type="button"
+              @click="setDuplicateAction('block')"
+              class="h-[28px] rounded-[7px] text-[11px] font-medium transition-all cursor-pointer"
+              :class="campaignRules.duplicateGuard.onDuplicate === 'block' ? 'bg-white text-black shadow-xs' : 'text-neutral-600'"
+            >
+              {{ pick('Block Entry', 'Tolak Daftar') }}
+            </button>
+          </div>
+        </InspectorSection>
+
+        <!-- Rule 3: Approve Guests First (Toggle-to-Expand) -->
+        <InspectorSection
+          :title="pick('Approve Guests First', 'Setujui Tamu Dulu')"
+          :subtitle="campaignRules.approval.enabled
+            ? pick('Hold QR pass until you approve in Hub.', 'Tahan tiket QR hingga kamu setujui di Hub.')
+            : pick('Guests get their QR pass right away.', 'Tamu langsung dapat tiket QR.')"
+          :toggleable="true"
+          :enabled="campaignRules.approval.enabled"
+          @toggle="toggleApprovalEnabled"
+        >
+          <div class="flex flex-col gap-[32px] w-full">
+            <div class="grid grid-cols-2 gap-1 p-0.5 rounded-[9px] bg-black/[0.045]">
+              <button
+                type="button"
+                @click="setApprovalDispatch('confirm')"
+                class="h-[28px] rounded-[7px] text-[11px] font-medium transition-all cursor-pointer"
+                :class="campaignRules.approval.dispatchMode === 'confirm' ? 'bg-white text-black shadow-xs' : 'text-neutral-600'"
+              >
+                {{ pick('Ask First', 'Tanya Dulu') }}
+              </button>
+              <button
+                type="button"
+                @click="setApprovalDispatch('auto')"
+                class="h-[28px] rounded-[7px] text-[11px] font-medium transition-all cursor-pointer"
+                :class="campaignRules.approval.dispatchMode === 'auto' ? 'bg-white text-black shadow-xs' : 'text-neutral-600'"
+              >
+                {{ pick('Send Right Away', 'Langsung Kirim') }}
+              </button>
+            </div>
+
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11.5px] font-medium text-neutral-600">{{ pick('Send not-selected email', 'Kirim email jika tidak terpilih') }}</span>
               <button
                 type="button"
                 role="switch"
-                :aria-checked="campaignRules.duplicateGuard.enabled"
-                @click="toggleDuplicateGuard"
-                class="apple-glass-switch h-[22px] w-[40px] shrink-0 focus:outline-none cursor-pointer"
-                :class="{ 'is-on': campaignRules.duplicateGuard.enabled }"
+                :aria-checked="campaignRules.approval.sendDeclinedEmail"
+                @click="toggleSendDeclinedEmail"
+                class="apple-glass-switch h-[20px] w-[36px] shrink-0 focus:outline-none cursor-pointer"
+                :class="{ 'is-on': campaignRules.approval.sendDeclinedEmail }"
               >
                 <span
                   aria-hidden="true"
-                  class="apple-glass-switch-thumb h-[17px] w-[17px]"
-                  :class="campaignRules.duplicateGuard.enabled ? 'translate-x-[18px]' : 'translate-x-0'"
+                  class="apple-glass-switch-thumb h-[15px] w-[15px]"
+                  :class="campaignRules.approval.sendDeclinedEmail ? 'translate-x-[16px]' : 'translate-x-0'"
                 />
               </button>
             </div>
-
-            <div v-if="campaignRules.duplicateGuard.enabled" class="grid grid-cols-2 gap-1 p-0.5 rounded-[9px] bg-black/[0.045]">
-              <button
-                type="button"
-                @click="setDuplicateAction('return_existing')"
-                class="h-[26px] rounded-[7px] text-[11px] font-medium transition-all cursor-pointer"
-                :class="campaignRules.duplicateGuard.onDuplicate === 'return_existing' ? 'bg-white text-black shadow-xs' : 'text-neutral-600'"
-              >
-                {{ pick('Show Existing Pass', 'Tampilkan Tiket Lama') }}
-              </button>
-              <button
-                type="button"
-                @click="setDuplicateAction('block')"
-                class="h-[26px] rounded-[7px] text-[11px] font-medium transition-all cursor-pointer"
-                :class="campaignRules.duplicateGuard.onDuplicate === 'block' ? 'bg-white text-black shadow-xs' : 'text-neutral-600'"
-              >
-                {{ pick('Block Entry', 'Tolak Daftar') }}
-              </button>
-            </div>
           </div>
-
-          <div class="h-[0.5px] bg-black/[0.08] w-full" />
-
-          <!-- Approve Guests First -->
-          <div class="flex flex-col gap-2.5">
-            <div class="flex items-center justify-between gap-3">
-              <div class="flex flex-col gap-[2px] min-w-0">
-                <span class="font-707 font-medium text-[12px] leading-[16px] text-black">
-                  {{ pick('Approve Guests First', 'Setujui Tamu Dulu') }}
-                </span>
-                <span class="font-707 text-[11px] leading-[15px] text-neutral-500">
-                  {{ campaignRules.approval.enabled
-                    ? pick('Hold QR pass until you approve in Hub.', 'Tahan tiket QR hingga kamu setujui di Hub.')
-                    : pick('Guests get their QR pass right away.', 'Tamu langsung dapat tiket QR.') }}
-                </span>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                :aria-checked="campaignRules.approval.enabled"
-                @click="toggleApprovalEnabled"
-                class="apple-glass-switch h-[22px] w-[40px] shrink-0 focus:outline-none cursor-pointer"
-                :class="{ 'is-on': campaignRules.approval.enabled }"
-              >
-                <span
-                  aria-hidden="true"
-                  class="apple-glass-switch-thumb h-[17px] w-[17px]"
-                  :class="campaignRules.approval.enabled ? 'translate-x-[18px]' : 'translate-x-0'"
-                />
-              </button>
-            </div>
-
-            <template v-if="campaignRules.approval.enabled">
-              <div class="grid grid-cols-2 gap-1 p-0.5 rounded-[9px] bg-black/[0.045]">
-                <button
-                  type="button"
-                  @click="setApprovalDispatch('confirm')"
-                  class="h-[26px] rounded-[7px] text-[11px] font-medium transition-all cursor-pointer"
-                  :class="campaignRules.approval.dispatchMode === 'confirm' ? 'bg-white text-black shadow-xs' : 'text-neutral-600'"
-                >
-                  {{ pick('Ask First', 'Tanya Dulu') }}
-                </button>
-                <button
-                  type="button"
-                  @click="setApprovalDispatch('auto')"
-                  class="h-[26px] rounded-[7px] text-[11px] font-medium transition-all cursor-pointer"
-                  :class="campaignRules.approval.dispatchMode === 'auto' ? 'bg-white text-black shadow-xs' : 'text-neutral-600'"
-                >
-                  {{ pick('Send Right Away', 'Langsung Kirim') }}
-                </button>
-              </div>
-
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-[11px] font-medium text-neutral-600">{{ pick('Send not-selected email', 'Kirim email jika tidak terpilih') }}</span>
-                <button
-                  type="button"
-                  role="switch"
-                  :aria-checked="campaignRules.approval.sendDeclinedEmail"
-                  @click="toggleSendDeclinedEmail"
-                  class="apple-glass-switch h-[20px] w-[36px] shrink-0 focus:outline-none cursor-pointer"
-                  :class="{ 'is-on': campaignRules.approval.sendDeclinedEmail }"
-                >
-                  <span
-                    aria-hidden="true"
-                    class="apple-glass-switch-thumb h-[15px] w-[15px]"
-                    :class="campaignRules.approval.sendDeclinedEmail ? 'translate-x-[16px]' : 'translate-x-0'"
-                  />
-                </button>
-              </div>
-            </template>
-          </div>
-        </div>
-      </InspectorSection>
+        </InspectorSection>
       </template>
     </div>
   </aside>
@@ -937,13 +817,6 @@ const capacityModeOptions = computed(() => [
   { id: 'per_day' as const, label: pick('Per Day', 'Per Hari') },
   { id: 'per_option' as const, label: pick('Per Option', 'Per Opsi') }
 ]);
-
-const approvalAndDupSummary = computed(() => {
-  const parts: string[] = [];
-  if (campaignRules.value.approval.enabled) parts.push(pick('Approval', 'Persetujuan'));
-  if (campaignRules.value.duplicateGuard.enabled) parts.push(pick('1/Guest', '1/Tamu'));
-  return parts.length ? parts.join(' · ') : pick('Instant', 'Langsung');
-});
 
 function toggleCapacityEnabled() {
   const next = !campaignRules.value.capacity.enabled;
@@ -1030,7 +903,6 @@ const newRaffleSizeDraft = ref('');
 const showSizePicker = computed(() => currentWidget.value?.props?.showSizePicker !== false);
 
 // "Why we need this" helper link & bottom-sheet explanation copy (opt-in on RegistrationForm & RaffleForm)
-const showWhyHelperCopy = ref(false);
 const showWhyWeNeedThis = computed(() => currentWidget.value?.props?.showWhyWeNeedThis === true);
 
 const whyWeNeedThisLabel = computed({
@@ -1055,7 +927,6 @@ function toggleShowWhyWeNeedThis() {
   if (!currentWidget.value) return;
   const next = !showWhyWeNeedThis.value;
   editorStore.updateWidgetProps(currentWidget.value.id, { showWhyWeNeedThis: next });
-  if (next) showWhyHelperCopy.value = true;
 }
 
 const raffleSizeSystem = computed(() => String(currentWidget.value?.props?.sizeSystem || 'US Mens'));

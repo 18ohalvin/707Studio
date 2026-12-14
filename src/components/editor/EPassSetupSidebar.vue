@@ -13,7 +13,7 @@
     <div class="sm:hidden w-10 h-1 bg-black/20 rounded-full mx-auto mt-2.5 mb-1 shrink-0 self-center" />
 
     <!-- Compact Pixelmator Single-Row Header -->
-    <div class="flex items-center justify-between gap-2 px-[18px] pt-[14px] pb-[11px] shrink-0 w-full border-b-[0.5px] border-[#f0f0f0]">
+    <div class="flex items-center justify-between gap-2 px-[24px] pt-[18px] pb-[14px] shrink-0 w-full">
       <div class="flex items-center gap-2 min-w-0">
         <component :is="isLiveQueueMode ? Users : Ticket" class="size-[14.5px] text-black shrink-0 opacity-75" />
         <p class="font-sans font-medium text-[14px] leading-[18px] tracking-[-0.012em] text-black whitespace-nowrap">
@@ -33,6 +33,12 @@
 
     <!-- Single Scrollable Apple Disclosure Body (Zero Tabs) -->
     <div class="flex-1 overflow-y-auto w-full pb-[24px] no-scrollbar flex flex-col">
+      <!-- Personalize Group Label -->
+      <div class="inspector-group-header mx-[24px] pt-[18px] pb-[10px] mb-[6px] flex items-center justify-between">
+        <span class="font-sans text-[13.5px] font-semibold tracking-[-0.01em] text-black">
+          {{ pick('Personalize', 'Personalisasi') }}
+        </span>
+      </div>
       <!-- 0. Live Queue Status Naming & Live Phase Preview (LiveQueuePass Only) -->
       <InspectorSection
         v-if="isLiveQueueMode"
@@ -40,7 +46,7 @@
         :default-open="true"
         :summary="activeQueueStatusPhaseLabel"
       >
-        <div class="flex flex-col gap-[14px] p-[20px] w-full">
+        <div class="flex flex-col gap-[32px] p-[20px] w-full">
           <!-- Queue Style Toggle: Explore Freely vs Stay in Line -->
           <div class="flex flex-col gap-[6px] w-full">
             <div class="flex items-center gap-1.5">
@@ -173,7 +179,7 @@
       </div>
 
       <!-- Pass Headline & Event Venue Setup -->
-      <div class="content-stretch flex flex-col gap-[16px] items-start p-[24px] shrink-0 w-full">
+      <div class="content-stretch flex flex-col gap-[32px] items-start p-[24px] shrink-0 w-full">
         <!-- Headline (Standard E-Pass Only — Live Queue Pass uses Status Labels section above) -->
         <div v-if="!isLiveQueueMode" class="flex flex-col gap-[6px] w-full">
           <p class="font-707 font-medium text-[12px] leading-[16px] text-neutral-700">
@@ -238,172 +244,6 @@
           </div>
         </div>
 
-        <!-- VIP Access Experience Toggle (Replaces Static Public/VIP Preset) -->
-        <div class="flex flex-col gap-[10px] w-full pt-2.5 border-t border-[#f0f0f0]">
-          <div class="flex items-start justify-between gap-3 w-full">
-            <div class="flex flex-col gap-[2px] min-w-0">
-              <div class="flex items-center gap-1.5">
-                <p class="font-707 font-medium text-[12.5px] leading-[16px] text-black">
-                  {{ pick('VIP Access', 'Akses VIP') }}
-                </p>
-                <InfoHint :text="pick('Enable a private VIP invite link and VIP pass tier alongside your public flow. Public guests still get a Public pass.', 'Aktifkan tautan khusus VIP dan tier tiket VIP berdampingan dengan alur publik. Tamu publik tetap mendapat tiket Umum.')" />
-              </div>
-              <p class="font-sans text-[11px] leading-[15px] text-neutral-500">
-                {{ vipAccessEnabled
-                  ? pick('Private VIP link active alongside public sign-ups.', 'Tautan VIP privat aktif berdampingan dengan pendaftaran umum.')
-                  : pick('Public only. Turn on for a private VIP invite link & flow.', 'Khusus publik. Aktifkan untuk tautan & alur khusus VIP.') }}
-              </p>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              :aria-checked="vipAccessEnabled"
-              @click="toggleVipAccess"
-              class="apple-glass-switch h-[22px] w-[40px] shrink-0 mt-0.5 focus:outline-none cursor-pointer"
-              :class="{ 'is-on': vipAccessEnabled }"
-              :title="pick('Toggle VIP Access', 'Aktifkan/matikan Akses VIP')"
-            >
-              <span
-                aria-hidden="true"
-                class="apple-glass-switch-thumb h-[17px] w-[17px]"
-                :class="vipAccessEnabled ? 'translate-x-[18px]' : 'translate-x-0'"
-              />
-            </button>
-          </div>
-
-          <Transition
-            enter-active-class="transition duration-200 ease-out"
-            enter-from-class="transform opacity-0 -translate-y-1.5"
-            enter-to-class="transform opacity-100 translate-y-0"
-            leave-active-class="transition duration-150 ease-in"
-            leave-from-class="transform opacity-100 translate-y-0"
-            leave-to-class="transform opacity-0 -translate-y-1.5"
-          >
-            <div v-if="vipAccessEnabled" class="flex flex-col gap-[12px] p-3 rounded-[10px] bg-black/[0.025] border border-black/[0.07] w-full">
-              <!-- Canvas Preview Badge Selector -->
-              <div class="flex items-center justify-between gap-2 w-full">
-                <span class="font-sans text-[11px] font-medium text-neutral-600">
-                  {{ pick('Preview Badge', 'Pratinjau Label') }}
-                </span>
-                <div class="grid grid-cols-2 gap-1 p-0.5 rounded-[7px] bg-black/[0.05] w-[132px]">
-                  <button
-                    type="button"
-                    @click="vipPreviewTier = 'Public'"
-                    class="h-[24px] rounded-[5px] text-[11px] font-medium transition-all cursor-pointer"
-                    :class="vipPreviewTier === 'Public' ? 'bg-white text-black shadow-xs' : 'text-neutral-500 hover:text-black'"
-                  >
-                    {{ pick('Public', 'Umum') }}
-                  </button>
-                  <button
-                    type="button"
-                    @click="vipPreviewTier = 'VIP'"
-                    class="h-[24px] rounded-[5px] text-[11px] font-medium transition-all cursor-pointer"
-                    :class="vipPreviewTier === 'VIP' ? 'bg-white text-[#0D72CB] shadow-xs' : 'text-neutral-500 hover:text-black'"
-                  >
-                    VIP
-                  </button>
-                </div>
-              </div>
-
-              <!-- Optional Custom VIP Cover Page -->
-              <div class="flex items-start justify-between gap-2.5 pt-2.5 border-t border-black/[0.06] w-full">
-                <div class="flex flex-col gap-[2px] min-w-0">
-                  <div class="flex items-center gap-1.5">
-                    <span class="font-sans font-medium text-[12px] leading-[16px] text-black">
-                      {{ pick('Custom VIP Cover', 'Halaman Cover VIP') }}
-                    </span>
-                    <button
-                      v-if="hasVipCoverPage"
-                      type="button"
-                      @click="focusVipPage('cover')"
-                      class="text-[10.5px] font-medium text-[#0D72CB] hover:underline cursor-pointer bg-transparent border-0 p-0"
-                    >
-                      {{ pick('Edit →', 'Edit →') }}
-                    </button>
-                  </div>
-                  <span class="font-sans text-[10.5px] leading-[14px] text-neutral-500">
-                    {{ pick('Dedicated welcome screen for VIP invite link.', 'Halaman sambutan khusus untuk tamu tautan VIP.') }}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  role="switch"
-                  :aria-checked="hasVipCoverPage"
-                  @click="toggleVipCoverPage"
-                  class="apple-glass-switch h-[20px] w-[36px] shrink-0 mt-0.5 focus:outline-none cursor-pointer"
-                  :class="{ 'is-on': hasVipCoverPage }"
-                >
-                  <span
-                    aria-hidden="true"
-                    class="apple-glass-switch-thumb h-[15px] w-[15px]"
-                    :class="hasVipCoverPage ? 'translate-x-[16px]' : 'translate-x-0'"
-                  />
-                </button>
-              </div>
-
-              <!-- Optional Custom VIP Registration Form Page -->
-              <div class="flex items-start justify-between gap-2.5 pt-2.5 border-t border-black/[0.06] w-full">
-                <div class="flex flex-col gap-[2px] min-w-0">
-                  <div class="flex items-center gap-1.5">
-                    <span class="font-sans font-medium text-[12px] leading-[16px] text-black">
-                      {{ pick('Custom VIP Form', 'Formulir Khusus VIP') }}
-                    </span>
-                    <button
-                      v-if="hasVipFormPage"
-                      type="button"
-                      @click="focusVipPage('form')"
-                      class="text-[10.5px] font-medium text-[#0D72CB] hover:underline cursor-pointer bg-transparent border-0 p-0"
-                    >
-                      {{ pick('Edit →', 'Edit →') }}
-                    </button>
-                  </div>
-                  <span class="font-sans text-[10.5px] leading-[14px] text-neutral-500">
-                    {{ pick('Separate registration form shown only to VIPs.', 'Formulir pendaftaran khusus hanya untuk tamu VIP.') }}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  role="switch"
-                  :aria-checked="hasVipFormPage"
-                  @click="toggleVipFormPage"
-                  class="apple-glass-switch h-[20px] w-[36px] shrink-0 mt-0.5 focus:outline-none cursor-pointer"
-                  :class="{ 'is-on': hasVipFormPage }"
-                >
-                  <span
-                    aria-hidden="true"
-                    class="apple-glass-switch-thumb h-[15px] w-[15px]"
-                    :class="hasVipFormPage ? 'translate-x-[16px]' : 'translate-x-0'"
-                  />
-                </button>
-              </div>
-
-              <!-- Quick Private VIP Link Controls -->
-              <div v-if="studioVipUrl" class="flex items-center gap-1.5 pt-2.5 border-t border-black/[0.06] w-full">
-                <button
-                  type="button"
-                  @click="copyStudioVipUrl"
-                  class="apple-glass-btn flex-1 h-[32px] px-2.5 rounded-[8px] text-[11.5px] font-medium text-black flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <Check v-if="copiedVipLink" class="size-3.5 text-[#0D72CB] stroke-[2.2]" />
-                  <Copy v-else class="size-3.5 text-[#0D72CB]" />
-                  <span>{{ copiedVipLink ? pick('VIP Link Copied', 'Tautan VIP Disalin') : pick('Copy VIP Link', 'Salin Tautan VIP') }}</span>
-                </button>
-                <button
-                  type="button"
-                  @click="regenerateStudioVipToken"
-                  class="apple-glass-btn size-[32px] rounded-[8px] flex items-center justify-center text-neutral-600 hover:text-black cursor-pointer shrink-0"
-                  :title="pick('Generate new VIP link (invalidates old link)', 'Buat tautan VIP baru (tautan lama nonaktif)')"
-                >
-                  <RefreshCw class="size-3.5" />
-                </button>
-              </div>
-              <p class="font-sans text-[10.5px] leading-[14.5px] text-neutral-500">
-                {{ pick('Also available in Campaign Hub as Copy VIP Link once published. Public guests never see VIP pages.', 'Juga tersedia di Campaign Hub sebagai Salin Tautan VIP setelah tayang. Tamu publik tidak melihat halaman VIP.') }}
-              </p>
-            </div>
-          </Transition>
-        </div>
-
         <!-- Dynamic Info Notice -->
         <div class="bg-neutral-50 border border-neutral-200 p-3 rounded-[8px] w-full flex items-start gap-2">
           <div class="size-1.5 rounded-full bg-neutral-400 mt-1.5 shrink-0" />
@@ -414,261 +254,274 @@
       </div>
       </InspectorSection>
 
-      <!-- 2. Display & Brand / Queue -->
-      <InspectorSection :title="isLiveQueueMode ? pick('Queue & Logo', 'Antrean & Logo') : pick('Banner, Logo & QR', 'Banner, Logo & QR')" :summary="displaySectionSummary">
-      <!-- Section -1: Landscape Banner Cover Toggle + Media Controls (Standard E-Pass Only) -->
-      <div v-if="!isLiveQueueMode" class="content-stretch flex flex-col gap-[12px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
-        <div class="flex items-center justify-between w-full gap-3">
-          <div class="flex flex-col min-w-0">
-            <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-              {{ pick('Banner Image', 'Banner Gambar') }}
-            </p>
-            <p class="font-707 text-[10.5px] leading-[14px] text-neutral-500 mt-[2px]">
-              {{ pick('Landscape cover visual shown above the headline', 'Visual cover lanskap yang tampil di atas judul') }}
-            </p>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            :aria-checked="showHeaderBanner"
-            @click="toggleHeaderBanner"
-            class="apple-glass-switch h-[22px] w-[40px] shrink-0 focus:outline-none cursor-pointer"
-            :class="{ 'is-on': showHeaderBanner }"
-            :title="pick('Toggle banner cover', 'Aktifkan/matikan banner cover')"
+      <!-- 2. Banner Image (Toggle-to-Expand · Standard E-Pass Only) -->
+      <InspectorSection
+        v-if="!isLiveQueueMode"
+        :title="pick('Banner Image', 'Banner Gambar')"
+        :subtitle="pick('Landscape cover shown above the headline', 'Visual cover lanskap di atas judul')"
+        :toggleable="true"
+        :enabled="showHeaderBanner"
+        @toggle="toggleHeaderBanner"
+      >
+        <div class="flex flex-col gap-[8px] w-full">
+          <div
+            v-if="effectiveBannerUrl"
+            class="relative w-full h-[92px] rounded-[8px] overflow-hidden border border-black/10 bg-neutral-100"
           >
-            <span
-              aria-hidden="true"
-              class="apple-glass-switch-thumb h-[17px] w-[17px]"
-              :class="showHeaderBanner ? 'translate-x-[18px]' : 'translate-x-0'"
+            <img
+              :src="sizedUrl(effectiveBannerUrl, 640)"
+              :alt="pick('Summary banner preview', 'Pratinjau banner ringkasan')"
+              class="w-full h-full object-cover"
             />
-          </button>
-        </div>
-
-        <Transition
-          enter-active-class="transition duration-200 ease-out"
-          enter-from-class="transform opacity-0 -translate-y-1.5"
-          enter-to-class="transform opacity-100 translate-y-0"
-          leave-active-class="transition duration-150 ease-in"
-          leave-from-class="transform opacity-100 translate-y-0"
-          leave-to-class="transform opacity-0 -translate-y-1.5"
-        >
-          <div v-if="showHeaderBanner" class="flex flex-col gap-[8px] w-full">
-            <div
-              v-if="effectiveBannerUrl"
-              class="relative w-full h-[92px] rounded-[8px] overflow-hidden border border-black/10 bg-neutral-100"
+            <button
+              v-if="customBannerUrl"
+              type="button"
+              @click="clearCustomBanner"
+              class="absolute top-1.5 right-1.5 size-[22px] rounded-full bg-black/70 text-white flex items-center justify-center hover:bg-black cursor-pointer"
+              :title="pick('Use campaign cover instead', 'Kembalikan ke gambar cover')"
             >
-              <img
-                :src="sizedUrl(effectiveBannerUrl, 640)"
-                :alt="pick('Summary banner preview', 'Pratinjau banner ringkasan')"
-                class="w-full h-full object-cover"
-              />
-              <button
-                v-if="customBannerUrl"
-                type="button"
-                @click="clearCustomBanner"
-                class="absolute top-1.5 right-1.5 size-[22px] rounded-full bg-black/70 text-white flex items-center justify-center hover:bg-black cursor-pointer"
-                :title="pick('Use campaign cover instead', 'Kembalikan ke gambar cover')"
-              >
-                <X class="w-3 h-3" />
-              </button>
-            </div>
-            <div class="grid grid-cols-2 gap-1.5 w-full">
-              <button
-                type="button"
-                @click="triggerBannerUpload"
-                :disabled="isUploadingBanner"
-                class="apple-glass-btn h-[32px] rounded-[8px] text-[11px] font-707 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-              >
-                <Upload class="w-3 h-3" />
-                <span>{{ isUploadingBanner ? pick('Uploading…', 'Mengupload…') : pick('Upload', 'Upload') }}</span>
-              </button>
-              <button
-                type="button"
-                @click="useCampaignCoverBanner"
-                :disabled="!campaignCoverUrl"
-                class="apple-glass-btn h-[32px] rounded-[8px] text-[11px] font-707 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40"
-              >
-                <ImageIcon class="w-3 h-3" />
-                <span>{{ pick('Use Cover', 'Pakai Cover') }}</span>
-              </button>
-            </div>
-            <input
-              ref="bannerFileInput"
-              type="file"
-              accept="image/*"
-              class="hidden"
-              @change="handleBannerFileChange"
-            />
+              <X class="w-3 h-3" />
+            </button>
           </div>
-        </Transition>
-      </div>
-
-      <!-- Section 0: Brand Logo (Switchable Active Toggle & Special Appearance Mode: Normal vs Black) -->
-      <div class="content-stretch flex flex-col gap-[14px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
-        <div class="flex items-center justify-between w-full">
-          <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-            {{ pick('Brand Logo', 'Logo Brand') }}
-          </p>
-
-          <!-- Apple Liquid Glass Toggle Switch -->
-          <button
-            type="button"
-            role="switch"
-            :aria-checked="showBrandLogo"
-            @click="toggleBrandLogo"
-            class="apple-glass-switch h-[22px] w-[40px] focus:outline-none"
-            :class="{ 'is-on': showBrandLogo }"
-            :title="pick('Toggle brand logo', 'Aktifkan/matikan logo brand')"
-          >
-            <span
-              aria-hidden="true"
-              class="apple-glass-switch-thumb h-[17px] w-[17px]"
-              :class="showBrandLogo ? 'translate-x-[18px]' : 'translate-x-0'"
-            />
-          </button>
+          <div class="grid grid-cols-2 gap-1.5 w-full">
+            <button
+              type="button"
+              @click="triggerBannerUpload"
+              :disabled="isUploadingBanner"
+              class="apple-glass-btn h-[32px] rounded-[8px] text-[11px] font-707 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <Upload class="w-3 h-3" />
+              <span>{{ isUploadingBanner ? pick('Uploading…', 'Mengupload…') : pick('Upload', 'Upload') }}</span>
+            </button>
+            <button
+              type="button"
+              @click="useCampaignCoverBanner"
+              :disabled="!campaignCoverUrl"
+              class="apple-glass-btn h-[32px] rounded-[8px] text-[11px] font-707 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40"
+            >
+              <ImageIcon class="w-3 h-3" />
+              <span>{{ pick('Use Cover', 'Pakai Cover') }}</span>
+            </button>
+          </div>
+          <input
+            ref="bannerFileInput"
+            type="file"
+            accept="image/*"
+            class="hidden"
+            @change="handleBannerFileChange"
+          />
         </div>
-
-        <!-- Visible when toggle is active -->
-        <Transition
-          enter-active-class="transition duration-200 ease-out"
-          enter-from-class="transform opacity-0 -translate-y-2"
-          enter-to-class="transform opacity-100 translate-y-0"
-          leave-active-class="transition duration-150 ease-in"
-          leave-from-class="transform opacity-100 translate-y-0"
-          leave-to-class="transform opacity-0 -translate-y-2"
-        >
-          <div v-if="showBrandLogo" class="flex flex-col gap-[16px] w-full">
-            <!-- Logo Preview Card -->
-            <div v-if="projectBrandLogoUrl" class="border-[0.5px] border-neutral-200 p-3 rounded-[8px] bg-neutral-50 flex items-center justify-between">
-              <div class="flex items-center gap-2.5 min-w-0">
-                <img 
-                  :src="sizedUrl(projectBrandLogoUrl, 320)" 
-                  :alt="pick('Brand Logo', 'Logo Brand')" 
-                  class="max-h-[32px] h-[24px] w-auto object-contain transition-all"
-                  :class="{ 'brightness-0': logoColorMode === 'black' }"
-                  :style="{ filter: logoColorMode === 'black' ? 'brightness(0)' : 'none' }"
-                />
-                <span class="font-707 text-[11px] font-medium text-neutral-600 truncate">
-                  {{ logoColorMode === 'black' ? pick('All Black', 'Hitam Pekat') : pick('Original Colors', 'Warna Asli') }}
-                </span>
-              </div>
-              <span class="font-707 text-[11px] text-moss-600 font-medium shrink-0">{{ pick('● Shown', '● Tampil') }}</span>
-            </div>
-            <p v-else class="font-707 text-[11px] text-neutral-400 leading-normal">
-              {{ pick('Upload a brand logo on your cover banner and it will appear automatically at the top of this pass.', 'Upload logo brand di banner utama supaya otomatis muncul di bagian atas tiket ini.') }}
-            </p>
-
-            <!-- Appearance Mode Control: Normal vs Black Mode -->
-            <div class="flex flex-col gap-[6px] w-full">
-              <div class="flex items-center justify-between">
-                <span class="font-707 text-[11px] font-medium text-neutral-700">{{ pick('Logo Color', 'Warna Logo') }}</span>
-                <span class="font-707 text-[10px] text-neutral-400 uppercase font-mono">{{ logoColorMode === 'black' ? pick('Black', 'Hitam') : pick('Original', 'Asli') }}</span>
-              </div>
-              <div class="grid grid-cols-2 gap-1.5 w-full p-1 rounded-[8px] bg-black/[0.04] border border-black/5">
-                <button
-                  type="button"
-                  @click="logoColorMode = 'normal'"
-                  :class="logoColorMode === 'normal' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
-                  class="h-[34px] rounded-[6px] text-[11.5px] font-707 flex items-center justify-center gap-1.5 cursor-pointer transition-all"
-                >
-                  <span>{{ pick('Original', 'Asli') }}</span>
-                </button>
-                <button
-                  type="button"
-                  @click="logoColorMode = 'black'"
-                  :class="logoColorMode === 'black' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
-                  class="h-[34px] rounded-[6px] text-[11.5px] font-707 flex items-center justify-center gap-1.5 cursor-pointer transition-all"
-                >
-                  <span>{{ pick('All Black', 'Hitam Pekat') }}</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </Transition>
-      </div>
-
-      <!-- Section 1: Global QR Function On/Off Toggle (Only for Standard E-Pass) -->
-      <div v-if="!isLiveQueueMode" class="content-stretch flex flex-col gap-[10px] items-start p-[24px] shrink-0 w-full">
-        <div class="flex items-center justify-between w-full gap-3">
-          <div class="flex flex-col min-w-0">
-            <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-              {{ pick('Show QR Code', 'Tampilkan Kode QR') }}
-            </p>
-            <p class="font-707 text-[10.5px] leading-[14px] text-neutral-500 mt-[2px]">
-              {{ pick('Compact corner QR — guests can tap to enlarge at the door', 'QR ringkas di sudut — tamu dapat ketuk untuk memperbesar di pintu') }}
-            </p>
-          </div>
-
-          <!-- Apple Liquid Glass Toggle Switch -->
-          <button
-            type="button"
-            role="switch"
-            :aria-checked="showQrCode"
-            @click="toggleQrCode"
-            class="apple-glass-switch h-[22px] w-[40px] shrink-0 focus:outline-none cursor-pointer"
-            :class="{ 'is-on': showQrCode }"
-            :title="pick('Toggle QR code', 'Aktifkan/matikan kode QR')"
-          >
-            <span
-              aria-hidden="true"
-              class="apple-glass-switch-thumb h-[17px] w-[17px]"
-              :class="showQrCode ? 'translate-x-[18px]' : 'translate-x-0'"
-            />
-          </button>
-        </div>
-      </div>
-
-      <!-- Live Queue Automatic Status Note -->
-      <div v-if="isLiveQueueMode" class="px-[24px] py-[16px] shrink-0 w-full">
-        <p class="font-sans text-[11.5px] leading-[16px] text-neutral-500">
-          {{ pick('Queue numbers, wait position, and status colors update live from Hub as guests check in.', 'Nomor antrean, urutan giliran, dan warna status otomatis update real-time dari Hub saat tamu check-in.') }}
-        </p>
-      </div>
       </InspectorSection>
 
-      <!-- 3. Actions & Notices -->
-      <InspectorSection :title="pick('Button & Help Note', 'Tombol & Catatan Bantuan')" :summary="actionButtonSummary">
-      <!-- Section 3: Action Button Function (Sticky Bottom Only) -->
-      <div class="content-stretch flex flex-col gap-[14px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
-        <!-- Title row with Apple Style Toggle Switch -->
-        <div class="flex items-center justify-between w-full">
-          <div class="flex flex-col">
-            <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-              {{ pick('Show Action Button', 'Tampilkan Tombol Aksi') }}
-            </p>
-            <p class="font-707 text-[11px] text-neutral-500">
-              {{ pick('Pinned to the bottom of the screen', 'Menempel di bagian bawah layar') }}
-            </p>
+      <!-- 3. Brand Logo (Toggle-to-Expand) -->
+      <InspectorSection
+        :title="pick('Brand Logo', 'Logo Brand')"
+        :toggleable="true"
+        :enabled="showBrandLogo"
+        @toggle="toggleBrandLogo"
+      >
+        <div class="flex flex-col gap-[32px] w-full">
+          <!-- Logo Preview Card -->
+          <div v-if="projectBrandLogoUrl" class="border-[0.5px] border-neutral-200 p-3 rounded-[8px] bg-neutral-50 flex items-center justify-between">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <img 
+                :src="sizedUrl(projectBrandLogoUrl, 320)" 
+                :alt="pick('Brand Logo', 'Logo Brand')" 
+                class="max-h-[32px] h-[24px] w-auto object-contain transition-all"
+                :class="{ 'brightness-0': logoColorMode === 'black' }"
+                :style="{ filter: logoColorMode === 'black' ? 'brightness(0)' : 'none' }"
+              />
+              <span class="font-707 text-[11px] font-medium text-neutral-600 truncate">
+                {{ logoColorMode === 'black' ? pick('All Black', 'Hitam Pekat') : pick('Original Colors', 'Warna Asli') }}
+              </span>
+            </div>
+            <span class="font-707 text-[11px] text-moss-600 font-medium shrink-0">{{ pick('● Shown', '● Tampil') }}</span>
+          </div>
+          <p v-else class="font-707 text-[11px] text-neutral-400 leading-normal">
+            {{ pick('Upload a brand logo on your cover banner and it will appear automatically at the top of this pass.', 'Upload logo brand di banner utama supaya otomatis muncul di bagian atas tiket ini.') }}
+          </p>
+
+          <!-- Appearance Mode Control: Normal vs Black Mode -->
+          <div class="flex flex-col gap-[6px] w-full">
+            <div class="flex items-center justify-between">
+              <span class="font-707 text-[11px] font-medium text-neutral-700">{{ pick('Logo Color', 'Warna Logo') }}</span>
+              <span class="font-707 text-[10px] text-neutral-400 uppercase font-mono">{{ logoColorMode === 'black' ? pick('Black', 'Hitam') : pick('Original', 'Asli') }}</span>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5 w-full p-1 rounded-[8px] bg-black/[0.04] border border-black/5">
+              <button
+                type="button"
+                @click="logoColorMode = 'normal'"
+                :class="logoColorMode === 'normal' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
+                class="h-[32px] rounded-[6px] text-[11.5px] font-707 flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+              >
+                <span>{{ pick('Original', 'Asli') }}</span>
+              </button>
+              <button
+                type="button"
+                @click="logoColorMode = 'black'"
+                :class="logoColorMode === 'black' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
+                class="h-[32px] rounded-[6px] text-[11.5px] font-707 flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+              >
+                <span>{{ pick('All Black', 'Hitam Pekat') }}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </InspectorSection>
+
+      <!-- 4. Show QR Code (Clean 1-Row Toggle · Standard E-Pass Only) -->
+      <InspectorSection
+        v-if="!isLiveQueueMode"
+        :title="pick('Show QR Code', 'Tampilkan Kode QR')"
+        :subtitle="pick('Compact corner QR — tap to enlarge at the door', 'QR ringkas di sudut — ketuk untuk perbesar di pintu')"
+        :toggleable="true"
+        :enabled="showQrCode"
+        @toggle="toggleQrCode"
+      />
+
+      <!-- 5. VIP Access (Toggle-to-Expand) -->
+      <InspectorSection
+        :title="pick('VIP Access', 'Akses VIP')"
+        :subtitle="vipAccessEnabled
+          ? pick('Private VIP link active alongside public sign-ups.', 'Tautan VIP privat aktif berdampingan dengan umum.')
+          : pick('Public only. Turn on for a private VIP invite link & flow.', 'Khusus publik. Aktifkan untuk tautan & alur khusus VIP.')"
+        :toggleable="true"
+        :enabled="vipAccessEnabled"
+        @toggle="toggleVipAccess"
+      >
+        <div class="flex flex-col gap-[12px] p-3 rounded-[10px] bg-black/[0.025] border border-black/[0.07] w-full">
+          <!-- Canvas Preview Badge Selector -->
+          <div class="flex items-center justify-between gap-2 w-full">
+            <span class="font-sans text-[11px] font-medium text-neutral-600">
+              {{ pick('Preview Badge', 'Pratinjau Label') }}
+            </span>
+            <div class="grid grid-cols-2 gap-1 p-0.5 rounded-[7px] bg-black/[0.05] w-[132px]">
+              <button
+                type="button"
+                @click="vipPreviewTier = 'Public'"
+                class="h-[24px] rounded-[5px] text-[11px] font-medium transition-all cursor-pointer"
+                :class="vipPreviewTier === 'Public' ? 'bg-white text-black shadow-xs' : 'text-neutral-500 hover:text-black'"
+              >
+                {{ pick('Public', 'Umum') }}
+              </button>
+              <button
+                type="button"
+                @click="vipPreviewTier = 'VIP'"
+                class="h-[24px] rounded-[5px] text-[11px] font-medium transition-all cursor-pointer"
+                :class="vipPreviewTier === 'VIP' ? 'bg-white text-[#0D72CB] shadow-xs' : 'text-neutral-500 hover:text-black'"
+              >
+                VIP
+              </button>
+            </div>
           </div>
 
-          <!-- Apple Liquid Glass Toggle Switch -->
-          <button
-            type="button"
-            role="switch"
-            :aria-checked="isCtaEnabled"
-            @click="toggleCta"
-            class="apple-glass-switch h-[22px] w-[40px] focus:outline-none cursor-pointer"
-            :class="showCtaButtonClass"
-            :title="pick('Toggle action button', 'Aktifkan/matikan tombol aksi')"
-          >
-            <span
-              aria-hidden="true"
-              class="apple-glass-switch-thumb h-[17px] w-[17px]"
-              :class="isCtaEnabled ? 'translate-x-[18px]' : 'translate-x-0'"
-            />
-          </button>
-        </div>
+          <!-- Optional Custom VIP Cover Page -->
+          <div class="flex items-start justify-between gap-2.5 pt-2.5 border-t border-black/[0.06] w-full">
+            <div class="flex flex-col gap-[2px] min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="font-sans font-medium text-[12px] leading-[16px] text-black">
+                  {{ pick('Custom VIP Cover', 'Halaman Cover VIP') }}
+                </span>
+                <button
+                  v-if="hasVipCoverPage"
+                  type="button"
+                  @click="focusVipPage('cover')"
+                  class="text-[10.5px] font-medium text-[#0D72CB] hover:underline cursor-pointer bg-transparent border-0 p-0"
+                >
+                  {{ pick('Edit →', 'Edit →') }}
+                </button>
+              </div>
+              <span class="font-sans text-[10.5px] leading-[14px] text-neutral-500">
+                {{ pick('Dedicated welcome screen for VIP invite link.', 'Halaman sambutan khusus untuk tamu tautan VIP.') }}
+              </span>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              :aria-checked="hasVipCoverPage"
+              @click="toggleVipCoverPage"
+              class="apple-glass-switch h-[20px] w-[36px] shrink-0 mt-0.5 focus:outline-none cursor-pointer"
+              :class="{ 'is-on': hasVipCoverPage }"
+            >
+              <span
+                aria-hidden="true"
+                class="apple-glass-switch-thumb h-[15px] w-[15px]"
+                :class="hasVipCoverPage ? 'translate-x-[16px]' : 'translate-x-0'"
+              />
+            </button>
+          </div>
 
-        <!-- Action Button Settings (Appears only when toggle is on) -->
-        <Transition
-          enter-active-class="transition duration-200 ease-out"
-          enter-from-class="transform opacity-0 -translate-y-2"
-          enter-to-class="transform opacity-100 translate-y-0"
-          leave-active-class="transition duration-150 ease-in"
-          leave-from-class="transform opacity-100 translate-y-0"
-          leave-to-class="transform opacity-0 -translate-y-2"
-        >
-          <div v-if="isCtaEnabled" class="flex flex-col gap-[14px] w-full">
+          <!-- Optional Custom VIP Registration Form Page -->
+          <div class="flex items-start justify-between gap-2.5 pt-2.5 border-t border-black/[0.06] w-full">
+            <div class="flex flex-col gap-[2px] min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="font-sans font-medium text-[12px] leading-[16px] text-black">
+                  {{ pick('Custom VIP Form', 'Formulir Khusus VIP') }}
+                </span>
+                <button
+                  v-if="hasVipFormPage"
+                  type="button"
+                  @click="focusVipPage('form')"
+                  class="text-[10.5px] font-medium text-[#0D72CB] hover:underline cursor-pointer bg-transparent border-0 p-0"
+                >
+                  {{ pick('Edit →', 'Edit →') }}
+                </button>
+              </div>
+              <span class="font-sans text-[10.5px] leading-[14px] text-neutral-500">
+                {{ pick('Separate registration form shown only to VIPs.', 'Formulir pendaftaran khusus hanya untuk tamu VIP.') }}
+              </span>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              :aria-checked="hasVipFormPage"
+              @click="toggleVipFormPage"
+              class="apple-glass-switch h-[20px] w-[36px] shrink-0 mt-0.5 focus:outline-none cursor-pointer"
+              :class="{ 'is-on': hasVipFormPage }"
+            >
+              <span
+                aria-hidden="true"
+                class="apple-glass-switch-thumb h-[15px] w-[15px]"
+                :class="hasVipFormPage ? 'translate-x-[16px]' : 'translate-x-0'"
+              />
+            </button>
+          </div>
+
+          <!-- Quick Private VIP Link Controls -->
+          <div v-if="studioVipUrl" class="flex items-center gap-1.5 pt-2.5 border-t border-black/[0.06] w-full">
+            <button
+              type="button"
+              @click="copyStudioVipUrl"
+              class="apple-glass-btn flex-1 h-[32px] px-2.5 rounded-[8px] text-[11.5px] font-medium text-black flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Check v-if="copiedVipLink" class="size-3.5 text-[#0D72CB] stroke-[2.2]" />
+              <Copy v-else class="size-3.5 text-[#0D72CB]" />
+              <span>{{ copiedVipLink ? pick('VIP Link Copied', 'Tautan VIP Disalin') : pick('Copy VIP Link', 'Salin Tautan VIP') }}</span>
+            </button>
+            <button
+              type="button"
+              @click="regenerateStudioVipToken"
+              class="apple-glass-btn size-[32px] rounded-[8px] flex items-center justify-center text-neutral-600 hover:text-black cursor-pointer shrink-0"
+              :title="pick('Generate new VIP link (invalidates old link)', 'Buat tautan VIP baru (tautan lama nonaktif)')"
+            >
+              <RefreshCw class="size-3.5" />
+            </button>
+          </div>
+          <p class="font-sans text-[10.5px] leading-[14.5px] text-neutral-500">
+            {{ pick('Also available in Campaign Hub as Copy VIP Link once published. Public guests never see VIP pages.', 'Juga tersedia di Campaign Hub sebagai Salin Tautan VIP setelah tayang. Tamu publik tidak melihat halaman VIP.') }}
+          </p>
+        </div>
+      </InspectorSection>
+
+      <!-- 6. Action Button (Toggle-to-Expand) -->
+      <InspectorSection
+        :title="pick('Action Button', 'Tombol Aksi')"
+        :subtitle="pick('Pinned to the bottom of the screen', 'Menempel di bagian bawah layar')"
+        :toggleable="true"
+        :enabled="isCtaEnabled"
+        @toggle="toggleCta"
+      >
+        <div class="flex flex-col gap-[32px] w-full">
             <!-- Button Text Input -->
             <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
               <input 
@@ -896,7 +749,7 @@
                 leave-from-class="transform opacity-100 translate-y-0"
                 leave-to-class="transform opacity-0 -translate-y-2"
               >
-                <div v-if="showIcon" class="flex flex-nowrap overflow-x-auto gap-[8px] items-center -mx-[18px] px-[18px] w-[calc(100%+36px)] pt-1 no-scrollbar">
+                <div v-if="showIcon" class="flex flex-nowrap overflow-x-auto gap-[8px] items-center -mx-[24px] px-[24px] w-[calc(100%+48px)] pt-1 no-scrollbar">
                   <button 
                     type="button"
                     @click="setIconName('download')"
@@ -948,48 +801,18 @@
                 </div>
               </Transition>
             </div>
-          </div>
-        </Transition>
-      </div>
-
-      <!-- Section 4: Troubleshoot / Disclaimer Notice Section -->
-      <div class="content-stretch flex flex-col gap-[14px] items-start p-[24px] shrink-0 w-full">
-        <div class="flex items-center justify-between w-full">
-          <div class="flex items-center gap-1.5">
-            <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-              {{ pick('Help Note', 'Catatan Bantuan') }}
-            </p>
-            <InfoHint :text="pick('Optional note at the bottom for guests who need help finding their email.', 'Catatan opsional di bawah untuk bantu tamu yang belum menerima email tiket.')" />
-          </div>
-
-          <!-- Apple Liquid Glass Toggle Switch -->
-          <button
-            type="button"
-            role="switch"
-            :aria-checked="showFooterNotice"
-            @click="toggleFooterNotice"
-            class="apple-glass-switch h-[22px] w-[40px] focus:outline-none"
-            :class="{ 'is-on': showFooterNotice }"
-            :title="pick('Toggle help note', 'Aktifkan/matikan catatan bantuan')"
-          >
-            <span
-              aria-hidden="true"
-              class="apple-glass-switch-thumb h-[17px] w-[17px]"
-              :class="showFooterNotice ? 'translate-x-[18px]' : 'translate-x-0'"
-            />
-          </button>
         </div>
+      </InspectorSection>
 
-        <!-- Troubleshoot Notice Inputs (Visible only when toggle is on) -->
-        <Transition
-          enter-active-class="transition duration-200 ease-out"
-          enter-from-class="transform opacity-0 -translate-y-2"
-          enter-to-class="transform opacity-100 translate-y-0"
-          leave-active-class="transition duration-150 ease-in"
-          leave-from-class="transform opacity-100 translate-y-0"
-          leave-to-class="transform opacity-0 -translate-y-2"
-        >
-          <div v-if="showFooterNotice" class="flex flex-col gap-[12px] w-full pt-1">
+      <!-- 7. Help Note (Toggle-to-Expand) -->
+      <InspectorSection
+        :title="pick('Help Note', 'Catatan Bantuan')"
+        :subtitle="pick('Optional footer note if guests need help finding their pass', 'Catatan opsional di bawah jika tamu butuh bantuan')"
+        :toggleable="true"
+        :enabled="showFooterNotice"
+        @toggle="toggleFooterNotice"
+      >
+        <div class="flex flex-col gap-[32px] w-full">
             <div class="flex flex-col gap-1 w-full">
               <span class="font-707 text-[11px] font-medium text-neutral-600">{{ pick('Heading', 'Judul') }}</span>
               <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[34px] items-center px-[12px] rounded-[6px] w-full bg-white transition-colors">
@@ -1090,16 +913,14 @@
                 </button>
               </div>
             </div>
-          </div>
-        </Transition>
-      </div>
+        </div>
       </InspectorSection>
 
       <!-- Distinct RULES & Companion Shortcuts (Always Last Section, Monochrome 707 Tokens) -->
-      <div class="w-full px-[18px] pt-[12px] pb-[6px] flex flex-col gap-2">
-        <div class="pt-[10px] border-t-[0.5px] border-black/[0.08] flex items-center justify-between gap-2">
-          <span class="inline-flex items-center gap-1.5 font-sans text-[11px] font-semibold tracking-normal text-[#111111]">
-            <SlidersHorizontal class="size-[11.5px] text-black/65" />
+      <div class="w-full px-[24px] mt-[24px] pt-[12px] pb-[12px] flex flex-col gap-3">
+        <div class="inspector-group-header pb-[10px] mb-[6px] flex items-center justify-between gap-2">
+          <span class="inline-flex items-center gap-1.5 font-sans text-[13.5px] font-semibold tracking-[-0.01em] text-black">
+            <SlidersHorizontal class="size-[13px] text-black/75" />
             <span>{{ pick('Rules & Delivery', 'Aturan & Kirim') }}</span>
           </span>
         </div>
@@ -1362,10 +1183,6 @@ function resetActiveQueueStatusCopy() {
   delete prevMap[activeQueueStatusPhase.value];
   editorStore.updateWidgetProps(currentWidget.value.id, { queueStatusCopy: prevMap });
 }
-
-const showCtaButtonClass = computed(() => {
-  return isCtaEnabled.value ? 'is-on' : '';
-});
 
 // Pass Presentation Mode
 const passMode = computed<'ticket' | 'queue'>({
@@ -1754,27 +1571,6 @@ const showWalletOption = computed<boolean>({
 function toggleWalletOption() {
   showWalletOption.value = !showWalletOption.value;
 }
-
-const displaySectionSummary = computed(() => {
-  if (isLiveQueueMode.value) {
-    return showBrandLogo.value ? pick('Logo on', 'Logo aktif') : '';
-  }
-  const parts: string[] = [];
-  if (showHeaderBanner.value) parts.push(pick('Banner', 'Banner'));
-  if (showBrandLogo.value) parts.push(pick('Logo', 'Logo'));
-  if (showQrCode.value) parts.push('QR');
-  return parts.join(' · ');
-});
-
-const actionButtonSummary = computed(() => {
-  if (!isCtaEnabled.value) return '';
-  if (!isLiveQueueMode.value && ctaActionType.value === 'download-pass') {
-    return showWalletOption.value
-      ? pick('Wallet + PDF', 'Wallet + PDF')
-      : pick('PDF only', 'PDF saja');
-  }
-  return pick('Button on', 'Tombol aktif');
-});
 
 const isLinkToDropdownOpen = ref(false);
 const linkToBtnRef = ref<HTMLElement | null>(null);

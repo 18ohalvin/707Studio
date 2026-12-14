@@ -7,7 +7,7 @@ import { pool, getDbStatus } from '../db.js';
 import { readDataFile, writeDataFile } from '../fileStorage.js';
 import { requireAuth, getClaims, optionalClaims } from '../auth.js';
 import { accessiblePageIds, canViewPublicPage, findProjectForEntry } from '../access.js';
-import { PLACEHOLDER_EMAIL, WISHLIST_KEY, emailKeyOf, clientKeyOf, phoneKeyOf, publicEntry, stripInternal } from '../submissionHelpers.js';
+import { PLACEHOLDER_EMAIL, WISHLIST_KEY, emailKeyOf, clientKeyOf, phoneKeyOf, publicEntry, stripInternal, normalizeAccessCodeAlnum, formatAccessCode } from '../submissionHelpers.js';
 import { extractProjectVipConfig, isValidVipToken } from '../vipAccess.js';
 import {
   sendPassEmail,
@@ -154,18 +154,16 @@ function normalizeRow(row: any) {
 }
 
 /**
- * Human-readable door code in an ultra-minimalist Airline PNR shape:
- * XXX-XXX (3 uppercase alphanumeric chars, hyphen, 3 uppercase alphanumeric chars).
+ * Human-readable door code with a mandatory hyphen before the last 3 characters
+ * whenever total length > 3 (e.g. XX-XXX, XXX-XXX).
  * Uses an unambiguous character set (excluding 0/O and 1/I to prevent reading/typing mistakes).
  * 31^6 provides > 887 million combinations with instant readability on passes and door scanners.
  */
 function generateTicketCode(): string {
   const alphabet = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
-  let part1 = '';
-  let part2 = '';
-  for (let i = 0; i < 3; i++) part1 += alphabet[crypto.randomInt(alphabet.length)];
-  for (let i = 0; i < 3; i++) part2 += alphabet[crypto.randomInt(alphabet.length)];
-  return `${part1}-${part2}`;
+  let raw = '';
+  for (let i = 0; i < 6; i++) raw += alphabet[crypto.randomInt(alphabet.length)];
+  return formatAccessCode(raw);
 }
 
 function parsePageIds(req: Request): string[] {
@@ -1930,19 +1928,23 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
 /** Shared lookup helper used by both GET /pass/:code and Wallet pass generation routes. */
 export async function findSubmissionByCode(rawCode: string): Promise<any | null> {
   const code = String(rawCode || '').trim().toLowerCase();
+  const cleanAlnum = normalizeAccessCodeAlnum(rawCode);
   if (!code) return null;
   if (getDbStatus().isConnected) {
     const result = await pool.query(
       `SELECT * FROM submissions
-        WHERE LOWER(ticket_code) = $1 OR LOWER(id) = $1
+        WHERE LOWER(ticket_code) = $1
+           OR ($2::text <> '' AND REGEXP_REPLACE(UPPER(COALESCE(ticket_code, '')), '[^A-Z0-9]', '', 'g') = $2::text)
+           OR LOWER(id) = $1
         ORDER BY created_at DESC LIMIT 1`,
-      [code]
+      [code, cleanAlnum]
     );
     return result.rows[0] || null;
   }
   refreshMemory();
   return inMemorySubmissions.find(s =>
     String(s.ticket_code || '').toLowerCase() === code ||
+    (cleanAlnum && normalizeAccessCodeAlnum(s.ticket_code) === cleanAlnum) ||
     String(s.id).toLowerCase() === code
   ) || null;
 }
@@ -1978,18 +1980,23 @@ submissionsRouter.post('/pass-lookup', route('look up existing pass', async (req
   if (!store) return;
 
   const lowerQuery = rawQuery.toLowerCase();
+  const cleanAlnumQuery = normalizeAccessCodeAlnum(rawQuery);
   const normalizedPhone = phoneKeyOf(rawQuery);
   const normalizedEmail = rawQuery.includes('@') ? emailKeyOf(rawQuery) : null;
 
   let matched: any = null;
 
   if (store === 'db') {
-    // 1. Exact Access ID match first
+    // 1. Exact Access ID match first (hyphen-insensitive)
     const byCode = await pool.query(
       `SELECT * FROM submissions
-        WHERE page_id = $1 AND status <> 'declined' AND LOWER(ticket_code) = $2
+        WHERE page_id = $1 AND status <> 'declined'
+          AND (
+            LOWER(ticket_code) = $2
+            OR ($3::text <> '' AND REGEXP_REPLACE(UPPER(COALESCE(ticket_code, '')), '[^A-Z0-9]', '', 'g') = $3::text)
+          )
         ORDER BY created_at DESC LIMIT 1`,
-      [pageId, lowerQuery]
+      [pageId, lowerQuery, cleanAlnumQuery]
     );
     matched = byCode.rows[0] || null;
 
@@ -2020,7 +2027,10 @@ submissionsRouter.post('/pass-lookup', route('look up existing pass', async (req
   } else {
     refreshMemory();
     const activeRows = inMemorySubmissions.filter(s => s.page_id === pageId && s.status !== 'declined');
-    matched = activeRows.find(s => String(s.ticket_code || '').toLowerCase() === lowerQuery) || null;
+    matched = activeRows.find(s =>
+      String(s.ticket_code || '').toLowerCase() === lowerQuery ||
+      (cleanAlnumQuery && normalizeAccessCodeAlnum(s.ticket_code) === cleanAlnumQuery)
+    ) || null;
     if (!matched && normalizedEmail) {
       matched = activeRows.find(s => emailKeyOf(s.form_data?.email) === normalizedEmail) || null;
     }
@@ -2041,6 +2051,7 @@ submissionsRouter.post('/pass-lookup', route('look up existing pass', async (req
 
 submissionsRouter.get('/pass/:code', route('fetch pass by code', async (req, res) => {
   const code = String(req.params.code || '').trim().toLowerCase();
+  const cleanAlnum = normalizeAccessCodeAlnum(req.params.code);
   if (!code) return res.status(400).json({ success: false, error: 'Code is required' });
 
   const store = await storeFor(res);
@@ -2049,9 +2060,11 @@ submissionsRouter.get('/pass/:code', route('fetch pass by code', async (req, res
   if (store === 'db') {
     const result = await pool.query(
       `SELECT * FROM submissions 
-        WHERE LOWER(ticket_code) = $1 OR LOWER(id) = $1 
+        WHERE LOWER(ticket_code) = $1
+           OR ($2::text <> '' AND REGEXP_REPLACE(UPPER(COALESCE(ticket_code, '')), '[^A-Z0-9]', '', 'g') = $2::text)
+           OR LOWER(id) = $1 
         ORDER BY created_at DESC LIMIT 1`,
-      [code]
+      [code, cleanAlnum]
     );
     const row = result.rows[0];
     if (!row) return res.status(404).json({ success: false, error: 'Pass not found' });
@@ -2060,6 +2073,7 @@ submissionsRouter.get('/pass/:code', route('fetch pass by code', async (req, res
     refreshMemory();
     const row = inMemorySubmissions.find(s =>
       String(s.ticket_code || '').toLowerCase() === code ||
+      (cleanAlnum && normalizeAccessCodeAlnum(s.ticket_code) === cleanAlnum) ||
       String(s.id).toLowerCase() === code
     );
     if (!row) return res.status(404).json({ success: false, error: 'Pass not found' });
@@ -2070,6 +2084,7 @@ submissionsRouter.get('/pass/:code', route('fetch pass by code', async (req, res
 // PUT /api/submissions/pass/:code/wishlist - Public live wishlist update while waiting in queue
 submissionsRouter.put('/pass/:code/wishlist', route('update pass wishlist', async (req, res) => {
   const code = String(req.params.code || '').trim().toLowerCase();
+  const cleanAlnum = normalizeAccessCodeAlnum(req.params.code);
   if (!code) return res.status(400).json({ success: false, error: 'Code is required' });
 
   const rawItems = Array.isArray(req.body?.items) ? req.body.items : [];
@@ -2093,9 +2108,11 @@ submissionsRouter.put('/pass/:code/wishlist', route('update pass wishlist', asyn
   if (store === 'db') {
     const found = await pool.query(
       `SELECT * FROM submissions
-        WHERE LOWER(ticket_code) = $1 OR LOWER(id) = $1
+        WHERE LOWER(ticket_code) = $1
+           OR ($2::text <> '' AND REGEXP_REPLACE(UPPER(COALESCE(ticket_code, '')), '[^A-Z0-9]', '', 'g') = $2::text)
+           OR LOWER(id) = $1
         ORDER BY created_at DESC LIMIT 1`,
-      [code]
+      [code, cleanAlnum]
     );
     const row = found.rows[0];
     if (!row) return res.status(404).json({ success: false, error: 'Pass not found' });
@@ -2112,6 +2129,7 @@ submissionsRouter.put('/pass/:code/wishlist', route('update pass wishlist', asyn
     refreshMemory();
     const row = inMemorySubmissions.find(s =>
       String(s.ticket_code || '').toLowerCase() === code ||
+      (cleanAlnum && normalizeAccessCodeAlnum(s.ticket_code) === cleanAlnum) ||
       String(s.id).toLowerCase() === code
     );
     if (!row) return res.status(404).json({ success: false, error: 'Pass not found' });
@@ -2409,6 +2427,7 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
     return res.status(400).json({ success: false, result: 'invalid', error: 'Scan or enter an Access ID.' });
   }
   const codeKey = code.toLowerCase();
+  const cleanAlnum = normalizeAccessCodeAlnum(code);
   const store = await storeFor(res);
   if (!store) return;
   const scope = await scopedPageIds(req, res, store === 'db', false);
@@ -2421,12 +2440,13 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
   const matches = (s: any) =>
     inScope(scope, s.page_id) &&
     (String(s.ticket_code || '').toLowerCase() === codeKey ||
+      (cleanAlnum && normalizeAccessCodeAlnum(s.ticket_code) === cleanAlnum) ||
       String(s.id).toLowerCase() === codeKey ||
       (emailLookup && String(s.form_data?.email || '').toLowerCase() === codeKey));
 
   if (store === 'db') {
-    const params: any[] = [codeKey, emailLookup];
-    let where = `(LOWER(ticket_code) = $1 OR LOWER(id) = $1 OR ($2::boolean AND LOWER(form_data->>'email') = $1))`;
+    const params: any[] = [codeKey, emailLookup, cleanAlnum];
+    let where = `(LOWER(ticket_code) = $1 OR ($3::text <> '' AND REGEXP_REPLACE(UPPER(COALESCE(ticket_code, '')), '[^A-Z0-9]', '', 'g') = $3::text) OR LOWER(id) = $1 OR ($2::boolean AND LOWER(form_data->>'email') = $1))`;
     if (scope) {
       params.push(scope);
       where += ` AND page_id = ANY($${params.length})`;
@@ -2437,7 +2457,32 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
         ORDER BY (LOWER(ticket_code) = $1) DESC, (duplicate_of IS NULL) DESC, created_at ASC LIMIT 1`,
       params
     );
-    const row = found.rows[0];
+    let row = found.rows[0];
+    // Last-3 code policy: allow door staff to submit the last 3+ code characters directly
+    if (!row && !codeKey.includes('@') && cleanAlnum.length >= 3) {
+      const suffixParams: any[] = [cleanAlnum];
+      let suffixWhere = `status <> 'declined' AND RIGHT(REGEXP_REPLACE(UPPER(COALESCE(ticket_code, '')), '[^A-Z0-9]', '', 'g'), LENGTH($1::text)) = $1::text`;
+      if (scope) {
+        suffixParams.push(scope);
+        suffixWhere += ` AND page_id = ANY($${suffixParams.length})`;
+      }
+      const suffixRes = await pool.query(
+        `SELECT * FROM submissions WHERE ${suffixWhere}
+          ORDER BY (duplicate_of IS NULL) DESC, created_at ASC LIMIT 10`,
+        suffixParams
+      );
+      const nonDup = suffixRes.rows.filter((r: any) => !r.duplicate_of);
+      const candidates = nonDup.length > 0 ? nonDup : suffixRes.rows;
+      if (candidates.length === 1) {
+        row = candidates[0];
+      } else if (candidates.length > 1) {
+        return res.json({
+          success: false,
+          result: 'ambiguous',
+          error: 'Multiple guests share those last 3 characters. Select the guest in Lookup or enter the full Access ID.'
+        });
+      }
+    }
     if (!row) return res.json({ success: false, result: 'invalid', error: 'No pass matches this Access ID.' });
 
     if (mode === 'in' && (row.status === 'waitlisted' || row.status === 'declined' || row.status === 'pending')) {
@@ -2587,7 +2632,25 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
   }
 
   refreshMemory();
-  const idx = inMemorySubmissions.findIndex(matches);
+  let idx = inMemorySubmissions.findIndex(matches);
+  if (idx < 0 && !codeKey.includes('@') && cleanAlnum.length >= 3) {
+    const suffixMatches = inMemorySubmissions.filter(s =>
+      inScope(scope, s.page_id) &&
+      s.status !== 'declined' &&
+      normalizeAccessCodeAlnum(s.ticket_code).endsWith(cleanAlnum)
+    );
+    const nonDup = suffixMatches.filter(s => !s.duplicate_of);
+    const candidates = nonDup.length > 0 ? nonDup : suffixMatches;
+    if (candidates.length === 1) {
+      idx = inMemorySubmissions.findIndex(s => s.id === candidates[0].id);
+    } else if (candidates.length > 1) {
+      return res.json({
+        success: false,
+        result: 'ambiguous',
+        error: 'Multiple guests share those last 3 characters. Select the guest in Lookup or enter the full Access ID.'
+      });
+    }
+  }
   if (idx < 0) return res.json({ success: false, result: 'invalid', error: 'No pass matches this Access ID.' });
   const current = inMemorySubmissions[idx];
 

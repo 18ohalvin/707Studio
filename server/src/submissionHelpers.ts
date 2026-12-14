@@ -12,6 +12,9 @@ export const SESSIONS_KEY = 'Access Valid For';
 /** Key under which a guest's live F&B menu catalog wishlist is stored. */
 export const WISHLIST_KEY = 'Menu Wishlist';
 
+/** Key under which a guest's custom engraving items are stored. */
+export const ENGRAVING_KEY = 'Engraving Order';
+
 /**
  * The normalised email used to recognise the same person registering twice
  * (case and surrounding spaces ignored). null when there is nothing to
@@ -20,6 +23,22 @@ export const WISHLIST_KEY = 'Menu Wishlist';
 export function emailKeyOf(email: unknown): string | null {
   const key = String(email ?? '').trim().toLowerCase();
   return key && key !== PLACEHOLDER_EMAIL ? key : null;
+}
+
+/** Uppercase alphanumeric normalization (strips hyphens and spaces for resilient matching). */
+export function normalizeAccessCodeAlnum(raw: unknown): string {
+  return String(raw ?? '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+/**
+ * Formats an Access ID with `-` right before its last 3 characters whenever
+ * total alphanumeric length exceeds 3 (e.g. 5 chars -> XX-XXX, 6 chars -> XXX-XXX).
+ */
+export function formatAccessCode(raw: unknown): string {
+  const clean = normalizeAccessCodeAlnum(raw);
+  if (!clean) return '';
+  if (clean.length <= 3) return clean;
+  return `${clean.slice(0, -3)}-${clean.slice(-3)}`;
 }
 
 /**
@@ -71,7 +90,7 @@ export function phoneKeyOf(input: unknown): string | null {
 }
 
 /** The only parts of an entry a guest's own page gets back — enough to print the pass, nothing else. */
-const PUBLIC_FORM_KEYS = ['fullName', 'email', 'Guest Type', SESSIONS_KEY, WISHLIST_KEY];
+const PUBLIC_FORM_KEYS = ['fullName', 'email', 'Guest Type', SESSIONS_KEY, WISHLIST_KEY, ENGRAVING_KEY];
 
 /**
  * What the public endpoint returns. A repeat registration with someone's

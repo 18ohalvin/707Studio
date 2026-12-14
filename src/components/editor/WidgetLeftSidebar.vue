@@ -822,6 +822,14 @@ const interactiveWidgets = computed(() => [
     onClick: () => editorStore.addWidget('MenuCatalog')
   },
   {
+    id: 'engraving-order',
+    title: pick('Custom Engraving', 'Ukir Kustom'),
+    subtitle: pick('Live fonts & multi-item', 'Font live & multi-item'),
+    icon: Type,
+    dragPayload: { type: 'EngravingOrder' as WidgetType, label: 'Custom Engraving' },
+    onClick: () => editorStore.addWidget('EngravingOrder')
+  },
+  {
     id: 'ticket-pdf',
     title: pick('Ticket (PDF)', 'Tiket (PDF)'),
     subtitle: pick('Downloadable pass', 'Tiket siap unduh'),
@@ -879,7 +887,7 @@ const filteredButtons = computed(() => {
 
 const filteredInteractive = computed(() => {
   if (!hasSearch.value && activeCategory.value !== 'all' && activeCategory.value !== 'interactive') return [];
-  return interactiveWidgets.value.filter((i) => matchesQuery(i.title, i.subtitle, 'pass', 'epass', 'qr', 'queue', 'antrean', 'menu', 'fnb', 'food', 'catalog', 'katalog', 'turntable', 'ticket', 'tiket', 'pdf', 'email', 'mail', 'inbox', 'confirmation', 'konfirmasi'));
+  return interactiveWidgets.value.filter((i) => matchesQuery(i.title, i.subtitle, 'pass', 'epass', 'qr', 'queue', 'antrean', 'menu', 'fnb', 'food', 'catalog', 'katalog', 'turntable', 'engraving', 'engrave', 'ukir', 'stanley', 'font', 'monogram', 'custom', 'ticket', 'tiket', 'pdf', 'email', 'mail', 'inbox', 'confirmation', 'konfirmasi'));
 });
 
 const hasAnySearchMatch = computed(() => {

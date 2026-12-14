@@ -144,6 +144,9 @@ function findPrimaryCtaWidgets(page: ActivationPage): WidgetItem[] {
   );
   if (menuCtas.length > 0) return menuCtas;
 
+  const engravingCtas = widgets.filter(w => w.type === 'EngravingOrder' && !w.isHidden);
+  if (engravingCtas.length > 0) return engravingCtas;
+
   const actionButtons = widgets.filter(w => w.type === 'ActionButton' && !w.isHidden);
   if (actionButtons.length > 0) return actionButtons;
 
@@ -269,7 +272,8 @@ export function extractPagePorts(
     const isHero = w.type === 'HeroDrop';
     const isVerification = w.type === 'AccessVerification';
     const isMenuCatalog = w.type === 'MenuCatalog';
-    const isDual = !isVerification && !isMenuCatalog && w.props?.layoutMode === 'dual';
+    const isEngraving = w.type === 'EngravingOrder';
+    const isDual = !isVerification && !isMenuCatalog && !isEngraving && w.props?.layoutMode === 'dual';
 
     // Primary button (Top branch when dual)
     const rawMenuLabel = isMenuCatalog
@@ -284,14 +288,18 @@ export function extractPagePorts(
         ? (w.props?.buttonLabel ?? w.props?.label ?? w.props?.buttonText ?? w.props?.ctaLabel)
         : isMenuCatalog
           ? effectiveMenuLabel
-          : isHero
-            ? (w.props?.buttonText ?? w.props?.ctaLabel ?? w.props?.label)
-            : (w.props?.label ?? w.props?.buttonText ?? w.props?.ctaLabel),
+          : isEngraving
+            ? (w.props?.confirmLabel ?? 'CONFIRM')
+            : isHero
+              ? (w.props?.buttonText ?? w.props?.ctaLabel ?? w.props?.label)
+              : (w.props?.label ?? w.props?.buttonText ?? w.props?.ctaLabel),
       isVerification
         ? 'VERIFY & CONTINUE'
         : isMenuCatalog
           ? (campaignHasQueue ? 'JOIN QUEUE' : 'CONTINUE')
-          : (isDual ? 'YES' : 'CONTINUE')
+          : isEngraving
+            ? 'CONFIRM'
+            : (isDual ? 'YES' : 'CONTINUE')
     );
     const primaryAction = (isVerification || isMenuCatalog)
       ? 'submit'

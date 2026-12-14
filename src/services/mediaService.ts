@@ -1,4 +1,4 @@
-import { apiFetch } from './apiClient.ts';
+import { apiFetch, apiUploadWithProgress } from './apiClient.ts';
 import { isVideoFile } from './responsiveImage.ts';
 
 export type MediaCategoryType = 'Photos' | 'Videos' | 'Logo' | 'Product Catalog' | 'Editorial Photos';
@@ -41,6 +41,22 @@ async function currentBrandSlug(): Promise<string> {
   }
 }
 
+async function resolveEditorStore() {
+  try {
+    const { useEditorStore } = await import('../stores/editorStore.ts');
+    return useEditorStore();
+  } catch {
+    return null;
+  }
+}
+
+function formatBytesLabel(bytes?: number): string | undefined {
+  if (!bytes || !Number.isFinite(bytes) || bytes <= 0) return undefined;
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`;
+  return undefined;
+}
+
 function inferBinaryMime(file: File): string {
   if (file.type && (file.type.startsWith('image/') || file.type.startsWith('video/'))) {
     return file.type;
@@ -54,6 +70,90 @@ function inferBinaryMime(file: File): string {
   return file.type || 'application/octet-stream';
 }
 
+const MAX_WEB_IMAGE_DIM = 2400;
+const WEBP_HIGH_RES_QUALITY = 0.90;
+
+/**
+ * Converts oversized / uncompressed raster photos & PNGs into crisp Hi-Res WebP
+ * (capped at 2400px longest side, 0.90 quality, alpha preserved) before upload.
+ * Skips SVGs, animated GIFs, videos, and compact already-WebP assets.
+ */
+async function optimizeImageForWebUpload(file: File): Promise<File> {
+  if (typeof document === 'undefined') return file;
+  const mime = (file.type || '').toLowerCase();
+  const ext = (file.name || '').split('.').pop()?.toLowerCase() || '';
+  if (mime.includes('svg') || ext === 'svg' || mime.includes('gif') || ext === 'gif') return file;
+  if (isVideoFile(file)) return file;
+  if (!mime.startsWith('image/') && !['jpg', 'jpeg', 'png', 'webp', 'bmp', 'tiff', 'tif'].includes(ext)) return file;
+  if ((mime === 'image/webp' || ext === 'webp') && file.size <= 140 * 1024) return file;
+
+  try {
+    let source: CanvasImageSource;
+    let srcW = 0;
+    let srcH = 0;
+    let cleanupBitmap: (() => void) | null = null;
+
+    if (typeof createImageBitmap === 'function') {
+      const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => createImageBitmap(file));
+      source = bitmap;
+      srcW = bitmap.width;
+      srcH = bitmap.height;
+      cleanupBitmap = () => bitmap.close?.();
+    } else {
+      const url = URL.createObjectURL(file);
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = reject;
+        el.src = url;
+      }).finally(() => URL.revokeObjectURL(url));
+      source = img;
+      srcW = img.naturalWidth;
+      srcH = img.naturalHeight;
+    }
+
+    if (!srcW || !srcH) {
+      cleanupBitmap?.();
+      return file;
+    }
+
+    const scale = Math.min(1, MAX_WEB_IMAGE_DIM / Math.max(srcW, srcH));
+    const targetW = Math.max(1, Math.round(srcW * scale));
+    const targetH = Math.max(1, Math.round(srcH * scale));
+    const needsResize = scale < 1;
+
+    // Small JPEGs/PNGs under ~90 KB that fit within 2400px rarely benefit from re-encoding
+    if (!needsResize && file.size <= 90 * 1024) {
+      cleanupBitmap?.();
+      return file;
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      cleanupBitmap?.();
+      return file;
+    }
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(source, 0, 0, targetW, targetH);
+    cleanupBitmap?.();
+
+    const webpBlob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob((b) => resolve(b), 'image/webp', WEBP_HIGH_RES_QUALITY)
+    );
+    if (!webpBlob || webpBlob.type !== 'image/webp') return file;
+    if (!needsResize && webpBlob.size >= file.size) return file;
+
+    const baseName = (file.name || 'image').replace(/\.[^/.]+$/, '');
+    return new File([webpBlob], `${baseName}.webp`, { type: 'image/webp', lastModified: Date.now() });
+  } catch {
+    return file;
+  }
+}
+
 export async function uploadMediaDirectly(params: {
   file?: File;
   dataUrl?: string;
@@ -61,8 +161,8 @@ export async function uploadMediaDirectly(params: {
   category?: MediaCategoryType;
   filename?: string;
 }): Promise<MediaItem> {
-  // Send the raw file bytes directly (supports both large photos & MP4/WebM/MOV videos
-  // without base64 bloat or FileReader memory pressure).
+  // Send optimized hi-res WebP for raster images, raw bytes for SVG/GIF/video
+  // (avoids multi-MB upload stalls and base64 bloat).
   const brandSlug = await currentBrandSlug();
   const isVideo = params.file
     ? isVideoFile(params.file)
@@ -71,18 +171,46 @@ export async function uploadMediaDirectly(params: {
     ? 'Videos'
     : (params.category || (params.title?.toLowerCase().includes('logo') ? 'Logo' : 'Photos'));
 
+  const store = await resolveEditorStore();
+  const rawBytes = params.file?.size || (params.dataUrl ? Math.round((params.dataUrl.length * 3) / 4) : undefined);
+  const actLabel = isVideo ? 'Uploading video…' : 'Uploading image…';
+  const actId = store?.startActivity(isVideo ? actLabel : 'Optimizing hi-res image…', {
+    detail: formatBytesLabel(rawBytes),
+    progress: isVideo ? 0 : null
+  });
+
+  let uploadFile: File | undefined = params.file;
+  if (uploadFile && !isVideo) {
+    uploadFile = await optimizeImageForWebUpload(uploadFile);
+  }
+  const effectiveBytes = uploadFile?.size || rawBytes;
+  if (actId && store) {
+    store.updateActivity(actId, {
+      label: actLabel,
+      detail: formatBytesLabel(effectiveBytes),
+      progress: 0
+    });
+  }
+
+  const onProgress = (pct: number) => {
+    if (actId && store) {
+      store.updateActivity(actId, { progress: pct });
+    }
+  };
+
   const send = async (): Promise<Response | null> => {
     const query = new URLSearchParams();
     if (params.title) query.set('title', params.title);
     if (resolvedCategory) query.set('category', resolvedCategory);
-    if (params.filename || params.file?.name) query.set('filename', params.filename || params.file!.name);
+    if (uploadFile?.name || params.filename) query.set('filename', uploadFile?.name || params.filename!);
     if (brandSlug) query.set('brand_slug', brandSlug);
 
-    if (params.file) {
-      return apiFetch(`/api/media/upload?${query.toString()}`, {
+    if (uploadFile) {
+      return apiUploadWithProgress(`/api/media/upload?${query.toString()}`, {
         method: 'POST',
-        headers: { 'Content-Type': inferBinaryMime(params.file) },
-        body: params.file
+        headers: { 'Content-Type': inferBinaryMime(uploadFile) },
+        body: uploadFile,
+        onProgress
       }).catch(() => null);
     }
 
@@ -96,16 +224,18 @@ export async function uploadMediaDirectly(params: {
       blob = null;
     }
     if (blob && (blob.type.startsWith('image/') || blob.type.startsWith('video/'))) {
-      return apiFetch(`/api/media/upload?${query.toString()}`, {
+      return apiUploadWithProgress(`/api/media/upload?${query.toString()}`, {
         method: 'POST',
         headers: { 'Content-Type': blob.type },
-        body: blob
+        body: blob,
+        onProgress
       }).catch(() => null);
     }
-    return apiFetch('/api/media/upload', {
+    return apiUploadWithProgress('/api/media/upload', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...params, category: resolvedCategory, brand_slug: brandSlug })
+      body: JSON.stringify({ ...params, category: resolvedCategory, brand_slug: brandSlug }),
+      onProgress
     }).catch(() => null);
   };
 
@@ -120,10 +250,13 @@ export async function uploadMediaDirectly(params: {
     if (res && res.ok) {
       const json = await res.json();
       if (json?.success && json.data) {
+        if (actId && store) store.finishActivity(actId, isVideo ? 'Video uploaded' : 'Image uploaded');
         return json.data;
       }
     }
+    if (actId && store) store.failActivity(actId);
   } catch (err) {
+    if (actId && store) store.failActivity(actId);
     console.warn('[Media Service] Server upload failed, using local fallback:', err);
   }
 

@@ -161,6 +161,43 @@ export function warmVariants(uploadDir: string, file: string): void {
   })().catch(err => console.warn(`[Images] Warm-up failed for ${file}:`, err?.message));
 }
 
+/**
+ * Normalizes oversized / uncompressed raster uploads (JPEG, PNG, TIFF, HEIC, >2400px WebP)
+ * into Hi-Res WebP (max 2400px longest side, quality 90, alpha preserved) using Sharp.
+ * Keeps SVGs, GIFs, and already-compact WebPs untouched.
+ */
+export async function optimizeUploadBuffer(
+  buffer: Buffer,
+  ext: string
+): Promise<{ buffer: Buffer; ext: string }> {
+  const lowerExt = ext.toLowerCase();
+  if (lowerExt === 'svg' || lowerExt === 'gif') return { buffer, ext: lowerExt };
+  try {
+    const sharp = await getSharp();
+    if (!sharp) return { buffer, ext: lowerExt };
+
+    const meta = await sharp(buffer, { failOn: 'none' }).rotate().metadata();
+    const maxDim = 2400;
+    const isOversized = (meta.width || 0) > maxDim || (meta.height || 0) > maxDim;
+    const isAlreadyCompactWebp = lowerExt === 'webp' && !isOversized && buffer.length <= 180 * 1024;
+    if (isAlreadyCompactWebp) return { buffer, ext: lowerExt };
+
+    const webpBuffer = await sharp(buffer, { failOn: 'none' })
+      .rotate()
+      .resize({ width: maxDim, height: maxDim, fit: 'inside', withoutEnlargement: true })
+      .webp({ quality: 90, effort: 4 })
+      .toBuffer();
+
+    // Adopt WebP whenever it resized an oversized photo or shrinks file size cleanly
+    if (isOversized || webpBuffer.length < buffer.length || lowerExt === 'heic' || lowerExt === 'heif' || lowerExt === 'tiff') {
+      return { buffer: webpBuffer, ext: 'webp' };
+    }
+    return { buffer, ext: lowerExt };
+  } catch {
+    return { buffer, ext: lowerExt };
+  }
+}
+
 /** Remove every cached version of a deleted upload. */
 export function removeVariants(uploadDir: string, file: string): void {
   const dir = path.join(uploadDir, '.variants');

@@ -133,6 +133,7 @@ const FORM_INPUT_WIDGET_TYPES = new Set([
   'RegistrationForm',
   'DocumentUpload',
   'MultipleChoice',
+  'EngravingOrder',
 ]);
 const PASS_WIDGET_TYPES = new Set(['GuestEPass', 'LiveQueuePass']);
 

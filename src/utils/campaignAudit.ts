@@ -152,6 +152,7 @@ function pageHasLocalCta(page: ActivationPage): boolean {
     if (w.type === 'ActionButton') return true;
     if (w.type === 'AccessVerification') return true;
     if (w.type === 'MenuCatalog' && w.props?.isCtaEnabled !== false && w.props?.showButton !== false && w.props?.showStickyButton !== false) return true;
+    if (w.type === 'EngravingOrder') return true;
     if (w.type === 'HeroDrop' && (w.props?.isCtaEnabled || w.props?.showButton)) return true;
     return false;
   });
@@ -290,7 +291,7 @@ export function auditCampaign(
       const prev = pages[pi];
       if (!prev || prev.kind === 'ticket' || prev.kind === 'email') continue;
       const cta = (prev.widget_tree || []).find(
-        (w: WidgetItem) => !w.isHidden && (w.type === 'ActionButton' || w.type === 'AccessVerification' || w.type === 'MenuCatalog' || (w.type === 'HeroDrop' && (w.props?.isCtaEnabled || w.props?.showButton)))
+        (w: WidgetItem) => !w.isHidden && (w.type === 'ActionButton' || w.type === 'AccessVerification' || w.type === 'MenuCatalog' || w.type === 'EngravingOrder' || (w.type === 'HeroDrop' && (w.props?.isCtaEnabled || w.props?.showButton)))
       );
       if (cta) {
         linkFromPageIndex = pi;
@@ -624,21 +625,25 @@ export function auditCampaign(
       if (
         w.type === 'ActionButton' ||
         w.type === 'AccessVerification' ||
+        w.type === 'EngravingOrder' ||
         (w.type === 'MenuCatalog' && w.props?.isCtaEnabled !== false && w.props?.showButton !== false && w.props?.showStickyButton !== false) ||
         (w.type === 'HeroDrop' && (w.props?.isCtaEnabled || w.props?.showButton))
       ) {
         const isHero = w.type === 'HeroDrop';
         const isVerification = w.type === 'AccessVerification';
         const isMenuCatalog = w.type === 'MenuCatalog';
-        const isDual = !isVerification && !isMenuCatalog && w.props?.layoutMode === 'dual';
+        const isEngraving = w.type === 'EngravingOrder';
+        const isDual = !isVerification && !isMenuCatalog && !isEngraving && w.props?.layoutMode === 'dual';
         const primaryLabel = String(
           isVerification
             ? (w.props?.buttonLabel || w.props?.label || 'VERIFY & CONTINUE')
             : isMenuCatalog
               ? (w.props?.buttonLabel || w.props?.label || w.props?.ctaLabel || 'JOIN QUEUE')
-              : isHero
-                ? (w.props?.buttonText || w.props?.ctaLabel || w.props?.label || 'Button')
-                : (w.props?.label || w.props?.buttonText || 'Button')
+              : isEngraving
+                ? (w.props?.confirmLabel || 'CONFIRM')
+                : isHero
+                  ? (w.props?.buttonText || w.props?.ctaLabel || w.props?.label || 'Button')
+                  : (w.props?.label || w.props?.buttonText || 'Button')
         ).trim();
         const primaryAction = (isVerification || isMenuCatalog)
           ? 'submit'

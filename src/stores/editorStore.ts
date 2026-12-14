@@ -1,5 +1,6 @@
 import { uploadMediaDirectly } from '../services/mediaService.ts';
 import { createDefaultMenuCatalogProps } from '../utils/menuCatalogDefaults.ts';
+import { createDefaultEngravingOrderProps } from '../utils/engravingDefaults.ts';
 import { apiFetch, apiJson } from '../services/apiClient.ts';
 import { defineStore, acceptHMRUpdate } from 'pinia';
 import { ref, computed, watch, nextTick } from 'vue';
@@ -23,6 +24,15 @@ import {
 } from '../utils/emailDesign.ts';
 
 export type MediaGalleryTarget = 'bannerImage' | 'brandLogo' | 'replaceBannerImage' | 'addNewMedia' | 'choiceOptionImage';
+
+export interface EditorActivityItem {
+  id: string;
+  label: string;
+  detail?: string;
+  progress?: number | null;
+  tone?: 'blue' | 'done' | 'error';
+  startedAt: number;
+}
 
 export interface DraftCommentAnchor {
   pageId: string;
@@ -86,6 +96,11 @@ export function inferPageName(page: ActivationPage, pageIndex: number): string {
   const menuCat = tree.find(w => w.type === 'MenuCatalog');
   if (menuCat) {
     return formatAutoHeading(menuCat.props?.title || menuCat.props?.heading, 26) || 'Menu Catalog';
+  }
+
+  // 2b. Custom Engraving Order
+  if (tree.some(w => w.type === 'EngravingOrder')) {
+    return 'Custom Engraving';
   }
 
   // 3. Forms, Verification & Registration
@@ -399,7 +414,15 @@ export const useEditorStore = defineStore('editor', () => {
   const isDocumentSidebarOpen = ref<boolean>(false);
   const isVerificationSidebarOpen = ref<boolean>(false);
   const isMenuCatalogSidebarOpen = ref<boolean>(false);
+  const isEngravingSidebarOpen = ref<boolean>(false);
   const focusedMenuCatalogItemId = ref<string | null>(null);
+  const draftEngravingOrder = ref<Array<{
+    id: string;
+    text: string;
+    fontId: string;
+    fontName: string;
+    fontFamily: string;
+  }>>([]);
   const draftMenuWishlist = ref<Array<{
     key: string;
     itemId: string;
@@ -541,6 +564,103 @@ export const useEditorStore = defineStore('editor', () => {
     toastTimer = setTimeout(() => {
       activeToastMessage.value = null;
     }, durationMs);
+  }
+
+  // Non-blocking floating activity tracker (uploads, setup saves, publishing, AI checks)
+  const activities = ref<EditorActivityItem[]>([]);
+  const activityCleanupTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+  function removeActivity(id: string) {
+    const existingTimer = activityCleanupTimers.get(id);
+    if (existingTimer) {
+      clearTimeout(existingTimer);
+      activityCleanupTimers.delete(id);
+    }
+    const idx = activities.value.findIndex(a => a.id === id);
+    if (idx >= 0) activities.value.splice(idx, 1);
+  }
+
+  function startActivity(
+    label: string,
+    opts?: { id?: string; detail?: string; progress?: number | null }
+  ): string {
+    const id = opts?.id || `act_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const existingTimer = activityCleanupTimers.get(id);
+    if (existingTimer) {
+      clearTimeout(existingTimer);
+      activityCleanupTimers.delete(id);
+    }
+    const nextItem: EditorActivityItem = {
+      id,
+      label,
+      detail: opts?.detail,
+      progress: opts?.progress ?? null,
+      tone: 'blue',
+      startedAt: Date.now()
+    };
+    const idx = activities.value.findIndex(a => a.id === id);
+    if (idx >= 0) {
+      activities.value[idx] = nextItem;
+    } else {
+      activities.value.push(nextItem);
+    }
+    return id;
+  }
+
+  function updateActivity(id: string, patch: Partial<EditorActivityItem>) {
+    const idx = activities.value.findIndex(a => a.id === id);
+    if (idx < 0) return;
+    activities.value[idx] = { ...activities.value[idx], ...patch };
+  }
+
+  function finishActivity(id: string, doneLabel?: string, holdMs = 1050) {
+    const idx = activities.value.findIndex(a => a.id === id);
+    if (idx < 0) return;
+    if (!doneLabel) {
+      removeActivity(id);
+      return;
+    }
+    activities.value[idx] = {
+      ...activities.value[idx],
+      label: doneLabel,
+      progress: 100,
+      tone: 'done'
+    };
+    const timer = setTimeout(() => removeActivity(id), holdMs);
+    activityCleanupTimers.set(id, timer);
+  }
+
+  function failActivity(id: string, errorLabel?: string, holdMs = 1800) {
+    const idx = activities.value.findIndex(a => a.id === id);
+    if (idx < 0) return;
+    if (!errorLabel) {
+      removeActivity(id);
+      return;
+    }
+    activities.value[idx] = {
+      ...activities.value[idx],
+      label: errorLabel,
+      progress: null,
+      tone: 'error'
+    };
+    const timer = setTimeout(() => removeActivity(id), holdMs);
+    activityCleanupTimers.set(id, timer);
+  }
+
+  async function withActivity<T>(
+    label: string,
+    fn: () => Promise<T>,
+    opts?: { id?: string; detail?: string; doneLabel?: string }
+  ): Promise<T> {
+    const id = startActivity(label, { id: opts?.id, detail: opts?.detail });
+    try {
+      const result = await fn();
+      finishActivity(id, opts?.doneLabel);
+      return result;
+    } catch (err) {
+      removeActivity(id);
+      throw err;
+    }
   }
 
   const isCurrentPageDynamicFit = computed(() => {
@@ -1579,6 +1699,9 @@ export const useEditorStore = defineStore('editor', () => {
       case 'MenuCatalog':
         defaultProps = createDefaultMenuCatalogProps();
         break;
+      case 'EngravingOrder':
+        defaultProps = createDefaultEngravingOrderProps();
+        break;
       case 'GuestEPass':
         defaultProps = {
           passMode: 'ticket',
@@ -1688,6 +1811,8 @@ export const useEditorStore = defineStore('editor', () => {
       openVerificationSidebar();
     } else if (type === 'MenuCatalog') {
       openMenuCatalogSidebar();
+    } else if (type === 'EngravingOrder') {
+      openEngravingSidebar();
     } else if (type === 'ModalOverlay') {
       openModalSidebar();
     } else if (type === 'GuestEPass' || type === 'LiveQueuePass') {
@@ -2073,6 +2198,7 @@ export const useEditorStore = defineStore('editor', () => {
         const isCta =
           w.type === 'ActionButton' ||
           w.type === 'AccessVerification' ||
+          w.type === 'EngravingOrder' ||
           (w.type === 'MenuCatalog' && w.props?.isCtaEnabled !== false && w.props?.showButton !== false && w.props?.showStickyButton !== false) ||
           (w.type === 'HeroDrop' && (w.props?.isCtaEnabled || w.props?.showButton));
         if (!isCta) continue;
@@ -2152,7 +2278,7 @@ export const useEditorStore = defineStore('editor', () => {
 
     if (port.sourceKind === 'auto-cta') {
       const existingBuiltInCta = sourcePage.widget_tree.find(
-        w => !w.isHidden && (w.type === 'AccessVerification' || w.type === 'MenuCatalog')
+        w => !w.isHidden && (w.type === 'AccessVerification' || w.type === 'MenuCatalog' || w.type === 'EngravingOrder')
       );
       if (existingBuiltInCta) {
         existingBuiltInCta.props = {
@@ -2328,6 +2454,14 @@ export const useEditorStore = defineStore('editor', () => {
    */
   async function transitionProject(projectId: string, action: ProjectTransition, note = ''): Promise<{ ok: boolean; error?: string }> {
     const authStore = useAuthStore();
+    const labelMap: Record<ProjectTransition, string> = {
+      publish: 'Publishing campaign…',
+      submit: 'Submitting for review…',
+      decline: 'Sending feedback…',
+      discard: 'Discarding draft edits…',
+      unpublish: 'Taking campaign offline…'
+    };
+    const actId = startActivity(labelMap[action] || 'Updating campaign…', { id: `transition:${projectId}` });
     // Whatever is on screen is what gets submitted or published.
     if (currentProjectId.value === projectId) await flushPendingSave();
     try {
@@ -2337,8 +2471,10 @@ export const useEditorStore = defineStore('editor', () => {
         body: JSON.stringify({ note, actor: authStore.currentUser?.name || (authStore.isSuperAdmin ? 'Superadmin' : '') })
       });
       applyServerProject(json.data, { loadContent: action === 'discard' });
+      finishActivity(actId, action === 'publish' ? 'Published' : undefined);
       return { ok: true };
     } catch (err: any) {
+      removeActivity(actId);
       return { ok: false, error: err?.message || 'Could not reach the server.' };
     }
   }
@@ -2396,6 +2532,7 @@ export const useEditorStore = defineStore('editor', () => {
     isDocumentSidebarOpen.value = false;
     isVerificationSidebarOpen.value = false;
     isMenuCatalogSidebarOpen.value = false;
+    isEngravingSidebarOpen.value = false;
     isModalSidebarOpen.value = false;
     isEPassSidebarOpen.value = false;
     isTicketSidebarOpen.value = false;
@@ -2444,6 +2581,7 @@ export const useEditorStore = defineStore('editor', () => {
     isDocumentSidebarOpen.value = false;
     isVerificationSidebarOpen.value = false;
     isMenuCatalogSidebarOpen.value = false;
+    isEngravingSidebarOpen.value = false;
     isModalSidebarOpen.value = false;
     isEPassSidebarOpen.value = false;
     isTicketSidebarOpen.value = false;
@@ -2628,6 +2766,20 @@ export const useEditorStore = defineStore('editor', () => {
     isMenuCatalogSidebarOpen.value = false;
   }
 
+  function openEngravingSidebar() {
+    isAddMenuOpen.value = false;
+    isWidgetSidebarOpen.value = false;
+    isMediaGalleryOpen.value = false;
+    closeRightInspectorSidebars();
+    closeLeftDrawersOnMobileOnly();
+    isPagesOpen.value = false;
+    isEngravingSidebarOpen.value = true;
+  }
+
+  function closeEngravingSidebar() {
+    isEngravingSidebarOpen.value = false;
+  }
+
   function openModalSidebar() {
     isAddMenuOpen.value = false;
     isWidgetSidebarOpen.value = false;
@@ -2660,7 +2812,7 @@ export const useEditorStore = defineStore('editor', () => {
   // Other right-side inspectors give way so two right inspectors never overlap (Left Layers tree stays open!)
   watch(
     () => [isWidgetSidebarOpen.value, isMediaSidebarOpen.value, isTextSidebarOpen.value, isButtonSidebarOpen.value,
-    isChoiceSidebarOpen.value, isFormSidebarOpen.value, isDocumentSidebarOpen.value, isVerificationSidebarOpen.value, isMenuCatalogSidebarOpen.value, isModalSidebarOpen.value, isEPassSidebarOpen.value, isEmailSidebarOpen.value],
+    isChoiceSidebarOpen.value, isFormSidebarOpen.value, isDocumentSidebarOpen.value, isVerificationSidebarOpen.value, isMenuCatalogSidebarOpen.value, isEngravingSidebarOpen.value, isModalSidebarOpen.value, isEPassSidebarOpen.value, isEmailSidebarOpen.value],
     (open) => {
       if (open.some(Boolean)) isTicketSidebarOpen.value = false;
     }
@@ -2748,6 +2900,7 @@ export const useEditorStore = defineStore('editor', () => {
     isDocumentSidebarOpen.value = false;
     isVerificationSidebarOpen.value = false;
     isMenuCatalogSidebarOpen.value = false;
+    isEngravingSidebarOpen.value = false;
     isModalSidebarOpen.value = false;
     isLayersOpen.value = false;
     isCommentMode.value = false;
@@ -3006,7 +3159,7 @@ export const useEditorStore = defineStore('editor', () => {
     const now = opts.now || new Date().toISOString();
     const ts = opts.ts || Date.now();
     const visible = (page.widget_tree || []).filter(w => !w.isHidden);
-    const existingBuiltInCta = visible.find(w => w.type === 'AccessVerification' || w.type === 'MenuCatalog');
+    const existingBuiltInCta = visible.find(w => w.type === 'AccessVerification' || w.type === 'MenuCatalog' || w.type === 'EngravingOrder');
     if (existingBuiltInCta) {
       existingBuiltInCta.props = {
         ...existingBuiltInCta.props,
@@ -4023,6 +4176,7 @@ export const useEditorStore = defineStore('editor', () => {
     isDocumentSidebarOpen.value = false;
     isVerificationSidebarOpen.value = false;
     isMenuCatalogSidebarOpen.value = false;
+    isEngravingSidebarOpen.value = false;
     isModalSidebarOpen.value = false;
     isEPassSidebarOpen.value = false;
     isTicketSidebarOpen.value = false;
@@ -4380,6 +4534,12 @@ export const useEditorStore = defineStore('editor', () => {
     }
 
     isSaving.value = true;
+    const saveActId = 'editor-project-save';
+    const saveDelayTimer = setTimeout(() => {
+      if (isSaving.value) {
+        startActivity('Saving campaign…', { id: saveActId });
+      }
+    }, 350);
     await uploadInlineImages();
     const now = new Date().toISOString();
     const existingIndex = projects.value.findIndex(p => p.id === currentProjectId.value);
@@ -4543,6 +4703,8 @@ export const useEditorStore = defineStore('editor', () => {
       }
       return projectData;
     } finally {
+      clearTimeout(saveDelayTimer);
+      removeActivity(saveActId);
       isSaving.value = false;
     }
   }
@@ -5185,8 +5347,10 @@ export const useEditorStore = defineStore('editor', () => {
     isDocumentSidebarOpen,
     isVerificationSidebarOpen,
     isMenuCatalogSidebarOpen,
+    isEngravingSidebarOpen,
     focusedMenuCatalogItemId,
     draftMenuWishlist,
+    draftEngravingOrder,
     verificationConfirmPreview,
     verificationFallbackPreview,
     verificationDatabaseSample,
@@ -5252,6 +5416,8 @@ export const useEditorStore = defineStore('editor', () => {
     closeVerificationSidebar,
     openMenuCatalogSidebar,
     closeMenuCatalogSidebar,
+    openEngravingSidebar,
+    closeEngravingSidebar,
     openModalSidebar,
     closeModalSidebar,
     toggleModalSidebar,
@@ -5310,6 +5476,12 @@ export const useEditorStore = defineStore('editor', () => {
     canAddWidget,
     activeToastMessage,
     showToast,
+    activities,
+    startActivity,
+    updateActivity,
+    finishActivity,
+    failActivity,
+    withActivity,
     loadTemplate,
     setPageStatus,
     updateProjectStatus,

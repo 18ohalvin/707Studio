@@ -11,7 +11,7 @@
     <div class="sm:hidden w-10 h-1 bg-black/20 rounded-full mx-auto mt-2.5 mb-1 shrink-0 self-center" />
 
     <!-- Compact Pixelmator Single-Row Header -->
-    <div class="flex items-center justify-between gap-2 px-[16px] pt-[14px] pb-[11px] shrink-0 w-full border-b-[0.5px] border-[#f0f0f0]">
+    <div class="flex items-center justify-between gap-2 px-[24px] pt-[18px] pb-[14px] shrink-0 w-full">
       <div class="flex items-center gap-2 min-w-0">
         <Ticket class="size-[14.5px] text-black shrink-0 opacity-75" />
         <p class="font-sans font-medium text-[14px] leading-[18px] tracking-[-0.012em] text-black whitespace-nowrap">
@@ -332,10 +332,10 @@
       </InspectorSection>
 
       <!-- Distinct RULES Group (Always Last Section, Monochrome 707 Tokens) -->
-      <div v-if="editorStore.currentProjectId && !editorStore.isTemplateMode" class="w-full px-[16px] pt-[12px] pb-[6px] flex flex-col gap-2">
-        <div class="pt-[10px] border-t-[0.5px] border-black/[0.08] flex items-center justify-between gap-2">
-          <span class="inline-flex items-center gap-1.5 font-sans text-[11px] font-semibold tracking-normal text-[#111111]">
-            <SlidersHorizontal class="size-[11.5px] text-black/65" />
+      <div v-if="editorStore.currentProjectId && !editorStore.isTemplateMode" class="w-full px-[24px] mt-[24px] pt-[12px] pb-[12px] flex flex-col gap-3">
+        <div class="inspector-group-header pb-[10px] mb-[6px] flex items-center justify-between gap-2">
+          <span class="inline-flex items-center gap-1.5 font-sans text-[13.5px] font-semibold tracking-[-0.01em] text-black">
+            <SlidersHorizontal class="size-[13px] text-black/75" />
             <span>{{ pick('Rules', 'Aturan') }}</span>
           </span>
         </div>
@@ -448,7 +448,7 @@ const visibleFieldToggles = computed<Array<{ key: BooleanFieldKey; label: string
     { key: 'showQr', label: pick('QR Code', 'Kode QR'), hint: pick('Scannable check-in QR code', 'Kode QR untuk scan di pintu masuk') },
     { key: 'showGuestName', label: pick('Guest Name', 'Nama Tamu'), hint: pick('Full name from registration', 'Nama lengkap dari formulir daftar') },
     { key: 'showGuestType', label: pick('Guest Type', 'Tipe Tamu'), hint: pick('Tier label (e.g. VIP, Public)', 'Label tier (mis. VIP, Umum)') },
-    { key: 'showAccessId', label: 'Access ID', hint: pick('Unique check-in code (e.g. 707-K92F)', 'Kode unik check-in (mis. 707-K92F)') },
+    { key: 'showAccessId', label: 'Access ID', hint: pick('Unique check-in code (e.g. 707-K92)', 'Kode unik check-in (mis. 707-K92)') },
     { key: 'showVenue', label: pick('Venue', 'Lokasi Acara'), hint: pick('Synced from your QR Pass venue', 'Otomatis ikut lokasi di Tiket QR') },
     { key: 'showEmail', label: 'Email', hint: pick('Guest email address', 'Alamat email tamu') },
     { key: 'showSessions', label: pick('Valid For', 'Berlaku Untuk'), hint: pick('Selected dates or pass options', 'Tanggal atau sesi yang dipilih tamu') }
@@ -509,6 +509,7 @@ async function handleBannerFileChange(e: Event) {
 async function downloadSample() {
   if (isDownloadingSample.value) return;
   isDownloadingSample.value = true;
+  const actId = editorStore.startActivity(pick('Generating sample PDF…', 'Membuat contoh PDF…'), { id: 'ticket-sample-pdf' });
   try {
     const { page, context } = resolveTicketDesign(
       editorStore.pages,
@@ -521,8 +522,10 @@ async function downloadSample() {
       fileName: `${(editorStore.projectTitle || '707-ticket').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-sample`,
       isSample: true
     });
+    editorStore.finishActivity(actId, pick('Sample PDF ready', 'Contoh PDF siap'));
   } catch (err) {
     console.error('[TicketSetupSidebar] Sample PDF failed:', err);
+    editorStore.failActivity(actId);
     editorStore.showToast(pick('Could not create sample PDF right now.', 'Belum bisa membuat contoh PDF saat ini.'));
   } finally {
     isDownloadingSample.value = false;

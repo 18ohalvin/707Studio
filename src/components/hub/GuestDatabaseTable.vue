@@ -731,6 +731,27 @@
                   <span v-else class="text-neutral-400 text-[11.5px]">—</span>
                 </td>
 
+                <!-- Auto-Activated Engraving Order Column -->
+                <td
+                  v-else-if="col.key === 'engraving_order'"
+                  class="px-3.5 text-[12px] whitespace-nowrap max-w-[260px]"
+                  :class="rowPad"
+                  :title="formatGuestEngravingSummary(s)"
+                >
+                  <div v-if="parseGuestEngraving(s).length" class="flex items-center gap-1.5 min-w-0">
+                    <span
+                      class="inline-flex items-center px-1.5 py-[1px] rounded-[5px] text-[10.5px] font-semibold tabular-nums shrink-0"
+                      :class="isDark ? 'bg-white/15 text-white' : 'bg-black/10 text-black'"
+                    >
+                      {{ parseGuestEngraving(s).length }}×
+                    </span>
+                    <span class="truncate text-[12px]" :class="isDark ? 'text-neutral-200' : 'text-neutral-800'">
+                      {{ formatGuestEngravingCompact(s) }}
+                    </span>
+                  </div>
+                  <span v-else class="text-neutral-400 text-[11.5px]">—</span>
+                </td>
+
                 <!-- 4. Status (Quiet earth-green/neutral badge, no dropdown arrows on every row) -->
                 <td v-else-if="col.key === 'status'" class="px-3.5 whitespace-nowrap" :class="rowPad" @click.stop>
                   <button
@@ -1275,6 +1296,51 @@
               </div>
             </div>
 
+            <!-- Engraving Order Breakdown (Auto-shown when guest has custom engraving items — with 1-click copy for laser operator) -->
+            <div v-if="drawerEngravingItems.length" class="flex flex-col gap-2">
+              <div class="flex items-center justify-between">
+                <p class="text-[10.5px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">
+                  {{ pick('Engraving Order', 'Pesanan Ukir') }}
+                </p>
+                <span class="text-[11px] font-medium tabular-nums" :class="isDark ? 'text-white' : 'text-black'">
+                  {{ drawerEngravingItems.length }} {{ drawerEngravingItems.length === 1 ? 'item' : 'items' }}
+                </span>
+              </div>
+              <div class="rounded-[12px] border divide-y" :class="isDark ? 'border-white/10 bg-white/[0.04] divide-white/10 text-white' : 'border-black/[0.08] bg-white divide-black/5 text-black'">
+                <div
+                  v-for="(eItem, ei) in drawerEngravingItems"
+                  :key="`${eItem.id}-${ei}`"
+                  class="flex items-center justify-between gap-3 px-3.5 py-2.5"
+                >
+                  <div class="flex items-baseline gap-2.5 min-w-0">
+                    <span class="text-[11px] font-mono tabular-nums opacity-45 shrink-0">{{ ei + 1 }}.</span>
+                    <div class="min-w-0">
+                      <p
+                        class="leading-[1.2] break-words"
+                        :class="isDark ? 'text-white' : 'text-black'"
+                        :style="drawerEngravingTextStyle(eItem)"
+                      >
+                        {{ eItem.text }}
+                      </p>
+                      <p class="text-[10.5px] mt-0.5" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">
+                        {{ eItem.fontName }} · {{ eItem.text.length }} chars
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    @click.stop="copyEngravingText(eItem.text)"
+                    class="inline-flex items-center gap-1 px-2 py-1 rounded-[6px] text-[11px] font-medium border cursor-pointer shrink-0 transition-colors"
+                    :class="isDark ? 'border-white/15 text-neutral-200 hover:bg-white/10' : 'border-black/15 text-neutral-700 hover:bg-black/5'"
+                    :title="pick('Copy exact text for engraver', 'Salin teks untuk mesin ukir')"
+                  >
+                    <Copy class="w-3 h-3" />
+                    <span>{{ pick('Copy', 'Salin') }}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
             <!-- Meta -->
             <div class="flex flex-col gap-2">
               <p class="text-[10.5px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Registration details', 'Info pendaftaran') }}</p>
@@ -1698,7 +1764,8 @@ import InfoHint from '../common/InfoHint.vue';
 import { useTicketSender } from './useTicketSender.ts';
 import { useAuthStore } from '../../stores/authStore.ts';
 import { apiJson } from '../../services/apiClient.ts';
-import type { ActivationPage, EventConfig } from '../../types/editor.ts';
+import type { ActivationPage, EventConfig, EngravingOrderItem } from '../../types/editor.ts';
+import { parseEngravingOrder, formatEngravingOrderExport, resolveEngravingFont } from '../../utils/engravingDefaults.ts';
 import AllowlistImportModal from './AllowlistImportModal.vue';
 import {
   type Submission, type GuestStatus, type AllowlistEntry, type AllowlistRevisionMeta, STATUS_OPTIONS, normalizeStatus, statusBadgeClass, statusDotClass,
@@ -2412,8 +2479,51 @@ const isMenuCatalogProject = computed(() => {
   return props.rows.some(r => parseGuestWishlist(r).length > 0);
 });
 
+function parseGuestEngraving(s: Submission | null): EngravingOrderItem[] {
+  if (!s) return [];
+  return parseEngravingOrder((s.form_data as any)?.['Engraving Order']);
+}
+
+function formatGuestEngravingCompact(s: Submission | null): string {
+  const items = parseGuestEngraving(s);
+  if (!items.length) return '';
+  const first = `${items[0].text} (${items[0].fontName})`;
+  return items.length > 1 ? `${first} +${items.length - 1}` : first;
+}
+
+function formatGuestEngravingSummary(s: Submission | null): string {
+  return formatEngravingOrderExport(parseGuestEngraving(s));
+}
+
+function drawerEngravingTextStyle(item: EngravingOrderItem) {
+  const font = resolveEngravingFont(item.fontId);
+  return {
+    fontFamily: item.fontFamily || font.fontFamily,
+    fontWeight: font.fontWeight ?? 400,
+    fontStyle: font.fontStyle ?? 'normal',
+    letterSpacing: font.letterSpacing ?? '0.02em',
+    fontSize: `${Math.round(18 * (font.summaryScale ?? 1))}px`
+  };
+}
+
+async function copyEngravingText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    emit('toast', pick(`Copied "${text}"`, `"${text}" disalin`));
+  } catch {
+    emit('toast', pick('Copy failed.', 'Gagal menyalin.'));
+  }
+}
+
+const isEngravingOrderProject = computed(() => {
+  if (props.pages?.some(pg => pg.widget_tree?.some(w => w.type === 'EngravingOrder' && !w.isHidden))) {
+    return true;
+  }
+  return props.rows.some(r => parseGuestEngraving(r).length > 0);
+});
+
 const archivedKeys = computed(() =>
-  archivedAnswerKeys(props.rows, schemaFields.value).filter(k => k !== 'Menu Wishlist')
+  archivedAnswerKeys(props.rows, schemaFields.value).filter(k => k !== 'Menu Wishlist' && k !== 'Engraving Order')
 );
 
 const dynamicFormFields = computed(() =>
@@ -2470,6 +2580,11 @@ const allColumns = computed<Col[]>(() => {
   // Auto-activated Menu Wishlist column whenever the campaign has a MenuCatalog widget or wishlist data
   if (isMenuCatalogProject.value) {
     cols.push({ key: 'menu_wishlist', label: pick('Menu Wishlist', 'Wishlist Menu'), sortable: true, group: 'system' });
+  }
+
+  // Auto-activated Engraving Order column whenever the campaign has an EngravingOrder widget or order data
+  if (isEngravingOrderProject.value) {
+    cols.push({ key: 'engraving_order', label: pick('Engraving Order', 'Pesanan Ukir'), sortable: true, group: 'system' });
   }
 
   // Status and attendance timestamps
@@ -2632,6 +2747,7 @@ function sortValue(s: Submission, key: string): string | number {
     case 'queue_number': return Number(s.queue_number) || 999999;
     case 'party_size': return Number(s.party_size) || 1;
     case 'menu_wishlist': return guestWishlistTotalQty(s);
+    case 'engraving_order': return parseGuestEngraving(s).length;
     case 'guest': return guestName(s).toLowerCase();
     case 'campaign': return props.campaignTitle(s.page_id).toLowerCase();
     case 'status': return STATUS_OPTIONS.findIndex(o => o.value === normalizeStatus(s.status));
@@ -2951,13 +3067,15 @@ function exportCsv(rows: Submission[]) {
   }
   const stamp = dateFilter.value !== 'all' ? dateFilter.value : new Date().toISOString().slice(0, 10);
   const exportCols = allColumns.value
-    .filter(c => c.group === 'form' || c.group === 'archived' || c.key === 'menu_wishlist')
+    .filter(c => c.group === 'form' || c.group === 'archived' || c.key === 'menu_wishlist' || c.key === 'engraving_order')
     .map(c => ({
       key: c.key,
       label: c.label,
       getValue: (s: Submission) => c.key === 'menu_wishlist'
         ? formatGuestWishlistSummary(s)
-        : formatColumnCellText(s, c)
+        : c.key === 'engraving_order'
+          ? formatGuestEngravingSummary(s)
+          : formatColumnCellText(s, c)
     }));
   downloadText(`707-guests-${props.exportName}-${stamp}.csv`, buildCsv(rows, exportCols, props.campaignTitle));
   emit('toast', pick('Exported {count} {unit} to CSV.', '{count} tamu berhasil diunduh ke CSV.', {
@@ -2977,6 +3095,7 @@ const drawerId = ref<string | null>(null);
 const drawerRow = computed(() => props.rows.find(r => r.id === drawerId.value) || null);
 const drawerIndex = computed(() => sortedRows.value.findIndex(r => r.id === drawerId.value));
 const drawerWishlistItems = computed(() => parseGuestWishlist(drawerRow.value));
+const drawerEngravingItems = computed(() => parseGuestEngraving(drawerRow.value));
 
 const drawerFieldItems = computed(() => {
   const row = drawerRow.value;

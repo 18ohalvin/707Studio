@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { findGuestsByShortCode, codeTail, phoneTail, type Submission } from '../components/hub/hubUtils.ts';
+import { findGuestsByShortCode, codeTail, phoneTail, formatAccessCode, accessId, type Submission } from '../components/hub/hubUtils.ts';
 
 const guest = (id: string, code: string, name: string, phone = '', extra: Partial<Submission> = {}): Submission => ({
   id, page_id: 'p1', brand_slug: 'atmos', submission_type: 'raffle', status: 'registered', created_at: '2026-10-08T10:00:00Z',
@@ -63,16 +63,29 @@ describe('door lookup by short code', () => {
     expect(findGuestsByShortCode(shared, 'A77').map(m => m.guest.id)).toEqual(['y', 'x']);
   });
 
-  it('shows the tails door staff read out', () => {
-    expect(codeTail(rows[0])).toBe('487T');
+  it('shows the last-3 tails door staff read out and formats hyphen before last 3 chars', () => {
+    expect(codeTail(rows[0])).toBe('87T');
     expect(phoneTail(rows[0])).toBe('9683');
     expect(phoneTail(rows[4])).toBe('');
 
-    // Airline PNR 6-character format (e.g. 8K2-9M4)
+    expect(formatAccessCode('P4Y')).toBe('P4Y');
+    expect(formatAccessCode('9P4Y')).toBe('9-P4Y');
+    expect(formatAccessCode('9RP4Y')).toBe('9R-P4Y');
+    expect(formatAccessCode('9R-P4Y')).toBe('9R-P4Y');
+    expect(formatAccessCode('8K29M4')).toBe('8K2-9M4');
+    expect(formatAccessCode('707-K92F')).toBe('707K-92F');
+
+    // 5-char XX-XXX and 6-char XXX-XXX formats strictly match last 3 code only for 3-char queries
+    const fiveCharGuest = guest('five-1', '9RP4Y', 'Martha Jones');
+    expect(accessId(fiveCharGuest)).toBe('9R-P4Y');
+    expect(codeTail(fiveCharGuest)).toBe('P4Y');
+    expect(findGuestsByShortCode([fiveCharGuest], 'p4y').length).toBe(1);
+    expect(findGuestsByShortCode([fiveCharGuest], '9R-P4Y').length).toBe(1);
+
     const pnrGuest = guest('pnr-1', '8K2-9M4', 'Clara Oswald');
     expect(codeTail(pnrGuest)).toBe('9M4');
     expect(findGuestsByShortCode([pnrGuest], '9M4').length).toBe(1);
-    expect(findGuestsByShortCode([pnrGuest], '8K2').length).toBe(1);
+    expect(findGuestsByShortCode([pnrGuest], '8K2')).toEqual([]);
     expect(findGuestsByShortCode([pnrGuest], '8K2-9M4').length).toBe(1);
   });
 });

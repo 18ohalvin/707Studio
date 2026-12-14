@@ -376,7 +376,7 @@
             :class="isDark ? 'border-white/[0.08] bg-[#181818]' : 'border-black/[0.07] bg-[#F2F2F2]'"
           >
             <span class="text-[11px]" :class="mutedTextClass">
-              {{ pick('Sample guest: Alex Tan · Queue #12 · ID 707-A94F', 'Contoh tamu: Alex Tan · Antrean #12 · ID 707-A94F') }}
+              {{ pick('Sample guest: Alex Tan · Queue #12 · ID 707-A94', 'Contoh tamu: Alex Tan · Antrean #12 · ID 707-A94') }}
             </span>
 
             <div class="flex items-center gap-2">
@@ -577,10 +577,10 @@ const interpolatedPreview = computed(() => {
   return raw
     .replace(/\{\{\s*name\s*\}\}/gi, 'Alex Tan')
     .replace(/\{\{\s*campaign\s*\}\}/gi, displayCampaignName.value)
-    .replace(/\{\{\s*access_id\s*\}\}/gi, '707-A94F')
+    .replace(/\{\{\s*access_id\s*\}\}/gi, '707-A94')
     .replace(/\{\{\s*queue_number\s*\}\}/gi, '12')
     .replace(/\{\{\s*party_size\s*\}\}/gi, '1')
-    .replace(/\{\{\s*link\s*\}\}/gi, 'https://707.studio/p/A94F');
+    .replace(/\{\{\s*link\s*\}\}/gi, 'https://707.studio/p/A94');
 });
 
 const hasLinkInMessage = computed(() =>

@@ -7,6 +7,7 @@
   >
     <DesktopOnlyGuard v-if="!isPublicDrop" />
     <ProjectLoadingScreen v-if="!isPublicDrop" />
+    <FloatingActivityBar v-if="!isPublicDrop" />
     <router-view v-slot="{ Component, route: currentRoute }">
       <Transition name="apple-page" mode="out-in">
         <component :is="Component" :key="currentRoute.path" />
@@ -22,6 +23,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { SESSION_EXPIRED_EVENT } from './services/apiClient.ts';
 import DesktopOnlyGuard from './components/common/DesktopOnlyGuard.vue';
 import ProjectLoadingScreen from './components/common/ProjectLoadingScreen.vue';
+import FloatingActivityBar from './components/common/FloatingActivityBar.vue';
 import GlassDialog from './components/common/GlassDialog.vue';
 import { useAuthStore } from './stores/authStore.ts';
 import { useBrandStore } from './stores/brandStore.ts';

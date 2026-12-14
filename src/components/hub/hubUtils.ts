@@ -169,21 +169,28 @@ export function initials(name: string): string {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]?.toUpperCase()).join('') || 'G';
 }
 
-export function accessId(s: Submission): string {
-  return s.ticket_code || s.id;
+/** Upper-case letters and digits only, so "061026-1103-487t" and "0610261103487T" are the same code. */
+export const alnum = (v: string) => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+/**
+ * Formats an Access ID with a mandatory hyphen before its last 3 characters whenever
+ * the code is longer than 3 characters (e.g. 5 chars -> XX-XXX, 6 chars -> XXX-XXX).
+ */
+export function formatAccessCode(raw?: string | null): string {
+  const clean = alnum(String(raw || '').trim());
+  if (!clean) return '';
+  if (clean.length <= 3) return clean;
+  return `${clean.slice(0, -3)}-${clean.slice(-3)}`;
 }
 
-/** Upper-case letters and digits only, so "061026-1103-487t" and "0610261103487T" are the same code. */
-const alnum = (v: string) => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+export function accessId(s: Submission): string {
+  return s.ticket_code ? formatAccessCode(s.ticket_code) : s.id;
+}
 
-/** The part of an Access ID door staff read out and type: the tail segment or last 3-4 characters. */
+/** The part of an Access ID door staff read out and type: always the last 3 characters. */
 export function codeTail(s: Submission): string {
-  const code = accessId(s);
+  const code = s.ticket_code || s.id || '';
   if (!code) return '';
-  const parts = code.split('-');
-  if (parts.length > 1) {
-    return parts[parts.length - 1].toUpperCase();
-  }
   return alnum(code).slice(-3);
 }
 
@@ -199,11 +206,9 @@ export interface GuestMatch {
 }
 
 /**
- * Finds guests from what door staff can type quickly: the last characters of the
- * Access ID (4 is enough), the last digits of the WhatsApp number, or part of the
- * name. Four characters are not unique — in a list of ~1,800 a few guests share
- * the same ending — so this returns every match, best first, and the door picks
- * the right person. A whole Access ID typed or scanned matches exactly one.
+ * Finds guests from what door staff type quickly: the last 3 characters of the
+ * Access ID (3-last-code policy), the last digits of the WhatsApp number, or part
+ * of the name. Typing a full 4+ char Access ID (with or without dashes) also matches.
  * A guest registered twice appears once (the original).
  */
 export function findGuestsByShortCode(rows: Submission[], query: string, limit = 8): GuestMatch[] {
@@ -219,7 +224,11 @@ export function findGuestsByShortCode(rows: Submission[], query: string, limit =
     if (guest.duplicate_of) continue;
     let via: GuestMatch['via'] | null = null;
     const guestCode = alnum(guest.ticket_code || '');
-    if (guestCode.endsWith(key) || guestCode.startsWith(key) || guestCode === key) via = 'code';
+    const codeMatch =
+      key.length === 3
+        ? guestCode.endsWith(key)
+        : (guestCode.endsWith(key) || guestCode.startsWith(key) || guestCode === key);
+    if (guestCode && codeMatch) via = 'code';
     else if (digitsOnly && guestPhone(guest).replace(/\D/g, '').endsWith(key)) via = 'phone';
     else if (/[a-z]/i.test(text) && guestName(guest).toLowerCase().includes(lower)) via = 'name';
     else if (guest.form_data && typeof guest.form_data === 'object') {
@@ -396,7 +405,7 @@ export async function bulkDelete(ids: string[]): Promise<string[]> {
   return Array.isArray(json?.ids) ? json.ids : ids;
 }
 
-export type CheckInResult = 'admitted' | 'redeemed' | 'already' | 'invalid' | 'checked_out' | 'capacity_exceeded' | 'wrong_date';
+export type CheckInResult = 'admitted' | 'redeemed' | 'already' | 'invalid' | 'ambiguous' | 'checked_out' | 'capacity_exceeded' | 'wrong_date';
 
 /** Formats today's date into ISO, full British English, and short formats for strict date matching. */
 export function getTodayDateStrings(refDate: Date = new Date()): {

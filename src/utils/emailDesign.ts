@@ -170,7 +170,7 @@ export const EMAIL_VARIABLE_TOKENS: ReadonlyArray<{
   { key: 'name', token: '{{name}}', label: 'Guest Name', sample: 'Sarah Jenkins' },
   { key: 'campaign', token: '{{campaign}}', label: 'Campaign', sample: '707 Event' },
   { key: 'queue_number', token: '{{queue_number}}', label: 'Queue #', sample: '#042' },
-  { key: 'access_id', token: '{{access_id}}', label: 'Access ID', sample: '707-K92F' }
+  { key: 'access_id', token: '{{access_id}}', label: 'Access ID', sample: '707-K92' }
 ];
 
 export const DEFAULT_EMAIL_DESIGN: CampaignEmailDesignConfig = {
@@ -310,8 +310,8 @@ export function renderEmailPreviewText(
     fullName: vars.guestName || 'Sarah Jenkins',
     campaign: vars.campaignTitle || '707 Event',
     queue_number: vars.queueNumber || '#042',
-    access_id: vars.accessId || '707-K92F',
-    link: 'https://events.707.co.id/pass/707-K92F'
+    access_id: vars.accessId || '707-K92',
+    link: 'https://events.707.co.id/pass/707-K92'
   };
   return template.replace(/\{\{\s*([a-zA-Z0-9_-]+)\s*\}\}/g, (_, key) => {
     return map[key] !== undefined ? map[key] : '';

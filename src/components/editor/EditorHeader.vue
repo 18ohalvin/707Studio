@@ -805,6 +805,14 @@ watch(showCopyCheckPopover, (open) => {
 let autoCopyCheckTimer: ReturnType<typeof setTimeout> | null = null;
 let copyCheckRunId = 0;
 
+watch(isCheckingCopy, (checking) => {
+  if (checking) {
+    editorStore.startActivity(pick('Checking campaign copy…', 'Memeriksa teks campaign…'), { id: 'ai-copy-check' });
+  } else {
+    editorStore.finishActivity('ai-copy-check');
+  }
+});
+
 watch(() => editorStore.isPagesOpen, (open) => {
   if (autoCopyCheckTimer) {
     clearTimeout(autoCopyCheckTimer);
@@ -1170,7 +1178,11 @@ async function handlePrimaryCtaClick() {
   if (editorStore.isTemplateMode) {
     isTransitioning.value = true;
     try {
-      await editorStore.flushPendingSave();
+      await editorStore.withActivity(
+        pick('Saving template…', 'Menyimpan template…'),
+        () => editorStore.flushPendingSave(),
+        { id: 'template-save', doneLabel: pick('Template saved', 'Template tersimpan') }
+      );
       editorStore.showToast(pick('Template saved.', 'Template tersimpan.'));
     } catch (err: any) {
       editorStore.showToast(pick('Could not save template: {err}', 'Gagal menyimpan template: {err}', { err: err?.message || '' }));

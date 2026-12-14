@@ -1,23 +1,63 @@
 <template>
-  <section
-    class="inspector-disclosure w-full flex flex-col mt-[6px] first:mt-0"
-  >
-    <!-- Apple Settings / Inspector Disclosure Header Row (Title ...... Summary ⌄) -->
+  <section class="inspector-disclosure w-full flex flex-col">
+    <!-- PATTERN 1: Toggle-to-Expand Header Row (Active/Inactive features — zero double-wrapping!) -->
+    <div
+      v-if="toggleable"
+      role="button"
+      tabindex="0"
+      @click="handleToggle"
+      @keydown.enter.prevent="handleToggle"
+      @keydown.space.prevent="handleToggle"
+      class="w-full px-[24px] py-[24px] flex items-center justify-between gap-3 text-left cursor-pointer transition-colors select-none group"
+      :class="isDark ? 'hover:bg-white/[0.03]' : 'hover:bg-black/[0.02]'"
+    >
+      <div class="flex flex-col min-w-0 flex-1">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span
+            class="font-sans text-[13.5px] leading-[18px] font-medium truncate"
+            :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'"
+          >
+            {{ title }}
+          </span>
+          <slot name="hint" />
+        </div>
+        <span
+          v-if="subtitle"
+          class="font-sans text-[11px] leading-[15px] mt-[2px]"
+          :class="isDark ? 'text-white/45' : 'text-black/45'"
+        >
+          {{ subtitle }}
+        </span>
+      </div>
+
+      <button
+        type="button"
+        role="switch"
+        :aria-checked="enabled"
+        :aria-label="title"
+        @click.stop="handleToggle"
+        class="apple-glass-switch h-[21px] w-[38px] shrink-0 focus:outline-none cursor-pointer"
+        :class="{ 'is-on': enabled }"
+      >
+        <span
+          aria-hidden="true"
+          class="apple-glass-switch-thumb h-[16px] w-[16px]"
+          :class="enabled ? 'translate-x-[17px]' : 'translate-x-0'"
+        />
+      </button>
+    </div>
+
+    <!-- PATTERN 2: Standard Disclosure Header Row (Always-on core groups: Title …… Summary ⌄) -->
     <button
+      v-else
       type="button"
       @click="toggle"
-      class="mx-[8px] h-[40px] px-[10px] rounded-[11px] flex items-center justify-between gap-2 text-left cursor-pointer transition-colors select-none group"
-      :class="tone === 'rules'
-        ? (isDark
-            ? 'bg-white/[0.05] hover:bg-white/[0.08] active:bg-white/[0.11]'
-            : 'bg-black/[0.035] hover:bg-black/[0.06] active:bg-black/[0.08]')
-        : (isDark
-            ? 'hover:bg-white/[0.05] active:bg-white/[0.08]'
-            : 'hover:bg-black/[0.04] active:bg-black/[0.06]')"
+      class="w-full px-[24px] py-[24px] flex items-center justify-between gap-2 text-left cursor-pointer transition-colors select-none group"
+      :class="isDark ? 'hover:bg-white/[0.03] active:bg-white/[0.05]' : 'hover:bg-black/[0.02] active:bg-black/[0.04]'"
       :aria-expanded="isOpen"
     >
       <span
-        class="font-sans text-[12.5px] font-medium truncate min-w-0"
+        class="font-sans text-[13.5px] leading-[18px] font-medium truncate min-w-0"
         :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'"
       >
         {{ title }}
@@ -43,8 +83,27 @@
       </span>
     </button>
 
-    <!-- Collapsible Content Body -->
+    <!-- Toggleable Collapsible Content Body (Automatically expands when ON, vanishes when OFF) -->
+    <Transition
+      v-if="toggleable"
+      enter-active-class="transition duration-200 ease-out"
+      enter-from-class="opacity-0 -translate-y-1"
+      enter-to-class="opacity-100 translate-y-0"
+      leave-active-class="transition duration-150 ease-in"
+      leave-from-class="opacity-100 translate-y-0"
+      leave-to-class="opacity-0 -translate-y-1"
+    >
+      <div
+        v-if="enabled && $slots.default"
+        class="inspector-disclosure-body inspector-toggle-body w-full flex flex-col gap-[32px] px-[24px] pt-[8px] pb-[32px]"
+      >
+        <slot />
+      </div>
+    </Transition>
+
+    <!-- Standard Disclosure Content Body -->
     <div
+      v-else
       v-show="isOpen"
       class="inspector-disclosure-body w-full flex flex-col"
     >
@@ -60,16 +119,26 @@ import { useThemeStore } from '../../stores/themeStore.ts';
 
 const props = withDefaults(defineProps<{
   title: string;
+  subtitle?: string;
   summary?: string;
   defaultOpen?: boolean;
+  toggleable?: boolean;
+  enabled?: boolean;
   tone?: 'default' | 'rules';
   active?: boolean;
 }>(), {
+  subtitle: '',
   summary: '',
   defaultOpen: false,
+  toggleable: false,
+  enabled: false,
   tone: 'default',
   active: false
 });
+
+const emit = defineEmits<{
+  (e: 'toggle', value: boolean): void;
+}>();
 
 const themeStore = useThemeStore();
 const isDark = computed(() => themeStore.isDark);
@@ -82,35 +151,56 @@ watch(() => props.defaultOpen, (val) => {
 function toggle() {
   isOpen.value = !isOpen.value;
 }
+
+function handleToggle() {
+  emit('toggle', !props.enabled);
+}
 </script>
 
 <style scoped>
-/* Generous, airy vertical rhythm between setup sub-sections inside each disclosure (dividerless) */
-.inspector-disclosure-body {
-  padding-bottom: 18px;
+/* 48px section menu / 32px expanded content vertical rhythm + clear typography hierarchy */
+.inspector-disclosure-body :deep(p.text-\[13px\]),
+.inspector-disclosure-body :deep(span.text-\[13px\]:not(.font-707)) {
+  font-size: 12px !important;
+  line-height: 16px !important;
 }
 
-.inspector-disclosure-body :deep(> div.p-\[24px\]),
-.inspector-disclosure-body :deep(> div > div.p-\[24px\]),
-.inspector-disclosure-body :deep(> div.p-\[20px\]) {
-  padding: 18px 18px 20px;
-  row-gap: 16px;
+.inspector-disclosure-body:not(.inspector-toggle-body) {
+  padding-bottom: 32px;
 }
 
-.inspector-disclosure-body :deep(> div.px-\[24px\]) {
-  padding-left: 18px;
-  padding-right: 18px;
+.inspector-disclosure-body:not(.inspector-toggle-body) :deep(> div.flex-col) {
+  row-gap: 32px !important;
 }
 
-/* First block sits cleanly beneath the disclosure title without double top gap */
-.inspector-disclosure-body :deep(> div.p-\[24px\]:first-child),
-.inspector-disclosure-body :deep(> div:first-child > div.p-\[24px\]:first-child),
-.inspector-disclosure-body :deep(> div.p-\[20px\]:first-child) {
-  padding-top: 10px;
+.inspector-toggle-body :deep(> div.flex-col) {
+  row-gap: 32px !important;
 }
 
-.inspector-disclosure-body :deep(> div:last-child),
-.inspector-disclosure-body :deep(> div:last-child > div:last-child) {
-  padding-bottom: 10px;
+.inspector-disclosure-body:not(.inspector-toggle-body) :deep(> div.p-\[24px\]),
+.inspector-disclosure-body:not(.inspector-toggle-body) :deep(> div > div.p-\[24px\]),
+.inspector-disclosure-body:not(.inspector-toggle-body) :deep(> div.p-\[20px\]),
+.inspector-disclosure-body:not(.inspector-toggle-body) :deep(> div.px-\[20px\]),
+.inspector-disclosure-body:not(.inspector-toggle-body) :deep(> div.px-\[18px\]) {
+  padding: 32px 24px 0;
+}
+
+.inspector-disclosure-body:not(.inspector-toggle-body) :deep(> div.px-\[24px\]) {
+  padding-left: 24px;
+  padding-right: 24px;
+}
+
+/* 32px total gap from section header (24px header pb + 8px body pt = 32px) */
+.inspector-disclosure-body:not(.inspector-toggle-body) :deep(> div.p-\[24px\]:first-child),
+.inspector-disclosure-body:not(.inspector-toggle-body) :deep(> div:first-child > div.p-\[24px\]:first-child),
+.inspector-disclosure-body:not(.inspector-toggle-body) :deep(> div.p-\[20px\]:first-child),
+.inspector-disclosure-body:not(.inspector-toggle-body) :deep(> div.px-\[20px\]:first-child),
+.inspector-disclosure-body:not(.inspector-toggle-body) :deep(> div.px-\[18px\]:first-child) {
+  padding-top: 8px;
+}
+
+.inspector-disclosure-body:not(.inspector-toggle-body) :deep(> div:last-child),
+.inspector-disclosure-body:not(.inspector-toggle-body) :deep(> div:last-child > div:last-child) {
+  padding-bottom: 0;
 }
 </style>

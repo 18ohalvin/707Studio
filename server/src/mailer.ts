@@ -105,7 +105,12 @@ function shell(
     )
     .join('');
 
-  const safeBanner = bannerUrl && /^https?:\/\//i.test(bannerUrl.trim()) ? bannerUrl.trim() : '';
+  const rawBanner = bannerUrl && /^https?:\/\//i.test(bannerUrl.trim()) ? bannerUrl.trim() : '';
+  // Email clients (Apple Mail / Outlook) render JPEG reliably even when stored upload is WebP
+  const safeBanner =
+    rawBanner && /^https?:\/\/[^/]+\/uploads\/[^?]+\.(jpe?g|png|webp|avif|tiff?|heic|heif)$/i.test(rawBanner)
+      ? `${rawBanner}?w=1080&f=jpeg`
+      : rawBanner;
 
   return `<!doctype html><html><body style="margin:0;background:#f5f5f5;font-family:Helvetica,Arial,sans-serif;">
   <table width="100%" cellpadding="0" cellspacing="0" style="background:#f5f5f5;padding:32px 16px;">

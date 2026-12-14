@@ -13,6 +13,18 @@ export const SESSIONS_ANSWER_KEY = 'Access Valid For';
 /** Answer key that carries the guest's F&B menu catalog wishlist in the submission. */
 export const WISHLIST_ANSWER_KEY = 'Menu Wishlist';
 
+/** Answer key that carries the guest's custom engraving items in the submission. */
+export const ENGRAVING_ANSWER_KEY = 'Engraving Order';
+
+/** A single custom engraving item (text + selected font) carried into the Queue Pass & Hub. */
+export interface PassEngravingItem {
+  id: string;
+  text: string;
+  fontId: string;
+  fontName: string;
+  fontFamily: string;
+}
+
 /** A single wishlisted item + size + quantity carried into the Queue Pass & Cashier Scanner. */
 export interface PassWishlistItem {
   key: string;
@@ -49,6 +61,8 @@ export interface LivePassState {
   /** Live F&B wishlist attached to this guest's pass (editable while waiting in queue). */
   wishlist?: PassWishlistItem[];
   updateWishlist?: (items: PassWishlistItem[]) => Promise<void>;
+  /** Confirmed custom engraving items attached to this guest's pass. */
+  engravingOrder?: PassEngravingItem[];
   /** Direct shareable URL (?code=...) that reopens this exact live pass anytime. */
   passUrl?: string;
   /** Which native Wallet providers have live signing credentials configured on the server. */

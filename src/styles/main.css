@@ -2377,7 +2377,7 @@ html[data-theme="dark"] .editor-sidedrawer {
     top: 56px;
     right: 16px;
     bottom: 78px;
-    width: 344px;
+    width: 372px;
     max-width: calc(100vw - 32px);
     z-index: 48;
     border-radius: 22px;
@@ -2583,15 +2583,33 @@ html[data-theme="dark"] .editor-drawer-icon-btn:hover:not(:disabled) {
   padding: 14px 18px 12px;
 }
 
-/* Remove all horizontal section divider lines across every setup inspector menu */
-.editor-inspector-rail div.border-b.border-\[\#f0f0f0\],
-.editor-inspector-rail div.border-b-\[0\.5px\].border-\[\#f0f0f0\],
-.editor-inspector-rail div.border-t.border-\[\#f0f0f0\],
-.editor-inspector-rail div.border-t.border-black\/5,
-.editor-inspector-rail div.border-b.border-black\/5,
-.editor-inspector-rail div.border-b.border-neutral-100 {
+/* Remove all section/item divider lines across setup inspectors EXCEPT explicit group headers (Personalize / Rules) */
+.editor-inspector-rail div.border-b.border-\[\#f0f0f0\]:not(.inspector-group-header),
+.editor-inspector-rail div.border-b-\[0\.5px\].border-\[\#f0f0f0\]:not(.inspector-group-header),
+.editor-inspector-rail div.border-t.border-\[\#f0f0f0\]:not(.inspector-group-header),
+.editor-inspector-rail div.border-t.border-black\/5:not(.inspector-group-header),
+.editor-inspector-rail div.border-t.border-black\/\[0\.06\]:not(.inspector-group-header),
+.editor-inspector-rail div.border-t.border-black\/\[0\.08\]:not(.inspector-group-header),
+.editor-inspector-rail div.border-b.border-black\/5:not(.inspector-group-header),
+.editor-inspector-rail div.border-b.border-neutral-100:not(.inspector-group-header) {
   border-top-width: 0 !important;
   border-bottom-width: 0 !important;
+}
+
+.editor-inspector-rail div.h-\[0\.5px\].bg-black\/\[0\.08\] {
+  display: none !important;
+}
+
+.inspector-group-header {
+  border-bottom: 0.5px solid rgba(0, 0, 0, 0.16) !important;
+}
+
+html[data-theme="dark"] .inspector-group-header {
+  border-bottom-color: rgba(255, 255, 255, 0.18) !important;
+}
+
+html[data-theme="dark"] .inspector-group-header span {
+  color: #f5f5f5 !important;
 }
 
 /* Dark Mode comprehensive surface, typography, input & control parity */

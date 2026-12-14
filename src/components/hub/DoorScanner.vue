@@ -344,7 +344,7 @@
                 :inputmode="showKeypad ? 'none' : 'search'"
                 autocomplete="off"
                 spellcheck="false"
-                :placeholder="pick('Search Name, Access ID, or WhatsApp…', 'Cari Nama, Access ID, atau WhatsApp…')"
+                :placeholder="pick('Last 3 code, Name, or WhatsApp…', '3 Kode terakhir, Nama, atau WhatsApp…')"
                 class="w-full h-[44px] pl-10 pr-20 rounded-[12px] border-[0.5px] text-[15px] font-medium outline-none transition-colors"
                 :class="isDark
                   ? 'bg-white/[0.06] border-white/[0.12] text-white placeholder:text-white/35 placeholder:font-normal focus:border-[#0D72CB] focus:bg-white/[0.09]'
@@ -418,7 +418,7 @@
               <div v-if="!candidates.length" class="flex-1 flex flex-col items-center justify-center text-center px-4 py-6">
                 <p class="text-[13.5px] font-medium">{{ pick('No matching guest', 'Tamu tidak ditemukan') }}</p>
                 <p class="text-[12px] mt-1 max-w-[280px]" :class="mutedClass">
-                  {{ pick('No guest matches “{query}”. Try their full name, Access ID, or WhatsApp digits.', 'Tidak ada tamu yang cocok dengan “{query}”. Coba nama, Access ID, atau nomor WhatsApp.', { query }) }}
+                  {{ pick('No guest matches “{query}”. Try the last 3 characters of their Access ID, name, or WhatsApp.', 'Tidak ada tamu yang cocok dengan “{query}”. Coba 3 karakter terakhir Access ID, nama, atau WhatsApp.', { query }) }}
                 </p>
               </div>
             </template>
@@ -472,7 +472,7 @@
                   {{ pick('Instant guest lookup', 'Cari tamu dengan cepat') }}
                 </p>
                 <p class="text-[12px] mt-1 max-w-[290px] leading-relaxed" :class="mutedClass">
-                  {{ pick('Type a guest’s name, last 4 characters of their Access ID, or WhatsApp number.', 'Ketik nama tamu, 4 karakter terakhir Access ID, atau nomor WhatsApp.') }}
+                  {{ pick('Type a guest’s name, last 3 characters of their Access ID, or WhatsApp number.', 'Ketik nama tamu, 3 karakter terakhir Access ID, atau nomor WhatsApp.') }}
                 </p>
               </div>
             </template>
@@ -844,6 +844,45 @@
                       :class="row.mono ? 'font-mono tabular-nums' : ''"
                     >
                       {{ row.value }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Engraving Order Manifest (Shown when scanned guest submitted custom engraving items) -->
+              <div
+                v-if="pendingEngravingItems.length > 0"
+                class="mt-5 pt-4 border-t-[0.5px] flex flex-col gap-2"
+                :class="isDark ? 'border-white/[0.08]' : 'border-black/[0.07]'"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-mono text-[10.5px] uppercase tracking-[0.06em]" :class="mutedClass">
+                    {{ pick('Engraving Order', 'Pesanan Ukir') }}
+                  </span>
+                  <span class="text-[11px] font-semibold tabular-nums">
+                    {{ pendingEngravingItems.length }} {{ pendingEngravingItems.length === 1 ? 'item' : 'items' }}
+                  </span>
+                </div>
+                <div
+                  class="rounded-[12px] border divide-y overflow-hidden"
+                  :class="isDark ? 'border-white/10 bg-white/[0.04] divide-white/10' : 'border-black/10 bg-black/[0.02] divide-black/[0.07]'"
+                >
+                  <div
+                    v-for="(eItem, ei) in pendingEngravingItems"
+                    :key="`${eItem.id}-${ei}`"
+                    class="px-3.5 py-2.5 flex items-center justify-between gap-3"
+                  >
+                    <div class="flex items-baseline gap-2 min-w-0">
+                      <span class="font-mono text-[11px] opacity-45 shrink-0">{{ ei + 1 }}.</span>
+                      <span
+                        class="leading-[1.15] truncate"
+                        :style="scannerEngravingStyle(eItem)"
+                      >
+                        {{ eItem.text }}
+                      </span>
+                    </div>
+                    <span class="font-mono text-[10px] uppercase tracking-[0.05em] shrink-0" :class="mutedClass">
+                      {{ eItem.fontName }}
                     </span>
                   </div>
                 </div>
@@ -1278,13 +1317,14 @@ import {
   LogIn, LogOut, Volume2, VolumeX, Maximize2, Minimize2, ScanLine, Camera, VideoOff, SwitchCamera, Flashlight,
   TriangleAlert, Undo2, X, Delete, Search, Keyboard, RefreshCw, BellRing, UtensilsCrossed
 } from 'lucide-vue-next';
-import type { EventConfig } from '../../types/editor.ts';
+import type { EventConfig, EngravingOrderItem } from '../../types/editor.ts';
+import { parseEngravingOrder, resolveEngravingFont } from '../../utils/engravingDefaults.ts';
 import { useThemeStore } from '../../stores/themeStore.ts';
 import { useI18n } from '../../i18n/index.ts';
 import VerificationOrbOverlay from '../editor/widgets/VerificationOrbOverlay.vue';
 import {
   type Submission, type CheckInResult, checkInCode, patchSubmission, guestName, guestType, guestEmail, accessId, initials,
-  formatTime, formatValue, normalizeStatus, findGuestsByShortCode, codeTail, phoneTail, maskEmail,
+  formatTime, formatValue, normalizeStatus, findGuestsByShortCode, codeTail, phoneTail, maskEmail, alnum,
   totalInsideGuests, isGuestInside, fetchQueueSettings, callNextQueue, callBatchQueue,
   getTodayDateStrings, extractSubmissionDate, isSubmissionForToday
 } from './hubUtils.ts';
@@ -1630,8 +1670,13 @@ watch(activeTab, (t) => {
 
 watch(candidates, (list) => {
   if (activeTab.value !== 'lookup' || pending.value || result.value || isChecking.value) return;
-  const typed = query.value.replace(/[^A-Za-z0-9]/g, '');
-  if (typed.length >= 4 && list.length === 1 && list[0].via !== 'name') openConfirm(list[0].guest);
+  if (list.length !== 1) return;
+  const typed = alnum(query.value);
+  if (list[0].via === 'code' && typed.length >= 3) {
+    openConfirm(list[0].guest);
+  } else if (list[0].via === 'phone' && typed.length >= 4) {
+    openConfirm(list[0].guest);
+  }
 });
 
 interface ScannerWishlistEntry {
@@ -1854,13 +1899,28 @@ const pendingSessions = computed(() => {
   return d || formatValue(g.form_data?.['Access Valid For'] || '');
 });
 
+const pendingEngravingItems = computed<EngravingOrderItem[]>(() =>
+  parseEngravingOrder((pending.value?.form_data as any)?.['Engraving Order'])
+);
+
+function scannerEngravingStyle(item: EngravingOrderItem) {
+  const font = resolveEngravingFont(item.fontId);
+  return {
+    fontFamily: item.fontFamily || font.fontFamily,
+    fontWeight: font.fontWeight ?? 400,
+    fontStyle: font.fontStyle ?? 'normal',
+    letterSpacing: font.letterSpacing ?? '0.02em',
+    fontSize: `${Math.round(18 * (font.summaryScale ?? 1))}px`
+  };
+}
+
 const SCANNER_SYSTEM_KEYS = new Set([
   'fullname', 'full name', 'name', 'email', 'email address', 'e-mail',
   'whatsapp', 'whatsapp number', 'phone', 'phone number', 'mobile', 'hp', 'telp', 'telepon',
   'access valid for', 'selected_sessions', 'sessions', 'book your spot',
   'spot / session', 'event_date', 'eventdate', 'event_iso_date',
   'guest type', 'queue_number', 'party_size', 'verification_token',
-  'passcode', 'access_passcode', 'submittedat', 'menu wishlist'
+  'passcode', 'access_passcode', 'submittedat', 'menu wishlist', 'engraving order'
 ]);
 
 const IDENTITY_SUBTITLE_KEYS = ['job position', 'job_position', 'role', 'title', 'organization', 'company', 'department'];
@@ -2063,6 +2123,22 @@ const resultTheme = computed(() => {
         kicker: pick('Already Checked In', 'Sudah Check-In'),
         title: pick('Pass Already Used', 'Tiket Sudah Dipakai')
       };
+    case 'ambiguous':
+      return {
+        accent: dark ? '#FBBF24' : '#B45309',
+        ambienceStyle: {
+          background: dark
+            ? 'radial-gradient(ellipse 68% 62% at 50% 42%, rgba(245,158,11,0.32) 0%, transparent 76%)'
+            : 'radial-gradient(ellipse 68% 62% at 50% 42%, rgba(245,158,11,0.20) 0%, transparent 76%)'
+        },
+        edgeGlowStyle: {
+          boxShadow: dark ? 'inset 0 0 90px rgba(245,158,11,0.26)' : 'inset 0 0 90px rgba(217,119,6,0.14)'
+        },
+        ringClass: 'border-amber-500/30',
+        ringSoftClass: 'border-amber-500/15',
+        kicker: pick('Multiple Matches', 'Lebih Dari 1 Tamu'),
+        title: pick('Select From List', 'Pilih Dari Daftar')
+      };
     case 'capacity_exceeded':
       return {
         accent: dark ? '#FB7185' : '#BE123C',
@@ -2167,8 +2243,10 @@ const frameColor = computed(() => {
   if (scanVisualState.value === 'confirming') return 'border-[#60A5FA]/80';
   switch (result.value?.kind) {
     case 'admitted': return 'border-[#38BDF8]';
-    case 'already': return 'border-amber-300';
+    case 'already':
+    case 'ambiguous': return 'border-amber-300';
     case 'capacity_exceeded':
+      return 'border-rose-300';
     case 'wrong_date':
     case 'invalid':
     case 'pending':
@@ -2205,8 +2283,9 @@ async function submitCode(raw: string, partySize: number = 1, loaderStartedAt?: 
     }
   };
 
+  const codeAlnum = alnum(code);
   const matchedInAll = (props.rows || []).find(r =>
-    (r.ticket_code && r.ticket_code.toLowerCase() === code.toLowerCase()) ||
+    (r.ticket_code && (r.ticket_code.toLowerCase() === code.toLowerCase() || (codeAlnum.length >= 4 && alnum(r.ticket_code) === codeAlnum))) ||
     (r.id && r.id.toLowerCase() === code.toLowerCase())
   );
   if (matchedInAll && isDailyOrMultiday.value && !isSubmissionForToday(matchedInAll)) {
@@ -2272,6 +2351,7 @@ async function submitCode(raw: string, partySize: number = 1, loaderStartedAt?: 
     } else if (kind === 'pending') detail = pick('Pending review: this registration has not been approved yet.', 'Menunggu review: pendaftaran ini belum disetujui.');
     else if (kind === 'waitlisted') detail = pick('No spot yet. Please direct guest to the event team.', 'Belum dapat slot. Arahkan tamu ke tim event.');
     else if (kind === 'declined') detail = pick('This registration was declined.', 'Pendaftaran ini ditolak.');
+    else if (kind === 'ambiguous') detail = res.error || pick('Multiple guests share those last 3 characters. Pick the guest in Lookup.', 'Lebih dari satu tamu punya 3 kode akhir ini. Pilih tamu di tab Cari.');
     else detail = res.error || pick('No pass matches this Access ID.', 'Tidak ada tiket dengan Access ID ini.');
 
     showResult({
@@ -2485,9 +2565,10 @@ async function handleCameraScan(rawCode: string) {
   lastCameraAt = Date.now();
 
   // 1. Instant local lookup from live campaign guest rows — opens Confirmation Modal immediately
+  const codeAlnum = alnum(code);
   const matched = (props.rows || []).find(
     r =>
-      (r.ticket_code && r.ticket_code.toLowerCase() === codeLower) ||
+      (r.ticket_code && (r.ticket_code.toLowerCase() === codeLower || (codeAlnum.length >= 4 && alnum(r.ticket_code) === codeAlnum))) ||
       (r.id && r.id.toLowerCase() === codeLower)
   );
   if (matched) {

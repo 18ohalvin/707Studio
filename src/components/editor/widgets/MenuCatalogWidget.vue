@@ -540,7 +540,7 @@
         <div class="sheet-backdrop absolute inset-0 bg-black/45" />
 
         <div
-          class="sheet-card relative z-10 w-full max-h-[88%] rounded-none bg-[#f2f2f2] text-black border-t border-black shadow-[0px_-8px_30px_rgba(0,0,0,0.12)] flex flex-col overflow-hidden text-left"
+          class="sheet-card relative z-10 w-full max-h-[88%] rounded-t-[20px] bg-[#f2f2f2] text-black border-t border-black/10 shadow-[0px_-10px_40px_rgba(0,0,0,0.16),0_-1px_3px_rgba(0,0,0,0.05)] flex flex-col overflow-hidden text-left"
           @click.stop="openSizePopoverId = null"
         >
           <!-- Exact 707 Sheet Header (Solid #F2F2F2, No Divider Line) -->
@@ -838,7 +838,7 @@
 
         <!-- Bottom Sheet Card (Solid #F2F2F2 Only) -->
         <div
-          class="sheet-card relative z-10 w-full max-h-[85%] bg-[#f2f2f2] border-t border-black text-black rounded-none shadow-[0px_-8px_30px_rgba(0,0,0,0.12)] flex flex-col overflow-hidden text-left"
+          class="sheet-card relative z-10 w-full max-h-[85%] bg-[#f2f2f2] border-t border-black/10 text-black rounded-t-[20px] shadow-[0px_-10px_40px_rgba(0,0,0,0.16),0_-1px_3px_rgba(0,0,0,0.05)] flex flex-col overflow-hidden text-left"
           @click.stop
         >
           <!-- Exact 707 Form Modal Header (Solid #F2F2F2, No Divider Line) -->
@@ -934,7 +934,7 @@
 
         <!-- Bottom Sheet Card (Solid #F2F2F2 Only, No Header Divider Line) -->
         <div
-          class="sheet-card relative z-10 w-full bg-[#f2f2f2] border-t border-black text-black rounded-none shadow-[0px_-8px_30px_rgba(0,0,0,0.12)] flex flex-col overflow-hidden text-left"
+          class="sheet-card relative z-10 w-full bg-[#f2f2f2] border-t border-black/10 text-black rounded-t-[20px] shadow-[0px_-10px_40px_rgba(0,0,0,0.16),0_-1px_3px_rgba(0,0,0,0.05)] flex flex-col overflow-hidden text-left"
           @click.stop
         >
           <!-- Modal Header (No Divider Line) -->
@@ -1041,7 +1041,7 @@
 
         <!-- Bottom Sheet Card (Solid #F2F2F2 Only, No Header Divider Line) -->
         <div
-          class="sheet-card relative z-10 w-full max-h-[85%] bg-[#f2f2f2] border-t border-black text-black rounded-none shadow-[0px_-8px_30px_rgba(0,0,0,0.12)] flex flex-col overflow-hidden text-left"
+          class="sheet-card relative z-10 w-full max-h-[85%] bg-[#f2f2f2] border-t border-black/10 text-black rounded-t-[20px] shadow-[0px_-10px_40px_rgba(0,0,0,0.16),0_-1px_3px_rgba(0,0,0,0.05)] flex flex-col overflow-hidden text-left"
           @click.stop
         >
           <!-- Modal Header (No Divider Line) -->

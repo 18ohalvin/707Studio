@@ -2,7 +2,7 @@ import express, { Router, Request, Response } from 'express';
 import fs from 'fs';
 import path from 'path';
 import { resolveUploadDir } from '../uploads.js';
-import { warmVariants, removeVariants } from '../imageVariants.js';
+import { warmVariants, removeVariants, optimizeUploadBuffer } from '../imageVariants.js';
 import { getClaims, isSuperAdminClaims, type SessionClaims } from '../auth.js';
 import { pool, getDbStatus } from '../db.js';
 import { readDataFile } from '../fileStorage.js';
@@ -127,7 +127,7 @@ function detectBinaryMedia(contentTypeHeader: string, filename?: string): { ext:
   return null;
 }
 
-mediaRouter.post('/upload', express.raw({ type: ['image/*', 'video/*', 'application/octet-stream'], limit: '200mb' }), (req: Request, res: Response) => {
+mediaRouter.post('/upload', express.raw({ type: ['image/*', 'video/*', 'application/octet-stream'], limit: '200mb' }), async (req: Request, res: Response) => {
   ensureHydrated();
   try {
     const isBinary = Buffer.isBuffer(req.body);
@@ -149,8 +149,14 @@ mediaRouter.post('/upload', express.raw({ type: ['image/*', 'video/*', 'applicat
         return res.status(400).json({ success: false, message: 'Unsupported or empty media file.' });
       }
       isVideo = detected.isVideo;
-      savedFilename = `upload_${uniqueId}.${detected.ext}`;
-      fs.writeFileSync(path.join(rootUploadDir, savedFilename), req.body as Buffer);
+      if (isVideo) {
+        savedFilename = `upload_${uniqueId}.${detected.ext}`;
+        fs.writeFileSync(path.join(rootUploadDir, savedFilename), req.body as Buffer);
+      } else {
+        const optimized = await optimizeUploadBuffer(req.body as Buffer, detected.ext);
+        savedFilename = `upload_${uniqueId}.${optimized.ext}`;
+        fs.writeFileSync(path.join(rootUploadDir, savedFilename), optimized.buffer);
+      }
       fileUrl = `/uploads/${savedFilename}`;
     } else {
       const { dataUrl } = req.body || {};
@@ -158,13 +164,14 @@ mediaRouter.post('/upload', express.raw({ type: ['image/*', 'video/*', 'applicat
         return res.status(400).json({ success: false, message: 'dataUrl is required' });
       }
       fileUrl = dataUrl;
-      // If it is a base64 data URL, save it to the uploads directory
+      // If it is a base64 data URL, convert raster images to hi-res WebP and save to disk
       if (typeof dataUrl === 'string' && dataUrl.startsWith('data:image/')) {
         const matches = dataUrl.match(/^data:image\/([a-zA-Z0-9+]+);base64,(.+)$/);
         if (matches) {
-          const ext = matches[1] === 'svg+xml' ? 'svg' : matches[1];
-          savedFilename = `upload_${uniqueId}.${ext}`;
-          fs.writeFileSync(path.join(rootUploadDir, savedFilename), Buffer.from(matches[2], 'base64'));
+          const rawExt = matches[1] === 'svg+xml' ? 'svg' : matches[1];
+          const optimized = await optimizeUploadBuffer(Buffer.from(matches[2], 'base64'), rawExt);
+          savedFilename = `upload_${uniqueId}.${optimized.ext}`;
+          fs.writeFileSync(path.join(rootUploadDir, savedFilename), optimized.buffer);
           fileUrl = `/uploads/${savedFilename}`;
         }
       } else if (typeof dataUrl === 'string' && dataUrl.startsWith('data:video/')) {

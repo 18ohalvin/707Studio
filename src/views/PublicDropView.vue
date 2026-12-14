@@ -166,7 +166,7 @@
             <div class="absolute inset-0 bg-black/45" @click="closePassLookupSheet" />
             <form
               @submit.prevent="submitPassLookup"
-              class="apple-bottom-sheet-card relative z-10 w-full bg-[#f2f2f2] border-t border-black text-black rounded-none shadow-[0px_-8px_30px_rgba(0,0,0,0.16)] flex flex-col overflow-hidden text-left"
+              class="apple-bottom-sheet-card relative z-10 w-full bg-[#f2f2f2] border-t border-black/10 text-black rounded-t-[20px] shadow-[0px_-10px_40px_rgba(0,0,0,0.16),0_-1px_3px_rgba(0,0,0,0.05)] flex flex-col overflow-hidden text-left"
               @click.stop
             >
               <div class="px-[24px] pt-[24px] pb-[10px] flex items-start justify-between gap-[16px]">
@@ -280,7 +280,8 @@ import { ref, reactive, provide, computed, onMounted, onUnmounted, watch } from 
 import { useRoute } from 'vue-router';
 import { AlertCircle } from 'lucide-vue-next';
 import MobileArtboard from '../components/editor/MobileArtboard.vue';
-import { LIVE_PASS_KEY, SESSIONS_ANSWER_KEY, WISHLIST_ANSWER_KEY, type LivePassState, type PassWishlistItem } from '../components/editor/livePass.ts';
+import VerificationOrbOverlay from '../components/editor/widgets/VerificationOrbOverlay.vue';
+import { LIVE_PASS_KEY, SESSIONS_ANSWER_KEY, WISHLIST_ANSWER_KEY, ENGRAVING_ANSWER_KEY, type LivePassState, type PassWishlistItem } from '../components/editor/livePass.ts';
 import { resolveTicketDesign } from '../components/editor/ticket/ticketDesign.ts';
 import { TICKET_SOURCE_KEY, type TicketSource } from '../components/editor/ticket/ticketFields.ts';
 import { stripTextAnswers } from '../components/editor/guestAnswers.ts';
@@ -461,8 +462,6 @@ async function loadPage() {
   campaignStatus.value = '';
   isVipSession.value = false;
   activeVipToken.value = '';
-  submissionOrbRunId++;
-  submissionOrbState.value = 'idle';
   entryKeyring.reset();
 
   const brandSlug = String(route.params.brandSlug || '');
@@ -1136,6 +1135,7 @@ function hydrateLivePassFromRecord(item: any, fallbackCode: string) {
   livePass.partySize = Number(item.party_size) || Number(recorded.party_size) || 1;
   livePass.pageId = String(submissionPageId.value || item.page_id || '');
   livePass.wishlist = Array.isArray(recorded[WISHLIST_ANSWER_KEY]) ? recorded[WISHLIST_ANSWER_KEY] : [];
+  livePass.engravingOrder = Array.isArray(recorded[ENGRAVING_ANSWER_KEY]) ? recorded[ENGRAVING_ANSWER_KEY] : [];
   livePass.status = 'ready';
 
   Object.assign(collectedFormData.value, recorded);
@@ -1257,6 +1257,7 @@ const livePass = reactive<LivePassState>({
   guestType: '',
   sessions: [],
   wishlist: [],
+  engravingOrder: [],
   passUrl: '',
   walletCapabilities: { apple: false, google: false },
   openAppleWallet: () => {
@@ -1417,6 +1418,9 @@ async function sendSubmission(): Promise<boolean> {
     livePass.wishlist = Array.isArray(recorded[WISHLIST_ANSWER_KEY])
       ? recorded[WISHLIST_ANSWER_KEY]
       : (Array.isArray(answers[WISHLIST_ANSWER_KEY]) ? answers[WISHLIST_ANSWER_KEY] : (livePass.wishlist || []));
+    livePass.engravingOrder = Array.isArray(recorded[ENGRAVING_ANSWER_KEY])
+      ? recorded[ENGRAVING_ANSWER_KEY]
+      : (Array.isArray(answers[ENGRAVING_ANSWER_KEY]) ? answers[ENGRAVING_ANSWER_KEY] : (livePass.engravingOrder || []));
     livePass.pageId = String(submissionPageId.value || outcome.entry.page_id || '');
     lastSubmittedFingerprint = answersFingerprint;
     livePass.status = 'ready';
@@ -1496,6 +1500,9 @@ async function handleRequeue() {
     livePass.wishlist = Array.isArray(recorded[WISHLIST_ANSWER_KEY])
       ? recorded[WISHLIST_ANSWER_KEY]
       : (Array.isArray(answers[WISHLIST_ANSWER_KEY]) ? answers[WISHLIST_ANSWER_KEY] : (livePass.wishlist || []));
+    livePass.engravingOrder = Array.isArray(recorded[ENGRAVING_ANSWER_KEY])
+      ? recorded[ENGRAVING_ANSWER_KEY]
+      : (Array.isArray(answers[ENGRAVING_ANSWER_KEY]) ? answers[ENGRAVING_ANSWER_KEY] : (livePass.engravingOrder || []));
     livePass.pageId = String(submissionPageId.value || outcome.entry.page_id || '');
     livePass.status = 'ready';
 
@@ -1531,8 +1538,6 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
-  submissionOrbRunId++;
-  submissionOrbState.value = 'idle';
   stopPlacesPolling();
   if (typeof window !== 'undefined') {
     window.removeEventListener('popstate', handlePopState);

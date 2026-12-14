@@ -415,6 +415,13 @@
       @close="editorStore.isMenuCatalogSidebarOpen = false"
     />
 
+    <!-- Custom Engraving Order Setup Sidebar Drawer -->
+    <EngravingSetupSidebar
+      @click.stop
+      :is-open="editorStore.isEngravingSidebarOpen"
+      @close="editorStore.isEngravingSidebarOpen = false"
+    />
+
     <!-- Pop Up Modal Setup Sidebar Drawer (Figma Node 276:4722) -->
     <ModalSetupSidebar 
       @click.stop
@@ -493,6 +500,7 @@ import FormSetupSidebar from './FormSetupSidebar.vue';
 import DocumentSetupSidebar from './DocumentSetupSidebar.vue';
 import AccessVerificationSetupSidebar from './AccessVerificationSetupSidebar.vue';
 import MenuCatalogSetupSidebar from './MenuCatalogSetupSidebar.vue';
+import EngravingSetupSidebar from './EngravingSetupSidebar.vue';
 import ModalSetupSidebar from './ModalSetupSidebar.vue';
 import EPassSetupSidebar from './EPassSetupSidebar.vue';
 import TicketSetupSidebar from './TicketSetupSidebar.vue';

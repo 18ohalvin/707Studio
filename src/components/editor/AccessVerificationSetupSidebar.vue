@@ -11,7 +11,7 @@
     <div class="sm:hidden w-10 h-1 bg-black/20 rounded-full mx-auto mt-2.5 mb-1 shrink-0 self-center" />
 
     <!-- Compact Pixelmator Single-Row Header -->
-    <div class="flex items-center justify-between gap-2 px-[16px] pt-[14px] pb-[11px] shrink-0 w-full border-b-[0.5px] border-[#f0f0f0]">
+    <div class="flex items-center justify-between gap-2 px-[24px] pt-[18px] pb-[14px] shrink-0 w-full">
       <div class="flex items-center gap-2 min-w-0">
         <p class="font-sans font-medium text-[14px] leading-[18px] tracking-[-0.012em] text-black whitespace-nowrap">
           {{ pick('Invite Check', 'Cek Undangan') }}
@@ -33,9 +33,9 @@
 
     <!-- Single Scrollable Apple Disclosure Body (Personalize → Rules) -->
     <div class="flex-1 overflow-y-auto w-full pb-[24px] no-scrollbar flex flex-col">
-      <!-- Personalize Section Label -->
-      <div class="px-[18px] pt-[12px] pb-[4px] flex items-center justify-between">
-        <span class="font-sans text-[11px] font-medium tracking-normal text-black/45">
+      <!-- Personalize Group Label -->
+      <div class="inspector-group-header mx-[24px] pt-[18px] pb-[10px] mb-[6px] flex items-center justify-between">
+        <span class="font-sans text-[13.5px] font-semibold tracking-[-0.01em] text-black">
           {{ pick('Personalize', 'Personalisasi') }}
         </span>
       </div>
@@ -866,12 +866,12 @@
 
       <!-- Distinct RULES Group (Always Last Section) -->
       <template v-if="editorStore.currentProjectId && !editorStore.isTemplateMode">
-        <div class="mx-[16px] mt-[12px] mb-[6px] pt-[12px] border-t-[0.5px] border-black/[0.08] flex items-center justify-between gap-2">
-          <span class="inline-flex items-center gap-1.5 font-sans text-[11px] font-semibold tracking-normal text-[#111111]">
-            <SlidersHorizontal class="size-[11.5px] text-black/65" />
+        <div class="inspector-group-header mx-[24px] mt-[24px] pt-[12px] pb-[10px] mb-[6px] flex items-center justify-between gap-2">
+          <span class="inline-flex items-center gap-1.5 font-sans text-[13.5px] font-semibold tracking-[-0.01em] text-black">
+            <SlidersHorizontal class="size-[13px] text-black/75" />
             <span>{{ pick('Rules', 'Aturan') }}</span>
           </span>
-          <span class="font-sans text-[10.5px] font-normal text-black/40">
+          <span class="font-sans text-[11px] font-normal text-black/45">
             {{ rulesSaving ? pick('Saving…', 'Menyimpan…') : pick('Auto-saved', 'Tersimpan') }}
           </span>
         </div>
@@ -1305,6 +1305,12 @@ async function loadAllowlistSchema(force = false) {
   if (!projectId) return;
   if (!force && loadedForProjectId === projectId && allowlistEntries.value.length > 0) return;
   allowlistLoading.value = true;
+  const actId = `allowlist-load:${projectId}`;
+  const delayTimer = setTimeout(() => {
+    if (allowlistLoading.value) {
+      editorStore.startActivity(pick('Loading guest list…', 'Memuat daftar tamu…'), { id: actId });
+    }
+  }, 280);
   try {
     const res = await fetchAllowlistApi(projectId);
     allowlistEntries.value = res.entries;
@@ -1325,7 +1331,9 @@ async function loadAllowlistSchema(force = false) {
   } catch {
     // Non-blocking: sidebar still works cleanly if allowlist hasn't been synced yet
   } finally {
+    clearTimeout(delayTimer);
     allowlistLoading.value = false;
+    editorStore.finishActivity(actId);
   }
 }
 

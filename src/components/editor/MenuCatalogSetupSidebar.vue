@@ -438,7 +438,7 @@
          ═══════════════════════════════════════════════════════════════════════ -->
     <template v-else>
       <!-- Compact Single-Row Header -->
-      <div class="flex items-center justify-between gap-2 px-[16px] pt-[14px] pb-[11px] shrink-0 w-full border-b-[0.5px] border-[#f0f0f0]">
+      <div class="flex items-center justify-between gap-2 px-[24px] pt-[18px] pb-[14px] shrink-0 w-full">
         <div class="flex items-center gap-2 min-w-0">
           <p class="font-sans font-medium text-[14px] leading-[18px] tracking-[-0.012em] text-black whitespace-nowrap">
             {{ pick('Menu Catalog', 'Katalog Menu') }}
@@ -461,8 +461,8 @@
       <!-- Single Scrollable Apple Disclosure Body (Personalize → Rules) -->
       <div class="flex-1 overflow-y-auto w-full pb-[24px] no-scrollbar flex flex-col">
         <!-- Personalize Section Header -->
-        <div class="px-[18px] pt-[12px] pb-[4px] flex items-center justify-between">
-          <span class="font-sans text-[11px] font-medium tracking-normal text-black/45">
+        <div class="inspector-group-header mx-[24px] pt-[18px] pb-[10px] mb-[6px] flex items-center justify-between">
+          <span class="font-sans text-[13.5px] font-semibold tracking-[-0.01em] text-black">
             {{ pick('Personalize', 'Personalisasi') }}
           </span>
         </div>
@@ -851,8 +851,8 @@
         <!-- ═════════════════════════════════════════════════════════════════════
              RULES SECTION (Last Section, Monochrome Black, Default Kerning)
              ═════════════════════════════════════════════════════════════════════ -->
-        <div class="px-[18px] pt-[16px] pb-[4px] flex items-center justify-between border-t border-[#f0f0f0] mt-2">
-          <span class="font-sans text-[12px] font-semibold tracking-normal text-black">
+        <div class="inspector-group-header mx-[24px] mt-[24px] pt-[12px] pb-[10px] mb-[6px] flex items-center justify-between">
+          <span class="font-sans text-[13.5px] font-semibold tracking-[-0.01em] text-black">
             {{ pick('Rules', 'Aturan') }}
           </span>
         </div>
