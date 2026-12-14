@@ -84,6 +84,21 @@ export function resolveCampaignEventConfig(
   return candidates.find(Boolean);
 }
 
+function looksLikeDateRange(value: string): boolean {
+  return /[–—]|\s-\s|\bto\b/i.test(value);
+}
+
+function formatDateRange(startDate: string, endDate: string): string {
+  const s = cleanText(startDate);
+  const e = cleanText(endDate);
+  if (!s) return e;
+  if (!e) return s;
+  if (looksLikeDateRange(s) || s.toLowerCase().includes(e.toLowerCase())) {
+    return s;
+  }
+  return `${s} – ${e}`;
+}
+
 /** Formats a single display string for an EventConfig (used when syncing Campaign Settings -> E-Pass). */
 export function formatEventConfigDateLabel(cfg?: EventConfig | null): string {
   if (!cfg) return '';
@@ -92,12 +107,12 @@ export function formatEventConfigDateLabel(cfg?: EventConfig | null): string {
   const endDate = cleanText(cfg.endDate);
 
   if (cfg.eventType === 'multiday') {
-    if (startDate && endDate) return `${startDate} – ${endDate}`;
-    return startDate || endDate || eventDate;
+    if (startDate || endDate) return formatDateRange(startDate, endDate);
+    return eventDate;
   }
   if (cfg.eventType === 'daily_rolling') {
-    if (startDate && endDate) return `${startDate} – ${endDate}`;
-    return startDate || eventDate;
+    if (startDate || endDate) return formatDateRange(startDate, endDate);
+    return eventDate;
   }
   return eventDate || startDate;
 }
@@ -125,15 +140,13 @@ export function resolveEventSession(opts: {
   const sessionDescription = cleanText(widgetProps.sessionDescription) || 'All-day access to venue and exhibition';
 
   if (eventType === 'multiday') {
-    const rangeDate = cfgStartDate && cfgEndDate
-      ? `${cfgStartDate} – ${cfgEndDate}`
-      : (cfgStartDate || cfgEndDate);
+    const rangeDate = formatDateRange(cfgStartDate, cfgEndDate);
     const effectiveDate =
-      (rangeDate && !isStaleEventDatePlaceholder(rangeDate) ? rangeDate : '') ||
       (widgetDate && !isStaleEventDatePlaceholder(widgetDate) ? widgetDate : '') ||
+      (rangeDate && !isStaleEventDatePlaceholder(rangeDate) ? rangeDate : '') ||
       (cfgEventDate && !isStaleEventDatePlaceholder(cfgEventDate) ? cfgEventDate : '') ||
-      rangeDate ||
       widgetDate ||
+      rangeDate ||
       cfgEventDate ||
       todayStr;
 
@@ -146,16 +159,14 @@ export function resolveEventSession(opts: {
   }
 
   if (eventType === 'daily_rolling') {
-    const previewRange = cfgStartDate && cfgEndDate
-      ? `${cfgStartDate} – ${cfgEndDate}`
-      : (cfgStartDate || cfgEventDate);
+    const previewRange = formatDateRange(cfgStartDate, cfgEndDate) || cfgEventDate;
     const effectiveDate = opts.isLiveSubmission
       ? todayStr
       : (
-          (previewRange && !isStaleEventDatePlaceholder(previewRange) ? previewRange : '') ||
           (widgetDate && !isStaleEventDatePlaceholder(widgetDate) ? widgetDate : '') ||
-          previewRange ||
+          (previewRange && !isStaleEventDatePlaceholder(previewRange) ? previewRange : '') ||
           widgetDate ||
+          previewRange ||
           todayStr
         );
 

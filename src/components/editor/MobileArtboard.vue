@@ -2353,7 +2353,8 @@ more</span>
             <!-- 10. GuestEPass / LiveQueuePass Widget (Figma Node 222:4188 & 328:3545) -->
             <div 
               v-else-if="widget.type === 'GuestEPass' || widget.type === 'LiveQueuePass'" 
-              class="ticket-canvas relative w-full px-[24px] pb-[24px] pt-0 select-none group/epass text-black bg-transparent flex flex-col gap-[18px] tracking-normal"
+              class="ticket-canvas relative w-full px-[24px] pb-[20px] pt-0 select-none group/epass text-black bg-transparent flex flex-col tracking-normal"
+              :class="widget.type !== 'LiveQueuePass' && widget.props?.passMode !== 'queue' && widget.props?.showHeaderBanner === true ? 'gap-[22px]' : 'gap-[22px]'"
               style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; letter-spacing: 0;"
               @click.stop="handleWidgetClick(widget)"
               data-node-id="222:4188"
@@ -2428,8 +2429,9 @@ more</span>
               <!-- 1. Brand Logo (Part of Summary Page Flow — Scrolls Naturally & Follows Global Cover Hero Banner Alignment & Size) -->
               <div
                 v-if="shouldShowBrandLogo(widget) && getBrandLogo(widget)"
-                class="w-full flex items-center mb-[12px]"
+                class="w-full flex items-center"
                 :class="[
+                  widget.type !== 'LiveQueuePass' && widget.props?.passMode !== 'queue' && widget.props?.showHeaderBanner === true ? 'mb-[2px]' : 'mb-[10px]',
                   getBrandLogoAlign(widget) === 'center' ? 'justify-center' :
                   getBrandLogoAlign(widget) === 'right' ? 'justify-end' :
                   'justify-start'
@@ -2447,12 +2449,34 @@ more</span>
                 />
               </div>
 
-              <!-- 2. Editorial Headline (Standard Pass keeps 24px Display Headline; Live Queue Pass uses quiet Apple-style eyebrow below) -->
+              <!-- 1b. Optional Landscape Editorial Banner Cover (Standard E-Pass Only — Sleek 2:1 Cinema Ratio for Single-Screen Fit) -->
+              <div
+                v-if="widget.type !== 'LiveQueuePass' && widget.props?.passMode !== 'queue' && widget.props?.showHeaderBanner === true"
+                class="w-full aspect-[2/1] bg-[#111111] overflow-hidden relative shrink-0"
+              >
+                <img
+                  v-if="getPassBannerUrl(widget)"
+                  :src="sizedUrl(getPassBannerUrl(widget), 800)"
+                  alt="Event Cover Banner"
+                  class="w-full h-full object-cover block"
+                />
+                <div
+                  v-else
+                  class="w-full h-full flex items-end justify-between p-[14px] text-white/35"
+                >
+                  <span class="font-707 text-[10px] uppercase">Landscape Cover Banner</span>
+                </div>
+              </div>
+
+              <!-- 2. Editorial Headline (Standard Pass keeps crisp Display Headline right below optional Banner; Live Queue Pass uses quiet Apple-style eyebrow below) -->
               <div
                 v-if="widget.type !== 'LiveQueuePass' && widget.props?.passMode !== 'queue'"
-                class="flex flex-col gap-[6px]"
+                class="flex flex-col gap-[4px]"
               >
-                <h2 class="font-normal text-[24px] leading-[1.15] uppercase text-black whitespace-pre-line break-words">
+                <h2
+                  class="font-normal uppercase text-black whitespace-pre-line break-words"
+                  :class="widget.props?.showHeaderBanner === true ? 'text-[21px] leading-[1.12]' : 'text-[24px] leading-[1.15]'"
+                >
                   {{ getPassHeadline(widget) }}
                 </h2>
                 <p v-if="isLivePass && livePass!.waitlisted" class="text-[12px] leading-[17px] text-neutral-600">
@@ -2799,170 +2823,69 @@ more</span>
                 </button>
               </div>
 
-              <!-- 3b. Flush-Left Swiss Editorial QR Hero (Gate-Ready 168px QR Left · Edge-Aligned Type, Access ID & Caption Right) -->
-              <div 
-                v-else-if="widget.props?.showQrCode !== false && !(isLivePass && livePass!.waitlisted)" 
-                class="w-full py-[4px] flex items-stretch gap-[18px] bg-transparent"
-              >
-                <div class="size-[168px] shrink-0 flex items-center justify-center bg-transparent">
-                  <!-- Live page: the real, scannable pass for this guest -->
-                  <template v-if="isLivePass">
-                    <img v-if="livePass!.status === 'ready' && livePassQr" :src="livePassQr" :alt="`QR code for ${livePass!.code}`" class="size-full object-contain [image-rendering:pixelated]" />
-                    <div v-else-if="livePass!.status === 'error'" class="flex flex-col items-center justify-center text-center gap-1.5 px-1">
-                      <span class="text-[10.5px] leading-[14px] text-neutral-600">{{ livePass!.error }}</span>
-                      <button type="button" @click.stop="livePass!.retry()" class="text-[10.5px] font-medium underline underline-offset-2 cursor-pointer">Try again</button>
-                    </div>
-                    <div v-else class="flex flex-col items-center justify-center gap-2">
-                      <span class="size-5 rounded-full border-2 border-black/15 border-t-black animate-spin" />
-                      <span class="text-[10px] text-neutral-500 uppercase">Issuing pass…</span>
-                    </div>
-                  </template>
-                  <!-- Editor: clean transparent QR preview -->
-                  <svg v-else class="size-full text-black" viewBox="0 0 100 100" fill="currentColor">
-                    <rect x="6" y="6" width="28" height="28" fill="none" stroke="currentColor" stroke-width="5" />
-                    <rect x="15" y="15" width="10" height="10" />
-                    <rect x="66" y="6" width="28" height="28" fill="none" stroke="currentColor" stroke-width="5" />
-                    <rect x="75" y="15" width="10" height="10" />
-                    <rect x="6" y="66" width="28" height="28" fill="none" stroke="currentColor" stroke-width="5" />
-                    <rect x="15" y="75" width="10" height="10" />
-                    <rect x="42" y="8" width="6" height="6" />
-                    <rect x="52" y="8" width="6" height="6" />
-                    <rect x="42" y="20" width="6" height="12" />
-                    <rect x="52" y="26" width="6" height="6" />
-                    <rect x="8" y="42" width="6" height="6" />
-                    <rect x="20" y="42" width="12" height="6" />
-                    <rect x="38" y="40" width="8" height="8" />
-                    <rect x="52" y="42" width="6" height="6" />
-                    <rect x="66" y="42" width="12" height="6" />
-                    <rect x="84" y="42" width="8" height="8" />
-                    <rect x="8" y="54" width="18" height="6" />
-                    <rect x="32" y="52" width="6" height="12" />
-                    <rect x="44" y="54" width="14" height="6" />
-                    <rect x="64" y="54" width="8" height="14" />
-                    <rect x="78" y="54" width="14" height="6" />
-                    <rect x="42" y="66" width="6" height="8" />
-                    <rect x="52" y="68" width="6" height="6" />
-                    <rect x="78" y="66" width="6" height="14" />
-                    <rect x="42" y="80" width="16" height="6" />
-                    <rect x="64" y="80" width="8" height="12" />
-                    <rect x="86" y="84" width="6" height="8" />
-                  </svg>
-                </div>
-
-                <!-- Right Stack: 3 Clean Gate Essentials Edge-Aligned with 168px QR (Type · Access ID · Valid For) -->
-                <div class="flex-1 min-w-0 min-h-[168px] py-[4px] flex flex-col items-start justify-between gap-[10px] text-left">
-                  <span class="inline-flex items-center h-[21px] px-[8px] rounded-[4px] bg-black/[0.07] text-[10px] font-medium uppercase tracking-[0.06em] text-black">
-                    {{ getGuestType(widget) }}
-                  </span>
-
-                  <div class="flex flex-col items-start gap-[2px] min-w-0 w-full">
-                    <span class="text-[10px] font-normal uppercase tracking-[0.06em] text-black/45 leading-[1.3]">
-                      {{ copiedAccessId ? 'COPIED' : 'ACCESS ID' }}
-                    </span>
-                    <button
-                      type="button"
-                      @click.stop="copyAccessId(getAccessId(widget))"
-                      class="inline-flex items-center gap-[6px] -ml-[4px] px-[4px] py-[1px] rounded-[5px] hover:bg-black/[0.05] transition-colors cursor-pointer group/copy max-w-full"
-                      title="Copy Access ID"
-                    >
-                      <span class="text-[13px] leading-[1.35] font-medium uppercase text-black tabular-nums truncate">
-                        {{ getAccessId(widget) }}
-                      </span>
-                      <Check v-if="copiedAccessId" class="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                      <Copy v-else class="w-3.5 h-3.5 text-black/35 group-hover/copy:text-black/75 transition-colors shrink-0" />
-                    </button>
-                  </div>
-
-                  <!-- Compact Valid Day / Admission Readout (Same 10px Label / 13px Value Rhythm) -->
-                  <div v-if="getValidForSessions(widget).length > 0" class="flex flex-col items-start gap-[2px] min-w-0 w-full">
-                    <span class="text-[10px] font-normal uppercase tracking-[0.06em] text-black/45 leading-[1.3]">
-                      VALID FOR
-                    </span>
-                    <template v-if="getValidForSessions(widget).length === 1">
-                      <span class="text-[13px] font-medium leading-[1.35] uppercase text-black line-clamp-2 break-words">
-                        {{ getValidForSessions(widget)[0].label }}
-                      </span>
-                      <span
-                        v-if="getValidForSessions(widget)[0].sublabel"
-                        class="text-[10px] font-normal leading-[1.35] uppercase text-black/50 tabular-nums truncate max-w-full"
-                      >
-                        {{ getValidForSessions(widget)[0].sublabel }}
-                      </span>
-                    </template>
-                    <span v-else class="text-[13px] font-medium leading-[1.35] uppercase text-black">
-                      {{ getValidForSessions(widget).length }} SESSIONS
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Collapsible Pass Details (Standard E-Pass only — Live Queue Pass opens its clean Pass & QR Details Sheet instead) -->
+              <!-- 3b. Standard E-Pass Swiss Editorial Manifest (Fits One Screen: Banner -> Headline -> Full-Width Guest Name -> 2-Col Details -> Simplified Valid For -> Access ID + Corner QR) -->
               <div 
                 v-if="(widget.type !== 'LiveQueuePass' && widget.props?.passMode !== 'queue') || (isLivePass && livePass!.waitlisted)"
-                class="w-full flex flex-col gap-[16px] transition-all"
+                class="w-full flex flex-col gap-[22px] transition-all"
               >
-                <!-- Subtle Perforated Boarding-Pass Divider -->
-                <div class="w-full border-t border-dashed border-black/[0.15]" />
+                <!-- Crisp Editorial Hairline Divider -->
+                <div class="w-full border-t border-black/15" />
 
-                <!-- 4. Pass Information Manifest (Gate Essentials + Optional Collapsible Extra Details) -->
-                <div class="flex flex-col gap-[14px] w-full">
-                  <!-- Guest Name Row -->
+                <!-- 4. Pass Information Manifest (Guest Name Full-Width + Strict 2-Column Details Grid) -->
+                <div class="flex flex-col gap-[18px] w-full">
+                  <!-- Guest Name (Full Width) + Guest Type Badge -->
                   <div class="flex items-start justify-between gap-3 w-full">
                     <div class="flex flex-col gap-[2px] min-w-0 flex-1">
-                      <span class="text-[10px] font-normal text-black/45 uppercase tracking-[0.06em] leading-[1.3]">
+                      <span class="text-[9.5px] font-normal text-black/45 uppercase leading-[1.3]">
                         GUEST NAME
                       </span>
-                      <span class="text-[13px] font-medium leading-[1.35] text-black uppercase break-words">
+                      <span class="text-[14px] font-medium leading-[1.28] text-black uppercase break-words">
                         {{ getGuestName(widget) }}
                       </span>
                     </div>
-                    <!-- Show Guest Type here only when QR strip is hidden (e.g. Live Queue / Waitlist / QR off) -->
                     <span
-                      v-if="widget.props?.showQrCode === false || widget.type === 'LiveQueuePass' || widget.props?.passMode === 'queue' || (isLivePass && livePass!.waitlisted)"
-                      class="inline-flex items-center shrink-0 h-[21px] px-[8px] rounded-[4px] bg-black/[0.07] text-[10px] font-medium uppercase tracking-[0.06em] text-black mt-[14px]"
+                      class="inline-flex items-center shrink-0 h-[21px] px-[8px] rounded-[4px] bg-black/[0.07] text-[9.5px] font-medium uppercase text-black mt-[10px]"
                     >
                       {{ getGuestType(widget) }}
                     </span>
                   </div>
 
-                  <!-- Primary Gate Essentials Grid (Venue + Top 2 Identifiers — Clean, Zero Receipt Clutter) -->
-                  <div class="grid grid-cols-2 gap-x-[18px] gap-y-[14px] w-full">
+                  <!-- Strict 2-Column Details Grid (Venue + Email/WhatsApp + Top Verified Columns — Excluding Duplicate Access ID) -->
+                  <div class="grid grid-cols-2 gap-x-[18px] gap-y-[16px] w-full">
                     <div
-                      v-for="item in getPassManifestSplit(widget).primary"
+                      v-for="item in getPassManifestSplit(widget).primary.filter(i => i.key !== 'access_id')"
                       :key="item.key"
-                      class="flex flex-col gap-[2px] min-w-0"
-                      :class="item.spanFull ? 'col-span-2' : 'col-span-1'"
+                      class="flex flex-col gap-[2px] min-w-0 col-span-1"
                     >
-                      <span class="text-[10px] font-normal text-black/45 uppercase tracking-[0.06em] leading-[1.3] truncate">
+                      <span class="text-[9.5px] font-normal text-black/45 uppercase leading-[1.3] truncate">
                         {{ item.label }}
                       </span>
                       <span
-                        class="text-[13px] font-medium leading-[1.35] text-black break-words tabular-nums"
-                        :class="item.lowercase ? 'lowercase' : 'uppercase'"
+                        class="text-[12px] font-medium leading-[1.32] text-black tabular-nums"
+                        :class="item.lowercase ? 'lowercase break-all' : 'uppercase break-words'"
                       >
                         {{ item.value }}
                       </span>
                     </div>
                   </div>
 
-                  <!-- Optional Extra Database Details (Collapsed by default so mobile pass stays ultra-clean) -->
+                  <!-- Optional Extra Database Details (Collapsed by default so mobile pass fits one screen) -->
                   <template v-if="getPassManifestSplit(widget).extra.length > 0">
                     <div
                       v-if="showPassExtraDetails"
-                      class="grid grid-cols-2 gap-x-[18px] gap-y-[14px] w-full pt-[14px] border-t-[0.5px] border-black/10"
+                      class="grid grid-cols-2 gap-x-[18px] gap-y-[16px] w-full pt-[14px] border-t-[0.5px] border-black/10"
                     >
                       <div
                         v-for="item in getPassManifestSplit(widget).extra"
                         :key="item.key"
-                        class="flex flex-col gap-[2px] min-w-0"
-                        :class="item.spanFull ? 'col-span-2' : 'col-span-1'"
+                        class="flex flex-col gap-[2px] min-w-0 col-span-1"
                       >
-                        <span class="text-[10px] font-normal text-black/45 uppercase tracking-[0.06em] leading-[1.3] truncate">
+                        <span class="text-[9.5px] font-normal text-black/45 uppercase leading-[1.3] truncate">
                           {{ item.label }}
                         </span>
                         <span
-                          class="text-[13px] font-medium leading-[1.35] text-black break-words tabular-nums"
-                          :class="item.lowercase ? 'lowercase' : 'uppercase'"
+                          class="text-[12px] font-medium leading-[1.32] text-black tabular-nums"
+                          :class="item.lowercase ? 'lowercase break-all' : 'uppercase break-words'"
                         >
                           {{ item.value }}
                         </span>
@@ -2972,7 +2895,7 @@ more</span>
                     <button
                       type="button"
                       @click.stop="showPassExtraDetails = !showPassExtraDetails"
-                      class="self-start inline-flex items-center gap-[5px] py-[2px] bg-transparent border-0 text-[10px] font-medium uppercase tracking-[0.06em] text-black/45 hover:text-black transition-colors cursor-pointer"
+                      class="self-start inline-flex items-center gap-[5px] py-[1px] bg-transparent border-0 text-[10px] font-medium uppercase text-black/45 hover:text-black transition-colors cursor-pointer"
                     >
                       <span>{{ showPassExtraDetails ? 'Hide extra details' : `View ${getPassManifestSplit(widget).extra.length} more details` }}</span>
                       <ChevronDown class="size-[12px] transition-transform duration-200" :class="{ 'rotate-180': showPassExtraDetails }" />
@@ -2980,12 +2903,12 @@ more</span>
                   </template>
                 </div>
 
-                <!-- 5. ACCESS VALID FOR Section (Shown below only for multi-session passes or when QR strip is hidden) -->
+                <!-- 5. Simplified ACCESS VALID FOR Section (Crisp 2-Line Validity — No Redundant Filler Copy) -->
                 <div
-                  v-if="getValidForSessions(widget).length > 1 || widget.props?.showQrCode === false || widget.type === 'LiveQueuePass' || widget.props?.passMode === 'queue' || (isLivePass && livePass!.waitlisted)"
-                  class="flex flex-col gap-[6px] w-full pt-[14px] border-t-[0.5px] border-black/10"
+                  v-if="getValidForSessions(widget).length > 0"
+                  class="flex flex-col gap-[4px] w-full pt-[20px] border-t-[0.5px] border-black/10"
                 >
-                  <span class="text-[10px] font-normal text-black/45 uppercase tracking-[0.06em] leading-[1.3]">
+                  <span class="text-[9.5px] font-normal text-black/45 uppercase leading-[1.3]">
                     ACCESS VALID FOR
                   </span>
 
@@ -2993,83 +2916,123 @@ more</span>
                     <div 
                       v-for="(sessionItem, sIdx) in getValidForSessions(widget)" 
                       :key="sessionItem.id || sIdx"
-                      class="w-full select-none py-[8px] first:pt-[2px] last:pb-[2px] flex flex-col gap-[2px]"
+                      class="w-full select-none py-[4px] first:pt-0 last:pb-0 flex flex-col gap-[2px]"
                     >
-                      <div class="flex items-baseline justify-between w-full gap-3">
-                        <span class="font-medium text-[13px] leading-[1.35] uppercase text-black truncate">
-                          {{ sessionItem.label }}
-                        </span>
-                        <span v-if="sessionItem.sublabel" class="shrink-0 font-normal text-[10px] leading-[1.35] uppercase text-black/50 tabular-nums">
-                          {{ sessionItem.sublabel }}
-                        </span>
-                      </div>
-                      <div
-                        v-if="sessionItem.description && sessionItem.description.trim()"
-                        class="font-normal text-[10px] leading-[1.4] text-black/55 whitespace-pre-line"
+                      <span class="font-medium text-[12.5px] leading-[1.3] uppercase text-black break-words">
+                        {{ sessionItem.label }}
+                      </span>
+                      <span
+                        v-if="sessionItem.sublabel"
+                        class="font-normal text-[10.5px] leading-[1.35] uppercase text-black/55 tabular-nums"
                       >
-                        {{ sessionItem.description }}
-                      </div>
+                        {{ sessionItem.sublabel }}
+                      </span>
                     </div>
                   </div>
                 </div>
 
-                <!-- 5b. Editorial Wallet Hyperlinks (Apple Wallet / Google Wallet with Authentic Icons + Copy Pass Link) -->
-                <div
-                  v-if="!(isLivePass && livePass!.waitlisted) && (showAppleWalletButton || showGoogleWalletButton || (isLivePass && livePass!.passUrl))"
-                  class="w-full flex flex-wrap items-center gap-x-[18px] gap-y-[10px] pt-[12px] border-t border-black/[0.08]"
-                >
-                  <button
-                    v-if="showAppleWalletButton"
-                    type="button"
-                    @click.stop="handleWalletLinkClick('apple')"
-                    class="inline-flex items-center gap-[7px] bg-transparent border-0 p-0 font-707 font-medium text-[12px] leading-[16px] text-black hover:opacity-70 transition-opacity cursor-pointer select-none"
-                  >
-                    <WalletBrandIcon provider="apple" class="w-[20px] h-[16px]" />
-                    <span class="underline underline-offset-[3px]">Add to Apple Wallet</span>
-                  </button>
+                <!-- 5b. Swiss Editorial Footer Anchor: Access ID Left · Optional Compact Corner QR Right (Tap QR for Full Brightness Gate Sheet) -->
+                <div class="w-full pt-[20px] border-t-[0.5px] border-black/10 flex items-end justify-between gap-[14px]">
+                  <div class="flex flex-col items-start gap-[6px] min-w-0 flex-1">
+                    <div class="flex flex-col items-start gap-[1px] min-w-0 w-full">
+                      <span class="text-[9.5px] font-normal uppercase text-black/45 leading-[1.3]">
+                        {{ copiedAccessId ? 'COPIED' : 'ACCESS ID' }}
+                      </span>
+                      <button
+                        type="button"
+                        @click.stop="copyAccessId(getAccessId(widget))"
+                        class="inline-flex items-center gap-[8px] -ml-[4px] px-[4px] py-[1px] rounded-[5px] hover:bg-black/[0.05] transition-colors cursor-pointer group/copy max-w-full"
+                        title="Copy Access ID"
+                      >
+                        <span class="text-[24px] leading-[1.1] font-medium uppercase text-black tabular-nums truncate">
+                          {{ getAccessId(widget) }}
+                        </span>
+                        <Check v-if="copiedAccessId" class="w-4 h-4 text-emerald-600 shrink-0" />
+                        <Copy v-else class="w-4 h-4 text-black/35 group-hover/copy:text-black/75 transition-colors shrink-0" />
+                      </button>
+                    </div>
 
-                  <button
-                    v-if="showGoogleWalletButton"
-                    type="button"
-                    :disabled="isOpeningGoogleWallet"
-                    @click.stop="handleWalletLinkClick('google')"
-                    class="inline-flex items-center gap-[7px] bg-transparent border-0 p-0 font-707 font-medium text-[12px] leading-[16px] text-black hover:opacity-70 transition-opacity cursor-pointer select-none disabled:opacity-45"
-                  >
-                    <WalletBrandIcon provider="google" class="w-[20px] h-[16px]" />
-                    <span class="underline underline-offset-[3px]">{{ isOpeningGoogleWallet ? 'Opening…' : 'Add to Google Wallet' }}</span>
-                  </button>
+                    <button
+                      v-if="isLivePass && livePass!.passUrl"
+                      type="button"
+                      @click.stop="copyLivePassLink(livePass!.passUrl!)"
+                      class="inline-flex items-center gap-[5px] bg-transparent border-0 p-0 font-707 font-normal text-[10.5px] leading-[14px] text-[#595959] hover:text-black transition-colors cursor-pointer select-none"
+                    >
+                      <Check v-if="copiedPassLink" class="size-[11.5px] text-[#0D72CB] stroke-[2.2]" />
+                      <Link2 v-else class="size-[11.5px] stroke-[1.8]" />
+                      <span class="underline underline-offset-[3px]">{{ copiedPassLink ? 'Link copied' : 'Copy pass link' }}</span>
+                    </button>
+                  </div>
 
+                  <!-- Compact Swiss Bottom-Right QR (Tappable to open full-brightness QR sheet; hidden when Show QR Code toggle is OFF) -->
                   <button
-                    v-if="isLivePass && livePass!.passUrl"
+                    v-if="widget.props?.showQrCode !== false && !(isLivePass && livePass!.waitlisted)"
                     type="button"
-                    @click.stop="copyLivePassLink(livePass!.passUrl!)"
-                    class="inline-flex items-center gap-[5px] bg-transparent border-0 p-0 font-707 font-normal text-[11.5px] leading-[16px] text-[#595959] hover:text-black transition-colors cursor-pointer select-none"
+                    @click.stop="openQueuePassDetailsSheet(widget)"
+                    class="size-[78px] shrink-0 p-0 border-0 bg-transparent flex items-center justify-center cursor-pointer hover:opacity-80 transition-opacity"
+                    title="Tap to enlarge QR for gate scanner"
                   >
-                    <Check v-if="copiedPassLink" class="size-[13px] text-[#0D72CB] stroke-[2.2]" />
-                    <Link2 v-else class="size-[13px] stroke-[1.8]" />
-                    <span class="underline underline-offset-[3px]">{{ copiedPassLink ? 'Link copied' : 'Copy pass link' }}</span>
+                    <template v-if="isLivePass">
+                      <img v-if="livePass!.status === 'ready' && livePassQr" :src="livePassQr" :alt="`QR code for ${livePass!.code}`" class="size-full object-contain [image-rendering:pixelated]" />
+                      <span v-else-if="livePass!.status === 'error'" class="text-[9.5px] leading-[12px] text-neutral-600 text-center">{{ livePass!.error }}</span>
+                      <span v-else class="size-5 rounded-full border-2 border-black/15 border-t-black animate-spin" />
+                    </template>
+                    <svg v-else class="size-full text-black" viewBox="0 0 100 100" fill="currentColor">
+                      <rect x="6" y="6" width="28" height="28" fill="none" stroke="currentColor" stroke-width="5" />
+                      <rect x="15" y="15" width="10" height="10" />
+                      <rect x="66" y="6" width="28" height="28" fill="none" stroke="currentColor" stroke-width="5" />
+                      <rect x="75" y="15" width="10" height="10" />
+                      <rect x="6" y="66" width="28" height="28" fill="none" stroke="currentColor" stroke-width="5" />
+                      <rect x="15" y="75" width="10" height="10" />
+                      <rect x="42" y="8" width="6" height="6" />
+                      <rect x="52" y="8" width="6" height="6" />
+                      <rect x="42" y="20" width="6" height="12" />
+                      <rect x="52" y="26" width="6" height="6" />
+                      <rect x="8" y="42" width="6" height="6" />
+                      <rect x="20" y="42" width="12" height="6" />
+                      <rect x="38" y="40" width="8" height="8" />
+                      <rect x="52" y="42" width="6" height="6" />
+                      <rect x="66" y="42" width="12" height="6" />
+                      <rect x="84" y="42" width="8" height="8" />
+                      <rect x="8" y="54" width="18" height="6" />
+                      <rect x="32" y="52" width="6" height="12" />
+                      <rect x="44" y="54" width="14" height="6" />
+                      <rect x="64" y="54" width="8" height="14" />
+                      <rect x="78" y="54" width="14" height="6" />
+                      <rect x="42" y="66" width="6" height="8" />
+                      <rect x="52" y="68" width="6" height="6" />
+                      <rect x="78" y="66" width="6" height="14" />
+                      <rect x="42" y="80" width="16" height="6" />
+                      <rect x="64" y="80" width="8" height="12" />
+                      <rect x="86" y="84" width="6" height="8" />
+                    </svg>
                   </button>
                 </div>
 
-                <!-- 6. Built-In 1-Tap Download PDF Pass Action (Shown when no custom sticky CTA is already pinned) -->
+                <!-- 6. Built-In In-Flow Save Pass Action (Shown only when sticky CTA is disabled) -->
                 <button
                   v-if="!stickyButtonForThisPage && !(isLivePass && livePass!.waitlisted)"
                   type="button"
                   :disabled="isDownloadingPass"
-                  @click.stop="downloadPass(widget)"
-                  :class="isDownloadingPass ? 'cursor-wait opacity-90' : 'cursor-pointer'"
-                  class="w-full h-[54px] px-[16px] rounded-none bg-black text-white text-[13px] font-medium uppercase tracking-[0.04em] apple-cta-btn apple-cta-btn-dark flex items-center justify-center gap-2 transition-all"
+                  @click.stop="triggerPassSaveAction(widget)"
+                  :class="isDownloadingPass ? 'bg-black text-white/90 cursor-wait opacity-90' : getEPassPrimaryButtonClass(widget)"
+                  :style="getButtonCustomStyle(widget, 'primary')"
+                  class="w-full h-[52px] px-[16px] rounded-none text-[13px] font-medium uppercase flex items-center justify-center gap-2 transition-all cursor-pointer"
                 >
                   <Loader2 v-if="passDownloadStatus === 'preparing'" class="w-4 h-4 shrink-0 animate-spin" />
                   <Check v-else-if="passDownloadStatus === 'ready'" class="w-4 h-4 shrink-0 stroke-[2.25]" />
-                  <Download v-else class="w-4 h-4 stroke-[1.9]" />
-                  <span>
+                  <component
+                    v-else-if="widget.props?.showIcon !== false"
+                    :is="getButtonIcon(widget)"
+                    class="w-4 h-4 shrink-0"
+                  />
+                  <span class="truncate">
                     {{
                       passDownloadStatus === 'preparing'
-                        ? 'Preparing Ticket…'
+                        ? 'Preparing…'
                         : passDownloadStatus === 'ready'
-                          ? 'Ticket Ready'
-                          : 'Download PDF Pass'
+                          ? 'Ready'
+                          : getCompactPassDownloadLabel(widget, false)
                     }}
                   </span>
                 </button>
@@ -3078,7 +3041,7 @@ more</span>
                 <div v-if="shouldShowEmailNotice(widget)" class="flex items-start gap-[8px] w-full pt-[14px] border-t border-black/[0.08]">
                   <Info class="size-[13px] text-black/40 shrink-0 mt-[1px]" />
                   <div class="flex flex-col gap-[2px] min-w-0">
-                    <span class="font-medium text-[10px] leading-[1.35] text-black/75 uppercase tracking-[0.04em]">
+                    <span class="font-medium text-[10px] leading-[1.35] text-black/75 uppercase">
                       {{ widget.props?.footerNoticeTitle || "DIDN'T RECEIVE THE EMAIL?" }}
                     </span>
                     <p class="font-normal text-[10px] leading-[1.4] text-black/55">
@@ -3303,7 +3266,7 @@ more</span>
           </button>
         </div>
 
-        <!-- Single Sticky Button -->
+        <!-- Single Sticky Button (Also handles Standard E-Pass single CTA → opens Save Pass Sheet for Wallet + PDF) -->
         <button 
           v-else-if="stickyButtonForThisPage.props?.layoutMode !== 'dual'"
           type="button"
@@ -4558,6 +4521,104 @@ more</span>
                   </span>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      </Transition>
+
+      <!-- ═══════════════════════════════════════════════════════════════════════
+           STANDARD E-PASS — SAVE PASS ACTION SHEET (Apple / Google Wallet + PDF)
+           ═══════════════════════════════════════════════════════════════════════ -->
+      <Transition name="apple-bottom-sheet">
+        <div
+          v-if="savePassSheetWidget"
+          class="absolute inset-0 z-[65] flex flex-col justify-end overflow-hidden"
+          @click.stop="savePassSheetWidget = null"
+          @touchstart.stop
+          @touchmove.stop
+          @touchend.stop
+        >
+          <div class="absolute inset-0 bg-black/45 transition-opacity" />
+
+          <div
+            @click.stop
+            class="apple-bottom-sheet-card relative z-10 w-full bg-[#f2f2f2] border-t border-black text-black rounded-none shadow-[0px_-8px_30px_rgba(0,0,0,0.12)] flex flex-col overflow-hidden text-left font-707"
+            :style="isLivePage ? { paddingBottom: 'env(safe-area-inset-bottom, 0px)' } : undefined"
+          >
+            <!-- Sheet Header -->
+            <div class="px-[24px] pt-[24px] pb-[16px] flex items-center justify-between select-none">
+              <div class="flex flex-col gap-[2px]">
+                <span class="font-707 font-medium text-[14px] leading-tight text-black uppercase">
+                  SAVE YOUR PASS
+                </span>
+                <span class="font-707 text-[11px] leading-[15px] text-black/50">
+                  Choose how you'd like to keep your pass for entry
+                </span>
+              </div>
+              <button
+                type="button"
+                @click.stop="savePassSheetWidget = null"
+                class="font-707 text-[11.5px] font-medium uppercase text-black hover:text-neutral-500 transition-colors cursor-pointer border-none bg-transparent p-0 m-0 self-start pt-[2px]"
+              >
+                CLOSE
+              </button>
+            </div>
+
+            <!-- Action Options -->
+            <div class="px-[24px] pb-[28px] flex flex-col gap-[10px] w-full">
+              <!-- Option 1: Apple Wallet / Google Wallet (Device-matched) -->
+              <button
+                v-if="showAppleWalletButton || showGoogleWalletButton"
+                type="button"
+                :disabled="showGoogleWalletButton && isOpeningGoogleWallet"
+                @click.stop="handleWalletLinkClick(showAppleWalletButton ? 'apple' : 'google')"
+                class="w-full px-[16px] py-[14px] rounded-none bg-black hover:bg-[#1f1f1f] text-white flex items-center justify-between gap-[12px] cursor-pointer transition-colors disabled:opacity-50"
+              >
+                <div class="flex items-center gap-[12px] min-w-0">
+                  <WalletBrandIcon
+                    :provider="showAppleWalletButton ? 'apple' : 'google'"
+                    class="w-[22px] h-[18px] shrink-0"
+                  />
+                  <div class="flex flex-col items-start gap-[1px] min-w-0 text-left">
+                    <span class="font-707 font-medium text-[13px] leading-[17px] uppercase text-white truncate">
+                      {{
+                        showGoogleWalletButton && isOpeningGoogleWallet
+                          ? 'OPENING GOOGLE WALLET…'
+                          : (showAppleWalletButton ? 'ADD TO APPLE WALLET' : 'ADD TO GOOGLE WALLET')
+                      }}
+                    </span>
+                    <span class="font-707 text-[10.5px] leading-[14px] text-white/60 truncate">
+                      Instant access on your lock screen
+                    </span>
+                  </div>
+                </div>
+                <ChevronRight class="size-[16px] stroke-[1.8] text-white/60 shrink-0" />
+              </button>
+
+              <!-- Option 2: Download PDF Pass -->
+              <button
+                type="button"
+                :disabled="isDownloadingPass"
+                @click.stop="downloadPass(savePassSheetWidget)"
+                class="w-full px-[16px] py-[14px] rounded-none bg-white hover:bg-[#fafafa] text-black border-[0.5px] border-solid border-black/25 flex items-center justify-between gap-[12px] cursor-pointer transition-colors disabled:opacity-60"
+              >
+                <div class="flex items-center gap-[12px] min-w-0">
+                  <Loader2 v-if="passDownloadStatus === 'preparing'" class="size-[18px] shrink-0 animate-spin text-black" />
+                  <Check v-else-if="passDownloadStatus === 'ready'" class="size-[18px] shrink-0 stroke-[2.2] text-emerald-700" />
+                  <Download v-else class="size-[18px] shrink-0 stroke-[1.8] text-black" />
+                  <div class="flex flex-col items-start gap-[1px] min-w-0 text-left">
+                    <span class="font-707 font-medium text-[13px] leading-[17px] uppercase text-black truncate">
+                      <template v-if="passDownloadStatus === 'preparing'">PREPARING PDF PASS…</template>
+                      <template v-else-if="passDownloadStatus === 'ready'">TICKET DOWNLOADED</template>
+                      <template v-else>DOWNLOAD PDF PASS</template>
+                    </span>
+                    <span class="font-707 text-[10.5px] leading-[14px] text-black/50 truncate">
+                      Save high-resolution ticket to your device
+                    </span>
+                  </div>
+                </div>
+                <ChevronRight class="size-[16px] stroke-[1.8] text-black/40 shrink-0" />
+              </button>
             </div>
           </div>
         </div>
@@ -6079,8 +6140,12 @@ function handleHeroCtaClick(widget: any, target: 'primary' | 'secondary' = 'prim
 }
 
 function getButtonIcon(widget: any) {
-  const iconName = widget.props?.iconName || 'arrow-right';
+  const defaultIcon = widget?.type === 'GuestEPass' && widget?.props?.passMode !== 'queue'
+    ? 'download'
+    : 'arrow-right';
+  const iconName = widget?.props?.iconName || defaultIcon;
   switch (iconName) {
+    case 'download': return Download;
     case 'grid': return LayoutGrid;
     case 'ticket': return Ticket;
     case 'whatsapp': return Phone;
@@ -6755,6 +6820,7 @@ const activeLiveQueuePassStatus = computed(() => {
 const queueStatusInfoWidget = ref<any | null>(null);
 const queueRejoinConfirmWidget = ref<any | null>(null);
 const queuePassDetailsWidget = ref<any | null>(null);
+const savePassSheetWidget = ref<any | null>(null);
 const queueWishlistModalOpen = ref<boolean>(false);
 const queuePassMenuOverlayOpen = ref<boolean>(false);
 const overlayFocusedItemId = ref<string | null>(null);
@@ -7014,6 +7080,7 @@ watch(() => activePage.value?.id, () => {
   verificationUiState.value = 'idle';
   activeVerificationConfirm.value = null;
   activeVerificationFallback.value = null;
+  savePassSheetWidget.value = null;
 });
 
 function handleButtonClick(widget: any, target: 'primary' | 'secondary' = 'primary') {
@@ -7120,8 +7187,20 @@ function handleButtonClick(widget: any, target: 'primary' | 'secondary' = 'prima
       ? widget.props.secondaryModalProps
       : (widget.props?.modalProps || defaultAlert);
   } else if (actionType === 'download-pass') {
-    downloadPass(widget);
+    triggerPassSaveAction(widget);
   }
+}
+
+function triggerPassSaveAction(widget: any) {
+  const passWidget = findPassWidget(widget) || widget;
+  const isStandardEPass = passWidget?.type === 'GuestEPass' && passWidget?.props?.passMode !== 'queue';
+  const walletEnabled = passWidget?.props?.showWalletOption !== false && passWidget?.props?.showWalletButton !== false;
+  const hasDeviceWallet = showAppleWalletButton.value || showGoogleWalletButton.value;
+  if (isStandardEPass && walletEnabled && hasDeviceWallet && !(isLivePass.value && livePass?.waitlisted)) {
+    savePassSheetWidget.value = passWidget;
+    return;
+  }
+  downloadPass(passWidget);
 }
 
 /** The pass a download button belongs to: itself, or the Ticket Summary on this page. */
@@ -9853,8 +9932,8 @@ const heroBottomClearancePx = computed(() => {
     visualButtonTopFromBottom = Number.isFinite(customH) && customH > 48 ? customH : 60;
   }
 
-  // Transparent sticky mode (or any sticky button over Hero): place text cleanly 24px above the button
-  return visualButtonTopFromBottom + 24;
+  // Keep a crisp 64px breathing gap between the bottom of the hero text and the top edge of the action button
+  return visualButtonTopFromBottom + 64;
 });
 
 function getHeroTextOverlayStyle(widget: any, index: number): Record<string, string> | undefined {
@@ -10576,6 +10655,47 @@ function shouldShowBrandLogo(widget: any): boolean {
 
 function getLogoColorMode(widget: any): 'normal' | 'black' {
   return widget?.props?.logoColorMode === 'normal' ? 'normal' : 'black';
+}
+
+function getPassBannerUrl(widget: any): string {
+  const explicit = String(widget?.props?.bannerUrl || '').trim();
+  if (explicit) return explicit;
+  const pagesList = props.campaignPages?.length ? props.campaignPages : editorStore.pages;
+  for (const page of pagesList) {
+    if (!page || page.kind === 'ticket' || page.kind === 'email') continue;
+    const hero = (page.widget_tree || []).find((w: any) => w?.type === 'HeroDrop' && !w.isHidden);
+    const url = String(hero?.props?.imageUrl || hero?.props?.mediaUrl || '').trim();
+    if (url && !/\.(mp4|webm|mov)(\?|$)/i.test(url)) return url;
+  }
+  return '';
+}
+
+function getCompactPassDownloadLabel(widget: any, _isDual = false): string {
+  const raw = String(
+    widget?.props?.buttonLabel ||
+    widget?.props?.label ||
+    widget?.props?.buttonText ||
+    widget?.props?.ctaLabel ||
+    ''
+  ).trim();
+  if (!raw) {
+    return 'SAVE E-PASS';
+  }
+  return raw;
+}
+
+function getEPassPrimaryButtonClass(widget: any): string {
+  const variant = widget?.props?.variant || widget?.props?.buttonVariant || 'black';
+  if (variant === 'custom') {
+    return 'apple-cta-btn border-0';
+  }
+  if (variant === 'ghost') {
+    return 'bg-white hover:bg-black/5 text-black border-[0.5px] border-solid border-black';
+  }
+  if (variant === 'white') {
+    return 'bg-white hover:bg-[#f7f7f7] text-black border-t-[0.5px] border-solid border-black/15';
+  }
+  return 'bg-black hover:bg-[#1f1f1f] text-white apple-cta-btn-dark apple-cta-btn border-0';
 }
 
 function getBrandLogo(widget: any) {

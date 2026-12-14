@@ -13,7 +13,7 @@
     <div class="sm:hidden w-10 h-1 bg-black/20 rounded-full mx-auto mt-2.5 mb-1 shrink-0 self-center" />
 
     <!-- Compact Pixelmator Single-Row Header -->
-    <div class="flex items-center justify-between gap-2 px-[16px] pt-[14px] pb-[11px] shrink-0 w-full border-b-[0.5px] border-[#f0f0f0]">
+    <div class="flex items-center justify-between gap-2 px-[18px] pt-[14px] pb-[11px] shrink-0 w-full border-b-[0.5px] border-[#f0f0f0]">
       <div class="flex items-center gap-2 min-w-0">
         <component :is="isLiveQueueMode ? Users : Ticket" class="size-[14.5px] text-black shrink-0 opacity-75" />
         <p class="font-sans font-medium text-[14px] leading-[18px] tracking-[-0.012em] text-black whitespace-nowrap">
@@ -415,7 +415,94 @@
       </InspectorSection>
 
       <!-- 2. Display & Brand / Queue -->
-      <InspectorSection :title="isLiveQueueMode ? pick('Queue & Logo', 'Antrean & Logo') : pick('Logo & QR', 'Logo & QR')" :summary="showBrandLogo ? pick('Logo on', 'Logo aktif') : ''">
+      <InspectorSection :title="isLiveQueueMode ? pick('Queue & Logo', 'Antrean & Logo') : pick('Banner, Logo & QR', 'Banner, Logo & QR')" :summary="displaySectionSummary">
+      <!-- Section -1: Landscape Banner Cover Toggle + Media Controls (Standard E-Pass Only) -->
+      <div v-if="!isLiveQueueMode" class="content-stretch flex flex-col gap-[12px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
+        <div class="flex items-center justify-between w-full gap-3">
+          <div class="flex flex-col min-w-0">
+            <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
+              {{ pick('Banner Image', 'Banner Gambar') }}
+            </p>
+            <p class="font-707 text-[10.5px] leading-[14px] text-neutral-500 mt-[2px]">
+              {{ pick('Landscape cover visual shown above the headline', 'Visual cover lanskap yang tampil di atas judul') }}
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            :aria-checked="showHeaderBanner"
+            @click="toggleHeaderBanner"
+            class="apple-glass-switch h-[22px] w-[40px] shrink-0 focus:outline-none cursor-pointer"
+            :class="{ 'is-on': showHeaderBanner }"
+            :title="pick('Toggle banner cover', 'Aktifkan/matikan banner cover')"
+          >
+            <span
+              aria-hidden="true"
+              class="apple-glass-switch-thumb h-[17px] w-[17px]"
+              :class="showHeaderBanner ? 'translate-x-[18px]' : 'translate-x-0'"
+            />
+          </button>
+        </div>
+
+        <Transition
+          enter-active-class="transition duration-200 ease-out"
+          enter-from-class="transform opacity-0 -translate-y-1.5"
+          enter-to-class="transform opacity-100 translate-y-0"
+          leave-active-class="transition duration-150 ease-in"
+          leave-from-class="transform opacity-100 translate-y-0"
+          leave-to-class="transform opacity-0 -translate-y-1.5"
+        >
+          <div v-if="showHeaderBanner" class="flex flex-col gap-[8px] w-full">
+            <div
+              v-if="effectiveBannerUrl"
+              class="relative w-full h-[92px] rounded-[8px] overflow-hidden border border-black/10 bg-neutral-100"
+            >
+              <img
+                :src="sizedUrl(effectiveBannerUrl, 640)"
+                :alt="pick('Summary banner preview', 'Pratinjau banner ringkasan')"
+                class="w-full h-full object-cover"
+              />
+              <button
+                v-if="customBannerUrl"
+                type="button"
+                @click="clearCustomBanner"
+                class="absolute top-1.5 right-1.5 size-[22px] rounded-full bg-black/70 text-white flex items-center justify-center hover:bg-black cursor-pointer"
+                :title="pick('Use campaign cover instead', 'Kembalikan ke gambar cover')"
+              >
+                <X class="w-3 h-3" />
+              </button>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5 w-full">
+              <button
+                type="button"
+                @click="triggerBannerUpload"
+                :disabled="isUploadingBanner"
+                class="apple-glass-btn h-[32px] rounded-[8px] text-[11px] font-707 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <Upload class="w-3 h-3" />
+                <span>{{ isUploadingBanner ? pick('Uploading…', 'Mengupload…') : pick('Upload', 'Upload') }}</span>
+              </button>
+              <button
+                type="button"
+                @click="useCampaignCoverBanner"
+                :disabled="!campaignCoverUrl"
+                class="apple-glass-btn h-[32px] rounded-[8px] text-[11px] font-707 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40"
+              >
+                <ImageIcon class="w-3 h-3" />
+                <span>{{ pick('Use Cover', 'Pakai Cover') }}</span>
+              </button>
+            </div>
+            <input
+              ref="bannerFileInput"
+              type="file"
+              accept="image/*"
+              class="hidden"
+              @change="handleBannerFileChange"
+            />
+          </div>
+        </Transition>
+      </div>
+
       <!-- Section 0: Brand Logo (Switchable Active Toggle & Special Appearance Mode: Normal vs Black) -->
       <div class="content-stretch flex flex-col gap-[14px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
         <div class="flex items-center justify-between w-full">
@@ -501,11 +588,16 @@
       </div>
 
       <!-- Section 1: Global QR Function On/Off Toggle (Only for Standard E-Pass) -->
-      <div v-if="!isLiveQueueMode" class="content-stretch flex flex-col gap-[14px] items-start p-[24px] shrink-0 w-full">
-        <div class="flex items-center justify-between w-full">
-          <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-            {{ pick('Show QR Code', 'Tampilkan Kode QR') }}
-          </p>
+      <div v-if="!isLiveQueueMode" class="content-stretch flex flex-col gap-[10px] items-start p-[24px] shrink-0 w-full">
+        <div class="flex items-center justify-between w-full gap-3">
+          <div class="flex flex-col min-w-0">
+            <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
+              {{ pick('Show QR Code', 'Tampilkan Kode QR') }}
+            </p>
+            <p class="font-707 text-[10.5px] leading-[14px] text-neutral-500 mt-[2px]">
+              {{ pick('Compact corner QR — guests can tap to enlarge at the door', 'QR ringkas di sudut — tamu dapat ketuk untuk memperbesar di pintu') }}
+            </p>
+          </div>
 
           <!-- Apple Liquid Glass Toggle Switch -->
           <button
@@ -513,7 +605,7 @@
             role="switch"
             :aria-checked="showQrCode"
             @click="toggleQrCode"
-            class="apple-glass-switch h-[22px] w-[40px] focus:outline-none"
+            class="apple-glass-switch h-[22px] w-[40px] shrink-0 focus:outline-none cursor-pointer"
             :class="{ 'is-on': showQrCode }"
             :title="pick('Toggle QR code', 'Aktifkan/matikan kode QR')"
           >
@@ -535,7 +627,7 @@
       </InspectorSection>
 
       <!-- 3. Actions & Notices -->
-      <InspectorSection :title="pick('Button & Help Note', 'Tombol & Catatan Bantuan')" :summary="isCtaEnabled ? pick('Button on', 'Tombol aktif') : ''">
+      <InspectorSection :title="pick('Button & Help Note', 'Tombol & Catatan Bantuan')" :summary="actionButtonSummary">
       <!-- Section 3: Action Button Function (Sticky Bottom Only) -->
       <div class="content-stretch flex flex-col gap-[14px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
         <!-- Title row with Apple Style Toggle Switch -->
@@ -555,7 +647,7 @@
             role="switch"
             :aria-checked="isCtaEnabled"
             @click="toggleCta"
-            class="apple-glass-switch h-[22px] w-[40px] focus:outline-none"
+            class="apple-glass-switch h-[22px] w-[40px] focus:outline-none cursor-pointer"
             :class="showCtaButtonClass"
             :title="pick('Toggle action button', 'Aktifkan/matikan tombol aksi')"
           >
@@ -576,12 +668,12 @@
           leave-from-class="transform opacity-100 translate-y-0"
           leave-to-class="transform opacity-0 -translate-y-2"
         >
-          <div v-if="isCtaEnabled" class="flex flex-col gap-[16px] w-full">
+          <div v-if="isCtaEnabled" class="flex flex-col gap-[14px] w-full">
             <!-- Button Text Input -->
             <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
               <input 
                 v-model="buttonText"
-                :placeholder="pick('Button label (e.g. DOWNLOAD PASS)', 'Label tombol (mis. UNDUH TIKET)')"
+                :placeholder="pick('Button label (e.g. SAVE E-PASS)', 'Label tombol (mis. SIMPAN TIKET)')"
                 class="w-full pr-[30px] text-[13px] font-707 text-black focus:outline-none placeholder:text-neutral-400 uppercase"
               />
               <AiRefineButton
@@ -593,17 +685,17 @@
               />
             </div>
 
-            <!-- Button Style Preset (Primary Black vs Primary White) -->
-            <div class="content-stretch flex flex-col gap-[10px] items-start w-full">
-              <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-                {{ pick('Button Style', 'Warna Tombol') }}
+            <!-- Button Style Preset (Black / White / Outline / Color) -->
+            <div class="content-stretch flex flex-col gap-[8px] items-start w-full">
+              <p class="font-707 font-medium text-[12.5px] leading-[18px] text-black">
+                {{ pick('Button Style', 'Gaya Tombol') }}
               </p>
-              <div class="flex gap-[8px] items-center w-full">
+              <div class="grid grid-cols-4 gap-[6px] items-center w-full">
                 <button 
                   type="button"
                   @click="setButtonVariant('black')"
                   :class="buttonVariant === 'black' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
-                  class="flex-1 whitespace-nowrap content-stretch flex h-[36px] items-center justify-center px-[16px] py-[6px] rounded-[8px] text-[12px] font-707 cursor-pointer"
+                  class="whitespace-nowrap content-stretch flex h-[34px] items-center justify-center px-[6px] py-[4px] rounded-[8px] text-[11px] font-707 cursor-pointer"
                 >
                   {{ pick('Black', 'Hitam') }}
                 </button>
@@ -611,26 +703,44 @@
                   type="button"
                   @click="setButtonVariant('white')"
                   :class="buttonVariant === 'white' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
-                  class="flex-1 whitespace-nowrap content-stretch flex h-[36px] items-center justify-center px-[16px] py-[6px] rounded-[8px] text-[12px] font-707 cursor-pointer"
+                  class="whitespace-nowrap content-stretch flex h-[34px] items-center justify-center px-[6px] py-[4px] rounded-[8px] text-[11px] font-707 cursor-pointer"
                 >
                   {{ pick('White', 'Putih') }}
                 </button>
+                <button 
+                  type="button"
+                  @click="setButtonVariant('ghost')"
+                  :class="buttonVariant === 'ghost' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
+                  class="whitespace-nowrap content-stretch flex h-[34px] items-center justify-center px-[6px] py-[4px] rounded-[8px] text-[11px] font-707 cursor-pointer"
+                >
+                  {{ pick('Outline', 'Garis') }}
+                </button>
+                <button 
+                  type="button"
+                  @click="setButtonVariant('custom')"
+                  :class="buttonVariant === 'custom' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
+                  class="whitespace-nowrap content-stretch flex h-[34px] items-center justify-center gap-[4px] px-[6px] py-[4px] rounded-[8px] text-[11px] font-707 cursor-pointer"
+                >
+                  <span
+                    class="size-[9px] rounded-full border border-black/20 shrink-0"
+                    :style="{ backgroundColor: customButtonColor }"
+                  />
+                  <span>{{ pick('Color', 'Warna') }}</span>
+                </button>
               </div>
-            </div>
 
-            <!-- Position Indicator: Sticky Bottom Only -->
-            <div class="flex items-center justify-between w-full">
-              <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-                {{ pick('Position', 'Posisi') }}
-              </p>
-              <span class="font-707 text-[11px] text-neutral-600 bg-neutral-100 border border-neutral-200 px-3 py-1 rounded-[6px]">
-                {{ pick('Pinned at Bottom', 'Menempel di Bawah') }}
-              </span>
+              <div v-if="buttonVariant === 'custom'" class="w-full pt-[4px]">
+                <StudioColorPicker
+                  v-model="customButtonColor"
+                  default-color="#0D72CB"
+                  :default-open="true"
+                />
+              </div>
             </div>
 
             <!-- Link to Dropdown -->
             <div class="content-stretch flex flex-col gap-[7px] items-start w-full relative">
-              <p class="font-707 font-medium text-[13px] leading-[18px] text-black whitespace-nowrap">
+              <p class="font-707 font-medium text-[12.5px] leading-[18px] text-black whitespace-nowrap">
                 {{ pick('When Tapped', 'Saat Ditekan') }}
               </p>
               <div class="relative w-full" ref="linkToBtnRef">
@@ -668,6 +778,39 @@
                   </div>
                 </Teleport>
               </div>
+            </div>
+
+            <!-- Conditional Wallet Action Sheet Option (Standard E-Pass + Download Pass action) -->
+            <div
+              v-if="!isLiveQueueMode && ctaActionType === 'download-pass'"
+              class="flex items-start justify-between gap-3 w-full p-[12px] rounded-[10px] bg-black/[0.025] border border-black/[0.07]"
+            >
+              <div class="flex flex-col gap-[2px] min-w-0">
+                <span class="font-707 font-medium text-[12px] leading-[16px] text-black">
+                  {{ pick('Include Apple / Google Wallet', 'Sertakan Apple / Google Wallet') }}
+                </span>
+                <span class="font-707 text-[10.5px] leading-[14px] text-neutral-500">
+                  {{ showWalletOption
+                    ? pick('Tapping opens a clean sheet to add to Wallet or download PDF.', 'Menekan tombol akan membuka pilihan simpan ke Wallet atau unduh PDF.')
+                    : pick('Tapping downloads the PDF pass directly in one tap.', 'Menekan tombol langsung mengunduh tiket PDF.')
+                  }}
+                </span>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                :aria-checked="showWalletOption"
+                @click="toggleWalletOption"
+                class="apple-glass-switch h-[20px] w-[36px] shrink-0 mt-0.5 focus:outline-none cursor-pointer"
+                :class="{ 'is-on': showWalletOption }"
+                :title="pick('Toggle Wallet option in save sheet', 'Aktifkan/matikan opsi Wallet')"
+              >
+                <span
+                  aria-hidden="true"
+                  class="apple-glass-switch-thumb h-[15px] w-[15px]"
+                  :class="showWalletOption ? 'translate-x-[16px]' : 'translate-x-0'"
+                />
+              </button>
             </div>
 
             <!-- Conditional URL Input if External URL selected -->
@@ -722,10 +865,10 @@
               </button>
             </div>
 
-            <!-- Add Icon Toggle -->
-            <div class="content-stretch flex flex-col gap-[10px] items-start w-full pt-2 border-t border-[#f0f0f0]">
+            <!-- Button Icon Toggle -->
+            <div class="content-stretch flex flex-col gap-[10px] items-start w-full pt-1">
               <div class="flex items-center justify-between w-full">
-                <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
+                <p class="font-707 font-medium text-[12.5px] leading-[18px] text-black">
                   {{ pick('Show Icon', 'Tampilkan Ikon') }}
                 </p>
                 <button
@@ -733,7 +876,7 @@
                   role="switch"
                   :aria-checked="showIcon"
                   @click="toggleIcon"
-                  class="apple-glass-switch h-[20px] w-[36px] focus:outline-none"
+                  class="apple-glass-switch h-[20px] w-[36px] focus:outline-none cursor-pointer"
                   :class="{ 'is-on': showIcon }"
                   :title="pick('Toggle button icon', 'Aktifkan/matikan ikon tombol')"
                 >
@@ -753,7 +896,15 @@
                 leave-from-class="transform opacity-100 translate-y-0"
                 leave-to-class="transform opacity-0 -translate-y-2"
               >
-                <div v-if="showIcon" class="flex flex-nowrap overflow-x-auto gap-[8px] items-center -mx-[24px] px-[24px] w-[calc(100%+48px)] pt-1 no-scrollbar">
+                <div v-if="showIcon" class="flex flex-nowrap overflow-x-auto gap-[8px] items-center -mx-[18px] px-[18px] w-[calc(100%+36px)] pt-1 no-scrollbar">
+                  <button 
+                    type="button"
+                    @click="setIconName('download')"
+                    :class="iconName === 'download' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
+                    class="shrink-0 whitespace-nowrap content-stretch flex h-[32px] items-center justify-center gap-1.5 px-[12px] py-[6px] rounded-[8px] text-[11px] font-707 cursor-pointer"
+                  >
+                    <Download class="size-3.5" /> {{ pick('Download', 'Unduh') }}
+                  </button>
                   <button 
                     type="button"
                     @click="setIconName('ticket')"
@@ -945,7 +1096,7 @@
       </InspectorSection>
 
       <!-- Distinct RULES & Companion Shortcuts (Always Last Section, Monochrome 707 Tokens) -->
-      <div class="w-full px-[16px] pt-[12px] pb-[6px] flex flex-col gap-2">
+      <div class="w-full px-[18px] pt-[12px] pb-[6px] flex flex-col gap-2">
         <div class="pt-[10px] border-t-[0.5px] border-black/[0.08] flex items-center justify-between gap-2">
           <span class="inline-flex items-center gap-1.5 font-sans text-[11px] font-semibold tracking-normal text-[#111111]">
             <SlidersHorizontal class="size-[11.5px] text-black/65" />
@@ -1007,6 +1158,7 @@ import InfoHint from '../common/InfoHint.vue';
 import AutoGrowTextarea from '../common/AutoGrowTextarea.vue';
 import InspectorSection from './InspectorSection.vue';
 import AiRefineButton from './AiRefineButton.vue';
+import StudioColorPicker from '../common/StudioColorPicker.vue';
 import {
   resolveCampaignEventConfig,
   formatEventConfigDateLabel,
@@ -1014,6 +1166,7 @@ import {
 } from '../../utils/eventDate.ts';
 import { buildVipCampaignUrl, generateVipToken } from '../../utils/vipAccess.ts';
 import { liveLinkFor } from '../../services/campaignLink.ts';
+import { uploadMediaDirectly } from '../../services/mediaService.ts';
 import { 
   X,
   Ticket, 
@@ -1023,6 +1176,9 @@ import {
   Check, 
   Copy,
   RefreshCw,
+  Upload,
+  Download,
+  Image as ImageIcon,
   ArrowRight, 
   SlidersHorizontal,
   LayoutGrid, 
@@ -1221,6 +1377,76 @@ const passMode = computed<'ticket' | 'queue'>({
   }
 });
 
+// Landscape Banner Cover (Standard E-Pass Editorial Header)
+const bannerFileInput = ref<HTMLInputElement | null>(null);
+const isUploadingBanner = ref(false);
+
+const showHeaderBanner = computed({
+  get: () => currentWidget.value?.props?.showHeaderBanner === true,
+  set: (val: boolean) => {
+    if (currentWidget.value) {
+      editorStore.updateWidgetProps(currentWidget.value.id, { showHeaderBanner: val });
+    }
+  }
+});
+
+function toggleHeaderBanner() {
+  showHeaderBanner.value = !showHeaderBanner.value;
+}
+
+const customBannerUrl = computed(() => String(currentWidget.value?.props?.bannerUrl || '').trim());
+
+const campaignCoverUrl = computed(() => {
+  for (const page of editorStore.pages) {
+    if (page.kind === 'ticket' || page.kind === 'email') continue;
+    const hero = (page.widget_tree || []).find(w => w.type === 'HeroDrop' && !w.isHidden);
+    const url = String(hero?.props?.imageUrl || hero?.props?.mediaUrl || '').trim();
+    if (url && !/\.(mp4|webm|mov)(\?|$)/i.test(url)) return url;
+  }
+  return '';
+});
+
+const effectiveBannerUrl = computed(() => customBannerUrl.value || campaignCoverUrl.value);
+
+function triggerBannerUpload() {
+  bannerFileInput.value?.click();
+}
+
+async function handleBannerFileChange(e: Event) {
+  const input = e.target as HTMLInputElement;
+  const file = input?.files?.[0];
+  if (!file || !currentWidget.value) return;
+  isUploadingBanner.value = true;
+  try {
+    const uploaded = await uploadMediaDirectly({ file, title: file.name });
+    const url = uploaded?.url;
+    if (url) {
+      editorStore.updateWidgetProps(currentWidget.value.id, {
+        showHeaderBanner: true,
+        bannerUrl: url
+      });
+    }
+  } catch (err: any) {
+    editorStore.showToast(err?.message || pick('Could not upload banner image.', 'Gagal mengupload gambar banner.'));
+  } finally {
+    isUploadingBanner.value = false;
+    if (input) input.value = '';
+  }
+}
+
+function useCampaignCoverBanner() {
+  if (!currentWidget.value || !campaignCoverUrl.value) return;
+  editorStore.updateWidgetProps(currentWidget.value.id, {
+    showHeaderBanner: true,
+    bannerUrl: ''
+  });
+}
+
+function clearCustomBanner() {
+  if (!currentWidget.value) return;
+  editorStore.updateWidgetProps(currentWidget.value.id, { bannerUrl: '' });
+}
+
 // Brand Logo Toggle & Color Mode
 const showBrandLogo = computed({
   get: () => currentWidget.value?.props?.showBrandLogo ?? true,
@@ -1416,7 +1642,9 @@ const eventDate = computed({
       ? {
           ...existingCfg,
           eventDate: trimmed,
-          ...(existingCfg.eventType === 'daily_rolling' ? { startDate: trimmed } : {})
+          ...(existingCfg.eventType === 'daily_rolling' || existingCfg.eventType === 'multiday'
+            ? { startDate: trimmed, endDate: '' }
+            : {})
         }
       : { eventType: 'single' as const, eventDate: trimmed };
 
@@ -1461,7 +1689,11 @@ function toggleCta() {
 }
 
 const buttonText = computed({
-  get: () => currentWidget.value?.props?.buttonText || currentWidget.value?.props?.ctaLabel || 'DOWNLOAD E-PASS',
+  get: () => {
+    const raw = currentWidget.value?.props?.buttonText ?? currentWidget.value?.props?.ctaLabel;
+    if (raw !== undefined) return raw;
+    return !isLiveQueueMode.value ? 'SAVE E-PASS' : 'DOWNLOAD E-PASS';
+  },
   set: (val: string) => {
     if (currentWidget.value) {
       editorStore.updateWidgetProps(currentWidget.value.id, {
@@ -1472,9 +1704,11 @@ const buttonText = computed({
   }
 });
 
-const buttonVariant = computed({
-  get: () => currentWidget.value?.props?.variant || currentWidget.value?.props?.buttonVariant || 'black',
-  set: (val: 'black' | 'white') => {
+type EPassBtnVariant = 'black' | 'white' | 'ghost' | 'custom';
+
+const buttonVariant = computed<EPassBtnVariant>({
+  get: () => (currentWidget.value?.props?.variant || currentWidget.value?.props?.buttonVariant || 'black') as EPassBtnVariant,
+  set: (val: EPassBtnVariant) => {
     if (currentWidget.value) {
       editorStore.updateWidgetProps(currentWidget.value.id, {
         variant: val,
@@ -1484,9 +1718,63 @@ const buttonVariant = computed({
   }
 });
 
-function setButtonVariant(variant: 'black' | 'white') {
+function setButtonVariant(variant: EPassBtnVariant) {
   buttonVariant.value = variant;
+  if (variant === 'custom' && currentWidget.value && !currentWidget.value.props?.customColor) {
+    editorStore.updateWidgetProps(currentWidget.value.id, { customColor: '#0D72CB' });
+  }
 }
+
+const customButtonColor = computed({
+  get: () => currentWidget.value?.props?.customColor || '#0D72CB',
+  set: (val: string) => {
+    if (currentWidget.value) {
+      editorStore.updateWidgetProps(currentWidget.value.id, {
+        variant: 'custom',
+        buttonVariant: 'custom',
+        customColor: val
+      });
+    }
+  }
+});
+
+// Save Pass Sheet Wallet Option (Standard E-Pass: single sticky CTA opens Wallet + PDF sheet)
+const showWalletOption = computed<boolean>({
+  get: () => currentWidget.value?.props?.showWalletOption !== false && currentWidget.value?.props?.showWalletButton !== false,
+  set: (val: boolean) => {
+    if (currentWidget.value) {
+      editorStore.updateWidgetProps(currentWidget.value.id, {
+        showWalletOption: val,
+        showWalletButton: val
+      });
+    }
+  }
+});
+
+function toggleWalletOption() {
+  showWalletOption.value = !showWalletOption.value;
+}
+
+const displaySectionSummary = computed(() => {
+  if (isLiveQueueMode.value) {
+    return showBrandLogo.value ? pick('Logo on', 'Logo aktif') : '';
+  }
+  const parts: string[] = [];
+  if (showHeaderBanner.value) parts.push(pick('Banner', 'Banner'));
+  if (showBrandLogo.value) parts.push(pick('Logo', 'Logo'));
+  if (showQrCode.value) parts.push('QR');
+  return parts.join(' · ');
+});
+
+const actionButtonSummary = computed(() => {
+  if (!isCtaEnabled.value) return '';
+  if (!isLiveQueueMode.value && ctaActionType.value === 'download-pass') {
+    return showWalletOption.value
+      ? pick('Wallet + PDF', 'Wallet + PDF')
+      : pick('PDF only', 'PDF saja');
+  }
+  return pick('Button on', 'Tombol aktif');
+});
 
 const isLinkToDropdownOpen = ref(false);
 const linkToBtnRef = ref<HTMLElement | null>(null);
@@ -1494,7 +1782,11 @@ const { style: linkToPopoverStyle, menuRef: linkToMenuRef } = useModalPopover(li
 
 function formatCtaActionLabel(val: string): string {
   if (val === 'submit') return pick('Submit & Go to Page', 'Kirim & Lanjut Halaman');
-  if (val === 'download-pass') return pick('Download PDF Ticket', 'Unduh Tiket PDF');
+  if (val === 'download-pass') {
+    return !isLiveQueueMode.value && showWalletOption.value
+      ? pick('Save Pass (Wallet & PDF)', 'Simpan Tiket (Wallet & PDF)')
+      : pick('Download PDF Ticket', 'Unduh Tiket PDF');
+  }
   if (val === 'link') return pick('Open External Link', 'Buka Link Luar');
   if (val === 'modal') return pick('Open Pop-up', 'Buka Pop-up');
   return val;
@@ -1574,7 +1866,7 @@ function openModalSetup() {
 }
 
 const showIcon = computed({
-  get: () => currentWidget.value?.props?.showIcon ?? false,
+  get: () => Boolean(currentWidget.value?.props?.showIcon),
   set: (val: boolean) => {
     if (currentWidget.value) {
       editorStore.updateWidgetProps(currentWidget.value.id, { showIcon: val });
@@ -1587,7 +1879,7 @@ function toggleIcon() {
 }
 
 const iconName = computed({
-  get: () => currentWidget.value?.props?.iconName || 'ticket',
+  get: () => currentWidget.value?.props?.iconName || (!isLiveQueueMode.value && ctaActionType.value === 'download-pass' ? 'download' : 'ticket'),
   set: (val: string) => {
     if (currentWidget.value) {
       editorStore.updateWidgetProps(currentWidget.value.id, { iconName: val, showIcon: true });

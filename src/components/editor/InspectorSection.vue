@@ -2,7 +2,7 @@
   <section
     class="inspector-disclosure w-full flex flex-col mt-[6px] first:mt-0"
   >
-    <!-- Apple Pixelmator Pro Disclosure Header Row (▸ Title ...... Summary) -->
+    <!-- Apple Settings / Inspector Disclosure Header Row (Title ...... Summary ⌄) -->
     <button
       type="button"
       @click="toggle"
@@ -16,30 +16,30 @@
             : 'hover:bg-black/[0.04] active:bg-black/[0.06]')"
       :aria-expanded="isOpen"
     >
-      <span class="flex items-center gap-[7px] min-w-0">
-        <ChevronRight
-          class="w-[12.5px] h-[12.5px] stroke-[2.2] shrink-0 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
-          :class="[
-            isOpen ? 'rotate-90' : 'rotate-0',
-            isDark ? 'text-white/50 group-hover:text-white/85' : 'text-black/45 group-hover:text-black/80'
-          ]"
-        />
-        <span
-          class="font-sans text-[12.5px] font-medium tracking-[-0.01em] truncate"
-          :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'"
-        >
-          {{ title }}
-        </span>
+      <span
+        class="font-sans text-[12.5px] font-medium truncate min-w-0"
+        :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'"
+      >
+        {{ title }}
       </span>
 
-      <span
-        v-if="!isOpen && summary"
-        class="font-sans text-[11px] truncate max-w-[140px] shrink-0"
-        :class="tone === 'rules' && active
-          ? (isDark ? 'px-2 py-0.5 rounded-full bg-white/[0.12] text-white font-medium' : 'px-2 py-0.5 rounded-full bg-black/[0.07] text-[#111111] font-medium')
-          : (isDark ? 'text-white/45 font-normal' : 'text-black/45 font-normal')"
-      >
-        {{ summary }}
+      <span class="flex items-center gap-[8px] shrink-0">
+        <span
+          v-if="!isOpen && summary"
+          class="font-sans text-[11px] truncate max-w-[140px] shrink-0"
+          :class="tone === 'rules' && active
+            ? (isDark ? 'px-2 py-0.5 rounded-full bg-white/[0.12] text-white font-medium' : 'px-2 py-0.5 rounded-full bg-black/[0.07] text-[#111111] font-medium')
+            : (isDark ? 'text-white/45 font-normal' : 'text-black/45 font-normal')"
+        >
+          {{ summary }}
+        </span>
+        <ChevronDown
+          class="w-[13px] h-[13px] stroke-[2] shrink-0 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
+          :class="[
+            isOpen ? 'rotate-180' : 'rotate-0',
+            isDark ? 'text-white/45 group-hover:text-white/85' : 'text-black/40 group-hover:text-black/80'
+          ]"
+        />
       </span>
     </button>
 
@@ -55,7 +55,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue';
-import { ChevronRight } from 'lucide-vue-next';
+import { ChevronDown } from 'lucide-vue-next';
 import { useThemeStore } from '../../stores/themeStore.ts';
 
 const props = withDefaults(defineProps<{
@@ -91,14 +91,21 @@ function toggle() {
 }
 
 .inspector-disclosure-body :deep(> div.p-\[24px\]),
-.inspector-disclosure-body :deep(> div > div.p-\[24px\]) {
+.inspector-disclosure-body :deep(> div > div.p-\[24px\]),
+.inspector-disclosure-body :deep(> div.p-\[20px\]) {
   padding: 18px 18px 20px;
   row-gap: 16px;
 }
 
+.inspector-disclosure-body :deep(> div.px-\[24px\]) {
+  padding-left: 18px;
+  padding-right: 18px;
+}
+
 /* First block sits cleanly beneath the disclosure title without double top gap */
 .inspector-disclosure-body :deep(> div.p-\[24px\]:first-child),
-.inspector-disclosure-body :deep(> div:first-child > div.p-\[24px\]:first-child) {
+.inspector-disclosure-body :deep(> div:first-child > div.p-\[24px\]:first-child),
+.inspector-disclosure-body :deep(> div.p-\[20px\]:first-child) {
   padding-top: 10px;
 }
 
