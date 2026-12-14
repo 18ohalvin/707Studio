@@ -288,21 +288,21 @@
             <div
               v-for="(session, idx) in displaySessions"
               :key="idx"
-              class="flex items-center justify-between gap-2.5 px-[11px] py-[8px] rounded-[10px] border"
+              class="flex flex-col items-start gap-[3px] px-[12px] py-[9px] rounded-[10px] border"
               :class="isDarkTicket
                 ? 'bg-white/[0.04] border-white/[0.08]'
                 : 'bg-[#F7F7F9] border-black/[0.06]'"
             >
               <span
-                class="text-[11.5px] font-medium leading-[1.25] truncate"
+                class="text-[11.5px] font-medium leading-[1.3] break-words"
                 :class="isDarkTicket ? 'text-white/92' : 'text-[#111111]'"
               >
                 {{ session.label }}
               </span>
               <span
                 v-if="session.sublabel"
-                class="text-[10.5px] font-normal tabular-nums shrink-0"
-                :class="isDarkTicket ? 'text-white/50' : 'text-black/50'"
+                class="text-[10.5px] font-normal leading-[1.35] tabular-nums"
+                :class="isDarkTicket ? 'text-white/55' : 'text-black/55'"
               >
                 {{ session.sublabel }}
               </span>
