@@ -396,6 +396,75 @@
             <span>{{ preset.displayLabel }}</span>
           </button>
         </div>
+
+        <!-- Inline "Why we need this" Helper Link Toggle + Copy Editor -->
+        <div class="flex flex-col gap-[8px] w-full pt-4 mt-2 border-t border-[#f0f0f0]">
+          <div class="flex items-center justify-between gap-2 w-full">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="font-707 font-medium text-[12px] leading-[16px] text-black truncate">
+                {{ pick('"Why we need this" link', 'Tautan "Kenapa diperlukan"') }}
+              </span>
+              <InfoHint :text="pick('Shows a subtle helper link below the form fields that opens a bottom sheet explaining why guest details are requested.', 'Menampilkan tautan kecil di bawah kolom formulir yang membuka pop-up penjelasan kenapa data tamu diminta.')" />
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button
+                v-if="showWhyWeNeedThis"
+                type="button"
+                @click="showWhyHelperCopy = !showWhyHelperCopy"
+                class="inline-flex items-center gap-0.5 text-[11px] font-medium text-[#0D72CB] hover:underline bg-transparent border-0 p-0 cursor-pointer"
+              >
+                <span>{{ showWhyHelperCopy ? pick('Hide', 'Tutup') : pick('Edit', 'Ubah') }}</span>
+              </button>
+              <button
+                type="button"
+                role="switch"
+                :aria-checked="showWhyWeNeedThis"
+                @click="toggleShowWhyWeNeedThis"
+                class="apple-glass-switch h-[20px] w-[36px] focus:outline-none cursor-pointer"
+                :class="{ 'is-on': showWhyWeNeedThis }"
+              >
+                <span
+                  aria-hidden="true"
+                  class="apple-glass-switch-thumb size-[16px]"
+                  :class="showWhyWeNeedThis ? 'translate-x-[16px]' : 'translate-x-0'"
+                />
+              </button>
+            </div>
+          </div>
+
+          <div v-if="showWhyWeNeedThis && showWhyHelperCopy" class="flex flex-col gap-[8px] pt-1">
+            <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black flex h-[34px] items-center px-[11px] rounded-[8px] bg-white transition-colors">
+              <input
+                v-model="whyWeNeedThisLabel"
+                type="text"
+                :placeholder="pick('Why we need this', 'Kenapa data ini diperlukan')"
+                class="w-full pr-[28px] text-[12px] font-707 text-black bg-transparent outline-none placeholder:text-neutral-400"
+              />
+              <AiRefineButton
+                :text="whyWeNeedThisLabel"
+                field-role="notice link"
+                :widget-type="currentWidget?.type || 'RegistrationForm'"
+                @apply="whyWeNeedThisLabel = $event"
+              />
+            </div>
+            <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black flex min-h-[68px] items-start px-[11px] py-[7px] rounded-[8px] bg-white transition-colors">
+              <textarea
+                v-model="whyWeNeedThisBody"
+                rows="3"
+                :placeholder="pick('We only use your contact details to deliver your e-pass and send live event updates. Your information stays private and will never be shared.', 'Kami hanya menggunakan data kontakmu untuk mengirim tiket dan pembaruan acara. Datamu dijaga privasinya dan tidak akan dibagikan.')"
+                class="w-full pr-[28px] text-[12px] font-707 text-black bg-transparent outline-none resize-y placeholder:text-neutral-400 leading-[17px]"
+              />
+              <AiRefineButton
+                :text="whyWeNeedThisBody"
+                field-role="modal body"
+                :widget-type="currentWidget?.type || 'RegistrationForm'"
+                :sibling-context="whyWeNeedThisLabel"
+                :multiline="true"
+                @apply="whyWeNeedThisBody = $event"
+              />
+            </div>
+          </div>
+        </div>
       </div>
       </InspectorSection>
 
@@ -959,6 +1028,35 @@ const RAFFLE_SIZE_PRESETS = computed(() => [
 const newRaffleSizeDraft = ref('');
 
 const showSizePicker = computed(() => currentWidget.value?.props?.showSizePicker !== false);
+
+// "Why we need this" helper link & bottom-sheet explanation copy (opt-in on RegistrationForm & RaffleForm)
+const showWhyHelperCopy = ref(false);
+const showWhyWeNeedThis = computed(() => currentWidget.value?.props?.showWhyWeNeedThis === true);
+
+const whyWeNeedThisLabel = computed({
+  get: () => String(currentWidget.value?.props?.whyWeNeedThisLabel || ''),
+  set: (val: string) => {
+    if (currentWidget.value) {
+      editorStore.updateWidgetProps(currentWidget.value.id, { whyWeNeedThisLabel: val });
+    }
+  }
+});
+
+const whyWeNeedThisBody = computed({
+  get: () => String(currentWidget.value?.props?.whyWeNeedThisBody || ''),
+  set: (val: string) => {
+    if (currentWidget.value) {
+      editorStore.updateWidgetProps(currentWidget.value.id, { whyWeNeedThisBody: val });
+    }
+  }
+});
+
+function toggleShowWhyWeNeedThis() {
+  if (!currentWidget.value) return;
+  const next = !showWhyWeNeedThis.value;
+  editorStore.updateWidgetProps(currentWidget.value.id, { showWhyWeNeedThis: next });
+  if (next) showWhyHelperCopy.value = true;
+}
 
 const raffleSizeSystem = computed(() => String(currentWidget.value?.props?.sizeSystem || 'US Mens'));
 

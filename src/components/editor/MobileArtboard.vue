@@ -1481,6 +1481,34 @@
                   </div>
                 </div>
               </div>
+
+              <!-- Optional "Why we need this" Helper Link Trigger (Matches Invite Check 1:1) -->
+              <div
+                v-if="widget.props?.showWhyWeNeedThis === true"
+                class="pt-[24px] w-full flex items-center"
+              >
+                <button
+                  type="button"
+                  class="inline-flex items-center gap-[8px] bg-transparent border-none p-0 group/why transition-opacity"
+                  :class="(isLivePage || isPreviewModal) ? 'cursor-pointer hover:opacity-70' : 'cursor-default pointer-events-none'"
+                  :tabindex="(isLivePage || isPreviewModal) ? 0 : -1"
+                  @click.stop="openFormWhySheet(widget)"
+                >
+                  <span
+                    class="size-[20px] rounded-full bg-black text-white flex items-center justify-center shrink-0"
+                    aria-hidden="true"
+                  >
+                    <svg viewBox="0 0 20 20" fill="none" class="size-[12px]">
+                      <circle cx="10" cy="5.5" r="1.35" fill="currentColor" />
+                      <rect x="8.85" y="8.5" width="2.3" height="6.8" rx="1.15" fill="currentColor" />
+                    </svg>
+                  </span>
+                  <span class="font-707 font-semibold text-[14px] leading-[18px] text-black underline underline-offset-[3px] decoration-black">
+                    {{ String(widget.props?.whyWeNeedThisLabel || '').trim() || 'Why we need this' }}
+                  </span>
+                  <ChevronRight class="w-[15px] h-[15px] text-black stroke-[1.85] -ml-[4px] transition-transform group-hover/why:translate-x-0.5" />
+                </button>
+              </div>
             </div>
 
             <!-- 7.6. AccessVerification Widget (Invited Guest Allowlist Gate) -->
@@ -10884,6 +10912,22 @@ function parseNoticeTokens(widget: any): NoticeToken[] {
   }
 
   return [{ type: 'text', text: rawText }];
+}
+
+function openFormWhySheet(widget: any) {
+  if (!isLivePage.value && !isPreviewModal.value) return;
+  const title = String(widget?.props?.whyWeNeedThisLabel || '').trim() || 'Why we need this';
+  const body = String(widget?.props?.whyWeNeedThisBody || '').trim()
+    || 'We only use your contact details to deliver your e-pass and send live event updates. Your information stays private and will never be shared.';
+  activeTriggeredModal.value = {
+    variant: 'message-alert',
+    title,
+    subtitle: body,
+    buttonText: 'GOT IT',
+    buttonVariant: 'black',
+    buttonAction: 'submit-close',
+    dismissOnBackdrop: true
+  };
 }
 
 function handleNoticeLinkClick(token: any, widget?: any) {
