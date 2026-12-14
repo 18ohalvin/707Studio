@@ -90,7 +90,7 @@
 
           <span
             v-if="page?.audience === 'vip'"
-            class="inline-flex items-center px-[5px] py-[1px] rounded-full font-mono text-[9px] font-semibold uppercase tracking-[0.06em] shrink-0"
+            class="inline-flex items-center px-[5px] py-[1px] rounded-full font-sans text-[9px] font-medium uppercase shrink-0"
             :class="editorStore.isCanvasSpotlightActive && isSelected
               ? (isEditorDark ? 'bg-[#0D72CB] text-white' : 'bg-[#0D72CB] text-white')
               : (isEditorDark ? 'bg-[#0D72CB]/25 text-[#6BB6F6]' : 'bg-[#0D72CB]/12 text-[#0D72CB]')"

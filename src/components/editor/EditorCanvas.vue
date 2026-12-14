@@ -57,17 +57,17 @@
             <!-- ZONE 1: GUEST FLOW (Interactive Web Pages + Trailing Circular "+ Add Page") -->
             <div class="flex flex-col items-start shrink-0">
               <div
-                v-if="companionPageEntries.length > 0"
+                v-if="companionPageEntries.length > 0 || vipPageEntries.length > 0"
                 class="h-[34px] mb-[6px] pl-1 flex items-center gap-2 select-none"
               >
                 <span
-                  class="font-sans text-[10.5px] font-medium uppercase tracking-[0.12em]"
+                  class="font-sans text-[11px] font-medium uppercase"
                   :class="isDark ? 'text-white/45' : 'text-black/45'"
                 >
                   {{ pick('Guest Pages', 'Halaman Tamu') }}
                 </span>
                 <span
-                  class="font-sans text-[10.5px] tabular-nums"
+                  class="font-sans text-[11px] tabular-nums"
                   :class="isDark ? 'text-white/25' : 'text-black/28'"
                 >
                   · {{ pick('{n} pages', '{n} halaman', { n: funnelPageEntries.length }) }}
@@ -142,28 +142,22 @@
                 />
               </div>
 
-              <div class="relative flex flex-col shrink-0">
-                <div
-                  class="absolute bottom-full left-0 mb-[48px] flex items-center gap-[6px] select-none pointer-events-none whitespace-nowrap"
-                  :style="{
-                    transform: `scale(${100 / editorStore.zoomLevel})`,
-                    transformOrigin: 'bottom left'
-                  }"
-                >
+              <div class="flex flex-col items-start shrink-0">
+                <div class="h-[34px] mb-[6px] pl-1 flex items-center gap-2 select-none">
                   <span
-                    class="inline-flex items-center px-[6px] py-[1.5px] rounded-full font-mono text-[9.5px] font-semibold uppercase tracking-[0.08em]"
+                    class="inline-flex items-center px-[7px] py-[1.5px] rounded-full font-sans text-[10px] font-medium uppercase"
                     :class="isDark ? 'bg-[#0D72CB]/25 text-[#6BB6F6]' : 'bg-[#0D72CB]/12 text-[#0D72CB]'"
                   >
                     VIP
                   </span>
                   <span
-                    class="font-sans text-[10.5px] font-semibold uppercase tracking-[0.09em]"
+                    class="font-sans text-[11px] font-medium uppercase"
                     :class="isDark ? 'text-white/55' : 'text-black/55'"
                   >
                     {{ pick('VIP Pages', 'Halaman VIP') }}
                   </span>
                   <span
-                    class="font-sans text-[10.5px]"
+                    class="font-sans text-[11px]"
                     :class="isDark ? 'text-white/25' : 'text-black/28'"
                   >
                     · {{ pick('Private VIP link only', 'Hanya lewat tautan VIP') }}
@@ -206,13 +200,13 @@
             >
               <div class="h-[34px] mb-[6px] pl-1 flex items-center gap-2 select-none">
                 <span
-                  class="font-sans text-[10.5px] font-medium uppercase tracking-[0.12em]"
+                  class="font-sans text-[11px] font-medium uppercase"
                   :class="isDark ? 'text-white/45' : 'text-black/45'"
                 >
                   {{ pick('Tickets & Emails', 'Tiket & Email') }}
                 </span>
                 <span
-                  class="font-sans text-[10.5px]"
+                  class="font-sans text-[11px]"
                   :class="isDark ? 'text-white/25' : 'text-black/28'"
                 >
                   · {{ pick('Sent automatically to guests', 'Dikirim otomatis ke tamu') }}

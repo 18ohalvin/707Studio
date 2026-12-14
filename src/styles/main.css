@@ -260,7 +260,7 @@ html {
   --font-campaign-page: "Helvetica Neue", Helvetica, Arial, sans-serif;
 }
 
-/* Base UI typography with modern subpixel antialiasing & legibility optimizations */
+/* Base UI typography with modern subpixel antialiasing & original native font kerning */
 html,
 body,
 button,
@@ -272,7 +272,16 @@ select {
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-  letter-spacing: -0.011em;
+  letter-spacing: normal;
+  font-kerning: normal;
+}
+
+/* Global typography rule: strictly preserve every font's original native kerning */
+*,
+*::before,
+*::after {
+  letter-spacing: normal !important;
+  font-kerning: normal;
 }
 
 /* UI Font Utility Classes */
@@ -2121,7 +2130,7 @@ html[data-theme="dark"] .studio-segmented-track {
 .studio-segmented-tab {
   border-radius: 9999px;
   font-weight: 500;
-  letter-spacing: -0.01em;
+  letter-spacing: normal;
   color: #525252;
   transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
@@ -2215,7 +2224,7 @@ html[data-theme="dark"] .studio-search-pill:focus {
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif;
   font-size: 11px;
   font-weight: 500;
-  letter-spacing: -0.01em;
+  letter-spacing: normal;
   color: #111111;
   white-space: nowrap;
   transition: opacity 0.15s ease, transform 0.16s cubic-bezier(0.16, 1, 0.3, 1);

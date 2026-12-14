@@ -90,6 +90,14 @@ export default {
         ],
         display: ['"Helvetica Neue"', 'Helvetica', 'sans-serif']
       },
+      letterSpacing: {
+        tighter: '0em',
+        tight: '0em',
+        normal: '0em',
+        wide: '0em',
+        wider: '0em',
+        widest: '0em',
+      },
       fontSize: {
         'display-h1': ['28px', { lineHeight: '34px', letterSpacing: '0px' }],
         'heading-h2': ['22px', { lineHeight: '28px', letterSpacing: '0px' }],
