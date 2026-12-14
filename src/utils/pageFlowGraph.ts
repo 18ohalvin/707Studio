@@ -214,20 +214,45 @@ export function extractPagePorts(
             anchorRatio: 0.5
           });
         } else if (opt.routeAction === 'modal') {
-          ports.push({
-            id: `${page.id}::choice::${routingChoice.id}::${opt.id}`,
-            sourcePageId: page.id,
-            sourcePageIndex: pageIndex,
-            sourceKind: 'choice',
-            widgetId: routingChoice.id,
-            optionId: opt.id,
-            label,
-            tone: 'choice',
-            destinationKind: 'modal',
-            isExplicitTarget: true,
-            modalTitle: cleanLabel(opt.routeModalProps?.title, 'Pop-up Modal'),
-            anchorRatio: 0.5
-          });
+          const modalTargets = extractModalPageTargets(pages, pageIndex, opt.routeModalProps);
+          const modalTitle = cleanLabel(opt.routeModalProps?.title, 'Pop-up Modal');
+          if (modalTargets.length > 0) {
+            modalTargets.forEach((mt, mIdx) => {
+              ports.push({
+                id: mIdx === 0
+                  ? `${page.id}::choice::${routingChoice.id}::${opt.id}`
+                  : `${page.id}::choice::${routingChoice.id}::${opt.id}::modal-${mt.slot}`,
+                sourcePageId: page.id,
+                sourcePageIndex: pageIndex,
+                sourceKind: 'choice',
+                widgetId: routingChoice.id,
+                optionId: opt.id,
+                label: mIdx === 0 ? label : (mt.buttonLabel || label),
+                tone: 'choice',
+                destinationKind: 'page',
+                targetPageId: mt.targetPage.id,
+                targetPageIndex: mt.targetIdx,
+                isExplicitTarget: true,
+                modalTitle,
+                anchorRatio: 0.5
+              });
+            });
+          } else {
+            ports.push({
+              id: `${page.id}::choice::${routingChoice.id}::${opt.id}`,
+              sourcePageId: page.id,
+              sourcePageIndex: pageIndex,
+              sourceKind: 'choice',
+              widgetId: routingChoice.id,
+              optionId: opt.id,
+              label,
+              tone: 'choice',
+              destinationKind: 'modal',
+              isExplicitTarget: true,
+              modalTitle,
+              anchorRatio: 0.5
+            });
+          }
         }
       }
     }
@@ -284,7 +309,7 @@ export function extractPagePorts(
     }
 
     ports.push(
-      buildCtaPort({
+      ...buildCtaPorts({
         pages,
         page,
         pageIndex,
@@ -306,7 +331,7 @@ export function extractPagePorts(
       const secondaryTargetRaw = String(w.props?.secondaryTargetPageId || '').trim();
 
       ports.push(
-        buildCtaPort({
+        ...buildCtaPorts({
           pages,
           page,
           pageIndex,
@@ -447,7 +472,62 @@ export function extractPagePorts(
   return ports;
 }
 
-function buildCtaPort(args: {
+interface ModalPageTarget {
+  slot: 'primary' | 'secondary';
+  targetPage: ActivationPage;
+  targetIdx: number;
+  isExplicit: boolean;
+  buttonLabel: string;
+}
+
+function isModalNextPageAction(action: any): boolean {
+  const norm = String(action || '').trim().toLowerCase();
+  return norm === 'next_page' || norm === 'next-page' || norm === 'submit-next' || norm === 'page';
+}
+
+function extractModalPageTargets(
+  pages: ReadonlyArray<ActivationPage>,
+  pageIndex: number,
+  modalProps?: Record<string, any> | null
+): ModalPageTarget[] {
+  if (!modalProps || typeof modalProps !== 'object') return [];
+  const out: ModalPageTarget[] = [];
+
+  if (isModalNextPageAction(modalProps.buttonAction)) {
+    const rawTarget = String(modalProps.buttonTargetPageId || '').trim();
+    const targetIdx = resolveTargetPageIndex(pages, pageIndex, rawTarget);
+    if (targetIdx >= 0 && pages[targetIdx]) {
+      out.push({
+        slot: 'primary',
+        targetPage: pages[targetIdx],
+        targetIdx,
+        isExplicit: Boolean(rawTarget && rawTarget !== 'next'),
+        buttonLabel: cleanLabel(modalProps.buttonText, '')
+      });
+    }
+  }
+
+  const isDualModal =
+    modalProps.buttonLayout === 'dual' ||
+    Boolean(modalProps.secondaryButtonAction && modalProps.secondaryButtonText);
+  if (isDualModal && isModalNextPageAction(modalProps.secondaryButtonAction)) {
+    const rawTarget = String(modalProps.secondaryButtonTargetPageId || '').trim();
+    const targetIdx = resolveTargetPageIndex(pages, pageIndex, rawTarget);
+    if (targetIdx >= 0 && pages[targetIdx]) {
+      out.push({
+        slot: 'secondary',
+        targetPage: pages[targetIdx],
+        targetIdx,
+        isExplicit: Boolean(rawTarget && rawTarget !== 'next'),
+        buttonLabel: cleanLabel(modalProps.secondaryButtonText, '')
+      });
+    }
+  }
+
+  return out;
+}
+
+function buildCtaPorts(args: {
   pages: ReadonlyArray<ActivationPage>;
   page: ActivationPage;
   pageIndex: number;
@@ -459,13 +539,13 @@ function buildCtaPort(args: {
   targetPageIdRaw: string;
   urlRaw?: string;
   modalProps?: Record<string, any>;
-}): FlowPort {
+}): FlowPort[] {
   const { pages, page, pageIndex, widget, sourceKind, label, tone, action, targetPageIdRaw, urlRaw, modalProps } = args;
   const id = `${page.id}::${sourceKind}::${widget.id}`;
 
   if (action === 'link') {
     const url = normalizeExternalUrl(urlRaw);
-    return {
+    return [{
       id,
       sourcePageId: page.id,
       sourcePageIndex: pageIndex,
@@ -477,11 +557,30 @@ function buildCtaPort(args: {
       isExplicitTarget: true,
       url: url || 'External URL',
       anchorRatio: 0.5
-    };
+    }];
   }
 
   if (action === 'modal') {
-    return {
+    const modalTitle = cleanLabel(modalProps?.title, 'Pop-up Modal');
+    const modalTargets = extractModalPageTargets(pages, pageIndex, modalProps);
+    if (modalTargets.length > 0) {
+      return modalTargets.map((mt, mIdx) => ({
+        id: mIdx === 0 ? id : `${id}::modal-${mt.slot}`,
+        sourcePageId: page.id,
+        sourcePageIndex: pageIndex,
+        sourceKind,
+        widgetId: widget.id,
+        label: mIdx === 0 ? label : (mt.buttonLabel || label),
+        tone: mIdx === 0 ? tone : 'secondary',
+        destinationKind: 'page',
+        targetPageId: mt.targetPage.id,
+        targetPageIndex: mt.targetIdx,
+        isExplicitTarget: true,
+        modalTitle,
+        anchorRatio: 0.5
+      }));
+    }
+    return [{
       id,
       sourcePageId: page.id,
       sourcePageIndex: pageIndex,
@@ -491,13 +590,13 @@ function buildCtaPort(args: {
       tone,
       destinationKind: 'modal',
       isExplicitTarget: true,
-      modalTitle: cleanLabel(modalProps?.title, 'Pop-up Modal'),
+      modalTitle,
       anchorRatio: 0.5
-    };
+    }];
   }
 
   if (action === 'download-pass') {
-    return {
+    return [{
       id,
       sourcePageId: page.id,
       sourcePageIndex: pageIndex,
@@ -508,7 +607,7 @@ function buildCtaPort(args: {
       destinationKind: 'download-pass',
       isExplicitTarget: true,
       anchorRatio: 0.5
-    };
+    }];
   }
 
   // Default: 'submit' -> resolve next or explicit page
@@ -516,7 +615,7 @@ function buildCtaPort(args: {
   const targetIdx = resolveTargetPageIndex(pages, pageIndex, targetPageIdRaw);
   const targetPage = targetIdx >= 0 ? pages[targetIdx] : undefined;
 
-  return {
+  return [{
     id,
     sourcePageId: page.id,
     sourcePageIndex: pageIndex,
@@ -529,7 +628,7 @@ function buildCtaPort(args: {
     targetPageIndex: targetIdx >= 0 ? targetIdx : undefined,
     isExplicitTarget: isExplicit,
     anchorRatio: 0.5
-  };
+  }];
 }
 
 /**

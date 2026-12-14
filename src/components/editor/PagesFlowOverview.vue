@@ -114,7 +114,7 @@
         />
         <CornerUpLeft v-if="edge.isBackEdge" class="w-3 h-3 shrink-0 opacity-80" />
         <ExternalLink v-else-if="edge.port.destinationKind === 'link'" class="w-3 h-3 shrink-0 opacity-80" />
-        <Layers v-else-if="edge.port.destinationKind === 'modal'" class="w-3 h-3 shrink-0 opacity-80" />
+        <Layers v-else-if="edge.port.destinationKind === 'modal' || edge.port.modalTitle" class="w-3 h-3 shrink-0 opacity-80" />
         <Download v-else-if="edge.port.destinationKind === 'download-pass'" class="w-3 h-3 shrink-0 opacity-80" />
         <Ticket v-else-if="edge.port.sourceKind === 'ticket'" class="w-3 h-3 shrink-0 opacity-80" />
         <span>{{ edge.port.label }}</span>
