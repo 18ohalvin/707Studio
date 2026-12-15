@@ -3790,7 +3790,12 @@ more</span>
                 <button
                   type="button"
                   @click.stop="toggleFollowGateCheckbox"
-                  class="flex gap-[14px] items-center py-[6px] w-full text-left select-none bg-transparent border-0 p-0 cursor-pointer"
+                  :disabled="!isFollowGateVisited && (modalDisplayProps.autoCheckOnReturn ?? true)"
+                  :class="[
+                    isFollowGateChecked ? 'opacity-100' : 'opacity-30',
+                    (isFollowGateVisited || !(modalDisplayProps.autoCheckOnReturn ?? true)) ? 'cursor-pointer' : 'cursor-not-allowed pointer-events-none'
+                  ]"
+                  class="flex gap-[14px] items-center py-[6px] w-full text-left select-none bg-transparent border-0 p-0 transition-opacity duration-200"
                 >
                   <span class="relative shrink-0 size-[18px] border-[0.5px] border-black border-solid flex items-center justify-center bg-transparent rounded-none">
                     <span
@@ -9432,6 +9437,7 @@ const inFlowWidgets = computed(() => {
 const activeTriggeredModal = ref<any>(null);
 const modalInputValue = ref('');
 const isFollowGateChecked = ref(false);
+const isFollowGateVisited = ref(false);
 let followGateVisitedAt = 0;
 let followGateFallbackTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -9654,6 +9660,7 @@ watch(
   ([visible, variant]) => {
     if (!visible || variant !== 'social-follow-gate') {
       isFollowGateChecked.value = false;
+      isFollowGateVisited.value = false;
       followGateVisitedAt = 0;
       if (followGateFallbackTimer) {
         clearTimeout(followGateFallbackTimer);
@@ -9665,6 +9672,8 @@ watch(
 
 function toggleFollowGateCheckbox() {
   if (wasDraggingRecently.value || isDesignCanvas.value) return;
+  const requireVisitFirst = modalDisplayProps.value?.autoCheckOnReturn ?? true;
+  if (requireVisitFirst && !isFollowGateVisited.value) return;
   isFollowGateChecked.value = !isFollowGateChecked.value;
 }
 
@@ -9685,8 +9694,9 @@ function handleFollowGateReturn() {
 
 function handleFollowGateVisit() {
   if (wasDraggingRecently.value || isDesignCanvas.value) return;
+  isFollowGateVisited.value = true;
   const mProps = modalDisplayProps.value;
-  const destination = normalizeExternalUrl(mProps?.followUrl || 'https://www.instagram.com/stanley.indonesia/');
+  const destination = normalizeExternalUrl(mProps?.followUrl || 'https://www.instagram.com/');
   if (destination) {
     window.open(destination, '_blank', 'noopener,noreferrer');
   }
