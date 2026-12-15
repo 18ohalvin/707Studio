@@ -59,8 +59,8 @@ export const ENGRAVING_PRESET_FONTS: readonly EngravingFontOption[] = [
 ] as const;
 
 export const ENGRAVING_SAMPLE_ITEMS: EngravingOrderItem[] = [
-  { id: 'sample-1', text: 'RAISSA', fontId: 'font-1', fontName: 'Classic Sans', fontFamily: ENGRAVING_PRESET_FONTS[0].fontFamily },
-  { id: 'sample-2', text: 'Alvin', fontId: 'font-3', fontName: 'Casual Script', fontFamily: ENGRAVING_PRESET_FONTS[2].fontFamily },
+  { id: 'sample-1', text: 'RAISSA', fontId: 'font-1', fontName: 'Classic Sans', fontFamily: ENGRAVING_PRESET_FONTS[0].fontFamily, note: 'Quencher 40oz · Obsidian' },
+  { id: 'sample-2', text: 'Alvin', fontId: 'font-3', fontName: 'Casual Script', fontFamily: ENGRAVING_PRESET_FONTS[2].fontFamily, note: 'IceFlow 30oz · Rose Quartz' },
   { id: 'sample-3', text: 'Odel', fontId: 'font-4', fontName: 'Calligraphy', fontFamily: ENGRAVING_PRESET_FONTS[3].fontFamily },
   { id: 'sample-4', text: 'Sara707', fontId: 'font-2', fontName: 'Bold Script', fontFamily: ENGRAVING_PRESET_FONTS[1].fontFamily },
   { id: 'sample-5', text: 'Vian', fontId: 'font-5', fontName: 'Hand Script', fontFamily: ENGRAVING_PRESET_FONTS[4].fontFamily }
@@ -76,6 +76,8 @@ export function createDefaultEngravingOrderProps(): EngravingOrderProps {
     headerAlign: 'center',
     previewPlaceholder: 'STANLEY',
     inputPlaceholder: '',
+    showNoteInput: true,
+    notePlaceholder: 'Product / Note for Engraver (e.g. Black Tumbler)',
     fontPickerLabel: 'Choose your font',
     summaryTitle: 'YOUR ORDER',
     addAnotherLabel: 'ENGRAVE ANOTHER ITEM',
@@ -130,6 +132,13 @@ export function sanitizeEngravingText(
   return cleaned.slice(0, maxChars);
 }
 
+export function sanitizeEngravingNote(raw: string): string {
+  return String(raw || '')
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .slice(0, 80);
+}
+
 /** Safely parses Engraving Order items from submission form_data (handles both array and JSON string). */
 export function parseEngravingOrder(raw: unknown): EngravingOrderItem[] {
   let list: any[] = [];
@@ -149,12 +158,14 @@ export function parseEngravingOrder(raw: unknown): EngravingOrderItem[] {
       const text = String(entry.text || '').trim();
       if (!text) return null;
       const preset = resolveEngravingFont(entry.fontId);
+      const note = sanitizeEngravingNote(String(entry.note || '')).trim();
       return {
         id: String(entry.id || `eng_${idx + 1}`),
         text,
         fontId: String(entry.fontId || preset.id),
         fontName: String(entry.fontName || preset.name),
-        fontFamily: String(entry.fontFamily || preset.fontFamily)
+        fontFamily: String(entry.fontFamily || preset.fontFamily),
+        ...(note ? { note } : {})
       };
     })
     .filter((item): item is EngravingOrderItem => item !== null);
@@ -163,11 +174,11 @@ export function parseEngravingOrder(raw: unknown): EngravingOrderItem[] {
 /** Compact single-line summary for table cells and tooltips. */
 export function formatEngravingOrderCompact(items: EngravingOrderItem[]): string {
   if (!items.length) return '';
-  return items.map(item => `${item.text} (${item.fontName})`).join(', ');
+  return items.map(item => `${item.text} (${item.fontName}${item.note ? ` · ${item.note}` : ''})`).join(', ');
 }
 
 /** Structured multi-item string for CSV/Excel export & operator clipboard. */
 export function formatEngravingOrderExport(items: EngravingOrderItem[]): string {
   if (!items.length) return '';
-  return items.map((item, idx) => `${idx + 1}. ${item.text} [${item.fontName}]`).join(' | ');
+  return items.map((item, idx) => `${idx + 1}. ${item.text} [${item.fontName}]${item.note ? ` — ${item.note}` : ''}`).join(' | ');
 }

@@ -23,6 +23,7 @@ export interface PassEngravingItem {
   fontId: string;
   fontName: string;
   fontFamily: string;
+  note?: string;
 }
 
 /** A single wishlisted item + size + quantity carried into the Queue Pass & Cashier Scanner. */

@@ -341,6 +341,45 @@
           </div>
         </section>
 
+        <!-- 4b. DISCLAIMERS & AGREEMENTS (2 Dedicated Widgets) -->
+        <section v-if="filteredDisclaimers.length > 0" class="widget-section flex flex-col gap-[11px]">
+          <div class="flex items-center justify-between px-[2px]">
+            <span
+              class="text-[10.5px] font-medium uppercase tracking-[0.06em]"
+              :class="isDark ? 'text-[#a3a3a3]' : 'text-[#737373]'"
+            >
+              {{ pick('Disclaimers & Terms', 'Syarat & Persetujuan') }}
+            </span>
+            <span class="text-[10px]" :class="isDark ? 'text-white/30' : 'text-black/35'">{{ filteredDisclaimers.length }}</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-[9px]">
+            <button
+              v-for="item in filteredDisclaimers"
+              :key="item.choiceName"
+              type="button"
+              :draggable="!isBlockLocked('MultipleChoice')"
+              @dragstart="handleDragStart($event, { type: 'MultipleChoice', label: item.choiceName, customProps: getChoiceDefaultProps(item.choiceName) })"
+              @dragend="handleDragEnd"
+              @click="addChoiceWidget(item.choiceName)"
+              class="widget-card-tile p-[11px] rounded-[14px] flex flex-col items-start gap-[9px] text-left group"
+              :class="[isDark ? 'is-dark' : 'is-light', isBlockLocked('MultipleChoice') ? 'opacity-40 cursor-not-allowed' : 'cursor-grab active:cursor-grabbing']"
+              :title="isBlockLocked('MultipleChoice') ? blockLockedReason('MultipleChoice') : undefined"
+            >
+              <div
+                class="size-[32px] rounded-[10px] flex items-center justify-center border-[0.5px]"
+                :class="isDark ? 'bg-white/[0.07] border-white/[0.10] text-[#e5e5e5]' : 'bg-white border-black/[0.08] text-[#111111]'"
+              >
+                <component :is="item.icon" class="w-[15px] h-[15px] stroke-[1.7]" />
+              </div>
+              <div class="flex flex-col min-w-0 w-full">
+                <span class="text-[12px] font-medium leading-[15px]" :class="isDark ? 'text-[#f5f5f5]' : 'text-[#111111]'">{{ item.title }}</span>
+                <span class="text-[10px] leading-[13.5px] mt-[2px]" :class="isDark ? 'text-[#8e8e93]' : 'text-[#737373]'">{{ item.subtitle }}</span>
+              </div>
+            </button>
+          </div>
+        </section>
+
         <!-- 5. ACTION BUTTONS -->
         <section v-if="filteredButtons.length > 0" class="widget-section flex flex-col gap-[11px]">
           <div class="flex items-center justify-between px-[2px]">
@@ -772,6 +811,11 @@ const choiceWidgets = computed(() => [
   { choiceName: 'Image Matrix', title: pick('Image Grid', 'Grid Gambar'), subtitle: pick('Visual selection', 'Pilihan visual'), icon: LayoutGrid }
 ]);
 
+const disclaimerWidgets = computed(() => [
+  { choiceName: 'Disclaimer Checklist', title: pick('Checklist', 'Daftar Cek Wajib'), subtitle: pick('Check all rules to continue', 'Centang semua poin wajib'), icon: ListChecks },
+  { choiceName: 'Terms Agreement', title: pick('Terms Agreement', 'Ketentuan & Setuju'), subtitle: pick('Terms text + I agree box', 'Teks syarat + kotak setuju'), icon: ShieldCheck }
+]);
+
 const buttonWidgets = computed(() => [
   {
     id: 'solid',
@@ -880,6 +924,11 @@ const filteredChoices = computed(() => {
   return choiceWidgets.value.filter((c) => matchesQuery(c.title, c.subtitle, c.choiceName, 'choice', 'pilihan', 'option', 'opsi', 'poll', 'select'));
 });
 
+const filteredDisclaimers = computed(() => {
+  if (!hasSearch.value && activeCategory.value !== 'all' && activeCategory.value !== 'choices' && activeCategory.value !== 'forms') return [];
+  return disclaimerWidgets.value.filter((d) => matchesQuery(d.title, d.subtitle, d.choiceName, 'disclaimer', 'terms', 'agree', 'agreement', 'consent', 'policy', 'checklist', 'checkbox', 'syarat', 'ketentuan', 'persetujuan', 'setuju', 'wajib'));
+});
+
 const filteredButtons = computed(() => {
   if (!hasSearch.value && activeCategory.value !== 'all' && activeCategory.value !== 'actions') return [];
   return buttonWidgets.value.filter((b) => matchesQuery(b.title, b.subtitle, 'button', 'tombol', 'cta', 'action', 'link'));
@@ -897,6 +946,7 @@ const hasAnySearchMatch = computed(() => {
     filteredForms.value.length > 0 ||
     filteredQuickFields.value.length > 0 ||
     filteredChoices.value.length > 0 ||
+    filteredDisclaimers.value.length > 0 ||
     filteredButtons.value.length > 0 ||
     filteredInteractive.value.length > 0
   );
@@ -1093,6 +1143,39 @@ function getChoiceDefaultProps(choiceName: string) {
         options: [
           { id: 'opt_1', label: 'Morning' },
           { id: 'opt_2', label: 'Afternoon' }
+        ]
+      };
+    case 'Disclaimer Checklist':
+      return {
+        title: 'BEFORE YOU CONTINUE',
+        subtitle: 'Please confirm every point below to proceed.',
+        variant: 'disclaimer-checklist',
+        allowMultiple: true,
+        required: true,
+        requireAll: true,
+        showSlotsCapacity: false,
+        limitPlaces: false,
+        selectedValues: [],
+        options: [
+          { id: 'opt_1', label: 'My registration details are accurate and match my valid ID.' },
+          { id: 'opt_2', label: 'Queue number is valid for single entry only and is non-transferable.' },
+          { id: 'opt_3', label: 'I understand event schedule and quota are subject to availability.' }
+        ]
+      };
+    case 'Terms Agreement':
+      return {
+        title: 'TERMS & DISCLAIMER',
+        subtitle: 'Please review the conditions below before continuing.',
+        disclaimerBody: 'Your registration details must match your government-issued ID.\nQueue numbers and e-passes are non-transferable and valid for single entry only.\nOrganizer reserves the right to manage venue capacity at any time.',
+        variant: 'disclaimer-agree',
+        allowMultiple: true,
+        required: true,
+        requireAll: true,
+        showSlotsCapacity: false,
+        limitPlaces: false,
+        selectedValues: [],
+        options: [
+          { id: 'opt_1', label: 'I have read and agree to all the terms & disclaimer above.' }
         ]
       };
     case 'Image Matrix':

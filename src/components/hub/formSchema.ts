@@ -39,6 +39,8 @@ export interface FormFieldDef {
   identityRole?: IdentityRole;
   /** True for the single primary Full Name / Email / WhatsApp column surfaced by default. */
   isPrimaryIdentity?: boolean;
+  /** True for legal disclaimer / terms agreement blocks (kept in table & CSV, excluded from filter pill bar). */
+  isDisclaimer?: boolean;
 }
 
 export interface DocumentAttachment {
@@ -209,6 +211,7 @@ export function extractProjectFormSchema(pages?: ActivationPage[] | null): FormF
         const rawKey = String(w.props?.question || w.props?.title || w.id).trim();
         const label = cleanDisplayLabel(w.props?.question || w.props?.title, 'Selection');
         const options = uniqueStrings((w.props?.options || []).map((o: any) => o?.label || o?.id));
+        const isDisclaimer = w.props?.variant === 'disclaimer-checklist' || w.props?.variant === 'disclaimer-agree';
         result.push({
           key: `mc:${w.id}`,
           widgetId: w.id,
@@ -218,6 +221,7 @@ export function extractProjectFormSchema(pages?: ActivationPage[] | null): FormF
           kind: 'choice',
           options,
           required: Boolean(w.props?.required),
+          isDisclaimer,
           answerKeys: uniqueStrings([rawKey, label, w.props?.question, w.props?.title, w.id, 'BOOK YOUR SPOT', 'Access Valid For'])
         });
       }

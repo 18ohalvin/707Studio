@@ -10,6 +10,7 @@ import {
   formatEngravingOrderExport
 } from '../utils/engravingDefaults.ts';
 import { publicEntry, ENGRAVING_KEY } from '../../server/src/submissionHelpers.ts';
+import { parseOpaqueCssColor } from '../utils/screenEyeDropper.ts';
 
 describe('EngravingOrder widget & helpers', () => {
   it('sanitizes engraving text while preserving capitalization and enforcing maxChars', () => {
@@ -21,19 +22,20 @@ describe('EngravingOrder widget & helpers', () => {
     expect(sanitizeEngravingText('Sara707', { maxChars: 7, allowNumbers: false })).toBe('Sara');
   });
 
-  it('parses and formats engraving orders cleanly for Hub & CSV export', () => {
+  it('parses and formats engraving orders cleanly for Hub & CSV export (including product notes)', () => {
     const raw = [
-      { id: '1', text: 'RAISSA', fontId: 'font-1', fontName: 'Classic Sans', fontFamily: ENGRAVING_PRESET_FONTS[0].fontFamily },
+      { id: '1', text: 'RAISSA', fontId: 'font-1', fontName: 'Classic Sans', fontFamily: ENGRAVING_PRESET_FONTS[0].fontFamily, note: 'Black Quencher 40oz' },
       { id: '2', text: 'Alvin', fontId: 'font-3', fontName: 'Casual Script', fontFamily: ENGRAVING_PRESET_FONTS[2].fontFamily }
     ];
     const parsed = parseEngravingOrder(raw);
     expect(parsed).toHaveLength(2);
-    expect(formatEngravingOrderExport(parsed)).toBe('1. RAISSA [Classic Sans] | 2. Alvin [Casual Script]');
+    expect(parsed[0].note).toBe('Black Quencher 40oz');
+    expect(formatEngravingOrderExport(parsed)).toBe('1. RAISSA [Classic Sans] — Black Quencher 40oz | 2. Alvin [Casual Script]');
   });
 
   it('preserves Engraving Order inside server publicEntry() for Live Queue Pass hydration', () => {
     const items = [
-      { id: '1', text: 'RAISSA', fontId: 'font-1', fontName: 'Classic Sans', fontFamily: ENGRAVING_PRESET_FONTS[0].fontFamily }
+      { id: '1', text: 'RAISSA', fontId: 'font-1', fontName: 'Classic Sans', fontFamily: ENGRAVING_PRESET_FONTS[0].fontFamily, note: 'Cream Tumbler' }
     ];
     const entry = publicEntry({
       id: 'sub_1',
@@ -56,7 +58,7 @@ describe('EngravingOrder widget & helpers', () => {
     expect((entry.form_data as any).phone).toBeUndefined();
   });
 
-  it('supports multi-item engraving builder -> summary -> confirm flow', async () => {
+  it('supports multi-item engraving builder with per-item product note -> order sheet -> confirm', async () => {
     const wrapper = mount(EngravingOrderWidget, {
       props: {
         widgetProps: createDefaultEngravingOrderProps(),
@@ -64,31 +66,37 @@ describe('EngravingOrder widget & helpers', () => {
       }
     });
 
-    const input = wrapper.find('input[type="text"]');
-    await input.setValue('RAISSA');
+    const inputs1 = wrapper.findAll('input[type="text"]');
+    expect(inputs1).toHaveLength(2);
+    await inputs1[0].setValue('RAISSA');
+    await inputs1[1].setValue('Black Quencher 40oz');
 
-    // Click ENGRAVE ANOTHER ITEM
-    const buttons1 = wrapper.findAll('button');
-    const addAnotherBtn = buttons1.find(b => b.text().includes('ENGRAVE ANOTHER ITEM'));
+    // Click REVIEW to open Order Sheet
+    const reviewBtn = wrapper.findAll('button').find(b => b.text().includes('REVIEW'));
+    expect(reviewBtn).toBeTruthy();
+    await reviewBtn!.trigger('click');
+
+    expect(wrapper.text()).toContain('YOUR ORDER');
+    expect(wrapper.text()).toContain('RAISSA');
+    expect(wrapper.text()).toContain('Note: Black Quencher 40oz');
+
+    // Click ENGRAVE ANOTHER ITEM from order sheet
+    const addAnotherBtn = wrapper.findAll('button').find(b => b.text().includes('ENGRAVE ANOTHER ITEM'));
     expect(addAnotherBtn).toBeTruthy();
     await addAnotherBtn!.trigger('click');
 
-    // Select 3rd font (Casual Script) and enter second item
+    // Select 3rd font (Casual Script) and enter second item + note
     const fontButtons = wrapper.findAll('button[aria-pressed]');
     expect(fontButtons).toHaveLength(5);
     await fontButtons[2].trigger('click');
-    await wrapper.find('input[type="text"]').setValue('Alvin');
+    const inputs2 = wrapper.findAll('input[type="text"]');
+    await inputs2[0].setValue('Alvin');
+    await inputs2[1].setValue('Cream Tumbler 30oz');
 
-    // Click SUBMIT to go to YOUR SUMMARY
-    const submitBtn = wrapper.findAll('button').find(b => b.text().includes('SUBMIT'));
-    expect(submitBtn).toBeTruthy();
-    await submitBtn!.trigger('click');
+    // Click REVIEW again -> CONFIRM
+    const reviewBtn2 = wrapper.findAll('button').find(b => b.text().includes('REVIEW'));
+    await reviewBtn2!.trigger('click');
 
-    expect(wrapper.text()).toContain('YOUR SUMMARY');
-    expect(wrapper.text()).toContain('RAISSA');
-    expect(wrapper.text()).toContain('Alvin');
-
-    // Click CONFIRM and assert emitted payload
     const confirmBtn = wrapper.findAll('button').find(b => b.text().includes('CONFIRM'));
     expect(confirmBtn).toBeTruthy();
     await confirmBtn!.trigger('click');
@@ -96,7 +104,14 @@ describe('EngravingOrder widget & helpers', () => {
     const confirmEvents = wrapper.emitted('confirm');
     expect(confirmEvents).toBeTruthy();
     expect(confirmEvents![0][0]).toHaveLength(2);
-    expect((confirmEvents![0][0] as any)[0]).toMatchObject({ text: 'RAISSA', fontId: 'font-1' });
-    expect((confirmEvents![0][0] as any)[1]).toMatchObject({ text: 'Alvin', fontId: 'font-3' });
+    expect((confirmEvents![0][0] as any)[0]).toMatchObject({ text: 'RAISSA', fontId: 'font-1', note: 'Black Quencher 40oz' });
+    expect((confirmEvents![0][0] as any)[1]).toMatchObject({ text: 'Alvin', fontId: 'font-3', note: 'Cream Tumbler 30oz' });
+  });
+
+  it('parses opaque CSS colors cleanly for viewport eyedropper fallback', () => {
+    expect(parseOpaqueCssColor('rgb(13, 114, 203)')).toBe('#0D72CB');
+    expect(parseOpaqueCssColor('rgba(17, 17, 17, 0.9)')).toBe('#111111');
+    expect(parseOpaqueCssColor('rgba(0, 0, 0, 0)')).toBeNull();
+    expect(parseOpaqueCssColor('transparent')).toBeNull();
   });
 });

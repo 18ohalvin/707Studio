@@ -238,6 +238,47 @@
             </div>
           </div>
 
+          <!-- Product / Note to Engraver Box -->
+          <div class="flex flex-col gap-[8px] w-full pt-1 border-t border-black/[0.06]">
+            <div class="flex items-center justify-between gap-2 pt-1">
+              <div class="flex flex-col min-w-0">
+                <span class="font-707 font-medium text-[12px] leading-[16px] text-black">
+                  {{ pick('Note / Product Box', 'Kolom Catatan / Produk') }}
+                </span>
+                <span class="font-707 text-[10.5px] leading-[14px] text-neutral-500">
+                  {{ pick('Lets guests specify which bottle or item each text is for.', 'Memudahkan tim mengetahui produk mana yang akan diukir.') }}
+                </span>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                :aria-checked="widget.props.showNoteInput !== false"
+                @click="updateProp('showNoteInput', widget.props.showNoteInput === false)"
+                class="apple-glass-switch h-[22px] w-[38px] shrink-0"
+                :class="{ 'is-on': widget.props.showNoteInput !== false }"
+              >
+                <span
+                  aria-hidden="true"
+                  class="apple-glass-switch-thumb size-[18px]"
+                  :class="widget.props.showNoteInput !== false ? 'translate-x-[16px]' : 'translate-x-0'"
+                />
+              </button>
+            </div>
+
+            <div
+              v-if="widget.props.showNoteInput !== false"
+              class="border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[36px] items-center px-[12px] rounded-[8px] w-full bg-white transition-colors"
+            >
+              <input
+                type="text"
+                :value="widget.props.notePlaceholder ?? ''"
+                @input="updateProp('notePlaceholder', ($event.target as HTMLInputElement).value)"
+                placeholder="Product / Note for Engraver (e.g. Black Tumbler)"
+                class="w-full text-[12px] font-707 text-black bg-transparent outline-none placeholder:text-neutral-400"
+              />
+            </div>
+          </div>
+
           <!-- Font Picker Label -->
           <div class="flex flex-col gap-[5px] w-full">
             <p class="font-707 font-medium text-[12px] leading-[16px] text-black">

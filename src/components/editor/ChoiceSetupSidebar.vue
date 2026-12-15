@@ -45,7 +45,7 @@
             {{ variantLabel }}
           </span>
         </div>
-        <div class="grid grid-cols-4 gap-[8px] w-full pt-1">
+        <div class="grid grid-cols-3 gap-[8px] w-full pt-1">
           <button 
             v-for="v in variants" 
             :key="v.id"
@@ -145,21 +145,50 @@
             />
           </div>
         </div>
+
+        <!-- Terms / Rules Body Copy (Terms Agreement variant) -->
+        <div v-if="variant === 'disclaimer-agree'" class="flex flex-col gap-[6px] w-full">
+          <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
+            {{ pick('Disclaimer / Terms Copy', 'Isi Syarat & Ketentuan') }}
+          </p>
+          <div class="relative border border-[#aaa] focus-within:border-black border-solid flex min-h-[76px] items-start px-[14px] py-[8px] rounded-[8px] w-full bg-white transition-colors">
+            <AutoGrowTextarea
+              v-model="disclaimerBody"
+              :placeholder="pick('Statement 1...\nStatement 2...', 'Ketentuan 1...\nKetentuan 2...')"
+              input-class="pr-[30px] text-[12.5px] leading-[19px] font-707 text-black placeholder:text-neutral-400"
+            />
+            <AiRefineButton
+              :text="disclaimerBody"
+              field-role="disclaimer terms"
+              widget-type="MultipleChoice"
+              :sibling-context="title"
+              :multiline="true"
+              @apply="disclaimerBody = $event"
+            />
+          </div>
+        </div>
       </div>
 
       <!-- Options Manager -->
       <div class="content-stretch flex flex-col gap-[14px] items-start p-[24px] pt-[20px] shrink-0 w-full">
         <div class="flex items-center justify-between w-full">
           <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-            {{ pick('Options ({count})', 'Daftar Pilihan ({count})', { count: options.length }) }}
+            {{
+              variant === 'disclaimer-agree'
+                ? pick('Agreement Checkbox', 'Kotak Persetujuan')
+                : (variant === 'disclaimer-checklist'
+                  ? pick('Checklist Points ({count})', 'Poin Pernyataan ({count})', { count: options.length })
+                  : pick('Options ({count})', 'Daftar Pilihan ({count})', { count: options.length }))
+            }}
           </p>
           <button 
+            v-if="variant !== 'disclaimer-agree'"
             type="button"
             @click="addOption"
             class="apple-glass-btn px-2.5 h-[28px] rounded-[6px] text-[11px] font-medium flex items-center gap-1 cursor-pointer"
           >
             <Plus class="w-3 h-3" />
-            <span>{{ pick('Add Option', 'Tambah Pilihan') }}</span>
+            <span>{{ variant === 'disclaimer-checklist' ? pick('Add Point', 'Tambah Poin') : pick('Add Option', 'Tambah Pilihan') }}</span>
           </button>
         </div>
 
@@ -171,13 +200,29 @@
             class="flex flex-col gap-2 p-3 bg-white rounded-[8px] border border-[#d9d9d9] shadow-sm transition-all group"
           >
             <!-- Top Row: Order Index, Custom Option Title Input, Default Selected Checkbox, and Delete -->
-            <div class="flex items-center gap-2 w-full">
-              <span class="size-5 rounded-full bg-neutral-100 flex items-center justify-center font-mono text-[10px] text-neutral-500 font-bold shrink-0">
+            <div class="flex items-start gap-2 w-full">
+              <span class="size-5 mt-1.5 rounded-full bg-neutral-100 flex items-center justify-center font-mono text-[10px] text-neutral-500 font-bold shrink-0">
                 {{ idx + 1 }}
               </span>
 
-              <!-- Editable Custom Option Title Input -->
-              <div class="relative border border-[#ccc] focus-within:border-black rounded-[6px] px-2.5 h-[32px] flex items-center flex-1 bg-white transition-colors">
+              <!-- Editable Custom Option Title Input (Multi-line auto-grow for Disclaimers, clean single-line for Choices) -->
+              <div v-if="isDisclaimerVariant" class="relative border border-[#ccc] focus-within:border-black rounded-[6px] px-2.5 py-1.5 min-h-[34px] flex items-start flex-1 bg-white transition-colors">
+                <AutoGrowTextarea
+                  :model-value="opt.label"
+                  @update:model-value="updateOptionLabel(idx, $event)"
+                  :placeholder="getAutomaticOptionLabel(variant, idx)"
+                  input-class="pr-[28px] font-707 text-[12px] leading-[17px] font-medium text-black placeholder:text-neutral-400"
+                />
+                <AiRefineButton
+                  :text="opt.label"
+                  field-role="disclaimer statement"
+                  widget-type="MultipleChoice"
+                  :sibling-context="title"
+                  :multiline="true"
+                  @apply="updateOptionLabel(idx, $event)"
+                />
+              </div>
+              <div v-else class="relative border border-[#ccc] focus-within:border-black rounded-[6px] px-2.5 h-[32px] flex items-center flex-1 bg-white transition-colors">
                 <input 
                   :value="opt.label"
                   @input="updateOptionLabel(idx, ($event.target as HTMLInputElement).value)"
@@ -578,10 +623,10 @@
       </InspectorSection>
 
       <!-- 3. Rules & Capacity -->
-      <InspectorSection :title="pick('Rules & Quota', 'Aturan & Kuota')" :summary="allowMultiple ? pick('Pick Multiple', 'Pilih Banyak') : pick('Pick One', 'Pilih Satu')">
+      <InspectorSection :title="isDisclaimerVariant ? pick('Agreement Rules', 'Aturan Persetujuan') : pick('Rules & Quota', 'Aturan & Kuota')" :summary="isDisclaimerVariant ? (required ? pick('Must Agree', 'Wajib Setuju') : pick('Optional', 'Opsional')) : (allowMultiple ? pick('Pick Multiple', 'Pilih Banyak') : pick('Pick One', 'Pilih Satu'))">
       <!-- Selection Mode & Required Rules -->
       <div class="content-stretch flex flex-col gap-[16px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
-        <div class="flex items-center justify-between w-full gap-2">
+        <div v-if="!isDisclaimerVariant" class="flex items-center justify-between w-full gap-2">
           <div class="flex items-center gap-1.5 min-w-0">
             <p class="font-707 font-medium text-[13px] leading-[18px] text-black truncate">
               {{ pick('Selection Mode', 'Mode Pilihan') }}
@@ -640,10 +685,35 @@
             {{ pick('Always required while quota limit is on.', 'Otomatis wajib diisi saat batas kuota aktif.') }}
           </p>
         </div>
+
+        <!-- Require All Checked Switch (Disclaimer Checklist) -->
+        <div v-if="variant === 'disclaimer-checklist' && required" class="flex items-center justify-between w-full pt-1">
+          <div class="flex flex-col min-w-0 pr-2">
+            <p class="font-707 font-medium text-[12.5px] leading-[17px] text-black">
+              {{ pick('Require every box checked', 'Wajib centang semua kotak') }}
+            </p>
+            <p class="font-707 text-[10.5px] text-neutral-500 leading-[14px]">
+              {{ pick('Guests must check every point to unlock Continue.', 'Tamu harus mencentang semua poin untuk lanjut.') }}
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            :aria-checked="requireAll"
+            @click="requireAll = !requireAll"
+            :class="{ 'is-on': requireAll }"
+            class="apple-glass-switch h-[22px] w-[40px] shrink-0 focus:outline-none"
+          >
+            <span
+              :class="requireAll ? 'translate-x-[18px]' : 'translate-x-0'"
+              class="apple-glass-switch-thumb h-[17px] w-[17px]"
+            />
+          </button>
+        </div>
       </div>
 
-      <!-- Places (limit how many guests can take an option) -->
-      <div class="content-stretch flex flex-col gap-[16px] items-start p-[24px] shrink-0 w-full">
+      <!-- Places (limit how many guests can take an option — hidden on Legal Disclaimer modes) -->
+      <div v-if="!isDisclaimerVariant" class="content-stretch flex flex-col gap-[16px] items-start p-[24px] shrink-0 w-full">
         <div class="flex items-center justify-between w-full">
           <div class="flex items-center gap-1.5">
             <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
@@ -832,6 +902,8 @@ import {
   ListChecks, 
   LayoutGrid, 
   Image as ImageIcon,
+  ShieldCheck,
+  CheckSquare,
   Sliders
 } from 'lucide-vue-next';
 
@@ -873,6 +945,8 @@ function getAutomaticOptionLabel(v: ChoiceVariant, index: number): string {
     return sessions[index] || `Session ${index + 1}`;
   }
   if (v === 'image-grid') return `Model ${String(index + 1).padStart(2, '0')}`;
+  if (v === 'disclaimer-checklist') return `Agreement statement ${index + 1}`;
+  if (v === 'disclaimer-agree') return 'I have read and agree to the terms above.';
   return `Option ${index + 1}`;
 }
 
@@ -943,7 +1017,9 @@ const variants = computed<{ id: ChoiceVariant; label: string; icon: any }[]>(() 
   { id: 'detailed-card', label: pick('Cards', 'Kartu Detail'), icon: Ticket },
   { id: 'simple-row', label: pick('List', 'Daftar Simpel'), icon: ListChecks },
   { id: 'horizontal-block', label: pick('Tiles', 'Blok Sejajar'), icon: LayoutGrid },
-  { id: 'image-grid', label: pick('Photo Grid', 'Grid Gambar'), icon: ImageIcon }
+  { id: 'image-grid', label: pick('Photo Grid', 'Grid Gambar'), icon: ImageIcon },
+  { id: 'disclaimer-checklist', label: pick('Checklist', 'Daftar Cek'), icon: CheckSquare },
+  { id: 'disclaimer-agree', label: pick('Terms', 'Ketentuan'), icon: ShieldCheck }
 ]);
 
 const currentWidget = computed(() => {
@@ -1078,6 +1154,28 @@ const variant = computed<ChoiceVariant>({
   set: (val: ChoiceVariant) => {
     if (currentWidget.value) {
       editorStore.updateWidgetProps(currentWidget.value.id, { variant: val });
+    }
+  }
+});
+
+const isDisclaimerVariant = computed(() =>
+  variant.value === 'disclaimer-checklist' || variant.value === 'disclaimer-agree'
+);
+
+const disclaimerBody = computed({
+  get: () => currentWidget.value?.props.disclaimerBody || '',
+  set: (val: string) => {
+    if (currentWidget.value) {
+      editorStore.updateWidgetProps(currentWidget.value.id, { disclaimerBody: val });
+    }
+  }
+});
+
+const requireAll = computed({
+  get: () => currentWidget.value?.props.requireAll !== false,
+  set: (val: boolean) => {
+    if (currentWidget.value) {
+      editorStore.updateWidgetProps(currentWidget.value.id, { requireAll: val });
     }
   }
 });
@@ -1237,6 +1335,47 @@ function setVariant(v: ChoiceVariant) {
         { id: 'opt_2', label: 'Model 02', imageUrl: defaultImages[1] },
         { id: 'opt_3', label: 'Model 03', imageUrl: defaultImages[2] }
       ]
+    });
+  } else if (v === 'disclaimer-checklist') {
+    editorStore.updateWidgetProps(currentWidget.value.id, {
+      allowMultiple: true,
+      required: true,
+      requireAll: true,
+      limitPlaces: false,
+      showSlotsCapacity: false,
+      ...((!currentWidget.value.props.title || /^(SELECT |BEFORE YOU CONTINUE|TERMS )/i.test(currentWidget.value.props.title))
+        ? {
+            title: 'BEFORE YOU CONTINUE',
+            subtitle: 'Please confirm every point below to proceed.',
+            options: [
+              { id: 'opt_1', label: 'My registration details are accurate and match my valid ID.' },
+              { id: 'opt_2', label: 'Queue number is valid for single entry only and is non-transferable.' },
+              { id: 'opt_3', label: 'I understand event schedule and quota are subject to availability.' }
+            ]
+          }
+        : {})
+    });
+  } else if (v === 'disclaimer-agree') {
+    editorStore.updateWidgetProps(currentWidget.value.id, {
+      allowMultiple: true,
+      required: true,
+      requireAll: true,
+      limitPlaces: false,
+      showSlotsCapacity: false,
+      disclaimerBody: currentWidget.value.props.disclaimerBody || 'Your registration details must match your government-issued ID.\nQueue numbers and e-passes are non-transferable and valid for single entry only.\nOrganizer reserves the right to manage venue capacity at any time.',
+      ...((!currentWidget.value.props.title || /^(SELECT |BEFORE YOU CONTINUE|TERMS )/i.test(currentWidget.value.props.title))
+        ? {
+            title: 'TERMS & DISCLAIMER',
+            subtitle: 'Please review the conditions below before continuing.',
+            options: [
+              { id: 'opt_1', label: 'I have read and agree to all the terms & disclaimer above.' }
+            ]
+          }
+        : {
+            options: [
+              currentWidget.value.props.options?.[0] || { id: 'opt_1', label: 'I have read and agree to all the terms & disclaimer above.' }
+            ]
+          })
     });
   }
 }

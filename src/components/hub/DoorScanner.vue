@@ -908,12 +908,21 @@
                   >
                     <div class="flex items-baseline gap-2 min-w-0">
                       <span class="font-mono text-[11px] opacity-45 shrink-0">{{ ei + 1 }}.</span>
-                      <span
-                        class="leading-[1.15] truncate"
-                        :style="scannerEngravingStyle(eItem)"
-                      >
-                        {{ eItem.text }}
-                      </span>
+                      <div class="min-w-0">
+                        <span
+                          class="leading-[1.15] truncate block"
+                          :style="scannerEngravingStyle(eItem)"
+                        >
+                          {{ eItem.text }}
+                        </span>
+                        <span
+                          v-if="eItem.note"
+                          class="text-[11px] truncate block mt-0.5"
+                          :class="mutedClass"
+                        >
+                          {{ eItem.note }}
+                        </span>
+                      </div>
                     </div>
                     <span class="font-mono text-[10px] uppercase tracking-[0.05em] shrink-0" :class="mutedClass">
                       {{ eItem.fontName }}

@@ -133,10 +133,38 @@
             {{ draftText.length }}/{{ maxChars }}
           </span>
         </div>
+
+        <!-- Optional Customer Note / Product Description for Engraver -->
+        <div
+          v-if="showNoteInput"
+          class="w-full flex items-center gap-[8px] pt-[18px] pb-[10px] relative"
+        >
+          <input
+            :value="draftNote"
+            type="text"
+            maxlength="80"
+            :readonly="!isLive"
+            :placeholder="resolvedNotePlaceholder"
+            autocomplete="off"
+            @input="onNoteInput"
+            @focus="isNoteFocused = true"
+            @blur="isNoteFocused = false"
+            @keydown.enter.prevent="handleEnterKey"
+            class="font-707 font-normal text-[12.5px] leading-[18px] w-full bg-transparent outline-none border-none p-0 m-0 text-center text-black transition-colors duration-200 relative z-10 placeholder:text-[#737373] placeholder:font-normal rounded-none"
+          />
+          <div class="luxury-input-line-base" />
+          <div
+            class="luxury-input-line-active"
+            :class="isNoteFocused || draftNote.length > 0 ? 'scale-x-100 bg-black' : 'scale-x-0 bg-black'"
+          />
+        </div>
       </div>
 
-      <!-- Font Selector Section (Sharp 707 Choice Tile Tokens · +24px Airy Gap Below Input) -->
-      <div class="w-full mt-[50px] flex flex-col items-center">
+      <!-- Font Selector Section (Sharp 707 Choice Tile Tokens · Airy Gap Below Inputs) -->
+      <div
+        class="w-full flex flex-col items-center"
+        :class="showNoteInput ? 'mt-[30px]' : 'mt-[50px]'"
+      >
         <div class="w-full flex items-baseline justify-between mb-[12px]">
           <span class="font-707 font-medium text-[11px] leading-[14px] uppercase text-[#737373]">
             {{ displayFontPickerLabel }}
@@ -262,6 +290,9 @@
                   <span class="font-707 font-normal text-[9.5px] leading-[12px] uppercase text-black/45">
                     {{ item.fontName }}
                   </span>
+                  <span v-if="item.note" class="font-707 font-normal text-[11px] leading-[15px] text-black/70 mt-[1px] break-words">
+                    Note: {{ item.note }}
+                  </span>
                 </div>
               </div>
 
@@ -328,7 +359,8 @@ import {
   createDefaultEngravingOrderProps,
   resolveEngravingFonts,
   resolveEngravingFont,
-  sanitizeEngravingText
+  sanitizeEngravingText,
+  sanitizeEngravingNote
 } from '../../../utils/engravingDefaults.ts';
 import { isLightHex, normalizeHex } from '../../../utils/colorUtils.ts';
 
@@ -413,6 +445,11 @@ const resolvedInputPlaceholder = computed(() => {
   return custom.replace(/\{max\}/gi, String(maxChars.value));
 });
 const displayFontPickerLabel = computed(() => props.widgetProps?.fontPickerLabel || defaults.fontPickerLabel);
+const showNoteInput = computed(() => props.widgetProps?.showNoteInput !== false);
+const resolvedNotePlaceholder = computed(() => {
+  const custom = (props.widgetProps?.notePlaceholder || '').trim();
+  return custom || defaults.notePlaceholder || 'Product / Note for Engraver (e.g. Black Tumbler)';
+});
 const displaySummaryTitle = computed(() => props.widgetProps?.summaryTitle || defaults.summaryTitle);
 const displayAddAnotherLabel = computed(() => props.widgetProps?.addAnotherLabel || defaults.addAnotherLabel);
 const displaySubmitLabel = computed(() => props.widgetProps?.submitLabel || defaults.submitLabel);
@@ -434,11 +471,13 @@ const items = ref<EngravingOrderItem[]>(
     : []
 );
 const draftText = ref<string>('');
+const draftNote = ref<string>('');
 const selectedFontId = ref<string>(presetFonts.value[0]?.id || 'font-1');
 const editingIndex = ref<number | null>(null);
 const errorMessage = ref<string>('');
 const statusNotice = ref<string>('');
 const isInputFocused = ref<boolean>(false);
+const isNoteFocused = ref<boolean>(false);
 const isInputShaking = ref<boolean>(false);
 const inputRef = ref<HTMLInputElement | null>(null);
 
@@ -546,6 +585,16 @@ function onTextInput(e: Event) {
   if (errorMessage.value) errorMessage.value = '';
 }
 
+function onNoteInput(e: Event) {
+  if (!props.isLive) return;
+  const target = e.target as HTMLInputElement;
+  const cleaned = sanitizeEngravingNote(target.value);
+  draftNote.value = cleaned;
+  if (target.value !== cleaned) {
+    target.value = cleaned;
+  }
+}
+
 function selectFont(fontId: string) {
   selectedFontId.value = fontId;
   if (props.isLive && editingIndex.value !== null && items.value[editingIndex.value]) {
@@ -570,14 +619,18 @@ function commitDraftItem(): boolean {
   if (!text) return false;
 
   const font = selectedFont.value;
+  const note = sanitizeEngravingNote(draftNote.value).trim();
   if (editingIndex.value !== null && items.value[editingIndex.value]) {
-    items.value[editingIndex.value] = {
+    const nextItem: EngravingOrderItem = {
       ...items.value[editingIndex.value],
       text,
       fontId: font.id,
       fontName: font.name,
       fontFamily: font.fontFamily
     };
+    if (note) nextItem.note = note;
+    else delete nextItem.note;
+    items.value[editingIndex.value] = nextItem;
     editingIndex.value = null;
   } else {
     if (items.value.length >= maxItems.value) {
@@ -589,10 +642,12 @@ function commitDraftItem(): boolean {
       text,
       fontId: font.id,
       fontName: font.name,
-      fontFamily: font.fontFamily
+      fontFamily: font.fontFamily,
+      ...(note ? { note } : {})
     });
   }
   draftText.value = '';
+  draftNote.value = '';
   errorMessage.value = '';
   emitChange();
   return true;
@@ -615,6 +670,7 @@ function handleSaveEditedItem() {
 function cancelEditingItem() {
   editingIndex.value = null;
   draftText.value = '';
+  draftNote.value = '';
   errorMessage.value = '';
   if (items.value.length > 0) {
     orderSheetOpen.value = true;
@@ -657,6 +713,7 @@ function startEditingItem(idx: number) {
   if (!item) return;
   editingIndex.value = idx;
   draftText.value = item.text;
+  draftNote.value = item.note || '';
   selectedFontId.value = item.fontId;
   errorMessage.value = '';
   nextTick(() => inputRef.value?.focus());
@@ -672,6 +729,7 @@ function removeItem(idx: number) {
   if (editingIndex.value === idx) {
     editingIndex.value = null;
     draftText.value = '';
+    draftNote.value = '';
   } else if (editingIndex.value !== null && editingIndex.value > idx) {
     editingIndex.value -= 1;
   }
@@ -689,6 +747,7 @@ function handleAddAnotherFromSheet() {
   if (!props.isLive) return;
   editingIndex.value = null;
   draftText.value = '';
+  draftNote.value = '';
   errorMessage.value = '';
   orderSheetOpen.value = false;
   nextTick(() => inputRef.value?.focus());

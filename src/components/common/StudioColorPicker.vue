@@ -32,13 +32,25 @@
 
       <button
         type="button"
-        @click="isExpanded = !isExpanded"
-        class="apple-glass-btn h-[36px] px-[10px] rounded-[8px] flex items-center justify-center gap-1 text-[11px] font-sans font-medium text-neutral-700 cursor-pointer shrink-0"
-        :title="isExpanded ? 'Collapse picker' : 'Expand picker'"
+        @click="handleEyedropperPick"
+        :disabled="isPickingColor"
+        class="apple-glass-btn h-[36px] w-[36px] rounded-[8px] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+        :class="isPickingColor ? '!border-[#0D72CB] !text-[#0D72CB] bg-[#0D72CB]/10' : 'text-neutral-700'"
+        title="Pick color from canvas or screen"
+        aria-label="Pick color from canvas or screen"
       >
-        <Pipette class="size-[13px] opacity-75" />
+        <Pipette class="size-[14px]" />
+      </button>
+
+      <button
+        type="button"
+        @click="isExpanded = !isExpanded"
+        class="apple-glass-btn h-[36px] w-[32px] rounded-[8px] flex items-center justify-center text-neutral-700 cursor-pointer shrink-0"
+        :title="isExpanded ? 'Collapse spectrum' : 'Expand spectrum'"
+        :aria-label="isExpanded ? 'Collapse spectrum' : 'Expand spectrum'"
+      >
         <ChevronDown
-          class="size-[13px] opacity-60 transition-transform duration-150"
+          class="size-[13px] opacity-65 transition-transform duration-150"
           :class="isExpanded ? 'rotate-180' : ''"
         />
       </button>
@@ -118,6 +130,7 @@
 import { ref, computed, watch, onBeforeUnmount } from 'vue';
 import { ChevronDown, Pipette } from 'lucide-vue-next';
 import { hexToHsv, hsvToHex, isValidHex, normalizeHex } from '../../utils/colorUtils.ts';
+import { pickScreenColor } from '../../utils/screenEyeDropper.ts';
 
 const props = withDefaults(defineProps<{
   modelValue?: string;
@@ -135,6 +148,7 @@ const emit = defineEmits<{
 }>();
 
 const isExpanded = ref(props.defaultOpen);
+const isPickingColor = ref(false);
 const svBoardRef = ref<HTMLElement | null>(null);
 const hueRailRef = ref<HTMLElement | null>(null);
 
@@ -251,6 +265,22 @@ function selectPreset(hex: string) {
   hsv.value = hexToHsv(clean);
   hexInputText.value = clean.slice(1);
   emit('update:modelValue', clean);
+}
+
+async function handleEyedropperPick() {
+  if (isPickingColor.value) return;
+  isPickingColor.value = true;
+  try {
+    const picked = await pickScreenColor();
+    if (picked) {
+      const clean = normalizeHex(picked, props.defaultColor);
+      hsv.value = hexToHsv(clean);
+      hexInputText.value = clean.slice(1);
+      emit('update:modelValue', clean);
+    }
+  } finally {
+    isPickingColor.value = false;
+  }
 }
 
 onBeforeUnmount(() => {

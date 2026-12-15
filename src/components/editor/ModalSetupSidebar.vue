@@ -148,6 +148,109 @@
         </div>
       </div>
 
+      <!-- Social Follow Gate Configuration -->
+      <div
+        v-if="currentVariant === 'social-follow-gate'"
+        class="content-stretch flex flex-col gap-[14px] items-start p-[24px] shrink-0 w-full"
+      >
+        <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
+          {{ pick('Follow Gate Setup', 'Pengaturan Follow Gate') }}
+        </p>
+
+        <!-- Instagram / Social URL -->
+        <div class="flex flex-col gap-[6px] w-full">
+          <p class="font-707 text-[12px] text-neutral-600 font-medium">
+            {{ pick('Social Profile URL', 'Link Profil Sosial Media') }}
+          </p>
+          <div class="border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
+            <input
+              v-model="followUrl"
+              placeholder="https://www.instagram.com/stanley.indonesia/"
+              class="w-full text-[12px] font-mono text-black focus:outline-none placeholder:text-neutral-400"
+            />
+          </div>
+        </div>
+
+        <!-- Follow CTA Button Label -->
+        <div class="flex flex-col gap-[6px] w-full">
+          <p class="font-707 text-[12px] text-neutral-600 font-medium">
+            {{ pick('Follow Button Text', 'Teks Tombol Follow') }}
+          </p>
+          <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
+            <input
+              v-model="followButtonText"
+              placeholder="FOLLOW @STANLEY.INDONESIA"
+              class="w-full pr-[30px] text-[12.5px] font-707 text-black focus:outline-none placeholder:text-neutral-400 uppercase tracking-tight"
+            />
+            <AiRefineButton
+              :text="followButtonText"
+              field-role="follow button"
+              widget-type="Modal"
+              :sibling-context="modalTitle"
+              @apply="followButtonText = $event"
+            />
+          </div>
+        </div>
+
+        <!-- Follow CTA Color -->
+        <div class="flex flex-col gap-[6px] w-full">
+          <p class="font-707 text-[12px] text-neutral-600 font-medium">
+            {{ pick('Follow Button Color', 'Warna Tombol Follow') }}
+          </p>
+          <StudioColorPicker
+            v-model="followButtonColor"
+            default-color="#111111"
+            :default-open="false"
+          />
+        </div>
+
+        <!-- Checkbox Confirmation Label -->
+        <div class="flex flex-col gap-[6px] w-full">
+          <p class="font-707 text-[12px] text-neutral-600 font-medium">
+            {{ pick('Confirmation Checkbox Label', 'Teks Kotak Centang Konfirmasi') }}
+          </p>
+          <div class="relative border-[0.5px] border-[#aaa] focus-within:border-black border-solid flex h-[38px] items-center px-[14px] rounded-[8px] w-full bg-white transition-colors">
+            <input
+              v-model="followCheckboxLabel"
+              placeholder="I followed Stanley Indonesia"
+              class="w-full pr-[30px] text-[12.5px] font-707 text-black focus:outline-none placeholder:text-neutral-400"
+            />
+            <AiRefineButton
+              :text="followCheckboxLabel"
+              field-role="checkbox confirmation"
+              widget-type="Modal"
+              :sibling-context="followButtonText"
+              @apply="followCheckboxLabel = $event"
+            />
+          </div>
+        </div>
+
+        <!-- Auto-Check On Return Switch -->
+        <div class="flex items-center justify-between gap-3 w-full pt-1">
+          <div class="flex flex-col min-w-0">
+            <span class="font-707 text-[12px] font-medium text-black">
+              {{ pick('Auto-check when returning', 'Centang otomatis saat kembali') }}
+            </span>
+            <span class="font-707 text-[10.5px] text-neutral-500 leading-[14px]">
+              {{ pick('Ticks the box once the guest returns from Instagram.', 'Centang kotak otomatis setelah tamu balik dari Instagram.') }}
+            </span>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            :aria-checked="autoCheckOnReturn"
+            @click="autoCheckOnReturn = !autoCheckOnReturn"
+            class="apple-glass-switch h-[22px] w-[40px] shrink-0 focus:outline-none"
+            :class="{ 'is-on': autoCheckOnReturn }"
+          >
+            <span
+              class="apple-glass-switch-thumb h-[17px] w-[17px]"
+              :class="autoCheckOnReturn ? 'translate-x-[18px]' : 'translate-x-0'"
+            />
+          </button>
+        </div>
+      </div>
+
       <!-- Choice Options Configuration -->
       <div 
         v-if="currentVariant === 'choice-detailed' || currentVariant === 'choice-simple'" 
@@ -422,7 +525,7 @@
             {{ pick('Choose Style', 'Pilih Gaya') }}
           </p>
           <span class="font-707 text-[11px] text-neutral-400">
-            {{ pick('5 Styles', '5 Gaya') }}
+            {{ pick('6 Styles', '6 Gaya') }}
           </span>
         </div>
 
@@ -508,7 +611,11 @@
       <!-- Action Button 1 CTA Setup -->
       <div class="content-stretch flex flex-col gap-[14px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
         <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
-          {{ isDualMessageAlert ? pick('Primary Button', 'Tombol Utama') : pick('Button', 'Tombol') }}
+          {{
+            currentVariant === 'social-follow-gate'
+              ? pick('Continue Button (Unlocked After Follow)', 'Tombol Lanjut (Aktif Setelah Follow)')
+              : (isDualMessageAlert ? pick('Primary Button', 'Tombol Utama') : pick('Button', 'Tombol'))
+          }}
         </p>
 
         <!-- Button 1 Label -->
@@ -838,6 +945,7 @@ import { useI18n } from '../../i18n/index.ts';
 import type { ModalVariant, ModalOption, ModalImageSlot, ModalButtonAction, ModalButtonLayout, ModalButtonStyle } from '../../types/editor.ts';
 import { useModalPopover } from '../common/modalPopover.ts';
 import InfoHint from '../common/InfoHint.vue';
+import StudioColorPicker from '../common/StudioColorPicker.vue';
 import InspectorSection from './InspectorSection.vue';
 import AiRefineButton from './AiRefineButton.vue';
 import { getFunnelTargetPages, DEFAULT_CHOICE_ROUTE_MODAL_PROPS } from './ctaActions.ts';
@@ -848,6 +956,7 @@ import {
   ListOrdered, 
   ListFilter, 
   LayoutGrid, 
+  AtSign,
   Plus, 
   Trash2,
   ArrowLeft,
@@ -972,6 +1081,7 @@ function updateModalData(propsToUpdate: Record<string, any>) {
 const modalVariants = computed(() => [
   { id: 'message-alert' as ModalVariant, label: pick('Notice / Alert', 'Pesan / Info'), desc: pick('Simple message', 'Pesan singkat'), icon: Bell },
   { id: 'message-field' as ModalVariant, label: pick('Message + Input', 'Pesan + Isian'), desc: pick('Ask for an answer', 'Minta jawaban tamu'), icon: TextCursorInput },
+  { id: 'social-follow-gate' as ModalVariant, label: pick('Follow Gate', 'Follow Gate'), desc: pick('Follow to continue', 'Wajib follow sosmed'), icon: AtSign },
   { id: 'choice-detailed' as ModalVariant, label: pick('Detailed List', 'Pilihan Lengkap'), desc: pick('With date & notes', 'Dengan tanggal & info'), icon: ListOrdered },
   { id: 'choice-simple' as ModalVariant, label: pick('Simple List', 'Pilihan Ringkas'), desc: pick('Title & side note', 'Judul & catatan singkat'), icon: ListFilter },
   { id: 'image-matrix' as ModalVariant, label: pick('Photo Grid', 'Grid Foto'), desc: pick('4-photo picker', 'Pilihan 4 foto'), icon: LayoutGrid }
@@ -1012,6 +1122,41 @@ const secondaryActionOptions = computed(() => [
   { label: pick('Go to Page', 'Ke Halaman'), value: 'next_page' as const },
   { label: pick('Open Link', 'Buka Link'), value: 'link' as const }
 ]);
+
+const followUrl = computed({
+  get: () => targetModalData.value.followUrl || 'https://www.instagram.com/',
+  set: (val: string) => {
+    updateModalData({ followUrl: val });
+  }
+});
+
+const followButtonText = computed({
+  get: () => targetModalData.value.followButtonText || 'FOLLOW @BRAND',
+  set: (val: string) => {
+    updateModalData({ followButtonText: val });
+  }
+});
+
+const followButtonColor = computed({
+  get: () => targetModalData.value.followButtonColor || '#111111',
+  set: (val: string) => {
+    updateModalData({ followButtonColor: val });
+  }
+});
+
+const followCheckboxLabel = computed({
+  get: () => targetModalData.value.followCheckboxLabel || 'I have followed on Instagram',
+  set: (val: string) => {
+    updateModalData({ followCheckboxLabel: val });
+  }
+});
+
+const autoCheckOnReturn = computed({
+  get: () => targetModalData.value.autoCheckOnReturn ?? true,
+  set: (val: boolean) => {
+    updateModalData({ autoCheckOnReturn: val });
+  }
+});
 
 const modalTitle = computed({
   get: () => targetModalData.value.title || '',
@@ -1280,6 +1425,17 @@ function selectVariant(v: ModalVariant) {
       { id: 'opt_1', label: 'Day 1', sublabel: '2 Sept', selected: true },
       { id: 'opt_2', label: 'Day 2', sublabel: '3 Sept', selected: false }
     ];
+  } else if (v === 'social-follow-gate') {
+    defaultProps.title = 'Follow on Instagram';
+    defaultProps.subtitle = 'Follow our official Instagram account, then return here to continue.';
+    defaultProps.followUrl = 'https://www.instagram.com/';
+    defaultProps.followButtonText = 'FOLLOW ON INSTAGRAM';
+    defaultProps.followButtonColor = '#111111';
+    defaultProps.followCheckboxLabel = 'I have followed on Instagram';
+    defaultProps.autoCheckOnReturn = true;
+    defaultProps.buttonText = 'Continue';
+    defaultProps.buttonVariant = 'black';
+    defaultProps.buttonAction = 'next_page';
   } else if (v === 'image-matrix') {
     defaultProps.title = 'Select Arrival Date';
     defaultProps.subtitle = 'Please provide a valid email address. We will resend your E-Pass immediately.';

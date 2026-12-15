@@ -45,6 +45,8 @@ export interface EngravingOrderItem {
   fontId: string;
   fontName: string;
   fontFamily: string;
+  /** Optional customer note / product description telling the engraver which item receives this text. */
+  note?: string;
 }
 
 export interface EngravingOrderProps {
@@ -60,6 +62,10 @@ export interface EngravingOrderProps {
   headerAlign?: 'center' | 'left';
   previewPlaceholder: string;
   inputPlaceholder: string;
+  /** Show the optional per-item Note / Product input for telling the engraver which product gets engraved. */
+  showNoteInput?: boolean;
+  /** Placeholder copy inside the Note / Product to Engraver input box. */
+  notePlaceholder?: string;
   fontPickerLabel: string;
   summaryTitle: string;
   addAnotherLabel: string;
@@ -196,9 +202,9 @@ export interface DocumentUploadProps {
   uploadedFiles?: UploadedFileItem[];
 }
 
-export type ChoiceVariant = 'detailed-card' | 'simple-row' | 'horizontal-block' | 'image-grid';
+export type ChoiceVariant = 'detailed-card' | 'simple-row' | 'horizontal-block' | 'image-grid' | 'disclaimer-checklist' | 'disclaimer-agree';
 
-export type ModalVariant = 'message-alert' | 'message-field' | 'choice-detailed' | 'choice-simple' | 'image-matrix';
+export type ModalVariant = 'message-alert' | 'message-field' | 'choice-detailed' | 'choice-simple' | 'image-matrix' | 'social-follow-gate';
 
 export type ModalButtonAction = 'submit-close' | 'next_page' | 'link';
 export type ModalButtonLayout = 'single' | 'dual';

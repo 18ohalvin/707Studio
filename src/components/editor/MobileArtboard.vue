@@ -2308,6 +2308,63 @@
 more</span>
                 </button>
               </div>
+
+              <!-- Variant 5: Disclaimer Checklist (Borderless continuous points, zero enter-space gap) -->
+              <div v-else-if="widget.props.variant === 'disclaimer-checklist'" class="flex flex-col gap-[4px] w-full">
+                <div
+                  v-for="opt in (widget.props.options || [])"
+                  :key="opt.id"
+                  @click.stop="toggleChoiceOption(widget, opt.id)"
+                  class="flex items-start gap-[14px] w-full select-none cursor-pointer"
+                >
+                  <div class="relative shrink-0 size-[18px] mt-[3px] border-[0.5px] border-black border-solid flex items-center justify-center bg-transparent">
+                    <div
+                      class="luxury-choice-checkbox-inner size-[12px] bg-black border-[0.5px] border-black border-solid transform"
+                      :class="isChoiceSelected(widget, opt.id) ? 'scale-100 opacity-100' : 'scale-0 opacity-0'"
+                    />
+                  </div>
+                  <div class="flex-1 min-w-0 font-707 text-[12.5px] leading-[22px] font-normal whitespace-pre-line break-words" :class="isChoiceSelected(widget, opt.id) ? 'text-black' : 'text-neutral-800'">
+                    {{ opt.label }}
+                  </div>
+                </div>
+              </div>
+
+              <!-- Variant 6: Terms Agreement (Borderless wide-spaced Terms Paragraphs + Single borderless I Agree checkbox) -->
+              <div v-else-if="widget.props.variant === 'disclaimer-agree'" class="flex flex-col gap-[24px] w-full">
+                <div
+                  v-if="widget.props.disclaimerBody && String(widget.props.disclaimerBody).trim()"
+                  class="w-full flex flex-col gap-0 font-707 font-normal text-[12.5px] leading-[22px] text-neutral-700 break-words select-text"
+                >
+                  <div
+                    v-for="(line, lIdx) in String(widget.props.disclaimerBody).split(/\r?\n/).map(s => s.trim()).filter(Boolean)"
+                    :key="`term-line-${lIdx}`"
+                    class="flex items-start gap-[10px] w-full"
+                  >
+                    <span class="w-[16px] shrink-0 tabular-nums text-neutral-500 leading-[22px]">
+                      {{ lIdx + 1 }}.
+                    </span>
+                    <p class="flex-1 min-w-0 m-0 leading-[22px]">
+                      {{ line.replace(/^(?:[•\-*]|\d+[.)])\s*/, '') }}
+                    </p>
+                  </div>
+                </div>
+                <div
+                  v-for="opt in (widget.props.options || []).slice(0, 1)"
+                  :key="opt.id"
+                  @click.stop="toggleChoiceOption(widget, opt.id)"
+                  class="flex items-start gap-[14px] py-[2px] w-full select-none cursor-pointer"
+                >
+                  <div class="relative shrink-0 size-[18px] mt-[3px] border-[0.5px] border-black border-solid flex items-center justify-center bg-transparent">
+                    <div
+                      class="luxury-choice-checkbox-inner size-[12px] bg-black border-[0.5px] border-black border-solid transform"
+                      :class="isChoiceSelected(widget, opt.id) ? 'scale-100 opacity-100' : 'scale-0 opacity-0'"
+                    />
+                  </div>
+                  <div class="flex-1 min-w-0 font-707 text-[12.5px] leading-[21px] font-medium whitespace-pre-line break-words text-black">
+                    {{ opt.label }}
+                  </div>
+                </div>
+              </div>
             </div>
 
             <!-- Ticket data block (Ticket page): guest fields, filled in per guest -->
@@ -2846,12 +2903,17 @@ more</span>
                         <span class="font-707 text-[11px] font-medium tabular-nums text-black/40 shrink-0">
                           {{ eIdx + 1 }}.
                         </span>
-                        <span
-                          class="text-black leading-[1.15] truncate"
-                          :style="getQueueEngravingItemStyle(eItem)"
-                        >
-                          {{ eItem.text }}
-                        </span>
+                        <div class="flex flex-col items-start min-w-0">
+                          <span
+                            class="text-black leading-[1.15] truncate max-w-full"
+                            :style="getQueueEngravingItemStyle(eItem)"
+                          >
+                            {{ eItem.text }}
+                          </span>
+                          <span v-if="eItem.note" class="font-707 text-[10.5px] leading-[14px] text-[#737373] mt-[2px] break-words">
+                            {{ eItem.note }}
+                          </span>
+                        </div>
                       </div>
                       <span class="font-707 text-[10px] uppercase text-[#737373] shrink-0">
                         {{ eItem.fontName }}
@@ -3493,9 +3555,12 @@ more</span>
               <!-- Header: Title + Subtitle -->
               <div class="flex flex-col gap-[6px] items-start w-full">
                 <h3 class="font-707 font-medium text-heading-h3 text-black tracking-tight whitespace-pre-line">
-                  {{ modalDisplayProps.title || 'Select Arrival Date' }}
+                  {{ modalDisplayProps.title || (modalDisplayProps.variant === 'social-follow-gate' ? 'Follow on Instagram' : 'Select Arrival Date') }}
                 </h3>
-                <p class="font-707 font-normal text-bodytext text-neutral-700 whitespace-pre-line">
+                <p
+                  v-if="modalDisplayProps.variant !== 'social-follow-gate' || modalDisplayProps.subtitle"
+                  class="font-707 font-normal text-bodytext text-neutral-700 whitespace-pre-line"
+                >
                   {{ modalDisplayProps.subtitle || 'Please provide a valid email address. We will resend your E-Pass immediately.' }}
                 </p>
               </div>
@@ -3716,13 +3781,66 @@ more</span>
                   </div>
                 </div>
               </div>
+
+              <!-- Variant 6: Social Follow Gate (707 Luxury Choice Tile Token + Sharp Sticky Action Pair) -->
+              <div
+                v-else-if="modalDisplayProps.variant === 'social-follow-gate'"
+                class="w-full flex flex-col gap-[10px]"
+              >
+                <button
+                  type="button"
+                  @click.stop="toggleFollowGateCheckbox"
+                  class="flex gap-[14px] items-center py-[6px] w-full text-left select-none bg-transparent border-0 p-0 cursor-pointer"
+                >
+                  <span class="relative shrink-0 size-[18px] border-[0.5px] border-black border-solid flex items-center justify-center bg-transparent rounded-none">
+                    <span
+                      class="luxury-choice-checkbox-inner size-[12px] bg-black border-[0.5px] border-black border-solid rounded-none transform transition-all duration-150"
+                      :class="isFollowGateChecked ? 'scale-100 opacity-100' : 'scale-0 opacity-0'"
+                    />
+                  </span>
+                  <span class="font-707 font-medium text-bodytext-medium text-black leading-[18px] flex-1">
+                    {{ modalDisplayProps.followCheckboxLabel || 'I have followed on Instagram' }}
+                  </span>
+                </button>
+              </div>
             </div>
 
             <!-- Fixed / Sticky Bottom Action CTA Button(s) -->
             <div class="px-[24px] pt-[8px] pb-[36px] shrink-0 w-full bg-transparent z-20">
+              <!-- Stacked 707 Follow Gate Action Pair -->
+              <div
+                v-if="modalDisplayProps.variant === 'social-follow-gate'"
+                class="flex flex-col gap-[8px] w-full"
+              >
+                <button
+                  type="button"
+                  data-modal-btn="follow"
+                  @click.stop="handleFollowGateVisit"
+                  :style="isFollowGateChecked ? undefined : followGateButtonStyle"
+                  :class="isFollowGateChecked
+                    ? 'bg-transparent text-black border-[0.5px] border-solid border-black hover:bg-black/5'
+                    : 'apple-cta-btn apple-cta-btn-dark border-0 border-none hover:opacity-90'"
+                  class="w-full h-[48px] px-[16px] py-[12px] rounded-none flex items-center justify-center gap-[8px] font-707 font-medium text-[14px] leading-[18px] tracking-normal cursor-pointer outline-none shadow-none transition-all"
+                >
+                  <span class="truncate uppercase">{{ modalDisplayProps.followButtonText || 'FOLLOW ON INSTAGRAM' }}</span>
+                </button>
+                <button
+                  type="button"
+                  data-modal-btn="primary"
+                  @click.stop="handleModalButtonClick('primary')"
+                  :disabled="isModalButtonInactive"
+                  :class="isModalButtonInactive
+                    ? `${getModalButtonClass(modalDisplayProps.buttonVariant || 'black')} opacity-30 cursor-not-allowed pointer-events-none`
+                    : `${getModalButtonClass(modalDisplayProps.buttonVariant || 'black')} cursor-pointer`"
+                  class="w-full h-[48px] px-[16px] py-[12px] rounded-none flex items-center justify-center gap-[10px] font-707 font-medium text-[14px] leading-[18px] tracking-normal outline-none shadow-none transition-all"
+                >
+                  <span class="whitespace-nowrap uppercase">{{ modalDisplayProps.buttonText || 'CONTINUE' }}</span>
+                </button>
+              </div>
+
               <!-- Dual Buttons Layout (Message / Alert only, with independent button actions) -->
               <div
-                v-if="isModalDualButtons"
+                v-else-if="isModalDualButtons"
                 :class="modalDisplayProps.dualOrientation === 'vertical' ? 'flex flex-col gap-2 w-full items-stretch' : 'grid grid-cols-2 gap-2.5 w-full items-stretch'"
                 data-name="Modal Dual Buttons"
               >
@@ -5800,6 +5918,8 @@ let resizeObserver: ResizeObserver | null = null;
 onMounted(() => {
   if (typeof window !== 'undefined') {
     isTouchDevice.value = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+    window.addEventListener('focus', handleFollowGateReturn);
+    document.addEventListener('visibilitychange', handleFollowGateReturn);
   }
   updateScrollMetrics();
   if (scrollContainerRef.value && typeof ResizeObserver !== 'undefined') {
@@ -6459,8 +6579,13 @@ function validateActivePageRequiredFields(): boolean {
           setWidgetProps(w, { selectedValues: [onlyId] });
           selected = [onlyId];
         }
-        const hasSelected = selected.length > 0 || options.some((o: any) => o.selected);
-        if (!hasSelected) {
+        const selectedSet = new Set(selected);
+        const isDisclaimer = w.props?.variant === 'disclaimer-checklist' || w.props?.variant === 'disclaimer-agree';
+        const requireAllBoxes = isDisclaimer && w.props?.requireAll !== false;
+        const ok = requireAllBoxes
+          ? (options.length > 0 && options.every((o: any) => selectedSet.has(o.id) || Boolean(o.selected)))
+          : (selected.length > 0 || options.some((o: any) => o.selected));
+        if (!ok) {
           allValid = false;
           if (!firstInvalidWidget) firstInvalidWidget = w;
         }
@@ -7022,6 +7147,14 @@ watch(
 );
 
 onUnmounted(() => {
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('focus', handleFollowGateReturn);
+    document.removeEventListener('visibilitychange', handleFollowGateReturn);
+  }
+  if (followGateFallbackTimer) {
+    clearTimeout(followGateFallbackTimer);
+    followGateFallbackTimer = null;
+  }
   if (queuePassAvailPollTimer) {
     clearInterval(queuePassAvailPollTimer);
     queuePassAvailPollTimer = null;
@@ -7944,7 +8077,9 @@ function toggleChoiceOption(widget: any, optId: string) {
     return;
   }
 
-  const allowMultiple = widget.props?.allowMultiple ?? true;
+  const allowMultiple = (widget.props?.variant === 'disclaimer-checklist' || widget.props?.variant === 'disclaimer-agree')
+    ? true
+    : (widget.props?.allowMultiple ?? true);
   let selected = [...((widget.props?.selectedValues || []) as string[])];
 
   if (selected.includes(optId)) {
@@ -9296,6 +9431,9 @@ const inFlowWidgets = computed(() => {
 // Pop Up Modal State & Interactions (Figma Node 276:4722)
 const activeTriggeredModal = ref<any>(null);
 const modalInputValue = ref('');
+const isFollowGateChecked = ref(false);
+let followGateVisitedAt = 0;
+let followGateFallbackTimer: ReturnType<typeof setTimeout> | null = null;
 
 // Live Queue Tracking Notice Bottom Sheet (Figma Node 276:4722 Token Harmonization)
 const showTrackNoticeSheet = ref(false);
@@ -9495,8 +9633,75 @@ const isModalButtonInactive = computed(() => {
     return false;
   }
 
+  // 4. If variant is social-follow-gate
+  if (mProps.variant === 'social-follow-gate') {
+    return !isFollowGateChecked.value;
+  }
+
   return false;
 });
+
+const followGateButtonStyle = computed(() => {
+  const bg = normalizeHex(modalDisplayProps.value?.followButtonColor, '#111111');
+  return {
+    backgroundColor: bg,
+    color: isLightHex(bg) ? '#111111' : '#FFFFFF'
+  };
+});
+
+watch(
+  [isModalOverlayVisible, () => modalDisplayProps.value?.variant],
+  ([visible, variant]) => {
+    if (!visible || variant !== 'social-follow-gate') {
+      isFollowGateChecked.value = false;
+      followGateVisitedAt = 0;
+      if (followGateFallbackTimer) {
+        clearTimeout(followGateFallbackTimer);
+        followGateFallbackTimer = null;
+      }
+    }
+  }
+);
+
+function toggleFollowGateCheckbox() {
+  if (wasDraggingRecently.value || isDesignCanvas.value) return;
+  isFollowGateChecked.value = !isFollowGateChecked.value;
+}
+
+function handleFollowGateReturn() {
+  if (followGateVisitedAt <= 0) return;
+  if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+  const autoCheck = modalDisplayProps.value?.autoCheckOnReturn ?? true;
+  if (!autoCheck) return;
+  if (Date.now() - followGateVisitedAt >= 700) {
+    isFollowGateChecked.value = true;
+    followGateVisitedAt = 0;
+    if (followGateFallbackTimer) {
+      clearTimeout(followGateFallbackTimer);
+      followGateFallbackTimer = null;
+    }
+  }
+}
+
+function handleFollowGateVisit() {
+  if (wasDraggingRecently.value || isDesignCanvas.value) return;
+  const mProps = modalDisplayProps.value;
+  const destination = normalizeExternalUrl(mProps?.followUrl || 'https://www.instagram.com/stanley.indonesia/');
+  if (destination) {
+    window.open(destination, '_blank', 'noopener,noreferrer');
+  }
+  const autoCheck = mProps?.autoCheckOnReturn ?? true;
+  if (autoCheck) {
+    followGateVisitedAt = Date.now();
+    if (followGateFallbackTimer) clearTimeout(followGateFallbackTimer);
+    followGateFallbackTimer = setTimeout(() => {
+      if (followGateVisitedAt > 0) {
+        isFollowGateChecked.value = true;
+        followGateVisitedAt = 0;
+      }
+    }, 2800);
+  }
+}
 
 const isPageRequiredFieldsComplete = computed(() => {
   for (const w of activePage.value.widget_tree) {
@@ -9545,8 +9750,13 @@ const isPageRequiredFieldsComplete = computed(() => {
       if (isReq) {
         const selectedValues = (w.props?.selectedValues || []) as string[];
         const options = (w.props?.options || []) as any[];
-        const hasSelected = selectedValues.length > 0 || options.some((o: any) => o.selected);
-        if (!hasSelected) return false;
+        const selectedSet = new Set(selectedValues);
+        const isDisclaimer = w.props?.variant === 'disclaimer-checklist' || w.props?.variant === 'disclaimer-agree';
+        const requireAllBoxes = isDisclaimer && w.props?.requireAll !== false;
+        const ok = requireAllBoxes
+          ? (options.length > 0 && options.every((o: any) => selectedSet.has(o.id) || Boolean(o.selected)))
+          : (selectedValues.length > 0 || options.some((o: any) => o.selected));
+        if (!ok) return false;
       }
     }
   }

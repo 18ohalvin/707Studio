@@ -832,6 +832,11 @@
                       <span class="font-medium truncate" :class="isDark ? 'text-white' : 'text-neutral-900'">
                         {{ eItem.text }}
                       </span>
+                      <span
+                        v-if="eItem.note"
+                        class="text-[11px] truncate"
+                        :class="isDark ? 'text-neutral-400' : 'text-neutral-500'"
+                      >· {{ eItem.note }}</span>
                     </div>
                   </div>
                   <span v-else class="text-neutral-400 text-[11.5px]">—</span>
@@ -1453,6 +1458,9 @@
                       </p>
                       <p class="text-[10.5px] mt-0.5" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">
                         {{ eItem.fontName }} · {{ eItem.text.length }} chars
+                      </p>
+                      <p v-if="eItem.note" class="text-[11px] mt-0.5 break-words" :class="isDark ? 'text-neutral-300' : 'text-neutral-700'">
+                        {{ pick('Product / Note', 'Produk / Catatan') }}: {{ eItem.note }}
                       </p>
                     </div>
                   </div>
@@ -2097,7 +2105,7 @@ const schemaFields = computed<FormFieldDef[]>(() => extractProjectFormSchema(pro
 
 const facetFilterFields = computed<FormFieldDef[]>(() => {
   return schemaFields.value.filter(
-    f => (f.kind === 'select' || f.kind === 'choice') && fieldFilterOptions(f, props.rows).length > 0
+    f => !f.isDisclaimer && (f.kind === 'select' || f.kind === 'choice') && fieldFilterOptions(f, props.rows).length > 0
   );
 });
 
@@ -2739,6 +2747,7 @@ function printEngravingOrders(candidates: Submission[]) {
           <td class="col-text">
             <div class="engraving-preview" style="${escapePrintHtml(previewStyle)}">${escapePrintHtml(item.text)}</div>
             <div class="engraving-raw">EXACT TEXT: <strong>${escapePrintHtml(item.text)}</strong> · ${item.text.length} chars</div>
+            ${item.note ? `<div class="engraving-raw" style="margin-top:3px;color:#111;">PRODUCT / NOTE: <strong>${escapePrintHtml(item.note)}</strong></div>` : ''}
           </td>
           <td class="col-font">${escapePrintHtml(item.fontName)}</td>
         </tr>`;
