@@ -3187,10 +3187,10 @@ more</span>
             </div>
           </div>
 
-          <!-- Physical Bottom Clearance Spacer for Sticky Bottom Button: 64px gap + 60px button + 24px bottom inset = 148px -->
+          <!-- Physical Bottom Clearance Spacer for Sticky Bottom Button: 64px gap + 60px button + 16px bottom inset = 140px -->
           <div 
             v-if="stickyButtonForThisPage && !isLastWidgetHero && !isMenuCatalogFocusedPage" 
-            class="h-[148px] w-full shrink-0 pointer-events-none" 
+            class="h-[140px] w-full shrink-0 pointer-events-none" 
             aria-hidden="true" 
           />
           <!-- Exclusive 32px bottom padding spacer when the latest order of widgets is a text widget and no sticky button -->
@@ -10309,11 +10309,11 @@ const isStickyBarTransparent = computed(() => {
 });
 
 /**
- * Floating sticky bottom CTA bar always sits 24px above the bottom of the screen
+ * Floating sticky bottom CTA bar always sits 16px above the bottom of the screen
  * (and clears iOS home indicator safe-area inset when larger in Live view).
  */
 const stickyBarOuterStyle = computed<Record<string, string>>(() => ({
-  paddingBottom: props.isLivePage ? 'max(24px, env(safe-area-inset-bottom, 0px))' : '24px'
+  paddingBottom: props.isLivePage ? 'max(16px, env(safe-area-inset-bottom, 0px))' : '16px'
 }));
 
 /**
@@ -10387,9 +10387,9 @@ const heroBottomClearancePx = computed(() => {
     const eachBtnH = Number.isFinite(customH) && customH > 48 ? customH : 56;
     visualButtonTopFromBottom = (btn.props?.dualOrientation === 'vertical'
       ? (10 + eachBtnH + 8 + eachBtnH)
-      : (10 + eachBtnH)) + 24;
+      : (10 + eachBtnH)) + 16;
   } else {
-    visualButtonTopFromBottom = (Number.isFinite(customH) && customH > 48 ? customH : 60) + 24;
+    visualButtonTopFromBottom = (Number.isFinite(customH) && customH > 48 ? customH : 60) + 16;
   }
 
   // Keep a crisp 64px breathing gap between the bottom of the hero text and the top edge of the action button
