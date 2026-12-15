@@ -775,7 +775,7 @@ async function notifyGuest(row: any, kind: 'new' | 'promoted' | 'received' | 'de
       return;
     }
 
-    const { campaign, liveUrl, liveLabel } = await campaignAndLiveLink(row, explicitBaseUrl);
+    const { campaign, liveUrl, liveLabel, isQueuePass } = await campaignAndLiveLink(row, explicitBaseUrl);
 
     let pdf = ticketPdf ?? null;
     if (!pdf && kind === 'promoted') pdf = await storedTicket(String(row.id));
@@ -795,7 +795,8 @@ async function notifyGuest(row: any, kind: 'new' | 'promoted' | 'received' | 'de
       liveUrl,
       liveLabel,
       ticketPdf: pdf,
-      queueNumber: row.queue_number
+      queueNumber: row.queue_number,
+      isQueuePass
     };
 
     if (kind === 'declined') {
@@ -991,6 +992,7 @@ export interface CampaignPassContext {
   defaultGuestType: string;
   liveUrl: string;
   liveLabel?: string;
+  isQueuePass?: boolean;
 }
 
 /** Resolves campaign metadata and direct live-pass URL in both PostgreSQL and standalone memory mode. */
@@ -1003,9 +1005,13 @@ export async function resolveCampaignPassContext(row: any, explicitBaseUrl?: str
     eventDate: '',
     defaultGuestType: 'Public',
     liveUrl: '',
-    liveLabel: undefined
+    liveLabel: undefined,
+    isQueuePass: undefined
   };
   try {
+    const form = typeof row?.form_data === 'string'
+      ? (() => { try { return JSON.parse(row.form_data); } catch { return {}; } })()
+      : (row?.form_data || {});
     let page: any = null;
     if (getDbStatus().isConnected && row?.page_id) {
       const r = await pool.query(
@@ -1036,18 +1042,52 @@ export async function resolveCampaignPassContext(row: any, explicitBaseUrl?: str
         ...(Array.isArray(page.widgets) ? page.widgets : (Array.isArray(page.widget_tree) ? page.widget_tree : [])),
         ...funnel.flatMap((p: any) => (Array.isArray(p?.widget_tree) ? p.widget_tree : []))
       ];
-      const queuePass = widgets.find(w => w?.type === 'LiveQueuePass' || w?.props?.passMode === 'queue');
-      const anyPass = queuePass || widgets.find(w => w?.type === 'GuestEPass');
-      if (anyPass) {
-        result.venue = String(anyPass.props?.venue || '').trim();
-        result.eventDate = String(anyPass.props?.eventDate || '').trim();
-        result.defaultGuestType = anyPass.props?.vipAccessEnabled
-          ? 'Public'
-          : (String(anyPass.props?.guestType || 'Public').trim() || 'Public');
+      const queuePass = widgets.find(w => w && !w.isHidden && (w.type === 'LiveQueuePass' || w.props?.passMode === 'queue'));
+      const standardPass = widgets.find(w => w && !w.isHidden && w.type === 'GuestEPass' && w.props?.passMode !== 'queue');
+
+      const explicitPassPageId = String(form?._pass_page_id || '').trim();
+      const explicitPassPage = explicitPassPageId
+        ? funnel.find((p: any) => p && String(p.id) === explicitPassPageId)
+        : null;
+      const explicitPageWidget = Array.isArray(explicitPassPage?.widget_tree)
+        ? explicitPassPage.widget_tree.find((w: any) => w && !w.isHidden && (w.type === 'LiveQueuePass' || w.type === 'GuestEPass'))
+        : null;
+
+      const explicitMode = String(form?._pass_mode || '').trim().toLowerCase();
+      const subType = String(row?.submission_type || '').trim().toLowerCase();
+      const hasEngravingOrder = Array.isArray(form?.['Engraving Order']) && form['Engraving Order'].length > 0;
+      const qStatus = String(row?.queue_status || '').toLowerCase();
+      const hasQueueProgression = qStatus === 'calling' || qStatus === 'engraving' || qStatus === 'ready_pickup' || qStatus === 'completed';
+
+      let isQueueGuest: boolean;
+      if (explicitPageWidget) {
+        isQueueGuest = explicitPageWidget.type === 'LiveQueuePass' || explicitPageWidget.props?.passMode === 'queue';
+      } else if (explicitMode === 'ticket' || explicitMode === 'pass' || subType === 'pass' || subType === 'ticket') {
+        isQueueGuest = false;
+      } else if (explicitMode === 'queue' || subType === 'queue') {
+        isQueueGuest = true;
+      } else if (queuePass && standardPass) {
+        isQueueGuest = hasEngravingOrder || hasQueueProgression;
+      } else {
+        isQueueGuest = Boolean(queuePass || (!standardPass && row?.queue_number));
       }
-      const emailButton = queuePass ? queuePass.props?.trackEmailEnabled !== false : true;
-      result.liveLabel = String(queuePass?.props?.trackEmailLabel || '').trim()
-        || (queuePass || row?.queue_number ? 'OPEN LIVE QUEUE' : 'OPEN MY PASS');
+
+      const targetPass = explicitPageWidget
+        || (isQueueGuest ? (queuePass || standardPass) : (standardPass || queuePass));
+
+      if (targetPass) {
+        result.venue = String(targetPass.props?.venue || '').trim();
+        result.eventDate = String(targetPass.props?.eventDate || '').trim();
+        result.defaultGuestType = targetPass.props?.vipAccessEnabled
+          ? 'Public'
+          : (String(targetPass.props?.guestType || 'Public').trim() || 'Public');
+      }
+      const emailButton = isQueueGuest && queuePass
+        ? queuePass.props?.trackEmailEnabled !== false
+        : (standardPass ? standardPass.props?.trackEmailEnabled !== false : true);
+      result.isQueuePass = isQueueGuest;
+      result.liveLabel = String(targetPass?.props?.trackEmailLabel || '').trim()
+        || (isQueueGuest ? 'OPEN LIVE QUEUE' : 'OPEN MY PASS');
 
       const base = explicitBaseUrl || publicBaseUrl();
       if (emailButton && result.slug && base && row?.ticket_code) {
@@ -1059,9 +1099,9 @@ export async function resolveCampaignPassContext(row: any, explicitBaseUrl?: str
 }
 
 /** Campaign title and direct link to the guest's live pass / queue page. */
-async function campaignAndLiveLink(row: any, explicitBaseUrl?: string): Promise<{ campaign: string; liveUrl: string; liveLabel?: string }> {
+async function campaignAndLiveLink(row: any, explicitBaseUrl?: string): Promise<{ campaign: string; liveUrl: string; liveLabel?: string; isQueuePass?: boolean }> {
   const ctx = await resolveCampaignPassContext(row, explicitBaseUrl);
-  return { campaign: ctx.campaign, liveUrl: ctx.liveUrl, liveLabel: ctx.liveLabel };
+  return { campaign: ctx.campaign, liveUrl: ctx.liveUrl, liveLabel: ctx.liveLabel, isQueuePass: ctx.isQueuePass };
 }
 
 /** Remembers that a ticket email went out, so a bulk send skips this guest. */
@@ -1229,7 +1269,7 @@ submissionsRouter.put('/:id/send-ticket', requireAuth, express.raw({ type: 'appl
     [id, pdf]
   );
 
-  const { campaign, liveUrl, liveLabel } = await campaignAndLiveLink(row);
+  const { campaign, liveUrl, liveLabel, isQueuePass } = await campaignAndLiveLink(row);
   const qs = await getQueueSettings(row.page_id);
   const isResend = req.query.force === '1';
 
@@ -1242,6 +1282,7 @@ submissionsRouter.put('/:id/send-ticket', requireAuth, express.raw({ type: 'appl
     liveLabel,
     ticketPdf: pdf,
     queueNumber: row.queue_number,
+    isQueuePass,
     resend: isResend
   }, qs.emailTemplates?.pass);
   if (outcome.skipped) return res.json({ success: true, result: 'mail_off' });
@@ -1586,7 +1627,10 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
   const initialStatus = capacityForcedWaitlist
     ? 'waitlisted'
     : (requireApprovalEnabled ? 'pending' : 'registered');
-  const queueNumber = await getNextQueueNumber(pageId, store === 'db', eventDate);
+  const isExplicitPassBranch =
+    String(submission_type || '').toLowerCase() === 'pass' ||
+    String(answers._pass_mode || '').toLowerCase() === 'ticket';
+  const queueNumber = isExplicitPassBranch ? null : await getNextQueueNumber(pageId, store === 'db', eventDate);
 
   const dupEnabled = rules?.duplicateGuard?.enabled !== false;
   const dupMatchBy = rules?.duplicateGuard?.matchBy || 'both';
@@ -3258,7 +3302,7 @@ export async function dispatchCampaignReminders(
   for (const row of targetRows) {
     const form = typeof row.form_data === 'string' ? JSON.parse(row.form_data) : (row.form_data || {});
     const email = String(form.email || '').trim();
-    const { campaign, liveUrl, liveLabel } = await campaignAndLiveLink(row);
+    const { campaign, liveUrl, liveLabel, isQueuePass } = await campaignAndLiveLink(row);
     let dispatchedAny = false;
 
     if (qs.emailNotificationEnabled !== false && reminderCfg?.email !== false && email && email !== PLACEHOLDER_EMAIL) {
@@ -3271,7 +3315,8 @@ export async function dispatchCampaignReminders(
         liveUrl,
         liveLabel,
         ticketPdf: pdf,
-        queueNumber: row.queue_number
+        queueNumber: row.queue_number,
+        isQueuePass
       }, qs.emailTemplates?.reminder);
       if (out?.success) dispatchedAny = true;
     }

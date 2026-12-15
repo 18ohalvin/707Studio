@@ -169,8 +169,67 @@ export function hasRealFormAnswers(answers: Record<string, any> | null | undefin
   return false;
 }
 
-export function pageHasPassWidget(page?: { widget_tree?: Array<{ type?: string }> } | null): boolean {
-  return Boolean(page?.widget_tree?.some((w) => Boolean(w?.type && PASS_WIDGET_TYPES.has(w.type))));
+export function pageHasPassWidget(page?: { widget_tree?: Array<{ type?: string; isHidden?: boolean }> } | null): boolean {
+  return Boolean(page?.widget_tree?.some((w) => !w?.isHidden && Boolean(w?.type && PASS_WIDGET_TYPES.has(w.type))));
+}
+
+export function pageHasLiveQueueWidget(
+  page?: { widget_tree?: Array<{ type?: string; isHidden?: boolean; props?: { passMode?: string } }> } | null
+): boolean {
+  return Boolean(
+    page?.widget_tree?.some(
+      (w) => !w?.isHidden && (w?.type === 'LiveQueuePass' || (w?.type === 'GuestEPass' && w?.props?.passMode === 'queue'))
+    )
+  );
+}
+
+/**
+ * Resolves the exact landing pass page for a stored guest entry in single-pass or multi-branch
+ * campaigns (e.g., Engraving → Live Queue Pass vs Charm → Guest E-Pass).
+ */
+export function resolveGuestPassPageIndex(
+  pages: ReadonlyArray<{ id?: string; kind?: string; widget_tree?: Array<{ type?: string; isHidden?: boolean; props?: { passMode?: string } }> }>,
+  recorded?: Record<string, any> | null,
+  submission?: { submission_type?: string | null; queue_status?: string | null } | null
+): number {
+  if (!Array.isArray(pages) || !pages.length) return -1;
+
+  // 1. Direct pass page ID recorded when the guest submitted
+  const explicitPageId = String(recorded?._pass_page_id || '').trim();
+  if (explicitPageId) {
+    const exactIdx = pages.findIndex(p => p?.kind !== 'ticket' && p?.id === explicitPageId && pageHasPassWidget(p));
+    if (exactIdx >= 0) return exactIdx;
+  }
+
+  const queueIdx = pages.findIndex(p => p?.kind !== 'ticket' && pageHasLiveQueueWidget(p));
+  const standardIdx = pages.findIndex(p => p?.kind !== 'ticket' && pageHasPassWidget(p) && !pageHasLiveQueueWidget(p));
+
+  // If the campaign only has one type of pass page, pick it directly
+  if (queueIdx >= 0 && standardIdx < 0) return queueIdx;
+  if (standardIdx >= 0 && queueIdx < 0) return standardIdx;
+
+  // 2. Multi-branch campaign: route based on explicit _pass_mode, submission_type, or branch signals
+  const explicitMode = String(recorded?._pass_mode || '').trim().toLowerCase();
+  const subType = String(submission?.submission_type || '').trim().toLowerCase();
+  if (explicitMode === 'queue' || subType === 'queue') {
+    if (queueIdx >= 0) return queueIdx;
+  }
+  if (explicitMode === 'ticket' || explicitMode === 'pass' || subType === 'pass' || subType === 'ticket') {
+    if (standardIdx >= 0) return standardIdx;
+  }
+
+  // Fallback inference for historical rows created before _pass_page_id/_pass_mode existed:
+  // Engraving / queue progression indicates the Live Queue branch; otherwise prefer Standard E-Pass.
+  const hasEngravingOrder = Array.isArray(recorded?.['Engraving Order']) && recorded['Engraving Order'].length > 0;
+  const qStatus = String(submission?.queue_status || '').toLowerCase();
+  const hasActiveQueueProgress = qStatus === 'calling' || qStatus === 'engraving' || qStatus === 'ready_pickup' || qStatus === 'completed';
+  if ((hasEngravingOrder || hasActiveQueueProgress) && queueIdx >= 0) {
+    return queueIdx;
+  }
+  if (standardIdx >= 0) return standardIdx;
+  if (queueIdx >= 0) return queueIdx;
+
+  return pages.findIndex(pageHasPassWidget);
 }
 
 export function pageHasFormInputs(page?: { widget_tree?: Array<{ type?: string }> } | null): boolean {

@@ -291,6 +291,7 @@ import {
   createEntryKeyring,
   hasRealFormAnswers,
   pageHasPassWidget,
+  resolveGuestPassPageIndex,
   shouldSubmitAfterNavigation,
 } from '../services/submitEntry.ts';
 import {
@@ -377,7 +378,7 @@ async function submitWithOrbTransition(targetIdx: number | null, targetPage?: Ac
   submissionOrbState.value = 'checking';
 
   const [ok] = await Promise.all([
-    sendSubmission(),
+    sendSubmission(targetPage),
     sleepMs(1550)
   ]);
 
@@ -1149,7 +1150,7 @@ function hydrateLivePassFromRecord(item: any, fallbackCode: string) {
   Object.assign(collectedFormData.value, recorded);
   persistPassCodeLocally(finalCode);
 
-  const passPageIdx = projectPages.value.findIndex(pageHasPass);
+  const passPageIdx = resolveGuestPassPageIndex(projectPages.value, recorded, item);
   if (passPageIdx >= 0) {
     activePageIndex.value = passPageIdx;
   }
@@ -1344,8 +1345,14 @@ async function sendTicketCopy(entryId: string, entryKey: string) {
   }
 }
 
-async function sendSubmission(): Promise<boolean> {
+async function sendSubmission(targetPage?: ActivationPage | null): Promise<boolean> {
   if (livePass.status === 'pending') return false;
+
+  const destinationPassPage = pageHasPass(targetPage)
+    ? targetPage
+    : (pageHasPass(currentPageData.value) ? currentPageData.value : null);
+  const destinationIsQueue = Boolean(destinationPassPage && pageHasLiveQueue(destinationPassPage));
+  const destinationIsPass = Boolean(destinationPassPage && pageHasPass(destinationPassPage));
 
   const answers: Record<string, any> = {
     ...collectedFormData.value,
@@ -1353,12 +1360,15 @@ async function sendSubmission(): Promise<boolean> {
     // them still issues a pass, under placeholders the hub hides.
     fullName: collectedFormData.value.fullName || collectedFormData.value.name || 'Guest Participant',
     email: collectedFormData.value.email || 'guest@activation.internal',
-    ...(campaignGuestType() ? { 'Guest Type': campaignGuestType() } : {})
+    ...(campaignGuestType() ? { 'Guest Type': campaignGuestType() } : {}),
+    ...(destinationPassPage?.id ? { _pass_page_id: destinationPassPage.id } : {}),
+    ...(destinationIsPass ? { _pass_mode: destinationIsQueue ? 'queue' : 'ticket' } : {})
   };
 
   // Resolve the real campaign event date (Single Day, Multi-Day, or Daily Rolling) when no form picks were made.
-  const eventConfig = resolveCampaignEventConfig(projectPages.value, currentPageData.value, ticketSource.context.eventConfig);
-  const passWidget = projectPages.value.flatMap(p => p.widget_tree || []).find(w => w.type === 'GuestEPass' || w.type === 'LiveQueuePass');
+  const eventConfig = resolveCampaignEventConfig(projectPages.value, destinationPassPage || currentPageData.value, ticketSource.context.eventConfig);
+  const passWidget = destinationPassPage?.widget_tree?.find(w => w.type === 'GuestEPass' || w.type === 'LiveQueuePass')
+    || projectPages.value.flatMap(p => p.widget_tree || []).find(w => w.type === 'GuestEPass' || w.type === 'LiveQueuePass');
   const hasChoicePicker = projectPages.value.some(p =>
     (p.widget_tree || []).some(w => w.type === 'MultipleChoice' && !isDisclaimerChoiceWidget(w) && Array.isArray(w.props?.options) && w.props.options.length > 0)
   );
@@ -1397,7 +1407,7 @@ async function sendSubmission(): Promise<boolean> {
   const outcome = await postEntry(
     {
       page_id: submissionPageId.value,
-      submission_type: 'raffle',
+      submission_type: destinationIsQueue ? 'queue' : (destinationIsPass ? 'pass' : 'raffle'),
       form_data: { ...answers, submittedAt: new Date().toISOString() },
       slot_picks: picks,
       waitlist: joinWaitlist || wantsWaitlist(picks, places.value),
@@ -1488,7 +1498,7 @@ async function handleRequeue() {
   const outcome = await postEntry(
     {
       page_id: submissionPageId.value,
-      submission_type: 'raffle',
+      submission_type: 'queue',
       form_data: { ...answers, submittedAt: new Date().toISOString() },
       slot_picks: collectPicks(projectPages.value),
       waitlist: false,

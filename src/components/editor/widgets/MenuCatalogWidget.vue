@@ -8,7 +8,7 @@
          ═══════════════════════════════════════════════════════════════════════ -->
     <div
       v-if="displayTitle || displaySubtitle"
-      class="w-full px-[24px] pt-[24px] shrink-0 flex flex-col items-start text-left"
+      class="w-full px-[24px] pt-0 shrink-0 flex flex-col items-start text-left"
     >
       <h3
         v-if="displayTitle"

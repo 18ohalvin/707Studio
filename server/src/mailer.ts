@@ -190,6 +190,8 @@ interface GuestMail {
   ticketPdf?: Buffer | null;
   /** Queue number if live queue mode is enabled. */
   queueNumber?: number;
+  /** Explicitly separates Live Queue emails from standard Guest E-Pass emails in multi-branch campaigns. */
+  isQueuePass?: boolean;
   /** The guest already had a ticket email (or a download that did not work); this is a second copy. */
   resend?: boolean;
 }
@@ -241,9 +243,11 @@ function ticketMail(guest: GuestMail, title: string, intro: string, template?: E
     ? intro
     : `Hi ${guest.fullName || 'there'}, ${intro}`;
   const showLiveButton = template?.includeLiveTrackingButton !== false && Boolean(guest.liveUrl);
-  const isQueuePass = Boolean(guest.queueNumber && Number(guest.queueNumber) > 0);
+  const isQueuePass = guest.isQueuePass !== undefined
+    ? Boolean(guest.isQueuePass)
+    : Boolean(guest.queueNumber && Number(guest.queueNumber) > 0);
   const infoRows: Array<[string, string]> = [];
-  if (isQueuePass) {
+  if (isQueuePass && guest.queueNumber && Number(guest.queueNumber) > 0) {
     infoRows.push(['Queue Number', `#${String(guest.queueNumber).padStart(3, '0')}`]);
   }
   if (guest.ticketCode && (!withPdf || isQueuePass)) {

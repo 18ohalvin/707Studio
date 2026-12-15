@@ -1,6 +1,6 @@
 <template>
   <div
-    class="engraving-order-widget relative w-full flex-1 flex flex-col items-center justify-between px-[24px] pt-[20px] pb-[28px] select-none bg-transparent text-black font-707 overflow-hidden"
+    class="engraving-order-widget relative w-full flex-1 flex flex-col items-center justify-between px-[24px] pt-0 pb-[28px] select-none bg-transparent text-black font-707 overflow-hidden"
     @click.stop
   >
     <!-- ═══════════════════════════════════════════════════════════════════════
@@ -241,7 +241,7 @@
 
         <!-- 707 Monochrome Swiss Bottom Sheet -->
         <div
-          @click.stop
+          @click.stop="handleOrderSheetCardClick"
           class="apple-bottom-sheet-card relative z-10 w-full max-h-[84%] bg-[#f2f2f2] border-t border-black/10 text-black rounded-t-[20px] shadow-[0px_-10px_40px_rgba(0,0,0,0.16),0_-1px_3px_rgba(0,0,0,0.05)] flex flex-col overflow-hidden text-left font-707"
         >
           <!-- Sheet Header -->
@@ -255,7 +255,6 @@
               </span>
             </div>
             <button
-              v-if="isLive"
               type="button"
               @click.stop="closeOrderSheet"
               class="font-707 text-[11.5px] font-medium uppercase text-black hover:text-neutral-500 transition-colors cursor-pointer border-none bg-transparent p-0 m-0 shrink-0"
@@ -368,12 +367,14 @@ const props = withDefaults(defineProps<{
   widgetProps?: Partial<EngravingOrderProps>;
   isLive?: boolean;
   isSelected?: boolean;
+  isSetupOpen?: boolean;
   hideInFlowButton?: boolean;
   initialItems?: EngravingOrderItem[];
   submitting?: boolean;
 }>(), {
   isLive: false,
   isSelected: false,
+  isSetupOpen: true,
   hideInFlowButton: false,
   submitting: false
 });
@@ -382,6 +383,8 @@ const emit = defineEmits<{
   (e: 'change', items: EngravingOrderItem[]): void;
   (e: 'confirm', items: EngravingOrderItem[]): void;
   (e: 'ui-state', state: { pendingCount: number; isEditing: boolean; sheetOpen: boolean }): void;
+  (e: 'exit-preview'): void;
+  (e: 'select-widget'): void;
 }>();
 
 const defaults = createDefaultEngravingOrderProps();
@@ -460,7 +463,7 @@ const presetFonts = computed(() => resolveEngravingFonts(props.widgetProps?.font
 const orderSheetOpen = ref<boolean>(false);
 const isOrderSheetOpen = computed<boolean>(() => {
   if (!props.isLive) {
-    return props.widgetProps?.editorPreviewStep === 'summary';
+    return Boolean(props.isSetupOpen && props.widgetProps?.editorPreviewStep === 'summary');
   }
   return orderSheetOpen.value;
 });
@@ -689,9 +692,29 @@ function handleEnterKey() {
 }
 
 function closeOrderSheet() {
-  if (!props.isLive) return;
+  if (!props.isLive) {
+    emit('exit-preview');
+    return;
+  }
   orderSheetOpen.value = false;
 }
+
+function handleOrderSheetCardClick() {
+  if (!props.isLive) {
+    emit('select-widget');
+  }
+}
+
+watch(
+  [() => props.isSelected, () => props.isSetupOpen],
+  ([selected, setupOpen], [prevSelected, prevSetupOpen]) => {
+    if (props.isLive) return;
+    if (props.widgetProps?.editorPreviewStep !== 'summary') return;
+    if ((prevSelected && !selected) || (prevSetupOpen && !setupOpen)) {
+      emit('exit-preview');
+    }
+  }
+);
 
 function handleOpenReviewSheet() {
   if (!props.isLive) return;

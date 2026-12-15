@@ -284,4 +284,66 @@ describe('Guest Database Columns & Project Filtering', () => {
     expect(csv).toContain(',M,');
     expect(csv).not.toContain('5K RUN');
   });
+
+  it('merges duplicate multi-branch registration fields and prevents Access Valid For leakage into Disclaimers', () => {
+    const pages = [
+      {
+        id: 'p_reg_1',
+        widget_tree: [
+          {
+            id: 'rf_engraving',
+            type: 'RegistrationForm',
+            props: {
+              fields: [
+                { id: 'f_fn', name: 'First Name', type: 'text' },
+                { id: 'f_em', name: 'Email Address', type: 'email' },
+                { id: 'f_wa', name: 'WhatsApp Number', type: 'tel' }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        id: 'p_reg_2',
+        widget_tree: [
+          {
+            id: 'rf_charm',
+            type: 'RegistrationForm',
+            props: {
+              fields: [
+                { id: 'f_fn', name: 'First Name', type: 'text' },
+                { id: 'f_em', name: 'Email Address', type: 'email' },
+                { id: 'f_wa', name: 'WhatsApp Number', type: 'tel' }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        id: 'p_disclaimer',
+        widget_tree: [
+          {
+            id: 'mc_terms',
+            type: 'MultipleChoice',
+            props: {
+              title: 'BEFORE YOU CONTINUE',
+              variant: 'disclaimer-agree',
+              options: [{ id: 'opt_1', label: 'I have read and agreed.' }]
+            }
+          }
+        ]
+      }
+    ] as unknown as ActivationPage[];
+
+    const schema = extractProjectFormSchema(pages);
+    expect(schema.map(f => f.label)).toEqual(['First Name', 'Email Address', 'WhatsApp Number', 'BEFORE YOU CONTINUE']);
+
+    const disclaimerField = schema.find(f => f.key === 'mc:mc_terms')!;
+    const charmRow = mockSubmission('charm_1', {
+      'Access Valid For': 'Daily Rolling Pass · 15 December 2026',
+      'First Name': 'Viani'
+    }, { brand_slug: 'stanley', page_id: 'proj-stanley-1' });
+    expect(formatSchemaAnswer(charmRow, disclaimerField)).toBe('');
+    expect(resolveFieldValue(charmRow, schema[0])).toBe('Viani');
+  });
 });

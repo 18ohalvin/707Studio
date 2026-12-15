@@ -1127,7 +1127,7 @@
             <!-- 7b. RegistrationForm & RaffleForm Widget (Unified 707 Form Section with Title, Subtitle, Optional Raffle Size Picker, & Underline Fields) -->
             <div 
               v-else-if="widget.type === 'RegistrationForm' || widget.type === 'RaffleForm'"
-              class="relative w-full px-[24px] py-[4px] select-text overflow-visible cursor-pointer"
+              class="relative w-full px-[24px] pt-0 pb-[4px] select-text overflow-visible cursor-pointer"
               @click.stop="handleRegistrationFormContainerClick(widget)"
               :data-name="widget.type === 'RaffleForm' ? 'Raffle Entry Section' : 'Registration Form Section'"
             >
@@ -1633,7 +1633,7 @@
               <!-- Floating Action Toolbar (Editor Mode) -->
               <div
                 v-if="!isMiniPreview && !isPreviewModal && !isLivePage && (hoveredWidgetId === widget.id || editorStore.selectedWidgetId === widget.id)"
-                class="absolute top-[8px] right-[12px] z-30 apple-glass-modal flex gap-[4px] items-center p-[4px] rounded-[8px] shadow-[0px_4px_16px_rgba(0,0,0,0.18)] border border-black/10 transition-all animate-in fade-in duration-150 select-none"
+                class="absolute top-[8px] right-[12px] z-[70] apple-glass-modal flex gap-[4px] items-center p-[4px] rounded-[8px] shadow-[0px_4px_16px_rgba(0,0,0,0.18)] border border-black/10 transition-all animate-in fade-in duration-150 select-none"
               >
                 <button
                   v-if="!isWidgetSetupModalOpen(widget)"
@@ -1656,6 +1656,7 @@
                 :ref="(el) => setEngravingRef(widget.id, el)"
                 :widget-props="widget.props"
                 :is-selected="editorStore.selectedWidgetId === widget.id"
+                :is-setup-open="isWidgetSetupModalOpen(widget)"
                 :is-live="isLivePage || isPreviewModal"
                 :hide-in-flow-button="widget.props?.positionMode !== 'in-flow'"
                 :initial-items="activeQueueEngravingOrder"
@@ -1663,6 +1664,8 @@
                 @change="(items) => handleEngravingOrderChange(items)"
                 @confirm="(items) => handleEngravingOrderConfirm(widget, items)"
                 @ui-state="(st) => handleEngravingUiState(widget.id, st)"
+                @exit-preview="setWidgetProps(widget, { editorPreviewStep: 'configure' })"
+                @select-widget="handleAdjustWidget(widget)"
               />
             </div>
 
@@ -3184,10 +3187,10 @@ more</span>
             </div>
           </div>
 
-          <!-- Physical Bottom Clearance Spacer for Sticky Bottom Button: 64px gap space + 60px button height = 124px clearance -->
+          <!-- Physical Bottom Clearance Spacer for Sticky Bottom Button: 64px gap + 60px button + 24px bottom inset = 148px -->
           <div 
             v-if="stickyButtonForThisPage && !isLastWidgetHero && !isMenuCatalogFocusedPage" 
-            class="h-[124px] w-full shrink-0 pointer-events-none" 
+            class="h-[148px] w-full shrink-0 pointer-events-none" 
             aria-hidden="true" 
           />
           <!-- Exclusive 32px bottom padding spacer when the latest order of widgets is a text widget and no sticky button -->
@@ -3231,7 +3234,7 @@ more</span>
         :verified-subtitle="downloadOrbVerifiedSubtitle"
       />
 
-      <!-- Floating Viewport Sticky Bottom Button (Figma Node 244:11560) -->
+      <!-- Floating Viewport Sticky Bottom Button (24px bottom clearance from screen edge) -->
       <div 
         v-if="stickyButtonForThisPage"
         ref="stickyButtonBarRef"
@@ -3239,11 +3242,10 @@ more</span>
         @click.stop="handleStickyWrapperClick(stickyButtonForThisPage)"
         @mouseenter="hoveredWidgetId = stickyButtonForThisPage.id"
         @mouseleave="hoveredWidgetId = null"
-        class="absolute bottom-0 inset-x-0 z-30 w-full p-0 transition-all duration-300 select-none group/sticky cursor-pointer"
+        :style="stickyBarOuterStyle"
+        class="absolute bottom-0 inset-x-0 z-30 w-full px-0 pt-0 transition-all duration-300 select-none group/sticky cursor-pointer"
         :class="[
-          isStickyBarTransparent
-            ? 'bg-transparent'
-            : (stickyButtonForThisPage.type === 'MenuCatalog' ? 'bg-[#f2f2f2]' : 'bg-[#f2f2f2] border-t border-black/5'),
+          isStickyBarTransparent ? 'bg-transparent' : 'bg-[#f2f2f2]',
           copyFocusTarget
             ? (isStickyCtaCopyFocused ? '!z-40 opacity-100' : 'opacity-20')
             : ''
@@ -3519,13 +3521,12 @@ more</span>
           </span>
         </button>
 
-        <!-- Dual Sticky Buttons (Side-by-Side or Stacked) -->
+        <!-- Dual Sticky Buttons (Side-by-Side or Stacked; 24px bottom clearance handled by outer sticky bar) -->
         <div 
           v-else
-          :style="isLivePage ? { paddingBottom: 'calc(10px + env(safe-area-inset-bottom, 0px))' } : undefined"
           :class="[
-            stickyButtonForThisPage.props?.dualOrientation === 'vertical' ? 'flex flex-col gap-2 w-full p-2.5' : 'grid grid-cols-2 gap-2.5 w-full p-2.5',
-            isStickyBarTransparent ? 'bg-transparent' : 'bg-[#f2f2f2] border-t border-black/10 shadow-[0_-4px_20px_rgba(0,0,0,0.06)]'
+            stickyButtonForThisPage.props?.dualOrientation === 'vertical' ? 'flex flex-col gap-2 w-full px-2.5 pt-2.5 pb-0' : 'grid grid-cols-2 gap-2.5 w-full px-2.5 pt-2.5 pb-0',
+            isStickyBarTransparent ? 'bg-transparent' : 'bg-[#f2f2f2] border-t border-black/10'
           ]"
         >
           <!-- Primary (Yes / Agree) -->
@@ -5834,7 +5835,7 @@ const artboardScrollContainerStyle = computed<Record<string, string>>(() => {
     msOverflowStyle: 'none',
     WebkitOverflowScrolling: 'touch'
   };
-  if (isTicketPage.value || isCoverHeaderPage.value || isVerificationFocusedPage.value || isMenuCatalogFocusedPage.value) {
+  if (isTicketPage.value || isCoverHeaderPage.value || isVerificationFocusedPage.value) {
     return base;
   }
   // Pages 2+ (no 707 header bar):
@@ -5843,19 +5844,19 @@ const artboardScrollContainerStyle = computed<Record<string, string>>(() => {
     base.paddingTop = '18px';
     return base;
   }
-  // 2) Live guest mobile page: iPhone 64px total incl. Dynamic Island, Android 32px
+  // 2) Live guest mobile page: iPhone standalone clears Dynamic Island; browser & Android start at 32px
   if (props.isLivePage) {
     if (detectedMobilePlatform.value === 'ios') {
       base.paddingTop = isStandaloneDisplay.value
         ? 'max(64px, calc(env(safe-area-inset-top, 46px) + 8px))'
-        : '18px';
+        : '32px';
     } else {
       base.paddingTop = '32px';
     }
     return base;
   }
-  // 3) Editor Canvas / Mini Overview: clean 24px matching 24px side margins
-  base.paddingTop = '24px';
+  // 3) Editor Canvas / Mini Overview: clean 32px top clearance on headerless active pages
+  base.paddingTop = '32px';
   return base;
 });
 
@@ -6339,6 +6340,9 @@ function handleAdjustWidget(widget: any) {
   } else if (widget.type === 'MenuCatalog') {
     editorStore.openMenuCatalogSidebar();
   } else if (widget.type === 'EngravingOrder') {
+    if (!editorStore.isEngravingSidebarOpen && widget.props?.editorPreviewStep === 'summary') {
+      setWidgetProps(widget, { editorPreviewStep: 'configure' });
+    }
     editorStore.openEngravingSidebar();
   } else if (widget.type === 'ModalOverlay') {
     editorStore.openModalSidebar();
@@ -8056,7 +8060,7 @@ function getWidgetMarginTopClass(index: number) {
   }
 
   if (index === 0) {
-    // Non-cover pages (Pages 2+) handle exact platform top clearance on the scroll container (iPhone 64px total / Android 32px / Canvas 24px)
+    // Non-cover pages (Pages 2+) handle exact top clearance on the scroll container (32px on canvas)
     if (!isCoverHeaderPage.value && !isTicketPage.value) {
       return 'mt-0';
     }
@@ -8064,8 +8068,8 @@ function getWidgetMarginTopClass(index: number) {
     if (currentWidget?.type === 'GuestEPass' || currentWidget?.type === 'LiveQueuePass') {
       return 'mt-[8px]';
     }
-    // If text widget, MultipleChoice, FieldInput, RegistrationForm, RaffleForm, or AccessVerification is the first top widget on Cover, apply 24px top margin
-    if (currentWidget?.type === 'TextBanner' || currentWidget?.type === 'MultipleChoice' || currentWidget?.type === 'FieldInput' || currentWidget?.type === 'RegistrationForm' || currentWidget?.type === 'RaffleForm' || currentWidget?.type === 'AccessVerification') {
+    // If text widget, MultipleChoice, FieldInput, RegistrationForm, RaffleForm, AccessVerification, MenuCatalog, or EngravingOrder is the first top widget on Cover, apply 24px top margin
+    if (currentWidget?.type === 'TextBanner' || currentWidget?.type === 'MultipleChoice' || currentWidget?.type === 'FieldInput' || currentWidget?.type === 'RegistrationForm' || currentWidget?.type === 'RaffleForm' || currentWidget?.type === 'AccessVerification' || currentWidget?.type === 'MenuCatalog' || currentWidget?.type === 'EngravingOrder') {
       return 'mt-[24px]';
     }
     // If action button is the first top widget
@@ -10305,8 +10309,16 @@ const isStickyBarTransparent = computed(() => {
 });
 
 /**
+ * Floating sticky bottom CTA bar always sits 24px above the bottom of the screen
+ * (and clears iOS home indicator safe-area inset when larger in Live view).
+ */
+const stickyBarOuterStyle = computed<Record<string, string>>(() => ({
+  paddingBottom: props.isLivePage ? 'max(24px, env(safe-area-inset-bottom, 0px))' : '24px'
+}));
+
+/**
  * Sticky bottom CTA height scaled cleanly to mobile screen ratio (56px–64px):
- * - Live mobile viewports: clamp(56px, 7.2dvh, 64px) + iOS safe-area bottom inset
+ * - Live mobile viewports: clamp(56px, 7.2dvh, 64px)
  * - Fixed 393×852 editor / preview frame: 60px (~7.0% of 852px screen height)
  */
 const stickyButtonStyle = computed(() => {
@@ -10314,12 +10326,6 @@ const stickyButtonStyle = computed(() => {
   const baseHeight = Number.isFinite(customH) && customH > 48
     ? `${customH}px`
     : (props.isLivePage ? 'clamp(56px, 7.2dvh, 64px)' : '60px');
-  if (props.isLivePage) {
-    return {
-      minHeight: `calc(${baseHeight} + env(safe-area-inset-bottom, 0px))`,
-      paddingBottom: 'calc(12px + env(safe-area-inset-bottom, 0px))'
-    };
-  }
   return { height: baseHeight };
 });
 
@@ -10375,15 +10381,15 @@ const heroBottomClearancePx = computed(() => {
   let visualButtonTopFromBottom: number;
 
   if (measured > 0) {
-    // Dual container has p-2.5 (10px top padding above the top button's visual edge)
+    // Dual container has pt-2.5 (10px top padding above the top button's visual edge)
     visualButtonTopFromBottom = isDual ? Math.max(0, measured - 10) : measured;
   } else if (isDual) {
     const eachBtnH = Number.isFinite(customH) && customH > 48 ? customH : 56;
-    visualButtonTopFromBottom = btn.props?.dualOrientation === 'vertical'
+    visualButtonTopFromBottom = (btn.props?.dualOrientation === 'vertical'
       ? (10 + eachBtnH + 8 + eachBtnH)
-      : (10 + eachBtnH);
+      : (10 + eachBtnH)) + 24;
   } else {
-    visualButtonTopFromBottom = Number.isFinite(customH) && customH > 48 ? customH : 60;
+    visualButtonTopFromBottom = (Number.isFinite(customH) && customH > 48 ? customH : 60) + 24;
   }
 
   // Keep a crisp 64px breathing gap between the bottom of the hero text and the top edge of the action button

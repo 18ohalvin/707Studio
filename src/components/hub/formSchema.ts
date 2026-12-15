@@ -23,6 +23,8 @@ export type IdentityRole = 'name' | 'first_name' | 'last_name' | 'email' | 'phon
 export interface FormFieldDef {
   /** Stable identifier linking editor widgets/fields across label renames. */
   key: string;
+  /** Secondary field keys merged across parallel funnel branches (e.g. Page 2 + Page 3 registration). */
+  mergedKeys?: string[];
   widgetId: string;
   fieldId?: string;
   pageIndex: number;
@@ -39,7 +41,7 @@ export interface FormFieldDef {
   identityRole?: IdentityRole;
   /** True for the single primary Full Name / Email / WhatsApp column surfaced by default. */
   isPrimaryIdentity?: boolean;
-  /** True for legal disclaimer / terms agreement blocks (kept in table & CSV, excluded from filter pill bar). */
+  /** True for legal disclaimer / terms agreement blocks (hidden from main table by default, shown in detail sidebar & CSV). */
   isDisclaimer?: boolean;
 }
 
@@ -129,6 +131,7 @@ export function extractProjectFormSchema(pages?: ActivationPage[] | null): FormF
   if (!Array.isArray(pages) || !pages.length) return [];
 
   const result: FormFieldDef[] = [];
+  const byMergedSignature = new Map<string, FormFieldDef>();
   const usedPrimaryRoles = new Set<'name' | 'email' | 'phone'>();
   let funnelPageIdx = 0;
 
@@ -139,6 +142,22 @@ export function extractProjectFormSchema(pages?: ActivationPage[] | null): FormF
       return true;
     }
     return false;
+  };
+
+  const pushOrMergeField = (def: FormFieldDef) => {
+    const sig = `${normalizeFieldKey(def.label)}::${def.kind}`;
+    const existing = byMergedSignature.get(sig);
+    if (existing) {
+      existing.answerKeys = uniqueStrings([...existing.answerKeys, ...def.answerKeys]);
+      existing.mergedKeys = uniqueStrings([...(existing.mergedKeys || []), def.key]);
+      if (def.options?.length) {
+        existing.options = uniqueStrings([...(existing.options || []), ...def.options]);
+      }
+      if (def.required) existing.required = true;
+      return;
+    }
+    byMergedSignature.set(sig, def);
+    result.push(def);
   };
 
   for (const page of pages) {
@@ -156,7 +175,7 @@ export function extractProjectFormSchema(pages?: ActivationPage[] | null): FormF
         const explicitType = w.props?.countryCode ? 'tel' : w.props?.inputType;
         const { kind, options } = detectFieldKind(label, placeholder, explicitType);
         const role = detectIdentityRole(label, explicitType);
-        result.push({
+        pushOrMergeField({
           key: `fi:${w.id}`,
           widgetId: w.id,
           pageIndex: funnelPageIdx,
@@ -179,7 +198,7 @@ export function extractProjectFormSchema(pages?: ActivationPage[] | null): FormF
           const explicitType = f.countryCode ? 'tel' : f.type;
           const { kind, options } = detectFieldKind(label, placeholder, explicitType);
           const role = detectIdentityRole(label, explicitType);
-          result.push({
+          pushOrMergeField({
             key: `rf:${w.id}:${f.id}`,
             widgetId: w.id,
             fieldId: f.id,
@@ -197,7 +216,7 @@ export function extractProjectFormSchema(pages?: ActivationPage[] | null): FormF
       } else if (w.type === 'DocumentUpload') {
         const rawKey = String(w.props?.fieldName || w.props?.title || 'Uploaded Document').trim();
         const label = cleanDisplayLabel(w.props?.title || w.props?.fieldName, 'Uploaded Document');
-        result.push({
+        pushOrMergeField({
           key: `doc:${w.id}`,
           widgetId: w.id,
           pageIndex: funnelPageIdx,
@@ -212,7 +231,7 @@ export function extractProjectFormSchema(pages?: ActivationPage[] | null): FormF
         const label = cleanDisplayLabel(w.props?.question || w.props?.title, 'Selection');
         const options = uniqueStrings((w.props?.options || []).map((o: any) => o?.label || o?.id));
         const isDisclaimer = w.props?.variant === 'disclaimer-checklist' || w.props?.variant === 'disclaimer-agree';
-        result.push({
+        pushOrMergeField({
           key: `mc:${w.id}`,
           widgetId: w.id,
           pageIndex: funnelPageIdx,
@@ -222,7 +241,14 @@ export function extractProjectFormSchema(pages?: ActivationPage[] | null): FormF
           options,
           required: Boolean(w.props?.required),
           isDisclaimer,
-          answerKeys: uniqueStrings([rawKey, label, w.props?.question, w.props?.title, w.id, 'BOOK YOUR SPOT', 'Access Valid For'])
+          answerKeys: uniqueStrings([
+            rawKey,
+            label,
+            w.props?.question,
+            w.props?.title,
+            w.id,
+            ...(isDisclaimer ? [] : ['BOOK YOUR SPOT', 'Access Valid For'])
+          ])
         });
       }
     }
@@ -255,11 +281,13 @@ export function resolveFieldValue(s: Submission | null | undefined, field: FormF
   const fd = s?.form_data;
   if (!fd || typeof fd !== 'object') return undefined;
 
-  // 1. Stable ID mapping recorded at submission time
-  const mappedKey = fd._field_map?.[field.key];
-  if (typeof mappedKey === 'string' && mappedKey && !isEmptyAnswer(fd[mappedKey])) {
-    const val = fd[mappedKey];
-    if (field.kind !== 'choice' || !isPlaceholderChoice(val)) return val;
+  // 1. Stable ID mapping recorded at submission time (including merged multi-branch keys)
+  for (const fieldKey of [field.key, ...(field.mergedKeys || [])]) {
+    const mappedKey = fd._field_map?.[fieldKey];
+    if (typeof mappedKey === 'string' && mappedKey && !isEmptyAnswer(fd[mappedKey])) {
+      const val = fd[mappedKey];
+      if (field.kind !== 'choice' || !isPlaceholderChoice(val)) return val;
+    }
   }
 
   // 2. Exact match along known labels / IDs
@@ -282,8 +310,8 @@ export function resolveFieldValue(s: Submission | null | undefined, field: FormF
     }
   }
 
-  // Legacy Atmos safeguard only (never bleed onto other brands/campaigns)
-  if (s && field.kind === 'choice' && isLegacyAtmosRow(s)) {
+  // Legacy Atmos safeguard only (never bleed onto disclaimers or other brands/campaigns)
+  if (s && field.kind === 'choice' && !field.isDisclaimer && isLegacyAtmosRow(s)) {
     return '5K RUN + RAFFLE ENTRIES';
   }
 
@@ -377,10 +405,12 @@ export function archivedAnswerKeys(rows: Submission[], schemaFields: FormFieldDe
     const fmap = s.form_data?._field_map;
     if (fmap && typeof fmap === 'object') {
       for (const field of schemaFields) {
-        const mapped = fmap[field.key];
-        if (typeof mapped === 'string' && mapped) {
-          claimedExact.add(mapped);
-          claimedNorm.add(normalizeFieldKey(mapped));
+        for (const fieldKey of [field.key, ...(field.mergedKeys || [])]) {
+          const mapped = fmap[fieldKey];
+          if (typeof mapped === 'string' && mapped) {
+            claimedExact.add(mapped);
+            claimedNorm.add(normalizeFieldKey(mapped));
+          }
         }
       }
     }

@@ -4,6 +4,7 @@ import {
   createEntryKeyring,
   RETRY_DELAYS_MS,
   hasRealFormAnswers,
+  resolveGuestPassPageIndex,
   shouldSubmitAfterNavigation,
 } from '../services/submitEntry.ts';
 
@@ -196,5 +197,31 @@ describe('entries survive the guest leaving the page', () => {
     }) as any;
     await postEntry({ page_id: 'p', submission_type: 'raffle', form_data: { big: 'x'.repeat(70_000) } }, 'key-12345678', { fetchImpl, delays: [] });
     expect(calls[0].keepalive).toBe(false);
+  });
+});
+
+describe('multi-branch pass hydration (Engraving Live Queue vs Charm E-Pass)', () => {
+  const branchedPages = [
+    { id: 'p_landing', widget_tree: [{ type: 'HeroDrop' }] },
+    { id: 'p_charm_pass', widget_tree: [{ type: 'GuestEPass', props: { passMode: 'ticket' } }] },
+    { id: 'p_engraving_queue', widget_tree: [{ type: 'LiveQueuePass', props: { passMode: 'queue' } }] },
+    { id: 'p_ticket', kind: 'ticket', widget_tree: [{ type: 'TicketField' }] }
+  ];
+
+  it('routes explicit queue and ticket submissions to their exact branch pass page', () => {
+    expect(resolveGuestPassPageIndex(branchedPages, { _pass_page_id: 'p_engraving_queue', _pass_mode: 'queue' })).toBe(2);
+    expect(resolveGuestPassPageIndex(branchedPages, { _pass_page_id: 'p_charm_pass', _pass_mode: 'ticket' })).toBe(1);
+    expect(resolveGuestPassPageIndex(branchedPages, {}, { submission_type: 'queue' })).toBe(2);
+    expect(resolveGuestPassPageIndex(branchedPages, {}, { submission_type: 'pass' })).toBe(1);
+  });
+
+  it('routes legacy rows without _pass_page_id using Engraving Order / queue progression vs standard Charm E-Pass', () => {
+    expect(
+      resolveGuestPassPageIndex(branchedPages, {
+        'Engraving Order': [{ id: '1', text: 'RAISSA', fontId: 'font-1', fontName: 'Classic Sans' }]
+      })
+    ).toBe(2);
+    expect(resolveGuestPassPageIndex(branchedPages, {}, { queue_status: 'engraving' })).toBe(2);
+    expect(resolveGuestPassPageIndex(branchedPages, { fullName: 'Viani G' }, { submission_type: 'raffle', queue_status: 'waiting' })).toBe(1);
   });
 });

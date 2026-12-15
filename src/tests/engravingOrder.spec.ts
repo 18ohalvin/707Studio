@@ -114,4 +114,30 @@ describe('EngravingOrder widget & helpers', () => {
     expect(parseOpaqueCssColor('rgba(0, 0, 0, 0)')).toBeNull();
     expect(parseOpaqueCssColor('transparent')).toBeNull();
   });
+
+  it('keeps EngravingOrder editable in Studio canvas mode when setup closes or CLOSE is clicked in summary preview', async () => {
+    const wrapper = mount(EngravingOrderWidget, {
+      props: {
+        widgetProps: {
+          ...createDefaultEngravingOrderProps(),
+          editorPreviewStep: 'summary'
+        },
+        isLive: false,
+        isSelected: true,
+        isSetupOpen: false
+      }
+    });
+
+    // When setup sidebar is closed, the order sheet modal must NOT cover the widget on canvas
+    expect(wrapper.text()).not.toContain('YOUR ORDER');
+
+    // Opening setup with Order Sheet preview selected shows the sheet + CLOSE button
+    await wrapper.setProps({ isSetupOpen: true });
+    expect(wrapper.text()).toContain('YOUR ORDER');
+    const closeBtn = wrapper.findAll('button').find(b => b.text().trim() === 'CLOSE');
+    expect(closeBtn).toBeTruthy();
+
+    await closeBtn!.trigger('click');
+    expect(wrapper.emitted('exit-preview')).toBeTruthy();
+  });
 });

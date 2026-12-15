@@ -270,17 +270,21 @@
           </Transition>
         </div>
 
-        <!-- Print Engraving Orders (Auto-shown on Custom Engraving campaigns) -->
+        <!-- Print Engraving Orders (Selected guests only — single or multi-select) -->
         <button
           v-if="isEngravingOrderProject && primaryView !== 'invited'"
           type="button"
-          @click="printEngravingOrders(selected.size ? selectedRows : sortedRows)"
-          class="editor-glass-btn h-[32px] px-3 rounded-full flex items-center gap-1.5 text-[12px] font-medium cursor-pointer apple-press"
-          :class="isDark ? 'is-dark' : ''"
-          :title="selected.size ? pick('Print engraving orders for selected guests', 'Cetak pesanan ukir tamu terpilih') : pick('Print all filtered engraving orders', 'Cetak semua pesanan ukir yang difilter')"
+          :disabled="selected.size === 0"
+          @click="selected.size && printEngravingOrders(selectedRows)"
+          class="editor-glass-btn h-[32px] px-3 rounded-full flex items-center gap-1.5 text-[12px] font-medium transition-opacity"
+          :class="[
+            isDark ? 'is-dark' : '',
+            selected.size === 0 ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer apple-press'
+          ]"
+          :title="selected.size ? pick('Print engraving orders for {count} selected {unit}', 'Cetak pesanan ukir untuk {count} tamu terpilih', { count: selected.size, unit: selected.size === 1 ? 'guest' : 'guests' }) : pick('Select one or more guests to print engraving orders', 'Pilih satu atau lebih tamu untuk cetak pesanan ukir')"
         >
           <Printer class="w-3.5 h-3.5" />
-          <span>{{ pick('Print Orders', 'Cetak Pesanan') }}</span>
+          <span>{{ pick('Print Orders', 'Cetak Pesanan') }}<template v-if="selected.size > 0"> ({{ selected.size }})</template></span>
         </button>
 
         <!-- Export CSV -->
@@ -1300,40 +1304,57 @@
             </button>
           </div>
 
-          <div class="flex-1 min-h-0 overflow-y-auto px-5 py-6 flex flex-col gap-6">
-            <!-- Identity -->
-            <div class="flex items-center gap-4">
-              <div class="size-14 rounded-full flex items-center justify-center text-[17px] font-medium shrink-0" :class="normalizeStatus(drawerRow.status) === 'winner' ? (isDark ? 'bg-white text-black' : 'bg-black text-white') : (isDark ? 'bg-white/10 text-white border border-white/10' : 'bg-neutral-100 text-neutral-700 border border-black/5')">
+          <div class="flex-1 min-h-0 overflow-y-auto px-5 py-5 flex flex-col gap-5">
+            <!-- Identity & Direct Contact -->
+            <div class="flex items-start gap-3.5">
+              <div class="size-12 rounded-full flex items-center justify-center text-[15px] font-medium shrink-0 mt-0.5" :class="normalizeStatus(drawerRow.status) === 'winner' ? (isDark ? 'bg-white text-black' : 'bg-black text-white') : (isDark ? 'bg-white/10 text-white border border-white/10' : 'bg-neutral-100 text-neutral-700 border border-black/5')">
                 {{ initials(guestName(drawerRow)) }}
               </div>
-              <div class="min-w-0">
-                <h3 class="text-[19px] leading-[24px] font-medium truncate" :class="isDark ? 'text-white' : 'text-black'">{{ guestName(drawerRow) }}</h3>
+              <div class="min-w-0 flex-1 flex flex-col gap-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h3 class="text-[18px] leading-[22px] font-medium truncate" :class="isDark ? 'text-white' : 'text-black'">{{ guestName(drawerRow) }}</h3>
+                  <span
+                    v-if="isVipGuest(drawerRow)"
+                    class="inline-flex items-center px-1.5 py-[1px] rounded-[5px] text-[10px] font-semibold tracking-wide"
+                    :class="isDark ? 'bg-white text-[#111111]' : 'bg-[#111111] text-white'"
+                  >{{ guestLineLabel(drawerRow, customVipLabel) }}</span>
+                  <span
+                    v-if="drawerRow.queue_number"
+                    class="inline-flex items-center px-1.5 py-[1px] rounded-[5px] text-[10px] font-mono font-semibold tabular-nums border"
+                    :class="isDark ? 'border-white/15 bg-white/10 text-white' : 'border-black/10 bg-black/[0.04] text-black'"
+                  >#{{ String(drawerRow.queue_number).padStart(3, '0') }}</span>
+                </div>
+                <div class="flex flex-col gap-0.5 text-[12px]" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">
+                  <a v-if="guestEmail(drawerRow)" :href="`mailto:${guestEmail(drawerRow)}`" class="truncate hover:underline underline-offset-2 w-fit" :class="isDark ? 'text-neutral-300' : 'text-neutral-700'">{{ guestEmail(drawerRow) }}</a>
+                  <span v-else>{{ pick('No email provided', 'Email tidak diisi') }}</span>
+                  <a v-if="guestPhone(drawerRow)" :href="whatsappLink(guestPhone(drawerRow))" target="_blank" rel="noopener" class="font-mono text-[11.5px] hover:underline underline-offset-2 w-fit" :class="isDark ? 'text-neutral-400 hover:text-white' : 'text-neutral-600 hover:text-black'">
+                    WA {{ guestPhone(drawerRow) }}
+                  </a>
+                </div>
                 <p v-if="drawerRow.duplicate_of" class="text-[11px] text-bronze-800 bg-bronze-50 border border-bronze-200 rounded-[6px] px-2 py-1 mt-1 w-fit">
                   {{ pick('Registered more than once — this is an extra entry, and the pass still works at the door.', 'Tamu ini mendaftar lebih dari sekali — ini pendaftaran tambahan, dan tiketnya tetap bisa dipakai di pintu masuk.') }}
                 </p>
-                <p class="text-[12px] truncate" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ guestEmail(drawerRow) || pick('No email provided', 'Email tidak diisi') }}</p>
               </div>
             </div>
 
-            <!-- Access ID card -->
-            <div class="w-full shrink-0 min-h-[168px] rounded-[14px] bg-[#0c0d0e] text-white p-4 relative overflow-hidden flex flex-col justify-between gap-3 shadow-[0_4px_20px_rgba(0,0,0,0.12)] border border-white/10">
+            <!-- Pass & Gate Card -->
+            <div class="w-full shrink-0 rounded-[14px] bg-[#0c0d0e] text-white p-4 relative overflow-hidden flex flex-col justify-between gap-3.5 shadow-[0_4px_20px_rgba(0,0,0,0.12)] border border-white/10">
               <div class="absolute inset-0 opacity-[0.07] hub-grid pointer-events-none" />
               <div class="flex items-center justify-between gap-3 relative z-10">
-                <p class="text-[10px] uppercase tracking-normal text-white/50 font-medium">{{ pick('Pass ID', 'ID Tiket') }}</p>
+                <div class="flex flex-col gap-0.5 min-w-0">
+                  <p class="text-[10px] uppercase tracking-normal text-white/50 font-medium">{{ pick('Pass ID', 'ID Tiket') }}</p>
+                  <span class="font-mono text-[20px] leading-none tracking-normal select-all font-medium">{{ accessId(drawerRow) || '—' }}</span>
+                </div>
                 <button
                   type="button"
                   @click="copy(accessId(drawerRow))"
-                  class="h-[26px] px-2.5 rounded-[7px] bg-white/10 hover:bg-white/20 active:bg-white/25 text-[11px] flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+                  class="h-[28px] px-2.5 rounded-[7px] bg-white/10 hover:bg-white/20 active:bg-white/25 text-[11px] flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
                 >
                   <Copy class="w-3.5 h-3.5" /> {{ pick('Copy', 'Salin') }}
                 </button>
               </div>
-              <!-- The ID sits in the middle of the space between the header and the status lines -->
-              <div class="relative z-10 flex items-center justify-center py-1">
-                <span class="font-mono text-[22px] leading-none tracking-normal text-center break-all select-all font-medium">{{ accessId(drawerRow) || '—' }}</span>
-              </div>
               <div class="relative z-10 border-t border-white/10 pt-3 flex flex-col gap-2">
-                <div class="flex items-center gap-2 text-[11px]" :class="drawerRow.checked_in_at ? 'text-moss-300' : 'text-white/50'">
+                <div class="flex items-center gap-2 text-[11px]" :class="drawerRow.checked_in_at ? 'text-moss-300' : 'text-white/55'">
                   <span class="size-1.5 rounded-full shrink-0" :class="drawerRow.checked_in_at ? 'bg-moss-300' : 'bg-white/30'" />
                   <span class="truncate">{{
                     drawerRow.checked_in_at
@@ -1349,7 +1370,7 @@
                     {{ pick('Checked out {time}', 'Check-out {time}', { time: formatDateTime(drawerRow.checked_out_at) }) }}<template v-if="formatStayDuration(drawerRow.checked_in_at, drawerRow.checked_out_at)"> · {{ formatStayDuration(drawerRow.checked_in_at, drawerRow.checked_out_at) }}</template>
                   </span>
                 </div>
-                <div class="flex items-center justify-between gap-2 text-[11px] text-white/50">
+                <div class="flex items-center justify-between gap-2 text-[11px] text-white/55">
                   <span class="truncate">{{ drawerRow.ticket_emailed_at ? pick('Pass emailed {time}', 'Tiket terkirim {time}', { time: formatDateTime(drawerRow.ticket_emailed_at) }) : pick('Pass not sent yet', 'Tiket belum dikirim') }}</span>
                   <button
                     type="button"
@@ -1380,87 +1401,7 @@
               </div>
             </div>
 
-            <!-- Answers -->
-            <div class="flex flex-col gap-2">
-              <p class="text-[10.5px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Form answers', 'Jawaban formulir') }}</p>
-              <div class="rounded-[12px] border divide-y" :class="isDark ? 'border-white/10 bg-white/[0.04] divide-white/10 text-neutral-300' : 'border-black/[0.08] bg-white divide-black/5 text-black'">
-                <div class="flex items-start justify-between gap-4 px-3.5 py-2.5">
-                  <span class="text-[12px] font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">WhatsApp</span>
-                  <a v-if="guestPhone(drawerRow)" :href="whatsappLink(guestPhone(drawerRow))" target="_blank" rel="noopener" class="text-[12px] font-mono text-right hover:underline underline-offset-2" :class="isDark ? 'text-white' : 'text-black'">{{ guestPhone(drawerRow) }}</a>
-                  <span v-else class="text-[12px] text-neutral-400">—</span>
-                </div>
-                <div v-for="item in drawerFieldItems" :key="item.key" class="flex items-start justify-between gap-4 px-3.5 py-2.5">
-                  <span class="text-[12px] font-light shrink-0 max-w-[45%]" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ item.label }}</span>
-                  <div v-if="item.docs.length" class="flex flex-col items-end gap-1.5">
-                    <div v-for="(doc, dIdx) in item.docs" :key="doc.url || dIdx" class="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        @click="openDocPreview(item.docs, dIdx, `${guestName(drawerRow)} — ${item.label}`)"
-                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] text-[11.5px] font-707 font-medium cursor-pointer transition-all"
-                        :class="isDark ? 'bg-white/10 text-white hover:bg-white/20' : 'bg-black text-white hover:bg-neutral-800 shadow-xs'"
-                      >
-                        <img v-if="isImageDocument(doc)" :src="doc.url" alt="" class="size-4 rounded-[3px] object-cover bg-white/20" />
-                        <FileText v-else class="size-3.5" />
-                        <span class="truncate max-w-[150px]">{{ doc.name || pick('Preview File', 'Lihat File') }}</span>
-                      </button>
-                      <a
-                        :href="doc.url"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="size-7 rounded-[6px] border flex items-center justify-center transition-colors"
-                        :class="isDark ? 'border-white/15 text-neutral-300 hover:bg-white/10' : 'border-black/15 text-neutral-700 hover:bg-black/5'"
-                        :title="pick('Open in new tab', 'Buka di tab baru')"
-                      >
-                        <ExternalLink class="size-3.5" />
-                      </a>
-                    </div>
-                  </div>
-                  <div v-else-if="item.chips.length" class="flex flex-wrap justify-end gap-1 max-w-[55%]">
-                    <span
-                      v-for="chip in item.chips"
-                      :key="chip"
-                      class="inline-flex items-center px-2 py-0.5 rounded-[5px] text-[11px] font-normal border"
-                      :class="isDark ? 'border-white/15 bg-white/10 text-white' : 'border-black/10 bg-neutral-100 text-neutral-800'"
-                    >
-                      {{ chip }}
-                    </span>
-                  </div>
-                  <span v-else class="text-[12px] text-right break-words min-w-0 font-light" :class="item.text ? (isDark ? 'text-white' : 'text-black') : 'text-neutral-400'">{{ item.text || '—' }}</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Menu Wishlist Breakdown (Auto-shown when guest has F&B wishlist items) -->
-            <div v-if="drawerWishlistItems.length" class="flex flex-col gap-2">
-              <div class="flex items-center justify-between">
-                <p class="text-[10.5px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">
-                  {{ pick('Menu Wishlist', 'Wishlist Menu') }}
-                </p>
-                <span class="text-[11px] font-medium tabular-nums text-[#0D72CB]">
-                  {{ guestWishlistTotalQty(drawerRow) }} {{ guestWishlistTotalQty(drawerRow) === 1 ? pick('item', 'item') : pick('items', 'item') }}
-                </span>
-              </div>
-              <div class="rounded-[12px] border divide-y text-[12px]" :class="isDark ? 'border-white/10 bg-white/[0.04] divide-white/10 text-neutral-300' : 'border-black/[0.08] bg-white divide-black/5 text-black'">
-                <div
-                  v-for="(wItem, wi) in drawerWishlistItems"
-                  :key="`${wItem.name}-${wItem.variant || ''}-${wi}`"
-                  class="flex items-baseline justify-between gap-3 px-3.5 py-2.5"
-                >
-                  <div class="flex items-baseline gap-2 min-w-0">
-                    <span class="font-semibold tabular-nums text-[#0D72CB] shrink-0">{{ wItem.qty }}×</span>
-                    <div class="min-w-0">
-                      <p class="font-medium truncate" :class="isDark ? 'text-white' : 'text-black'">{{ wItem.name }}</p>
-                      <p v-if="wItem.variant" class="text-[11px] truncate" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ wItem.variant }}</p>
-                    </div>
-                  </div>
-                  <span v-if="wItem.price" class="font-mono text-[11.5px] shrink-0 tabular-nums" :class="isDark ? 'text-neutral-300' : 'text-neutral-600'">
-                    {{ wItem.price }}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Engraving Order Breakdown (Auto-shown when guest has custom engraving items — with Print + 1-click copy for laser operator) -->
+            <!-- Engraving Order Breakdown (Prioritized when present — with Print + 1-click copy) -->
             <div v-if="drawerEngravingItems.length" class="flex flex-col gap-2">
               <div class="flex items-center justify-between gap-2">
                 <p class="text-[10.5px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">
@@ -1520,9 +1461,84 @@
               </div>
             </div>
 
+            <!-- Menu Wishlist Breakdown (Auto-shown when guest has F&B wishlist items) -->
+            <div v-if="drawerWishlistItems.length" class="flex flex-col gap-2">
+              <div class="flex items-center justify-between">
+                <p class="text-[10.5px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">
+                  {{ pick('Menu Wishlist', 'Wishlist Menu') }}
+                </p>
+                <span class="text-[11px] font-medium tabular-nums text-[#0D72CB]">
+                  {{ guestWishlistTotalQty(drawerRow) }} {{ guestWishlistTotalQty(drawerRow) === 1 ? pick('item', 'item') : pick('items', 'item') }}
+                </span>
+              </div>
+              <div class="rounded-[12px] border divide-y text-[12px]" :class="isDark ? 'border-white/10 bg-white/[0.04] divide-white/10 text-neutral-300' : 'border-black/[0.08] bg-white divide-black/5 text-black'">
+                <div
+                  v-for="(wItem, wi) in drawerWishlistItems"
+                  :key="`${wItem.name}-${wItem.variant || ''}-${wi}`"
+                  class="flex items-baseline justify-between gap-3 px-3.5 py-2.5"
+                >
+                  <div class="flex items-baseline gap-2 min-w-0">
+                    <span class="font-semibold tabular-nums text-[#0D72CB] shrink-0">{{ wItem.qty }}×</span>
+                    <div class="min-w-0">
+                      <p class="font-medium truncate" :class="isDark ? 'text-white' : 'text-black'">{{ wItem.name }}</p>
+                      <p v-if="wItem.variant" class="text-[11px] truncate" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ wItem.variant }}</p>
+                    </div>
+                  </div>
+                  <span v-if="wItem.price" class="font-mono text-[11.5px] shrink-0 tabular-nums" :class="isDark ? 'text-neutral-300' : 'text-neutral-600'">
+                    {{ wItem.price }}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Custom Form Answers (Deduplicated & auto-filtered to answered branch items only) -->
+            <div v-if="drawerFieldItems.length" class="flex flex-col gap-2">
+              <p class="text-[10.5px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Additional details', 'Detail tambahan') }}</p>
+              <div class="rounded-[12px] border divide-y" :class="isDark ? 'border-white/10 bg-white/[0.04] divide-white/10 text-neutral-300' : 'border-black/[0.08] bg-white divide-black/5 text-black'">
+                <div v-for="item in drawerFieldItems" :key="item.key" class="flex items-start justify-between gap-4 px-3.5 py-2.5">
+                  <span class="text-[12px] font-light shrink-0 max-w-[45%]" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ item.label }}</span>
+                  <div v-if="item.docs.length" class="flex flex-col items-end gap-1.5">
+                    <div v-for="(doc, dIdx) in item.docs" :key="doc.url || dIdx" class="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        @click="openDocPreview(item.docs, dIdx, `${guestName(drawerRow)} — ${item.label}`)"
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] text-[11.5px] font-707 font-medium cursor-pointer transition-all"
+                        :class="isDark ? 'bg-white/10 text-white hover:bg-white/20' : 'bg-black text-white hover:bg-neutral-800 shadow-xs'"
+                      >
+                        <img v-if="isImageDocument(doc)" :src="doc.url" alt="" class="size-4 rounded-[3px] object-cover bg-white/20" />
+                        <FileText v-else class="size-3.5" />
+                        <span class="truncate max-w-[150px]">{{ doc.name || pick('Preview File', 'Lihat File') }}</span>
+                      </button>
+                      <a
+                        :href="doc.url"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="size-7 rounded-[6px] border flex items-center justify-center transition-colors"
+                        :class="isDark ? 'border-white/15 text-neutral-300 hover:bg-white/10' : 'border-black/15 text-neutral-700 hover:bg-black/5'"
+                        :title="pick('Open in new tab', 'Buka di tab baru')"
+                      >
+                        <ExternalLink class="size-3.5" />
+                      </a>
+                    </div>
+                  </div>
+                  <div v-else-if="item.chips.length" class="flex flex-wrap justify-end gap-1 max-w-[55%]">
+                    <span
+                      v-for="chip in item.chips"
+                      :key="chip"
+                      class="inline-flex items-center px-2 py-0.5 rounded-[5px] text-[11px] font-normal border"
+                      :class="isDark ? 'border-white/15 bg-white/10 text-white' : 'border-black/10 bg-neutral-100 text-neutral-800'"
+                    >
+                      {{ chip }}
+                    </span>
+                  </div>
+                  <span v-else class="text-[12px] text-right break-words min-w-0 font-light" :class="item.text ? (isDark ? 'text-white' : 'text-black') : 'text-neutral-400'">{{ item.text || '—' }}</span>
+                </div>
+              </div>
+            </div>
+
             <!-- Meta -->
             <div class="flex flex-col gap-2">
-              <p class="text-[10.5px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Registration details', 'Info pendaftaran') }}</p>
+              <p class="text-[10.5px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Activity', 'Aktivitas') }}</p>
               <div class="rounded-[12px] border divide-y text-[12px]" :class="isDark ? 'border-white/10 bg-white/[0.04] divide-white/10 text-neutral-300' : 'border-black/[0.08] bg-white divide-black/5 text-black'">
                 <div v-if="hasVipLine || isVipGuest(drawerRow)" class="flex justify-between items-center px-3.5 py-2.5">
                   <span class="font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Line / Tier', 'Jalur / Tier') }}</span>
@@ -1541,13 +1557,12 @@
                   <span class="font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Party Size', 'Jumlah Tamu') }}</span>
                   <span class="font-medium" :class="isDark ? 'text-white' : 'text-black'">{{ pick('{count} pax', '{count} orang', { count: drawerRow.party_size || 1 }) }}</span>
                 </div>
-                <div class="flex justify-between px-3.5 py-2.5"><span class="font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Event', 'Acara') }}</span><span class="text-right truncate ml-4 font-light" :class="isDark ? 'text-white' : 'text-black'">{{ campaignTitle(drawerRow.page_id) }}</span></div>
                 <div class="flex justify-between px-3.5 py-2.5">
-                  <span class="font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Check-In Time', 'Waktu Check-In') }}</span>
+                  <span class="font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Check-In', 'Check-In') }}</span>
                   <span class="tabular-nums font-mono font-medium" :class="drawerRow.checked_in_at ? (isDark ? 'text-white' : 'text-black') : 'text-neutral-400'">{{ drawerRow.checked_in_at ? formatDateTime(drawerRow.checked_in_at) : '—' }}</span>
                 </div>
-                <div class="flex justify-between items-center px-3.5 py-2.5">
-                  <span class="font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Check-Out Time', 'Waktu Check-Out') }}</span>
+                <div v-if="isGuestCheckedOut(drawerRow) || isGuestInside(drawerRow)" class="flex justify-between items-center px-3.5 py-2.5">
+                  <span class="font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Check-Out', 'Check-Out') }}</span>
                   <span v-if="isGuestCheckedOut(drawerRow)" class="tabular-nums font-mono font-medium" :class="isDark ? 'text-white' : 'text-black'">{{ formatDateTime(drawerRow.checked_out_at) }}</span>
                   <span
                     v-else-if="isGuestInside(drawerRow)"
@@ -1567,14 +1582,12 @@
                           : (isEngravingOrderProject ? pick('In Engraving Queue', 'Dalam Antrean Ukir') : pick('Inside', 'Di dalam')))
                     }}
                   </span>
-                  <span v-else class="text-neutral-400 font-mono">—</span>
                 </div>
                 <div v-if="formatStayDuration(drawerRow.checked_in_at, drawerRow.checked_out_at)" class="flex justify-between px-3.5 py-2.5">
                   <span class="font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Duration', 'Durasi') }}</span>
                   <span class="tabular-nums font-mono font-medium" :class="isDark ? 'text-white' : 'text-black'">{{ formatStayDuration(drawerRow.checked_in_at, drawerRow.checked_out_at) }}</span>
                 </div>
-                <div class="flex justify-between px-3.5 py-2.5"><span class="font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Registered', 'Waktu Daftar') }}</span><span class="tabular-nums font-light" :class="isDark ? 'text-white' : 'text-black'">{{ formatDateTime(drawerRow.created_at) }}</span></div>
-                <div class="flex justify-between px-3.5 py-2.5"><span class="font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Guest ID', 'ID Tamu') }}</span><span class="font-mono text-[11px] truncate ml-4 font-light text-neutral-400">{{ drawerRow.id }}</span></div>
+                <div class="flex justify-between px-3.5 py-2.5"><span class="font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Registered', 'Terdaftar') }}</span><span class="tabular-nums font-light" :class="isDark ? 'text-white' : 'text-black'">{{ formatDateTime(drawerRow.created_at) }}</span></div>
               </div>
             </div>
           </div>
@@ -2024,7 +2037,7 @@ import {
 import {
   type FormFieldDef, type SchemaFieldKind, type DocumentAttachment,
   extractProjectFormSchema, resolveFieldValue, formatSchemaAnswer, archivedAnswerKeys,
-  extractDocuments, isImageDocument, extractChoiceChips, fieldFilterOptions
+  extractDocuments, isImageDocument, extractChoiceChips, fieldFilterOptions, normalizeFieldKey
 } from './formSchema.ts';
 
 const props = withDefaults(defineProps<{
@@ -2787,6 +2800,10 @@ function escapePrintHtml(raw: unknown): string {
 }
 
 function printEngravingOrders(candidates: Submission[]) {
+  if (!Array.isArray(candidates) || candidates.length === 0) {
+    emit('toast', pick('Select at least one guest to print engraving orders.', 'Pilih minimal satu tamu untuk mencetak pesanan ukir.'));
+    return;
+  }
   const orders = candidates
     .map(guest => ({ guest, items: parseGuestEngraving(guest) }))
     .filter(entry => entry.items.length > 0);
@@ -2977,7 +2994,7 @@ const archivedKeys = computed(() =>
 
 const dynamicFormFields = computed(() =>
   schemaFields.value.filter(
-    f => !(f.isPrimaryIdentity && (f.identityRole === 'name' || f.identityRole === 'phone' || f.identityRole === 'email'))
+    f => f.identityRole !== 'name' && f.identityRole !== 'phone' && f.identityRole !== 'email'
   )
 );
 
@@ -3119,6 +3136,15 @@ function formatCustomAnswer(s: Submission | null, key: string): string {
 }
 
 const DEFAULT_HIDDEN = ['email', 'party_size', 'created_at'];
+function computedDefaultHidden(fields: FormFieldDef[] = schemaFields.value): string[] {
+  const keys = [...DEFAULT_HIDDEN];
+  for (const f of fields) {
+    if (f.identityRole === 'first_name' || f.identityRole === 'last_name' || f.isDisclaimer) {
+      keys.push(f.key);
+    }
+  }
+  return keys;
+}
 function prefsStorageKey(pageId?: string): string {
   return pageId ? `hub_guest_table_prefs:${pageId}` : 'hub_guest_table_prefs';
 }
@@ -3126,30 +3152,26 @@ function loadTablePrefs(pageId?: string) {
   try {
     const raw = localStorage.getItem(prefsStorageKey(pageId)) || localStorage.getItem('hub_guest_table_prefs') || '{}';
     const parsed = JSON.parse(raw);
-    if (!parsed.v || parsed.v < 3) {
-      return { hidden: DEFAULT_HIDDEN, compact: !!parsed.compact, v: 4 };
-    }
-    if (parsed.v < 4) {
-      const migrated = Array.isArray(parsed.hidden)
-        ? parsed.hidden.filter((k: string) => k !== 'checked_out_at')
-        : DEFAULT_HIDDEN;
-      return { hidden: migrated, compact: !!parsed.compact, v: 4 };
+    if (!parsed.v || parsed.v < 5) {
+      return { hidden: computedDefaultHidden(), compact: !!parsed.compact, v: 5 };
     }
     return parsed;
   } catch {
-    return { hidden: DEFAULT_HIDDEN, compact: false, v: 4 };
+    return { hidden: computedDefaultHidden(), compact: false, v: 5 };
   }
 }
 
 const initialPrefs = loadTablePrefs(props.pageId);
-const hiddenColumns = ref<Set<string>>(new Set(initialPrefs.hidden ?? DEFAULT_HIDDEN));
+const hiddenColumns = ref<Set<string>>(new Set(initialPrefs.hidden ?? computedDefaultHidden()));
+const explicitlyShownColumns = ref<Set<string>>(new Set(Array.isArray(initialPrefs.shown) ? initialPrefs.shown : []));
 const compact = ref<boolean>(!!initialPrefs.compact);
 const isColumnsOpen = ref(false);
 const columnsMenuRef = ref<HTMLElement | null>(null);
 
 watch(() => props.pageId, (nextId) => {
   const prefs = loadTablePrefs(nextId);
-  hiddenColumns.value = new Set(prefs.hidden ?? DEFAULT_HIDDEN);
+  hiddenColumns.value = new Set(prefs.hidden ?? computedDefaultHidden());
+  explicitlyShownColumns.value = new Set(Array.isArray(prefs.shown) ? prefs.shown : []);
   compact.value = !!prefs.compact;
   dateFilter.value = 'all';
   lineFilter.value = 'all';
@@ -3158,18 +3180,38 @@ watch(() => props.pageId, (nextId) => {
   uploadFilter.value = 'all';
 });
 
-watch([hiddenColumns, compact], () => {
+watch(
+  schemaFields,
+  (fields) => {
+    const next = new Set(hiddenColumns.value);
+    let changed = false;
+    for (const f of fields) {
+      if ((f.identityRole === 'first_name' || f.identityRole === 'last_name' || f.isDisclaimer) && !explicitlyShownColumns.value.has(f.key)) {
+        if (!next.has(f.key)) {
+          next.add(f.key);
+          changed = true;
+        }
+      }
+    }
+    if (changed) hiddenColumns.value = next;
+  },
+  { immediate: true }
+);
+
+watch([hiddenColumns, explicitlyShownColumns, compact], () => {
   try {
     localStorage.setItem(prefsStorageKey(props.pageId), JSON.stringify({
       hidden: [...hiddenColumns.value],
+      shown: [...explicitlyShownColumns.value],
       compact: compact.value,
-      v: 4
+      v: 5
     }));
   } catch { /* ignore */ }
 }, { deep: true });
 
 function resetColumnPrefs() {
-  hiddenColumns.value = new Set(DEFAULT_HIDDEN);
+  explicitlyShownColumns.value = new Set();
+  hiddenColumns.value = new Set(computedDefaultHidden());
 }
 
 const toggleableColumns = computed(() => allColumns.value.filter(c => c.key !== 'guest'));
@@ -3179,9 +3221,17 @@ const archivedToggleColumns = computed(() => toggleableColumns.value.filter(c =>
 const visibleColumns = computed(() => allColumns.value.filter(c => !hiddenColumns.value.has(c.key)));
 
 function toggleColumn(key: string) {
-  const next = new Set(hiddenColumns.value);
-  next.has(key) ? next.delete(key) : next.add(key);
-  hiddenColumns.value = next;
+  const nextHidden = new Set(hiddenColumns.value);
+  const nextShown = new Set(explicitlyShownColumns.value);
+  if (nextHidden.has(key)) {
+    nextHidden.delete(key);
+    nextShown.add(key);
+  } else {
+    nextHidden.add(key);
+    nextShown.delete(key);
+  }
+  hiddenColumns.value = nextHidden;
+  explicitlyShownColumns.value = nextShown;
 }
 
 const rowPad = computed(() => (compact.value ? 'py-1.5' : 'py-2.5'));
@@ -3586,29 +3636,48 @@ const drawerFieldItems = computed(() => {
   if (!row) return [];
 
   const items: Array<{ key: string; label: string; docs: DocumentAttachment[]; chips: string[]; text: string }> = [];
+  const seenLabels = new Set<string>();
 
-  // 1. All non-WhatsApp fields from the Editor schema in exact order (including Email if collected)
+  // 1. Non-identity custom fields from the Editor schema that this guest actually answered
   for (const f of schemaFields.value) {
-    if (f.isPrimaryIdentity && (f.identityRole === 'name' || f.identityRole === 'phone')) continue;
+    if (
+      f.identityRole === 'name' ||
+      f.identityRole === 'email' ||
+      f.identityRole === 'phone' ||
+      f.identityRole === 'first_name' ||
+      f.identityRole === 'last_name'
+    ) {
+      continue;
+    }
     const raw = resolveFieldValue(row, f);
     const docs = extractDocuments(raw);
     const chips = !docs.length && (f.kind === 'choice' || f.kind === 'select') ? extractChoiceChips(raw) : [];
-    const text = formatSchemaAnswer(row, f);
+    const text = formatSchemaAnswer(row, f).trim();
+    if (!docs.length && !chips.length && (!text || text === '—')) continue;
+    const normLabel = normalizeFieldKey(f.label);
+    if (seenLabels.has(normLabel)) continue;
+    seenLabels.add(normLabel);
     items.push({ key: f.key, label: f.label, docs, chips, text });
   }
 
-  // 2. Any archived / legacy form_data keys present on this row
+  // 2. Any non-empty archived / legacy form_data keys present on this row
   const own = Object.keys(row.form_data || {});
   const archivedForRow = customFieldKeys([row]).filter(k => own.includes(k) && archivedKeys.value.includes(k));
   for (const k of archivedForRow) {
     const raw = row.form_data?.[k];
     const docs = extractDocuments(raw);
+    const text = formatCustomAnswer(row, k).trim();
+    if (!docs.length && (!text || text === '—')) continue;
+    const label = formatColumnLabel(k);
+    const normLabel = normalizeFieldKey(label);
+    if (seenLabels.has(normLabel)) continue;
+    seenLabels.add(normLabel);
     items.push({
       key: `arch:${k}`,
-      label: formatColumnLabel(k),
+      label,
       docs,
       chips: [],
-      text: formatCustomAnswer(row, k)
+      text
     });
   }
 
