@@ -334,7 +334,8 @@ import { logoImageWidth } from './logoSize.ts';
 import {
   resolveCampaignEventConfig,
   resolveEventSession,
-  reconcileLivePassSessions
+  reconcileLivePassSessions,
+  isDisclaimerChoiceWidget
 } from '../../utils/eventDate.ts';
 import { useI18n } from '../../i18n/index.ts';
 import { formatAccessCode } from '../hub/hubUtils.ts';
@@ -510,7 +511,7 @@ const showQueueBadge = computed(() =>
 
 const displaySessions = computed<{ label: string; sublabel?: string }[]>(() => {
   const hasChoiceWidget = allWidgets.value.some(
-    w => w.type === 'MultipleChoice' && Array.isArray(w.props?.options) && w.props.options.length > 0
+    w => w.type === 'MultipleChoice' && !isDisclaimerChoiceWidget(w) && Array.isArray(w.props?.options) && w.props.options.length > 0
   );
   const campaignEventConfig =
     injectedContext?.eventConfig ||
@@ -525,7 +526,9 @@ const displaySessions = computed<{ label: string; sublabel?: string }[]>(() => {
     return reconcileLivePassSessions(livePass.sessions, resolvedSession, hasChoiceWidget)
       .map(s => ({ label: s.label, sublabel: s.sublabel }));
   }
-  const choiceWidget = allWidgets.value.find(w => w.type === 'MultipleChoice' && Array.isArray(w.props?.options) && w.props.options.length > 0);
+  const choiceWidget = allWidgets.value.find(
+    w => w.type === 'MultipleChoice' && !isDisclaimerChoiceWidget(w) && Array.isArray(w.props?.options) && w.props.options.length > 0
+  );
   if (choiceWidget) {
     return choiceWidget.props.options.slice(0, 3).map((o: any) => ({
       label: String(o.label || 'Session Pass'),

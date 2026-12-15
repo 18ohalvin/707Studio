@@ -197,6 +197,11 @@ export function resolveEventSession(opts: {
   };
 }
 
+export function isDisclaimerChoiceWidget(widget: any): boolean {
+  const variant = widget?.props?.variant;
+  return variant === 'disclaimer-checklist' || variant === 'disclaimer-agree';
+}
+
 /**
  * Reconciles sessions stored on a guest's pass against the campaign's real configured
  * event session. Preserves genuine guest picks (MultipleChoice options or real dates),

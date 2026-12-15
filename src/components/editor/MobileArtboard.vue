@@ -5209,7 +5209,8 @@ import { blackenLogo } from './ticket/blackLogo.ts';
 import {
   resolveCampaignEventConfig,
   resolveEventSession,
-  reconcileLivePassSessions
+  reconcileLivePassSessions,
+  isDisclaimerChoiceWidget
 } from '../../utils/eventDate.ts';
 import { useEditorStore } from '../../stores/editorStore.ts';
 import { usePresenceStore } from '../../stores/presenceStore.ts';
@@ -10921,7 +10922,7 @@ function selectedSessionsIn(widgets: any[]): PassSession[] {
     sublabel: opt.sublabel || '',
     description: opt.description || ''
   });
-  for (const cw of widgets.filter(w => w.type === 'MultipleChoice')) {
+  for (const cw of widgets.filter(w => w.type === 'MultipleChoice' && !isDisclaimerChoiceWidget(w))) {
     const selected = (cw.props?.selectedValues || []) as string[];
     const picked = (cw.props?.options || []).filter((opt: any) => selected.includes(opt.id));
     if (picked.length) return picked.map(toSession);
@@ -10950,8 +10951,8 @@ function getValidForSessions(widget: any) {
     return reconcileLivePassSessions(livePass!.sessions, resolvedSession, false);
   }
 
-  // 1. Check if user selected any options in MultipleChoice widgets across pages
-  const choiceWidgets = editorStore.pages.flatMap(p => p.widget_tree).filter(w => w.type === 'MultipleChoice');
+  // 1. Check if user selected any options in MultipleChoice widgets across pages (excluding Legal Disclaimers)
+  const choiceWidgets = editorStore.pages.flatMap(p => p.widget_tree).filter(w => w.type === 'MultipleChoice' && !isDisclaimerChoiceWidget(w));
   
   for (const cw of choiceWidgets) {
     if (cw.props?.selectedValues && cw.props.selectedValues.length > 0) {

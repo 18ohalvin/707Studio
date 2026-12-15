@@ -6,6 +6,7 @@
  * deliberately quiet — a fashion house says "Fully reserved", not "SOLD OUT!".
  */
 import type { InjectionKey, Ref } from 'vue';
+import { isDisclaimerChoiceWidget } from '../utils/eventDate.ts';
 
 export interface PlacesInfo {
   capacity: number | null;
@@ -100,7 +101,7 @@ export function collectPicks(pages: Array<{ widget_tree?: any[] }>): PickInput[]
   const picks: PickInput[] = [];
   for (const page of pages) {
     for (const w of page.widget_tree || []) {
-      if (w?.type !== 'MultipleChoice' || !w.id) continue;
+      if (w?.type !== 'MultipleChoice' || !w.id || isDisclaimerChoiceWidget(w)) continue;
       const options = (w.props?.options || []) as any[];
       const known = new Set(options.map((o: any) => o.id));
       let selected = ((w.props?.selectedValues || []) as string[]).filter(id => known.has(id));
