@@ -270,6 +270,19 @@
           </Transition>
         </div>
 
+        <!-- Print Engraving Orders (Auto-shown on Custom Engraving campaigns) -->
+        <button
+          v-if="isEngravingOrderProject && primaryView !== 'invited'"
+          type="button"
+          @click="printEngravingOrders(selected.size ? selectedRows : sortedRows)"
+          class="editor-glass-btn h-[32px] px-3 rounded-full flex items-center gap-1.5 text-[12px] font-medium cursor-pointer apple-press"
+          :class="isDark ? 'is-dark' : ''"
+          :title="selected.size ? pick('Print engraving orders for selected guests', 'Cetak pesanan ukir tamu terpilih') : pick('Print all filtered engraving orders', 'Cetak semua pesanan ukir yang difilter')"
+        >
+          <Printer class="w-3.5 h-3.5" />
+          <span>{{ pick('Print Orders', 'Cetak Pesanan') }}</span>
+        </button>
+
         <!-- Export CSV -->
         <button
           id="guest-export-csv"
@@ -385,6 +398,51 @@
                 :class="primaryView === t.id ? 'text-[#0D72CB] font-semibold' : 'opacity-50'"
               >
                 {{ t.count }}
+              </span>
+            </button>
+          </div>
+
+          <!-- VIP / Public Line Filter Pills (Auto-shown when VIP is configured or VIP guests exist) -->
+          <div
+            v-if="hasVipLine && primaryView !== 'invited'"
+            class="studio-segmented-track shrink-0"
+            :class="isDark ? 'is-dark' : ''"
+            :aria-label="pick('Filter by guest line', 'Filter jalur tamu')"
+          >
+            <button
+              type="button"
+              @click="lineFilter = 'all'"
+              class="studio-segmented-tab h-[28px] px-2.5 cursor-pointer whitespace-nowrap text-[11.5px] inline-flex items-center gap-1"
+              :class="[isDark ? 'is-dark' : '', lineFilter === 'all' ? 'is-active' : '']"
+            >
+              <span>{{ pick('All Lines', 'Semua Jalur') }}</span>
+            </button>
+            <button
+              type="button"
+              @click="lineFilter = 'vip'"
+              class="studio-segmented-tab h-[28px] px-2.5 cursor-pointer whitespace-nowrap text-[11.5px] inline-flex items-center gap-1.5"
+              :class="[isDark ? 'is-dark' : '', lineFilter === 'vip' ? 'is-active' : '']"
+            >
+              <span>{{ customVipLabel }}</span>
+              <span
+                class="tabular-nums text-[10.5px]"
+                :class="lineFilter === 'vip' ? 'text-[#0D72CB] font-semibold' : 'opacity-50'"
+              >
+                {{ vipDayCount }}
+              </span>
+            </button>
+            <button
+              type="button"
+              @click="lineFilter = 'public'"
+              class="studio-segmented-tab h-[28px] px-2.5 cursor-pointer whitespace-nowrap text-[11.5px] inline-flex items-center gap-1.5"
+              :class="[isDark ? 'is-dark' : '', lineFilter === 'public' ? 'is-active' : '']"
+            >
+              <span>{{ pick('Public', 'Reguler') }}</span>
+              <span
+                class="tabular-nums text-[10.5px]"
+                :class="lineFilter === 'public' ? 'text-[#0D72CB] font-semibold' : 'opacity-50'"
+              >
+                {{ publicDayCount }}
               </span>
             </button>
           </div>
@@ -663,6 +721,11 @@
                     <div class="flex items-center gap-2">
                       <span class="text-[13px] font-medium truncate max-w-[260px]" :class="isDark ? 'text-white' : 'text-black'">{{ guestName(s) }}</span>
                       <span
+                        v-if="isVipGuest(s)"
+                        class="shrink-0 px-1.5 py-[1px] rounded-[4px] text-[9.5px] font-semibold tracking-wide"
+                        :class="isDark ? 'bg-white text-[#111111]' : 'bg-[#111111] text-white'"
+                      >{{ guestLineLabel(s, customVipLabel) }}</span>
+                      <span
                         v-if="s.duplicate_of"
                         class="shrink-0 px-1.5 py-0.2 rounded-[4px] bg-bronze-50 border border-bronze-200 text-bronze-800 text-[9.5px] font-medium tracking-wide"
                         :title="pick('Duplicate registration', 'Pendaftaran duplikat')"
@@ -701,6 +764,24 @@
                   <span class="font-mono text-[11px] tracking-wider" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ accessId(s) }}</span>
                 </td>
 
+                <!-- Line / Tier Column (VIP / Custom VIP Label vs Public) -->
+                <td v-else-if="col.key === 'guest_type'" class="px-3.5 whitespace-nowrap" :class="rowPad">
+                  <span
+                    v-if="isVipGuest(s)"
+                    class="inline-flex items-center px-2 py-0.5 rounded-[5px] text-[10.5px] font-semibold tracking-wide"
+                    :class="isDark ? 'bg-white text-[#111111]' : 'bg-[#111111] text-white'"
+                  >
+                    {{ guestLineLabel(s, customVipLabel) }}
+                  </span>
+                  <span
+                    v-else
+                    class="inline-flex items-center px-2 py-0.5 rounded-[5px] text-[10.5px] font-medium border"
+                    :class="isDark ? 'border-white/10 text-neutral-400 bg-white/[0.03]' : 'border-black/[0.08] text-neutral-500 bg-black/[0.02]'"
+                  >
+                    {{ pick('Public', 'Reguler') }}
+                  </span>
+                </td>
+
                 <td v-else-if="col.key === 'campaign'" class="px-3.5 text-[12px] whitespace-nowrap max-w-[180px] truncate" :class="[rowPad, isDark ? 'text-neutral-400' : 'text-neutral-600']">{{ campaignTitle(s.page_id) }}</td>
 
                 <td v-else-if="col.key === 'party_size'" class="px-3.5 text-[12px] font-mono whitespace-nowrap" :class="rowPad">
@@ -731,23 +812,50 @@
                   <span v-else class="text-neutral-400 text-[11.5px]">—</span>
                 </td>
 
-                <!-- Auto-Activated Engraving Order Column -->
+                <!-- Auto-Activated Engraving Columns: Engraving Text + Engraving Font -->
                 <td
-                  v-else-if="col.key === 'engraving_order'"
-                  class="px-3.5 text-[12px] whitespace-nowrap max-w-[260px]"
+                  v-else-if="col.key === 'engraving_text'"
+                  class="px-3.5 text-[12px] max-w-[240px]"
                   :class="rowPad"
                   :title="formatGuestEngravingSummary(s)"
                 >
-                  <div v-if="parseGuestEngraving(s).length" class="flex items-center gap-1.5 min-w-0">
-                    <span
-                      class="inline-flex items-center px-1.5 py-[1px] rounded-[5px] text-[10.5px] font-semibold tabular-nums shrink-0"
-                      :class="isDark ? 'bg-white/15 text-white' : 'bg-black/10 text-black'"
+                  <div v-if="parseGuestEngraving(s).length" class="flex flex-col gap-0.5 min-w-0">
+                    <div
+                      v-for="(eItem, ei) in parseGuestEngraving(s)"
+                      :key="`et-${s.id}-${ei}`"
+                      class="flex items-baseline gap-1.5 min-w-0"
                     >
-                      {{ parseGuestEngraving(s).length }}×
-                    </span>
-                    <span class="truncate text-[12px]" :class="isDark ? 'text-neutral-200' : 'text-neutral-800'">
-                      {{ formatGuestEngravingCompact(s) }}
-                    </span>
+                      <span
+                        v-if="parseGuestEngraving(s).length > 1"
+                        class="text-[10.5px] font-mono tabular-nums opacity-45 shrink-0"
+                      >{{ ei + 1 }}.</span>
+                      <span class="font-medium truncate" :class="isDark ? 'text-white' : 'text-neutral-900'">
+                        {{ eItem.text }}
+                      </span>
+                    </div>
+                  </div>
+                  <span v-else class="text-neutral-400 text-[11.5px]">—</span>
+                </td>
+
+                <td
+                  v-else-if="col.key === 'engraving_font'"
+                  class="px-3.5 text-[12px] whitespace-nowrap max-w-[200px]"
+                  :class="rowPad"
+                >
+                  <div v-if="parseGuestEngraving(s).length" class="flex flex-col gap-0.5 min-w-0">
+                    <div
+                      v-for="(eItem, ei) in parseGuestEngraving(s)"
+                      :key="`ef-${s.id}-${ei}`"
+                      class="flex items-center gap-1.5 min-w-0"
+                    >
+                      <span
+                        v-if="parseGuestEngraving(s).length > 1"
+                        class="text-[10.5px] font-mono tabular-nums opacity-45 shrink-0"
+                      >{{ ei + 1 }}.</span>
+                      <span class="truncate" :class="isDark ? 'text-neutral-300' : 'text-neutral-700'">
+                        {{ eItem.fontName }}
+                      </span>
+                    </div>
                   </div>
                   <span v-else class="text-neutral-400 text-[11.5px]">—</span>
                 </td>
@@ -1094,6 +1202,15 @@
             <button type="button" @click="sendTickets(selectedRows, true)" :disabled="!!ticketSender.progress.value && !ticketSender.progress.value.finished" class="px-2 sm:px-2.5 h-[30px] rounded-[8px] text-[11px] sm:text-[11.5px] hover:bg-white/10 cursor-pointer flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-40 disabled:cursor-not-allowed font-light" :title="pick('Send the pass again, including guests who already received it', 'Kirim ulang tiket, termasuk ke tamu yang sudah menerimanya')">
               <RotateCw class="w-3.5 h-3.5" /> <span class="hidden sm:inline">{{ pick('Resend pass', 'Kirim ulang') }}</span><span class="sm:hidden">{{ pick('Resend', 'Ulang') }}</span>
             </button>
+            <button
+              v-if="isEngravingOrderProject"
+              type="button"
+              @click="printEngravingOrders(selectedRows)"
+              class="px-2 sm:px-2.5 h-[30px] rounded-[8px] text-[11px] sm:text-[11.5px] hover:bg-white/10 cursor-pointer flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 font-light"
+              :title="pick('Print engraving orders for selected guests', 'Cetak pesanan ukir tamu terpilih')"
+            >
+              <Printer class="w-3.5 h-3.5" /> <span class="hidden xs:inline">{{ pick('Print Order', 'Cetak Ukir') }}</span>
+            </button>
             <button type="button" @click="exportCsv(selectedRows)" class="px-2 sm:px-2.5 h-[30px] rounded-[8px] text-[11px] sm:text-[11.5px] hover:bg-white/10 cursor-pointer flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 font-light">
               <Download class="w-3.5 h-3.5" /> <span class="hidden xs:inline">{{ pick('Export CSV', 'Unduh CSV') }}</span>
             </button>
@@ -1296,15 +1413,27 @@
               </div>
             </div>
 
-            <!-- Engraving Order Breakdown (Auto-shown when guest has custom engraving items — with 1-click copy for laser operator) -->
+            <!-- Engraving Order Breakdown (Auto-shown when guest has custom engraving items — with Print + 1-click copy for laser operator) -->
             <div v-if="drawerEngravingItems.length" class="flex flex-col gap-2">
-              <div class="flex items-center justify-between">
+              <div class="flex items-center justify-between gap-2">
                 <p class="text-[10.5px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">
                   {{ pick('Engraving Order', 'Pesanan Ukir') }}
                 </p>
-                <span class="text-[11px] font-medium tabular-nums" :class="isDark ? 'text-white' : 'text-black'">
-                  {{ drawerEngravingItems.length }} {{ drawerEngravingItems.length === 1 ? 'item' : 'items' }}
-                </span>
+                <div class="flex items-center gap-2.5">
+                  <span class="text-[11px] font-medium tabular-nums" :class="isDark ? 'text-white' : 'text-black'">
+                    {{ drawerEngravingItems.length }} {{ drawerEngravingItems.length === 1 ? 'item' : 'items' }}
+                  </span>
+                  <button
+                    type="button"
+                    @click.stop="drawerRow && printEngravingOrders([drawerRow])"
+                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[6px] text-[11px] font-medium border cursor-pointer transition-colors"
+                    :class="isDark ? 'border-white/15 text-neutral-200 hover:bg-white/10' : 'border-black/15 text-neutral-800 hover:bg-black/5'"
+                    :title="pick('Print engraving order slip', 'Cetak slip pesanan ukir')"
+                  >
+                    <Printer class="w-3 h-3" />
+                    <span>{{ pick('Print', 'Cetak') }}</span>
+                  </button>
+                </div>
               </div>
               <div class="rounded-[12px] border divide-y" :class="isDark ? 'border-white/10 bg-white/[0.04] divide-white/10 text-white' : 'border-black/[0.08] bg-white divide-black/5 text-black'">
                 <div
@@ -1345,6 +1474,15 @@
             <div class="flex flex-col gap-2">
               <p class="text-[10.5px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Registration details', 'Info pendaftaran') }}</p>
               <div class="rounded-[12px] border divide-y text-[12px]" :class="isDark ? 'border-white/10 bg-white/[0.04] divide-white/10 text-neutral-300' : 'border-black/[0.08] bg-white divide-black/5 text-black'">
+                <div v-if="hasVipLine || isVipGuest(drawerRow)" class="flex justify-between items-center px-3.5 py-2.5">
+                  <span class="font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Line / Tier', 'Jalur / Tier') }}</span>
+                  <span
+                    v-if="isVipGuest(drawerRow)"
+                    class="inline-flex items-center px-2 py-0.5 rounded-[5px] text-[10.5px] font-semibold tracking-wide"
+                    :class="isDark ? 'bg-white text-[#111111]' : 'bg-[#111111] text-white'"
+                  >{{ guestLineLabel(drawerRow, customVipLabel) }}</span>
+                  <span v-else class="font-medium" :class="isDark ? 'text-neutral-300' : 'text-neutral-700'">{{ pick('Public', 'Reguler') }}</span>
+                </div>
                 <div v-if="drawerRow.queue_number" class="flex justify-between px-3.5 py-2.5">
                   <span class="font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Queue Number', 'Nomor Antrean') }}</span>
                   <span class="font-mono font-medium" :class="isDark ? 'text-white' : 'text-black'">#{{ drawerRow.queue_number }}</span>
@@ -1480,6 +1618,32 @@
                     class="h-[38px] px-3.5 rounded-[12px] border-[0.5px] text-[13px] outline-none font-normal transition-all"
                     :class="isDark ? 'bg-white/[0.06] border-white/15 text-white placeholder:text-neutral-500 focus:border-white/55 focus:bg-white/[0.09]' : 'bg-white/90 border-black/[0.12] text-[#111111] placeholder:text-neutral-400 focus:border-black focus:bg-white'"
                   />
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-1">
+                <label class="text-[11px] uppercase tracking-[0.04em] font-medium" :class="isDark ? 'text-neutral-400' : 'text-[#6e6e73]'">{{ pick('Guest Line / Tier', 'Jalur Tamu') }}</label>
+                <div class="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    @click="newGuest.guestType = 'Public'"
+                    class="h-[36px] px-3 rounded-[10px] border-[0.5px] text-[12.5px] font-medium cursor-pointer transition-all"
+                    :class="newGuest.guestType !== customVipLabel
+                      ? (isDark ? 'bg-white text-[#111111] border-white' : 'bg-[#111111] text-white border-[#111111]')
+                      : (isDark ? 'bg-white/[0.05] text-neutral-300 border-white/15 hover:bg-white/[0.09]' : 'bg-white/90 text-[#111111] border-black/[0.12] hover:bg-black/[0.03]')"
+                  >
+                    {{ pick('Public', 'Reguler') }}
+                  </button>
+                  <button
+                    type="button"
+                    @click="newGuest.guestType = customVipLabel"
+                    class="h-[36px] px-3 rounded-[10px] border-[0.5px] text-[12.5px] font-medium cursor-pointer transition-all"
+                    :class="newGuest.guestType === customVipLabel
+                      ? (isDark ? 'bg-white text-[#111111] border-white' : 'bg-[#111111] text-white border-[#111111]')
+                      : (isDark ? 'bg-white/[0.05] text-neutral-300 border-white/15 hover:bg-white/[0.09]' : 'bg-white/90 text-[#111111] border-black/[0.12] hover:bg-black/[0.03]')"
+                  >
+                    {{ customVipLabel }}
+                  </button>
                 </div>
               </div>
 
@@ -1757,7 +1921,7 @@ import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue';
 import {
   Search, X, Download, ArrowUpDown, ArrowUp, ArrowDown, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Calendar,
   Check, Users, Trash2, Copy, LogIn, LogOut, Mail, RotateCw, RotateCcw, History, UserPlus, SlidersHorizontal,
-  FileText, ExternalLink, FileSpreadsheet, Upload
+  FileText, ExternalLink, FileSpreadsheet, Upload, Printer
 } from 'lucide-vue-next';
 import { useI18n } from '../../i18n/index.ts';
 import InfoHint from '../common/InfoHint.vue';
@@ -1766,10 +1930,11 @@ import { useAuthStore } from '../../stores/authStore.ts';
 import { apiJson } from '../../services/apiClient.ts';
 import type { ActivationPage, EventConfig, EngravingOrderItem } from '../../types/editor.ts';
 import { parseEngravingOrder, formatEngravingOrderExport, resolveEngravingFont } from '../../utils/engravingDefaults.ts';
+import { extractCampaignVipConfig } from '../../utils/vipAccess.ts';
 import AllowlistImportModal from './AllowlistImportModal.vue';
 import {
   type Submission, type GuestStatus, type AllowlistEntry, type AllowlistRevisionMeta, STATUS_OPTIONS, normalizeStatus, statusBadgeClass, statusDotClass,
-  guestName, guestEmail, guestPhone, normalizeWhatsAppNumber, customFieldKeys, formatValue, initials, accessId, formatDateTime, formatTime, formatShortDate, formatStayDuration, isGuestInside, isGuestCheckedOut,
+  guestName, guestEmail, guestPhone, guestType, isVipGuest, guestLineLabel, normalizeWhatsAppNumber, customFieldKeys, formatValue, initials, accessId, formatDateTime, formatTime, formatShortDate, formatStayDuration, isGuestInside, isGuestCheckedOut,
   buildCsv, downloadText, patchSubmission, bulkSetStatus, bulkDelete,
   fetchAllowlistApi, deleteAllowlistEntriesApi, rollbackAllowlistRevisionApi
 } from './hubUtils.ts';
@@ -1847,6 +2012,7 @@ const newGuest = ref({
   email: '',
   phone: '',
   partySize: 1,
+  guestType: 'Public',
   status: 'confirmed',
   checkInNow: true
 });
@@ -1857,6 +2023,7 @@ function openAddGuestModal() {
     email: '',
     phone: '',
     partySize: 1,
+    guestType: lineFilter.value === 'vip' ? customVipLabel.value : 'Public',
     status: 'confirmed',
     checkInNow: true
   };
@@ -1867,6 +2034,7 @@ async function handleAddGuestSubmit() {
   if (!newGuest.value.name.trim() || !props.pageId) return;
   isAddingGuest.value = true;
   try {
+    const resolvedTier = newGuest.value.guestType === customVipLabel.value ? customVipLabel.value : 'Public';
     const payload = {
       page_id: props.pageId,
       submission_type: 'raffle',
@@ -1878,7 +2046,8 @@ async function handleAddGuestSubmit() {
         full_name: newGuest.value.name.trim(),
         email: newGuest.value.email.trim(),
         phone: newGuest.value.phone.trim(),
-        party_size: Number(newGuest.value.partySize) || 1
+        party_size: Number(newGuest.value.partySize) || 1,
+        'Guest Type': resolvedTier
       }
     };
     const res = await apiJson<{ success: boolean; data: Submission }>('/api/submissions', {
@@ -1910,7 +2079,14 @@ async function handleAddGuestSubmit() {
 const search = ref('');
 const statusFilter = ref<'all' | GuestStatus>('all');
 const checkFilter = ref<'any' | 'in' | 'inside' | 'checked_out' | 'out'>('any');
+const lineFilter = ref<'all' | 'vip' | 'public'>('all');
 const dateFilter = ref<string>('all');
+
+const vipConfig = computed(() => extractCampaignVipConfig(props.pages));
+const customVipLabel = computed(() => vipConfig.value.vipLabel || 'VIP');
+const hasVipLine = computed(() => vipConfig.value.enabled || props.rows.some(r => isVipGuest(r)));
+const vipDayCount = computed(() => dayScopedRows.value.filter(r => isVipGuest(r)).length);
+const publicDayCount = computed(() => Math.max(0, dayScopedRows.value.length - vipDayCount.value));
 const duplicatesOnly = ref(false);
 const fieldFilters = ref<Record<string, string>>({});
 const uploadFilter = ref<'all' | 'has' | 'missing'>('all');
@@ -2318,7 +2494,7 @@ watch(
 );
 
 const hasFieldFilter = computed(() => Object.keys(fieldFilters.value).length > 0 || uploadFilter.value !== 'all');
-const hasSecondaryFilters = computed(() => duplicatesOnly.value);
+const hasSecondaryFilters = computed(() => duplicatesOnly.value || lineFilter.value !== 'all');
 const hasActiveFilters = computed(() => !!search.value.trim() || primaryView.value !== 'all' || dateFilter.value !== 'all' || hasSecondaryFilters.value || hasFieldFilter.value);
 
 const guestLedgerSummary = computed(() => {
@@ -2341,12 +2517,23 @@ const guestLedgerSummary = computed(() => {
   const checkedOut = source.filter(r => isGuestCheckedOut(r)).length;
   const pendingReview = source.filter(r => normalizeStatus(r.status) === 'pending').length;
   const waitlisted = source.filter(r => normalizeStatus(r.status) === 'waitlisted').length;
+  const vipTotal = source.filter(r => isVipGuest(r)).length;
+  const publicTotal = Math.max(0, total - vipTotal);
   const parts: string[] = [];
   if (dateFilter.value !== 'all') parts.push(formatIsoDateShort(dateFilter.value));
   parts.push(
     pick('{count} {unit} registered', '{count} tamu terdaftar', { count: total, unit: total === 1 ? 'guest' : 'guests' }),
     pick('{count} checked in', '{count} sudah check-in', { count: checkedIn })
   );
+  if (hasVipLine.value && (vipTotal > 0 || vipConfig.value.enabled)) {
+    parts.push(
+      pick('{vip} {vipLabel} · {pub} Public', '{vip} {vipLabel} · {pub} Reguler', {
+        vip: vipTotal,
+        vipLabel: customVipLabel.value,
+        pub: publicTotal
+      })
+    );
+  }
   if (checkedOut > 0) parts.push(pick('{count} checked out', '{count} sudah check-out', { count: checkedOut }));
   if (pendingReview > 0) parts.push(pick('{count} pending approval', '{count} menunggu persetujuan', { count: pendingReview }));
   if (waitlisted > 0) parts.push(pick('{count} on waitlist', '{count} di daftar tunggu', { count: waitlisted }));
@@ -2356,6 +2543,7 @@ const guestLedgerSummary = computed(() => {
 function clearFilters() {
   search.value = '';
   setPrimaryView('all');
+  lineFilter.value = 'all';
   dateFilter.value = 'all';
   duplicatesOnly.value = false;
   fieldFilters.value = {};
@@ -2374,6 +2562,8 @@ const filteredRows = computed(() => {
 
   return props.rows.filter(s => {
     if (dateFilter.value !== 'all' && !matchesDate(s, dateFilter.value)) return false;
+    if (lineFilter.value === 'vip' && !isVipGuest(s)) return false;
+    if (lineFilter.value === 'public' && isVipGuest(s)) return false;
     if (statusFilter.value !== 'all' && normalizeStatus(s.status) !== statusFilter.value) return false;
     if (checkFilter.value === 'in' && !s.checked_in_at) return false;
     if (checkFilter.value === 'inside' && (!s.checked_in_at || (s.checked_out_at && new Date(s.checked_out_at) >= new Date(s.checked_in_at)))) return false;
@@ -2398,7 +2588,9 @@ const filteredRows = computed(() => {
       guestEmail(s),
       guestPhone(s),
       accessId(s),
+      guestLineLabel(s, customVipLabel.value),
       formatGuestWishlistSummary(s),
+      formatGuestEngravingSummary(s),
       ...schemaFields.value.map(f => formatSchemaAnswer(s, f)),
       ...Object.values(s.form_data || {}).map(formatValue)
     ]
@@ -2484,15 +2676,188 @@ function parseGuestEngraving(s: Submission | null): EngravingOrderItem[] {
   return parseEngravingOrder((s.form_data as any)?.['Engraving Order']);
 }
 
-function formatGuestEngravingCompact(s: Submission | null): string {
+function formatGuestEngravingTextCell(s: Submission | null): string {
   const items = parseGuestEngraving(s);
   if (!items.length) return '';
-  const first = `${items[0].text} (${items[0].fontName})`;
-  return items.length > 1 ? `${first} +${items.length - 1}` : first;
+  if (items.length === 1) return items[0].text;
+  return items.map((it, idx) => `${idx + 1}. ${it.text}`).join(' | ');
+}
+
+function formatGuestEngravingFontCell(s: Submission | null): string {
+  const items = parseGuestEngraving(s);
+  if (!items.length) return '';
+  if (items.length === 1) return items[0].fontName;
+  return items.map((it, idx) => `${idx + 1}. ${it.fontName}`).join(' | ');
 }
 
 function formatGuestEngravingSummary(s: Submission | null): string {
   return formatEngravingOrderExport(parseGuestEngraving(s));
+}
+
+function escapePrintHtml(raw: unknown): string {
+  return String(raw ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function printEngravingOrders(candidates: Submission[]) {
+  const orders = candidates
+    .map(guest => ({ guest, items: parseGuestEngraving(guest) }))
+    .filter(entry => entry.items.length > 0);
+
+  if (!orders.length) {
+    emit('toast', pick('No engraving orders to print for the selected guests.', 'Belum ada pesanan ukir untuk dicetak pada pilihan tamu ini.'));
+    return;
+  }
+
+  const campaignName = props.campaignTitle(orders[0].guest.page_id) || '707 Activation';
+  const generatedAt = new Date().toLocaleString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+
+  const slipsHtml = orders.map(({ guest, items }) => {
+    const tier = guestType(guest);
+    const queueLabel = guest.queue_number ? `#${String(guest.queue_number).padStart(3, '0')}` : '';
+    const rowsHtml = items.map((item, idx) => {
+      const fontSpec = resolveEngravingFont(item.fontId);
+      const previewStyle = [
+        `font-family:${fontSpec.fontFamily}`,
+        `font-weight:${fontSpec.fontWeight ?? 400}`,
+        `font-style:${fontSpec.fontStyle ?? 'normal'}`,
+        `letter-spacing:${fontSpec.letterSpacing ?? '0.02em'}`
+      ].join(';');
+      return `
+        <tr>
+          <td class="col-num">${idx + 1}.</td>
+          <td class="col-text">
+            <div class="engraving-preview" style="${escapePrintHtml(previewStyle)}">${escapePrintHtml(item.text)}</div>
+            <div class="engraving-raw">EXACT TEXT: <strong>${escapePrintHtml(item.text)}</strong> · ${item.text.length} chars</div>
+          </td>
+          <td class="col-font">${escapePrintHtml(item.fontName)}</td>
+        </tr>`;
+    }).join('');
+
+    return `
+      <section class="slip">
+        <header class="slip-head">
+          <div>
+            <div class="slip-eyebrow">${escapePrintHtml(campaignName)} · ENGRAVING WORK ORDER</div>
+            <h2 class="slip-guest">${escapePrintHtml(guestName(guest))}</h2>
+          </div>
+          <div class="slip-badges">
+            ${queueLabel ? `<span class="badge badge-queue">${escapePrintHtml(queueLabel)}</span>` : ''}
+            ${tier ? `<span class="badge">${escapePrintHtml(tier.toUpperCase())}</span>` : ''}
+            <span class="badge badge-code">${escapePrintHtml(accessId(guest))}</span>
+          </div>
+        </header>
+        <table class="slip-table">
+          <thead>
+            <tr>
+              <th class="col-num">#</th>
+              <th>ENGRAVING TEXT</th>
+              <th class="col-font">FONT</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </section>`;
+  }).join('');
+
+  const html = `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>${escapePrintHtml(campaignName)} — Engraving Orders (${orders.length})</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Dancing+Script:wght@600&family=Great+Vibes&family=Inter:wght@400;500;600;700&family=Lobster&family=Montserrat:wght@700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 28px; font-family: 'Helvetica Neue', Helvetica, Inter, Arial, sans-serif; color: #111; background: #fff; }
+    .sheet-meta { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 14px; margin-bottom: 20px; border-bottom: 1px solid #111; font-size: 11px; color: #555; text-transform: uppercase; letter-spacing: 0.04em; }
+    .slip { border: 1px solid #d4d4d8; padding: 18px 20px; margin-bottom: 18px; page-break-inside: avoid; break-inside: avoid; }
+    .slip-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 0.5px solid #e4e4e7; }
+    .slip-eyebrow { font-size: 10px; color: #737373; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; }
+    .slip-guest { margin: 0; font-size: 18px; font-weight: 600; text-transform: uppercase; color: #111; }
+    .slip-badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+    .badge { display: inline-block; padding: 4px 8px; font-size: 11px; font-weight: 600; border: 1px solid #111; text-transform: uppercase; font-variant-numeric: tabular-nums; }
+    .badge-queue { background: #111; color: #fff; }
+    .badge-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .slip-table { width: 100%; border-collapse: collapse; }
+    .slip-table th { text-align: left; font-size: 10px; font-weight: 600; color: #737373; text-transform: uppercase; letter-spacing: 0.05em; padding: 0 0 8px 0; border-bottom: 1px solid #e4e4e7; }
+    .slip-table td { padding: 12px 0; border-bottom: 0.5px solid #f0f0f2; vertical-align: middle; }
+    .slip-table tr:last-child td { border-bottom: none; padding-bottom: 2px; }
+    .col-num { width: 32px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: #737373; }
+    .col-font { width: 180px; text-align: right; font-size: 12px; font-weight: 600; text-transform: uppercase; color: #111; }
+    .engraving-preview { font-size: 24px; line-height: 1.25; color: #000; margin-bottom: 4px; }
+    .engraving-raw { font-size: 10.5px; color: #666; }
+    @media print {
+      body { padding: 12px; }
+      @page { margin: 12mm; }
+    }
+  </style>
+</head>
+<body>
+  <div class="sheet-meta">
+    <span><strong>${escapePrintHtml(campaignName)}</strong> · ${orders.length} ${orders.length === 1 ? 'Order' : 'Orders'}</span>
+    <span>Printed ${escapePrintHtml(generatedAt)}</span>
+  </div>
+  ${slipsHtml}
+</body>
+</html>`;
+
+  const printWin = window.open('', '_blank', 'width=900,height=740');
+  if (printWin) {
+    printWin.document.open();
+    printWin.document.write(html);
+    printWin.document.close();
+    const triggerPrint = () => {
+      try {
+        printWin.focus();
+        printWin.print();
+      } catch { /* ignore */ }
+    };
+    const fontsReady = (printWin.document as any).fonts?.ready;
+    if (fontsReady && typeof fontsReady.then === 'function') {
+      fontsReady.then(() => setTimeout(triggerPrint, 120)).catch(() => setTimeout(triggerPrint, 250));
+    } else {
+      setTimeout(triggerPrint, 350);
+    }
+    return;
+  }
+
+  // Fallback hidden iframe if browser blocks popups
+  const frame = document.createElement('iframe');
+  frame.style.position = 'fixed';
+  frame.style.right = '0';
+  frame.style.bottom = '0';
+  frame.style.width = '0';
+  frame.style.height = '0';
+  frame.style.border = '0';
+  document.body.appendChild(frame);
+  const fDoc = frame.contentDocument || frame.contentWindow?.document;
+  if (fDoc) {
+    fDoc.open();
+    fDoc.write(html);
+    fDoc.close();
+    setTimeout(() => {
+      try {
+        frame.contentWindow?.focus();
+        frame.contentWindow?.print();
+      } finally {
+        setTimeout(() => frame.remove(), 1500);
+      }
+    }, 350);
+  } else {
+    frame.remove();
+  }
 }
 
 function drawerEngravingTextStyle(item: EngravingOrderItem) {
@@ -2547,6 +2912,10 @@ const allColumns = computed<Col[]>(() => {
     { key: 'access', label: pick('Pass ID', 'ID Tiket'), group: 'system' }
   );
 
+  if (hasVipLine.value) {
+    cols.push({ key: 'guest_type', label: pick('Line / Tier', 'Jalur / Tier'), sortable: true, group: 'system' });
+  }
+
   if (props.showCampaignColumn) cols.push({ key: 'campaign', label: pick('Event', 'Acara'), sortable: true, group: 'system' });
 
   if (isLiveQueueProject.value && props.rows.some(r => (Number(r.party_size) || 1) > 1)) {
@@ -2582,9 +2951,12 @@ const allColumns = computed<Col[]>(() => {
     cols.push({ key: 'menu_wishlist', label: pick('Menu Wishlist', 'Wishlist Menu'), sortable: true, group: 'system' });
   }
 
-  // Auto-activated Engraving Order column whenever the campaign has an EngravingOrder widget or order data
+  // Auto-activated Engraving columns whenever the campaign has an EngravingOrder widget or order data
   if (isEngravingOrderProject.value) {
-    cols.push({ key: 'engraving_order', label: pick('Engraving Order', 'Pesanan Ukir'), sortable: true, group: 'system' });
+    cols.push(
+      { key: 'engraving_text', label: pick('Engraving Text', 'Teks Ukir'), sortable: true, group: 'system' },
+      { key: 'engraving_font', label: pick('Engraving Font', 'Font Ukir'), sortable: true, group: 'system' }
+    );
   }
 
   // Status and attendance timestamps
@@ -2696,6 +3068,7 @@ watch(() => props.pageId, (nextId) => {
   hiddenColumns.value = new Set(prefs.hidden ?? DEFAULT_HIDDEN);
   compact.value = !!prefs.compact;
   dateFilter.value = 'all';
+  lineFilter.value = 'all';
   isCalendarOpen.value = false;
   fieldFilters.value = {};
   uploadFilter.value = 'all';
@@ -2747,8 +3120,10 @@ function sortValue(s: Submission, key: string): string | number {
     case 'queue_number': return Number(s.queue_number) || 999999;
     case 'party_size': return Number(s.party_size) || 1;
     case 'menu_wishlist': return guestWishlistTotalQty(s);
-    case 'engraving_order': return parseGuestEngraving(s).length;
+    case 'engraving_text': return formatGuestEngravingTextCell(s).toLowerCase();
+    case 'engraving_font': return formatGuestEngravingFontCell(s).toLowerCase();
     case 'guest': return guestName(s).toLowerCase();
+    case 'guest_type': return isVipGuest(s) ? `0_${guestLineLabel(s, customVipLabel.value).toLowerCase()}` : '1_public';
     case 'campaign': return props.campaignTitle(s.page_id).toLowerCase();
     case 'status': return STATUS_OPTIONS.findIndex(o => o.value === normalizeStatus(s.status));
     case 'checked_in_at': return s.checked_in_at ? new Date(s.checked_in_at).getTime() : 0;
@@ -2778,7 +3153,7 @@ const sortedRows = computed(() => {
 
 const renderLimit = ref(150);
 const pagedRows = computed(() => sortedRows.value.slice(0, renderLimit.value));
-watch([search, statusFilter, checkFilter, duplicatesOnly, dateFilter, fieldFilters, uploadFilter], () => (renderLimit.value = 150));
+watch([search, statusFilter, checkFilter, lineFilter, duplicatesOnly, dateFilter, fieldFilters, uploadFilter], () => (renderLimit.value = 150));
 
 /* ---------- Selection ---------- */
 const selected = ref<Set<string>>(new Set());
@@ -3067,15 +3442,17 @@ function exportCsv(rows: Submission[]) {
   }
   const stamp = dateFilter.value !== 'all' ? dateFilter.value : new Date().toISOString().slice(0, 10);
   const exportCols = allColumns.value
-    .filter(c => c.group === 'form' || c.group === 'archived' || c.key === 'menu_wishlist' || c.key === 'engraving_order')
+    .filter(c => c.group === 'form' || c.group === 'archived' || c.key === 'menu_wishlist' || c.key === 'engraving_text' || c.key === 'engraving_font')
     .map(c => ({
       key: c.key,
       label: c.label,
       getValue: (s: Submission) => c.key === 'menu_wishlist'
         ? formatGuestWishlistSummary(s)
-        : c.key === 'engraving_order'
-          ? formatGuestEngravingSummary(s)
-          : formatColumnCellText(s, c)
+        : c.key === 'engraving_text'
+          ? formatGuestEngravingTextCell(s)
+          : c.key === 'engraving_font'
+            ? formatGuestEngravingFontCell(s)
+            : formatColumnCellText(s, c)
     }));
   downloadText(`707-guests-${props.exportName}-${stamp}.csv`, buildCsv(rows, exportCols, props.campaignTitle));
   emit('toast', pick('Exported {count} {unit} to CSV.', '{count} tamu berhasil diunduh ke CSV.', {

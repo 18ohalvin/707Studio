@@ -335,6 +335,7 @@ const campaignStatus = ref<string>('');
 const lastSubmissionErrorCode = ref<string>('');
 const isVipSession = ref<boolean>(false);
 const activeVipToken = ref<string>('');
+const activeVipLabel = ref<string>('VIP');
 const submissionOrbState = ref<'idle' | 'checking' | 'verified' | 'exiting' | 'error'>('idle');
 const submissionOrbCheckingLabel = ref('');
 const submissionOrbVerifiedTitle = ref('');
@@ -462,6 +463,7 @@ async function loadPage() {
   campaignStatus.value = '';
   isVipSession.value = false;
   activeVipToken.value = '';
+  activeVipLabel.value = 'VIP';
   entryKeyring.reset();
 
   const brandSlug = String(route.params.brandSlug || '');
@@ -696,6 +698,8 @@ provide(TICKET_SOURCE_KEY, ticketSource);
 function setCampaignPages(pages: ActivationPage[], title?: string) {
   // A guest's form always starts empty, whatever a project saved earlier holds.
   stripTextAnswers(pages);
+  const vipCfg = extractCampaignVipConfig(pages);
+  activeVipLabel.value = vipCfg.vipLabel || 'VIP';
   projectPages.value = assembleFunnelPagesForAudience(pages, isVipSession.value);
   const design = resolveTicketDesign(pages, title || '', campaignBrandSlug.value);
   ticketSource.page = design.page;
@@ -710,9 +714,9 @@ function hasAnswers(): boolean {
   return hasRealFormAnswers(collectedFormData.value);
 }
 
-/** The pass type (VIP / Public) the campaign's Ticket Summary issues. */
+/** The pass type (VIP / Custom VIP Label / Public) the campaign's Ticket Summary issues. */
 function campaignGuestType(): string {
-  if (isVipSession.value) return 'VIP';
+  if (isVipSession.value) return activeVipLabel.value || 'VIP';
   for (const page of projectPages.value) {
     const pass = page.widget_tree?.find(w => w.type === 'GuestEPass' || w.type === 'LiveQueuePass');
     if (pass) {

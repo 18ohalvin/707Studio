@@ -390,16 +390,54 @@
         @toggle="toggleVipAccess"
       >
         <div class="flex flex-col gap-[12px] p-3 rounded-[10px] bg-black/[0.025] border border-black/[0.07] w-full">
+          <!-- Custom VIP Tier Label -->
+          <div class="flex flex-col gap-1.5 w-full">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-sans text-[11px] font-medium text-neutral-600">
+                {{ pick('VIP Label', 'Label VIP') }}
+              </span>
+              <div class="flex items-center gap-1">
+                <button
+                  v-for="preset in ['VIP', 'VVIP', 'KOL', 'Press']"
+                  :key="preset"
+                  type="button"
+                  @click="vipLabel = preset"
+                  class="px-1.5 py-[1px] rounded-[4px] text-[10px] font-medium transition-colors cursor-pointer"
+                  :class="vipLabel === preset
+                    ? 'bg-black text-white'
+                    : 'bg-black/[0.06] text-neutral-600 hover:bg-black/10 hover:text-black'"
+                >
+                  {{ preset }}
+                </button>
+              </div>
+            </div>
+            <div class="relative flex items-center w-full">
+              <input
+                v-model="vipLabel"
+                type="text"
+                maxlength="24"
+                :placeholder="pick('VIP (or e.g. VVIP, Friends & Family)', 'VIP (atau mis. VVIP, Friends & Family)')"
+                class="w-full h-[32px] pl-2.5 pr-[34px] rounded-[7px] bg-white border border-black/[0.1] text-[12px] text-black outline-none focus:border-black transition-colors"
+              />
+              <AiRefineButton
+                :text="vipLabel"
+                field-role="VIP tier label"
+                :widget-type="passMode === 'queue' ? 'LiveQueuePass' : 'GuestEPass'"
+                @apply="vipLabel = $event"
+              />
+            </div>
+          </div>
+
           <!-- Canvas Preview Badge Selector -->
-          <div class="flex items-center justify-between gap-2 w-full">
+          <div class="flex items-center justify-between gap-2 pt-2.5 border-t border-black/[0.06] w-full">
             <span class="font-sans text-[11px] font-medium text-neutral-600">
               {{ pick('Preview Badge', 'Pratinjau Label') }}
             </span>
-            <div class="grid grid-cols-2 gap-1 p-0.5 rounded-[7px] bg-black/[0.05] w-[132px]">
+            <div class="grid grid-cols-2 gap-1 p-0.5 rounded-[7px] bg-black/[0.05] w-[144px]">
               <button
                 type="button"
                 @click="vipPreviewTier = 'Public'"
-                class="h-[24px] rounded-[5px] text-[11px] font-medium transition-all cursor-pointer"
+                class="h-[24px] rounded-[5px] text-[11px] font-medium transition-all cursor-pointer truncate px-1.5"
                 :class="vipPreviewTier === 'Public' ? 'bg-white text-black shadow-xs' : 'text-neutral-500 hover:text-black'"
               >
                 {{ pick('Public', 'Umum') }}
@@ -407,10 +445,10 @@
               <button
                 type="button"
                 @click="vipPreviewTier = 'VIP'"
-                class="h-[24px] rounded-[5px] text-[11px] font-medium transition-all cursor-pointer"
+                class="h-[24px] rounded-[5px] text-[11px] font-medium transition-all cursor-pointer truncate px-1.5"
                 :class="vipPreviewTier === 'VIP' ? 'bg-white text-[#0D72CB] shadow-xs' : 'text-neutral-500 hover:text-black'"
               >
-                VIP
+                {{ vipLabel }}
               </button>
             </div>
           </div>
@@ -1319,6 +1357,16 @@ function openTicketDesign() {
 const vipAccessEnabled = computed(() => Boolean(currentWidget.value?.props?.vipAccessEnabled));
 const hasVipCoverPage = computed(() => editorStore.vipCoverPageIndex >= 0);
 const hasVipFormPage = computed(() => editorStore.vipFormPageIndex >= 0);
+
+const vipLabel = computed<string>({
+  get: () => String(currentWidget.value?.props?.vipLabel || '').trim() || 'VIP',
+  set: (val: string) => {
+    if (currentWidget.value) {
+      const cleaned = val.slice(0, 24);
+      editorStore.updateWidgetProps(currentWidget.value.id, { vipLabel: cleaned });
+    }
+  }
+});
 
 const vipPreviewTier = computed<'Public' | 'VIP'>({
   get: () => (String(currentWidget.value?.props?.vipPreviewTier || '').toLowerCase() === 'vip' ? 'VIP' : 'Public'),

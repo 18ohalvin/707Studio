@@ -3,9 +3,15 @@ import type { ActivationPage, WidgetItem } from '../types/editor.ts';
 export interface VipAccessConfig {
   enabled: boolean;
   token: string;
+  vipLabel: string;
   hasCustomCover: boolean;
   hasCustomForm: boolean;
   previewTier: 'Public' | 'VIP';
+}
+
+export function resolveVipLabel(raw?: unknown): string {
+  const cleaned = String(raw ?? '').trim().slice(0, 24);
+  return cleaned || 'VIP';
 }
 
 const TOKEN_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
@@ -63,12 +69,14 @@ export function extractCampaignVipConfig(
   const hasCustomForm = pageList.some((p) => p?.audience === 'vip' && p?.vipRole === 'form');
   const enabled = Boolean(props.vipAccessEnabled);
   const token = String(props.vipToken || '').trim();
+  const vipLabel = resolveVipLabel(props.vipLabel);
   const previewTier: 'Public' | 'VIP' =
     String(props.vipPreviewTier || '').toLowerCase() === 'vip' ? 'VIP' : 'Public';
 
   return {
     enabled,
     token,
+    vipLabel,
     hasCustomCover,
     hasCustomForm,
     previewTier

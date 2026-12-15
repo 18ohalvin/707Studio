@@ -129,6 +129,8 @@ export interface MenuCatalogProps {
   showPrice?: boolean;
   showMeta?: boolean;
   showNutrition?: boolean;
+  /** Independent toggle for showing calorie counts on menu items & detail modals. */
+  showCalories?: boolean;
   /** When true, guests can add items & quantities to a pre-order wishlist; when false (default), pure read-only Catalog Only mode. */
   wishlistEnabled?: boolean;
   enableMyPicks?: boolean;

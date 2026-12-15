@@ -6,7 +6,7 @@ import { resolveUploadDir } from '../uploads.js';
 import { pool, getDbStatus } from '../db.js';
 import { readDataFile, writeDataFile } from '../fileStorage.js';
 import { requireAuth, getClaims, optionalClaims } from '../auth.js';
-import { accessiblePageIds, canViewPublicPage, findProjectForEntry } from '../access.js';
+import { accessiblePageIds, canAccessProject, canViewPublicPage, findProjectForEntry } from '../access.js';
 import { PLACEHOLDER_EMAIL, WISHLIST_KEY, emailKeyOf, clientKeyOf, phoneKeyOf, publicEntry, stripInternal, normalizeAccessCodeAlnum, formatAccessCode } from '../submissionHelpers.js';
 import { extractProjectVipConfig, isValidVipToken } from '../vipAccess.js';
 import {
@@ -1444,20 +1444,22 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
         store === 'db'
       );
     }
-    if (matchedAllowlistEntry) {
-      const explicitNote = String(matchedAllowlistEntry.note || '').trim();
-      const autoVipTier = explicitNote && /^(vip|vvip|kol|media|press)$/i.test(explicitNote)
-        ? explicitNote.toUpperCase()
-        : 'VIP';
-      answers['Guest Type'] = autoVipTier;
-    }
   }
-
   // Server-Authoritative Private VIP Link Verification:
-  // When VIP Access is enabled on the campaign, only a valid signed ?vip=<token> (or allowlist match)
-  // can grant the VIP tier. Public visitors cannot spoof 'Guest Type': 'VIP' in raw payloads.
+  // When VIP Access is enabled on the campaign, only a valid signed ?vip=<token>, matched allowlist,
+  // or authenticated campaign staff adding a walk-in VIP can grant the VIP tier.
   const vipSourceProject = (project as any)?.live_snapshot || project;
   const campaignVipCfg = extractProjectVipConfig(vipSourceProject);
+  const resolvedVipLabel = campaignVipCfg.vipLabel || 'VIP';
+
+  if (matchedAllowlistEntry) {
+    const explicitNote = String(matchedAllowlistEntry.note || '').trim();
+    const autoVipTier = explicitNote && /^(vip|vvip|kol|media|press)$/i.test(explicitNote)
+      ? explicitNote.toUpperCase()
+      : resolvedVipLabel;
+    answers['Guest Type'] = autoVipTier;
+  }
+
   const submittedVipToken = String(req.body?.vip_token || '').trim();
   const verifiedViaVipLink = Boolean(
     campaignVipCfg.enabled &&
@@ -1465,10 +1467,18 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
     submittedVipToken &&
     isValidVipToken(submittedVipToken, campaignVipCfg.token)
   );
+  const callerClaims = optionalClaims(req);
+  const isStaffWalkIn = Boolean(callerClaims && canAccessProject(callerClaims, project));
+
   if (verifiedViaVipLink) {
     if (!matchedAllowlistEntry || !answers['Guest Type'] || String(answers['Guest Type']).toLowerCase() === 'public') {
-      answers['Guest Type'] = 'VIP';
+      answers['Guest Type'] = resolvedVipLabel;
     }
+  } else if (isStaffWalkIn && typeof answers['Guest Type'] === 'string' && answers['Guest Type'].trim()) {
+    const staffTier = answers['Guest Type'].trim();
+    answers['Guest Type'] = staffTier.toLowerCase() === 'public'
+      ? 'Public'
+      : (staffTier.toLowerCase() === 'vip' ? resolvedVipLabel : staffTier.slice(0, 24));
   } else if (campaignVipCfg.enabled && !matchedAllowlistEntry) {
     answers['Guest Type'] = 'Public';
   }

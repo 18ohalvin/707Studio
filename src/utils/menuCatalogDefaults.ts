@@ -284,6 +284,7 @@ export function createDefaultMenuCatalogProps(): MenuCatalogProps {
     showPrice: true,
     showMeta: true,
     showNutrition: true,
+    showCalories: true,
     wishlistEnabled: false,
     enableMyPicks: false,
     picksDockLabel: 'My Picks',

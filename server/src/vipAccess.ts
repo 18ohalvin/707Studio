@@ -5,6 +5,12 @@ const TOKEN_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
 export interface ServerVipConfig {
   enabled: boolean;
   token: string;
+  vipLabel: string;
+}
+
+export function resolveServerVipLabel(raw?: unknown): string {
+  const cleaned = String(raw ?? '').trim().slice(0, 24);
+  return cleaned || 'VIP';
 }
 
 export function generateServerVipToken(length = 12): string {
@@ -46,13 +52,14 @@ function findPassWidget(pages?: any[] | null, fallbackTree?: any[] | null): any 
 
 export function extractProjectVipConfig(project: any): ServerVipConfig {
   if (!project || typeof project !== 'object') {
-    return { enabled: false, token: '' };
+    return { enabled: false, token: '', vipLabel: 'VIP' };
   }
   const pass = findPassWidget(project.pages, project.widget_tree);
   const props = pass?.props || {};
   return {
     enabled: Boolean(props.vipAccessEnabled),
-    token: String(props.vipToken || '').trim()
+    token: String(props.vipToken || '').trim(),
+    vipLabel: resolveServerVipLabel(props.vipLabel)
   };
 }
 

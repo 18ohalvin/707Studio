@@ -11139,7 +11139,11 @@ function getAccessId(widget: any) {
 function getGuestType(widget: any) {
   if (isLivePass.value && livePass!.guestType) return livePass!.guestType.toUpperCase();
   if (widget.props?.vipAccessEnabled) {
-    return String(widget.props?.vipPreviewTier || 'Public').toUpperCase();
+    const preview = String(widget.props?.vipPreviewTier || 'Public').trim();
+    if (preview.toLowerCase() === 'vip') {
+      return (String(widget.props?.vipLabel || '').trim() || 'VIP').toUpperCase();
+    }
+    return preview.toUpperCase();
   }
   return String(widget.props?.guestType || 'Public').toUpperCase();
 }

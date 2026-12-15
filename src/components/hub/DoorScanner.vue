@@ -277,6 +277,30 @@
                 :style="{ width: `${venueCapEnabled ? capacityPercent : checkInPercent}%`, backgroundColor: venueCapEnabled ? barColor : '#0D72CB' }"
               />
             </div>
+
+            <!-- Live VIP vs Public Inside Breakdown (for Gate Staff situational awareness) -->
+            <div v-if="hasVipLine" class="flex flex-wrap items-center justify-between gap-1.5 pt-0.5 text-[11px] tabular-nums">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span
+                  class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[6px] font-medium"
+                  :class="isDark ? 'bg-white text-[#111111]' : 'bg-[#111111] text-white'"
+                >
+                  <span>{{ customVipLabel }}</span>
+                  <span class="font-mono font-semibold">{{ vipInsideCount }}</span>
+                  <span v-if="vipExpectedCount > 0" class="opacity-55 font-normal">/ {{ vipExpectedCount }}</span>
+                  <span class="opacity-70 font-normal">{{ pick('inside', 'di dalam') }}</span>
+                </span>
+                <span
+                  class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[6px] border-[0.5px] font-medium"
+                  :class="isDark ? 'bg-white/[0.06] border-white/12 text-white/85' : 'bg-black/[0.035] border-black/[0.08] text-[#111111]'"
+                >
+                  <span>{{ pick('Public', 'Reguler') }}</span>
+                  <span class="font-mono font-semibold">{{ publicInsideCount }}</span>
+                  <span v-if="publicExpectedCount > 0" class="opacity-50 font-normal">/ {{ publicExpectedCount }}</span>
+                  <span class="opacity-60 font-normal">{{ pick('inside', 'di dalam') }}</span>
+                </span>
+              </div>
+            </div>
           </div>
 
           <!-- Clean Apple Segmented Switcher -->
@@ -402,7 +426,7 @@
                       v-if="isVip(m.guest)"
                       class="shrink-0 px-1.5 py-[1px] rounded-[4px] text-[9.5px] font-semibold"
                       :class="isDark ? 'bg-white text-[#111111]' : 'bg-[#111111] text-white'"
-                    >VIP</span>
+                    >{{ vipBadgeText(m.guest) }}</span>
                   </p>
                   <p class="text-[11.5px] leading-tight truncate mt-0.5" :class="mutedClass">
                     <span class="font-mono">···{{ codeTail(m.guest) }}</span>
@@ -601,9 +625,14 @@
                     #{{ getGuestQueueNumber(guest) }}
                   </span>
                   <div class="min-w-0">
-                    <p class="text-[13px] font-medium truncate">
-                      {{ guestName(guest) }}
-                      <span v-if="getPartySize(guest) > 1" class="ml-1 text-[11px] font-mono opacity-65">({{ getPartySize(guest) }} pax)</span>
+                    <p class="text-[13px] font-medium truncate flex items-center gap-1.5">
+                      <span class="truncate">{{ guestName(guest) }}</span>
+                      <span
+                        v-if="isVip(guest)"
+                        class="shrink-0 px-1.5 py-[1px] rounded-[4px] text-[9.5px] font-semibold"
+                        :class="isDark ? 'bg-white text-[#111111]' : 'bg-[#111111] text-white'"
+                      >{{ vipBadgeText(guest) }}</span>
+                      <span v-if="getPartySize(guest) > 1" class="text-[11px] font-mono opacity-65 shrink-0">({{ getPartySize(guest) }} pax)</span>
                     </p>
                     <p class="text-[11px] font-mono" :class="mutedClass">···{{ codeTail(guest) }}</p>
                   </div>
@@ -640,9 +669,14 @@
                     #{{ getGuestQueueNumber(guest) }}
                   </span>
                   <div class="min-w-0">
-                    <p class="text-[13px] font-medium truncate">
-                      {{ guestName(guest) }}
-                      <span v-if="getPartySize(guest) > 1" class="ml-1 text-[11px] font-mono opacity-65">({{ getPartySize(guest) }} pax)</span>
+                    <p class="text-[13px] font-medium truncate flex items-center gap-1.5">
+                      <span class="truncate">{{ guestName(guest) }}</span>
+                      <span
+                        v-if="isVip(guest)"
+                        class="shrink-0 px-1.5 py-[1px] rounded-[4px] text-[9.5px] font-semibold"
+                        :class="isDark ? 'bg-white text-[#111111]' : 'bg-[#111111] text-white'"
+                      >{{ vipBadgeText(guest) }}</span>
+                      <span v-if="getPartySize(guest) > 1" class="text-[11px] font-mono opacity-65 shrink-0">({{ getPartySize(guest) }} pax)</span>
                     </p>
                     <p class="text-[11px] font-mono" :class="mutedClass">···{{ codeTail(guest) }}</p>
                   </div>
@@ -703,7 +737,7 @@
                     v-if="isVip(g)"
                     class="shrink-0 px-1.5 py-[1px] rounded-[4px] text-[9.5px] font-semibold"
                     :class="isDark ? 'bg-white text-[#111111]' : 'bg-[#111111] text-white'"
-                  >VIP</span>
+                  >{{ vipBadgeText(g) }}</span>
                 </p>
                 <p class="text-[11.5px] leading-tight truncate mt-0.5" :class="mutedClass">
                   <span class="font-mono">···{{ codeTail(g) }}</span>
@@ -812,7 +846,7 @@
                   v-if="isVip(pending)"
                   class="ml-0.5 px-1.5 py-[1px] rounded-[4px] font-sans text-[10px] font-semibold tracking-normal"
                   :class="isDark ? 'bg-white text-[#111111]' : 'bg-[#111111] text-white'"
-                >VIP</span>
+                >{{ vipBadgeText(pending) }}</span>
               </div>
 
               <!-- Big Editorial Guest Name -->
@@ -1290,7 +1324,7 @@
               v-if="result.vip"
               class="mt-2.5 px-3 py-0.5 rounded-full text-[12px] font-semibold animate-apple-scale"
               :class="isDark ? 'bg-white text-[#111111]' : 'bg-[#111111] text-white'"
-            >VIP</span>
+            >{{ result.vipLabel || customVipLabel }}</span>
             <p class="text-[15.5px] mt-3 max-w-[460px] leading-snug" :class="isDark ? 'text-white/75' : 'text-[#52525b]'">
               {{ result.detail }}
             </p>
@@ -1323,7 +1357,7 @@ import { useThemeStore } from '../../stores/themeStore.ts';
 import { useI18n } from '../../i18n/index.ts';
 import VerificationOrbOverlay from '../editor/widgets/VerificationOrbOverlay.vue';
 import {
-  type Submission, type CheckInResult, checkInCode, patchSubmission, guestName, guestType, guestEmail, accessId, initials,
+  type Submission, type CheckInResult, checkInCode, patchSubmission, guestName, guestType, isVipGuest, guestLineLabel, guestEmail, accessId, initials,
   formatTime, formatValue, normalizeStatus, findGuestsByShortCode, codeTail, phoneTail, maskEmail, alnum,
   totalInsideGuests, isGuestInside, fetchQueueSettings, callNextQueue, callBatchQueue,
   getTodayDateStrings, extractSubmissionDate, isSubmissionForToday
@@ -1338,6 +1372,8 @@ const props = defineProps<{
   assignedMode?: 'in' | 'out' | 'both';
   hasMenuCatalog?: boolean;
   menuItemImages?: Record<string, string>;
+  vipEnabled?: boolean;
+  vipLabel?: string;
   dark?: boolean;
 }>();
 
@@ -1600,14 +1636,26 @@ const upcomingQueueGuests = computed(() => {
 });
 
 type ScanKind = CheckInResult | 'waitlisted' | 'declined' | 'pending' | 'error';
-interface ScanResult { kind: ScanKind; name: string; detail: string; vip: boolean; tail: string; hold: number }
+interface ScanResult { kind: ScanKind; name: string; detail: string; vip: boolean; vipLabel?: string; tail: string; hold: number }
 const result = ref<ScanResult | null>(null);
 const isSuccessResult = computed(() => result.value?.kind === 'admitted' || result.value?.kind === 'checked_out');
 const pending = ref<Submission | null>(null);
 
 /* ---------- Live Progress Metrics ---------- */
-const expectedCount = computed(() => activeRows.value.filter(r => !['declined', 'waitlisted', 'pending'].includes(normalizeStatus(r.status))).length);
+const customVipLabel = computed(() => (props.vipLabel || 'VIP').trim() || 'VIP');
+const isVip = (g: Submission) => isVipGuest(g);
+const vipBadgeText = (g: Submission) => guestLineLabel(g, customVipLabel.value);
+const hasVipLine = computed(() => Boolean(props.vipEnabled) || activeRows.value.some(r => isVip(r)));
+
+const approvedActiveRows = computed(() =>
+  activeRows.value.filter(r => !r.duplicate_of && !['declined', 'waitlisted', 'pending'].includes(normalizeStatus(r.status)))
+);
+const expectedCount = computed(() => approvedActiveRows.value.length);
 const insideCount = computed(() => totalInsideGuests(activeRows.value));
+const vipInsideCount = computed(() => totalInsideGuests(activeRows.value.filter(r => isVip(r))));
+const publicInsideCount = computed(() => totalInsideGuests(activeRows.value.filter(r => !isVip(r))));
+const vipExpectedCount = computed(() => approvedActiveRows.value.filter(r => isVip(r)).reduce((acc, r) => acc + (Number(r.party_size) || 1), 0));
+const publicExpectedCount = computed(() => approvedActiveRows.value.filter(r => !isVip(r)).reduce((acc, r) => acc + (Number(r.party_size) || 1), 0));
 const capacityPercent = computed(() => Math.min(100, Math.round((insideCount.value / Math.max(1, maxCapacity.value)) * 100)));
 const checkInPercent = computed(() => expectedCount.value > 0 ? Math.min(100, Math.round((insideCount.value / expectedCount.value) * 100)) : 0);
 const barColor = computed(() => capacityPercent.value >= 100 ? '#c92a2a' : capacityPercent.value >= 80 ? '#b45309' : '#0D72CB');
@@ -1616,8 +1664,6 @@ const recentArrivals = computed(() => {
   const cutoff = Date.now() - 15 * 60 * 1000;
   return activeRows.value.filter(r => isGuestInside(r) && r.checked_in_at && new Date(r.checked_in_at).getTime() >= cutoff).length;
 });
-
-const isVip = (g: Submission) => guestType(g).toLowerCase() === 'vip';
 
 /* ---------- Universal Lookup ---------- */
 const query = computed(() => codeInput.value.trim());
@@ -1806,6 +1852,7 @@ function openConfirm(guest: Submission) {
       name: guestName(guest),
       detail: pick('Pass is valid for {passDate}, not today ({today}).', 'Tiket berlaku untuk {passDate}, bukan hari ini ({today}).', { passDate, today: todayDisplay.value }),
       vip: isVip(guest),
+      vipLabel: isVip(guest) ? vipBadgeText(guest) : '',
       tail: codeTail(guest),
       hold: HOLD_PROBLEM_MS
     });
@@ -2296,6 +2343,7 @@ async function submitCode(raw: string, partySize: number = 1, loaderStartedAt?: 
       name: guestName(matchedInAll),
       detail: pick('Pass is valid for {passDate}, not today ({today}).', 'Tiket berlaku untuk {passDate}, bukan hari ini ({today}).', { passDate, today: todayDisplay.value }),
       vip: isVip(matchedInAll),
+      vipLabel: isVip(matchedInAll) ? vipBadgeText(matchedInAll) : '',
       tail: codeTail(matchedInAll),
       hold: HOLD_PROBLEM_MS
     });
@@ -2359,6 +2407,7 @@ async function submitCode(raw: string, partySize: number = 1, loaderStartedAt?: 
       name: guest ? guestName(guest) : '',
       detail,
       vip: Boolean(guest && isVip(guest)),
+      vipLabel: guest && isVip(guest) ? vipBadgeText(guest) : '',
       tail: guest ? codeTail(guest) : '',
       hold: kind === 'admitted' || kind === 'checked_out' ? HOLD_OK_MS : HOLD_PROBLEM_MS
     });

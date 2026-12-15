@@ -125,9 +125,23 @@ export function guestPhone(s: Submission): string {
   return key ? String(fd[key]) : '';
 }
 
-/** Pass type the guest was issued (VIP / Public), from the campaign's Ticket Summary preset. */
+/** Pass type the guest was issued (VIP / custom VIP label / Public), from the campaign's VIP config. */
 export function guestType(s: Submission): string {
   return String(s.form_data?.['Guest Type'] || '').trim();
+}
+
+/** True when the guest holds any VIP/priority tier (anything non-empty other than 'Public'). */
+export function isVipGuest(s: Submission): boolean {
+  const tier = guestType(s).toLowerCase();
+  return Boolean(tier) && tier !== 'public';
+}
+
+/** Displays the guest's formatted tier/line label ('Public' or custom VIP label). */
+export function guestLineLabel(s: Submission, vipFallback = 'VIP'): string {
+  const raw = guestType(s);
+  if (!raw || raw.toLowerCase() === 'public') return 'Public';
+  if (raw.toLowerCase() === 'vip') return vipFallback || 'VIP';
+  return raw;
 }
 
 export function formatValue(value: any): string {
@@ -310,10 +324,12 @@ export function buildCsv(
       : c
   );
   const hasQueue = rows.some(r => Number(r.queue_number) > 0);
+  const hasVipCol = rows.some(isVipGuest);
   const header = [
     ...(hasQueue ? ['Queue No'] : []),
     'Access ID',
     'Full Name',
+    ...(hasVipCol ? ['Line / Tier'] : []),
     'Email',
     'WhatsApp / Phone',
     'Campaign',
@@ -328,6 +344,7 @@ export function buildCsv(
     ...(hasQueue ? [s.queue_number ? `#${s.queue_number}` : ''] : []),
     accessId(s),
     guestName(s),
+    ...(hasVipCol ? [guestLineLabel(s)] : []),
     guestEmail(s),
     guestPhone(s),
     campaignTitle(s.page_id),

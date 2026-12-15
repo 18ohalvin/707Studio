@@ -444,9 +444,14 @@ const displayGuestName = computed(() =>
   livePass?.guestName || studioSample.value.full_name || 'Sarah Jenkins'
 );
 
-const displayGuestType = computed(() =>
-  livePass?.guestType || passWidget.value?.props?.guestType || 'VIP'
-);
+const displayGuestType = computed(() => {
+  if (livePass?.guestType) return livePass.guestType;
+  if (passWidget.value?.props?.vipAccessEnabled) {
+    const tier = String(passWidget.value.props?.vipPreviewTier || 'Public').toLowerCase();
+    return tier === 'vip' ? (String(passWidget.value.props?.vipLabel || '').trim() || 'VIP') : 'Public';
+  }
+  return passWidget.value?.props?.guestType || 'VIP';
+});
 
 const displayAccessId = computed(() =>
   livePass?.code ? (formatAccessCode(livePass.code) || livePass.code) : '707-K92'

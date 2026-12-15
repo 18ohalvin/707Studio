@@ -159,6 +159,16 @@
             <span class="font-sans font-medium text-[12px] text-black">
               {{ pick('Size & Pricing', 'Ukuran & Harga') }}
             </span>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+              <span class="font-sans text-[11px] text-neutral-500">{{ pick('Calories', 'Kalori') }}</span>
+              <input
+                type="checkbox"
+                :checked="showCalories"
+                @change="updateProp('showCalories', ($event.target as HTMLInputElement).checked)"
+                class="sr-only peer"
+              />
+              <span class="relative w-[30px] h-[17px] rounded-full bg-black/15 peer-checked:bg-[#0D72CB] transition-colors after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:size-[13px] after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:after:translate-x-[13px]" />
+            </label>
           </div>
 
           <div class="grid grid-cols-2 gap-1 p-1 rounded-[10px] bg-black/[0.045]">
@@ -212,7 +222,7 @@
               />
             </div>
 
-            <div class="flex flex-col gap-[5px]">
+            <div class="flex flex-col gap-[5px]" :class="showCalories ? '' : 'col-span-2'">
               <label class="font-sans font-medium text-[11px] text-neutral-500">
                 {{ pick('Servings', 'Porsi') }}
               </label>
@@ -225,7 +235,7 @@
               />
             </div>
 
-            <div class="flex flex-col gap-[5px]">
+            <div v-if="showCalories" class="flex flex-col gap-[5px]">
               <label class="font-sans font-medium text-[11px] text-neutral-500">
                 {{ pick('Calories', 'Kalori') }}
               </label>
@@ -304,7 +314,7 @@
                     class="h-[30px] px-2.5 rounded-[7px] border border-black/12 bg-white text-[11.5px] text-black focus:outline-none focus:border-black/40"
                   />
                 </div>
-                <div class="flex flex-col gap-[4px]">
+                <div v-if="showCalories" class="flex flex-col gap-[4px]">
                   <label class="text-[10.5px] text-neutral-500">{{ pick('Calories', 'Kalori') }}</label>
                   <input
                     type="text"
@@ -314,9 +324,19 @@
                     class="h-[30px] px-2.5 rounded-[7px] border border-black/12 bg-white text-[11.5px] text-black focus:outline-none focus:border-black/40"
                   />
                 </div>
+                <div v-if="!showCalories" class="flex flex-col gap-[4px]">
+                  <label class="text-[10.5px] text-neutral-500">{{ pick('Servings', 'Porsi') }}</label>
+                  <input
+                    type="text"
+                    :value="v.servings || ''"
+                    @input="updateVariantField(editingIndex, vIdx, 'servings', ($event.target as HTMLInputElement).value)"
+                    placeholder="1 serving"
+                    class="h-[30px] px-2.5 rounded-[7px] border border-black/12 bg-white text-[11.5px] text-black focus:outline-none focus:border-black/40"
+                  />
+                </div>
               </div>
 
-              <div class="flex flex-col gap-[4px]">
+              <div v-if="showCalories" class="flex flex-col gap-[4px]">
                 <label class="text-[10.5px] text-neutral-500">{{ pick('Servings', 'Porsi') }}</label>
                 <input
                   type="text"
@@ -723,11 +743,22 @@
               </label>
 
               <label class="flex items-center justify-between gap-3 cursor-pointer">
-                <span class="text-[12px] text-black">{{ pick('Show servings & calories', 'Tampilkan porsi & kalori') }}</span>
+                <span class="text-[12px] text-black">{{ pick('Show servings', 'Tampilkan porsi') }}</span>
                 <input
                   type="checkbox"
                   :checked="showNutrition"
                   @change="updateProp('showNutrition', ($event.target as HTMLInputElement).checked)"
+                  class="sr-only peer"
+                />
+                <span class="relative w-[34px] h-[20px] rounded-full bg-black/15 peer-checked:bg-[#0D72CB] transition-colors after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:size-[16px] after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:after:translate-x-[14px]" />
+              </label>
+
+              <label class="flex items-center justify-between gap-3 cursor-pointer">
+                <span class="text-[12px] text-black">{{ pick('Show calories', 'Tampilkan kalori') }}</span>
+                <input
+                  type="checkbox"
+                  :checked="showCalories"
+                  @change="updateProp('showCalories', ($event.target as HTMLInputElement).checked)"
                   class="sr-only peer"
                 />
                 <span class="relative w-[34px] h-[20px] rounded-full bg-black/15 peer-checked:bg-[#0D72CB] transition-colors after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:size-[16px] after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:after:translate-x-[14px]" />
@@ -991,6 +1022,11 @@ const gridColumns = computed<1 | 2 | 3>(() => {
 const showCategories = computed(() => widget.value?.props?.showCategories === true);
 const showPrice = computed(() => widget.value?.props?.showPrice !== false);
 const showNutrition = computed(() => widget.value?.props?.showNutrition !== false);
+const showCalories = computed(() =>
+  widget.value?.props?.showCalories !== undefined
+    ? widget.value.props.showCalories !== false
+    : showNutrition.value
+);
 const wishlistEnabled = computed(() => widget.value?.props?.wishlistEnabled === true);
 const soldOutPlacement = computed<'keep' | 'bottom'>(() =>
   widget.value?.props?.soldOutPlacement === 'bottom' ? 'bottom' : 'keep'

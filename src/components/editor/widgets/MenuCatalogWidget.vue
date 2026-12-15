@@ -308,11 +308,11 @@
 
           <!-- Right: Simplified Bare Nutrition Pair (No "Nutrition Facts" label, generous gap between label and number) -->
           <div
-            v-if="showNutrition && (activeDisplayServings || activeDisplayCalories)"
+            v-if="(showNutrition && activeDisplayServings) || (showCalories && activeDisplayCalories)"
             class="inline-flex items-start gap-[24px] shrink-0"
           >
             <div
-              v-if="activeDisplayServings"
+              v-if="showNutrition && activeDisplayServings"
               class="flex flex-col items-end text-right"
             >
               <span class="font-707 font-normal text-[10px] leading-[12px] uppercase tracking-[0.06em] text-[#737373]">
@@ -323,7 +323,7 @@
               </span>
             </div>
             <div
-              v-if="activeDisplayCalories"
+              v-if="showCalories && activeDisplayCalories"
               class="flex flex-col items-end text-right"
             >
               <span class="font-707 font-normal text-[10px] leading-[12px] uppercase tracking-[0.06em] text-[#737373]">
@@ -689,16 +689,16 @@
               </div>
 
               <div
-                v-if="showNutrition && (getDetailServings(detailItem) || getDetailCalories(detailItem))"
+                v-if="(showNutrition && getDetailServings(detailItem)) || (showCalories && getDetailCalories(detailItem))"
                 class="inline-flex items-start gap-[24px] shrink-0"
               >
-                <div v-if="getDetailServings(detailItem)" class="flex flex-col items-end text-right">
+                <div v-if="showNutrition && getDetailServings(detailItem)" class="flex flex-col items-end text-right">
                   <span class="font-707 text-[10px] leading-[12px] uppercase tracking-[0.06em] text-[#737373]">SERVINGS</span>
                   <span class="font-707 font-medium text-[14px] leading-[18px] text-black mt-[6px]">
                     {{ formatCompactServing(getDetailServings(detailItem)) }}
                   </span>
                 </div>
-                <div v-if="getDetailCalories(detailItem)" class="flex flex-col items-end text-right">
+                <div v-if="showCalories && getDetailCalories(detailItem)" class="flex flex-col items-end text-right">
                   <span class="font-707 text-[10px] leading-[12px] uppercase tracking-[0.06em] text-[#737373]">CALORIES</span>
                   <span class="font-707 font-medium text-[14px] leading-[18px] text-black mt-[6px] tabular-nums">
                     {{ getDetailCalories(detailItem) }}
@@ -1292,6 +1292,11 @@ const showCategories = computed(() => props.widgetProps?.showCategories === true
 const showPrice = computed(() => props.widgetProps?.showPrice !== false);
 const showMeta = computed(() => props.widgetProps?.showMeta !== false);
 const showNutrition = computed(() => props.widgetProps?.showNutrition !== false);
+const showCalories = computed(() =>
+  props.widgetProps?.showCalories !== undefined
+    ? props.widgetProps.showCalories !== false
+    : showNutrition.value
+);
 const wishlistEnabled = computed(() => props.widgetProps?.wishlistEnabled === true);
 const hasStickyCta = computed(() =>
   props.widgetProps?.isCtaEnabled !== false &&

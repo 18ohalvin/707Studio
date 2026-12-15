@@ -119,6 +119,8 @@
         :event-config="selectedProject.event_config || selectedProject.pages?.[0]?.page_settings?.eventConfig"
         :has-menu-catalog="hasMenuCatalog"
         :menu-item-images="menuItemImages"
+        :vip-enabled="vipConfig.enabled"
+        :vip-label="vipConfig.vipLabel"
         :dark="isDark"
         standalone
         @updated="mergeRows"
@@ -158,6 +160,7 @@ import { useThemeStore } from '../stores/themeStore.ts';
 import UserProfileModal from '../components/modals/UserProfileModal.vue';
 import { useCampaignGuests } from '../components/hub/useCampaignGuests.ts';
 import { getTodayDateStrings } from '../components/hub/hubUtils.ts';
+import { extractCampaignVipConfig } from '../utils/vipAccess.ts';
 import DoorScanner from '../components/hub/DoorScanner.vue';
 import { glassConfirm } from '../services/glassDialog.ts';
 import { logout } from '../services/apiClient.ts';
@@ -193,6 +196,8 @@ function handleSignOut() {
 const todayFormatted = computed(() => getTodayDateStrings().formattedShort);
 
 const { rows, loadError, selectedProjectId, selectedProject, pageIds, refresh, mergeRows } = useCampaignGuests({ pollMs: 2500, requireProject: true });
+
+const vipConfig = computed(() => extractCampaignVipConfig(selectedProject.value?.pages, selectedProject.value?.widget_tree));
 
 const hasMenuCatalog = computed(() => {
   const pages = selectedProject.value?.pages || [];
