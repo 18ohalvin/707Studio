@@ -47,8 +47,8 @@
         :summary="activeQueueStatusPhaseLabel"
       >
         <div class="flex flex-col gap-[32px] p-[20px] w-full">
-          <!-- Queue Style Toggle: Explore Freely vs Stay in Line -->
-          <div class="flex flex-col gap-[6px] w-full">
+          <!-- Queue Style Toggle: Explore Freely vs Stay in Line (Hidden on Engraving Service Pass) -->
+          <div v-if="!hasEngravingWidgetInProject" class="flex flex-col gap-[6px] w-full">
             <div class="flex items-center gap-1.5">
               <span class="font-sans font-medium text-[11.5px] text-neutral-600">
                 {{ pick('Queue Style', 'Gaya Antrean') }}
@@ -82,11 +82,11 @@
           <!-- 4-State Segmented Switcher (Instantly Previews Each Phase Live on Canvas) -->
           <div class="grid grid-cols-4 gap-[4px] p-[3px] rounded-[9px] bg-black/[0.045] border border-black/[0.05]">
             <button
-              v-for="phase in QUEUE_STATUS_PHASES"
+              v-for="phase in visibleQueueStatusPhases"
               :key="phase.key"
               type="button"
               @click="selectQueueStatusPhase(phase.key)"
-              class="h-[30px] rounded-[7px] font-sans text-[11px] font-medium transition-all cursor-pointer flex items-center justify-center"
+              class="h-[30px] rounded-[7px] font-sans text-[10.5px] font-medium transition-all cursor-pointer flex items-center justify-center px-1 truncate"
               :class="activeQueueStatusPhase === phase.key
                 ? 'bg-white text-black shadow-[0_1px_3px_rgba(0,0,0,0.12)]'
                 : 'text-neutral-500 hover:text-black'"
@@ -551,8 +551,9 @@
         </div>
       </InspectorSection>
 
-      <!-- 6. Action Button (Toggle-to-Expand) -->
+      <!-- 6. Action Button (Toggle-to-Expand · Hidden in Live Queue Engraving Mode where QR & orders render directly inline) -->
       <InspectorSection
+        v-if="!(isLiveQueueMode && hasEngravingWidgetInProject)"
         :title="pick('Action Button', 'Tombol Aksi')"
         :subtitle="pick('Pinned to the bottom of the screen', 'Menempel di bagian bawah layar')"
         :toggleable="true"
@@ -1068,18 +1069,24 @@ const isLiveQueueMode = computed(() => {
   return currentWidget.value?.type === 'LiveQueuePass' || currentWidget.value?.props?.passMode === 'queue';
 });
 
-type QueueStatusPhaseKey = 'waiting' | 'almost' | 'calling' | 'expired';
+type QueueStatusPhaseKey = 'waiting' | 'almost' | 'calling' | 'expired' | 'dropoff' | 'engraving' | 'ready_pickup';
 
-const QUEUE_STATUS_PHASES: Array<{
+interface QueuePhaseMeta {
   key: QueueStatusPhaseKey;
-  previewState: 'green' | 'yellow' | 'calling' | 'black';
+  previewState: 'dropoff' | 'green' | 'yellow' | 'calling' | 'black' | 'ready_pickup';
   enLabel: string;
   idLabel: string;
   headline: string;
   subtext: string;
   stayHeadline: string;
   staySubtext: string;
-}> = [
+}
+
+const hasEngravingWidgetInProject = computed(() =>
+  editorStore.pages.some(p => (p.widget_tree || []).some(w => w.type === 'EngravingOrder' && !w.isHidden))
+);
+
+const STANDARD_QUEUE_PHASES: QueuePhaseMeta[] = [
   {
     key: 'waiting',
     previewState: 'green',
@@ -1122,6 +1129,55 @@ const QUEUE_STATUS_PHASES: Array<{
   }
 ];
 
+const ENGRAVING_SERVICE_PHASES: QueuePhaseMeta[] = [
+  {
+    key: 'dropoff',
+    previewState: 'dropoff',
+    enLabel: 'Drop-Off QR',
+    idLabel: 'QR Drop-Off',
+    headline: 'READY FOR\nDROP-OFF',
+    subtext: 'Show this QR to the engraver',
+    stayHeadline: 'READY FOR\nDROP-OFF',
+    staySubtext: 'Show this QR to the engraver'
+  },
+  {
+    key: 'waiting',
+    previewState: 'green',
+    enLabel: 'In Queue',
+    idLabel: 'Antrean',
+    headline: 'RELAX & EXPLORE',
+    subtext: 'You’re in queue',
+    stayHeadline: 'STAY IN LINE',
+    staySubtext: 'Your item is queued for engraving'
+  },
+  {
+    key: 'engraving',
+    previewState: 'yellow',
+    enLabel: 'Engraving',
+    idLabel: 'Diukir',
+    headline: 'NOW ENGRAVING',
+    subtext: 'Your order is being engraved now',
+    stayHeadline: 'NOW ENGRAVING',
+    staySubtext: 'Your order is being engraved now'
+  },
+  {
+    key: 'ready_pickup',
+    previewState: 'ready_pickup',
+    enLabel: 'Pickup QR',
+    idLabel: 'QR Ambil',
+    headline: 'READY FOR\nPICKUP',
+    subtext: 'Show your QR at the counter to collect',
+    stayHeadline: 'READY FOR\nPICKUP',
+    staySubtext: 'Show your QR at the counter to collect'
+  }
+];
+
+const visibleQueueStatusPhases = computed(() =>
+  hasEngravingWidgetInProject.value ? ENGRAVING_SERVICE_PHASES : STANDARD_QUEUE_PHASES
+);
+
+const ALL_QUEUE_PHASES = [...ENGRAVING_SERVICE_PHASES, ...STANDARD_QUEUE_PHASES];
+
 const queueStyle = computed<'explore' | 'stay_in_line'>({
   get: () => (currentWidget.value?.props?.queueStyle === 'stay_in_line' ? 'stay_in_line' : 'explore'),
   set: (val: 'explore' | 'stay_in_line') => {
@@ -1134,6 +1190,13 @@ const queueStyle = computed<'explore' | 'stay_in_line'>({
 const activeQueueStatusPhase = ref<QueueStatusPhaseKey>('waiting');
 
 function phaseFromPreviewState(st?: string): QueueStatusPhaseKey {
+  if (hasEngravingWidgetInProject.value) {
+    if (!st || st === 'dropoff' || st === 'red' || st === 'black') return 'dropoff';
+    if (st === 'green') return 'waiting';
+    if (st === 'yellow' || st === 'engraving' || st === 'in_progress') return 'engraving';
+    if (st === 'ready_pickup' || st === 'calling' || st === 'completed') return 'ready_pickup';
+    return 'dropoff';
+  }
   if (st === 'yellow') return 'almost';
   if (st === 'calling') return 'calling';
   if (st === 'red' || st === 'black') return 'expired';
@@ -1141,18 +1204,18 @@ function phaseFromPreviewState(st?: string): QueueStatusPhaseKey {
 }
 
 watch(
-  () => currentWidget.value?.props?.previewState,
-  (st) => {
-    if (st) {
-      activeQueueStatusPhase.value = phaseFromPreviewState(st);
-    }
+  [() => currentWidget.value?.props?.previewState, hasEngravingWidgetInProject],
+  ([st]) => {
+    activeQueueStatusPhase.value = phaseFromPreviewState(st);
   },
   { immediate: true }
 );
 
 const activeQueuePhaseDefaults = computed(() => {
-  const base = QUEUE_STATUS_PHASES.find(p => p.key === activeQueueStatusPhase.value) || QUEUE_STATUS_PHASES[0];
-  if (queueStyle.value === 'stay_in_line') {
+  const base = visibleQueueStatusPhases.value.find(p => p.key === activeQueueStatusPhase.value)
+    || ALL_QUEUE_PHASES.find(p => p.key === activeQueueStatusPhase.value)
+    || visibleQueueStatusPhases.value[0];
+  if (!hasEngravingWidgetInProject.value && queueStyle.value === 'stay_in_line') {
     return {
       ...base,
       headline: base.stayHeadline,
@@ -1187,7 +1250,8 @@ const hasCustomCopyForActivePhase = computed(() => {
 
 function syncQueuePreviewToPhase(phaseKey: QueueStatusPhaseKey) {
   if (!currentWidget.value) return;
-  const meta = QUEUE_STATUS_PHASES.find(p => p.key === phaseKey);
+  const meta = visibleQueueStatusPhases.value.find(p => p.key === phaseKey)
+    || ALL_QUEUE_PHASES.find(p => p.key === phaseKey);
   if (!meta) return;
   if (currentWidget.value.props?.previewState !== meta.previewState) {
     editorStore.updateWidgetProps(currentWidget.value.id, { previewState: meta.previewState });

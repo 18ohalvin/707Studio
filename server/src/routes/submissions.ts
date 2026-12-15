@@ -45,6 +45,7 @@ import {
   getNextQueueNumber,
   processQueueProgression,
   processQueueBatch,
+  notifyPickupReady,
   renderTemplate,
   sendWhatsAppNotification,
   getWaLogs,
@@ -103,6 +104,8 @@ let inMemorySubmissions: any[] = readDataFile<any[]>('submissions.json', []);
 
 /** Statuses a studio operator may assign. Check-in state lives in checked_in_at, not here. */
 const ALLOWED_STATUSES = ['pending', 'registered', 'submitted', 'confirmed', 'waitlisted', 'winner', 'declined'];
+/** Queue lifecycle statuses, including service drop-off & pickup readiness. */
+const ALLOWED_QUEUE_STATUSES = ['waiting', 'called', 'admitted', 'engraving', 'ready_pickup', 'completed', 'expired'];
 /** Statuses that mean the guest now holds a place. */
 const HAS_PLACE = ['registered', 'confirmed', 'winner'];
 
@@ -2192,12 +2195,90 @@ submissionsRouter.get('/queue-now/:pageId', route('load queue position', async (
     return res.status(404).json({ success: false, error: 'This campaign is not available.' });
   }
   const settings = await getQueueSettings(String(project.id));
+  const rawCode = String(req.query.code || '').trim().toLowerCase();
+  const cleanCodeAlnum = normalizeAccessCodeAlnum(rawCode);
+  let guestStatus: {
+    queue_status: string;
+    checked_in_at: string | null;
+    checked_out_at: string | null;
+    queue_number: number;
+    party_size: number;
+    serviceNowServing?: number;
+    serviceAheadCount?: number;
+  } | null = null;
+
+  if (rawCode || cleanCodeAlnum) {
+    const pid = String(project.id);
+    let matchedRow: any = null;
+    let activeServiceRows: any[] = [];
+    if (store === 'db') {
+      const qRes = await pool.query(
+        `SELECT id, queue_status, checked_in_at, checked_out_at, queue_number, party_size, created_at
+           FROM submissions
+          WHERE page_id = $1
+            AND status != 'declined'
+            AND (
+              LOWER(ticket_code) = $2
+              OR ($3 != '' AND UPPER(REGEXP_REPLACE(COALESCE(ticket_code, ''), '[^A-Za-z0-9]', '', 'g')) = $3)
+              OR LOWER(id::text) = $2
+            )
+          ORDER BY created_at DESC
+          LIMIT 1`,
+        [pid, rawCode, cleanCodeAlnum]
+      );
+      matchedRow = qRes.rows[0] || null;
+      if (matchedRow) {
+        const svcRes = await pool.query(
+          `SELECT id, queue_status, queue_number, created_at
+             FROM submissions
+            WHERE page_id = $1
+              AND status != 'declined'
+              AND checked_out_at IS NULL
+              AND queue_status IN ('admitted', 'engraving')
+            ORDER BY COALESCE(queue_number, 999999) ASC, created_at ASC`,
+          [pid]
+        );
+        activeServiceRows = svcRes.rows || [];
+      }
+    } else {
+      refreshMemory();
+      const pageRows = inMemorySubmissions.filter(s => s.page_id === pid && s.status !== 'declined');
+      matchedRow = pageRows.find(s =>
+        String(s.ticket_code || '').toLowerCase() === rawCode ||
+        (cleanCodeAlnum && normalizeAccessCodeAlnum(s.ticket_code) === cleanCodeAlnum) ||
+        String(s.id).toLowerCase() === rawCode
+      ) || null;
+      if (matchedRow) {
+        activeServiceRows = pageRows
+          .filter(s => !s.checked_out_at && (s.queue_status === 'admitted' || s.queue_status === 'engraving'))
+          .sort((a, b) => (Number(a.queue_number) || 999999) - (Number(b.queue_number) || 999999));
+      }
+    }
+    if (matchedRow) {
+      const activeEngravingRow = activeServiceRows.find(r => r.queue_status === 'engraving') || activeServiceRows[0];
+      const serviceNowServing = Number(activeEngravingRow?.queue_number) || Number(matchedRow.queue_number) || Number(settings.currentCalledNumber) || 1;
+      const myIdx = activeServiceRows.findIndex(r => String(r.id) === String(matchedRow.id));
+      const serviceAheadCount = myIdx >= 0 ? myIdx : activeServiceRows.length;
+      guestStatus = {
+        queue_status: String(matchedRow.queue_status || 'waiting'),
+        checked_in_at: matchedRow.checked_in_at || null,
+        checked_out_at: matchedRow.checked_out_at || null,
+        queue_number: Number(matchedRow.queue_number) || 0,
+        party_size: Number(matchedRow.party_size) || 1,
+        serviceNowServing,
+        serviceAheadCount
+      };
+    }
+  }
+
   res.setHeader('Cache-Control', 'no-store');
   return res.json({
     success: true,
     data: {
       currentCalledNumber: Number(settings.currentCalledNumber) || 1,
-      skippedTolerance: Number(settings.skippedTolerance) || 0
+      skippedTolerance: Number(settings.skippedTolerance) || 0,
+      doorFlowMode: settings.rules?.door?.doorFlowMode || 'separate',
+      guestStatus
     }
   });
 }));
@@ -3497,10 +3578,13 @@ submissionsRouter.get('/wa-logs', requireAuth, route('get recent WA logs', async
 // PATCH /api/submissions/:id - Update status and/or check-in state of one entry
 submissionsRouter.patch('/:id', requireAuth, route('update this guest', async (req, res) => {
   const { id } = req.params;
-  const { status, checked_in, checked_out, operator, force } = req.body || {};
+  const { status, queue_status, checked_in, checked_out, operator, force, force_notify } = req.body || {};
 
   if (status !== undefined && !ALLOWED_STATUSES.includes(status)) {
     return res.status(400).json({ success: false, error: `Invalid status "${status}".` });
+  }
+  if (queue_status !== undefined && !ALLOWED_QUEUE_STATUSES.includes(queue_status)) {
+    return res.status(400).json({ success: false, error: `Invalid queue_status "${queue_status}".` });
   }
   const store = await storeFor(res);
   if (!store) return;
@@ -3513,16 +3597,37 @@ submissionsRouter.patch('/:id', requireAuth, route('update this guest', async (r
       params.push(status);
       sets.push(`status = $${params.length}`);
     }
+    if (queue_status !== undefined) {
+      params.push(queue_status);
+      sets.push(`queue_status = $${params.length}`);
+      if (queue_status === 'ready_pickup' || queue_status === 'engraving' || queue_status === 'admitted') {
+        params.push(String(operator || 'studio').slice(0, 100));
+        sets.push(`checked_in_at = COALESCE(checked_in_at, NOW()), checked_in_by = COALESCE(checked_in_by, $${params.length}), checked_out_at = NULL`);
+      } else if (queue_status === 'completed') {
+        sets.push('checked_out_at = COALESCE(checked_out_at, NOW())');
+      } else if (queue_status === 'waiting' || queue_status === 'called') {
+        sets.push('checked_out_at = NULL');
+      }
+    }
     if (checked_in === true) {
       params.push(String(operator || 'studio').slice(0, 100));
       sets.push(`checked_in_at = COALESCE(checked_in_at, NOW()), checked_in_by = $${params.length}, checked_out_at = NULL`);
+      if (queue_status === undefined) {
+        sets.push(`queue_status = 'admitted'`);
+      }
     } else if (checked_in === false) {
       sets.push('checked_in_at = NULL, checked_in_by = NULL, checked_out_at = NULL');
+      if (queue_status === undefined) {
+        sets.push(`queue_status = 'waiting'`);
+      }
     }
     if (checked_out === true) {
       sets.push(`checked_out_at = NOW(), queue_status = 'completed'`);
     } else if (checked_out === false) {
       sets.push('checked_out_at = NULL');
+      if (queue_status === undefined) {
+        sets.push(`queue_status = CASE WHEN checked_in_at IS NOT NULL THEN 'admitted' ELSE 'waiting' END`);
+      }
     }
     if (sets.length === 0) return res.status(400).json({ success: false, error: 'Nothing to update.' });
 
@@ -3531,10 +3636,9 @@ submissionsRouter.patch('/:id', requireAuth, route('update this guest', async (r
       params.push(scope);
       where += ` AND page_id = ANY($${params.length})`;
     }
-    // Read the old status first so we can check capacity before approving and
-    // tell a guest who just came off the waitlist.
-    const prior = status !== undefined
-      ? await pool.query('SELECT id, page_id, status, party_size, form_data, created_at FROM submissions WHERE id = $1', [id])
+    // Read the old status/queue_status first for capacity checks and transition notifications.
+    const prior = (status !== undefined || queue_status !== undefined)
+      ? await pool.query('SELECT id, page_id, status, queue_status, party_size, form_data, created_at FROM submissions WHERE id = $1', [id])
       : null;
 
     if (status !== undefined && HAS_PLACE.includes(status) && force !== true && prior?.rows[0]) {
@@ -3551,9 +3655,9 @@ submissionsRouter.patch('/:id', requireAuth, route('update this guest', async (r
     if (!result.rows[0]) return res.status(404).json({ success: false, error: 'Submission not found.' });
     touchAvailability(String(result.rows[0].page_id));
 
-    if (prior?.rows[0]?.status === 'waitlisted' && HAS_PLACE.includes(status)) {
+    if (prior?.rows[0]?.status === 'waitlisted' && status !== undefined && HAS_PLACE.includes(status)) {
       void notifyGuest(result.rows[0], 'promoted');
-    } else if (prior?.rows[0]?.status === 'pending' && HAS_PLACE.includes(status)) {
+    } else if (prior?.rows[0]?.status === 'pending' && status !== undefined && HAS_PLACE.includes(status)) {
       void notifyApprovedWhatsApp(result.rows[0], publicBaseUrl(req));
     } else if (status === 'declined' && prior?.rows[0]?.status !== 'declined') {
       const qs = await getQueueSettings(String(result.rows[0].page_id));
@@ -3564,6 +3668,9 @@ submissionsRouter.patch('/:id', requireAuth, route('update this guest', async (r
         void maybeAutoPromoteWaitlist(String(result.rows[0].page_id), true);
       }
     }
+    if (queue_status === 'ready_pickup' && (prior?.rows[0]?.queue_status !== 'ready_pickup' || force_notify === true)) {
+      void notifyPickupReady(result.rows[0], publicBaseUrl(req));
+    }
 
     return res.json({ success: true, data: normalizeRow(result.rows[0]) });
   }
@@ -3573,6 +3680,7 @@ submissionsRouter.patch('/:id', requireAuth, route('update this guest', async (r
   if (idx < 0) return res.status(404).json({ success: false, error: 'Submission not found.' });
   const next = { ...inMemorySubmissions[idx] };
   const prevStatus = String(next.status);
+  const prevQueueStatus = String(next.queue_status || 'waiting');
   if (status !== undefined && HAS_PLACE.includes(status) && force !== true) {
     const capCheck = await checkApprovalCapacity(String(next.page_id), [next], false);
     if (!capCheck.ok) {
@@ -3584,20 +3692,35 @@ submissionsRouter.patch('/:id', requireAuth, route('update this guest', async (r
   if (status !== undefined) next.status = status;
   if (wasWaiting && status !== undefined && HAS_PLACE.includes(status)) void notifyGuest(next, 'promoted');
   else if (wasPending && status !== undefined && HAS_PLACE.includes(status)) void notifyApprovedWhatsApp(next, publicBaseUrl(req));
+  if (queue_status !== undefined) {
+    next.queue_status = queue_status;
+    if (queue_status === 'ready_pickup' || queue_status === 'engraving' || queue_status === 'admitted') {
+      next.checked_in_at = next.checked_in_at || new Date().toISOString();
+      next.checked_in_by = next.checked_in_by || String(operator || 'studio').slice(0, 100);
+      next.checked_out_at = null;
+    } else if (queue_status === 'completed') {
+      next.checked_out_at = next.checked_out_at || new Date().toISOString();
+    } else if (queue_status === 'waiting' || queue_status === 'called') {
+      next.checked_out_at = null;
+    }
+  }
   if (checked_in === true) {
     next.checked_in_at = next.checked_in_at || new Date().toISOString();
     next.checked_in_by = String(operator || 'studio').slice(0, 100);
     next.checked_out_at = null;
+    if (queue_status === undefined) next.queue_status = 'admitted';
   } else if (checked_in === false) {
     next.checked_in_at = null;
     next.checked_in_by = null;
     next.checked_out_at = null;
+    if (queue_status === undefined) next.queue_status = 'waiting';
   }
   if (checked_out === true) {
     next.checked_out_at = new Date().toISOString();
     next.queue_status = 'completed';
   } else if (checked_out === false) {
     next.checked_out_at = null;
+    if (queue_status === undefined) next.queue_status = next.checked_in_at ? 'admitted' : 'waiting';
   }
   inMemorySubmissions[idx] = next;
   persistMemory();
@@ -3609,6 +3732,9 @@ submissionsRouter.patch('/:id', requireAuth, route('update this guest', async (r
     if (HAS_PLACE.includes(prevStatus)) {
       void maybeAutoPromoteWaitlist(String(next.page_id), false);
     }
+  }
+  if (queue_status === 'ready_pickup' && (prevQueueStatus !== 'ready_pickup' || force_notify === true)) {
+    void notifyPickupReady(next, publicBaseUrl(req));
   }
   return res.json({ success: true, data: normalizeRow(next) });
 }));

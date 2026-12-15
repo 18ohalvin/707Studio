@@ -335,7 +335,7 @@
                 class="studio-segmented-tab h-[28px] px-3 text-[12px] cursor-pointer inline-flex items-center gap-1.5"
                 :class="[isDark ? 'is-dark' : '', activeTab === 'log' ? 'is-active' : '']"
               >
-                <span>{{ pick('Checked In', 'Check-In') }}</span>
+                <span>{{ isServiceFlow ? pick('In Process', 'Diproses') : pick('Checked In', 'Check-In') }}</span>
                 <span class="text-[10.5px] tabular-nums opacity-70">{{ loggedIn.length }}</span>
               </button>
             </div>
@@ -738,12 +738,66 @@
                     class="shrink-0 px-1.5 py-[1px] rounded-[4px] text-[9.5px] font-semibold"
                     :class="isDark ? 'bg-white text-[#111111]' : 'bg-[#111111] text-white'"
                   >{{ vipBadgeText(g) }}</span>
+                  <span
+                    v-if="g.queue_status === 'ready_pickup'"
+                    class="shrink-0 px-1.5 py-[1px] rounded-[4px] text-[9.5px] font-semibold bg-[#0D72CB]/15 text-[#0D72CB]"
+                  >{{ pick('Pickup Ready', 'Siap Ambil') }}</span>
+                  <span
+                    v-else-if="g.queue_status === 'engraving'"
+                    class="shrink-0 px-1.5 py-[1px] rounded-[4px] text-[9.5px] font-semibold bg-amber-500/18 text-amber-600"
+                  >{{ pick('Engraving', 'Sedang Ukir') }}</span>
+                  <span
+                    v-else-if="isServiceFlow"
+                    class="shrink-0 px-1.5 py-[1px] rounded-[4px] text-[9.5px] font-medium"
+                    :class="isDark ? 'bg-white/10 text-white/75' : 'bg-black/[0.06] text-[#52525b]'"
+                  >{{ pick('In Queue', 'Antre') }}</span>
                 </p>
                 <p class="text-[11.5px] leading-tight truncate mt-0.5" :class="mutedClass">
                   <span class="font-mono">···{{ codeTail(g) }}</span>
                   · {{ formatTime(g.checked_in_at) }}
                   <template v-if="g.checked_in_by"> · {{ g.checked_in_by }}</template>
                 </p>
+                <p
+                  v-if="isServiceFlow && guestEngravingCompact(g)"
+                  class="text-[11px] leading-tight truncate mt-0.5 font-medium"
+                  :class="isDark ? 'text-white/75' : 'text-[#333333]'"
+                >
+                  {{ guestEngravingCompact(g) }}
+                </p>
+              </div>
+              <div v-if="isServiceFlow" class="flex items-center gap-1.5 shrink-0">
+                <button
+                  v-if="g.queue_status === 'admitted'"
+                  type="button"
+                  :disabled="pickupBusyId === g.id"
+                  @click="setServiceStage(g, 'engraving')"
+                  class="h-[30px] px-2.5 rounded-full bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-medium cursor-pointer inline-flex items-center gap-1 shrink-0 transition-colors disabled:opacity-50"
+                  :title="pick('Start engraving — customer pass shows Now Engraving', 'Mulai ukir — pass tamu tampilkan Sedang Diukir')"
+                >
+                  <span>{{ pick('Engrave', 'Ukir') }}</span>
+                </button>
+                <button
+                  v-if="g.queue_status !== 'ready_pickup'"
+                  type="button"
+                  :disabled="pickupBusyId === g.id"
+                  @click="markReadyForPickup(g)"
+                  class="h-[30px] px-2.5 rounded-full bg-[#0D72CB] hover:bg-[#0B62B0] text-white text-[11px] font-medium cursor-pointer inline-flex items-center gap-1 shrink-0 transition-colors disabled:opacity-50"
+                  :title="pick('Mark item ready & show pickup QR', 'Tandai selesai & tampilkan QR ambil')"
+                >
+                  <BellRing class="w-3 h-3" />
+                  <span>{{ pick('Ready', 'Siap') }}</span>
+                </button>
+                <button
+                  v-else
+                  type="button"
+                  @click="openConfirm(g)"
+                  class="h-[30px] px-2.5 rounded-full bg-black hover:bg-neutral-800 text-white text-[11px] font-medium cursor-pointer inline-flex items-center gap-1 shrink-0 transition-colors"
+                  :class="isDark ? '!bg-white !text-[#111111]' : ''"
+                  :title="pick('Complete pickup & end queue', 'Selesaikan pengambilan & akhiri antrean')"
+                >
+                  <CheckCircle2 class="w-3 h-3" />
+                  <span>{{ pick('Pick Up', 'Ambil') }}</span>
+                </button>
               </div>
               <template v-if="cancelArmed === g.id">
                 <button
@@ -770,7 +824,7 @@
               </button>
             </div>
             <p v-if="!visibleLog.length" class="py-10 text-[13px] text-center" :class="mutedClass">
-              {{ logQuery ? pick('No matching guest in log.', 'Tidak ada tamu yang cocok.') : pick('No guests checked in yet.', 'Belum ada tamu yang check-in.') }}
+              {{ logQuery ? pick('No matching guest in log.', 'Tidak ada tamu yang cocok.') : (isServiceFlow ? pick('No items in process yet.', 'Belum ada pesanan yang sedang diproses.') : pick('No guests checked in yet.', 'Belum ada tamu yang check-in.')) }}
             </p>
           </div>
         </div>
@@ -834,10 +888,10 @@
                 <span>
                   {{
                     effectiveScanMode === 'out'
-                      ? pick('Confirm Check-Out', 'Konfirmasi Check-Out')
+                      ? (isServiceFlow ? pick('Confirm Pickup · End Queue', 'Konfirmasi Pengambilan · Akhiri Antrean') : pick('Confirm Check-Out', 'Konfirmasi Check-Out'))
                       : (doorFlowMode === 'counter_redeem'
                         ? pick('Counter Redeem · Check-In & Exit', 'Counter · Masuk & Keluar')
-                        : pick('Confirm Check-In', 'Konfirmasi Check-In'))
+                        : (isServiceFlow ? pick('Confirm Drop-Off · Start Process', 'Konfirmasi Drop-Off · Mulai Proses') : pick('Confirm Check-In', 'Konfirmasi Check-In')))
                   }}
                 </span>
                 <span class="opacity-40">·</span>
@@ -987,12 +1041,14 @@
                     effectiveScanMode === 'in'
                       ? (doorFlowMode === 'counter_redeem'
                         ? pick('Confirm & Complete', 'Konfirmasi & Selesai')
-                        : (venueCapEnabled && insideCount + pendingPartySize > maxCapacity
-                          ? pick('Room Full', 'Ruangan Penuh')
-                          : (pendingPartySize > 1
-                            ? pick('Confirm Check-In ({count})', 'Konfirmasi Check-In ({count})', { count: pendingPartySize })
-                            : pick('Confirm Check-In', 'Konfirmasi Check-In'))))
-                      : pick('Confirm Check-Out', 'Konfirmasi Check-Out')
+                        : (isServiceFlow
+                          ? pick('Confirm Drop-Off', 'Konfirmasi Drop-Off')
+                          : (venueCapEnabled && insideCount + pendingPartySize > maxCapacity
+                            ? pick('Room Full', 'Ruangan Penuh')
+                            : (pendingPartySize > 1
+                              ? pick('Confirm Check-In ({count})', 'Konfirmasi Check-In ({count})', { count: pendingPartySize })
+                              : pick('Confirm Check-In', 'Konfirmasi Check-In')))))
+                      : (isServiceFlow ? pick('Confirm Pickup & End Queue', 'Konfirmasi Ambil & Akhiri Antrean') : pick('Confirm Check-Out', 'Konfirmasi Check-Out'))
                   }}
                 </span>
               </button>
@@ -1358,7 +1414,7 @@
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue';
 import {
   LogIn, LogOut, Volume2, VolumeX, Maximize2, Minimize2, ScanLine, Camera, VideoOff, SwitchCamera, Flashlight,
-  TriangleAlert, Undo2, X, Delete, Search, Keyboard, RefreshCw, BellRing, UtensilsCrossed
+  TriangleAlert, Undo2, X, Delete, Search, Keyboard, RefreshCw, BellRing, UtensilsCrossed, CheckCircle2
 } from 'lucide-vue-next';
 import type { EventConfig, EngravingOrderItem } from '../../types/editor.ts';
 import { parseEngravingOrder, resolveEngravingFont } from '../../utils/engravingDefaults.ts';
@@ -1368,7 +1424,7 @@ import VerificationOrbOverlay from '../editor/widgets/VerificationOrbOverlay.vue
 import {
   type Submission, type CheckInResult, checkInCode, patchSubmission, guestName, guestType, isVipGuest, guestLineLabel, guestEmail, accessId, initials,
   formatTime, formatValue, normalizeStatus, findGuestsByShortCode, codeTail, phoneTail, maskEmail, alnum,
-  totalInsideGuests, isGuestInside, fetchQueueSettings, callNextQueue, callBatchQueue,
+  totalInsideGuests, isGuestInside, isGuestCheckedOut, fetchQueueSettings, callNextQueue, callBatchQueue,
   getTodayDateStrings, extractSubmissionDate, isSubmissionForToday
 } from './hubUtils.ts';
 
@@ -1435,10 +1491,45 @@ const showKeypad = ref(true);
 /* ---------- Station Mode (Strictly locked to staff assignment) ---------- */
 const isSyncingLog = ref(false);
 
-const doorFlowMode = ref<'separate' | 'counter_redeem' | 'smart_single'>('separate');
+const doorFlowMode = ref<'separate' | 'counter_redeem' | 'smart_single' | 'service_dropoff'>('separate');
+const hasEngravingRows = computed(() =>
+  activeRows.value.some(r => parseEngravingOrder((r.form_data as any)?.['Engraving Order']).length > 0)
+);
+const isServiceFlow = computed(() =>
+  doorFlowMode.value === 'service_dropoff' || (hasEngravingRows.value && doorFlowMode.value !== 'counter_redeem')
+);
+const pickupBusyId = ref<string | null>(null);
+
+function guestEngravingCompact(g: Submission): string {
+  const items = parseEngravingOrder((g.form_data as any)?.['Engraving Order']);
+  if (!items.length) return '';
+  return items.map(it => it.note ? `${it.text} (${it.note})` : it.text).join(', ');
+}
+
+async function setServiceStage(g: Submission, stage: 'engraving' | 'ready_pickup') {
+  if (pickupBusyId.value === g.id) return;
+  pickupBusyId.value = g.id;
+  try {
+    const updated = await patchSubmission(g.id, { queue_status: stage, operator: effectiveOperator.value });
+    if (updated) emit('updated', [updated]);
+    emit('refresh');
+    emit('toast', stage === 'ready_pickup'
+      ? pick('{name} marked Ready for Pickup — pickup QR active.', '{name} Siap Diambil — QR ambil aktif.', { name: guestName(g) })
+      : pick('{name} moved to Now Engraving.', '{name} sedang dalam proses ukir.', { name: guestName(g) }));
+  } catch (err: any) {
+    emit('toast', err?.message || pick('Failed to update service stage.', 'Gagal mengubah tahap layanan.'));
+  } finally {
+    pickupBusyId.value = null;
+  }
+}
+
+async function markReadyForPickup(g: Submission) {
+  return setServiceStage(g, 'ready_pickup');
+}
 
 const stationModeLabel = computed(() => {
   if (doorFlowMode.value === 'counter_redeem') return pick('Counter Redeem', 'Counter / 1-Scan');
+  if (isServiceFlow.value) return pick('Drop-Off & Pickup', 'Drop-Off & Ambil');
   if (doorFlowMode.value === 'smart_single') return pick('Smart Gate (In/Out)', 'Pintu Pintar (In/Out)');
   if (props.assignedMode === 'out' || mode.value === 'out') return pick('Exit Gate', 'Pintu Keluar');
   if (props.assignedMode === 'both') return pick('Entry & Exit', 'Masuk & Keluar');
@@ -1499,7 +1590,7 @@ async function loadCapacitySettings() {
     queueEnabled.value = rulesQueueOn !== undefined ? Boolean(rulesQueueOn) : false;
     venueCapEnabled.value = rulesVenueCapOn !== undefined ? Boolean(rulesVenueCapOn) : false;
     const flowMode = s?.rules?.door?.doorFlowMode;
-    doorFlowMode.value = flowMode === 'counter_redeem' || flowMode === 'smart_single' ? flowMode : 'separate';
+    doorFlowMode.value = flowMode === 'counter_redeem' || flowMode === 'smart_single' || flowMode === 'service_dropoff' ? flowMode : 'separate';
 
     const rulesAutoAdvance = s?.rules?.queue?.autoAdvanceOnScan;
     if (rulesAutoAdvance !== undefined) {
@@ -1883,10 +1974,10 @@ function cancelConfirm() {
   nextTick(() => inputRef.value?.focus());
 }
 
-/** Effective scan mode for the current pending confirmation (handles Smart Single Door & Counter Redeem). */
+/** Effective scan mode for the current pending confirmation (handles Smart Single Door, Service Drop-Off & Counter Redeem). */
 const effectiveScanMode = computed<'in' | 'out'>(() => {
   if (doorFlowMode.value === 'counter_redeem') return 'in';
-  if (doorFlowMode.value === 'smart_single' && pending.value) {
+  if ((doorFlowMode.value === 'smart_single' || isServiceFlow.value) && pending.value) {
     return isGuestInside(pending.value) ? 'out' : 'in';
   }
   return mode.value;
@@ -1917,6 +2008,12 @@ const pendingProblem = computed<{ text: string; class: string } | null>(() => {
   if (status === 'declined') return { text: pick('This registration was declined.', 'Pendaftaran ini ditolak.'), class: isDark.value ? 'bg-rose-500/15 text-rose-300' : 'bg-rose-50 text-rose-700' };
   const inside = isGuestInside(g);
   const scanModeForPending = effectiveScanMode.value;
+  if (isServiceFlow.value && scanModeForPending === 'in' && (g.queue_status === 'completed' || isGuestCheckedOut(g))) {
+    return {
+      text: pick('Already picked up & completed at {time}. Undo pickup in In Process / Guest DB if accidental.', 'Pesanan sudah diambil & selesai pukul {time}. Batalkan di tab Diproses / Database Tamu jika tidak sengaja.', { time: formatTime(g.checked_out_at) }),
+      class: isDark.value ? 'bg-amber-500/15 text-amber-300 border border-amber-500/25' : 'bg-amber-50 text-amber-800 border border-amber-200'
+    };
+  }
   if (scanModeForPending === 'in') {
     if (inside) {
       return {
@@ -2368,7 +2465,7 @@ async function submitCode(raw: string, partySize: number = 1, loaderStartedAt?: 
   codeInput.value = '';
   try {
     const resolvedMode: 'in' | 'out' = overrideMode
-      ?? (doorFlowMode.value === 'smart_single' && matchedInAll && isGuestInside(matchedInAll)
+      ?? ((doorFlowMode.value === 'smart_single' || isServiceFlow.value) && matchedInAll && isGuestInside(matchedInAll)
         ? 'out'
         : (doorFlowMode.value === 'counter_redeem' ? 'in' : mode.value));
     const res = await checkInCode(code, props.pageIds, resolvedMode, effectiveOperator.value, partySize);
@@ -2384,9 +2481,11 @@ async function submitCode(raw: string, partySize: number = 1, loaderStartedAt?: 
       const partyCount = guest?.party_size && Number(guest.party_size) > 1 ? Number(guest.party_size) : 0;
       detail = isRedeemed
         ? pick('Checked in & completed at {time}', 'Masuk & selesai pukul {time}', { time: formatTime(guest?.checked_in_at) })
-        : (partyCount
-          ? pick('Checked in at {time} ({count} guests)', 'Check-in pukul {time} ({count} orang)', { time: formatTime(guest?.checked_in_at), count: partyCount })
-          : pick('Checked in at {time}', 'Check-in pukul {time}', { time: formatTime(guest?.checked_in_at) }));
+        : (isServiceFlow.value
+          ? pick('Drop-off logged · Engraving started at {time}', 'Drop-off tercatat · Proses ukir dimulai pukul {time}', { time: formatTime(guest?.checked_in_at) })
+          : (partyCount
+            ? pick('Checked in at {time} ({count} guests)', 'Check-in pukul {time} ({count} orang)', { time: formatTime(guest?.checked_in_at), count: partyCount })
+            : pick('Checked in at {time}', 'Check-in pukul {time}', { time: formatTime(guest?.checked_in_at) })));
 
       const serverCalled = Number(res.currentCalledNumber);
       const qNum = guest ? getGuestQueueNumber(guest) : 0;
@@ -2401,7 +2500,9 @@ async function submitCode(raw: string, partySize: number = 1, loaderStartedAt?: 
         ? pick('First check-in at {time} · by {by}', 'Check-in pertama pukul {time} · oleh {by}', { time: formatTime(guest?.checked_in_at), by: guest.checked_in_by })
         : pick('First check-in at {time}', 'Check-in pertama pukul {time}', { time: formatTime(guest?.checked_in_at) });
     } else if (kind === 'checked_out') {
-      detail = pick('Guest has checked out', 'Tamu sudah check-out');
+      detail = isServiceFlow.value
+        ? pick('Picked up — Queue & process ended', 'Pesanan diambil — Antrean & proses selesai')
+        : pick('Guest has checked out', 'Tamu sudah check-out');
       if (autoCallQueue.value && queueEnabled.value) {
         void triggerBatchCall();
       }

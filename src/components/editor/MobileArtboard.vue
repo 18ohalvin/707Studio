@@ -184,12 +184,12 @@
           : (isEditorDark ? 'border-[0.75px] border-white/25' : 'border-[0.75px] border-black/22')"
       />
 
-      <!-- Full-Page Soft Ambient Breathing Background for Active Live Queue Pass (Fills Entire #F2F2F2 Viewport) -->
+      <!-- Full-Page Soft Ambient Breathing Background for Active Live Queue Pass (Fills Entire #F2F2F2 Viewport; skipped on default Drop-Off QR) -->
       <div
-        v-if="activeLiveQueuePassStatus"
+        v-if="activeLiveQueuePassStatus && activeLiveQueuePassStatus.kind !== 'dropoff'"
         class="queue-ambient-page pointer-events-none absolute inset-0 z-0 overflow-hidden bg-[#f2f2f2]"
         :class="[
-          activeLiveQueuePassStatus.kind === 'calling' ? 'is-calling' : '',
+          (activeLiveQueuePassStatus.kind === 'calling' || activeLiveQueuePassStatus.kind === 'ready_pickup') ? 'is-calling' : '',
           activeLiveQueuePassStatus.kind === 'yellow' ? 'is-almost' : '',
           (activeLiveQueuePassStatus.kind === 'red' || activeLiveQueuePassStatus.kind === 'black') ? 'is-expired' : ''
         ]"
@@ -205,7 +205,7 @@
       <div 
         v-if="!isTicketPage && isCoverHeaderPage"
         class="sticky top-0 left-0 right-0 h-[48px] w-full z-30 flex items-center justify-end px-[24px] shrink-0"
-        :class="activeLiveQueuePassStatus ? 'bg-transparent' : 'bg-[#f2f2f2]'"
+        :class="activeLiveQueuePassStatus && activeLiveQueuePassStatus.kind !== 'dropoff' ? 'bg-transparent' : 'bg-[#f2f2f2]'"
       >
         <div class="h-[15px] w-[48px] relative flex items-center justify-end">
           <img 
@@ -227,7 +227,7 @@
         @mousedown="handleArtboardMouseDown"
         class="artboard-scroll-container flex-1 min-h-0 flex flex-col no-scrollbar px-0 pb-0 relative z-10 overscroll-contain will-change-scroll select-none w-full"
         :class="[
-          activeLiveQueuePassStatus ? 'bg-transparent' : 'bg-[#f2f2f2]',
+          activeLiveQueuePassStatus && activeLiveQueuePassStatus.kind !== 'dropoff' ? 'bg-transparent' : 'bg-[#f2f2f2]',
           isDragOver ? 'bg-neutral-200/60' : '',
           isTicketPage ? '!overflow-visible flex-none pt-[20px] pb-[20px]' : '',
           isSingleFullScreenHero ? 'overflow-hidden cursor-default' : (isArtboardDragging ? 'cursor-grabbing' : (isContentScrollable ? 'cursor-grab' : 'cursor-default')),
@@ -2612,7 +2612,7 @@ more</span>
                   >
                     <span>{{ getQueuePhaseCopy(widget).headline }}</span><Info
                       class="inline-block size-[16px] stroke-[1.75] ml-[7px] -mt-[3px] align-middle transition-colors"
-                      :class="getQueueStatus(widget).kind === 'calling'
+                      :class="(getQueueStatus(widget).kind === 'calling' || getQueueStatus(widget).kind === 'ready_pickup')
                         ? 'text-[#0D72CB]'
                         : (getQueueStatus(widget).kind === 'red' || getQueueStatus(widget).kind === 'black'
                             ? 'text-[#9b0707]/80'
@@ -2622,7 +2622,7 @@ more</span>
 
                   <span
                     class="font-707 font-normal text-[14px] leading-[19px] whitespace-pre-line"
-                    :class="getQueueStatus(widget).kind === 'calling'
+                    :class="(getQueueStatus(widget).kind === 'calling' || getQueueStatus(widget).kind === 'ready_pickup')
                       ? 'text-[#0D72CB] font-medium'
                       : (getQueueStatus(widget).kind === 'red' || getQueueStatus(widget).kind === 'black'
                           ? 'text-[#9b0707]'
@@ -2634,9 +2634,9 @@ more</span>
 
                 <!-- 2. Borderless Hero Zone (Rests Over Full-Page Soft Ambient Motion) -->
                 <div class="w-full">
-                  <!-- PHASE B: YOUR TURN — Centered Scannable QR Focal Point + Clean Details Underneath -->
+                  <!-- PHASE B / DROP-OFF QR / PICKUP QR: Centered Scannable QR Focal Point -->
                   <div
-                    v-if="getQueueStatus(widget).kind === 'calling'"
+                    v-if="getQueueStatus(widget).kind === 'calling' || getQueueStatus(widget).kind === 'dropoff' || getQueueStatus(widget).kind === 'ready_pickup'"
                     class="w-full flex flex-col items-center text-center pt-[4px] gap-[20px]"
                   >
                     <div class="size-[208px] shrink-0 flex items-center justify-center bg-transparent">
@@ -2687,8 +2687,20 @@ more</span>
                         {{ getGuestName(widget) }}
                       </span>
 
+                      <button
+                        v-if="getQueueStatus(widget).kind === 'dropoff' || getQueueStatus(widget).kind === 'ready_pickup'"
+                        type="button"
+                        @click.stop="copyAccessId(getAccessId(widget))"
+                        class="inline-flex items-center gap-[5px] bg-transparent border-0 p-0 font-707 font-medium text-[11.5px] leading-[15px] text-[#737373] hover:text-black transition-colors tabular-nums cursor-pointer select-none"
+                        title="Copy Access ID"
+                      >
+                        <span>{{ getAccessId(widget) }}</span>
+                        <Check v-if="copiedAccessId" class="size-[11px] text-[#0D72CB] shrink-0" />
+                        <Copy v-else class="size-[11px] opacity-55 shrink-0" />
+                      </button>
+
                       <div
-                        v-if="showAppleWalletButton || showGoogleWalletButton"
+                        v-if="getQueueStatus(widget).kind === 'calling' && (showAppleWalletButton || showGoogleWalletButton)"
                         class="flex items-center justify-center flex-wrap gap-x-[16px] gap-y-[8px] mt-[2px]"
                       >
                         <button
@@ -2784,7 +2796,7 @@ more</span>
                     <div class="grid grid-cols-2 gap-[16px] w-full">
                       <div class="flex flex-col gap-[5px] items-start min-w-0">
                         <span class="font-707 font-normal text-[10px] leading-[12px] uppercase tracking-[0.06em] text-[#737373]">
-                          NOW CALLING
+                          {{ getQueueStatus(widget).isEngravingNow || getQueueStatus(widget).isServiceQueue ? 'NOW ENGRAVING' : 'NOW CALLING' }}
                         </span>
                         <span class="font-707 font-medium text-[20px] leading-[24px] text-black tabular-nums">
                           #{{ String(getQueueStatus(widget).serving).padStart(3, '0') }}
@@ -2793,9 +2805,12 @@ more</span>
 
                       <div class="flex flex-col gap-[5px] items-end text-right min-w-0">
                         <span class="font-707 font-normal text-[10px] leading-[12px] uppercase tracking-[0.06em] text-[#737373]">
-                          AHEAD OF YOU
+                          {{ getQueueStatus(widget).isEngravingNow ? 'STATUS' : 'AHEAD OF YOU' }}
                         </span>
-                        <span class="font-707 font-medium text-[20px] leading-[24px] text-black tabular-nums">
+                        <span
+                          class="font-707 font-medium text-[20px] leading-[24px] tabular-nums"
+                          :class="getQueueStatus(widget).isEngravingNow ? 'text-[#8f7c50]' : 'text-black'"
+                        >
                           {{ getQueueStatus(widget).aheadDisplay }}
                         </span>
                       </div>
@@ -2889,7 +2904,13 @@ more</span>
                 >
                   <div class="flex items-baseline justify-between gap-[12px]">
                     <span class="font-707 font-medium text-[10.5px] leading-[14px] uppercase text-[#737373]">
-                      {{ getQueueStatus(widget).kind === 'calling' ? 'READY TO ENGRAVE' : 'YOUR ENGRAVING ORDER' }}<template v-if="displayQueueEngravingItems.length > 0"> ({{ displayQueueEngravingItems.length }})</template>
+                      {{
+                        getQueueStatus(widget).kind === 'ready_pickup'
+                          ? 'READY FOR PICKUP'
+                          : (getQueueStatus(widget).isEngravingNow
+                              ? 'NOW ENGRAVING'
+                              : (getQueueStatus(widget).kind === 'calling' ? 'READY TO ENGRAVE' : 'YOUR ENGRAVING ORDER'))
+                      }}<template v-if="displayQueueEngravingItems.length > 0"> ({{ displayQueueEngravingItems.length }})</template>
                     </span>
                   </div>
 
@@ -3476,7 +3497,7 @@ more</span>
               <template v-if="getQueueStatus(stickyButtonForThisPage).kind === 'red' || getQueueStatus(stickyButtonForThisPage).kind === 'black'">
                 RE-GENERATE QUEUE NUMBER
               </template>
-              <template v-else-if="getQueueStatus(stickyButtonForThisPage).kind === 'calling'">
+              <template v-else-if="getQueueStatus(stickyButtonForThisPage).kind === 'calling' || getQueueStatus(stickyButtonForThisPage).kind === 'dropoff' || getQueueStatus(stickyButtonForThisPage).kind === 'ready_pickup'">
                 FULL PASS DETAILS
               </template>
               <template v-else>
@@ -4593,7 +4614,16 @@ more</span>
             <!-- Airy Status Detail Body (Copy ONLY for Current Status + Animated Progressive Stage Bar) -->
             <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar px-[24px] pt-[4px] pb-[44px] flex flex-col gap-[32px] bg-[#f2f2f2]">
               <p class="font-707 font-normal text-[13.5px] leading-[21px] text-[#595959]">
-                <template v-if="getQueueStatus(queueStatusInfoWidget).kind === 'calling'">
+                <template v-if="getQueueStatus(queueStatusInfoWidget).kind === 'dropoff'">
+                  Present this QR code to the engraver when dropping off your item. Scanning it starts your engraving queue.
+                </template>
+                <template v-else-if="getQueueStatus(queueStatusInfoWidget).isEngravingNow">
+                  Your item is on the engraving station right now. Feel free to stay nearby — we’ll switch this pass to your Pickup QR as soon as it finishes.
+                </template>
+                <template v-else-if="getQueueStatus(queueStatusInfoWidget).kind === 'ready_pickup'">
+                  Your item is finished and ready for pickup. Show this QR at the counter to collect.
+                </template>
+                <template v-else-if="getQueueStatus(queueStatusInfoWidget).kind === 'calling'">
                   {{ queueStatusInfoWidget?.props?.queueStyle === 'stay_in_line'
                     ? 'Your number is being called. Step forward to the counter and show your QR.'
                     : 'Your number is being called. Walk up to the counter and show your QR.' }}
@@ -4607,51 +4637,55 @@ more</span>
                   Your turn window has passed. Re-generate a fresh number or check with staff.
                 </template>
                 <template v-else>
-                  {{ queueStatusInfoWidget?.props?.queueStyle === 'stay_in_line'
-                    ? 'Please remain in the queue line — this pass updates live as the queue moves.'
-                    : 'Feel free to explore around — this pass updates live as the queue moves.' }}
+                  {{ getQueueStatus(queueStatusInfoWidget).isServiceQueue
+                    ? 'Your item is queued for engraving — feel free to explore while this pass tracks live workshop progress.'
+                    : (queueStatusInfoWidget?.props?.queueStyle === 'stay_in_line'
+                        ? 'Please remain in the queue line — this pass updates live as the queue moves.'
+                        : 'Feel free to explore around — this pass updates live as the queue moves.') }}
                 </template>
               </p>
 
               <!-- Animated 3-Stage Progressive Waiting Bar -->
               <div class="flex flex-col py-[4px]">
                 <div class="grid grid-cols-3 gap-[8px] w-full">
-                  <!-- Stage 1: In Queue -->
+                  <!-- Stage 1: In Queue / Drop-Off -->
                   <div class="flex flex-col gap-[10px]">
                     <div class="relative h-[4px] w-full bg-black/10 rounded-none overflow-hidden">
                       <div
                         class="relative h-full rounded-none transition-all duration-500 ease-out overflow-hidden"
                         :style="{
-                          width: getQueueStatus(queueStatusInfoWidget).kind === 'green'
-                            ? `${Math.max(28, Math.min(92, getQueueStatus(queueStatusInfoWidget).progressPercent))}%`
-                            : '100%',
+                          width: getQueueStatus(queueStatusInfoWidget).kind === 'dropoff'
+                            ? '40%'
+                            : (getQueueStatus(queueStatusInfoWidget).kind === 'green'
+                                ? `${Math.max(28, Math.min(92, getQueueStatus(queueStatusInfoWidget).progressPercent))}%`
+                                : '100%'),
                           backgroundColor: '#0D72CB'
                         }"
                       >
                         <span
-                          v-if="getQueueStatus(queueStatusInfoWidget).kind === 'green'"
+                          v-if="getQueueStatus(queueStatusInfoWidget).kind === 'green' || getQueueStatus(queueStatusInfoWidget).kind === 'dropoff'"
                           class="queue-bar-shimmer absolute inset-y-0 w-[55%] pointer-events-none"
                         />
                       </div>
                     </div>
                     <span
                       class="font-707 text-[10px] leading-none uppercase tracking-[0.06em]"
-                      :class="getQueueStatus(queueStatusInfoWidget).kind === 'green' ? 'font-medium text-[#0D72CB]' : 'font-normal text-[#737373]'"
+                      :class="(getQueueStatus(queueStatusInfoWidget).kind === 'green' || getQueueStatus(queueStatusInfoWidget).kind === 'dropoff') ? 'font-medium text-[#0D72CB]' : 'font-normal text-[#737373]'"
                     >
-                      IN QUEUE
+                      {{ getQueueStatus(queueStatusInfoWidget).kind === 'dropoff' ? 'DROP-OFF QR' : 'IN QUEUE' }}
                     </span>
                   </div>
 
-                  <!-- Stage 2: Almost Ready -->
+                  <!-- Stage 2: Almost Ready / Now Engraving -->
                   <div class="flex flex-col gap-[10px]">
                     <div class="relative h-[4px] w-full bg-black/10 rounded-none overflow-hidden">
                       <div
                         class="relative h-full rounded-none transition-all duration-500 ease-out overflow-hidden"
                         :style="{
-                          width: getQueueStatus(queueStatusInfoWidget).kind === 'green'
+                          width: (getQueueStatus(queueStatusInfoWidget).kind === 'green' || getQueueStatus(queueStatusInfoWidget).kind === 'dropoff')
                             ? '0%'
                             : (getQueueStatus(queueStatusInfoWidget).kind === 'yellow' ? '68%' : '100%'),
-                          backgroundColor: '#0D72CB'
+                          backgroundColor: getQueueStatus(queueStatusInfoWidget).kind === 'yellow' && getQueueStatus(queueStatusInfoWidget).isEngravingNow ? '#8f7c50' : '#0D72CB'
                         }"
                       >
                         <span
@@ -4662,39 +4696,45 @@ more</span>
                     </div>
                     <span
                       class="font-707 text-[10px] leading-none uppercase tracking-[0.06em] text-center"
-                      :class="getQueueStatus(queueStatusInfoWidget).kind === 'yellow' ? 'font-medium text-[#0D72CB]' : 'font-normal text-[#737373]'"
+                      :class="getQueueStatus(queueStatusInfoWidget).kind === 'yellow'
+                        ? (getQueueStatus(queueStatusInfoWidget).isEngravingNow ? 'font-medium text-[#8f7c50]' : 'font-medium text-[#0D72CB]')
+                        : 'font-normal text-[#737373]'"
                     >
-                      ALMOST READY
+                      {{ getQueueStatus(queueStatusInfoWidget).isEngravingNow || getQueueStatus(queueStatusInfoWidget).isServiceQueue ? 'NOW ENGRAVING' : 'ALMOST READY' }}
                     </span>
                   </div>
 
-                  <!-- Stage 3: Your Turn / Expired -->
+                  <!-- Stage 3: Your Turn / Pickup Ready / Expired -->
                   <div class="flex flex-col gap-[10px]">
                     <div class="relative h-[4px] w-full bg-black/10 rounded-none overflow-hidden">
                       <div
                         class="relative h-full rounded-none transition-all duration-500 ease-out overflow-hidden"
                         :style="{
-                          width: (getQueueStatus(queueStatusInfoWidget).kind === 'calling' || getQueueStatus(queueStatusInfoWidget).kind === 'red' || getQueueStatus(queueStatusInfoWidget).kind === 'black')
+                          width: ['calling', 'ready_pickup', 'red', 'black'].includes(getQueueStatus(queueStatusInfoWidget).kind)
                             ? '100%'
                             : '0%',
                           backgroundColor: '#0D72CB'
                         }"
                       >
                         <span
-                          v-if="getQueueStatus(queueStatusInfoWidget).kind === 'calling'"
+                          v-if="getQueueStatus(queueStatusInfoWidget).kind === 'calling' || getQueueStatus(queueStatusInfoWidget).kind === 'ready_pickup'"
                           class="queue-bar-shimmer absolute inset-y-0 w-[55%] pointer-events-none"
                         />
                       </div>
                     </div>
                     <span
                       class="font-707 text-[10px] leading-none uppercase tracking-[0.06em] text-right"
-                      :class="getQueueStatus(queueStatusInfoWidget).kind === 'calling'
+                      :class="(getQueueStatus(queueStatusInfoWidget).kind === 'calling' || getQueueStatus(queueStatusInfoWidget).kind === 'ready_pickup')
                         ? 'font-medium text-[#0D72CB]'
                         : ((getQueueStatus(queueStatusInfoWidget).kind === 'red' || getQueueStatus(queueStatusInfoWidget).kind === 'black')
                             ? 'font-medium text-[#9b0707]'
                             : 'font-normal text-[#737373]')"
                     >
-                      {{ (getQueueStatus(queueStatusInfoWidget).kind === 'red' || getQueueStatus(queueStatusInfoWidget).kind === 'black') ? 'EXPIRED' : 'YOUR TURN' }}
+                      {{
+                        (getQueueStatus(queueStatusInfoWidget).kind === 'red' || getQueueStatus(queueStatusInfoWidget).kind === 'black')
+                          ? 'EXPIRED'
+                          : (getQueueStatus(queueStatusInfoWidget).kind === 'ready_pickup' ? 'PICKUP QR' : 'YOUR TURN')
+                      }}
                     </span>
                   </div>
                 </div>
@@ -7204,26 +7244,39 @@ function formatQueueWishlistLinePrice(rawPrice: string, qty: number): string {
 }
 
 function getQueuePhaseCopy(widget: any): { headline: string; subtext: string } {
-  const kind = getQueueStatus(widget).kind;
-  const phaseKey = kind === 'calling'
-    ? 'calling'
-    : (kind === 'yellow' ? 'almost' : ((kind === 'red' || kind === 'black') ? 'expired' : 'waiting'));
-  const isStayInLine = widget?.props?.queueStyle === 'stay_in_line';
+  const statusObj = getQueueStatus(widget);
+  const kind = statusObj.kind;
+  const phaseKey = kind === 'dropoff'
+    ? 'dropoff'
+    : (kind === 'ready_pickup'
+        ? 'ready_pickup'
+        : (kind === 'calling'
+            ? 'calling'
+            : (kind === 'yellow'
+                ? (statusObj.isEngravingNow ? 'engraving' : 'almost')
+                : ((kind === 'red' || kind === 'black') ? 'expired' : 'waiting'))));
+  const isStayInLine = !isServicePassCampaign() && widget?.props?.queueStyle === 'stay_in_line';
   const defaults: Record<string, { headline: string; subtext: string }> = isStayInLine
     ? {
-        waiting: { headline: 'STAY IN LINE', subtext: 'Please remain in the queue area' },
+        dropoff: { headline: 'READY FOR\nDROP-OFF', subtext: 'Show this QR to the engraver' },
+        waiting: { headline: 'STAY IN LINE', subtext: 'Your item is queued for engraving' },
         almost: { headline: 'GET READY', subtext: 'Have your QR & wishlist ready' },
+        engraving: { headline: 'NOW ENGRAVING', subtext: 'Your order is being engraved now' },
         calling: { headline: "IT'S YOUR TURN", subtext: 'Step forward & show your QR' },
-        expired: { headline: 'QUEUE EXPIRED', subtext: 'Your turn has passed' }
+        expired: { headline: 'QUEUE EXPIRED', subtext: 'Your turn has passed' },
+        ready_pickup: { headline: 'READY FOR\nPICKUP', subtext: 'Show your QR at the counter to collect' }
       }
     : {
+        dropoff: { headline: 'READY FOR\nDROP-OFF', subtext: 'Show this QR to the engraver' },
         waiting: { headline: 'RELAX & EXPLORE', subtext: 'You’re in queue' },
         almost: { headline: 'ALMOST YOUR TURN', subtext: 'Head back toward the booth' },
+        engraving: { headline: 'NOW ENGRAVING', subtext: 'Your order is being engraved now' },
         calling: { headline: "IT'S YOUR TURN", subtext: 'Show your QR at the counter' },
-        expired: { headline: 'QUEUE EXPIRED', subtext: 'Your turn has passed' }
+        expired: { headline: 'QUEUE EXPIRED', subtext: 'Your turn has passed' },
+        ready_pickup: { headline: 'READY FOR\nPICKUP', subtext: 'Show your QR at the counter to collect' }
       };
   const custom = widget?.props?.queueStatusCopy?.[phaseKey];
-  const def = defaults[phaseKey];
+  const def = defaults[phaseKey] || defaults.waiting;
   const headline = typeof custom?.headline === 'string' && custom.headline.trim() ? custom.headline : def.headline;
   const subtext = typeof custom?.subtext === 'string' && custom.subtext.trim() ? custom.subtext : def.subtext;
   return { headline, subtext };
@@ -10125,6 +10178,7 @@ const stickyButtonForThisPage = computed(() => {
     if (w.isHidden || (w.type !== 'GuestEPass' && w.type !== 'LiveQueuePass')) return false;
     if (w.type === 'LiveQueuePass' || w.props?.passMode === 'queue') {
       if (isLivePass.value && livePass?.waitlisted) return false;
+      if (isServicePassCampaign() && !campaignMenuCatalogWidget.value) return false;
       return true;
     }
     return Boolean(
@@ -10632,15 +10686,50 @@ async function handleChoiceImageDrop(e: DragEvent, widget: any, optId: string) {
 /* ---------- Live Queue Pass Polling & Status Progression System ---------- */
 // Starts at 1 (the queue's first number) — never a demo value, or a fresh guest would look skipped
 const liveQueueNowServing = ref<number>(1);
+const liveDoorFlowMode = ref<string>('separate');
+const liveGuestQueueStatus = ref<string>(String(livePass?.queueStatus || 'waiting'));
+const liveGuestCheckedInAt = ref<string | null>(livePass?.checkedInAt || null);
+const liveGuestCheckedOutAt = ref<string | null>(livePass?.checkedOutAt || null);
+const liveServiceNowServing = ref<number>(0);
+const liveServiceAheadCount = ref<number>(0);
 let queuePollingTimer: ReturnType<typeof setInterval> | null = null;
+
+watch(
+  () => [livePass?.queueStatus, livePass?.checkedInAt, livePass?.checkedOutAt] as const,
+  ([qs, ci, co]) => {
+    if (qs) liveGuestQueueStatus.value = String(qs);
+    if (ci !== undefined) liveGuestCheckedInAt.value = ci || null;
+    if (co !== undefined) liveGuestCheckedOutAt.value = co || null;
+  },
+  { immediate: true }
+);
 
 async function pollQueueStatus() {
   const pageId = livePass?.pageId || activePage.value?.id;
   if (!pageId) return;
   try {
-    const s = await fetchPublicQueueNow(pageId);
+    const s = await fetchPublicQueueNow(pageId, livePass?.code || undefined);
     if (s && typeof s.currentCalledNumber === 'number') {
       liveQueueNowServing.value = s.currentCalledNumber;
+    }
+    if (s?.doorFlowMode) {
+      liveDoorFlowMode.value = s.doorFlowMode;
+    }
+    if (s?.guestStatus) {
+      liveGuestQueueStatus.value = String(s.guestStatus.queue_status || 'waiting');
+      liveGuestCheckedInAt.value = s.guestStatus.checked_in_at || null;
+      liveGuestCheckedOutAt.value = s.guestStatus.checked_out_at || null;
+      if (typeof s.guestStatus.serviceNowServing === 'number') {
+        liveServiceNowServing.value = s.guestStatus.serviceNowServing;
+      }
+      if (typeof s.guestStatus.serviceAheadCount === 'number') {
+        liveServiceAheadCount.value = s.guestStatus.serviceAheadCount;
+      }
+      if (livePass) {
+        livePass.queueStatus = liveGuestQueueStatus.value;
+        livePass.checkedInAt = liveGuestCheckedInAt.value;
+        livePass.checkedOutAt = liveGuestCheckedOutAt.value;
+      }
     }
   } catch { /* ignore network glitch in background polling */ }
 }
@@ -10670,7 +10759,25 @@ function getPassHeadline(widget: any): string {
   return widget.props?.heading || 'SUCCESS.\nYOUR PASS HAS\nBEEN SENT.';
 }
 
-function getQueueStatus(widget: any) {
+function isServicePassCampaign(): boolean {
+  if (liveDoorFlowMode.value === 'service_dropoff') return true;
+  if ((livePass?.engravingOrder?.length || 0) > 0) return true;
+  return editorStore.pages.some(p => (p.widget_tree || []).some(w => w.type === 'EngravingOrder' && !w.isHidden));
+}
+
+function getQueueStatus(widget: any): {
+  kind: 'dropoff' | 'green' | 'yellow' | 'calling' | 'ready_pickup' | 'red' | 'black';
+  myNumber: number;
+  serving: number;
+  partySize: number;
+  ahead: number;
+  accentColor: string;
+  vibingText: string;
+  aheadDisplay: string;
+  progressPercent: number;
+  isEngravingNow?: boolean;
+  isServiceQueue?: boolean;
+} {
   let myNumber = isLivePass.value && livePass?.queueNumber 
     ? Number(livePass.queueNumber) 
     : (Number(widget.props?.sampleQueueNumber) || 42);
@@ -10681,25 +10788,156 @@ function getQueueStatus(widget: any) {
     ? Number(livePass.partySize) 
     : (Number(widget.props?.samplePartySize) || 2);
 
-  // If in Editor Preview mode, respect previewState override if chosen by brand editor
-  if (!isLivePass.value && widget.props?.previewState) {
-    const st = widget.props.previewState;
-    if (st === 'green') {
+  const serviceMode = isServicePassCampaign();
+
+  // Studio Preview overrides
+  if (!isLivePass.value) {
+    const st = widget.props?.previewState;
+    if (serviceMode) {
+      // Phase 1: Drop-Off QR (default initial view — clean page color, centered QR layout, no download needed)
+      if (!st || st === 'dropoff' || st === 'red' || st === 'black') {
+        return {
+          kind: 'dropoff',
+          myNumber,
+          serving,
+          partySize: pSize,
+          ahead: 0,
+          accentColor: '#0d72cb',
+          vibingText: 'Show this QR to start your queue.',
+          aheadDisplay: 'Drop-Off QR',
+          progressPercent: 100
+        };
+      }
+      // Phase 3: Now Engraving (uses Almost Your Turn Bronze/Amber layout)
+      if (st === 'yellow' || st === 'engraving' || st === 'in_progress') {
+        return {
+          kind: 'yellow',
+          isEngravingNow: true,
+          myNumber,
+          serving: myNumber,
+          partySize: pSize,
+          ahead: 0,
+          accentColor: '#8f7c50',
+          vibingText: 'Now engraving.',
+          aheadDisplay: 'In Process',
+          progressPercent: 82
+        };
+      }
+      // Phase 4 (Latest State): Ready for Pickup (It's Your Turn centered QR layout -> Scan #2 completes!)
+      if (st === 'ready_pickup' || st === 'calling' || st === 'completed') {
+        return {
+          kind: 'ready_pickup',
+          myNumber,
+          serving: myNumber,
+          partySize: pSize,
+          ahead: 0,
+          accentColor: '#0d72cb',
+          vibingText: 'Ready for pickup.',
+          aheadDisplay: 'Ready for Pickup',
+          progressPercent: 100
+        };
+      }
+      // Phase 2: In Queue after Scan #1 (green — "You're in queue" layout)
       myNumber = 42;
       serving = 23;
-    } else if (st === 'yellow') {
-      myNumber = 42;
-      serving = 36;
-    } else if (st === 'calling') {
-      myNumber = 42;
-      serving = 42;
-    } else if (st === 'red') {
-      myNumber = 42;
-      serving = 45;
-    } else if (st === 'black') {
-      myNumber = 42;
-      serving = 52;
+      return {
+        kind: 'green',
+        isServiceQueue: true,
+        myNumber,
+        serving,
+        partySize: pSize,
+        ahead: 19,
+        accentColor: '#5b84a8',
+        vibingText: 'You’re in queue.',
+        aheadDisplay: '19',
+        progressPercent: 55
+      };
     }
+
+    if (st) {
+      if (st === 'green') {
+        myNumber = 42;
+        serving = 23;
+      } else if (st === 'yellow') {
+        myNumber = 42;
+        serving = 36;
+      } else if (st === 'calling') {
+        myNumber = 42;
+        serving = 42;
+      } else if (st === 'red') {
+        myNumber = 42;
+        serving = 45;
+      } else if (st === 'black') {
+        myNumber = 42;
+        serving = 52;
+      }
+    }
+  }
+
+  // Live Guest Service Lifecycle: Drop-Off QR -> Scan #1 ("You're in queue") -> Now Engraving ("Almost your turn") -> Pickup QR (Latest customer state; Scan #2 completes in backend!)
+  if (isLivePass.value && serviceMode) {
+    const gs = liveGuestQueueStatus.value || 'waiting';
+    if (
+      gs === 'ready_pickup' ||
+      gs === 'completed' ||
+      (liveGuestCheckedOutAt.value && (!liveGuestCheckedInAt.value || new Date(liveGuestCheckedOutAt.value) >= new Date(liveGuestCheckedInAt.value)))
+    ) {
+      return {
+        kind: 'ready_pickup',
+        myNumber,
+        serving: myNumber,
+        partySize: pSize,
+        ahead: 0,
+        accentColor: '#0d72cb',
+        vibingText: 'Ready for pickup.',
+        aheadDisplay: 'Ready for Pickup',
+        progressPercent: 100
+      };
+    }
+    if (gs === 'engraving') {
+      return {
+        kind: 'yellow',
+        isEngravingNow: true,
+        myNumber,
+        serving: myNumber,
+        partySize: pSize,
+        ahead: 0,
+        accentColor: '#8f7c50',
+        vibingText: 'Now engraving.',
+        aheadDisplay: 'In Process',
+        progressPercent: 82
+      };
+    }
+    if (gs === 'admitted' || (liveGuestCheckedInAt.value && !liveGuestCheckedOutAt.value)) {
+      const svcServing = liveServiceNowServing.value || serving || 1;
+      const svcAhead = liveServiceAheadCount.value || 0;
+      const span = Math.max(svcAhead + 4, 10);
+      const progressPercent = Math.min(92, Math.max(24, Math.round(((span - svcAhead) / span) * 100)));
+      return {
+        kind: 'green',
+        isServiceQueue: true,
+        myNumber,
+        serving: svcServing,
+        partySize: pSize,
+        ahead: svcAhead,
+        accentColor: '#5b84a8',
+        vibingText: 'You’re in queue.',
+        aheadDisplay: String(svcAhead),
+        progressPercent
+      };
+    }
+    // Pre-Scan #1: Show Drop-Off QR layout directly (never show Skipped / Expired phase!)
+    return {
+      kind: 'dropoff',
+      myNumber,
+      serving,
+      partySize: pSize,
+      ahead: 0,
+      accentColor: '#0d72cb',
+      vibingText: 'Show this QR to start your queue.',
+      aheadDisplay: 'Drop-Off QR',
+      progressPercent: 100
+    };
   }
 
   const ahead = myNumber - serving;

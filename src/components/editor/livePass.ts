@@ -71,6 +71,9 @@ export interface LivePassState {
   openAppleWallet?: () => void;
   openGoogleWallet?: () => Promise<void>;
   queueNumber?: number;
+  queueStatus?: 'waiting' | 'called' | 'admitted' | 'ready_pickup' | 'completed' | 'expired' | string;
+  checkedInAt?: string | null;
+  checkedOutAt?: string | null;
   partySize?: number;
   pageId?: string;
   error: string;

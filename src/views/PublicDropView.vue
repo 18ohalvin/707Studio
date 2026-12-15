@@ -1137,6 +1137,9 @@ function hydrateLivePassFromRecord(item: any, fallbackCode: string) {
   );
   livePass.waitlisted = item.status === 'waitlisted';
   livePass.queueNumber = Number(item.queue_number) || Number(recorded.queue_number) || 0;
+  livePass.queueStatus = String(item.queue_status || 'waiting');
+  livePass.checkedInAt = item.checked_in_at || null;
+  livePass.checkedOutAt = item.checked_out_at || null;
   livePass.partySize = Number(item.party_size) || Number(recorded.party_size) || 1;
   livePass.pageId = String(submissionPageId.value || item.page_id || '');
   livePass.wishlist = Array.isArray(recorded[WISHLIST_ANSWER_KEY]) ? recorded[WISHLIST_ANSWER_KEY] : [];
@@ -1260,6 +1263,9 @@ const livePass = reactive<LivePassState>({
   guestName: '',
   email: '',
   guestType: '',
+  queueStatus: 'waiting',
+  checkedInAt: null,
+  checkedOutAt: null,
   sessions: [],
   wishlist: [],
   engravingOrder: [],
@@ -1419,6 +1425,9 @@ async function sendSubmission(): Promise<boolean> {
     );
     livePass.waitlisted = outcome.entry.status === 'waitlisted';
     livePass.queueNumber = Number(outcome.entry.queue_number) || Number(recorded.queue_number) || 0;
+    livePass.queueStatus = String(outcome.entry.queue_status || 'waiting');
+    livePass.checkedInAt = outcome.entry.checked_in_at || null;
+    livePass.checkedOutAt = outcome.entry.checked_out_at || null;
     livePass.partySize = Number(outcome.entry.party_size) || Number(recorded.party_size) || 1;
     livePass.wishlist = Array.isArray(recorded[WISHLIST_ANSWER_KEY])
       ? recorded[WISHLIST_ANSWER_KEY]
@@ -1501,6 +1510,9 @@ async function handleRequeue() {
     livePass.sessions = Array.isArray(sessions) ? sessions.filter((x: any) => x && typeof x === 'object' && x.label) : [];
     livePass.waitlisted = outcome.entry.status === 'waitlisted';
     livePass.queueNumber = Number(outcome.entry.queue_number) || Number(recorded.queue_number) || 0;
+    livePass.queueStatus = String(outcome.entry.queue_status || 'waiting');
+    livePass.checkedInAt = outcome.entry.checked_in_at || null;
+    livePass.checkedOutAt = outcome.entry.checked_out_at || null;
     livePass.partySize = Number(outcome.entry.party_size) || Number(recorded.party_size) || 1;
     livePass.wishlist = Array.isArray(recorded[WISHLIST_ANSWER_KEY])
       ? recorded[WISHLIST_ANSWER_KEY]

@@ -112,6 +112,8 @@ export function publicEntry(row: any) {
     queue_number: row.queue_number,
     party_size: row.party_size,
     queue_status: row.queue_status,
+    checked_in_at: row.checked_in_at || null,
+    checked_out_at: row.checked_out_at || null,
     created_at: row.created_at,
     form_data
   };

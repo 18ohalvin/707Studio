@@ -1,6 +1,6 @@
 import { pool, getDbStatus } from './db.js';
 import { readDataFile, writeDataFile } from './fileStorage.js';
-import { sendTurnReadyEmail } from './mailer.js';
+import { sendTurnReadyEmail, sendPickupReadyEmail } from './mailer.js';
 import {
   type WhatsAppDeviceInfo,
   type WhatsAppConnection,
@@ -81,6 +81,11 @@ function mergeQueueSettings(stored: Partial<QueueSettings> = {}, existing: Queue
         ...DEFAULT_QUEUE_SETTINGS.emailTemplates!.ready!,
         ...(existing.emailTemplates?.ready || {}),
         ...(stored.emailTemplates?.ready || {})
+      },
+      pickupReady: {
+        ...DEFAULT_QUEUE_SETTINGS.emailTemplates!.pickupReady!,
+        ...(existing.emailTemplates?.pickupReady || {}),
+        ...(stored.emailTemplates?.pickupReady || {})
       },
       declined: {
         ...DEFAULT_QUEUE_SETTINGS.emailTemplates!.declined!,
@@ -315,14 +320,15 @@ export async function processQueueProgression(pageId: string, newCalledNumber: n
       }
     }
 
-    // 2. Skipped / Expired: skipped beyond skippedTolerance
+    // 2. Skipped / Expired: skipped beyond skippedTolerance (Never expire in service_dropoff flow)
+    const isServiceDropoff = settings.rules?.door?.doorFlowMode === 'service_dropoff';
     const expiredCutoff = newCalledNumber - settings.skippedTolerance;
-    const expiredSubs = await pool.query(
+    const expiredSubs = isServiceDropoff ? { rows: [] } : await pool.query(
       `SELECT * FROM submissions
         WHERE page_id = $1
           AND queue_number < $2
           AND checked_in_at IS NULL
-          AND queue_status NOT IN ('admitted', 'completed', 'expired')
+          AND queue_status NOT IN ('admitted', 'engraving', 'ready_pickup', 'completed', 'expired')
           AND status NOT IN ('declined', 'waitlisted')`,
       [pageId, expiredCutoff]
     );
@@ -405,11 +411,12 @@ export async function processQueueProgression(pageId: string, newCalledNumber: n
       }
     }
 
-    // Expired
+    // Expired (Never expire in service_dropoff flow)
+    const isServiceDropoffMem = settings.rules?.door?.doorFlowMode === 'service_dropoff';
     const expiredCutoff = newCalledNumber - settings.skippedTolerance;
-    for (const sub of matching) {
+    if (!isServiceDropoffMem) for (const sub of matching) {
       const qNum = Number(sub.queue_number) || 0;
-      if (qNum < expiredCutoff && !sub.checked_in_at && !['admitted', 'completed', 'expired', 'declined', 'waitlisted'].includes(sub.queue_status)) {
+      if (qNum < expiredCutoff && !sub.checked_in_at && !['admitted', 'engraving', 'ready_pickup', 'completed', 'expired', 'declined', 'waitlisted'].includes(sub.queue_status)) {
         sub.queue_status = 'expired';
         const notified = Array.isArray(sub.wa_notified_states) ? sub.wa_notified_states : [];
         sub.wa_notified_states = [...notified, 'expired'];
@@ -657,5 +664,97 @@ export async function processQueueBatch(pageId: string, requestedSpots: number, 
     approachingCount,
     expiredCount
   };
+}
+
+/**
+ * Notify a service/engraving guest via Email & WhatsApp that their item is finished and ready for pickup.
+ */
+export async function notifyPickupReady(sub: any, reqBaseUrl?: string) {
+  if (!sub || !sub.page_id) return { emailed: false, whatsapp: false };
+  const pageId = String(sub.page_id);
+  const settings = await getQueueSettings(pageId);
+  const trigger = settings.rules?.notifications?.triggers?.pickupReady;
+  if (trigger && trigger.enabled === false) return { emailed: false, whatsapp: false };
+
+  const storeIsDb = getDbStatus().isConnected;
+  let brandSlug = sub.brand_slug || 'atmos';
+  let pageSlug = 'drop';
+  let campaignTitle = 'Event Pass';
+
+  if (storeIsDb) {
+    try {
+      const pRes = await pool.query('SELECT brand_slug, slug, title FROM pages WHERE id = $1 LIMIT 1', [pageId]);
+      if (pRes.rows[0]) {
+        brandSlug = pRes.rows[0].brand_slug || brandSlug;
+        pageSlug = pRes.rows[0].slug || pageSlug;
+        campaignTitle = pRes.rows[0].title || campaignTitle;
+      }
+    } catch { /* fallback */ }
+  } else {
+    try {
+      const allPages = readDataFile<any[]>('pages.json', []);
+      const pObj = allPages.find(p => p.id === pageId);
+      if (pObj) {
+        brandSlug = pObj.brand_slug || brandSlug;
+        pageSlug = pObj.slug || pageSlug;
+        campaignTitle = pObj.title || campaignTitle;
+      }
+    } catch { /* fallback */ }
+  }
+
+  const baseAppUrl = reqBaseUrl ||
+    (typeof process !== 'undefined' ? (process.env.APP_URL || process.env.PUBLIC_APP_URL || '') : '');
+  const linkPath = `/${brandSlug}/${pageSlug}?code=${sub.ticket_code || ''}`;
+  const passUrl = baseAppUrl ? `${baseAppUrl.replace(/\/$/, '')}${linkPath}` : linkPath;
+
+  const form = typeof sub.form_data === 'string' ? JSON.parse(sub.form_data) : (sub.form_data || {});
+  const phone = extractPhoneNumber(form);
+  const email = String(form.email || form['Email Address'] || form['email'] || '').trim();
+  const name = form.fullName || form.name || 'Visitor';
+  const pSize = Number(sub.party_size) || Number(form.party_size) || 1;
+
+  let emailed = false;
+  let whatsapp = false;
+
+  const allowEmail = (trigger?.email ?? true) && settings.emailNotificationEnabled !== false;
+  if (email && !email.includes('@activation.internal') && allowEmail) {
+    try {
+      const mailRes = await sendPickupReadyEmail({
+        email,
+        fullName: name,
+        ticketCode: sub.ticket_code,
+        queueNumber: sub.queue_number,
+        campaign: campaignTitle,
+        liveUrl: passUrl
+      } as any, settings.emailTemplates?.pickupReady);
+      emailed = Boolean(mailRes?.success);
+    } catch { /* non-blocking */ }
+  }
+
+  const allowWa = (trigger?.wa ?? true) && settings.waEnabled;
+  if (phone && allowWa) {
+    const tpl = settings.waTemplates?.pickupReady || DEFAULT_QUEUE_SETTINGS.waTemplates.pickupReady;
+    const text = renderTemplate(tpl, {
+      name,
+      queue_number: sub.queue_number,
+      party_size: pSize,
+      access_id: sub.ticket_code,
+      campaign: campaignTitle,
+      link: passUrl,
+      epass_link: passUrl,
+      pass_link: passUrl,
+      pass_url: passUrl
+    });
+    whatsapp = await sendWhatsAppNotification(phone, text, {
+      pageId,
+      submissionId: sub.id,
+      event: 'pickup_ready',
+      gatewayUrl: settings.waConnection?.gatewayUrl,
+      apiToken: settings.waConnection?.apiToken,
+      provider: settings.waConnection?.provider
+    });
+  }
+
+  return { emailed, whatsapp };
 }
 

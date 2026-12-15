@@ -931,19 +931,61 @@
                       {{ formatShortDate(s.checked_out_at) }}<template v-if="formatStayDuration(s.checked_in_at, s.checked_out_at)"> · {{ formatStayDuration(s.checked_in_at, s.checked_out_at) }}</template>
                     </span>
                   </button>
-                  <button
-                    v-else-if="isGuestInside(s)"
-                    type="button"
-                    @click="toggleCheckOut(s)"
-                    class="inline-flex items-center gap-1 text-[10.5px] font-medium px-2 py-0.5 rounded-full border cursor-pointer transition-colors"
-                    :class="isDark
-                      ? 'text-moss-300 bg-moss-500/15 border-moss-500/30 hover:bg-moss-500/25'
-                      : 'text-moss-700 bg-moss-50 border-moss-200 hover:bg-moss-100'"
-                    :title="pick('Currently inside — click to record check-out time', 'Sedang di dalam — klik untuk catat waktu check-out')"
-                  >
-                    <span class="size-1 rounded-full bg-moss-600" />
-                    {{ pick('Inside', 'Di dalam') }}
-                  </button>
+                  <div v-else-if="isGuestInside(s)" class="inline-flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      @click="isEngravingOrderProject
+                        ? (s.queue_status === 'admitted' ? setServiceStage(s, 'engraving') : (s.queue_status === 'engraving' ? markReadyForPickup(s) : toggleCheckOut(s)))
+                        : toggleCheckOut(s)"
+                      class="inline-flex items-center gap-1 text-[10.5px] font-medium px-2 py-0.5 rounded-full border cursor-pointer transition-colors"
+                      :class="s.queue_status === 'ready_pickup'
+                        ? (isDark ? 'text-[#93C5FD] bg-[#0D72CB]/20 border-[#0D72CB]/45 hover:bg-[#0D72CB]/30' : 'text-[#0D72CB] bg-[#0D72CB]/10 border-[#0D72CB]/30 hover:bg-[#0D72CB]/20')
+                        : (s.queue_status === 'engraving'
+                          ? (isDark ? 'text-amber-300 bg-amber-500/20 border-amber-500/40 hover:bg-amber-500/30' : 'text-amber-700 bg-amber-50 border-amber-300 hover:bg-amber-100')
+                          : (isDark
+                            ? 'text-moss-300 bg-moss-500/15 border-moss-500/30 hover:bg-moss-500/25'
+                            : 'text-moss-700 bg-moss-50 border-moss-200 hover:bg-moss-100'))"
+                      :title="s.queue_status === 'ready_pickup'
+                        ? pick('Pickup QR active — click to complete pickup', 'QR siap ambil aktif — klik untuk selesaikan')
+                        : (s.queue_status === 'engraving'
+                          ? pick('Now engraving — click to mark Ready for Pickup', 'Sedang diukir — klik untuk tandai Siap Diambil')
+                          : (isEngravingOrderProject
+                            ? pick('In engraving queue — click to start engraving', 'Dalam antrean ukir — klik untuk mulai ukir')
+                            : pick('Currently inside — click to record check-out time', 'Sedang di dalam — klik untuk catat waktu check-out')))"
+                    >
+                      <span
+                        class="size-1 rounded-full"
+                        :class="s.queue_status === 'ready_pickup' ? 'bg-[#0D72CB]' : (s.queue_status === 'engraving' ? 'bg-amber-500' : 'bg-moss-600')"
+                      />
+                      {{
+                        s.queue_status === 'ready_pickup'
+                          ? pick('Pickup Ready', 'Siap Ambil')
+                          : (s.queue_status === 'engraving'
+                            ? pick('Now Engraving', 'Sedang Ukir')
+                            : (isEngravingOrderProject ? pick('Engrave', 'Mulai Ukir') : pick('Inside', 'Di dalam')))
+                      }}
+                    </button>
+                    <button
+                      v-if="isEngravingOrderProject && s.queue_status !== 'ready_pickup'"
+                      type="button"
+                      @click="markReadyForPickup(s)"
+                      class="inline-flex items-center text-[10.5px] font-medium px-2 py-0.5 rounded-full border cursor-pointer transition-colors"
+                      :class="isDark ? 'border-[#0D72CB]/40 text-[#93C5FD] hover:bg-[#0D72CB]/20' : 'border-[#0D72CB]/30 text-[#0D72CB] hover:bg-[#0D72CB]/10'"
+                      :title="pick('Mark Ready for Pickup & notify guest', 'Tandai Siap Diambil & kirim notifikasi')"
+                    >
+                      {{ pick('Ready', 'Siap') }}
+                    </button>
+                    <button
+                      v-else-if="isEngravingOrderProject"
+                      type="button"
+                      @click="toggleCheckOut(s)"
+                      class="inline-flex items-center text-[10.5px] font-medium px-2 py-0.5 rounded-full border cursor-pointer transition-colors"
+                      :class="isDark ? 'border-white/15 text-white/75 hover:bg-white/10' : 'border-black/10 text-[#111111]/75 hover:bg-black/5'"
+                      :title="pick('Complete pickup & end queue', 'Selesaikan pengambilan & akhiri antrean')"
+                    >
+                      {{ pick('Pick Up', 'Ambil') }}
+                    </button>
+                  </div>
                   <span v-else class="text-neutral-400 px-2">—</span>
                 </td>
 
@@ -1507,9 +1549,23 @@
                 <div class="flex justify-between items-center px-3.5 py-2.5">
                   <span class="font-light" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">{{ pick('Check-Out Time', 'Waktu Check-Out') }}</span>
                   <span v-if="isGuestCheckedOut(drawerRow)" class="tabular-nums font-mono font-medium" :class="isDark ? 'text-white' : 'text-black'">{{ formatDateTime(drawerRow.checked_out_at) }}</span>
-                  <span v-else-if="isGuestInside(drawerRow)" class="inline-flex items-center gap-1 text-[10.5px] font-medium px-2 py-0.5 rounded-full border" :class="isDark ? 'text-moss-300 bg-moss-500/15 border-moss-500/30' : 'text-moss-700 bg-moss-50 border-moss-200'">
-                    <span class="size-1 rounded-full bg-moss-600" />
-                    {{ pick('Inside', 'Di dalam') }}
+                  <span
+                    v-else-if="isGuestInside(drawerRow)"
+                    class="inline-flex items-center gap-1 text-[10.5px] font-medium px-2 py-0.5 rounded-full border"
+                    :class="drawerRow.queue_status === 'ready_pickup'
+                      ? (isDark ? 'text-[#93C5FD] bg-[#0D72CB]/20 border-[#0D72CB]/45' : 'text-[#0D72CB] bg-[#0D72CB]/10 border-[#0D72CB]/30')
+                      : (drawerRow.queue_status === 'engraving'
+                        ? (isDark ? 'text-amber-300 bg-amber-500/20 border-amber-500/40' : 'text-amber-700 bg-amber-50 border-amber-300')
+                        : (isDark ? 'text-moss-300 bg-moss-500/15 border-moss-500/30' : 'text-moss-700 bg-moss-50 border-moss-200'))"
+                  >
+                    <span class="size-1 rounded-full" :class="drawerRow.queue_status === 'ready_pickup' ? 'bg-[#0D72CB]' : (drawerRow.queue_status === 'engraving' ? 'bg-amber-500' : 'bg-moss-600')" />
+                    {{
+                      drawerRow.queue_status === 'ready_pickup'
+                        ? pick('Ready for Pickup', 'Siap Diambil')
+                        : (drawerRow.queue_status === 'engraving'
+                          ? pick('Now Engraving', 'Sedang Ukir')
+                          : (isEngravingOrderProject ? pick('In Engraving Queue', 'Dalam Antrean Ukir') : pick('Inside', 'Di dalam')))
+                    }}
                   </span>
                   <span v-else class="text-neutral-400 font-mono">—</span>
                 </div>
@@ -1527,14 +1583,33 @@
           <div class="flex items-center gap-2 px-5 py-4 border-t-[0.5px] shrink-0" :class="isDark ? 'border-white/[0.09]' : 'border-black/[0.07]'">
             <template v-if="drawerRow.checked_in_at && (!drawerRow.checked_out_at || new Date(drawerRow.checked_out_at) < new Date(drawerRow.checked_in_at))">
               <button
+                v-if="isEngravingOrderProject && drawerRow.queue_status === 'admitted'"
+                type="button"
+                @click="setServiceStage(drawerRow, 'engraving')"
+                class="h-[38px] px-3 rounded-full bg-amber-500 hover:bg-amber-600 text-white text-[12px] font-medium flex items-center justify-center gap-1.5 cursor-pointer apple-press shrink-0"
+                :title="pick('Start engraving item', 'Mulai proses ukir')"
+              >
+                {{ pick('Engrave', 'Ukir') }}
+              </button>
+              <button
+                v-if="isEngravingOrderProject && drawerRow.queue_status !== 'ready_pickup'"
+                type="button"
+                @click="markReadyForPickup(drawerRow)"
+                class="h-[38px] px-3.5 rounded-full bg-[#0D72CB] hover:bg-[#0B62B0] text-white text-[12px] font-medium flex items-center justify-center gap-1.5 cursor-pointer apple-press shrink-0"
+                :title="pick('Mark item ready & notify customer for pickup', 'Tandai selesai & kirim notif siap diambil')"
+              >
+                <BellRing class="w-3.5 h-3.5" />
+                {{ pick('Ready', 'Siap') }}
+              </button>
+              <button
                 type="button"
                 @click="toggleCheckOut(drawerRow)"
                 class="editor-primary-btn flex-1 h-[38px] rounded-full text-[12.5px] font-medium flex items-center justify-center gap-2 cursor-pointer apple-press"
                 :class="isDark ? 'is-dark' : ''"
-                :title="pick('Mark guest as checked out', 'Tandai tamu sudah check-out')"
+                :title="isEngravingOrderProject ? pick('Complete pickup & end queue', 'Selesaikan pengambilan & akhiri antrean') : pick('Mark guest as checked out', 'Tandai tamu sudah check-out')"
               >
                 <LogOut class="w-4 h-4 text-moss-400" />
-                {{ pick('Check out guest', 'Check-out tamu') }}
+                {{ isEngravingOrderProject ? pick('Complete Pickup', 'Selesaikan Ambil') : pick('Check out guest', 'Check-out tamu') }}
               </button>
               <button
                 type="button"
@@ -1929,7 +2004,7 @@ import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue';
 import {
   Search, X, Download, ArrowUpDown, ArrowUp, ArrowDown, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Calendar,
   Check, Users, Trash2, Copy, LogIn, LogOut, Mail, RotateCw, RotateCcw, History, UserPlus, SlidersHorizontal,
-  FileText, ExternalLink, FileSpreadsheet, Upload, Printer
+  FileText, ExternalLink, FileSpreadsheet, Upload, Printer, BellRing
 } from 'lucide-vue-next';
 import { useI18n } from '../../i18n/index.ts';
 import InfoHint from '../common/InfoHint.vue';
@@ -3407,6 +3482,29 @@ async function toggleCheckOut(s: Submission) {
     emit('updated', [s]);
     emit('toast', pick('Could not update check-out: {reason}', 'Gagal memperbarui check-out: {reason}', { reason: err?.message || pick('network error', 'gangguan jaringan') }));
   }
+}
+
+async function setServiceStage(s: Submission, stage: 'engraving' | 'ready_pickup') {
+  if (props.readOnly) {
+    emit('toast', pick('View-only access: cannot update pickup status.', 'Akses hanya lihat: status pengambilan tidak bisa diubah.'));
+    return;
+  }
+  emit('updated', [{ ...s, checked_in_at: s.checked_in_at || new Date().toISOString(), checked_out_at: null, queue_status: stage }]);
+  try {
+    const updated = await patchSubmission(s.id, { queue_status: stage, operator: 'Studio' });
+    if (updated) emit('updated', [updated]);
+    emit('toast', stage === 'ready_pickup'
+      ? pick('{name} marked Ready for Pickup — notification sent.', '{name} ditandai Siap Diambil — notifikasi terkirim.', { name: guestName(s) })
+      : pick('{name} moved to Now Engraving.', '{name} dipindahkan ke Sedang Diukir.', { name: guestName(s) })
+    );
+  } catch (err: any) {
+    emit('updated', [s]);
+    emit('toast', pick('Could not update status: {reason}', 'Gagal memperbarui status: {reason}', { reason: err?.message || pick('network error', 'gangguan jaringan') }));
+  }
+}
+
+async function markReadyForPickup(s: Submission) {
+  return setServiceStage(s, 'ready_pickup');
 }
 
 async function deleteRows(ids: string[]) {

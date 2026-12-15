@@ -1127,6 +1127,7 @@
                       v-for="flow in [
                         { id: 'counter_redeem', label: pick('Counter Redeem', 'Counter / 1-Scan'), desc: pick('1 scan logs check-in & exit together. Ideal for F&B counters.', '1 scan catat masuk & keluar sekaligus. Ideal untuk booth F&B.') },
                         { id: 'smart_single', label: pick('Smart Single Door', '1 Pintu Pintar'), desc: pick('1 tablet auto-detects Check-In first, then Check-Out on rescan.', '1 tablet otomatis deteksi Masuk dulu, lalu Keluar saat scan ulang.') },
+                        { id: 'service_dropoff', label: pick('Drop-Off & Pickup (Engraving)', 'Drop-Off & Ambil (Ukir)'), desc: pick('Scan #1 logs Drop-Off / In Progress, mark Ready for Pickup, then Scan #2 ends queue.', 'Scan #1 catat Serah Barang / Diproses, tandai Siap Diambil, Scan #2 akhiri antrean.') },
                         { id: 'separate', label: pick('Entry & Exit Gates', 'Pintu Masuk & Keluar'), desc: pick('Separate Entrance & Exit scanners to track guests inside.', 'Scanner Masuk & Keluar terpisah untuk pantau jumlah di dalam.') }
                       ]"
                       :key="flow.id"
@@ -1465,7 +1466,7 @@
                 <span class="text-[11px] font-medium uppercase tracking-[0.04em]" :class="mutedTextClass">
                   {{ pick('Scanner & Exit Flow', 'Alur Scanner & Keluar') }}
                 </span>
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                   <button
                     v-for="flow in [
                       {
@@ -1477,6 +1478,11 @@
                         id: 'smart_single',
                         label: pick('Smart Single Door', '1 Pintu Pintar'),
                         desc: pick('Auto-switches Check-In → Check-Out on the same device.', 'Otomatis ubah Masuk → Keluar di perangkat yang sama.')
+                      },
+                      {
+                        id: 'service_dropoff',
+                        label: pick('Drop-Off & Pickup (Engraving)', 'Drop-Off & Ambil (Ukir)'),
+                        desc: pick('Scan #1 Drop-Off → Mark Ready → Scan #2 Pickup & end queue.', 'Scan #1 Drop-Off → Siap Ambil → Scan #2 Ambil & akhiri antrean.')
                       },
                       {
                         id: 'separate',

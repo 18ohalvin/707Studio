@@ -101,7 +101,7 @@ export interface CampaignRulesConfig {
     maxInside: number;
     countBy: 'passes' | 'pax';
     scanMode: 'single' | 'reentry' | 'daily';
-    doorFlowMode?: 'separate' | 'counter_redeem' | 'smart_single';
+    doorFlowMode?: 'separate' | 'counter_redeem' | 'smart_single' | 'service_dropoff';
     strictEventDate: boolean;
     strictStatus: boolean;
     doorHoursEnabled: boolean;
@@ -127,6 +127,7 @@ export interface CampaignRulesConfig {
       promoted: NotificationTriggerRule;
       approaching: NotificationTriggerRule;
       ready: NotificationTriggerRule;
+      pickupReady?: NotificationTriggerRule;
       expired: NotificationTriggerRule;
     };
     reminder: {
@@ -215,6 +216,7 @@ export const DEFAULT_CAMPAIGN_RULES: CampaignRulesConfig = {
       promoted: { enabled: true, email: true, wa: true, attachPdf: true },
       approaching: { enabled: true, email: false, wa: true },
       ready: { enabled: true, email: true, wa: true },
+      pickupReady: { enabled: true, email: true, wa: true },
       expired: { enabled: true, email: false, wa: true }
     },
     reminder: {
@@ -244,6 +246,7 @@ export interface QueueSettings {
   emailTemplates?: {
     pass?: EmailTemplateConfig;
     ready?: EmailTemplateConfig;
+    pickupReady?: EmailTemplateConfig;
     applicationReceived?: EmailTemplateConfig;
     declined?: EmailTemplateConfig;
     waitlist?: EmailTemplateConfig;
@@ -279,6 +282,7 @@ export const DEFAULT_QUEUE_SETTINGS: QueueSettings = {
     welcome: 'Hello {{name}}! You are registered in the queue with Queue Number #{{queue_number}} (Party: {{party_size}} guests). Track your live status here: {{link}}',
     approaching: 'Hello {{name}}! Your turn is approaching. The queue is currently serving near your number (#{{queue_number}}). Please proceed to the entrance area now. Live status: {{link}}',
     ready: 'Hello {{name}}! It is your turn to enter. Please present your Access ID {{access_id}} to the door staff at the entrance. Your pass: {{link}}',
+    pickupReady: 'Hello {{name}}! Your custom item ({{access_id}}) is finished and READY FOR PICKUP. Please return to the counter and show your QR pass: {{link}}',
     expired: 'Notice: {{name}}, queue number #{{queue_number}} was skipped past the grace margin and has expired. You can rejoin and regenerate a new queue number on your live pass here: {{link}}',
     approved: 'Hello {{name}}! Great news — your application for {{campaign}} has been approved. Present your Access ID {{access_id}} or open your official QR pass here: {{link}}',
     reminder: 'Hi {{name}}! Friendly reminder — {{campaign}} is coming up soon. Keep your Access ID {{access_id}} ready at the door.'
@@ -298,6 +302,11 @@ export const DEFAULT_QUEUE_SETTINGS: QueueSettings = {
       subject: "It's your turn to enter: {{campaign}}",
       heading: "It's Your Turn to Enter!",
       body: 'Your turn has arrived for {{campaign}}. Please proceed to the entrance area now and present your live pass to the door staff.'
+    },
+    pickupReady: {
+      subject: 'Ready for pickup — {{campaign}}',
+      heading: 'Your Item Is Ready for Pickup.',
+      body: 'Good news {{name}}, your order for {{campaign}} is complete and waiting at the counter. Please return and present your QR pass ({{access_id}}) to collect it.'
     },
     declined: {
       subject: 'Update on your application — {{campaign}}',
@@ -389,6 +398,7 @@ export function mergeCampaignRules(
         promoted: { ...DEFAULT_CAMPAIGN_RULES.notifications.triggers.promoted, ...(tBase.promoted || {}), ...(tSrc.promoted || {}) },
         approaching: { ...DEFAULT_CAMPAIGN_RULES.notifications.triggers.approaching, ...(tBase.approaching || {}), ...(tSrc.approaching || {}) },
         ready: { ...DEFAULT_CAMPAIGN_RULES.notifications.triggers.ready, ...(tBase.ready || {}), ...(tSrc.ready || {}) },
+        pickupReady: { ...(DEFAULT_CAMPAIGN_RULES.notifications.triggers.pickupReady || { enabled: true, email: true, wa: true }), ...(tBase.pickupReady || {}), ...(tSrc.pickupReady || {}) },
         expired: { ...DEFAULT_CAMPAIGN_RULES.notifications.triggers.expired, ...(tBase.expired || {}), ...(tSrc.expired || {}) }
       },
       reminder: {

@@ -17,7 +17,7 @@ export interface Submission {
   checked_out_at?: string | null;
   party_size?: number;
   queue_number?: number;
-  queue_status?: 'waiting' | 'called' | 'admitted' | 'completed' | 'expired';
+  queue_status?: 'waiting' | 'called' | 'admitted' | 'engraving' | 'ready_pickup' | 'completed' | 'expired';
   ip_address?: string;
   status: string;
   created_at: string;
@@ -393,7 +393,7 @@ export async function fetchSubmissions(pageIds: string[] | null): Promise<Submis
 
 export async function patchSubmission(
   id: string,
-  body: { status?: string; checked_in?: boolean; checked_out?: boolean; operator?: string; force?: boolean }
+  body: { status?: string; queue_status?: string; checked_in?: boolean; checked_out?: boolean; operator?: string; force?: boolean; force_notify?: boolean }
 ): Promise<Submission | null> {
   const json = await apiJson<{ success: boolean; data: Submission }>(`/api/submissions/${encodeURIComponent(id)}`, {
     method: 'PATCH',
@@ -704,7 +704,7 @@ export interface CampaignRulesConfig {
     maxInside: number;
     countBy: 'passes' | 'pax';
     scanMode: 'single' | 'reentry' | 'daily';
-    doorFlowMode?: 'separate' | 'counter_redeem' | 'smart_single';
+    doorFlowMode?: 'separate' | 'counter_redeem' | 'smart_single' | 'service_dropoff';
     strictEventDate: boolean;
     strictStatus: boolean;
     doorHoursEnabled: boolean;
@@ -730,6 +730,7 @@ export interface CampaignRulesConfig {
       promoted: NotificationTriggerRule;
       approaching: NotificationTriggerRule;
       ready: NotificationTriggerRule;
+      pickupReady?: NotificationTriggerRule;
       expired: NotificationTriggerRule;
     };
     reminder: {
@@ -819,6 +820,7 @@ export function createDefaultCampaignRules(): CampaignRulesConfig {
         promoted: { enabled: true, email: true, wa: true, attachPdf: true },
         approaching: { enabled: true, email: false, wa: true },
         ready: { enabled: true, email: true, wa: true },
+        pickupReady: { enabled: true, email: true, wa: true },
         expired: { enabled: true, email: false, wa: true }
       },
       reminder: {
@@ -1240,10 +1242,29 @@ export async function fetchQueueSettings(pageId: string): Promise<QueueSettingsD
   return json?.data || null;
 }
 
-/** Public (no sign-in): the number currently being served, for guests' live passes. */
-export async function fetchPublicQueueNow(pageId: string): Promise<{ currentCalledNumber: number; skippedTolerance: number } | null> {
+export interface PublicGuestQueueStatus {
+  queue_status: 'waiting' | 'called' | 'admitted' | 'engraving' | 'ready_pickup' | 'completed' | 'expired' | string;
+  checked_in_at: string | null;
+  checked_out_at: string | null;
+  queue_number: number;
+  party_size: number;
+  serviceNowServing?: number;
+  serviceAheadCount?: number;
+}
+
+/** Public (no sign-in): the number currently being served (and optionally this guest's live drop-off/pickup status). */
+export async function fetchPublicQueueNow(
+  pageId: string,
+  code?: string
+): Promise<{
+  currentCalledNumber: number;
+  skippedTolerance: number;
+  doorFlowMode?: string;
+  guestStatus?: PublicGuestQueueStatus | null;
+} | null> {
   try {
-    const res = await fetch(`/api/submissions/queue-now/${encodeURIComponent(pageId)}`, { cache: 'no-store' });
+    const qs = code ? `?code=${encodeURIComponent(code)}` : '';
+    const res = await fetch(`/api/submissions/queue-now/${encodeURIComponent(pageId)}${qs}`, { cache: 'no-store' });
     if (!res.ok) return null;
     const json = await res.json();
     return json?.data || null;

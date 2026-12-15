@@ -899,7 +899,7 @@ const editorStore = useEditorStore();
 const brandStore = useBrandStore();
 
 const showWaTemplatesModal = ref(false);
-const waTemplatesInitialKey = ref<'welcome' | 'approved' | 'approaching' | 'ready' | 'expired' | 'reminder'>('welcome');
+const waTemplatesInitialKey = ref<'welcome' | 'approved' | 'approaching' | 'ready' | 'pickupReady' | 'expired' | 'reminder'>('welcome');
 
 const campaignTitle = computed(() => {
   const project = editorStore.userProjects.find(
@@ -908,7 +908,7 @@ const campaignTitle = computed(() => {
   return project?.title || props.pages?.[0]?.title || '707 Event';
 });
 
-function openWaTemplatesModal(initialKey?: 'welcome' | 'approved' | 'approaching' | 'ready' | 'expired' | 'reminder') {
+function openWaTemplatesModal(initialKey?: 'welcome' | 'approved' | 'approaching' | 'ready' | 'pickupReady' | 'expired' | 'reminder') {
   waTemplatesInitialKey.value = initialKey || 'welcome';
   showWaTemplatesModal.value = true;
 }

@@ -371,8 +371,19 @@ export function sendPromotedEmail(guest: GuestMail, template?: EmailTemplateConf
   );
 }
 
-/** Sent when a queued guest's number is called to enter the venue at the door. */
-export function sendTurnReadyEmail(guest: GuestMail, template?: EmailTemplateConfig) {
+function sendQueueStatusAlertEmail(
+  guest: GuestMail,
+  template: EmailTemplateConfig | undefined,
+  defaults: {
+    subject: string;
+    heading: string;
+    body: string;
+    footer: string;
+    buttonLabel: string;
+    hint: string;
+    kindLabel: string;
+  }
+) {
   if (!guest.email || template?.enabled === false) return Promise.resolve({ success: false, skipped: true });
   const vars = {
     name: guest.fullName || 'there',
@@ -382,32 +393,49 @@ export function sendTurnReadyEmail(guest: GuestMail, template?: EmailTemplateCon
     access_id: guest.ticketCode || '',
     link: guest.liveUrl || ''
   };
-  const subject = template?.subject?.trim()
-    ? renderEmailText(template.subject, vars)
-    : `It's your turn to enter: ${eventLabel(guest)}`;
-  const heading = template?.heading?.trim()
-    ? renderEmailText(template.heading, vars)
-    : "It's Your Turn to Enter!";
-  const bodyText = template?.body?.trim()
-    ? renderEmailText(template.body, vars)
-    : `Hi ${guest.fullName || 'there'}, your turn has arrived for ${eventLabel(guest)}. Please proceed to the entrance area now and present your live pass to the door staff.`;
-
+  const subject = template?.subject?.trim() ? renderEmailText(template.subject, vars) : defaults.subject;
+  const heading = template?.heading?.trim() ? renderEmailText(template.heading, vars) : defaults.heading;
+  const bodyText = template?.body?.trim() ? renderEmailText(template.body, vars) : defaults.body;
   const showReadyButton = template?.includeLiveTrackingButton !== false && Boolean(guest.liveUrl);
   const html = shell(
     heading,
     bodyText,
     [],
-    template?.footer?.trim()
-      ? renderEmailText(template.footer, vars)
-      : 'Please proceed to the entrance promptly. Present your pass on screen at the door.',
+    template?.footer?.trim() ? renderEmailText(template.footer, vars) : defaults.footer,
     showReadyButton ? {
-      label: template?.liveTrackingButtonLabel?.trim() || 'VIEW LIVE QUEUE',
+      label: template?.liveTrackingButtonLabel?.trim() || defaults.buttonLabel,
       url: guest.liveUrl!,
-      hint: 'Your live pass is active and ready for door scanning.'
+      hint: defaults.hint
     } : undefined,
     template?.bannerUrl
   );
-  return send(guest.email, subject, html, 'turn ready notification');
+  return send(guest.email, subject, html, defaults.kindLabel);
+}
+
+/** Sent when a queued guest's number is called to enter the venue at the door. */
+export function sendTurnReadyEmail(guest: GuestMail, template?: EmailTemplateConfig) {
+  return sendQueueStatusAlertEmail(guest, template, {
+    subject: `It's your turn to enter: ${eventLabel(guest)}`,
+    heading: "It's Your Turn to Enter!",
+    body: `Hi ${guest.fullName || 'there'}, your turn has arrived for ${eventLabel(guest)}. Please proceed to the entrance area now and present your live pass to the door staff.`,
+    footer: 'Please proceed to the entrance promptly. Present your pass on screen at the door.',
+    buttonLabel: 'VIEW LIVE QUEUE',
+    hint: 'Your live pass is active and ready for door scanning.',
+    kindLabel: 'turn ready notification'
+  });
+}
+
+/** Sent when a service/engraving item is finished and ready for customer pickup. */
+export function sendPickupReadyEmail(guest: GuestMail, template?: EmailTemplateConfig) {
+  return sendQueueStatusAlertEmail(guest, template, {
+    subject: `Ready for pickup: ${eventLabel(guest)}`,
+    heading: 'Your Item Is Ready for Pickup.',
+    body: `Hi ${guest.fullName || 'there'}, your item for ${eventLabel(guest)} is finished and ready at the counter. Please return and present your QR pass to collect it.`,
+    footer: 'Present your QR pass at the counter to complete pickup.',
+    buttonLabel: 'OPEN PICKUP QR PASS',
+    hint: 'Scan this QR at the counter when picking up your item.',
+    kindLabel: 'pickup ready notification'
+  });
 }
 
 /** Sent when a curated/approval-required campaign receives a new application (no QR or ticket yet). */
@@ -694,6 +722,7 @@ export default {
   sendWaitlistEmail,
   sendPromotedEmail,
   sendTurnReadyEmail,
+  sendPickupReadyEmail,
   sendApplicationReceivedEmail,
   sendOtpEmail,
   mailerStatus

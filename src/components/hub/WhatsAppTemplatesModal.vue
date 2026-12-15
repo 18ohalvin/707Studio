@@ -430,13 +430,14 @@ import type { CampaignRulesConfig } from './hubUtils.ts';
 import IPhone17LavenderFrame from '../common/IPhone17LavenderFrame.vue';
 import { useI18n } from '../../i18n/index.ts';
 
-type WaTemplateKey = 'welcome' | 'approved' | 'approaching' | 'ready' | 'expired' | 'reminder';
+type WaTemplateKey = 'welcome' | 'approved' | 'approaching' | 'ready' | 'pickupReady' | 'expired' | 'reminder';
 
 const DEFAULT_WA_TEMPLATES: Record<WaTemplateKey, string> = {
   welcome: 'Hello {{name}}! You are registered for *{{campaign}}* (Access ID: *{{access_id}}*). View your official QR pass here: {{link}}',
   approved: 'Hello {{name}}! Great news — your spot for *{{campaign}}* is approved. Show Access ID *{{access_id}}* or open your QR pass here: {{link}}',
   approaching: 'Hello {{name}}! Your turn is almost up (#{{queue_number}}). Please head toward the entrance area now. Live status: {{link}}',
   ready: 'Hello {{name}}! It is your turn to enter *{{campaign}}* now. Please show Access ID *{{access_id}}* to the door staff. Your pass: {{link}}',
+  pickupReady: 'Hello {{name}}! Your custom item (*{{access_id}}*) for *{{campaign}}* is finished and READY FOR PICKUP. Return to the counter and present your QR pass: {{link}}',
   expired: 'Hi {{name}}, queue number #{{queue_number}} was skipped. You can rejoin the line and get a new number anytime here: {{link}}',
   reminder: 'Hi {{name}}! Friendly reminder — *{{campaign}}* is coming up soon. Keep your Access ID *{{access_id}}* ready at the door: {{link}}'
 };
@@ -503,6 +504,13 @@ const TEMPLATE_TABS = computed<Array<{ key: WaTemplateKey; label: string; desc: 
     desc: pick('Sent when a guest’s queue number is called to enter.', 'Terkirim saat nomor antrean tamu dipanggil masuk.'),
     icon: BellRing,
     active: Boolean(props.rules?.queue?.enabled)
+  },
+  {
+    key: 'pickupReady',
+    label: pick('Ready for Pickup', 'Siap Diambil'),
+    desc: pick('Sent when a custom/engraved item is done and ready to be picked up.', 'Terkirim saat pesanan ukir selesai & siap diambil tamu.'),
+    icon: BellRing,
+    active: Boolean(props.rules?.door?.doorFlowMode === 'service_dropoff')
   },
   {
     key: 'expired',
