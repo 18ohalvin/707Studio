@@ -347,6 +347,7 @@
                 DESCRIPTION
               </span>
               <span
+                v-if="showIngredients || showAllergens"
                 role="button"
                 tabindex="0"
                 @click.stop="openIngredientsSheet(activeItem)"
@@ -355,7 +356,7 @@
                 @pointerdown.stop
                 class="font-707 font-normal text-[11px] leading-[14px] text-black hover:text-[#737373] border-b border-black/35 hover:border-black pb-[2px] cursor-pointer transition-colors whitespace-nowrap select-none"
               >
-                Ingredients &amp; Allergens
+                {{ ingredientsAllergensLabel }}
               </span>
             </div>
             <p class="font-707 font-normal text-[13px] leading-[20px] h-[60px] text-[#404040] text-left line-clamp-3">
@@ -718,7 +719,7 @@
             </div>
 
             <!-- Section 4: Allergens (Inline inside Single Detail Sheet) -->
-            <div v-if="getDisplayAllergens(detailItem).length > 0" class="mt-[22px] text-left">
+            <div v-if="showAllergens && getDisplayAllergens(detailItem).length > 0" class="mt-[22px] text-left">
               <span class="font-707 font-medium text-[10px] leading-[14px] uppercase tracking-[0.08em] text-[#737373] block mb-[10px]">
                 ALLERGENS
               </span>
@@ -735,7 +736,7 @@
             </div>
 
             <!-- Section 5: Ingredients (Inline inside Single Detail Sheet) -->
-            <div v-if="detailItem.ingredients && detailItem.ingredients.length > 0" class="mt-[22px] text-left">
+            <div v-if="showIngredients && detailItem.ingredients && detailItem.ingredients.length > 0" class="mt-[22px] text-left">
               <span class="font-707 font-medium text-[10px] leading-[14px] uppercase tracking-[0.08em] text-[#737373] block mb-[10px]">
                 INGREDIENTS
               </span>
@@ -828,7 +829,7 @@
          ═══════════════════════════════════════════════════════════════════════ -->
     <Transition name="sheet-slide">
       <div
-        v-if="ingredientsItem"
+        v-if="ingredientsItem && (showIngredients || showAllergens)"
         class="absolute inset-0 z-[60] flex flex-col justify-end overflow-hidden"
         @click.stop="ingredientsItem = null"
         @pointerdown.stop
@@ -845,7 +846,7 @@
           <div class="shrink-0 bg-[#f2f2f2] select-none">
             <div class="px-[20px] pt-[24px] pb-[10px] flex items-center justify-between">
               <span class="font-707 font-medium text-[14px] leading-tight text-black tracking-normal uppercase">
-                INGREDIENTS &amp; ALLERGENS
+                {{ ingredientsAllergensLabel }}
               </span>
               <button
                 type="button"
@@ -867,7 +868,7 @@
             </div>
 
             <!-- 1. Allergens Callout (High Visibility at Top) -->
-            <div class="flex flex-col items-start text-left">
+            <div v-if="showAllergens" class="flex flex-col items-start text-left">
               <span class="font-707 font-medium text-[10px] leading-[14px] uppercase tracking-[0.08em] text-[#737373] mb-[8px]">
                 ALLERGENS
               </span>
@@ -890,7 +891,7 @@
             </div>
 
             <!-- 2. Full Ingredients List -->
-            <div class="flex flex-col items-start text-left">
+            <div v-if="showIngredients" class="flex flex-col items-start text-left">
               <span class="font-707 font-medium text-[10px] leading-[14px] uppercase tracking-[0.08em] text-[#737373] mb-[8px]">
                 INGREDIENTS
               </span>
@@ -1297,6 +1298,14 @@ const showCalories = computed(() =>
     ? props.widgetProps.showCalories !== false
     : showNutrition.value
 );
+const showIngredients = computed(() => props.widgetProps?.showIngredients === true);
+const showAllergens = computed(() => props.widgetProps?.showAllergens === true);
+const ingredientsAllergensLabel = computed(() => {
+  if (showIngredients.value && showAllergens.value) return 'Ingredients & Allergens';
+  if (showIngredients.value) return 'Ingredients';
+  if (showAllergens.value) return 'Allergens';
+  return '';
+});
 const wishlistEnabled = computed(() => props.widgetProps?.wishlistEnabled === true);
 const hasStickyCta = computed(() =>
   props.widgetProps?.isCtaEnabled !== false &&

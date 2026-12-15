@@ -131,6 +131,10 @@ export interface MenuCatalogProps {
   showNutrition?: boolean;
   /** Independent toggle for showing calorie counts on menu items & detail modals. */
   showCalories?: boolean;
+  /** Independent toggle for showing item ingredients. */
+  showIngredients?: boolean;
+  /** Independent toggle for showing item allergens. */
+  showAllergens?: boolean;
   /** When true, guests can add items & quantities to a pre-order wishlist; when false (default), pure read-only Catalog Only mode. */
   wishlistEnabled?: boolean;
   enableMyPicks?: boolean;

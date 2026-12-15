@@ -367,37 +367,63 @@
 
           <!-- Tappable Standard Allergen Chips -->
           <div class="flex flex-col gap-[6px]">
-            <label class="font-sans font-medium text-[11px] text-neutral-500">
-              {{ pick('Allergens', 'Alergen') }}
-            </label>
-            <div class="flex flex-wrap gap-[6px]">
-              <button
-                v-for="preset in STANDARD_ALLERGENS"
-                :key="preset"
-                type="button"
-                @click="toggleAllergenChip(editingIndex, preset)"
-                class="h-[27px] px-2.5 rounded-full text-[11px] font-medium transition-colors cursor-pointer border"
-                :class="hasAllergen(editingItem, preset)
-                  ? 'bg-[#111111] text-white border-[#111111]'
-                  : 'bg-white text-neutral-600 border-black/12 hover:border-black/35 hover:text-black'"
-              >
-                {{ preset }}
-              </button>
+            <div class="flex items-center justify-between gap-2">
+              <label class="font-sans font-medium text-[11px] text-neutral-500">
+                {{ pick('Allergens', 'Alergen') }}
+              </label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                <span class="font-sans text-[10.5px] text-neutral-400">{{ showAllergens ? pick('Shown', 'Tampil') : pick('Hidden', 'Sembunyi') }}</span>
+                <input
+                  type="checkbox"
+                  :checked="showAllergens"
+                  @change="updateProp('showAllergens', ($event.target as HTMLInputElement).checked)"
+                  class="sr-only peer"
+                />
+                <span class="relative w-[30px] h-[17px] rounded-full bg-black/15 peer-checked:bg-[#0D72CB] transition-colors after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:size-[13px] after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:after:translate-x-[13px]" />
+              </label>
             </div>
-            <input
-              type="text"
-              :value="(editingItem.allergens || []).join(', ')"
-              @input="updateItemListField(editingIndex, 'allergens', ($event.target as HTMLInputElement).value)"
-              :placeholder="pick('Or type custom allergens (comma separated)', 'Atau ketik alergen lain (pisahkan koma)')"
-              class="h-[32px] px-[10px] mt-0.5 rounded-[8px] border border-black/12 bg-white text-[11.5px] text-black focus:outline-none focus:border-black/40"
-            />
+            <template v-if="showAllergens">
+              <div class="flex flex-wrap gap-[6px]">
+                <button
+                  v-for="preset in STANDARD_ALLERGENS"
+                  :key="preset"
+                  type="button"
+                  @click="toggleAllergenChip(editingIndex, preset)"
+                  class="h-[27px] px-2.5 rounded-full text-[11px] font-medium transition-colors cursor-pointer border"
+                  :class="hasAllergen(editingItem, preset)
+                    ? 'bg-[#111111] text-white border-[#111111]'
+                    : 'bg-white text-neutral-600 border-black/12 hover:border-black/35 hover:text-black'"
+                >
+                  {{ preset }}
+                </button>
+              </div>
+              <input
+                type="text"
+                :value="(editingItem.allergens || []).join(', ')"
+                @input="updateItemListField(editingIndex, 'allergens', ($event.target as HTMLInputElement).value)"
+                :placeholder="pick('Or type custom allergens (comma separated)', 'Atau ketik alergen lain (pisahkan koma)')"
+                class="h-[32px] px-[10px] mt-0.5 rounded-[8px] border border-black/12 bg-white text-[11.5px] text-black focus:outline-none focus:border-black/40"
+              />
+            </template>
           </div>
 
           <div class="flex flex-col gap-[5px]">
-            <label class="font-sans font-medium text-[11px] text-neutral-500">
-              {{ pick('Ingredients', 'Komposisi Bahan') }}
-            </label>
-            <div class="relative w-full">
+            <div class="flex items-center justify-between gap-2">
+              <label class="font-sans font-medium text-[11px] text-neutral-500">
+                {{ pick('Ingredients', 'Komposisi Bahan') }}
+              </label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                <span class="font-sans text-[10.5px] text-neutral-400">{{ showIngredients ? pick('Shown', 'Tampil') : pick('Hidden', 'Sembunyi') }}</span>
+                <input
+                  type="checkbox"
+                  :checked="showIngredients"
+                  @change="updateProp('showIngredients', ($event.target as HTMLInputElement).checked)"
+                  class="sr-only peer"
+                />
+                <span class="relative w-[30px] h-[17px] rounded-full bg-black/15 peer-checked:bg-[#0D72CB] transition-colors after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:size-[13px] after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:after:translate-x-[13px]" />
+              </label>
+            </div>
+            <div v-if="showIngredients" class="relative w-full">
               <textarea
                 rows="2"
                 :value="(editingItem.ingredients || []).join(', ')"
@@ -764,6 +790,28 @@
                 <span class="relative w-[34px] h-[20px] rounded-full bg-black/15 peer-checked:bg-[#0D72CB] transition-colors after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:size-[16px] after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:after:translate-x-[14px]" />
               </label>
 
+              <label class="flex items-center justify-between gap-3 cursor-pointer">
+                <span class="text-[12px] text-black">{{ pick('Show ingredients', 'Tampilkan komposisi bahan') }}</span>
+                <input
+                  type="checkbox"
+                  :checked="showIngredients"
+                  @change="updateProp('showIngredients', ($event.target as HTMLInputElement).checked)"
+                  class="sr-only peer"
+                />
+                <span class="relative w-[34px] h-[20px] rounded-full bg-black/15 peer-checked:bg-[#0D72CB] transition-colors after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:size-[16px] after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:after:translate-x-[14px]" />
+              </label>
+
+              <label class="flex items-center justify-between gap-3 cursor-pointer">
+                <span class="text-[12px] text-black">{{ pick('Show allergens', 'Tampilkan alergen') }}</span>
+                <input
+                  type="checkbox"
+                  :checked="showAllergens"
+                  @change="updateProp('showAllergens', ($event.target as HTMLInputElement).checked)"
+                  class="sr-only peer"
+                />
+                <span class="relative w-[34px] h-[20px] rounded-full bg-black/15 peer-checked:bg-[#0D72CB] transition-colors after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:size-[16px] after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:after:translate-x-[14px]" />
+              </label>
+
               <div class="pt-2.5 border-t border-black/[0.06]">
                 <label class="flex items-start justify-between gap-3 cursor-pointer">
                   <div class="flex flex-col gap-[2px] min-w-0">
@@ -1027,6 +1075,8 @@ const showCalories = computed(() =>
     ? widget.value.props.showCalories !== false
     : showNutrition.value
 );
+const showIngredients = computed(() => widget.value?.props?.showIngredients === true);
+const showAllergens = computed(() => widget.value?.props?.showAllergens === true);
 const wishlistEnabled = computed(() => widget.value?.props?.wishlistEnabled === true);
 const soldOutPlacement = computed<'keep' | 'bottom'>(() =>
   widget.value?.props?.soldOutPlacement === 'bottom' ? 'bottom' : 'keep'
