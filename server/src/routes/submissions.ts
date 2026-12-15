@@ -55,7 +55,8 @@ import {
   formatWhatsAppDisplay,
   evaluateRegistrationWindow,
   evaluateAccessGate,
-  evaluateDoorHours
+  evaluateDoorHours,
+  pickNextServiceEngravingIds
 } from '../queueManager.js';
 import { publicBaseUrl } from '../publicUrl.js';
 import {
@@ -1102,6 +1103,82 @@ export async function resolveCampaignPassContext(row: any, explicitBaseUrl?: str
 async function campaignAndLiveLink(row: any, explicitBaseUrl?: string): Promise<{ campaign: string; liveUrl: string; liveLabel?: string; isQueuePass?: boolean }> {
   const ctx = await resolveCampaignPassContext(row, explicitBaseUrl);
   return { campaign: ctx.campaign, liveUrl: ctx.liveUrl, liveLabel: ctx.liveLabel, isQueuePass: ctx.isQueuePass };
+}
+
+/**
+ * Auto-promotes waiting dropped-off engraving/service guests (`admitted`) into active
+ * `engraving` (`Now Engraving`) in strict FIFO order up to the campaign's configured
+ * `engravingStations` count (Option A: 1..6 concurrent engraving machines).
+ */
+async function autoPromoteServiceEngraving(pageId: string, useDb: boolean): Promise<any[]> {
+  if (!pageId) return [];
+  try {
+    const qs = await getQueueSettings(pageId);
+    const doorMode = qs.rules?.door?.doorFlowMode;
+    if (doorMode === 'counter_redeem') return [];
+    const isServiceFlow = doorMode === 'service_dropoff';
+    const stations = Math.max(
+      1,
+      Math.min(6, Math.floor(Number(qs.rules?.door?.engravingStations ?? qs.engravingStations ?? 1) || 1))
+    );
+
+    if (useDb) {
+      return await withClient(pool, async (client) => {
+        await client.query('BEGIN');
+        try {
+          await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`service-engraving:${pageId}`]);
+          const rowsRes = await client.query(
+            `SELECT id, status, queue_status, checked_in_at, checked_out_at, queue_number, created_at, duplicate_of, form_data
+               FROM submissions
+              WHERE page_id = $1
+                AND status != 'declined'
+                AND duplicate_of IS NULL
+                AND checked_in_at IS NOT NULL
+                AND checked_out_at IS NULL
+                AND queue_status IN ('admitted', 'engraving')`,
+            [pageId]
+          );
+          const promoteIds = pickNextServiceEngravingIds(rowsRes.rows || [], { stations, isServiceFlow });
+          if (!promoteIds.length) {
+            await client.query('COMMIT');
+            return [];
+          }
+          const updated = await client.query(
+            `UPDATE submissions
+                SET queue_status = 'engraving'
+              WHERE id = ANY($1::text[])
+                AND queue_status = 'admitted'
+              RETURNING *`,
+            [promoteIds]
+          );
+          await client.query('COMMIT');
+          return updated.rows || [];
+        } catch (err) {
+          await client.query('ROLLBACK').catch(() => {});
+          throw err;
+        }
+      });
+    }
+
+    refreshMemory();
+    const pageRows = inMemorySubmissions.filter(s => s && String(s.page_id) === String(pageId));
+    const promoteIds = pickNextServiceEngravingIds(pageRows, { stations, isServiceFlow });
+    if (!promoteIds.length) return [];
+    const promotedSet = new Set(promoteIds);
+    const promotedRows: any[] = [];
+    for (let i = 0; i < inMemorySubmissions.length; i++) {
+      const row = inMemorySubmissions[i];
+      if (row && promotedSet.has(String(row.id)) && row.queue_status === 'admitted') {
+        inMemorySubmissions[i] = { ...row, queue_status: 'engraving' };
+        promotedRows.push(inMemorySubmissions[i]);
+      }
+    }
+    if (promotedRows.length) persistMemory();
+    return promotedRows;
+  } catch (err: any) {
+    console.warn('[Submissions] autoPromoteServiceEngraving error:', err?.message || err);
+    return [];
+  }
 }
 
 /** Remembers that a ticket email went out, so a bulk send skips this guest. */
@@ -2273,13 +2350,16 @@ submissionsRouter.get('/queue-now/:pageId', route('load queue position', async (
       matchedRow = qRes.rows[0] || null;
       if (matchedRow) {
         const svcRes = await pool.query(
-          `SELECT id, queue_status, queue_number, created_at
+          `SELECT id, queue_status, queue_number, checked_in_at, created_at
              FROM submissions
             WHERE page_id = $1
               AND status != 'declined'
               AND checked_out_at IS NULL
               AND queue_status IN ('admitted', 'engraving')
-            ORDER BY COALESCE(queue_number, 999999) ASC, created_at ASC`,
+            ORDER BY CASE WHEN queue_status = 'engraving' THEN 0 ELSE 1 END ASC,
+                     checked_in_at ASC NULLS LAST,
+                     COALESCE(queue_number, 999999) ASC,
+                     created_at ASC`,
           [pid]
         );
         activeServiceRows = svcRes.rows || [];
@@ -2295,7 +2375,15 @@ submissionsRouter.get('/queue-now/:pageId', route('load queue position', async (
       if (matchedRow) {
         activeServiceRows = pageRows
           .filter(s => !s.checked_out_at && (s.queue_status === 'admitted' || s.queue_status === 'engraving'))
-          .sort((a, b) => (Number(a.queue_number) || 999999) - (Number(b.queue_number) || 999999));
+          .sort((a, b) => {
+            const rankA = a.queue_status === 'engraving' ? 0 : 1;
+            const rankB = b.queue_status === 'engraving' ? 0 : 1;
+            if (rankA !== rankB) return rankA - rankB;
+            const tA = a.checked_in_at ? Date.parse(a.checked_in_at) : Number.MAX_SAFE_INTEGER;
+            const tB = b.checked_in_at ? Date.parse(b.checked_in_at) : Number.MAX_SAFE_INTEGER;
+            if (tA !== tB) return tA - tB;
+            return (Number(a.queue_number) || 999999) - (Number(b.queue_number) || 999999);
+          });
       }
     }
     if (matchedRow) {
@@ -2736,9 +2824,16 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
       );
       if (!upd.rows[0]) return res.json({ success: false, result: 'already', data: normalizeRow(row) });
 
+      let finalRow = upd.rows[0];
+      if (!isCounterRedeem) {
+        const promotedRows = await autoPromoteServiceEngraving(row.page_id, true);
+        const promotedSelf = promotedRows.find(p => String(p.id) === String(row.id));
+        if (promotedSelf) finalRow = promotedSelf;
+      }
+
       let updatedCalledNumber = qSettings?.currentCalledNumber || 1;
       if (qSettings?.enabled && queueRules?.autoAdvanceOnScan !== false) {
-        const guestQueueNum = Number(upd.rows[0]?.queue_number) || Number(row.queue_number) || Number(row.form_data?.queue_number) || 0;
+        const guestQueueNum = Number(finalRow?.queue_number) || Number(row.queue_number) || Number(row.form_data?.queue_number) || 0;
         if (guestQueueNum > 0 && guestQueueNum >= updatedCalledNumber) {
           updatedCalledNumber = guestQueueNum;
           await saveQueueSettings(row.page_id, { currentCalledNumber: updatedCalledNumber });
@@ -2751,7 +2846,7 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
         result: isCounterRedeem ? 'redeemed' : 'admitted',
         counterRedeem: isCounterRedeem,
         currentCalledNumber: updatedCalledNumber,
-        data: normalizeRow(upd.rows[0])
+        data: normalizeRow(finalRow)
       });
     }
     // mode === 'out' - Preserve checked_in_at timestamp, record checked_out_at!
@@ -2763,6 +2858,9 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
         RETURNING *`,
       [row.id]
     );
+    if (upd.rows[0]) {
+      await autoPromoteServiceEngraving(String(row.page_id), true);
+    }
     return res.json({ success: true, result: 'checked_out', data: normalizeRow(upd.rows[0]) });
   }
 
@@ -2889,6 +2987,9 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
       queue_status: isCounterRedeem ? 'completed' : 'admitted'
     };
     persistMemory();
+    if (!isCounterRedeem) {
+      await autoPromoteServiceEngraving(current.page_id, false);
+    }
 
     let updatedCalledNumber = qSettings?.currentCalledNumber || 1;
     if (qSettings?.enabled && queueRules?.autoAdvanceOnScan !== false) {
@@ -2914,6 +3015,7 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
     queue_status: 'completed'
   };
   persistMemory();
+  await autoPromoteServiceEngraving(current.page_id, false);
   return res.json({ success: true, result: 'checked_out', data: normalizeRow(inMemorySubmissions[idx]) });
 }));
 
@@ -3430,6 +3532,7 @@ submissionsRouter.post('/queue-settings', requireAuth, route('update queue setti
   }
   const saved = await saveQueueSettings(pageId, incoming);
   touchAvailability(pageId);
+  await autoPromoteServiceEngraving(pageId, getDbStatus().isConnected);
   return res.json({ success: true, data: saved });
 }));
 
@@ -3717,7 +3820,15 @@ submissionsRouter.patch('/:id', requireAuth, route('update this guest', async (r
       void notifyPickupReady(result.rows[0], publicBaseUrl(req));
     }
 
-    return res.json({ success: true, data: normalizeRow(result.rows[0]) });
+    const promoted = (queue_status !== undefined || checked_in !== undefined || checked_out !== undefined)
+      ? await autoPromoteServiceEngraving(String(result.rows[0].page_id), true)
+      : [];
+    const promotedSelf = promoted.find(p => String(p.id) === String(result.rows[0].id));
+    return res.json({
+      success: true,
+      data: normalizeRow(promotedSelf || result.rows[0]),
+      promoted: promoted.map(normalizeRow)
+    });
   }
 
   refreshMemory();
@@ -3781,7 +3892,15 @@ submissionsRouter.patch('/:id', requireAuth, route('update this guest', async (r
   if (queue_status === 'ready_pickup' && (prevQueueStatus !== 'ready_pickup' || force_notify === true)) {
     void notifyPickupReady(next, publicBaseUrl(req));
   }
-  return res.json({ success: true, data: normalizeRow(next) });
+  const promoted = (queue_status !== undefined || checked_in !== undefined || checked_out !== undefined)
+    ? await autoPromoteServiceEngraving(String(next.page_id), false)
+    : [];
+  const latestSelf = inMemorySubmissions[idx] || next;
+  return res.json({
+    success: true,
+    data: normalizeRow(latestSelf),
+    promoted: promoted.map(normalizeRow)
+  });
 }));
 
 // DELETE /api/submissions/:id - Remove submission

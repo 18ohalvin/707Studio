@@ -19,7 +19,8 @@ import {
   sendWhatsAppNotification,
   extractPhoneNumber,
   normalizeWhatsAppNumber,
-  formatWhatsAppDisplay
+  formatWhatsAppDisplay,
+  pickNextServiceEngravingIds
 } from './queueHelpers.js';
 
 export type { WhatsAppDeviceInfo, WhatsAppConnection, WhatsAppLogEntry, QueueSettings, CampaignRulesConfig };
@@ -36,7 +37,8 @@ export {
   sendWhatsAppNotification,
   extractPhoneNumber,
   normalizeWhatsAppNumber,
-  formatWhatsAppDisplay
+  formatWhatsAppDisplay,
+  pickNextServiceEngravingIds
 };
 
 function mergeQueueSettings(stored: Partial<QueueSettings> = {}, existing: QueueSettings = DEFAULT_QUEUE_SETTINGS): QueueSettings {
@@ -46,10 +48,27 @@ function mergeQueueSettings(stored: Partial<QueueSettings> = {}, existing: Queue
     notifyThreshold: stored.notifyThreshold,
     skippedTolerance: stored.skippedTolerance
   });
+  const effectiveStations = Math.max(
+    1,
+    Math.min(
+      6,
+      Math.floor(
+        Number(
+          stored.rules?.door?.engravingStations
+          ?? stored.engravingStations
+          ?? existing.rules?.door?.engravingStations
+          ?? existing.engravingStations
+          ?? 1
+        ) || 1
+      )
+    )
+  );
+  mergedRules.door.engravingStations = effectiveStations;
 
   return {
     ...existing,
     ...stored,
+    engravingStations: effectiveStations,
     requireApproval: mergedRules.approval.enabled,
     maxCapacity: mergedRules.door.maxInside,
     notifyThreshold: mergedRules.queue.notifyThreshold,

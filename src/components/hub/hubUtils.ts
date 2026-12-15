@@ -705,6 +705,7 @@ export interface CampaignRulesConfig {
     countBy: 'passes' | 'pax';
     scanMode: 'single' | 'reentry' | 'daily';
     doorFlowMode?: 'separate' | 'counter_redeem' | 'smart_single' | 'service_dropoff';
+    engravingStations?: number;
     strictEventDate: boolean;
     strictStatus: boolean;
     doorHoursEnabled: boolean;
@@ -795,6 +796,7 @@ export function createDefaultCampaignRules(): CampaignRulesConfig {
       countBy: 'pax',
       scanMode: 'reentry',
       doorFlowMode: 'separate',
+      engravingStations: 1,
       strictEventDate: false,
       strictStatus: false,
       doorHoursEnabled: false,
@@ -861,7 +863,8 @@ export function mergeFrontendCampaignRules(
     door: {
       ...def.door,
       ...(src.door || {}),
-      maxInside: src.door?.maxInside !== undefined ? Number(src.door.maxInside) || 50 : (legacy?.maxCapacity ?? def.door.maxInside)
+      maxInside: src.door?.maxInside !== undefined ? Number(src.door.maxInside) || 50 : (legacy?.maxCapacity ?? def.door.maxInside),
+      engravingStations: Math.max(1, Math.min(6, Math.round(Number(src.door?.engravingStations) || 1)))
     },
     queue: {
       ...def.queue,
@@ -894,6 +897,7 @@ export interface QueueSettingsData {
   emailNotificationEnabled?: boolean;
   activeWaStage?: 'ready' | 'welcome' | 'approaching' | 'expired' | 'approved' | 'reminder';
   maxCapacity: number;
+  engravingStations?: number;
   notifyThreshold: number;
   skippedTolerance: number;
   currentCalledNumber: number;

@@ -307,17 +307,27 @@
           <div class="flex items-center justify-between gap-2">
             <div class="studio-segmented-track w-fit" :class="isDark ? 'is-dark' : ''">
               <button
+                v-if="isServiceFlow"
                 type="button"
-                @click="activeTab = 'lookup'"
+                @click="selectScannerTab('log')"
+                class="studio-segmented-tab h-[28px] px-3 text-[12px] cursor-pointer inline-flex items-center gap-1.5"
+                :class="[isDark ? 'is-dark' : '', activeTab === 'log' ? 'is-active' : '']"
+              >
+                <span>{{ pick('In Process', 'Diproses') }}</span>
+                <span class="text-[10.5px] tabular-nums opacity-70">{{ loggedIn.length }}</span>
+              </button>
+              <button
+                type="button"
+                @click="selectScannerTab('lookup')"
                 class="studio-segmented-tab h-[28px] px-3 text-[12px] cursor-pointer"
                 :class="[isDark ? 'is-dark' : '', activeTab === 'lookup' ? 'is-active' : '']"
               >
                 {{ pick('Lookup', 'Cari Tamu') }}
               </button>
               <button
-                v-if="queueEnabled"
+                v-if="queueEnabled && !isServiceFlow"
                 type="button"
-                @click="activeTab = 'queue'"
+                @click="selectScannerTab('queue')"
                 class="studio-segmented-tab h-[28px] px-3 text-[12px] cursor-pointer inline-flex items-center gap-1.5"
                 :class="[isDark ? 'is-dark' : '', activeTab === 'queue' ? 'is-active' : '']"
               >
@@ -330,12 +340,13 @@
                 </span>
               </button>
               <button
+                v-if="!isServiceFlow"
                 type="button"
-                @click="activeTab = 'log'"
+                @click="selectScannerTab('log')"
                 class="studio-segmented-tab h-[28px] px-3 text-[12px] cursor-pointer inline-flex items-center gap-1.5"
                 :class="[isDark ? 'is-dark' : '', activeTab === 'log' ? 'is-active' : '']"
               >
-                <span>{{ isServiceFlow ? pick('In Process', 'Diproses') : pick('Checked In', 'Check-In') }}</span>
+                <span>{{ pick('Checked In', 'Check-In') }}</span>
                 <span class="text-[10.5px] tabular-nums opacity-70">{{ loggedIn.length }}</span>
               </button>
             </div>
@@ -693,16 +704,60 @@
         </div>
 
         <!-- ============================================================== -->
-        <!-- TAB 3: INLINE CHECKED-IN LOG (Camera stays visible alongside!) -->
+        <!-- TAB 3: INLINE CHECKED-IN LOG / IN PROCESS (Auto FIFO Queue)    -->
         <!-- ============================================================== -->
         <div v-show="activeTab === 'log'" class="flex-1 min-h-0 p-3.5 flex flex-col gap-2.5 overflow-hidden">
+          <!-- Engraving Multi-Station Bar (Option A: FIFO Shared Queue across 1–6 active machines) -->
+          <div
+            v-if="isServiceFlow"
+            class="shrink-0 flex items-center justify-between gap-2 px-3 py-2 rounded-[12px] border-[0.5px]"
+            :class="isDark ? 'bg-white/[0.04] border-white/[0.09]' : 'bg-[#f5f5f7] border-black/[0.07]'"
+          >
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="size-2 rounded-full bg-amber-500 shrink-0" />
+              <span class="text-[12px] font-medium truncate">
+                {{ pick('{active}/{total} Engraving', '{active}/{total} Sedang Ukir', { active: activeEngravingCount, total: engravingStations }) }}
+              </span>
+              <span v-if="waitingEngravingCount > 0" class="text-[11px] shrink-0" :class="mutedClass">
+                · {{ pick('{n} queued', '{n} antre', { n: waitingEngravingCount }) }}
+              </span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span class="text-[11px] font-medium" :class="mutedClass">{{ pick('Machines', 'Mesin') }}</span>
+              <div
+                class="inline-flex items-center rounded-full border-[0.5px] p-0.5"
+                :class="isDark ? 'bg-white/[0.06] border-white/[0.12]' : 'bg-white border-black/[0.09]'"
+              >
+                <button
+                  type="button"
+                  :disabled="engravingStations <= 1 || isSavingStations"
+                  @click="updateEngravingStations(engravingStations - 1)"
+                  class="size-[22px] rounded-full flex items-center justify-center text-[13px] font-medium cursor-pointer transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
+                  :class="isDark ? 'hover:bg-white/12 text-white' : 'hover:bg-black/[0.06] text-[#111111]'"
+                  :title="pick('Decrease active engraving machines', 'Kurangi jumlah mesin ukir aktif')"
+                >−</button>
+                <span class="min-w-[22px] text-center font-mono text-[12px] font-semibold tabular-nums">
+                  {{ engravingStations }}
+                </span>
+                <button
+                  type="button"
+                  :disabled="engravingStations >= 6 || isSavingStations"
+                  @click="updateEngravingStations(engravingStations + 1)"
+                  class="size-[22px] rounded-full flex items-center justify-center text-[13px] font-medium cursor-pointer transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
+                  :class="isDark ? 'hover:bg-white/12 text-white' : 'hover:bg-black/[0.06] text-[#111111]'"
+                  :title="pick('Increase active engraving machines (auto-promotes next in queue)', 'Tambah mesin ukir aktif (otomatis mulai antrean berikutnya)')"
+                >+</button>
+              </div>
+            </div>
+          </div>
+
           <div class="relative shrink-0">
             <Search class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4" :class="mutedClass" />
             <input
               v-model="logQuery"
               type="text"
               autocomplete="off"
-              :placeholder="pick('Filter checked-in guests…', 'Cari tamu yang sudah check-in…')"
+              :placeholder="isServiceFlow ? pick('Filter active orders…', 'Cari pesanan aktif…') : pick('Filter checked-in guests…', 'Cari tamu yang sudah check-in…')"
               class="w-full h-[40px] pl-10 pr-9 rounded-[12px] border-[0.5px] text-[13.5px] outline-none transition-colors"
               :class="isDark
                 ? 'bg-white/[0.06] border-white/[0.12] text-white placeholder:text-white/35 focus:border-[#0D72CB]'
@@ -723,58 +778,85 @@
             class="flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y-[0.5px] pr-0.5"
             :class="isDark ? 'divide-white/[0.07]' : 'divide-black/[0.06]'"
           >
-            <div v-for="g in visibleLog" :key="g.id" class="flex items-center gap-3 py-2.5 px-1">
-              <div
-                class="size-8 rounded-full flex items-center justify-center text-[11px] font-medium shrink-0"
-                :class="isDark ? 'bg-white/[0.09] text-white' : 'bg-[#f2f2f7] text-[#111111]'"
+            <div
+              v-for="g in visibleLog"
+              :key="g.id"
+              class="flex items-center gap-2.5 py-2.5 px-1.5 rounded-[10px] transition-colors"
+              :class="isServiceFlow && g.queue_status === 'engraving'
+                ? (isDark ? 'bg-amber-500/[0.08]' : 'bg-amber-500/[0.06]')
+                : ''"
+            >
+              <button
+                type="button"
+                @click="isServiceFlow ? openOrderModal(g) : undefined"
+                class="flex items-center gap-2.5 min-w-0 flex-1 text-left bg-transparent border-0 p-0"
+                :class="isServiceFlow ? 'cursor-pointer' : 'cursor-default'"
               >
-                {{ initials(guestName(g)) }}
-              </div>
-              <div class="min-w-0 flex-1">
-                <p class="text-[13.5px] font-medium leading-tight truncate flex items-center gap-1.5">
-                  <span>{{ guestName(g) }}</span>
-                  <span
-                    v-if="isVip(g)"
-                    class="shrink-0 px-1.5 py-[1px] rounded-[4px] text-[9.5px] font-semibold"
-                    :class="isDark ? 'bg-white text-[#111111]' : 'bg-[#111111] text-white'"
-                  >{{ vipBadgeText(g) }}</span>
-                  <span
-                    v-if="g.queue_status === 'ready_pickup'"
-                    class="shrink-0 px-1.5 py-[1px] rounded-[4px] text-[9.5px] font-semibold bg-[#0D72CB]/15 text-[#0D72CB]"
-                  >{{ pick('Pickup Ready', 'Siap Ambil') }}</span>
-                  <span
-                    v-else-if="g.queue_status === 'engraving'"
-                    class="shrink-0 px-1.5 py-[1px] rounded-[4px] text-[9.5px] font-semibold bg-amber-500/18 text-amber-600"
-                  >{{ pick('Engraving', 'Sedang Ukir') }}</span>
-                  <span
-                    v-else-if="isServiceFlow"
-                    class="shrink-0 px-1.5 py-[1px] rounded-[4px] text-[9.5px] font-medium"
-                    :class="isDark ? 'bg-white/10 text-white/75' : 'bg-black/[0.06] text-[#52525b]'"
-                  >{{ pick('In Queue', 'Antre') }}</span>
-                </p>
-                <p class="text-[11.5px] leading-tight truncate mt-0.5" :class="mutedClass">
-                  <span class="font-mono">···{{ codeTail(g) }}</span>
-                  · {{ formatTime(g.checked_in_at) }}
-                  <template v-if="g.checked_in_by"> · {{ g.checked_in_by }}</template>
-                </p>
-                <p
-                  v-if="isServiceFlow && guestEngravingCompact(g)"
-                  class="text-[11px] leading-tight truncate mt-0.5 font-medium"
-                  :class="isDark ? 'text-white/75' : 'text-[#333333]'"
+                <div
+                  class="size-8 rounded-full flex items-center justify-center text-[11px] font-semibold shrink-0 tabular-nums"
+                  :class="isServiceFlow && g.queue_status === 'engraving'
+                    ? 'bg-amber-500 text-white'
+                    : (isDark ? 'bg-white/[0.09] text-white' : 'bg-[#f2f2f7] text-[#111111]')"
                 >
-                  {{ guestEngravingCompact(g) }}
-                </p>
-              </div>
-              <div v-if="isServiceFlow" class="flex items-center gap-1.5 shrink-0">
+                  {{ g.queue_number && isServiceFlow ? `#${g.queue_number}` : initials(guestName(g)) }}
+                </div>
+                <div class="min-w-0 flex-1">
+                  <p class="text-[13.5px] font-medium leading-tight truncate flex items-center gap-1.5">
+                    <span class="truncate">{{ guestName(g) }}</span>
+                    <span
+                      v-if="isVip(g)"
+                      class="shrink-0 px-1.5 py-[1px] rounded-[4px] text-[9.5px] font-semibold"
+                      :class="isDark ? 'bg-white text-[#111111]' : 'bg-[#111111] text-white'"
+                    >{{ vipBadgeText(g) }}</span>
+                    <span
+                      v-if="g.queue_status === 'ready_pickup'"
+                      class="shrink-0 px-1.5 py-[1px] rounded-[4px] text-[9.5px] font-semibold bg-[#0D72CB]/15 text-[#0D72CB]"
+                    >{{ pick('Pickup Ready', 'Siap Ambil') }}</span>
+                    <span
+                      v-else-if="g.queue_status === 'engraving'"
+                      class="shrink-0 px-1.5 py-[1px] rounded-[4px] text-[9.5px] font-semibold bg-amber-500/20 text-amber-600"
+                    >{{ pick('Now Engraving', 'Sedang Ukir') }}</span>
+                    <span
+                      v-else-if="isServiceFlow"
+                      class="shrink-0 px-1.5 py-[1px] rounded-[4px] text-[9.5px] font-medium"
+                      :class="isDark ? 'bg-white/10 text-white/75' : 'bg-black/[0.06] text-[#52525b]'"
+                    >{{ pick('In Queue', 'Antre') }}</span>
+                  </p>
+                  <p class="text-[11.5px] leading-tight truncate mt-0.5" :class="mutedClass">
+                    <span class="font-mono">···{{ codeTail(g) }}</span>
+                    · {{ formatTime(g.checked_in_at) }}
+                    <template v-if="g.checked_in_by"> · {{ g.checked_in_by }}</template>
+                  </p>
+                  <p
+                    v-if="isServiceFlow && guestEngravingCompact(g)"
+                    class="text-[11px] leading-tight truncate mt-0.5 font-medium"
+                    :class="isDark ? 'text-white/75' : 'text-[#333333]'"
+                  >
+                    {{ guestEngravingCompact(g) }}
+                  </p>
+                </div>
+              </button>
+
+              <!-- Service Flow Row Actions: View Order · Print · Ready / Pick Up -->
+              <div v-if="isServiceFlow" class="flex items-center gap-1 shrink-0">
                 <button
-                  v-if="g.queue_status === 'admitted'"
                   type="button"
-                  :disabled="pickupBusyId === g.id"
-                  @click="setServiceStage(g, 'engraving')"
-                  class="h-[30px] px-2.5 rounded-full bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-medium cursor-pointer inline-flex items-center gap-1 shrink-0 transition-colors disabled:opacity-50"
-                  :title="pick('Start engraving — customer pass shows Now Engraving', 'Mulai ukir — pass tamu tampilkan Sedang Diukir')"
+                  @click="openOrderModal(g)"
+                  class="size-[30px] rounded-full border-[0.5px] flex items-center justify-center cursor-pointer transition-colors shrink-0"
+                  :class="isDark ? 'border-white/12 text-white/75 hover:text-white hover:bg-white/[0.1]' : 'border-black/10 text-[#52525b] hover:text-[#111111] hover:bg-black/[0.05]'"
+                  :title="pick('View engraving order', 'Lihat detail pesanan ukir')"
                 >
-                  <span>{{ pick('Engrave', 'Ukir') }}</span>
+                  <Eye class="w-3.5 h-3.5" />
+                </button>
+                <button
+                  v-if="guestEngravingItems(g).length > 0"
+                  type="button"
+                  @click="printSingleOrder(g)"
+                  class="size-[30px] rounded-full border-[0.5px] flex items-center justify-center cursor-pointer transition-colors shrink-0"
+                  :class="isDark ? 'border-white/12 text-white/75 hover:text-white hover:bg-white/[0.1]' : 'border-black/10 text-[#52525b] hover:text-[#111111] hover:bg-black/[0.05]'"
+                  :title="pick('Print engraving slip', 'Cetak slip pesanan ukir')"
+                >
+                  <Printer class="w-3.5 h-3.5" />
                 </button>
                 <button
                   v-if="g.queue_status !== 'ready_pickup'"
@@ -782,7 +864,7 @@
                   :disabled="pickupBusyId === g.id"
                   @click="markReadyForPickup(g)"
                   class="h-[30px] px-2.5 rounded-full bg-[#0D72CB] hover:bg-[#0B62B0] text-white text-[11px] font-medium cursor-pointer inline-flex items-center gap-1 shrink-0 transition-colors disabled:opacity-50"
-                  :title="pick('Mark item ready & show pickup QR', 'Tandai selesai & tampilkan QR ambil')"
+                  :title="pick('Mark Ready for Pickup — auto-starts next order in queue', 'Tandai Siap Diambil — otomatis mulai antrean berikutnya')"
                 >
                   <BellRing class="w-3 h-3" />
                   <span>{{ pick('Ready', 'Siap') }}</span>
@@ -799,6 +881,7 @@
                   <span>{{ pick('Pick Up', 'Ambil') }}</span>
                 </button>
               </div>
+
               <template v-if="cancelArmed === g.id">
                 <button
                   type="button"
@@ -813,7 +896,7 @@
                 >{{ pick('Undo', 'Ya, Hapus') }}</button>
               </template>
               <button
-                v-else
+                v-else-if="!isServiceFlow"
                 type="button"
                 @click="armCancel(g.id)"
                 class="h-[30px] px-2.5 rounded-full border-[0.5px] text-[11.5px] font-medium cursor-pointer inline-flex items-center gap-1 shrink-0 transition-colors"
@@ -824,7 +907,7 @@
               </button>
             </div>
             <p v-if="!visibleLog.length" class="py-10 text-[13px] text-center" :class="mutedClass">
-              {{ logQuery ? pick('No matching guest in log.', 'Tidak ada tamu yang cocok.') : (isServiceFlow ? pick('No items in process yet.', 'Belum ada pesanan yang sedang diproses.') : pick('No guests checked in yet.', 'Belum ada tamu yang check-in.')) }}
+              {{ logQuery ? pick('No matching guest in log.', 'Tidak ada tamu yang cocok.') : (isServiceFlow ? pick('No items in process yet. Scan a drop-off QR to start.', 'Belum ada pesanan diproses. Scan QR drop-off untuk mulai.') : pick('No guests checked in yet.', 'Belum ada tamu yang check-in.')) }}
             </p>
           </div>
         </div>
@@ -843,7 +926,7 @@
         <section
           class="w-full max-h-[92dvh] rounded-[28px] border-[0.5px] flex flex-col overflow-hidden shadow-[0_32px_90px_rgba(0,0,0,0.28)] animate-apple-pop font-sans"
           :class="[
-            isLandscapeMenuModal ? 'max-w-[900px] md:grid md:grid-cols-[minmax(320px,42%)_1fr]' : 'max-w-[440px]',
+            isLandscapeOrderModal ? 'max-w-[900px] md:grid md:grid-cols-[minmax(320px,44%)_1fr]' : 'max-w-[440px]',
             isDark ? 'bg-[#18181a] border-white/[0.12] text-[#F5F5F5]' : 'bg-white border-black/[0.07] text-[#111111]'
           ]"
           role="dialog"
@@ -874,7 +957,7 @@
                   @click="cancelConfirm"
                   class="size-[28px] rounded-full flex items-center justify-center cursor-pointer transition-colors apple-press shrink-0"
                   :class="[
-                    isLandscapeMenuModal ? 'md:hidden' : '',
+                    isLandscapeOrderModal ? 'md:hidden' : '',
                     isDark ? 'bg-white/[0.10] text-white/70 hover:text-white hover:bg-white/[0.16]' : 'bg-black/[0.16] text-white hover:bg-black/[0.28]'
                   ]"
                   :aria-label="pick('Close', 'Tutup')"
@@ -932,54 +1015,6 @@
                       :class="row.mono ? 'font-mono tabular-nums' : ''"
                     >
                       {{ row.value }}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Engraving Order Manifest (Shown when scanned guest submitted custom engraving items) -->
-              <div
-                v-if="pendingEngravingItems.length > 0"
-                class="mt-5 pt-4 border-t-[0.5px] flex flex-col gap-2"
-                :class="isDark ? 'border-white/[0.08]' : 'border-black/[0.07]'"
-              >
-                <div class="flex items-center justify-between gap-2">
-                  <span class="font-mono text-[10.5px] uppercase tracking-[0.06em]" :class="mutedClass">
-                    {{ pick('Engraving Order', 'Pesanan Ukir') }}
-                  </span>
-                  <span class="text-[11px] font-semibold tabular-nums">
-                    {{ pendingEngravingItems.length }} {{ pendingEngravingItems.length === 1 ? 'item' : 'items' }}
-                  </span>
-                </div>
-                <div
-                  class="rounded-[12px] border divide-y overflow-hidden"
-                  :class="isDark ? 'border-white/10 bg-white/[0.04] divide-white/10' : 'border-black/10 bg-black/[0.02] divide-black/[0.07]'"
-                >
-                  <div
-                    v-for="(eItem, ei) in pendingEngravingItems"
-                    :key="`${eItem.id}-${ei}`"
-                    class="px-3.5 py-2.5 flex items-center justify-between gap-3"
-                  >
-                    <div class="flex items-baseline gap-2 min-w-0">
-                      <span class="font-mono text-[11px] opacity-45 shrink-0">{{ ei + 1 }}.</span>
-                      <div class="min-w-0">
-                        <span
-                          class="leading-[1.15] truncate block"
-                          :style="scannerEngravingStyle(eItem)"
-                        >
-                          {{ eItem.text }}
-                        </span>
-                        <span
-                          v-if="eItem.note"
-                          class="text-[11px] truncate block mt-0.5"
-                          :class="mutedClass"
-                        >
-                          {{ eItem.note }}
-                        </span>
-                      </div>
-                    </div>
-                    <span class="font-mono text-[10px] uppercase tracking-[0.05em] shrink-0" :class="mutedClass">
-                      {{ eItem.fontName }}
                     </span>
                   </div>
                 </div>
@@ -1055,10 +1090,10 @@
             </div>
           </div>
 
-          <!-- RIGHT COLUMN (Landscape Cashier Menu Manifest — Full Readability) -->
+          <!-- RIGHT COLUMN (Landscape Order / Menu Manifest — Full Readability) -->
           <div
-            v-if="isLandscapeMenuModal"
-            class="flex flex-col min-h-0 max-h-[42dvh] md:max-h-[92dvh] border-t md:border-t-0 md:border-l-[0.5px]"
+            v-if="isLandscapeOrderModal"
+            class="flex flex-col min-h-0 max-h-[44dvh] md:max-h-[92dvh] border-t md:border-t-0 md:border-l-[0.5px]"
             :class="isDark ? 'bg-white/[0.03] border-white/[0.09]' : 'bg-[#F7F7F8] border-black/[0.07]'"
           >
             <!-- Right Panel Header -->
@@ -1067,12 +1102,24 @@
               :class="isDark ? 'border-white/[0.07]' : 'border-black/[0.06]'"
             >
               <div class="flex items-center gap-2.5 min-w-0">
-                <UtensilsCrossed class="w-4 h-4 shrink-0 text-[#0D72CB]" />
+                <Sparkles v-if="pendingEngravingItems.length > 0 || (isServiceFlow && !isLandscapeMenuModal)" class="w-4 h-4 shrink-0 text-[#0D72CB]" />
+                <UtensilsCrossed v-else class="w-4 h-4 shrink-0 text-[#0D72CB]" />
                 <span class="font-mono text-[11.5px] font-semibold uppercase tracking-[0.06em]" :class="isDark ? 'text-white/75' : 'text-[#111111]/80'">
-                  {{ pick('Selected Menu', 'Menu Pilihan') }}
+                  {{
+                    pendingEngravingItems.length > 0 || (isServiceFlow && !isLandscapeMenuModal)
+                      ? pick('Engraving Order', 'Pesanan Ukir')
+                      : pick('Selected Menu', 'Menu Pilihan')
+                  }}
                 </span>
                 <span
-                  v-if="pendingWishlistTotalCount > 0"
+                  v-if="pendingEngravingItems.length > 0"
+                  class="px-2 py-0.5 rounded-full font-mono text-[11px] font-semibold tabular-nums"
+                  :class="isDark ? 'bg-[#0D72CB]/20 text-[#7CC0F7]' : 'bg-[#0D72CB]/10 text-[#0D72CB]'"
+                >
+                  {{ pendingEngravingItems.length }} {{ pendingEngravingItems.length === 1 ? 'ITEM' : 'ITEMS' }}
+                </span>
+                <span
+                  v-else-if="pendingWishlistTotalCount > 0"
                   class="px-2 py-0.5 rounded-full font-mono text-[11px] font-semibold tabular-nums"
                   :class="isDark ? 'bg-[#0D72CB]/20 text-[#7CC0F7]' : 'bg-[#0D72CB]/10 text-[#0D72CB]'"
                 >
@@ -1100,7 +1147,41 @@
             </div>
 
             <!-- Right Panel Detailed Items List -->
-            <div class="flex-1 min-h-0 overflow-y-auto px-7 py-4">
+            <div class="flex-1 min-h-0 overflow-y-auto px-7 py-4 flex flex-col gap-5">
+              <!-- Engraving Order Items (Clean 3-Line Stack: Unclipped Font Preview · Font Selected · Product/Note) -->
+              <div
+                v-if="pendingEngravingItems.length > 0"
+                class="flex flex-col divide-y-[0.5px] overflow-visible"
+                :class="isDark ? 'divide-white/[0.07]' : 'divide-black/[0.07]'"
+              >
+                <div
+                  v-for="(eItem, ei) in pendingEngravingItems"
+                  :key="`${eItem.id}-${ei}`"
+                  class="py-3.5 first:pt-1 last:pb-1 flex items-start gap-3 overflow-visible"
+                >
+                  <span class="font-mono text-[12px] opacity-45 shrink-0 pt-2 tabular-nums">{{ ei + 1 }}.</span>
+                  <div class="flex-1 min-w-0 flex flex-col items-start gap-1 overflow-visible">
+                    <span
+                      class="leading-[1.45] py-[3px] px-[8px] -mx-[8px] -my-[3px] inline-block break-words max-w-full"
+                      :class="isDark ? 'text-white' : 'text-[#111111]'"
+                      :style="scannerEngravingStyle(eItem)"
+                    >
+                      {{ eItem.text }}
+                    </span>
+                    <span class="font-mono text-[11px] uppercase tracking-[0.05em]" :class="mutedClass">
+                      {{ eItem.fontName }} · {{ eItem.text.length }} chars
+                    </span>
+                    <span
+                      v-if="eItem.note"
+                      class="text-[12px] leading-snug break-words"
+                      :class="isDark ? 'text-neutral-300' : 'text-neutral-700'"
+                    >
+                      {{ eItem.note }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
               <div
                 v-if="pendingWishlistItems.length > 0"
                 class="flex flex-col divide-y-[0.5px]"
@@ -1178,22 +1259,31 @@
                 </div>
               </div>
 
-              <!-- Empty Wishlist State (When Campaign Has Menu Catalog But Guest Hasn't Picked Yet) -->
+              <!-- Empty Order / Wishlist State -->
               <div
-                v-else
+                v-else-if="pendingEngravingItems.length === 0"
                 class="h-full min-h-[180px] flex flex-col items-center justify-center text-center px-4 py-8 gap-2"
               >
                 <div
                   class="size-11 rounded-full flex items-center justify-center"
                   :class="isDark ? 'bg-white/[0.06] text-white/40' : 'bg-black/[0.05] text-black/35'"
                 >
-                  <UtensilsCrossed class="w-5 h-5" />
+                  <Sparkles v-if="isServiceFlow && !isLandscapeMenuModal" class="w-5 h-5" />
+                  <UtensilsCrossed v-else class="w-5 h-5" />
                 </div>
                 <p class="text-[14px] font-medium mt-1">
-                  {{ pick('No pre-selected menu', 'Belum ada menu dipilih') }}
+                  {{
+                    isServiceFlow && !isLandscapeMenuModal
+                      ? pick('No engraving items attached', 'Belum ada pesanan ukir')
+                      : pick('No pre-selected menu', 'Belum ada menu dipilih')
+                  }}
                 </p>
                 <p class="text-[12.5px] max-w-[260px] leading-snug" :class="mutedClass">
-                  {{ pick('Guest has not saved a wishlist — they will order directly at the counter.', 'Tamu belum menyimpan wishlist — akan pesan langsung di kasir.') }}
+                  {{
+                    isServiceFlow && !isLandscapeMenuModal
+                      ? pick('Guest did not submit engraving details on this pass.', 'Tamu belum mengisi detail ukiran pada tiket ini.')
+                      : pick('Guest has not saved a wishlist — they will order directly at the counter.', 'Tamu belum menyimpan wishlist — akan pesan langsung di kasir.')
+                  }}
                 </p>
               </div>
             </div>
@@ -1219,6 +1309,169 @@
                 {{ pendingWishlistEstimatedTotal }}
               </span>
             </div>
+          </div>
+        </section>
+      </div>
+    </Transition>
+
+    <!-- ================================================================== -->
+    <!-- VIEW ORDER MODAL (Engraver Quick-Inspect + Print + Mark Ready)     -->
+    <!-- ================================================================== -->
+    <Transition name="hud-result">
+      <div
+        v-if="inspectingOrderGuest"
+        class="absolute inset-0 z-30 rounded-[20px] bg-black/45 flex items-center justify-center p-4 sm:p-6"
+        @click.self="closeOrderModal"
+      >
+        <section
+          class="w-full max-w-[540px] max-h-[90dvh] rounded-[28px] border-[0.5px] flex flex-col overflow-hidden shadow-[0_32px_90px_rgba(0,0,0,0.28)] animate-apple-pop font-sans"
+          :class="isDark ? 'bg-[#18181a] border-white/[0.12] text-[#F5F5F5]' : 'bg-white border-black/[0.07] text-[#111111]'"
+          role="dialog"
+          aria-modal="true"
+        >
+          <!-- Modal Header -->
+          <div
+            class="px-7 pt-6 pb-4 flex items-start justify-between gap-3 shrink-0 border-b-[0.5px]"
+            :class="isDark ? 'border-white/[0.08]' : 'border-black/[0.07]'"
+          >
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span
+                  v-if="inspectingOrderGuest.queue_number"
+                  class="font-mono text-[12px] font-semibold px-2 py-0.5 rounded-full"
+                  :class="isDark ? 'bg-white text-[#111111]' : 'bg-[#111111] text-white'"
+                >#{{ String(inspectingOrderGuest.queue_number).padStart(3, '0') }}</span>
+                <span
+                  v-if="inspectingOrderGuest.queue_status === 'ready_pickup'"
+                  class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#0D72CB]/15 text-[#0D72CB]"
+                >{{ pick('Pickup Ready', 'Siap Ambil') }}</span>
+                <span
+                  v-else-if="inspectingOrderGuest.queue_status === 'engraving'"
+                  class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/20 text-amber-600"
+                >{{ pick('Now Engraving', 'Sedang Ukir') }}</span>
+                <span
+                  v-else
+                  class="px-2 py-0.5 rounded-full text-[11px] font-medium"
+                  :class="isDark ? 'bg-white/10 text-white/75' : 'bg-black/[0.06] text-[#52525b]'"
+                >{{ pick('In Queue', 'Antre') }}</span>
+                <span class="font-mono text-[11.5px]" :class="mutedClass">···{{ codeTail(inspectingOrderGuest) }}</span>
+              </div>
+              <h3 class="text-[20px] font-semibold tracking-[-0.02em] leading-tight mt-2 truncate">
+                {{ guestName(inspectingOrderGuest) }}
+              </h3>
+              <p class="text-[12px] mt-0.5" :class="mutedClass">
+                {{ pick('Dropped off', 'Drop-off') }} {{ formatTime(inspectingOrderGuest.checked_in_at) }}
+                <template v-if="inspectingOrderItems.length > 0">
+                  · {{ inspectingOrderItems.length }} {{ inspectingOrderItems.length === 1 ? pick('item', 'item') : pick('items', 'item') }}
+                </template>
+              </p>
+            </div>
+            <button
+              type="button"
+              @click="closeOrderModal"
+              class="size-8 rounded-full flex items-center justify-center cursor-pointer transition-colors shrink-0"
+              :class="isDark ? 'bg-white/[0.08] text-white/70 hover:bg-white/[0.14]' : 'bg-black/[0.05] text-black/60 hover:bg-black/[0.1]'"
+              :aria-label="pick('Close', 'Tutup')"
+            >
+              <X class="w-4 h-4" />
+            </button>
+          </div>
+
+          <!-- Engraving Order Items (3-Line Unclipped Stack + Copy) -->
+          <div class="flex-1 min-h-0 overflow-y-auto px-7 py-5 flex flex-col gap-3">
+            <div
+              v-if="inspectingOrderItems.length > 0"
+              class="flex flex-col divide-y-[0.5px] overflow-visible"
+              :class="isDark ? 'divide-white/[0.08]' : 'divide-black/[0.08]'"
+            >
+              <div
+                v-for="(item, idx) in inspectingOrderItems"
+                :key="`${item.id}-${idx}`"
+                class="py-3.5 first:pt-0 last:pb-0 flex items-start gap-3 overflow-visible"
+              >
+                <span class="font-mono text-[12px] opacity-45 shrink-0 pt-2 tabular-nums">{{ idx + 1 }}.</span>
+                <div class="flex-1 min-w-0 flex flex-col items-start gap-1 overflow-visible">
+                  <span
+                    class="leading-[1.45] py-[3px] px-[8px] -mx-[8px] -my-[3px] inline-block break-words max-w-full"
+                    :class="isDark ? 'text-white' : 'text-[#111111]'"
+                    :style="scannerEngravingStyle(item)"
+                  >
+                    {{ item.text }}
+                  </span>
+                  <span class="text-[11px] font-medium uppercase tracking-[0.04em]" :class="mutedClass">
+                    {{ item.fontName }} · {{ item.text.length }} chars
+                  </span>
+                  <span
+                    v-if="item.note"
+                    class="text-[12.5px] leading-snug"
+                    :class="isDark ? 'text-white/80' : 'text-[#333333]'"
+                  >
+                    {{ item.note }}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  @click="copyOrderText(item.text)"
+                  class="size-8 rounded-full border-[0.5px] flex items-center justify-center cursor-pointer transition-colors shrink-0 mt-1"
+                  :class="isDark ? 'border-white/12 text-white/65 hover:text-white hover:bg-white/[0.08]' : 'border-black/10 text-[#6e6e73] hover:text-[#111111] hover:bg-black/[0.04]'"
+                  :title="pick('Copy exact text', 'Salin teks ukiran')"
+                >
+                  <Copy class="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+            <div v-else class="py-10 text-center text-[13px]" :class="mutedClass">
+              {{ pick('No engraving items attached to this pass.', 'Tidak ada detail ukiran pada tiket ini.') }}
+            </div>
+          </div>
+
+          <!-- Modal Footer: Undo · Print · Mark Ready / Pick Up -->
+          <div
+            class="px-7 py-4 border-t-[0.5px] flex items-center justify-between gap-2.5 shrink-0"
+            :class="isDark ? 'border-white/[0.08] bg-white/[0.02]' : 'border-black/[0.07] bg-[#fafafa]'"
+          >
+            <div class="flex items-center gap-2">
+              <button
+                v-if="inspectingOrderItems.length > 0"
+                type="button"
+                @click="printSingleOrder(inspectingOrderGuest)"
+                class="h-[40px] px-4 rounded-full border-[0.5px] text-[13px] font-medium cursor-pointer inline-flex items-center gap-1.5 transition-colors"
+                :class="isDark ? 'border-white/15 text-white hover:bg-white/[0.09]' : 'border-black/12 text-[#111111] bg-white hover:bg-black/[0.04]'"
+              >
+                <Printer class="w-4 h-4" />
+                <span>{{ pick('Print', 'Cetak') }}</span>
+              </button>
+              <button
+                type="button"
+                @click="undoInspectingOrder"
+                class="h-[40px] px-3.5 rounded-full border-[0.5px] text-[12.5px] font-medium cursor-pointer inline-flex items-center gap-1.5 transition-colors"
+                :class="isDark ? 'border-white/12 text-white/65 hover:text-rose-400 hover:border-rose-400/40' : 'border-black/10 text-[#6e6e73] hover:text-rose-600 hover:border-rose-300'"
+                :title="pick('Undo drop-off check-in', 'Batalkan drop-off')"
+              >
+                <Undo2 class="w-3.5 h-3.5" />
+                <span>{{ pick('Undo', 'Batal') }}</span>
+              </button>
+            </div>
+            <button
+              v-if="inspectingOrderGuest.queue_status !== 'ready_pickup'"
+              type="button"
+              :disabled="pickupBusyId === inspectingOrderGuest.id"
+              @click="markReadyFromModal"
+              class="h-[40px] px-5 rounded-full bg-[#0D72CB] hover:bg-[#0B62B0] text-white text-[13px] font-medium cursor-pointer inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
+            >
+              <BellRing class="w-4 h-4" />
+              <span>{{ pick('Ready for Pickup', 'Siap Diambil') }}</span>
+            </button>
+            <button
+              v-else
+              type="button"
+              @click="completePickupFromModal"
+              class="h-[40px] px-5 rounded-full bg-[#111111] hover:bg-neutral-800 text-white text-[13px] font-medium cursor-pointer inline-flex items-center gap-1.5 transition-colors"
+              :class="isDark ? '!bg-white !text-[#111111]' : ''"
+            >
+              <CheckCircle2 class="w-4 h-4" />
+              <span>{{ pick('Complete Pickup', 'Selesaikan Pengambilan') }}</span>
+            </button>
           </div>
         </section>
       </div>
@@ -1414,17 +1667,19 @@
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue';
 import {
   LogIn, LogOut, Volume2, VolumeX, Maximize2, Minimize2, ScanLine, Camera, VideoOff, SwitchCamera, Flashlight,
-  TriangleAlert, Undo2, X, Delete, Search, Keyboard, RefreshCw, BellRing, UtensilsCrossed, CheckCircle2
+  TriangleAlert, Undo2, X, Delete, Search, Keyboard, RefreshCw, BellRing, UtensilsCrossed, CheckCircle2, Sparkles,
+  Eye, Printer, Copy
 } from 'lucide-vue-next';
 import type { EventConfig, EngravingOrderItem } from '../../types/editor.ts';
 import { parseEngravingOrder, resolveEngravingFont } from '../../utils/engravingDefaults.ts';
+import { printEngravingOrderSlips } from './engravingPrint.ts';
 import { useThemeStore } from '../../stores/themeStore.ts';
 import { useI18n } from '../../i18n/index.ts';
 import VerificationOrbOverlay from '../editor/widgets/VerificationOrbOverlay.vue';
 import {
-  type Submission, type CheckInResult, checkInCode, patchSubmission, guestName, guestType, isVipGuest, guestLineLabel, guestEmail, accessId, initials,
+  type Submission, type CheckInResult, type QueueSettingsData, checkInCode, patchSubmission, guestName, guestType, isVipGuest, guestLineLabel, guestEmail, accessId, initials,
   formatTime, formatValue, normalizeStatus, findGuestsByShortCode, codeTail, phoneTail, maskEmail, alnum,
-  totalInsideGuests, isGuestInside, isGuestCheckedOut, fetchQueueSettings, callNextQueue, callBatchQueue,
+  totalInsideGuests, isGuestInside, isGuestCheckedOut, fetchQueueSettings, saveQueueSettingsApi, callNextQueue, callBatchQueue,
   getTodayDateStrings, extractSubmissionDate, isSubmissionForToday
 } from './hubUtils.ts';
 
@@ -1470,6 +1725,11 @@ const inputRef = ref<HTMLInputElement | null>(null);
 const videoRef = ref<HTMLVideoElement | null>(null);
 
 const activeTab = ref<'lookup' | 'queue' | 'log'>('lookup');
+const userSelectedTab = ref(false);
+function selectScannerTab(tab: 'lookup' | 'queue' | 'log') {
+  userSelectedTab.value = true;
+  activeTab.value = tab;
+}
 const mode = ref<'in' | 'out'>('in');
 const codeInput = ref('');
 const isChecking = ref(false);
@@ -1499,11 +1759,108 @@ const isServiceFlow = computed(() =>
   doorFlowMode.value === 'service_dropoff' || (hasEngravingRows.value && doorFlowMode.value !== 'counter_redeem')
 );
 const pickupBusyId = ref<string | null>(null);
+const engravingStations = ref<number>(1);
+const isSavingStations = ref(false);
+const lastLoadedQueueSettings = ref<QueueSettingsData | null>(null);
+const inspectingOrderId = ref<string | null>(null);
+
+const inspectingOrderGuest = computed<Submission | null>(() => {
+  if (!inspectingOrderId.value) return null;
+  return activeRows.value.find(r => r.id === inspectingOrderId.value) || null;
+});
+const inspectingOrderItems = computed<EngravingOrderItem[]>(() =>
+  inspectingOrderGuest.value ? guestEngravingItems(inspectingOrderGuest.value) : []
+);
+
+function guestEngravingItems(g: Submission): EngravingOrderItem[] {
+  return parseEngravingOrder((g.form_data as any)?.['Engraving Order']);
+}
 
 function guestEngravingCompact(g: Submission): string {
-  const items = parseEngravingOrder((g.form_data as any)?.['Engraving Order']);
+  const items = guestEngravingItems(g);
   if (!items.length) return '';
   return items.map(it => it.note ? `${it.text} (${it.note})` : it.text).join(', ');
+}
+
+function openOrderModal(g: Submission) {
+  inspectingOrderId.value = g.id;
+}
+
+function closeOrderModal() {
+  inspectingOrderId.value = null;
+}
+
+function printSingleOrder(g: Submission) {
+  const res = printEngravingOrderSlips([g], {
+    fallbackCampaignName: (typeof document !== 'undefined' && document.title) ? document.title.replace(/\s*[-—|]\s*707.*$/i, '').trim() || '707 Activation' : '707 Activation'
+  });
+  if (res.printed === 0) {
+    emit('toast', pick('No engraving items to print for this guest.', 'Tidak ada detail ukiran untuk dicetak.'));
+  }
+}
+
+async function copyOrderText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    emit('toast', pick('Copied "{text}"', '"{text}" disalin', { text }));
+  } catch {
+    emit('toast', pick('Unable to copy text.', 'Gagal menyalin teks.'));
+  }
+}
+
+async function markReadyFromModal() {
+  const g = inspectingOrderGuest.value;
+  if (!g) return;
+  await markReadyForPickup(g);
+  closeOrderModal();
+}
+
+function completePickupFromModal() {
+  const g = inspectingOrderGuest.value;
+  if (!g) return;
+  closeOrderModal();
+  openConfirm(g);
+}
+
+async function undoInspectingOrder() {
+  const g = inspectingOrderGuest.value;
+  if (!g) return;
+  closeOrderModal();
+  await cancelEntry(g);
+}
+
+async function updateEngravingStations(nextRaw: number) {
+  const pageId = props.pageIds?.[0];
+  const next = Math.max(1, Math.min(6, Math.round(nextRaw)));
+  if (!pageId || next === engravingStations.value || isSavingStations.value) return;
+  const prev = engravingStations.value;
+  engravingStations.value = next;
+  isSavingStations.value = true;
+  try {
+    const baseRules = lastLoadedQueueSettings.value?.rules;
+    const saved = await saveQueueSettingsApi(pageId, {
+      engravingStations: next,
+      ...(baseRules
+        ? { rules: { ...baseRules, door: { ...baseRules.door, engravingStations: next } } }
+        : { rules: { door: { engravingStations: next } } as any })
+    });
+    if (saved) {
+      lastLoadedQueueSettings.value = saved;
+      const confirmed = Number(saved?.rules?.door?.engravingStations ?? saved?.engravingStations ?? next);
+      if (Number.isFinite(confirmed)) engravingStations.value = Math.max(1, Math.min(6, Math.round(confirmed)));
+    }
+    emit('refresh');
+    emit('toast', pick(
+      'Active engraving machines set to {n}.',
+      'Jumlah mesin ukir aktif diatur ke {n}.',
+      { n: engravingStations.value }
+    ));
+  } catch (err: any) {
+    engravingStations.value = prev;
+    emit('toast', err?.message || pick('Failed to update machines count.', 'Gagal memperbarui jumlah mesin.'));
+  } finally {
+    isSavingStations.value = false;
+  }
 }
 
 async function setServiceStage(g: Submission, stage: 'engraving' | 'ready_pickup') {
@@ -1583,6 +1940,7 @@ async function loadCapacitySettings() {
   if (!pageId) return;
   try {
     const s = await fetchQueueSettings(pageId);
+    if (s) lastLoadedQueueSettings.value = s;
     // Read the true Rules switches (`rules.queue.enabled` and `rules.door.venueCapEnabled`),
     // never legacy top-level defaults (which always carried enabled:true / maxCapacity:50).
     const rulesQueueOn = s?.rules?.queue?.enabled;
@@ -1591,6 +1949,10 @@ async function loadCapacitySettings() {
     venueCapEnabled.value = rulesVenueCapOn !== undefined ? Boolean(rulesVenueCapOn) : false;
     const flowMode = s?.rules?.door?.doorFlowMode;
     doorFlowMode.value = flowMode === 'counter_redeem' || flowMode === 'smart_single' || flowMode === 'service_dropoff' ? flowMode : 'separate';
+    const configuredStations = Number(s?.rules?.door?.engravingStations ?? s?.engravingStations);
+    if (!isSavingStations.value && Number.isFinite(configuredStations) && configuredStations >= 1) {
+      engravingStations.value = Math.max(1, Math.min(6, Math.round(configuredStations)));
+    }
 
     const rulesAutoAdvance = s?.rules?.queue?.autoAdvanceOnScan;
     if (rulesAutoAdvance !== undefined) {
@@ -1868,6 +2230,10 @@ const pendingWishlistHasSoldOut = computed(() =>
 
 const isLandscapeMenuModal = computed(() =>
   Boolean(props.hasMenuCatalog) || pendingWishlistItems.value.length > 0
+);
+
+const isLandscapeOrderModal = computed(() =>
+  isLandscapeMenuModal.value || pendingEngravingItems.value.length > 0
 );
 
 function resolveScannerItemImage(entry: ScannerWishlistEntry): string {
@@ -2558,11 +2924,41 @@ const logQuery = ref('');
 const cancelArmed = ref<string | null>(null);
 let armTimer: ReturnType<typeof setTimeout> | null = null;
 
-const loggedIn = computed(() =>
-  activeRows.value
-    .filter(r => isGuestInside(r) && !r.duplicate_of)
-    .sort((a, b) => new Date(b.checked_in_at!).getTime() - new Date(a.checked_in_at!).getTime())
+const loggedIn = computed(() => {
+  const list = activeRows.value.filter(r => isGuestInside(r) && !r.duplicate_of);
+  if (isServiceFlow.value) {
+    // Shared FIFO work order across all engraving scanners:
+    // 0 = Now Engraving (oldest drop-off first), 1 = In Queue (oldest first), 2 = Pickup Ready
+    const stageRank = (row: Submission) => {
+      if (row.queue_status === 'engraving') return 0;
+      if (row.queue_status === 'ready_pickup') return 2;
+      return 1;
+    };
+    return list.sort((a, b) => {
+      const rankDiff = stageRank(a) - stageRank(b);
+      if (rankDiff !== 0) return rankDiff;
+      const tA = new Date(a.checked_in_at || a.created_at || 0).getTime();
+      const tB = new Date(b.checked_in_at || b.created_at || 0).getTime();
+      if (tA !== tB) return tA - tB;
+      return (Number(a.queue_number) || 999999) - (Number(b.queue_number) || 999999);
+    });
+  }
+  return list.sort((a, b) => new Date(b.checked_in_at!).getTime() - new Date(a.checked_in_at!).getTime());
+});
+
+const activeEngravingCount = computed(() =>
+  loggedIn.value.filter(g => g.queue_status === 'engraving').length
 );
+const waitingEngravingCount = computed(() =>
+  loggedIn.value.filter(g => g.queue_status !== 'engraving' && g.queue_status !== 'ready_pickup').length
+);
+
+// Default right panel to In Process on Engraving / Service Drop-Off campaigns (no lookup keyboard clutter)
+watch(isServiceFlow, (serviceOn) => {
+  if (serviceOn && !userSelectedTab.value) {
+    activeTab.value = 'log';
+  }
+}, { immediate: true });
 
 const recentCheckedIn = computed(() => loggedIn.value.slice(0, 4));
 
@@ -2824,11 +3220,18 @@ function onFullscreenChange() {
 /* ---------- Keyboard Shortcuts ---------- */
 function onKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape') {
-    if (pending.value) cancelConfirm();
+    if (inspectingOrderId.value) closeOrderModal();
+    else if (pending.value) cancelConfirm();
     else if (result.value) dismissResult();
   } else if (e.key === 'Enter' && pending.value && document.activeElement !== inputRef.value) {
     confirmPending();
   }
+}
+
+function onScannerVisibilityChange() {
+  if (typeof document !== 'undefined' && document.hidden) return;
+  void loadCapacitySettings();
+  if (isServiceFlow.value) emit('refresh');
 }
 
 onMounted(() => {
@@ -2845,11 +3248,18 @@ onMounted(() => {
   void loadCapacitySettings();
   if (queuePollTimer) clearInterval(queuePollTimer);
   queuePollTimer = setInterval(() => {
+    if (typeof document !== 'undefined' && document.hidden) return;
     void loadCapacitySettings();
+    if (isServiceFlow.value && !pending.value && !showTechLoader.value && !result.value) {
+      emit('refresh');
+    }
   }, 3000);
   document.addEventListener('fullscreenchange', onFullscreenChange);
   document.addEventListener('keydown', onKeydown);
-  nextTick(() => inputRef.value?.focus());
+  document.addEventListener('visibilitychange', onScannerVisibilityChange);
+  if (activeTab.value === 'lookup') {
+    nextTick(() => inputRef.value?.focus());
+  }
 });
 
 onUnmounted(() => {
@@ -2862,6 +3272,7 @@ onUnmounted(() => {
   if (armTimer) clearTimeout(armTimer);
   document.removeEventListener('fullscreenchange', onFullscreenChange);
   document.removeEventListener('keydown', onKeydown);
+  document.removeEventListener('visibilitychange', onScannerVisibilityChange);
   audioCtx?.close().catch(() => {});
 });
 </script>

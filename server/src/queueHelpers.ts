@@ -102,6 +102,8 @@ export interface CampaignRulesConfig {
     countBy: 'passes' | 'pax';
     scanMode: 'single' | 'reentry' | 'daily';
     doorFlowMode?: 'separate' | 'counter_redeem' | 'smart_single' | 'service_dropoff';
+    /** Concurrent active engraving/service stations (1 = single engraver, 2+ = multi-station FIFO). */
+    engravingStations?: number;
     strictEventDate: boolean;
     strictStatus: boolean;
     doorHoursEnabled: boolean;
@@ -241,6 +243,8 @@ export interface QueueSettings {
   notifyThreshold: number;
   skippedTolerance: number;
   currentCalledNumber: number;
+  /** Concurrent active engraving/service stations (mirrors rules.door.engravingStations). */
+  engravingStations?: number;
   waConnection?: WhatsAppConnection;
   waTemplates: Record<string, string>;
   emailTemplates?: {
@@ -356,6 +360,11 @@ export function mergeCampaignRules(
     ? Number(src.door.maxInside) || 50
     : (legacy?.maxCapacity !== undefined ? Number(legacy.maxCapacity) || 50 : base.door?.maxInside ?? 50);
 
+  const engravingStations = Math.max(
+    1,
+    Math.min(6, Math.floor(Number(src.door?.engravingStations ?? base.door?.engravingStations ?? 1) || 1))
+  );
+
   const notifyThreshold = src.queue?.notifyThreshold !== undefined
     ? Number(src.queue.notifyThreshold)
     : (legacy?.notifyThreshold !== undefined ? Number(legacy.notifyThreshold) : base.queue?.notifyThreshold ?? 10);
@@ -379,7 +388,8 @@ export function mergeCampaignRules(
       ...DEFAULT_CAMPAIGN_RULES.door,
       ...(base.door || {}),
       ...(src.door || {}),
-      maxInside
+      maxInside,
+      engravingStations
     },
     queue: {
       ...DEFAULT_CAMPAIGN_RULES.queue,
@@ -889,4 +899,71 @@ export async function sendWhatsAppNotification(
   if (recentWaLogs.length > 200) recentWaLogs.shift();
 
   return status !== 'failed';
+}
+
+export interface ServiceQueueCandidate {
+  id: string;
+  status?: string | null;
+  queue_status?: string | null;
+  checked_in_at?: string | null;
+  checked_out_at?: string | null;
+  queue_number?: number | null;
+  created_at?: string | null;
+  duplicate_of?: string | null;
+  form_data?: Record<string, any> | string | null;
+}
+
+function rowHasEngravingItems(row: ServiceQueueCandidate): boolean {
+  const rawForm = row?.form_data;
+  const fd = typeof rawForm === 'string'
+    ? (() => { try { return JSON.parse(rawForm); } catch { return {}; } })()
+    : (rawForm || {});
+  const items = fd?.['Engraving Order'];
+  if (Array.isArray(items)) return items.length > 0;
+  if (typeof items === 'string' && items.trim().startsWith('[')) {
+    try {
+      const parsed = JSON.parse(items);
+      return Array.isArray(parsed) && parsed.length > 0;
+    } catch { return false; }
+  }
+  return false;
+}
+
+/**
+ * Pure FIFO multi-station promoter for Drop-Off & Pickup (Engraving) service queues.
+ * Keeps up to `stations` (1..6) dropped-off guests actively in `queue_status = 'engraving'`
+ * ordered by earliest drop-off (`checked_in_at ASC`, then `queue_number ASC`, then `created_at ASC`).
+ */
+export function pickNextServiceEngravingIds(
+  rows: ReadonlyArray<ServiceQueueCandidate>,
+  opts: { stations?: number; isServiceFlow?: boolean } = {}
+): string[] {
+  const stations = Math.max(1, Math.min(6, Math.floor(Number(opts.stations) || 1)));
+  const eligible = rows.filter(r => {
+    if (!r || !r.id) return false;
+    if (String(r.status || '').toLowerCase() === 'declined') return false;
+    if (r.duplicate_of) return false;
+    if (!r.checked_in_at || r.checked_out_at) return false;
+    return Boolean(opts.isServiceFlow) || rowHasEngravingItems(r);
+  });
+
+  const activeCount = eligible.filter(r => String(r.queue_status || '').toLowerCase() === 'engraving').length;
+  const openSlots = Math.max(0, stations - activeCount);
+  if (openSlots <= 0) return [];
+
+  const timeMs = (iso?: string | null) => {
+    if (!iso) return Number.MAX_SAFE_INTEGER;
+    const ms = Date.parse(iso);
+    return Number.isNaN(ms) ? Number.MAX_SAFE_INTEGER : ms;
+  };
+
+  return eligible
+    .filter(r => String(r.queue_status || '').toLowerCase() === 'admitted')
+    .sort((a, b) =>
+      timeMs(a.checked_in_at) - timeMs(b.checked_in_at) ||
+      (Number(a.queue_number) || 999999) - (Number(b.queue_number) || 999999) ||
+      timeMs(a.created_at) - timeMs(b.created_at)
+    )
+    .slice(0, openSlots)
+    .map(r => String(r.id));
 }

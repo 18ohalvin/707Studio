@@ -1,69 +1,69 @@
 import type { EngravingFontOption, EngravingOrderItem, EngravingOrderProps } from '../types/editor.ts';
 
 /**
- * The 5 fixed engraving preset fonts (matching the Stanley engraving mockup).
- * To swap in Stanley's exact .ttf/.otf laser fonts later, register @font-face
- * rules in src/styles/main.css and update the 5 entries below.
+ * The 5 fixed engraving preset fonts:
+ * Lato Heavy, Lobster, Caveat, Pinyon Script (Google Fonts) + BlackJack (custom script with Yellowtail fallback).
+ * To host the authentic BlackJack .woff2/.ttf locally, drop it in public/fonts/ and add @font-face in src/styles/main.css.
  */
 export const ENGRAVING_PRESET_FONTS: readonly EngravingFontOption[] = [
   {
     id: 'font-1',
-    name: 'Classic Sans',
-    fontFamily: "'Montserrat', 'Inter', sans-serif",
-    fontWeight: 700,
+    name: 'Lato Heavy',
+    fontFamily: "'Lato', 'Inter', sans-serif",
+    fontWeight: 900,
     fontStyle: 'normal',
-    letterSpacing: '0.06em',
-    previewScale: 1,
-    summaryScale: 0.94
+    letterSpacing: '0.05em',
+    previewScale: 0.98,
+    summaryScale: 0.92
   },
   {
     id: 'font-2',
-    name: 'Bold Script',
+    name: 'Lobster',
     fontFamily: "'Lobster', cursive",
     fontWeight: 400,
     fontStyle: 'normal',
     letterSpacing: '0.01em',
     previewScale: 1.06,
-    summaryScale: 1.08
+    summaryScale: 1.06
   },
   {
     id: 'font-3',
-    name: 'Casual Script',
-    fontFamily: "'Dancing Script', cursive",
-    fontWeight: 600,
-    fontStyle: 'normal',
-    letterSpacing: '0.01em',
-    previewScale: 1.15,
-    summaryScale: 1.16
-  },
-  {
-    id: 'font-4',
-    name: 'Calligraphy',
-    fontFamily: "'Great Vibes', cursive",
-    fontWeight: 400,
-    fontStyle: 'normal',
-    letterSpacing: '0.01em',
-    previewScale: 1.24,
-    summaryScale: 1.24
-  },
-  {
-    id: 'font-5',
-    name: 'Hand Script',
+    name: 'Caveat',
     fontFamily: "'Caveat', cursive",
     fontWeight: 700,
     fontStyle: 'normal',
     letterSpacing: '0.01em',
     previewScale: 1.22,
-    summaryScale: 1.2
+    summaryScale: 1.18
+  },
+  {
+    id: 'font-4',
+    name: 'Pinyon Script',
+    fontFamily: "'Pinyon Script', cursive",
+    fontWeight: 400,
+    fontStyle: 'normal',
+    letterSpacing: '0.01em',
+    previewScale: 1.32,
+    summaryScale: 1.28
+  },
+  {
+    id: 'font-5',
+    name: 'BlackJack',
+    fontFamily: "'BlackJack', 'Yellowtail', cursive",
+    fontWeight: 400,
+    fontStyle: 'normal',
+    letterSpacing: '0.01em',
+    previewScale: 1.14,
+    summaryScale: 1.12
   }
 ] as const;
 
 export const ENGRAVING_SAMPLE_ITEMS: EngravingOrderItem[] = [
-  { id: 'sample-1', text: 'RAISSA', fontId: 'font-1', fontName: 'Classic Sans', fontFamily: ENGRAVING_PRESET_FONTS[0].fontFamily, note: 'Quencher 40oz · Obsidian' },
-  { id: 'sample-2', text: 'Alvin', fontId: 'font-3', fontName: 'Casual Script', fontFamily: ENGRAVING_PRESET_FONTS[2].fontFamily, note: 'IceFlow 30oz · Rose Quartz' },
-  { id: 'sample-3', text: 'Odel', fontId: 'font-4', fontName: 'Calligraphy', fontFamily: ENGRAVING_PRESET_FONTS[3].fontFamily },
-  { id: 'sample-4', text: 'Sara707', fontId: 'font-2', fontName: 'Bold Script', fontFamily: ENGRAVING_PRESET_FONTS[1].fontFamily },
-  { id: 'sample-5', text: 'Vian', fontId: 'font-5', fontName: 'Hand Script', fontFamily: ENGRAVING_PRESET_FONTS[4].fontFamily }
+  { id: 'sample-1', text: 'RAISSA', fontId: 'font-1', fontName: 'Lato Heavy', fontFamily: ENGRAVING_PRESET_FONTS[0].fontFamily, note: 'Quencher 40oz · Obsidian' },
+  { id: 'sample-2', text: 'Alvin', fontId: 'font-3', fontName: 'Caveat', fontFamily: ENGRAVING_PRESET_FONTS[2].fontFamily, note: 'IceFlow 30oz · Rose Quartz' },
+  { id: 'sample-3', text: 'Odel', fontId: 'font-4', fontName: 'Pinyon Script', fontFamily: ENGRAVING_PRESET_FONTS[3].fontFamily },
+  { id: 'sample-4', text: 'Sara707', fontId: 'font-2', fontName: 'Lobster', fontFamily: ENGRAVING_PRESET_FONTS[1].fontFamily },
+  { id: 'sample-5', text: 'Vian', fontId: 'font-5', fontName: 'BlackJack', fontFamily: ENGRAVING_PRESET_FONTS[4].fontFamily }
 ];
 
 export function createDefaultEngravingOrderProps(): EngravingOrderProps {

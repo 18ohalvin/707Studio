@@ -1,6 +1,6 @@
 <template>
   <div
-    class="engraving-order-widget relative w-full flex-1 flex flex-col items-center justify-between px-[24px] pt-0 pb-[28px] select-none bg-transparent text-black font-707 overflow-hidden"
+    class="engraving-order-widget relative w-full flex-1 flex flex-col items-center justify-between px-[24px] pt-0 pb-[28px] select-none bg-transparent text-black font-707 overflow-visible"
     @click.stop
   >
     <!-- ═══════════════════════════════════════════════════════════════════════
@@ -34,10 +34,10 @@
 
       <!-- Giant Live Engraving Text Preview (Pure Museum-Stage Focal Point + Option B Gallery Eyebrow) -->
       <div
-        class="w-full min-h-[124px] mt-[24px] mb-[18px] flex flex-col items-center justify-center gap-[8px] px-[8px] overflow-hidden"
+        class="w-full min-h-[124px] mt-[24px] mb-[18px] flex flex-col items-center justify-center gap-[8px] px-[8px] overflow-visible"
       >
         <div
-          v-if="isLive && (editingIndex !== null || items.length > 0)"
+          v-if="isLive && (editingIndex !== null || (addingAnotherMode && !isOrderSheetOpen && items.length > 0))"
           class="inline-flex items-center gap-[8px] select-none"
         >
           <span class="font-707 font-medium text-[10px] leading-[14px] uppercase text-black/40 tabular-nums">
@@ -58,8 +58,8 @@
         </div>
 
         <p
-          class="text-center leading-[1.12] break-words max-w-full transition-all duration-150"
-          :class="isLive && !draftText.trim() ? 'text-black/22' : 'text-black'"
+          class="text-center leading-[1.45] py-[6px] px-[12px] break-words max-w-full transition-all duration-150"
+          :class="isLive && !draftText.trim() && items.length === 0 ? 'text-black/22' : 'text-black'"
           :style="previewTextStyle"
         >
           {{ previewDisplayText }}
@@ -189,7 +189,7 @@
             :aria-pressed="selectedFontId === font.id"
           >
             <span
-              class="leading-none pointer-events-none"
+              class="leading-[1.4] px-[4px] pointer-events-none"
               :style="{
                 fontFamily: font.fontFamily,
                 fontWeight: font.fontWeight ?? 400,
@@ -279,9 +279,9 @@
                 <span class="font-707 text-[11px] font-medium text-black/40 tabular-nums shrink-0 self-start pt-[4px]">
                   {{ idx + 1 }}.
                 </span>
-                <div class="flex flex-col items-start gap-[3px] min-w-0 flex-1">
+                <div class="flex flex-col items-start gap-[3px] min-w-0 flex-1 overflow-visible">
                   <span
-                    class="text-black leading-[1.12] break-words max-w-full"
+                    class="text-black leading-[1.45] py-[3px] px-[8px] -mx-[8px] -my-[3px] inline-block break-words max-w-full"
                     :style="summaryItemTextStyle(item)"
                   >
                     {{ item.text }}
@@ -477,6 +477,7 @@ const draftText = ref<string>('');
 const draftNote = ref<string>('');
 const selectedFontId = ref<string>(presetFonts.value[0]?.id || 'font-1');
 const editingIndex = ref<number | null>(null);
+const addingAnotherMode = ref<boolean>(false);
 const errorMessage = ref<string>('');
 const statusNotice = ref<string>('');
 const isInputFocused = ref<boolean>(false);
@@ -520,13 +521,25 @@ const selectedFont = computed(() =>
   resolveEngravingFont(selectedFontId.value, props.widgetProps?.fontLabelOverrides)
 );
 
+const activeStageFallbackItem = computed(() => {
+  if (!props.isLive || draftText.value.trim() || items.value.length === 0) return null;
+  if (isOrderSheetOpen.value || !addingAnotherMode.value) {
+    return items.value[items.value.length - 1];
+  }
+  return null;
+});
+
 const previewDisplayText = computed(() => {
   if (!props.isLive) return displayPreviewPlaceholder.value;
-  return draftText.value.trim() ? draftText.value : displayPreviewPlaceholder.value;
+  if (draftText.value.trim()) return draftText.value;
+  if (activeStageFallbackItem.value) return activeStageFallbackItem.value.text;
+  return displayPreviewPlaceholder.value;
 });
 
 const previewTextStyle = computed(() => {
-  const font = selectedFont.value;
+  const font = activeStageFallbackItem.value
+    ? resolveEngravingFont(activeStageFallbackItem.value.fontId, props.widgetProps?.fontLabelOverrides)
+    : selectedFont.value;
   const len = previewDisplayText.value.length;
   const basePx = len <= 7 ? 42 : len <= 12 ? 32 : 24;
   const scaledPx = Math.round(basePx * (font.previewScale ?? 1));
@@ -672,6 +685,7 @@ function handleSaveEditedItem() {
 
 function cancelEditingItem() {
   editingIndex.value = null;
+  addingAnotherMode.value = false;
   draftText.value = '';
   draftNote.value = '';
   errorMessage.value = '';
@@ -697,6 +711,11 @@ function closeOrderSheet() {
     return;
   }
   orderSheetOpen.value = false;
+  // When reviewing a single item without tapping "Engrave Another Item",
+  // dismissing the modal restores that item directly into the input so it doesn't show "next item".
+  if (!addingAnotherMode.value && items.value.length === 1 && !draftText.value.trim() && editingIndex.value === null) {
+    startEditingItem(0);
+  }
 }
 
 function handleOrderSheetCardClick() {
@@ -728,6 +747,7 @@ function handleOpenReviewSheet() {
     return;
   }
   editingIndex.value = null;
+  addingAnotherMode.value = false;
   orderSheetOpen.value = true;
 }
 
@@ -769,6 +789,7 @@ function removeFromOrderSheet(idx: number) {
 function handleAddAnotherFromSheet() {
   if (!props.isLive) return;
   editingIndex.value = null;
+  addingAnotherMode.value = true;
   draftText.value = '';
   draftNote.value = '';
   errorMessage.value = '';

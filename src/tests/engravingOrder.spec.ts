@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
 import { mount } from '@vue/test-utils';
+import { createPinia, setActivePinia } from 'pinia';
 import EngravingOrderWidget from '../components/editor/widgets/EngravingOrderWidget.vue';
+import DoorScanner from '../components/hub/DoorScanner.vue';
 import {
   ENGRAVING_PRESET_FONTS,
   createDefaultEngravingOrderProps,
@@ -10,6 +12,7 @@ import {
   formatEngravingOrderExport
 } from '../utils/engravingDefaults.ts';
 import { publicEntry, ENGRAVING_KEY } from '../../server/src/submissionHelpers.ts';
+import { pickNextServiceEngravingIds } from '../../server/src/queueHelpers.ts';
 import { parseOpaqueCssColor } from '../utils/screenEyeDropper.ts';
 
 describe('EngravingOrder widget & helpers', () => {
@@ -79,11 +82,20 @@ describe('EngravingOrder widget & helpers', () => {
     expect(wrapper.text()).toContain('YOUR ORDER');
     expect(wrapper.text()).toContain('RAISSA');
     expect(wrapper.text()).toContain('Note: Black Quencher 40oz');
+    expect(wrapper.text()).not.toContain('ITEM 02');
+    expect(ENGRAVING_PRESET_FONTS.map(f => f.name)).toEqual([
+      'Lato Heavy',
+      'Lobster',
+      'Caveat',
+      'Pinyon Script',
+      'BlackJack'
+    ]);
 
-    // Click ENGRAVE ANOTHER ITEM from order sheet
+    // Click ENGRAVE ANOTHER ITEM from order sheet -> now background enters ITEM 02
     const addAnotherBtn = wrapper.findAll('button').find(b => b.text().includes('ENGRAVE ANOTHER ITEM'));
     expect(addAnotherBtn).toBeTruthy();
     await addAnotherBtn!.trigger('click');
+    expect(wrapper.text()).toContain('ITEM 02');
 
     // Select 3rd font (Casual Script) and enter second item + note
     const fontButtons = wrapper.findAll('button[aria-pressed]');
@@ -139,5 +151,91 @@ describe('EngravingOrder widget & helpers', () => {
 
     await closeBtn!.trigger('click');
     expect(wrapper.emitted('exit-preview')).toBeTruthy();
+  });
+
+  it('auto-promotes FIFO engraving queue across 1 and 2 stations without double-assigning', () => {
+    const mkRow = (
+      id: string,
+      queueNumber: number,
+      queueStatus: string,
+      checkedInAt: string | null,
+      extra: Record<string, any> = {}
+    ) => ({
+      id,
+      status: 'registered',
+      duplicate_of: null,
+      queue_number: queueNumber,
+      queue_status: queueStatus,
+      checked_in_at: checkedInAt,
+      checked_out_at: null,
+      created_at: checkedInAt || '2026-12-15T10:00:00Z',
+      form_data: { [ENGRAVING_KEY]: [{ id: '1', text: 'TEST', fontId: 'font-1', fontName: 'Lato Heavy' }] },
+      ...extra
+    });
+
+    // 1-station mode: oldest dropped-off guest auto-promotes to engraving
+    const rows1 = [
+      mkRow('g2', 2, 'admitted', '2026-12-15T10:05:00Z'),
+      mkRow('g1', 1, 'admitted', '2026-12-15T10:01:00Z'),
+      mkRow('g3', 3, 'waiting', null) // not dropped off yet
+    ];
+    expect(pickNextServiceEngravingIds(rows1, { stations: 1, isServiceFlow: true })).toEqual(['g1']);
+
+    // Once g1 is engraving in 1-station mode, no one else promotes until g1 is Ready
+    const rows2 = [
+      mkRow('g1', 1, 'engraving', '2026-12-15T10:01:00Z'),
+      mkRow('g2', 2, 'admitted', '2026-12-15T10:05:00Z')
+    ];
+    expect(pickNextServiceEngravingIds(rows2, { stations: 1, isServiceFlow: true })).toEqual([]);
+
+    // In 2-station mode, g2 immediately fills station 2 while g1 is engraving!
+    expect(pickNextServiceEngravingIds(rows2, { stations: 2, isServiceFlow: true })).toEqual(['g2']);
+
+    // When g1 is marked ready_pickup, g2 (oldest admitted) auto-promotes, skipping declined/duplicates/checked-out
+    const rows3 = [
+      mkRow('g1', 1, 'ready_pickup', '2026-12-15T10:01:00Z'),
+      mkRow('g_declined', 2, 'admitted', '2026-12-15T10:02:00Z', { status: 'declined' }),
+      mkRow('g_dup', 3, 'admitted', '2026-12-15T10:03:00Z', { duplicate_of: 'g1' }),
+      mkRow('g_out', 4, 'admitted', '2026-12-15T10:04:00Z', { checked_out_at: '2026-12-15T10:10:00Z' }),
+      mkRow('g5', 5, 'admitted', '2026-12-15T10:05:00Z'),
+      mkRow('g6', 6, 'admitted', '2026-12-15T10:06:00Z')
+    ];
+    expect(pickNextServiceEngravingIds(rows3, { stations: 1, isServiceFlow: true })).toEqual(['g5']);
+    expect(pickNextServiceEngravingIds(rows3, { stations: 2, isServiceFlow: true })).toEqual(['g5', 'g6']);
+  });
+
+  it('mounts DoorScanner cleanly on an engraving campaign and defaults to In Process without lookup keypad', () => {
+    setActivePinia(createPinia());
+    const nowIso = new Date().toISOString();
+    const wrapper = mount(DoorScanner, {
+      props: {
+        pageIds: ['page-engraving'],
+        operator: 'Engraver 1',
+        rows: [
+          {
+            id: 'sub-1',
+            page_id: 'page-engraving',
+            ticket_code: 'STN-001',
+            status: 'registered',
+            queue_number: 1,
+            queue_status: 'engraving',
+            checked_in_at: nowIso,
+            checked_out_at: null,
+            created_at: nowIso,
+            form_data: {
+              fullName: 'Alvin Oh',
+              email: 'alvin@example.com',
+              [ENGRAVING_KEY]: [{ id: '1', text: 'ALVIN', fontId: 'font-5', fontName: 'BlackJack', note: 'Quencher 40oz' }]
+            }
+          } as any
+        ]
+      }
+    });
+
+    expect(wrapper.text()).toContain('In Process');
+    expect(wrapper.text()).toContain('Alvin Oh');
+    expect(wrapper.text()).toContain('Now Engraving');
+    expect(wrapper.text()).toContain('Machines');
+    wrapper.unmount();
   });
 });

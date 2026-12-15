@@ -816,54 +816,41 @@
                   <span v-else class="text-neutral-400 text-[11.5px]">—</span>
                 </td>
 
-                <!-- Auto-Activated Engraving Columns: Engraving Text + Engraving Font -->
+                <!-- Auto-Activated Engraving Order Column: Clean 3-Line Stack (Text · Font Selected · Note) -->
                 <td
-                  v-else-if="col.key === 'engraving_text'"
-                  class="px-3.5 text-[12px] max-w-[240px]"
+                  v-else-if="col.key === 'engraving_order'"
+                  class="px-3.5 text-[12px] min-w-[200px] max-w-[280px]"
                   :class="rowPad"
                   :title="formatGuestEngravingSummary(s)"
                 >
-                  <div v-if="parseGuestEngraving(s).length" class="flex flex-col gap-0.5 min-w-0">
+                  <div v-if="parseGuestEngraving(s).length" class="flex flex-col gap-2.5 min-w-0">
                     <div
                       v-for="(eItem, ei) in parseGuestEngraving(s)"
-                      :key="`et-${s.id}-${ei}`"
-                      class="flex items-baseline gap-1.5 min-w-0"
+                      :key="`eo-${s.id}-${ei}`"
+                      class="flex items-start gap-1.5 min-w-0"
                     >
                       <span
                         v-if="parseGuestEngraving(s).length > 1"
-                        class="text-[10.5px] font-mono tabular-nums opacity-45 shrink-0"
+                        class="text-[10.5px] font-mono tabular-nums opacity-45 shrink-0 pt-[2px]"
                       >{{ ei + 1 }}.</span>
-                      <span class="font-medium truncate" :class="isDark ? 'text-white' : 'text-neutral-900'">
-                        {{ eItem.text }}
-                      </span>
-                      <span
-                        v-if="eItem.note"
-                        class="text-[11px] truncate"
-                        :class="isDark ? 'text-neutral-400' : 'text-neutral-500'"
-                      >· {{ eItem.note }}</span>
-                    </div>
-                  </div>
-                  <span v-else class="text-neutral-400 text-[11.5px]">—</span>
-                </td>
-
-                <td
-                  v-else-if="col.key === 'engraving_font'"
-                  class="px-3.5 text-[12px] whitespace-nowrap max-w-[200px]"
-                  :class="rowPad"
-                >
-                  <div v-if="parseGuestEngraving(s).length" class="flex flex-col gap-0.5 min-w-0">
-                    <div
-                      v-for="(eItem, ei) in parseGuestEngraving(s)"
-                      :key="`ef-${s.id}-${ei}`"
-                      class="flex items-center gap-1.5 min-w-0"
-                    >
-                      <span
-                        v-if="parseGuestEngraving(s).length > 1"
-                        class="text-[10.5px] font-mono tabular-nums opacity-45 shrink-0"
-                      >{{ ei + 1 }}.</span>
-                      <span class="truncate" :class="isDark ? 'text-neutral-300' : 'text-neutral-700'">
-                        {{ eItem.fontName }}
-                      </span>
+                      <div class="flex flex-col min-w-0 leading-[1.35]">
+                        <!-- Line 1: Engraving Text -->
+                        <span class="text-[12.5px] font-medium break-words" :class="isDark ? 'text-white' : 'text-black'">
+                          {{ eItem.text }}
+                        </span>
+                        <!-- Line 2: Selected Font -->
+                        <span class="text-[11px] font-normal mt-[1px]" :class="isDark ? 'text-neutral-300' : 'text-neutral-600'">
+                          {{ eItem.fontName }}
+                        </span>
+                        <!-- Line 3: Product / Note -->
+                        <span
+                          v-if="eItem.note"
+                          class="text-[11px] mt-[1px] break-words"
+                          :class="isDark ? 'text-neutral-400' : 'text-neutral-500'"
+                        >
+                          {{ eItem.note }}
+                        </span>
+                      </div>
                     </div>
                   </div>
                   <span v-else class="text-neutral-400 text-[11.5px]">—</span>
@@ -1431,19 +1418,19 @@
                 >
                   <div class="flex items-baseline gap-2.5 min-w-0">
                     <span class="text-[11px] font-mono tabular-nums opacity-45 shrink-0">{{ ei + 1 }}.</span>
-                    <div class="min-w-0">
+                    <div class="min-w-0 overflow-visible">
                       <p
-                        class="leading-[1.2] break-words"
+                        class="leading-[1.45] py-[3px] px-[8px] -mx-[8px] -my-[3px] inline-block break-words max-w-full"
                         :class="isDark ? 'text-white' : 'text-black'"
                         :style="drawerEngravingTextStyle(eItem)"
                       >
                         {{ eItem.text }}
                       </p>
-                      <p class="text-[10.5px] mt-0.5" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">
-                        {{ eItem.fontName }} · {{ eItem.text.length }} chars
+                      <p class="text-[11px] font-medium mt-1" :class="isDark ? 'text-neutral-300' : 'text-neutral-600'">
+                        {{ eItem.fontName }}
                       </p>
-                      <p v-if="eItem.note" class="text-[11px] mt-0.5 break-words" :class="isDark ? 'text-neutral-300' : 'text-neutral-700'">
-                        {{ pick('Product / Note', 'Produk / Catatan') }}: {{ eItem.note }}
+                      <p v-if="eItem.note" class="text-[11px] mt-0.5 break-words" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">
+                        {{ eItem.note }}
                       </p>
                     </div>
                   </div>
@@ -2026,6 +2013,7 @@ import { useAuthStore } from '../../stores/authStore.ts';
 import { apiJson } from '../../services/apiClient.ts';
 import type { ActivationPage, EventConfig, EngravingOrderItem } from '../../types/editor.ts';
 import { parseEngravingOrder, formatEngravingOrderExport, resolveEngravingFont } from '../../utils/engravingDefaults.ts';
+import { printEngravingOrderSlips } from './engravingPrint.ts';
 import { extractCampaignVipConfig } from '../../utils/vipAccess.ts';
 import AllowlistImportModal from './AllowlistImportModal.vue';
 import {
@@ -2790,174 +2778,14 @@ function formatGuestEngravingSummary(s: Submission | null): string {
   return formatEngravingOrderExport(parseGuestEngraving(s));
 }
 
-function escapePrintHtml(raw: unknown): string {
-  return String(raw ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
 function printEngravingOrders(candidates: Submission[]) {
-  if (!Array.isArray(candidates) || candidates.length === 0) {
-    emit('toast', pick('Select at least one guest to print engraving orders.', 'Pilih minimal satu tamu untuk mencetak pesanan ukir.'));
-    return;
-  }
-  const orders = candidates
-    .map(guest => ({ guest, items: parseGuestEngraving(guest) }))
-    .filter(entry => entry.items.length > 0);
-
-  if (!orders.length) {
-    emit('toast', pick('No engraving orders to print for the selected guests.', 'Belum ada pesanan ukir untuk dicetak pada pilihan tamu ini.'));
-    return;
-  }
-
-  const campaignName = props.campaignTitle(orders[0].guest.page_id) || '707 Activation';
-  const generatedAt = new Date().toLocaleString('en-GB', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit'
+  const result = printEngravingOrderSlips(candidates, {
+    campaignTitle: props.campaignTitle
   });
-
-  const slipsHtml = orders.map(({ guest, items }) => {
-    const tier = guestType(guest);
-    const queueLabel = guest.queue_number ? `#${String(guest.queue_number).padStart(3, '0')}` : '';
-    const rowsHtml = items.map((item, idx) => {
-      const fontSpec = resolveEngravingFont(item.fontId);
-      const previewStyle = [
-        `font-family:${fontSpec.fontFamily}`,
-        `font-weight:${fontSpec.fontWeight ?? 400}`,
-        `font-style:${fontSpec.fontStyle ?? 'normal'}`,
-        `letter-spacing:${fontSpec.letterSpacing ?? '0.02em'}`
-      ].join(';');
-      return `
-        <tr>
-          <td class="col-num">${idx + 1}.</td>
-          <td class="col-text">
-            <div class="engraving-preview" style="${escapePrintHtml(previewStyle)}">${escapePrintHtml(item.text)}</div>
-            <div class="engraving-raw">EXACT TEXT: <strong>${escapePrintHtml(item.text)}</strong> · ${item.text.length} chars</div>
-            ${item.note ? `<div class="engraving-raw" style="margin-top:3px;color:#111;">PRODUCT / NOTE: <strong>${escapePrintHtml(item.note)}</strong></div>` : ''}
-          </td>
-          <td class="col-font">${escapePrintHtml(item.fontName)}</td>
-        </tr>`;
-    }).join('');
-
-    return `
-      <section class="slip">
-        <header class="slip-head">
-          <div>
-            <div class="slip-eyebrow">${escapePrintHtml(campaignName)} · ENGRAVING WORK ORDER</div>
-            <h2 class="slip-guest">${escapePrintHtml(guestName(guest))}</h2>
-          </div>
-          <div class="slip-badges">
-            ${queueLabel ? `<span class="badge badge-queue">${escapePrintHtml(queueLabel)}</span>` : ''}
-            ${tier ? `<span class="badge">${escapePrintHtml(tier.toUpperCase())}</span>` : ''}
-            <span class="badge badge-code">${escapePrintHtml(accessId(guest))}</span>
-          </div>
-        </header>
-        <table class="slip-table">
-          <thead>
-            <tr>
-              <th class="col-num">#</th>
-              <th>ENGRAVING TEXT</th>
-              <th class="col-font">FONT</th>
-            </tr>
-          </thead>
-          <tbody>${rowsHtml}</tbody>
-        </table>
-      </section>`;
-  }).join('');
-
-  const html = `<!doctype html>
-<html>
-<head>
-  <meta charset="utf-8" />
-  <title>${escapePrintHtml(campaignName)} — Engraving Orders (${orders.length})</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Dancing+Script:wght@600&family=Great+Vibes&family=Inter:wght@400;500;600;700&family=Lobster&family=Montserrat:wght@700&display=swap" rel="stylesheet" />
-  <style>
-    * { box-sizing: border-box; }
-    body { margin: 0; padding: 28px; font-family: 'Helvetica Neue', Helvetica, Inter, Arial, sans-serif; color: #111; background: #fff; }
-    .sheet-meta { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 14px; margin-bottom: 20px; border-bottom: 1px solid #111; font-size: 11px; color: #555; text-transform: uppercase; letter-spacing: 0.04em; }
-    .slip { border: 1px solid #d4d4d8; padding: 18px 20px; margin-bottom: 18px; page-break-inside: avoid; break-inside: avoid; }
-    .slip-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 0.5px solid #e4e4e7; }
-    .slip-eyebrow { font-size: 10px; color: #737373; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; }
-    .slip-guest { margin: 0; font-size: 18px; font-weight: 600; text-transform: uppercase; color: #111; }
-    .slip-badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-    .badge { display: inline-block; padding: 4px 8px; font-size: 11px; font-weight: 600; border: 1px solid #111; text-transform: uppercase; font-variant-numeric: tabular-nums; }
-    .badge-queue { background: #111; color: #fff; }
-    .badge-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-    .slip-table { width: 100%; border-collapse: collapse; }
-    .slip-table th { text-align: left; font-size: 10px; font-weight: 600; color: #737373; text-transform: uppercase; letter-spacing: 0.05em; padding: 0 0 8px 0; border-bottom: 1px solid #e4e4e7; }
-    .slip-table td { padding: 12px 0; border-bottom: 0.5px solid #f0f0f2; vertical-align: middle; }
-    .slip-table tr:last-child td { border-bottom: none; padding-bottom: 2px; }
-    .col-num { width: 32px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: #737373; }
-    .col-font { width: 180px; text-align: right; font-size: 12px; font-weight: 600; text-transform: uppercase; color: #111; }
-    .engraving-preview { font-size: 24px; line-height: 1.25; color: #000; margin-bottom: 4px; }
-    .engraving-raw { font-size: 10.5px; color: #666; }
-    @media print {
-      body { padding: 12px; }
-      @page { margin: 12mm; }
-    }
-  </style>
-</head>
-<body>
-  <div class="sheet-meta">
-    <span><strong>${escapePrintHtml(campaignName)}</strong> · ${orders.length} ${orders.length === 1 ? 'Order' : 'Orders'}</span>
-    <span>Printed ${escapePrintHtml(generatedAt)}</span>
-  </div>
-  ${slipsHtml}
-</body>
-</html>`;
-
-  const printWin = window.open('', '_blank', 'width=900,height=740');
-  if (printWin) {
-    printWin.document.open();
-    printWin.document.write(html);
-    printWin.document.close();
-    const triggerPrint = () => {
-      try {
-        printWin.focus();
-        printWin.print();
-      } catch { /* ignore */ }
-    };
-    const fontsReady = (printWin.document as any).fonts?.ready;
-    if (fontsReady && typeof fontsReady.then === 'function') {
-      fontsReady.then(() => setTimeout(triggerPrint, 120)).catch(() => setTimeout(triggerPrint, 250));
-    } else {
-      setTimeout(triggerPrint, 350);
-    }
-    return;
-  }
-
-  // Fallback hidden iframe if browser blocks popups
-  const frame = document.createElement('iframe');
-  frame.style.position = 'fixed';
-  frame.style.right = '0';
-  frame.style.bottom = '0';
-  frame.style.width = '0';
-  frame.style.height = '0';
-  frame.style.border = '0';
-  document.body.appendChild(frame);
-  const fDoc = frame.contentDocument || frame.contentWindow?.document;
-  if (fDoc) {
-    fDoc.open();
-    fDoc.write(html);
-    fDoc.close();
-    setTimeout(() => {
-      try {
-        frame.contentWindow?.focus();
-        frame.contentWindow?.print();
-      } finally {
-        setTimeout(() => frame.remove(), 1500);
-      }
-    }, 350);
-  } else {
-    frame.remove();
+  if (result.emptyCandidates) {
+    emit('toast', pick('Select at least one guest to print engraving orders.', 'Pilih minimal satu tamu untuk mencetak pesanan ukir.'));
+  } else if (result.printed === 0) {
+    emit('toast', pick('No engraving orders to print for the selected guests.', 'Belum ada pesanan ukir untuk dicetak pada pilihan tamu ini.'));
   }
 }
 
@@ -3052,12 +2880,9 @@ const allColumns = computed<Col[]>(() => {
     cols.push({ key: 'menu_wishlist', label: pick('Menu Wishlist', 'Wishlist Menu'), sortable: true, group: 'system' });
   }
 
-  // Auto-activated Engraving columns whenever the campaign has an EngravingOrder widget or order data
+  // Auto-activated Engraving Order column whenever the campaign has an EngravingOrder widget or order data
   if (isEngravingOrderProject.value) {
-    cols.push(
-      { key: 'engraving_text', label: pick('Engraving Text', 'Teks Ukir'), sortable: true, group: 'system' },
-      { key: 'engraving_font', label: pick('Engraving Font', 'Font Ukir'), sortable: true, group: 'system' }
-    );
+    cols.push({ key: 'engraving_order', label: pick('Engraving Order', 'Pesanan Ukir'), sortable: true, group: 'system' });
   }
 
   // Status and attendance timestamps
@@ -3254,6 +3079,7 @@ function sortValue(s: Submission, key: string): string | number {
     case 'queue_number': return Number(s.queue_number) || 999999;
     case 'party_size': return Number(s.party_size) || 1;
     case 'menu_wishlist': return guestWishlistTotalQty(s);
+    case 'engraving_order': return formatGuestEngravingTextCell(s).toLowerCase();
     case 'engraving_text': return formatGuestEngravingTextCell(s).toLowerCase();
     case 'engraving_font': return formatGuestEngravingFontCell(s).toLowerCase();
     case 'guest': return guestName(s).toLowerCase();
@@ -3599,18 +3425,22 @@ function exportCsv(rows: Submission[]) {
   }
   const stamp = dateFilter.value !== 'all' ? dateFilter.value : new Date().toISOString().slice(0, 10);
   const exportCols = allColumns.value
-    .filter(c => c.group === 'form' || c.group === 'archived' || c.key === 'menu_wishlist' || c.key === 'engraving_text' || c.key === 'engraving_font')
-    .map(c => ({
-      key: c.key,
-      label: c.label,
-      getValue: (s: Submission) => c.key === 'menu_wishlist'
-        ? formatGuestWishlistSummary(s)
-        : c.key === 'engraving_text'
-          ? formatGuestEngravingTextCell(s)
-          : c.key === 'engraving_font'
-            ? formatGuestEngravingFontCell(s)
-            : formatColumnCellText(s, c)
-    }));
+    .filter(c => c.group === 'form' || c.group === 'archived' || c.key === 'menu_wishlist' || c.key === 'engraving_order')
+    .flatMap(c => {
+      if (c.key === 'engraving_order') {
+        return [
+          { key: 'engraving_text', label: pick('Engraving Text', 'Teks Ukir'), getValue: (s: Submission) => formatGuestEngravingTextCell(s) },
+          { key: 'engraving_font', label: pick('Engraving Font', 'Font Ukir'), getValue: (s: Submission) => formatGuestEngravingFontCell(s) }
+        ];
+      }
+      return [{
+        key: c.key,
+        label: c.label,
+        getValue: (s: Submission) => c.key === 'menu_wishlist'
+          ? formatGuestWishlistSummary(s)
+          : formatColumnCellText(s, c)
+      }];
+    });
   downloadText(`707-guests-${props.exportName}-${stamp}.csv`, buildCsv(rows, exportCols, props.campaignTitle));
   emit('toast', pick('Exported {count} {unit} to CSV.', '{count} tamu berhasil diunduh ke CSV.', {
     count: rows.length,

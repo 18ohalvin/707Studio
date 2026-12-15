@@ -2,6 +2,14 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face {
+  font-family: 'BlackJack';
+  src: url('/fonts/blackjack.otf') format('opentype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 /* ==========================================================================
    THE 707 COMPANY — UNIFIED 707 STUDIO DESIGN TOKENS (v2.3.0)
    Aligned with The 707 Company AI (`design-tokens/redesign-tokens.json`)

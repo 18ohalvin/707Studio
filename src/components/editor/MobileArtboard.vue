@@ -2917,24 +2917,24 @@ more</span>
                     </span>
                   </div>
 
-                  <div class="w-full flex flex-col divide-y-[0.5px] divide-black/10">
+                  <div class="w-full flex flex-col divide-y-[0.5px] divide-black/10 overflow-visible">
                     <div
                       v-for="(eItem, eIdx) in displayQueueEngravingItems"
                       :key="`${eItem.id}-${eIdx}`"
-                      class="w-full py-[12px] flex items-baseline justify-between gap-[12px]"
+                      class="w-full py-[14px] flex items-baseline justify-between gap-[12px] overflow-visible"
                     >
-                      <div class="flex items-baseline gap-[10px] min-w-0">
+                      <div class="flex items-baseline gap-[10px] min-w-0 flex-1 overflow-visible">
                         <span class="font-707 text-[11px] font-medium tabular-nums text-black/40 shrink-0">
                           {{ eIdx + 1 }}.
                         </span>
-                        <div class="flex flex-col items-start min-w-0">
+                        <div class="flex flex-col items-start min-w-0 flex-1 overflow-visible">
                           <span
-                            class="text-black leading-[1.15] truncate max-w-full"
+                            class="text-black leading-[1.45] whitespace-normal break-words max-w-full inline-block py-[4px] px-[8px] -mx-[8px] -my-[4px]"
                             :style="getQueueEngravingItemStyle(eItem)"
                           >
                             {{ eItem.text }}
                           </span>
-                          <span v-if="eItem.note" class="font-707 text-[10.5px] leading-[14px] text-[#737373] mt-[2px] break-words">
+                          <span v-if="eItem.note" class="font-707 text-[10.5px] leading-[14px] text-[#737373] mt-[4px] break-words">
                             {{ eItem.note }}
                           </span>
                         </div>
@@ -5844,19 +5844,19 @@ const artboardScrollContainerStyle = computed<Record<string, string>>(() => {
     base.paddingTop = '18px';
     return base;
   }
-  // 2) Live guest mobile page: iPhone standalone clears Dynamic Island; browser & Android start at 32px
+  // 2) Live guest mobile page: iPhone standalone clears Dynamic Island; browser & Android use generous 48px clearance
   if (props.isLivePage) {
     if (detectedMobilePlatform.value === 'ios') {
       base.paddingTop = isStandaloneDisplay.value
         ? 'max(64px, calc(env(safe-area-inset-top, 46px) + 8px))'
-        : '32px';
+        : '48px';
     } else {
-      base.paddingTop = '32px';
+      base.paddingTop = '48px';
     }
     return base;
   }
-  // 3) Editor Canvas / Mini Overview: clean 32px top clearance on headerless active pages
-  base.paddingTop = '32px';
+  // 3) Editor Canvas / Mini Overview: clean 48px top clearance on headerless active pages
+  base.paddingTop = '48px';
   return base;
 });
 
@@ -10731,9 +10731,13 @@ watch(
   { immediate: true }
 );
 
+let queuePollInFlight = false;
+
 async function pollQueueStatus() {
+  if (queuePollInFlight) return;
   const pageId = livePass?.pageId || activePage.value?.id;
   if (!pageId) return;
+  queuePollInFlight = true;
   try {
     const s = await fetchPublicQueueNow(pageId, livePass?.code || undefined);
     if (s && typeof s.currentCalledNumber === 'number') {
@@ -10758,19 +10762,56 @@ async function pollQueueStatus() {
         livePass.checkedOutAt = liveGuestCheckedOutAt.value;
       }
     }
-  } catch { /* ignore network glitch in background polling */ }
+  } catch { /* ignore network glitch in background polling */ } finally {
+    queuePollInFlight = false;
+  }
 }
 
-onMounted(() => {
-  if (isLivePass.value) {
+function handleQueueVisibilityOrFocus() {
+  if (!isLivePass.value) return;
+  if (typeof document !== 'undefined' && document.hidden) return;
+  void pollQueueStatus();
+}
+
+function stopLiveQueuePolling() {
+  if (queuePollingTimer) {
+    clearInterval(queuePollingTimer);
+    queuePollingTimer = null;
+  }
+}
+
+function startLiveQueuePolling() {
+  stopLiveQueuePolling();
+  if (!isLivePass.value) return;
+  void pollQueueStatus();
+  queuePollingTimer = setInterval(() => {
+    if (typeof document !== 'undefined' && document.hidden) return;
     void pollQueueStatus();
-    queuePollingTimer = setInterval(pollQueueStatus, 4000);
+  }, 2000);
+}
+
+watch(
+  () => [isLivePass.value, livePass?.code, livePass?.pageId] as const,
+  ([live]) => {
+    if (live) startLiveQueuePolling();
+    else stopLiveQueuePolling();
+  },
+  { immediate: true }
+);
+
+onMounted(() => {
+  if (typeof window !== 'undefined') {
+    window.addEventListener('focus', handleQueueVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleQueueVisibilityOrFocus);
   }
 });
 
 onUnmounted(() => {
-  if (queuePollingTimer) clearInterval(queuePollingTimer);
-  queuePollingTimer = null;
+  stopLiveQueuePolling();
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('focus', handleQueueVisibilityOrFocus);
+    document.removeEventListener('visibilitychange', handleQueueVisibilityOrFocus);
+  }
   clearDownloadTimers();
 });
 
