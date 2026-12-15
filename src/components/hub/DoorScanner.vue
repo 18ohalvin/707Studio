@@ -732,18 +732,18 @@
                   type="button"
                   :disabled="engravingStations <= 1 || isSavingStations"
                   @click="updateEngravingStations(engravingStations - 1)"
-                  class="size-[22px] rounded-full flex items-center justify-center text-[13px] font-medium cursor-pointer transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
+                  class="size-[32px] rounded-full flex items-center justify-center text-[15px] font-medium cursor-pointer transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
                   :class="isDark ? 'hover:bg-white/12 text-white' : 'hover:bg-black/[0.06] text-[#111111]'"
                   :title="pick('Decrease active engraving machines', 'Kurangi jumlah mesin ukir aktif')"
                 >−</button>
-                <span class="min-w-[22px] text-center font-mono text-[12px] font-semibold tabular-nums">
+                <span class="min-w-[26px] text-center font-mono text-[13px] font-semibold tabular-nums">
                   {{ engravingStations }}
                 </span>
                 <button
                   type="button"
                   :disabled="engravingStations >= 6 || isSavingStations"
                   @click="updateEngravingStations(engravingStations + 1)"
-                  class="size-[22px] rounded-full flex items-center justify-center text-[13px] font-medium cursor-pointer transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
+                  class="size-[32px] rounded-full flex items-center justify-center text-[15px] font-medium cursor-pointer transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
                   :class="isDark ? 'hover:bg-white/12 text-white' : 'hover:bg-black/[0.06] text-[#111111]'"
                   :title="pick('Increase active engraving machines (auto-promotes next in queue)', 'Tambah mesin ukir aktif (otomatis mulai antrean berikutnya)')"
                 >+</button>
@@ -781,7 +781,7 @@
             <div
               v-for="g in visibleLog"
               :key="g.id"
-              class="flex items-center gap-2.5 py-2.5 px-1.5 rounded-[10px] transition-colors"
+              class="flex items-center gap-3 py-3 px-2 rounded-[12px] transition-colors"
               :class="isServiceFlow && g.queue_status === 'engraving'
                 ? (isDark ? 'bg-amber-500/[0.08]' : 'bg-amber-500/[0.06]')
                 : ''"
@@ -837,47 +837,47 @@
                 </div>
               </button>
 
-              <!-- Service Flow Row Actions: View Order · Print · Ready / Pick Up -->
-              <div v-if="isServiceFlow" class="flex items-center gap-1 shrink-0">
+              <!-- Service Flow Row Actions: View Order · Print · Ready / Pick Up (44px thumb-friendly targets) -->
+              <div v-if="isServiceFlow" class="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
                   @click="openOrderModal(g)"
-                  class="size-[30px] rounded-full border-[0.5px] flex items-center justify-center cursor-pointer transition-colors shrink-0"
-                  :class="isDark ? 'border-white/12 text-white/75 hover:text-white hover:bg-white/[0.1]' : 'border-black/10 text-[#52525b] hover:text-[#111111] hover:bg-black/[0.05]'"
+                  class="size-[44px] rounded-full border-[0.5px] flex items-center justify-center cursor-pointer transition-colors shrink-0 active:scale-95"
+                  :class="isDark ? 'border-white/15 bg-white/[0.04] text-white/80 hover:text-white hover:bg-white/[0.12]' : 'border-black/12 bg-white text-[#52525b] hover:text-[#111111] hover:bg-black/[0.05]'"
                   :title="pick('View engraving order', 'Lihat detail pesanan ukir')"
                 >
-                  <Eye class="w-3.5 h-3.5" />
+                  <Eye class="w-[18px] h-[18px]" />
                 </button>
                 <button
                   v-if="guestEngravingItems(g).length > 0"
                   type="button"
                   @click="printSingleOrder(g)"
-                  class="size-[30px] rounded-full border-[0.5px] flex items-center justify-center cursor-pointer transition-colors shrink-0"
-                  :class="isDark ? 'border-white/12 text-white/75 hover:text-white hover:bg-white/[0.1]' : 'border-black/10 text-[#52525b] hover:text-[#111111] hover:bg-black/[0.05]'"
+                  class="size-[44px] rounded-full border-[0.5px] flex items-center justify-center cursor-pointer transition-colors shrink-0 active:scale-95"
+                  :class="isDark ? 'border-white/15 bg-white/[0.04] text-white/80 hover:text-white hover:bg-white/[0.12]' : 'border-black/12 bg-white text-[#52525b] hover:text-[#111111] hover:bg-black/[0.05]'"
                   :title="pick('Print engraving slip', 'Cetak slip pesanan ukir')"
                 >
-                  <Printer class="w-3.5 h-3.5" />
+                  <Printer class="w-[18px] h-[18px]" />
                 </button>
                 <button
                   v-if="g.queue_status !== 'ready_pickup'"
                   type="button"
                   :disabled="pickupBusyId === g.id"
                   @click="markReadyForPickup(g)"
-                  class="h-[30px] px-2.5 rounded-full bg-[#0D72CB] hover:bg-[#0B62B0] text-white text-[11px] font-medium cursor-pointer inline-flex items-center gap-1 shrink-0 transition-colors disabled:opacity-50"
+                  class="h-[44px] px-4 rounded-full bg-[#0D72CB] hover:bg-[#0B62B0] active:scale-[0.98] text-white text-[13.5px] font-semibold cursor-pointer inline-flex items-center gap-1.5 shrink-0 transition-all disabled:opacity-50"
                   :title="pick('Mark Ready for Pickup — auto-starts next order in queue', 'Tandai Siap Diambil — otomatis mulai antrean berikutnya')"
                 >
-                  <BellRing class="w-3 h-3" />
+                  <BellRing class="w-4 h-4" />
                   <span>{{ pick('Ready', 'Siap') }}</span>
                 </button>
                 <button
                   v-else
                   type="button"
                   @click="openConfirm(g)"
-                  class="h-[30px] px-2.5 rounded-full bg-black hover:bg-neutral-800 text-white text-[11px] font-medium cursor-pointer inline-flex items-center gap-1 shrink-0 transition-colors"
+                  class="h-[44px] px-4 rounded-full bg-black hover:bg-neutral-800 active:scale-[0.98] text-white text-[13.5px] font-semibold cursor-pointer inline-flex items-center gap-1.5 shrink-0 transition-all"
                   :class="isDark ? '!bg-white !text-[#111111]' : ''"
                   :title="pick('Complete pickup & end queue', 'Selesaikan pengambilan & akhiri antrean')"
                 >
-                  <CheckCircle2 class="w-3 h-3" />
+                  <CheckCircle2 class="w-4 h-4" />
                   <span>{{ pick('Pick Up', 'Ambil') }}</span>
                 </button>
               </div>
@@ -1435,20 +1435,20 @@
                 v-if="inspectingOrderItems.length > 0"
                 type="button"
                 @click="printSingleOrder(inspectingOrderGuest)"
-                class="h-[40px] px-4 rounded-full border-[0.5px] text-[13px] font-medium cursor-pointer inline-flex items-center gap-1.5 transition-colors"
+                class="h-[46px] px-5 rounded-full border-[0.5px] text-[14px] font-medium cursor-pointer inline-flex items-center gap-2 transition-colors"
                 :class="isDark ? 'border-white/15 text-white hover:bg-white/[0.09]' : 'border-black/12 text-[#111111] bg-white hover:bg-black/[0.04]'"
               >
-                <Printer class="w-4 h-4" />
+                <Printer class="w-[18px] h-[18px]" />
                 <span>{{ pick('Print', 'Cetak') }}</span>
               </button>
               <button
                 type="button"
                 @click="undoInspectingOrder"
-                class="h-[40px] px-3.5 rounded-full border-[0.5px] text-[12.5px] font-medium cursor-pointer inline-flex items-center gap-1.5 transition-colors"
+                class="h-[46px] px-4 rounded-full border-[0.5px] text-[13.5px] font-medium cursor-pointer inline-flex items-center gap-1.5 transition-colors"
                 :class="isDark ? 'border-white/12 text-white/65 hover:text-rose-400 hover:border-rose-400/40' : 'border-black/10 text-[#6e6e73] hover:text-rose-600 hover:border-rose-300'"
                 :title="pick('Undo drop-off check-in', 'Batalkan drop-off')"
               >
-                <Undo2 class="w-3.5 h-3.5" />
+                <Undo2 class="w-4 h-4" />
                 <span>{{ pick('Undo', 'Batal') }}</span>
               </button>
             </div>
@@ -1457,19 +1457,19 @@
               type="button"
               :disabled="pickupBusyId === inspectingOrderGuest.id"
               @click="markReadyFromModal"
-              class="h-[40px] px-5 rounded-full bg-[#0D72CB] hover:bg-[#0B62B0] text-white text-[13px] font-medium cursor-pointer inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
+              class="h-[46px] px-6 rounded-full bg-[#0D72CB] hover:bg-[#0B62B0] text-white text-[14px] font-semibold cursor-pointer inline-flex items-center gap-2 transition-colors disabled:opacity-50"
             >
-              <BellRing class="w-4 h-4" />
+              <BellRing class="w-[18px] h-[18px]" />
               <span>{{ pick('Ready for Pickup', 'Siap Diambil') }}</span>
             </button>
             <button
               v-else
               type="button"
               @click="completePickupFromModal"
-              class="h-[40px] px-5 rounded-full bg-[#111111] hover:bg-neutral-800 text-white text-[13px] font-medium cursor-pointer inline-flex items-center gap-1.5 transition-colors"
+              class="h-[46px] px-6 rounded-full bg-[#111111] hover:bg-neutral-800 text-white text-[14px] font-semibold cursor-pointer inline-flex items-center gap-2 transition-colors"
               :class="isDark ? '!bg-white !text-[#111111]' : ''"
             >
-              <CheckCircle2 class="w-4 h-4" />
+              <CheckCircle2 class="w-[18px] h-[18px]" />
               <span>{{ pick('Complete Pickup', 'Selesaikan Pengambilan') }}</span>
             </button>
           </div>
