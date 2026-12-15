@@ -1,6 +1,7 @@
 <template>
   <div 
-    class="relative select-none"
+    class="group/artboard relative select-none"
+    :data-canvas-funnel-index="!isMiniPreview && !isPreviewModal && !isLivePage && !isTicketPage && pageIndex !== undefined ? pageIndex : undefined"
     :class="[
       isTicketPage
         ? 'w-[340px] h-auto shrink-0'
@@ -12,8 +13,6 @@
     ]"
     @click="handleSelectThisPage"
     @dblclick.stop="handleDoubleClickThisPage"
-    @dragover="handleArtboardPageReorderDragOver"
-    @drop="handleArtboardPageReorderDrop"
   >
     <!-- Crisp 707 Blue Vertical Drop Beam (Shown while dragging a page across artboards) -->
     <div
@@ -55,24 +54,25 @@
     <!-- Artboard Tab Label (Positioned absolutely above artboard so it never pushes or shifts canvas vertical centering) -->
     <template v-if="!isMiniPreview && !isPreviewModal && !isLivePage">
       <div 
-        v-if="isSelected"
+        v-if="isSelected || (!isTicketPage && funnelPageCount > 1)"
         ref="pagePillRef"
-        :draggable="!isTicketPage && !isEditingPageName && !editorStore.isReadOnlyViewer && funnelPageCount > 1"
-        @dragstart.stop="handlePagePillDragStart"
-        @dragend.stop="emit('page-drag-end')"
-        class="animate-apple-pop absolute bottom-full left-0 mb-[12px] group border-[0.5px] border-solid content-stretch flex h-[28px] items-center justify-center px-[10px] rounded-full shadow-sm transition-all cursor-pointer will-change-transform backdrop-blur-md z-[70]"
-        :class="editorStore.isCanvasSpotlightActive && isSelected
-          ? (isEditorDark
-              ? 'bg-white hover:bg-white/90 border-white text-[#111111] shadow-[0_6px_18px_rgba(0,0,0,0.45)]'
-              : 'bg-[#111111] hover:bg-black border-[#111111] text-white shadow-[0_6px_18px_rgba(0,0,0,0.22)]')
-          : (isEditorDark
-              ? 'bg-[#1a1a1a]/88 hover:bg-[#262626]/95 border-white/15 hover:border-white/35 text-[#f5f5f5]'
-              : 'bg-white/80 hover:bg-white/95 border-black/12 hover:border-black/35 text-[#111111]')"
+        @pointerdown.stop="handlePagePillPointerDown"
+        class="animate-apple-pop absolute bottom-full left-0 mb-[12px] group border-[0.5px] border-solid content-stretch flex h-[28px] items-center justify-center px-[10px] rounded-full shadow-sm transition-all cursor-grab active:cursor-grabbing will-change-transform backdrop-blur-md z-[70]"
+        :class="[
+          isSelected ? 'opacity-100' : 'opacity-0 group-hover/artboard:opacity-100',
+          editorStore.isCanvasSpotlightActive && isSelected
+            ? (isEditorDark
+                ? 'bg-white hover:bg-white/90 border-white text-[#111111] shadow-[0_6px_18px_rgba(0,0,0,0.45)]'
+                : 'bg-[#111111] hover:bg-black border-[#111111] text-white shadow-[0_6px_18px_rgba(0,0,0,0.22)]')
+            : (isEditorDark
+                ? 'bg-[#1a1a1a]/88 hover:bg-[#262626]/95 border-white/15 hover:border-white/35 text-[#f5f5f5]'
+                : 'bg-white/80 hover:bg-white/95 border-black/12 hover:border-black/35 text-[#111111]')
+        ]"
         :style="{
           transform: `scale(${100 / editorStore.zoomLevel})`,
           transformOrigin: 'bottom left'
         }"
-        @click.stop="!isTicketPage && startEditingPageName()"
+        @click.stop="handlePagePillClick"
         @dblclick.stop
         :title="isTicketPage ? pick('Design the downloadable ticket PDF. Guest details fill in automatically for each guest.', 'Desain tiket PDF yang bisa diunduh. Data tamu otomatis terisi untuk setiap orang.') : (isEditingPageName ? '' : pick('Drag handle to reorder page · Click name to rename', 'Geser pegangan untuk atur urutan · Klik nama untuk ubah'))"
       >
@@ -5345,51 +5345,63 @@ const emit = defineEmits<{
     targetPageId?: string;
     rawValue: string;
   }): void;
-  (e: 'page-drag-start', index: number): void;
-  (e: 'page-drag-over', payload: { index: number; side: 'left' | 'right' }): void;
-  (e: 'page-drop', payload: { index: number; side: 'left' | 'right' }): void;
-  (e: 'page-drag-end'): void;
+  (e: 'page-pointer-drag-start', payload: { index: number; pageNumber: number; label: string; clientX: number; clientY: number }): void;
+  (e: 'page-pointer-drag-move', payload: { clientX: number; clientY: number }): void;
+  (e: 'page-pointer-drag-end'): void;
 }>();
 
 const pagePillRef = ref<HTMLElement | null>(null);
+let justDraggedPagePill = false;
 
-function handlePagePillDragStart(e: DragEvent) {
-  if (isTicketPage.value || props.pageIndex === undefined) {
-    e.preventDefault();
-    return;
-  }
-  if (e.dataTransfer) {
-    e.dataTransfer.effectAllowed = 'move';
-    e.dataTransfer.setData('application/x-707-page-index', String(props.pageIndex));
-    if (pagePillRef.value) {
-      e.dataTransfer.setDragImage(pagePillRef.value, 24, 14);
+function handlePagePillPointerDown(e: PointerEvent) {
+  if (isTicketPage.value || isEditingPageName.value || editorStore.isReadOnlyViewer || props.pageIndex === undefined) return;
+  if (funnelPageCount.value <= 1) return;
+  if (e.button !== 0) return;
+  // Never start page drag while interacting inside the inline rename input/buttons
+  const tgt = e.target as HTMLElement | null;
+  if (tgt && (tgt.closest('input') || tgt.closest('button'))) return;
+
+  const dragIdx = props.pageIndex;
+  const startX = e.clientX;
+  const startY = e.clientY;
+  let started = false;
+
+  const onMove = (ev: PointerEvent) => {
+    const dx = ev.clientX - startX;
+    const dy = ev.clientY - startY;
+    if (!started && Math.hypot(dx, dy) >= 5) {
+      started = true;
+      justDraggedPagePill = true;
+      emit('page-pointer-drag-start', {
+        index: dragIdx,
+        pageNumber: pageNumber.value,
+        label: currentPageName.value,
+        clientX: ev.clientX,
+        clientY: ev.clientY
+      });
     }
-  }
-  emit('page-drag-start', props.pageIndex);
-}
+    if (started) {
+      emit('page-pointer-drag-move', { clientX: ev.clientX, clientY: ev.clientY });
+    }
+  };
 
-function handleArtboardPageReorderDragOver(e: DragEvent) {
-  if (props.draggingPageIndex === null || isTicketPage.value || props.pageIndex === undefined) return;
-  if (props.draggingPageIndex === props.pageIndex) return;
-  e.preventDefault();
-  e.stopPropagation();
-  if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-  const el = e.currentTarget as HTMLElement | null;
-  if (!el) return;
-  const rect = el.getBoundingClientRect();
-  const side: 'left' | 'right' = e.clientX < rect.left + rect.width / 2 ? 'left' : 'right';
-  emit('page-drag-over', { index: props.pageIndex, side });
-}
+  const cleanup = () => {
+    window.removeEventListener('pointermove', onMove, true);
+    window.removeEventListener('pointerup', onUp, true);
+    window.removeEventListener('pointercancel', onUp, true);
+  };
 
-function handleArtboardPageReorderDrop(e: DragEvent) {
-  if (props.draggingPageIndex === null || isTicketPage.value || props.pageIndex === undefined) return;
-  e.preventDefault();
-  e.stopPropagation();
-  const el = e.currentTarget as HTMLElement | null;
-  const side: 'left' | 'right' = el && e.clientX < el.getBoundingClientRect().left + el.getBoundingClientRect().width / 2
-    ? 'left'
-    : 'right';
-  emit('page-drop', { index: props.pageIndex, side });
+  const onUp = () => {
+    cleanup();
+    if (started) {
+      emit('page-pointer-drag-end');
+      setTimeout(() => { justDraggedPagePill = false; }, 120);
+    }
+  };
+
+  window.addEventListener('pointermove', onMove, true);
+  window.addEventListener('pointerup', onUp, true);
+  window.addEventListener('pointercancel', onUp, true);
 }
 
 const editorStore = useEditorStore();
@@ -5619,8 +5631,17 @@ function handleDoubleClickThisPage(e?: MouseEvent) {
   editorStore.activateCanvasSpotlight(pIdx);
 }
 
+function handlePagePillClick() {
+  if (justDraggedPagePill || wasDraggingRecently.value) return;
+  if (!props.isSelected && typeof props.pageIndex === 'number') {
+    handleSelectThisPage();
+    return;
+  }
+  if (!isTicketPage.value) startEditingPageName();
+}
+
 function startEditingPageName() {
-  if (wasDraggingRecently.value || editorStore.isReadOnlyViewer) return;
+  if (wasDraggingRecently.value || justDraggedPagePill || editorStore.isReadOnlyViewer) return;
   pageNameInput.value = currentPageName.value;
   isEditingPageName.value = true;
   nextTick(() => {

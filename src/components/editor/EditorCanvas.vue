@@ -84,10 +84,9 @@
                   :dragging-page-index="draggingPageIndex"
                   :page-drop-side="pageDropIndicator?.index === entry.index ? pageDropIndicator.side : null"
                   @select-page="editorStore.selectPage(entry.index)"
-                  @page-drag-start="handleCanvasPageDragStart"
-                  @page-drag-over="handleCanvasPageDragOver"
-                  @page-drop="handleCanvasPageDrop"
-                  @page-drag-end="handleCanvasPageDragEnd"
+                  @page-pointer-drag-start="handleCanvasPagePointerDragStart"
+                  @page-pointer-drag-move="handleCanvasPagePointerDragMove"
+                  @page-pointer-drag-end="handleCanvasPagePointerDragEnd"
                 />
 
                 <!-- Weightless Minimal "+ Add Page" Control with 707 Blue Sheen Ambience -->
@@ -309,6 +308,21 @@
       />
     </Transition>
 
+    <!-- Floating Pointer Drag Ghost Pill (Renders outside CSS zoom scale for crisp cursor lock) -->
+    <Teleport to="body">
+      <div
+        v-if="pageDragGhost"
+        class="fixed top-0 left-0 z-[9999] pointer-events-none h-[30px] px-[12px] rounded-full border-[0.5px] flex items-center gap-[6px] shadow-[0_14px_34px_rgba(0,0,0,0.22)] backdrop-blur-md font-sans text-[11.5px] font-medium whitespace-nowrap select-none"
+        :class="isDark
+          ? 'bg-white text-[#111111] border-white/80'
+          : 'bg-[#111111] text-white border-black'"
+        :style="{ transform: `translate3d(${Math.round(pageDragGhost.x + 12)}px, ${Math.round(pageDragGhost.y - 16)}px, 0)` }"
+      >
+        <GripVertical class="w-[12.5px] h-[12.5px] opacity-65 shrink-0" />
+        <span>{{ pick('Page', 'Halaman') }} {{ pageDragGhost.pageNumber }}: {{ pageDragGhost.label }}</span>
+      </div>
+    </Teleport>
+
     <!-- Right Bottom Dock Tools (Figma Node 97:3400) - Hidden in Pages Overview Mode & Preview Mode -->
     <Transition name="apple-dock-fade">
       <ViewportControls 
@@ -479,7 +493,7 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { useEditorStore } from '../../stores/editorStore.ts';
 import { useThemeStore } from '../../stores/themeStore.ts';
-import { Plus, AlertCircle } from 'lucide-vue-next';
+import { Plus, AlertCircle, GripVertical } from 'lucide-vue-next';
 import MobileArtboard from './MobileArtboard.vue';
 import EmailArtboard from './EmailArtboard.vue';
 import TicketArtboard from './TicketArtboard.vue';
@@ -1086,21 +1100,94 @@ function handleCanvasTouchEnd(e: TouchEvent) {
 
 const draggingPageIndex = ref<number | null>(null);
 const pageDropIndicator = ref<{ index: number; side: 'left' | 'right' } | null>(null);
+const pageDragGhost = ref<{ pageNumber: number; label: string; x: number; y: number } | null>(null);
+let autoPanTimer: ReturnType<typeof setInterval> | null = null;
+let lastDragPointerX = 0;
 
-function handleCanvasPageDragStart(index: number) {
-  draggingPageIndex.value = index;
-  pageDropIndicator.value = null;
+function stopAutoPanTimer() {
+  if (autoPanTimer) {
+    clearInterval(autoPanTimer);
+    autoPanTimer = null;
+  }
 }
 
-function handleCanvasPageDragOver(payload: { index: number; side: 'left' | 'right' }) {
+function computePageDropIndicatorForX(clientX: number): { index: number; side: 'left' | 'right' } | null {
+  const from = draggingPageIndex.value;
+  if (from === null) return null;
+  const container = canvasRef.value;
+  if (!container) return null;
+  const nodes = (Array.from(container.querySelectorAll('[data-canvas-funnel-index]')) as HTMLElement[])
+    .map(el => ({
+      index: Number(el.dataset.canvasFunnelIndex),
+      rect: el.getBoundingClientRect()
+    }))
+    .filter(item => Number.isFinite(item.index))
+    .sort((a, b) => a.index - b.index);
+  if (nodes.length < 2) return null;
+
+  let rawTarget: { index: number; side: 'left' | 'right' } = {
+    index: nodes[nodes.length - 1].index,
+    side: 'right'
+  };
+  for (const item of nodes) {
+    const center = item.rect.left + item.rect.width / 2;
+    if (clientX < center) {
+      rawTarget = { index: item.index, side: 'left' };
+      break;
+    }
+  }
+
+  let to = rawTarget.side === 'right' ? rawTarget.index + 1 : rawTarget.index;
+  if (from < to) to -= 1;
+  if (to === from) return null;
+  return rawTarget;
+}
+
+function handleCanvasPagePointerDragStart(payload: { index: number; pageNumber: number; label: string; clientX: number; clientY: number }) {
+  draggingPageIndex.value = payload.index;
+  pageDragGhost.value = {
+    pageNumber: payload.pageNumber,
+    label: payload.label,
+    x: payload.clientX,
+    y: payload.clientY
+  };
+  lastDragPointerX = payload.clientX;
+  pageDropIndicator.value = computePageDropIndicatorForX(payload.clientX);
+  stopAutoPanTimer();
+  autoPanTimer = setInterval(() => {
+    if (draggingPageIndex.value === null || !canvasRef.value) return;
+    const vr = canvasRef.value.getBoundingClientRect();
+    const edge = 76;
+    if (lastDragPointerX < vr.left + edge) {
+      editorStore.panX += 18;
+      pageDropIndicator.value = computePageDropIndicatorForX(lastDragPointerX);
+    } else if (lastDragPointerX > vr.right - edge) {
+      editorStore.panX -= 18;
+      pageDropIndicator.value = computePageDropIndicatorForX(lastDragPointerX);
+    }
+  }, 16);
+}
+
+function handleCanvasPagePointerDragMove(payload: { clientX: number; clientY: number }) {
   if (draggingPageIndex.value === null) return;
-  pageDropIndicator.value = payload;
+  lastDragPointerX = payload.clientX;
+  if (pageDragGhost.value) {
+    pageDragGhost.value = {
+      ...pageDragGhost.value,
+      x: payload.clientX,
+      y: payload.clientY
+    };
+  }
+  pageDropIndicator.value = computePageDropIndicatorForX(payload.clientX);
 }
 
-function handleCanvasPageDrop(payload: { index: number; side: 'left' | 'right' }) {
-  if (draggingPageIndex.value !== null) {
+function handleCanvasPagePointerDragEnd() {
+  stopAutoPanTimer();
+  if (draggingPageIndex.value !== null && pageDropIndicator.value) {
     const from = draggingPageIndex.value;
-    let to = payload.side === 'right' ? payload.index + 1 : payload.index;
+    let to = pageDropIndicator.value.side === 'right'
+      ? pageDropIndicator.value.index + 1
+      : pageDropIndicator.value.index;
     if (from < to) to -= 1;
     if (from !== to) {
       editorStore.movePage(from, to);
@@ -1108,11 +1195,7 @@ function handleCanvasPageDrop(payload: { index: number; side: 'left' | 'right' }
   }
   draggingPageIndex.value = null;
   pageDropIndicator.value = null;
-}
-
-function handleCanvasPageDragEnd() {
-  draggingPageIndex.value = null;
-  pageDropIndicator.value = null;
+  pageDragGhost.value = null;
 }
 
 function handleSelectMiniPage(index: number) {
@@ -1234,6 +1317,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  stopAutoPanTimer();
   window.removeEventListener('keydown', handleKeyDown);
   window.removeEventListener('keyup', handleKeyUp);
   window.removeEventListener('mousemove', handleWindowMouseMove);
