@@ -1275,6 +1275,30 @@ async function autoPromoteServiceEngraving(
         await client.query('BEGIN');
         try {
           await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`service-engraving:${pageId}`]);
+          // Auto-heal: release any `engraving` order still pinned to a deleted/suspended/paused station
+          // back to `admitted` (preserving original checked_in_at FIFO order) before promoting free slots.
+          if (hasGateAccounts) {
+            const activeIds = activeStations.map(s => s.id);
+            await client.query(
+              activeIds.length > 0
+                ? `UPDATE submissions
+                      SET queue_status = 'admitted',
+                          form_data = COALESCE(form_data, '{}'::jsonb) - '_assigned_station_id' - '_assigned_station'
+                    WHERE page_id = $1
+                      AND queue_status = 'engraving'
+                      AND checked_out_at IS NULL
+                      AND COALESCE(form_data->>'_assigned_station_id', '') <> ''
+                      AND NOT ((form_data->>'_assigned_station_id') = ANY($2::text[]))`
+                : `UPDATE submissions
+                      SET queue_status = 'admitted',
+                          form_data = COALESCE(form_data, '{}'::jsonb) - '_assigned_station_id' - '_assigned_station'
+                    WHERE page_id = $1
+                      AND queue_status = 'engraving'
+                      AND checked_out_at IS NULL
+                      AND COALESCE(form_data->>'_assigned_station_id', '') <> ''`,
+              activeIds.length > 0 ? [pageId, activeIds] : [pageId]
+            );
+          }
           const rowsRes = await client.query(
             `SELECT id, status, queue_status, checked_in_at, checked_out_at, queue_number, created_at, duplicate_of, form_data
                FROM submissions
@@ -1321,6 +1345,24 @@ async function autoPromoteServiceEngraving(
     }
 
     refreshMemory();
+    if (hasGateAccounts) {
+      const activeIdSet = new Set(activeStations.map(s => s.id));
+      let healed = false;
+      for (let i = 0; i < inMemorySubmissions.length; i++) {
+        const row = inMemorySubmissions[i];
+        if (!row || String(row.page_id) !== String(pageId) || row.queue_status !== 'engraving' || row.checked_out_at) continue;
+        const fd = typeof row.form_data === 'string'
+          ? (() => { try { return JSON.parse(row.form_data); } catch { return {}; } })()
+          : (row.form_data || {});
+        const stId = String(fd?._assigned_station_id || '').trim();
+        if (stId && !activeIdSet.has(stId)) {
+          const { _assigned_station_id: _a, _assigned_station: _b, ...restFd } = fd;
+          inMemorySubmissions[i] = { ...row, queue_status: 'admitted', form_data: restFd };
+          healed = true;
+        }
+      }
+      if (healed) persistMemory();
+    }
     const pageRows = inMemorySubmissions.filter(s => s && String(s.page_id) === String(pageId));
     const assignments = assignServiceEngravingStations(pageRows, activeStations, {
       isServiceFlow,
@@ -3739,8 +3781,11 @@ submissionsRouter.get('/queue-settings', requireAuth, route('get queue settings'
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   const pageId = String(req.query.page_id || '');
   if (!pageId) return res.status(400).json({ success: false, error: 'page_id is required' });
+  const useDb = getDbStatus().isConnected;
   const settings = await getQueueSettings(pageId);
-  const { allStations, activeStations } = await getServiceStationsState(pageId, getDbStatus().isConnected, settings.pausedStations);
+  // Keep orphaned/deleted station orders auto-healed and FIFO slots balanced whenever scanners poll.
+  void autoPromoteServiceEngraving(pageId, useDb);
+  const { allStations, activeStations } = await getServiceStationsState(pageId, useDb, settings.pausedStations);
   const effectiveCount = activeStations.length;
   return res.json({
     success: true,
@@ -3754,6 +3799,103 @@ submissionsRouter.get('/queue-settings', requireAuth, route('get queue settings'
         : settings.rules
     }
   });
+}));
+
+// POST /api/submissions/reassign-station - Manually move an engraving/queued order to another tab or return to Queue
+submissionsRouter.post('/reassign-station', requireAuth, route('reassign engraving order station', async (req, res) => {
+  const submissionId = String(req.body?.submission_id || '').trim();
+  const targetStationId = req.body?.station_id ? String(req.body.station_id).trim() : '';
+  if (!submissionId) {
+    return res.status(400).json({ success: false, error: 'submission_id is required' });
+  }
+  const store = await storeFor(res);
+  if (!store) return;
+  const useDb = store === 'db';
+  const scope = await scopedPageIds(req, res, useDb, false);
+
+  const loadRow = async () => {
+    if (useDb) {
+      const r = await pool.query('SELECT * FROM submissions WHERE id = $1 LIMIT 1', [submissionId]);
+      return r.rows[0] || null;
+    }
+    refreshMemory();
+    return inMemorySubmissions.find(s => String(s.id) === submissionId) || null;
+  };
+
+  const row = await loadRow();
+  if (!row || !inScope(scope, String(row.page_id))) {
+    return res.status(404).json({ success: false, error: 'Order not found.' });
+  }
+  if (row.checked_out_at || row.queue_status === 'completed') {
+    return res.status(400).json({ success: false, error: 'Completed orders cannot be reassigned.' });
+  }
+
+  const pageId = String(row.page_id);
+  const qs = await getQueueSettings(pageId);
+  const { allStations } = await getServiceStationsState(pageId, useDb, qs.pausedStations);
+
+  let targetStation: ServiceStationWithState | null = null;
+  if (targetStationId) {
+    targetStation = allStations.find(s => s.id === targetStationId) || null;
+    if (!targetStation) {
+      return res.status(400).json({ success: false, error: 'Selected scanner tab is no longer available.' });
+    }
+  }
+
+  let updatedRow: any = null;
+  if (useDb) {
+    const upd = targetStation
+      ? await pool.query(
+          `UPDATE submissions
+              SET queue_status = 'engraving',
+                  form_data = COALESCE(form_data, '{}'::jsonb) || jsonb_build_object(
+                    '_assigned_station_id', $2::text,
+                    '_assigned_station', $3::text
+                  )
+            WHERE id = $1
+            RETURNING *`,
+          [submissionId, targetStation.id, targetStation.label]
+        )
+      : await pool.query(
+          `UPDATE submissions
+              SET queue_status = 'admitted',
+                  form_data = COALESCE(form_data, '{}'::jsonb) - '_assigned_station_id' - '_assigned_station'
+            WHERE id = $1
+            RETURNING *`,
+          [submissionId]
+        );
+    updatedRow = upd.rows[0] || row;
+  } else {
+    refreshMemory();
+    const idx = inMemorySubmissions.findIndex(s => String(s.id) === submissionId);
+    if (idx >= 0) {
+      const prevFd = typeof inMemorySubmissions[idx].form_data === 'string'
+        ? (() => { try { return JSON.parse(inMemorySubmissions[idx].form_data); } catch { return {}; } })()
+        : (inMemorySubmissions[idx].form_data || {});
+      if (targetStation) {
+        inMemorySubmissions[idx] = {
+          ...inMemorySubmissions[idx],
+          queue_status: 'engraving',
+          form_data: {
+            ...prevFd,
+            _assigned_station_id: targetStation.id,
+            _assigned_station: targetStation.label
+          }
+        };
+      } else {
+        const { _assigned_station_id: _a, _assigned_station: _b, ...restFd } = prevFd;
+        inMemorySubmissions[idx] = {
+          ...inMemorySubmissions[idx],
+          queue_status: 'admitted',
+          form_data: restFd
+        };
+      }
+      persistMemory();
+      updatedRow = inMemorySubmissions[idx];
+    }
+  }
+
+  return res.json({ success: true, data: normalizeRow(updatedRow) });
 }));
 
 // POST /api/submissions/station-status - Toggle a Gate Scanner tablet between Active and On Break

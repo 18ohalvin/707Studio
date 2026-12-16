@@ -1312,6 +1312,18 @@ export async function setScannerStationStatusApi(
   return json || null;
 }
 
+export async function reassignOrderStationApi(
+  submissionId: string,
+  stationId: string | null
+): Promise<Submission | null> {
+  const json = await apiJson<{ success: boolean; data: Submission }>('/api/submissions/reassign-station', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ submission_id: submissionId, station_id: stationId })
+  });
+  return json?.data || null;
+}
+
 export interface PublicGuestQueueStatus {
   queue_status: 'waiting' | 'called' | 'admitted' | 'engraving' | 'ready_pickup' | 'completed' | 'expired' | string;
   checked_in_at: string | null;

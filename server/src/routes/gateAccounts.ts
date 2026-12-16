@@ -165,6 +165,18 @@ gateAccountsRouter.patch('/:id', async (req: Request, res: Response) => {
   params.push(row.id);
   const result = await pool.query(`UPDATE users SET ${sets.join(', ')} WHERE id = $${params.length} RETURNING *`, params);
   forgetAccountCache(String(row.id)); // a suspension or new expiry applies to a tablet already signed in
+  if (status === 'suspended' && row.assigned_project) {
+    await pool.query(
+      `UPDATE submissions
+          SET queue_status = 'admitted',
+              form_data = COALESCE(form_data, '{}'::jsonb) - '_assigned_station_id' - '_assigned_station'
+        WHERE page_id = $1
+          AND queue_status = 'engraving'
+          AND checked_out_at IS NULL
+          AND form_data->>'_assigned_station_id' = $2`,
+      [String(row.assigned_project), String(row.id)]
+    ).catch(() => {});
+  }
   return res.json({ success: true, data: clientAccount(result.rows[0]) });
 });
 
@@ -174,5 +186,17 @@ gateAccountsRouter.delete('/:id', async (req: Request, res: Response) => {
   if (!row) return;
   await pool.query('DELETE FROM users WHERE id = $1', [row.id]);
   forgetAccountCache(String(row.id));
+  if (row.assigned_project) {
+    await pool.query(
+      `UPDATE submissions
+          SET queue_status = 'admitted',
+              form_data = COALESCE(form_data, '{}'::jsonb) - '_assigned_station_id' - '_assigned_station'
+        WHERE page_id = $1
+          AND queue_status = 'engraving'
+          AND checked_out_at IS NULL
+          AND form_data->>'_assigned_station_id' = $2`,
+      [String(row.assigned_project), String(row.id)]
+    ).catch(() => {});
+  }
   return res.json({ success: true });
 });

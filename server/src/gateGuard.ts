@@ -31,7 +31,8 @@ function allowed(method: string, path: string): boolean {
     p === '/submissions/check-in' ||
     p === '/submissions/call-next' ||
     p === '/submissions/call-batch' ||
-    p === '/submissions/station-status'
+    p === '/submissions/station-status' ||
+    p === '/submissions/reassign-station'
   )) return true;
   // Cancel a wrong admit or advance an engraving/service stage (body strictly scoped below).
   if (method === 'PATCH' && /^\/submissions\/[^/]+$/.test(p) && p !== '/submissions/check-in') return true;
@@ -93,6 +94,14 @@ export async function gateGuard(req: Request, res: Response, next: NextFunction)
       page_id: req.body.page_id,
       paused: Boolean(req.body.paused),
       station_id: claims.sub
+    };
+  }
+
+  // Gate tablets may reassign an engraving order to another active station or return it to queue.
+  if (req.method === 'POST' && path.replace(/\/+$/, '') === '/submissions/reassign-station' && req.body && typeof req.body === 'object') {
+    req.body = {
+      submission_id: req.body.submission_id,
+      station_id: req.body.station_id ?? null
     };
   }
 

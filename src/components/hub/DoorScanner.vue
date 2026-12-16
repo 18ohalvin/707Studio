@@ -836,15 +836,28 @@
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                @click="openOrderModal(mySpotlightOrder)"
-                class="size-[40px] rounded-full border-[0.5px] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
-                :class="isDark ? 'border-white/15 bg-white/[0.06] text-white/80 hover:bg-white/12' : 'border-black/10 bg-[#f5f5f7] text-[#52525b] hover:text-[#111111]'"
-                :title="pick('Expand order details', 'Lihat detail lengkap')"
-              >
-                <Eye class="w-[18px] h-[18px]" />
-              </button>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button
+                  v-if="serviceStations.length > 1"
+                  type="button"
+                  @click="openReassignModal(mySpotlightOrder)"
+                  class="h-[36px] px-3 rounded-full border-[0.5px] text-[12px] font-semibold cursor-pointer inline-flex items-center gap-1 transition-colors"
+                  :class="isDark ? 'border-white/15 bg-white/[0.06] text-white/85 hover:bg-white/12' : 'border-black/10 bg-[#f5f5f7] text-[#111111] hover:bg-black/[0.08]'"
+                  :title="pick('Move order to another tab', 'Pindahkan pesanan ke tab lain')"
+                >
+                  <span>{{ assignedStationLabelOf(mySpotlightOrder) || pick('Move', 'Pindah') }}</span>
+                  <ChevronDown class="w-3.5 h-3.5 opacity-70" />
+                </button>
+                <button
+                  type="button"
+                  @click="openOrderModal(mySpotlightOrder)"
+                  class="size-[36px] rounded-full border-[0.5px] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+                  :class="isDark ? 'border-white/15 bg-white/[0.06] text-white/80 hover:bg-white/12' : 'border-black/10 bg-[#f5f5f7] text-[#52525b] hover:text-[#111111]'"
+                  :title="pick('Expand order details', 'Lihat detail lengkap')"
+                >
+                  <Eye class="w-[16px] h-[16px]" />
+                </button>
+              </div>
             </div>
 
             <!-- Inline Unclipped Engraving Items directly visible on card -->
@@ -983,11 +996,17 @@
                       class="shrink-0 px-1.5 py-[1px] rounded-[4px] text-[9.5px] font-semibold"
                       :class="isDark ? 'bg-white text-[#111111]' : 'bg-[#111111] text-white'"
                     >{{ vipBadgeText(g) }}</span>
-                    <span
+                    <button
                       v-if="isServiceFlow && !isOrderDone(g) && g.queue_status === 'engraving'"
-                      class="shrink-0 px-1.5 py-[1px] rounded-[4px] text-[10px] font-semibold"
-                      :class="isAssignedToThisStation(g) ? 'bg-[#0D72CB] text-white' : 'bg-amber-500/20 text-amber-700'"
-                    >{{ assignedStationLabelOf(g) || pick('Engraving', 'Ukir') }}</span>
+                      type="button"
+                      @click.stop="openReassignModal(g)"
+                      class="shrink-0 px-2 py-[2px] rounded-[6px] text-[10.5px] font-semibold inline-flex items-center gap-0.5 cursor-pointer transition-opacity hover:opacity-85 border-0"
+                      :class="isAssignedToThisStation(g) ? 'bg-[#0D72CB] text-white' : 'bg-amber-500/20 text-amber-800'"
+                      :title="pick('Move order to another tab', 'Pindahkan pesanan ke tab lain')"
+                    >
+                      <span>{{ assignedStationLabelOf(g) || pick('Engraving', 'Ukir') }}</span>
+                      <ChevronDown class="w-3 h-3 opacity-80" />
+                    </button>
                   </p>
                   <p
                     v-if="isServiceFlow"
@@ -1045,13 +1064,17 @@
                   <CheckCircle2 class="w-3.5 h-3.5" />
                   <span>{{ assignedStationLabelOf(g) ? pick('Waiting Pickup · {st}', 'Siap Ambil · {st}', { st: assignedStationLabelOf(g) }) : pick('Waiting Pickup', 'Siap Ambil') }}</span>
                 </span>
-                <span
+                <button
                   v-else-if="g.queue_status !== 'engraving'"
-                  class="h-[34px] px-3 rounded-full text-[11.5px] font-medium inline-flex items-center shrink-0 select-none"
-                  :class="isDark ? 'bg-white/[0.08] text-white/70' : 'bg-black/[0.05] text-[#52525b]'"
+                  type="button"
+                  @click.stop="openReassignModal(g)"
+                  class="h-[36px] px-3 rounded-full text-[11.5px] font-medium inline-flex items-center gap-1 shrink-0 cursor-pointer transition-colors border-[0.5px]"
+                  :class="isDark ? 'bg-white/[0.08] border-white/12 text-white/80 hover:bg-white/[0.14]' : 'bg-black/[0.04] border-black/10 text-[#52525b] hover:bg-black/[0.08] hover:text-[#111111]'"
+                  :title="pick('Assign to a scanner tab', 'Pindahkan ke tab scanner')"
                 >
-                  {{ pick('In Queue', 'Antre') }}
-                </span>
+                  <span>{{ pick('In Queue', 'Antre') }}</span>
+                  <ChevronDown class="w-3 h-3 opacity-75" />
+                </button>
               </div>
 
               <template v-if="cancelArmed === g.id">
@@ -1666,6 +1689,86 @@
     </Transition>
 
     <!-- ================================================================== -->
+    <!-- MOVE / REASSIGN ORDER TO TAB MODAL (Zero-clipping 46px options)    -->
+    <!-- ================================================================== -->
+    <Transition name="hud-result">
+      <div
+        v-if="reassigningOrderGuest"
+        class="absolute inset-0 z-35 rounded-[20px] bg-black/45 flex items-center justify-center p-4 sm:p-6"
+        @click.self="closeReassignModal"
+      >
+        <section
+          class="w-full max-w-[380px] rounded-[24px] border-[0.5px] flex flex-col overflow-hidden shadow-[0_28px_80px_rgba(0,0,0,0.28)] animate-apple-pop font-sans"
+          :class="isDark ? 'bg-[#18181a] border-white/[0.12] text-[#F5F5F5]' : 'bg-white border-black/[0.08] text-[#111111]'"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div class="px-6 pt-5 pb-3.5 flex items-start justify-between gap-3 border-b-[0.5px]" :class="isDark ? 'border-white/[0.08]' : 'border-black/[0.07]'">
+            <div class="min-w-0">
+              <p class="text-[11px] font-semibold uppercase tracking-[0.05em]" :class="mutedClass">
+                {{ pick('Move Order', 'Pindahkan Pesanan') }}
+                <template v-if="reassigningOrderGuest.queue_number"> · #{{ reassigningOrderGuest.queue_number }}</template>
+              </p>
+              <h3 class="text-[17px] font-semibold leading-tight truncate mt-0.5">
+                {{ guestName(reassigningOrderGuest) }}
+              </h3>
+            </div>
+            <button
+              type="button"
+              @click="closeReassignModal"
+              class="size-8 rounded-full flex items-center justify-center cursor-pointer transition-colors shrink-0"
+              :class="isDark ? 'bg-white/[0.08] text-white/70 hover:bg-white/[0.14]' : 'bg-black/[0.05] text-black/60 hover:bg-black/[0.1]'"
+            >
+              <X class="w-4 h-4" />
+            </button>
+          </div>
+
+          <div class="p-4 flex flex-col gap-2">
+            <button
+              v-for="st in serviceStations"
+              :key="st.id"
+              type="button"
+              :disabled="isReassigningOrder"
+              @click="reassignOrderTo(st.id, st.label)"
+              class="w-full h-[48px] px-4 rounded-[14px] border-[0.5px] flex items-center justify-between gap-2 text-left cursor-pointer transition-all active:scale-[0.99] disabled:opacity-50"
+              :class="assignedStationIdOf(reassigningOrderGuest) === st.id && reassigningOrderGuest.queue_status === 'engraving'
+                ? 'bg-[#0D72CB] border-[#0D72CB] text-white'
+                : (isDark ? 'bg-white/[0.05] border-white/[0.10] text-white hover:bg-white/[0.10]' : 'bg-[#f7f7f8] border-black/[0.08] text-[#111111] hover:bg-black/[0.06]')"
+            >
+              <span class="flex items-center gap-2.5 min-w-0">
+                <span
+                  class="size-2.5 rounded-full shrink-0"
+                  :class="st.paused
+                    ? 'bg-amber-400'
+                    : (assignedStationIdOf(reassigningOrderGuest) === st.id && reassigningOrderGuest.queue_status === 'engraving' ? 'bg-white' : 'bg-emerald-500')"
+                />
+                <span class="text-[14px] font-semibold truncate">{{ st.label }}</span>
+              </span>
+              <span class="text-[11px] font-medium shrink-0 opacity-80">
+                {{
+                  assignedStationIdOf(reassigningOrderGuest) === st.id && reassigningOrderGuest.queue_status === 'engraving'
+                    ? pick('Current', 'Saat ini')
+                    : (st.paused ? pick('On Break', 'Istirahat') : pick('Move here', 'Pindah'))
+                }}
+              </span>
+            </button>
+
+            <button
+              v-if="reassigningOrderGuest.queue_status === 'engraving'"
+              type="button"
+              :disabled="isReassigningOrder"
+              @click="reassignOrderTo(null, pick('In Queue', 'Antrean'))"
+              class="w-full h-[46px] px-4 mt-1 rounded-[14px] border-[0.5px] flex items-center justify-center text-[13.5px] font-semibold cursor-pointer transition-colors disabled:opacity-50"
+              :class="isDark ? 'border-white/15 text-white/80 hover:bg-white/[0.08]' : 'border-black/12 text-[#52525b] hover:bg-black/[0.04] hover:text-[#111111]'"
+            >
+              {{ pick('Return to Queue', 'Kembalikan ke Antrean') }}
+            </button>
+          </div>
+        </section>
+      </div>
+    </Transition>
+
+    <!-- ================================================================== -->
     <!-- UNIFIED SEAMLESS VERIFICATION -> RESULT STAGE (#f2f2f2 + Ambience) -->
     <!-- Single persistent stage: zero flash, orb evaporates into ambient   -->
     <!-- 707 Blue / semantic glow + bare animated 124px SVG icon!           -->
@@ -1856,7 +1959,7 @@ import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue';
 import {
   LogIn, LogOut, Volume2, VolumeX, Maximize2, Minimize2, ScanLine, Camera, VideoOff, SwitchCamera, Flashlight,
   TriangleAlert, Undo2, X, Delete, Search, Keyboard, RefreshCw, BellRing, UtensilsCrossed, CheckCircle2, Sparkles,
-  Eye, Printer, Copy
+  Eye, Printer, Copy, ChevronDown
 } from 'lucide-vue-next';
 import type { EventConfig, EngravingOrderItem } from '../../types/editor.ts';
 import { parseEngravingOrder, resolveEngravingFont } from '../../utils/engravingDefaults.ts';
@@ -1867,7 +1970,7 @@ import VerificationOrbOverlay from '../editor/widgets/VerificationOrbOverlay.vue
 import {
   type Submission, type CheckInResult, type ServiceStationStatusInfo, checkInCode, patchSubmission, guestName, guestType, isVipGuest, guestLineLabel, guestEmail, accessId, initials,
   formatTime, formatValue, normalizeStatus, findGuestsByShortCode, codeTail, phoneTail, maskEmail, alnum,
-  totalInsideGuests, isGuestInside, isGuestCheckedOut, fetchQueueSettings, setScannerStationStatusApi, callNextQueue, callBatchQueue,
+  totalInsideGuests, isGuestInside, isGuestCheckedOut, fetchQueueSettings, setScannerStationStatusApi, reassignOrderStationApi, callNextQueue, callBatchQueue,
   getTodayDateStrings, extractSubmissionDate, isSubmissionForToday
 } from './hubUtils.ts';
 
@@ -1956,6 +2059,40 @@ const pausedStationIds = ref<string[]>([]);
 const serviceStations = ref<ServiceStationStatusInfo[]>([]);
 const isTogglingStationStatus = ref(false);
 const inspectingOrderId = ref<string | null>(null);
+const reassigningOrderId = ref<string | null>(null);
+const isReassigningOrder = ref(false);
+
+const reassigningOrderGuest = computed<Submission | null>(() => {
+  if (!reassigningOrderId.value) return null;
+  return activeRows.value.find(r => r.id === reassigningOrderId.value) || null;
+});
+
+function openReassignModal(g: Submission) {
+  reassigningOrderId.value = g.id;
+}
+
+function closeReassignModal() {
+  reassigningOrderId.value = null;
+}
+
+async function reassignOrderTo(targetStationId: string | null, label: string) {
+  const g = reassigningOrderGuest.value;
+  if (!g || isReassigningOrder.value) return;
+  isReassigningOrder.value = true;
+  try {
+    const updated = await reassignOrderStationApi(g.id, targetStationId);
+    if (updated) emit('updated', [updated]);
+    emit('refresh');
+    closeReassignModal();
+    emit('toast', targetStationId
+      ? pick('Moved {name} to {tab}.', '{name} dipindahkan ke {tab}.', { name: guestName(g), tab: label })
+      : pick('Returned {name} to Queue.', '{name} dikembalikan ke Antrean.', { name: guestName(g) }));
+  } catch (err: any) {
+    emit('toast', err?.message || pick('Failed to move order.', 'Gagal memindahkan pesanan.'));
+  } finally {
+    isReassigningOrder.value = false;
+  }
+}
 
 const isScopedToStation = computed(() =>
   Boolean(String(props.stationId || '').trim() || String(props.stationLabel || '').trim())
@@ -3548,7 +3685,8 @@ function onFullscreenChange() {
 /* ---------- Keyboard Shortcuts ---------- */
 function onKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape') {
-    if (inspectingOrderId.value) closeOrderModal();
+    if (reassigningOrderId.value) closeReassignModal();
+    else if (inspectingOrderId.value) closeOrderModal();
     else if (pending.value) cancelConfirm();
     else if (result.value) dismissResult();
   } else if (e.key === 'Enter' && pending.value && document.activeElement !== inputRef.value) {
