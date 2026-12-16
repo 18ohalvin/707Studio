@@ -929,16 +929,34 @@ function rowHasEngravingItems(row: ServiceQueueCandidate): boolean {
   return false;
 }
 
+export interface ServiceStationSlot {
+  id: string;
+  label: string;
+}
+
+export interface ServiceEngravingAssignment {
+  rowId: string;
+  stationId: string;
+  stationLabel: string;
+  needsStatusPromotion: boolean;
+}
+
 /**
- * Pure FIFO multi-station promoter for Drop-Off & Pickup (Engraving) service queues.
- * Keeps up to `stations` (1..6) dropped-off guests actively in `queue_status = 'engraving'`
- * ordered by earliest drop-off (`checked_in_at ASC`, then `queue_number ASC`, then `created_at ASC`).
+ * Pure FIFO per-station auto-assignment for Drop-Off & Pickup (Engraving) service queues.
+ * Automatically fills active gate scanner stations (e.g. Tab 1..Tab 4) in FIFO order:
+ * - Orders #1..#N are assigned to stations 1..N automatically.
+ * - When a station finishes an order (Ready / Pick Up), its freed slot claims the oldest
+ *   waiting `admitted` order immediately.
  */
-export function pickNextServiceEngravingIds(
+export function assignServiceEngravingStations(
   rows: ReadonlyArray<ServiceQueueCandidate>,
-  opts: { stations?: number; isServiceFlow?: boolean } = {}
-): string[] {
-  const stations = Math.max(1, Math.min(6, Math.floor(Number(opts.stations) || 1)));
+  stationsInput: ReadonlyArray<ServiceStationSlot>,
+  opts: { isServiceFlow?: boolean; preferredStationId?: string | null } = {}
+): ServiceEngravingAssignment[] {
+  const stations: ServiceStationSlot[] = Array.isArray(stationsInput) && stationsInput.length > 0
+    ? stationsInput.slice(0, 12)
+    : [{ id: 'station-1', label: 'Station 1' }];
+
   const eligible = rows.filter(r => {
     if (!r || !r.id) return false;
     if (String(r.status || '').toLowerCase() === 'declined') return false;
@@ -947,23 +965,91 @@ export function pickNextServiceEngravingIds(
     return Boolean(opts.isServiceFlow) || rowHasEngravingItems(r);
   });
 
-  const activeCount = eligible.filter(r => String(r.queue_status || '').toLowerCase() === 'engraving').length;
-  const openSlots = Math.max(0, stations - activeCount);
-  if (openSlots <= 0) return [];
-
   const timeMs = (iso?: string | null) => {
     if (!iso) return Number.MAX_SAFE_INTEGER;
     const ms = Date.parse(iso);
     return Number.isNaN(ms) ? Number.MAX_SAFE_INTEGER : ms;
   };
+  const sortFifo = (a: ServiceQueueCandidate, b: ServiceQueueCandidate) =>
+    timeMs(a.checked_in_at) - timeMs(b.checked_in_at) ||
+    (Number(a.queue_number) || 999999) - (Number(b.queue_number) || 999999) ||
+    timeMs(a.created_at) - timeMs(b.created_at);
 
-  return eligible
+  const validStationIds = new Set(stations.map(s => s.id));
+  const engravingRows = eligible
+    .filter(r => String(r.queue_status || '').toLowerCase() === 'engraving')
+    .sort(sortFifo);
+  const admittedRows = eligible
     .filter(r => String(r.queue_status || '').toLowerCase() === 'admitted')
-    .sort((a, b) =>
-      timeMs(a.checked_in_at) - timeMs(b.checked_in_at) ||
-      (Number(a.queue_number) || 999999) - (Number(b.queue_number) || 999999) ||
-      timeMs(a.created_at) - timeMs(b.created_at)
-    )
-    .slice(0, openSlots)
-    .map(r => String(r.id));
+    .sort(sortFifo);
+
+  const busyStationIds = new Set<string>();
+  const untaggedEngravingRows: ServiceQueueCandidate[] = [];
+  for (const row of engravingRows) {
+    const rawForm = row.form_data;
+    const fd = typeof rawForm === 'string'
+      ? (() => { try { return JSON.parse(rawForm); } catch { return {}; } })()
+      : (rawForm || {});
+    const stId = String(fd?._assigned_station_id || '').trim();
+    if (stId && validStationIds.has(stId) && !busyStationIds.has(stId)) {
+      busyStationIds.add(stId);
+    } else {
+      untaggedEngravingRows.push(row);
+    }
+  }
+
+  let freeStations = stations.filter(s => !busyStationIds.has(s.id));
+  const pref = String(opts.preferredStationId || '').trim();
+  if (pref) {
+    const prefIdx = freeStations.findIndex(s => s.id === pref);
+    if (prefIdx > 0) {
+      const [picked] = freeStations.splice(prefIdx, 1);
+      freeStations = [picked, ...freeStations];
+    }
+  }
+
+  const assignments: ServiceEngravingAssignment[] = [];
+
+  for (const row of untaggedEngravingRows) {
+    const slot = freeStations.shift();
+    if (!slot) break;
+    assignments.push({
+      rowId: String(row.id),
+      stationId: slot.id,
+      stationLabel: slot.label,
+      needsStatusPromotion: false
+    });
+  }
+
+  for (const row of admittedRows) {
+    const slot = freeStations.shift();
+    if (!slot) break;
+    assignments.push({
+      rowId: String(row.id),
+      stationId: slot.id,
+      stationLabel: slot.label,
+      needsStatusPromotion: true
+    });
+  }
+
+  return assignments;
+}
+
+/**
+ * Pure FIFO multi-station promoter for Drop-Off & Pickup (Engraving) service queues.
+ * Keeps up to `stations` (1..12) dropped-off guests actively in `queue_status = 'engraving'`
+ * ordered by earliest drop-off (`checked_in_at ASC`, then `queue_number ASC`, then `created_at ASC`).
+ */
+export function pickNextServiceEngravingIds(
+  rows: ReadonlyArray<ServiceQueueCandidate>,
+  opts: { stations?: number; isServiceFlow?: boolean } = {}
+): string[] {
+  const stationCount = Math.max(1, Math.min(12, Math.floor(Number(opts.stations) || 1)));
+  const slots: ServiceStationSlot[] = Array.from({ length: stationCount }, (_, i) => ({
+    id: `station-${i + 1}`,
+    label: `Station ${i + 1}`
+  }));
+  return assignServiceEngravingStations(rows, slots, { isServiceFlow: opts.isServiceFlow })
+    .filter(a => a.needsStatusPromotion)
+    .map(a => a.rowId);
 }

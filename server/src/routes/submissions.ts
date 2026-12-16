@@ -111,7 +111,9 @@ import {
   evaluateRegistrationWindow,
   evaluateAccessGate,
   evaluateDoorHours,
-  pickNextServiceEngravingIds
+  pickNextServiceEngravingIds,
+  assignServiceEngravingStations,
+  type ServiceStationSlot
 } from '../queueManager.js';
 import { publicBaseUrl } from '../publicUrl.js';
 import {
@@ -1175,21 +1177,73 @@ async function campaignAndLiveLink(row: any, explicitBaseUrl?: string): Promise<
 }
 
 /**
- * Auto-promotes waiting dropped-off engraving/service guests (`admitted`) into active
- * `engraving` (`Now Engraving`) in strict FIFO order up to the campaign's configured
- * `engravingStations` count (Option A: 1..6 concurrent engraving machines).
+ * Resolves the active Gate Scanner stations assigned to a campaign in deterministic creation order
+ * (e.g. Tab 1, Tab 2, Tab 3, Tab 4). Falls back to 1 station when no gate accounts are assigned.
  */
-async function autoPromoteServiceEngraving(pageId: string, useDb: boolean): Promise<any[]> {
+async function getActiveServiceStations(pageId: string, useDb: boolean): Promise<ServiceStationSlot[]> {
+  if (!pageId) return [{ id: 'station-1', label: 'Station 1' }];
+  try {
+    if (useDb) {
+      const res = await pool.query(
+        `SELECT id, name, device_label
+           FROM users
+          WHERE role = 'gate'
+            AND assigned_project = $1
+            AND COALESCE(status, 'active') = 'active'
+            AND (expires_at IS NULL OR expires_at > NOW())
+          ORDER BY created_at ASC, id ASC
+          LIMIT 12`,
+        [pageId]
+      );
+      if (res.rows.length > 0) {
+        return res.rows.map((u: any, idx: number) => ({
+          id: String(u.id),
+          label: String(u.device_label || u.name || `Scanner ${idx + 1}`).trim()
+        }));
+      }
+    } else {
+      const users = readDataFile<any[]>('users.json', []);
+      const nowMs = Date.now();
+      const active = users
+        .filter((u: any) =>
+          String(u?.role) === 'gate' &&
+          String(u?.assignedProject || u?.assigned_project || '') === String(pageId) &&
+          String(u?.status || 'active') === 'active' &&
+          (!u?.expiresAt || new Date(u.expiresAt).getTime() > nowMs)
+        )
+        .sort((a: any, b: any) => new Date(a.createdAt || a.created_at || 0).getTime() - new Date(b.createdAt || b.created_at || 0).getTime())
+        .slice(0, 12);
+      if (active.length > 0) {
+        return active.map((u: any, idx: number) => ({
+          id: String(u.id),
+          label: String(u.deviceLabel || u.device_label || u.name || `Scanner ${idx + 1}`).trim()
+        }));
+      }
+    }
+  } catch (err: any) {
+    console.warn('[Submissions] getActiveServiceStations error:', err?.message || err);
+  }
+  return [{ id: 'station-1', label: 'Station 1' }];
+}
+
+/**
+ * Auto-promotes waiting dropped-off engraving/service guests (`admitted`) into active
+ * `engraving` (`Now Engraving`) in strict FIFO order and assigns each order to a specific
+ * free Gate Scanner station (`Tab 1`..`Tab N`). When a scanner finishes an order, its freed
+ * station automatically claims the next waiting order.
+ */
+async function autoPromoteServiceEngraving(
+  pageId: string,
+  useDb: boolean,
+  preferredStationId?: string | null
+): Promise<any[]> {
   if (!pageId) return [];
   try {
     const qs = await getQueueSettings(pageId);
     const doorMode = qs.rules?.door?.doorFlowMode;
     if (doorMode === 'counter_redeem') return [];
     const isServiceFlow = doorMode === 'service_dropoff';
-    const stations = Math.max(
-      1,
-      Math.min(6, Math.floor(Number(qs.rules?.door?.engravingStations ?? qs.engravingStations ?? 1) || 1))
-    );
+    const stations = await getActiveServiceStations(pageId, useDb);
 
     if (useDb) {
       return await withClient(pool, async (client) => {
@@ -1207,21 +1261,32 @@ async function autoPromoteServiceEngraving(pageId: string, useDb: boolean): Prom
                 AND queue_status IN ('admitted', 'engraving')`,
             [pageId]
           );
-          const promoteIds = pickNextServiceEngravingIds(rowsRes.rows || [], { stations, isServiceFlow });
-          if (!promoteIds.length) {
+          const assignments = assignServiceEngravingStations(rowsRes.rows || [], stations, {
+            isServiceFlow,
+            preferredStationId
+          });
+          if (!assignments.length) {
             await client.query('COMMIT');
             return [];
           }
-          const updated = await client.query(
-            `UPDATE submissions
-                SET queue_status = 'engraving'
-              WHERE id = ANY($1::text[])
-                AND queue_status = 'admitted'
-              RETURNING *`,
-            [promoteIds]
-          );
+          const updatedRows: any[] = [];
+          for (const a of assignments) {
+            const updated = await client.query(
+              `UPDATE submissions
+                  SET queue_status = 'engraving',
+                      form_data = COALESCE(form_data, '{}'::jsonb) || jsonb_build_object(
+                        '_assigned_station_id', $2::text,
+                        '_assigned_station', $3::text
+                      )
+                WHERE id = $1
+                  AND queue_status IN ('admitted', 'engraving')
+                RETURNING *`,
+              [a.rowId, a.stationId, a.stationLabel]
+            );
+            if (updated.rows[0]) updatedRows.push(updated.rows[0]);
+          }
           await client.query('COMMIT');
-          return updated.rows || [];
+          return updatedRows;
         } catch (err) {
           await client.query('ROLLBACK').catch(() => {});
           throw err;
@@ -1231,14 +1296,29 @@ async function autoPromoteServiceEngraving(pageId: string, useDb: boolean): Prom
 
     refreshMemory();
     const pageRows = inMemorySubmissions.filter(s => s && String(s.page_id) === String(pageId));
-    const promoteIds = pickNextServiceEngravingIds(pageRows, { stations, isServiceFlow });
-    if (!promoteIds.length) return [];
-    const promotedSet = new Set(promoteIds);
+    const assignments = assignServiceEngravingStations(pageRows, stations, {
+      isServiceFlow,
+      preferredStationId
+    });
+    if (!assignments.length) return [];
+    const byId = new Map(assignments.map(a => [a.rowId, a]));
     const promotedRows: any[] = [];
     for (let i = 0; i < inMemorySubmissions.length; i++) {
       const row = inMemorySubmissions[i];
-      if (row && promotedSet.has(String(row.id)) && row.queue_status === 'admitted') {
-        inMemorySubmissions[i] = { ...row, queue_status: 'engraving' };
+      const a = row ? byId.get(String(row.id)) : undefined;
+      if (row && a && (row.queue_status === 'admitted' || row.queue_status === 'engraving')) {
+        const prevFd = typeof row.form_data === 'string'
+          ? (() => { try { return JSON.parse(row.form_data); } catch { return {}; } })()
+          : (row.form_data || {});
+        inMemorySubmissions[i] = {
+          ...row,
+          queue_status: 'engraving',
+          form_data: {
+            ...prevFd,
+            _assigned_station_id: a.stationId,
+            _assigned_station: a.stationLabel
+          }
+        };
         promotedRows.push(inMemorySubmissions[i]);
       }
     }
@@ -3633,7 +3713,18 @@ submissionsRouter.get('/queue-settings', requireAuth, route('get queue settings'
   const pageId = String(req.query.page_id || '');
   if (!pageId) return res.status(400).json({ success: false, error: 'page_id is required' });
   const settings = await getQueueSettings(pageId);
-  return res.json({ success: true, data: settings });
+  const activeStations = await getActiveServiceStations(pageId, getDbStatus().isConnected);
+  const effectiveCount = activeStations.length;
+  return res.json({
+    success: true,
+    data: {
+      ...settings,
+      engravingStations: effectiveCount,
+      rules: settings.rules
+        ? { ...settings.rules, door: { ...settings.rules.door, engravingStations: effectiveCount } }
+        : settings.rules
+    }
+  });
 }));
 
 // POST /api/submissions/queue-settings
@@ -3938,8 +4029,10 @@ submissionsRouter.patch('/:id', requireAuth, route('update this guest', async (r
       void notifyPickupReady(result.rows[0], publicBaseUrl(req));
     }
 
+    const callerClaims = getClaims(res);
+    const preferredStationId = callerClaims?.role === 'gate' ? String(callerClaims.sub || '') : null;
     const promoted = (queue_status !== undefined || checked_in !== undefined || checked_out !== undefined)
-      ? await autoPromoteServiceEngraving(String(result.rows[0].page_id), true)
+      ? await autoPromoteServiceEngraving(String(result.rows[0].page_id), true, preferredStationId)
       : [];
     const promotedSelf = promoted.find(p => String(p.id) === String(result.rows[0].id));
     return res.json({
@@ -4010,8 +4103,10 @@ submissionsRouter.patch('/:id', requireAuth, route('update this guest', async (r
   if (queue_status === 'ready_pickup' && (prevQueueStatus !== 'ready_pickup' || force_notify === true)) {
     void notifyPickupReady(next, publicBaseUrl(req));
   }
+  const callerClaimsMem = getClaims(res);
+  const preferredStationIdMem = callerClaimsMem?.role === 'gate' ? String(callerClaimsMem.sub || '') : null;
   const promoted = (queue_status !== undefined || checked_in !== undefined || checked_out !== undefined)
-    ? await autoPromoteServiceEngraving(String(next.page_id), false)
+    ? await autoPromoteServiceEngraving(String(next.page_id), false, preferredStationIdMem)
     : [];
   const latestSelf = inMemorySubmissions[idx] || next;
   return res.json({

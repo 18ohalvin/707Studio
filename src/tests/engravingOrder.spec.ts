@@ -12,7 +12,7 @@ import {
   formatEngravingOrderExport
 } from '../utils/engravingDefaults.ts';
 import { publicEntry, ENGRAVING_KEY } from '../../server/src/submissionHelpers.ts';
-import { pickNextServiceEngravingIds } from '../../server/src/queueHelpers.ts';
+import { pickNextServiceEngravingIds, assignServiceEngravingStations } from '../../server/src/queueHelpers.ts';
 import { scrubSubmission } from '../../server/src/gateScrub.ts';
 import { extractSubmissionDate, isSubmissionForToday } from '../components/hub/hubUtils.ts';
 import { parseOpaqueCssColor } from '../utils/screenEyeDropper.ts';
@@ -237,8 +237,57 @@ describe('EngravingOrder widget & helpers', () => {
     expect(wrapper.text()).toContain('In Process');
     expect(wrapper.text()).toContain('Alvin Oh');
     expect(wrapper.text()).toContain('Now Engraving');
-    expect(wrapper.text()).toContain('Machines');
+    expect(wrapper.text()).not.toContain('Machines');
     wrapper.unmount();
+  });
+
+  it('auto-assigns 10 orders across 4 gate scanners (1->1, 2->2, 3->3, 4->4) and gives order #5 to Scanner 3 when #3 finishes', () => {
+    const stations = [
+      { id: 'gate-1', label: 'Tab 1' },
+      { id: 'gate-2', label: 'Tab 2' },
+      { id: 'gate-3', label: 'Tab 3' },
+      { id: 'gate-4', label: 'Tab 4' }
+    ];
+    const mk = (n: number, queueStatus = 'admitted', station?: { id: string; label: string }) => ({
+      id: `order-${n}`,
+      status: 'registered',
+      duplicate_of: null,
+      queue_number: n,
+      queue_status: queueStatus,
+      checked_in_at: `2026-12-16T03:${String(n).padStart(2, '0')}:00Z`,
+      checked_out_at: null,
+      created_at: `2026-12-16T02:${String(n).padStart(2, '0')}:00Z`,
+      form_data: {
+        [ENGRAVING_KEY]: [{ id: '1', text: `ITEM${n}`, fontId: 'font-1', fontName: 'Lato Heavy' }],
+        ...(station ? { _assigned_station_id: station.id, _assigned_station: station.label } : {})
+      }
+    });
+
+    // Step 1: 10 orders dropped off -> first 4 auto-assigned to Tab 1..Tab 4
+    const initial10 = Array.from({ length: 10 }, (_, i) => mk(i + 1, 'admitted'));
+    const firstBatch = assignServiceEngravingStations(initial10, stations, { isServiceFlow: true });
+    expect(firstBatch).toEqual([
+      { rowId: 'order-1', stationId: 'gate-1', stationLabel: 'Tab 1', needsStatusPromotion: true },
+      { rowId: 'order-2', stationId: 'gate-2', stationLabel: 'Tab 2', needsStatusPromotion: true },
+      { rowId: 'order-3', stationId: 'gate-3', stationLabel: 'Tab 3', needsStatusPromotion: true },
+      { rowId: 'order-4', stationId: 'gate-4', stationLabel: 'Tab 4', needsStatusPromotion: true }
+    ]);
+
+    // Step 2: Scanner 3 marks order #3 as ready_pickup -> order #5 auto-assigned to Tab 3!
+    const afterTab3Ready = [
+      mk(1, 'engraving', stations[0]),
+      mk(2, 'engraving', stations[1]),
+      mk(3, 'ready_pickup', stations[2]),
+      mk(4, 'engraving', stations[3]),
+      ...Array.from({ length: 6 }, (_, i) => mk(i + 5, 'admitted'))
+    ];
+    const nextBatch = assignServiceEngravingStations(afterTab3Ready, stations, {
+      isServiceFlow: true,
+      preferredStationId: 'gate-3'
+    });
+    expect(nextBatch).toEqual([
+      { rowId: 'order-5', stationId: 'gate-3', stationLabel: 'Tab 3', needsStatusPromotion: true }
+    ]);
   });
 
   it('gateGuard scrubSubmission keeps Engraving Order, queue_number, and queue_status while stripping PII', () => {

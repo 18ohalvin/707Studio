@@ -30,8 +30,7 @@ function allowed(method: string, path: string): boolean {
   if (method === 'POST' && (
     p === '/submissions/check-in' ||
     p === '/submissions/call-next' ||
-    p === '/submissions/call-batch' ||
-    p === '/submissions/queue-settings'
+    p === '/submissions/call-batch'
   )) return true;
   // Cancel a wrong admit or advance an engraving/service stage (body strictly scoped below).
   if (method === 'PATCH' && /^\/submissions\/[^/]+$/.test(p) && p !== '/submissions/check-in') return true;
@@ -85,19 +84,6 @@ export async function gateGuard(req: Request, res: Response, next: NextFunction)
       sanitized.queue_status = queue_status;
     }
     req.body = sanitized;
-  }
-
-  // On queue-settings POST, gate staff may only adjust active engraving station count (1..6).
-  if (req.method === 'POST' && path.replace(/\/+$/, '') === '/submissions/queue-settings' && req.body && typeof req.body === 'object') {
-    const rawStations = req.body?.settings?.engravingStations ?? req.body?.settings?.rules?.door?.engravingStations;
-    const clamped = Math.max(1, Math.min(6, Math.round(Number(rawStations) || 1)));
-    req.body = {
-      page_id: req.body.page_id,
-      settings: {
-        engravingStations: clamped,
-        rules: { door: { engravingStations: clamped } }
-      }
-    };
   }
 
   const originalJson = res.json.bind(res);

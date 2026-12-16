@@ -707,7 +707,7 @@
         <!-- TAB 3: INLINE CHECKED-IN LOG / IN PROCESS (Auto FIFO Queue)    -->
         <!-- ============================================================== -->
         <div v-show="activeTab === 'log'" class="flex-1 min-h-0 p-3.5 flex flex-col gap-2.5 overflow-hidden">
-          <!-- Engraving Multi-Station Bar (Option A: FIFO Shared Queue across 1–6 active machines) -->
+          <!-- Engraving Live Station Status Bar (Auto-scaled by assigned Gate Scanners — read-only) -->
           <div
             v-if="isServiceFlow"
             class="shrink-0 flex items-center justify-between gap-2 px-3 py-2 rounded-[12px] border-[0.5px]"
@@ -722,33 +722,13 @@
                 · {{ pick('{n} queued', '{n} antre', { n: waitingEngravingCount }) }}
               </span>
             </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <span class="text-[11px] font-medium" :class="mutedClass">{{ pick('Machines', 'Mesin') }}</span>
-              <div
-                class="inline-flex items-center rounded-full border-[0.5px] p-0.5"
-                :class="isDark ? 'bg-white/[0.06] border-white/[0.12]' : 'bg-white border-black/[0.09]'"
-              >
-                <button
-                  type="button"
-                  :disabled="engravingStations <= 1 || isSavingStations"
-                  @click="updateEngravingStations(engravingStations - 1)"
-                  class="size-[32px] rounded-full flex items-center justify-center text-[15px] font-medium cursor-pointer transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
-                  :class="isDark ? 'hover:bg-white/12 text-white' : 'hover:bg-black/[0.06] text-[#111111]'"
-                  :title="pick('Decrease active engraving machines', 'Kurangi jumlah mesin ukir aktif')"
-                >−</button>
-                <span class="min-w-[26px] text-center font-mono text-[13px] font-semibold tabular-nums">
-                  {{ engravingStations }}
-                </span>
-                <button
-                  type="button"
-                  :disabled="engravingStations >= 6 || isSavingStations"
-                  @click="updateEngravingStations(engravingStations + 1)"
-                  class="size-[32px] rounded-full flex items-center justify-center text-[15px] font-medium cursor-pointer transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
-                  :class="isDark ? 'hover:bg-white/12 text-white' : 'hover:bg-black/[0.06] text-[#111111]'"
-                  :title="pick('Increase active engraving machines (auto-promotes next in queue)', 'Tambah mesin ukir aktif (otomatis mulai antrean berikutnya)')"
-                >+</button>
-              </div>
-            </div>
+            <span
+              v-if="stationLabel"
+              class="shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border-[0.5px]"
+              :class="isDark ? 'bg-white/10 border-white/15 text-white' : 'bg-white border-black/10 text-[#111111]'"
+            >
+              {{ stationLabel }}
+            </span>
           </div>
 
           <div class="relative shrink-0">
@@ -782,9 +762,11 @@
               v-for="g in visibleLog"
               :key="g.id"
               class="flex items-center gap-3 py-3 px-2 rounded-[12px] transition-colors"
-              :class="isServiceFlow && g.queue_status === 'engraving'
-                ? (isDark ? 'bg-amber-500/[0.08]' : 'bg-amber-500/[0.06]')
-                : ''"
+              :class="isServiceFlow && isAssignedToThisStation(g) && g.queue_status === 'engraving'
+                ? (isDark ? 'bg-[#0D72CB]/20 ring-1 ring-[#0D72CB]/45' : 'bg-[#0D72CB]/[0.09] ring-1 ring-[#0D72CB]/30')
+                : (isServiceFlow && g.queue_status === 'engraving'
+                  ? (isDark ? 'bg-amber-500/[0.08]' : 'bg-amber-500/[0.06]')
+                  : '')"
             >
               <button
                 type="button"
@@ -814,8 +796,9 @@
                     >{{ pick('Pickup Ready', 'Siap Ambil') }}</span>
                     <span
                       v-else-if="g.queue_status === 'engraving'"
-                      class="shrink-0 px-1.5 py-[1px] rounded-[4px] text-[9.5px] font-semibold bg-amber-500/20 text-amber-600"
-                    >{{ pick('Now Engraving', 'Sedang Ukir') }}</span>
+                      class="shrink-0 px-1.5 py-[1px] rounded-[4px] text-[9.5px] font-semibold"
+                      :class="isAssignedToThisStation(g) ? 'bg-[#0D72CB] text-white' : 'bg-amber-500/20 text-amber-600'"
+                    >{{ assignedStationBadge(g) }}</span>
                     <span
                       v-else-if="isServiceFlow"
                       class="shrink-0 px-1.5 py-[1px] rounded-[4px] text-[9.5px] font-medium"
@@ -1677,9 +1660,9 @@ import { useThemeStore } from '../../stores/themeStore.ts';
 import { useI18n } from '../../i18n/index.ts';
 import VerificationOrbOverlay from '../editor/widgets/VerificationOrbOverlay.vue';
 import {
-  type Submission, type CheckInResult, type QueueSettingsData, checkInCode, patchSubmission, guestName, guestType, isVipGuest, guestLineLabel, guestEmail, accessId, initials,
+  type Submission, type CheckInResult, checkInCode, patchSubmission, guestName, guestType, isVipGuest, guestLineLabel, guestEmail, accessId, initials,
   formatTime, formatValue, normalizeStatus, findGuestsByShortCode, codeTail, phoneTail, maskEmail, alnum,
-  totalInsideGuests, isGuestInside, isGuestCheckedOut, fetchQueueSettings, saveQueueSettingsApi, callNextQueue, callBatchQueue,
+  totalInsideGuests, isGuestInside, isGuestCheckedOut, fetchQueueSettings, callNextQueue, callBatchQueue,
   getTodayDateStrings, extractSubmissionDate, isSubmissionForToday
 } from './hubUtils.ts';
 
@@ -1687,6 +1670,8 @@ const props = defineProps<{
   rows: Submission[];
   pageIds: string[] | null;
   operator: string;
+  stationId?: string;
+  stationLabel?: string;
   eventConfig?: EventConfig;
   standalone?: boolean;
   assignedMode?: 'in' | 'out' | 'both';
@@ -1762,9 +1747,38 @@ const isServiceFlow = computed(() =>
 );
 const pickupBusyId = ref<string | null>(null);
 const engravingStations = ref<number>(1);
-const isSavingStations = ref(false);
-const lastLoadedQueueSettings = ref<QueueSettingsData | null>(null);
 const inspectingOrderId = ref<string | null>(null);
+
+function assignedStationIdOf(g: Submission): string {
+  return String((g.form_data as any)?._assigned_station_id || '').trim();
+}
+
+function assignedStationLabelOf(g: Submission): string {
+  return String((g.form_data as any)?._assigned_station || '').trim();
+}
+
+function isAssignedToThisStation(g: Submission): boolean {
+  if (g.queue_status !== 'engraving') return false;
+  const myId = String(props.stationId || '').trim();
+  const myLabel = String(props.stationLabel || '').trim().toLowerCase();
+  const gId = assignedStationIdOf(g);
+  const gLabel = assignedStationLabelOf(g).toLowerCase();
+  if (myId && gId && myId === gId) return true;
+  if (myLabel && gLabel && myLabel === gLabel) return true;
+  return false;
+}
+
+function assignedStationBadge(g: Submission): string {
+  const stLabel = assignedStationLabelOf(g);
+  if (isAssignedToThisStation(g)) {
+    return stLabel
+      ? pick('Your Order · {st}', 'Pesananmu · {st}', { st: stLabel })
+      : pick('Your Order', 'Pesananmu');
+  }
+  return stLabel
+    ? pick('Engraving · {st}', 'Ukir · {st}', { st: stLabel })
+    : pick('Now Engraving', 'Sedang Ukir');
+}
 
 const inspectingOrderGuest = computed<Submission | null>(() => {
   if (!inspectingOrderId.value) return null;
@@ -1829,40 +1843,6 @@ async function undoInspectingOrder() {
   if (!g) return;
   closeOrderModal();
   await cancelEntry(g);
-}
-
-async function updateEngravingStations(nextRaw: number) {
-  const pageId = props.pageIds?.[0];
-  const next = Math.max(1, Math.min(6, Math.round(nextRaw)));
-  if (!pageId || next === engravingStations.value || isSavingStations.value) return;
-  const prev = engravingStations.value;
-  engravingStations.value = next;
-  isSavingStations.value = true;
-  try {
-    const baseRules = lastLoadedQueueSettings.value?.rules;
-    const saved = await saveQueueSettingsApi(pageId, {
-      engravingStations: next,
-      ...(baseRules
-        ? { rules: { ...baseRules, door: { ...baseRules.door, engravingStations: next } } }
-        : { rules: { door: { engravingStations: next } } as any })
-    });
-    if (saved) {
-      lastLoadedQueueSettings.value = saved;
-      const confirmed = Number(saved?.rules?.door?.engravingStations ?? saved?.engravingStations ?? next);
-      if (Number.isFinite(confirmed)) engravingStations.value = Math.max(1, Math.min(6, Math.round(confirmed)));
-    }
-    emit('refresh');
-    emit('toast', pick(
-      'Active engraving machines set to {n}.',
-      'Jumlah mesin ukir aktif diatur ke {n}.',
-      { n: engravingStations.value }
-    ));
-  } catch (err: any) {
-    engravingStations.value = prev;
-    emit('toast', err?.message || pick('Failed to update machines count.', 'Gagal memperbarui jumlah mesin.'));
-  } finally {
-    isSavingStations.value = false;
-  }
 }
 
 async function setServiceStage(g: Submission, stage: 'engraving' | 'ready_pickup') {
@@ -1942,7 +1922,6 @@ async function loadCapacitySettings() {
   if (!pageId) return;
   try {
     const s = await fetchQueueSettings(pageId);
-    if (s) lastLoadedQueueSettings.value = s;
     // Read the true Rules switches (`rules.queue.enabled` and `rules.door.venueCapEnabled`),
     // never legacy top-level defaults (which always carried enabled:true / maxCapacity:50).
     const rulesQueueOn = s?.rules?.queue?.enabled;
@@ -1952,8 +1931,8 @@ async function loadCapacitySettings() {
     const flowMode = s?.rules?.door?.doorFlowMode;
     doorFlowMode.value = flowMode === 'counter_redeem' || flowMode === 'smart_single' || flowMode === 'service_dropoff' ? flowMode : 'separate';
     const configuredStations = Number(s?.rules?.door?.engravingStations ?? s?.engravingStations);
-    if (!isSavingStations.value && Number.isFinite(configuredStations) && configuredStations >= 1) {
-      engravingStations.value = Math.max(1, Math.min(6, Math.round(configuredStations)));
+    if (Number.isFinite(configuredStations) && configuredStations >= 1) {
+      engravingStations.value = Math.max(1, Math.min(12, Math.round(configuredStations)));
     }
 
     const rulesAutoAdvance = s?.rules?.queue?.autoAdvanceOnScan;
@@ -2933,12 +2912,13 @@ let armTimer: ReturnType<typeof setTimeout> | null = null;
 const loggedIn = computed(() => {
   const list = activeRows.value.filter(r => isGuestInside(r) && !r.duplicate_of);
   if (isServiceFlow.value) {
-    // Shared FIFO work order across all engraving scanners:
-    // 0 = Now Engraving (oldest drop-off first), 1 = In Queue (oldest first), 2 = Pickup Ready
+    // Shared FIFO work order across all engraving scanners, with this tablet's own
+    // assigned active order pinned at the very top:
+    // 0 = Your Order (engraving on THIS station), 1 = Other Stations Engraving, 2 = In Queue, 3 = Pickup Ready
     const stageRank = (row: Submission) => {
-      if (row.queue_status === 'engraving') return 0;
-      if (row.queue_status === 'ready_pickup') return 2;
-      return 1;
+      if (row.queue_status === 'engraving') return isAssignedToThisStation(row) ? 0 : 1;
+      if (row.queue_status === 'ready_pickup') return 3;
+      return 2;
     };
     return list.sort((a, b) => {
       const rankDiff = stageRank(a) - stageRank(b);

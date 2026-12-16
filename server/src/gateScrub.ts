@@ -18,7 +18,9 @@ const KEPT_ANSWERS = [
   'Date',
   'selected_sessions',
   'Engraving Order',
-  'Menu Wishlist'
+  'Menu Wishlist',
+  '_assigned_station',
+  '_assigned_station_id'
 ];
 
 function safeParse(text: string): any {

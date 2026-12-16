@@ -20,7 +20,9 @@ import {
   extractPhoneNumber,
   normalizeWhatsAppNumber,
   formatWhatsAppDisplay,
-  pickNextServiceEngravingIds
+  pickNextServiceEngravingIds,
+  assignServiceEngravingStations,
+  type ServiceStationSlot
 } from './queueHelpers.js';
 
 export type { WhatsAppDeviceInfo, WhatsAppConnection, WhatsAppLogEntry, QueueSettings, CampaignRulesConfig };
@@ -38,7 +40,9 @@ export {
   extractPhoneNumber,
   normalizeWhatsAppNumber,
   formatWhatsAppDisplay,
-  pickNextServiceEngravingIds
+  pickNextServiceEngravingIds,
+  assignServiceEngravingStations,
+  type ServiceStationSlot
 };
 
 function mergeQueueSettings(stored: Partial<QueueSettings> = {}, existing: QueueSettings = DEFAULT_QUEUE_SETTINGS): QueueSettings {

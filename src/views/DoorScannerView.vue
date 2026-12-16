@@ -115,6 +115,8 @@
         :rows="rows"
         :page-ids="pageIds"
         :operator="operatorName"
+        :station-id="isGate ? String(authStore.currentUser?.id || '') : ''"
+        :station-label="isGate ? String(authStore.currentUser?.deviceLabel || authStore.currentUser?.name || '') : ''"
         :assigned-mode="authStore.currentUser?.stationMode"
         :event-config="selectedProject.event_config || selectedProject.pages?.[0]?.page_settings?.eventConfig"
         :has-engraving-widget="hasEngravingWidget"
