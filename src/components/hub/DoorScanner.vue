@@ -1006,7 +1006,7 @@
                   <p class="text-[11.5px] leading-tight truncate mt-0.5" :class="mutedClass">
                     <span class="font-mono">···{{ codeTail(g) }}</span>
                     · {{ formatTime(isOrderDone(g) ? (g.checked_out_at || g.checked_in_at) : g.checked_in_at) }}
-                    <template v-if="g.checked_in_by"> · {{ g.checked_in_by }}</template>
+                    <template v-if="!isServiceFlow && g.checked_in_by"> · {{ g.checked_in_by }}</template>
                   </p>
                   <p
                     v-if="isServiceFlow && guestEngravingCompact(g)"
