@@ -290,6 +290,110 @@ describe('EngravingOrder widget & helpers', () => {
     ]);
   });
 
+  it('scopes Gate Scanner In Process strictly to its own tab while All tab shows all orders + Done + tab badges', async () => {
+    setActivePinia(createPinia());
+    const nowIso = new Date().toISOString();
+    const wrapper = mount(DoorScanner, {
+      props: {
+        pageIds: ['page-engraving'],
+        operator: 'Engraver 1 · Tab 1',
+        stationId: 'gate-1',
+        stationLabel: 'Tab 1',
+        hasEngravingWidget: true,
+        rows: [
+          {
+            id: 'ord-6',
+            page_id: 'page-engraving',
+            ticket_code: 'STN-006',
+            status: 'registered',
+            queue_number: 6,
+            queue_status: 'engraving',
+            checked_in_at: nowIso,
+            checked_out_at: null,
+            created_at: nowIso,
+            form_data: {
+              fullName: 'Guest Six',
+              _assigned_station_id: 'gate-1',
+              _assigned_station: 'Tab 1',
+              [ENGRAVING_KEY]: [{ id: '1', text: 'SIX', fontId: 'font-1', fontName: 'Lato Heavy' }]
+            }
+          },
+          {
+            id: 'ord-1',
+            page_id: 'page-engraving',
+            ticket_code: 'STN-001',
+            status: 'registered',
+            queue_number: 1,
+            queue_status: 'ready_pickup',
+            checked_in_at: nowIso,
+            checked_out_at: null,
+            created_at: nowIso,
+            form_data: {
+              fullName: 'Guest One',
+              _assigned_station_id: 'gate-1',
+              _assigned_station: 'Tab 1',
+              [ENGRAVING_KEY]: [{ id: '1', text: 'ONE', fontId: 'font-1', fontName: 'Lato Heavy' }]
+            }
+          },
+          {
+            id: 'ord-4',
+            page_id: 'page-engraving',
+            ticket_code: 'STN-004',
+            status: 'registered',
+            queue_number: 4,
+            queue_status: 'engraving',
+            checked_in_at: nowIso,
+            checked_out_at: null,
+            created_at: nowIso,
+            form_data: {
+              fullName: 'Guest Four TabTwo',
+              _assigned_station_id: 'gate-2',
+              _assigned_station: 'Tab 2',
+              [ENGRAVING_KEY]: [{ id: '1', text: 'FOUR', fontId: 'font-1', fontName: 'Lato Heavy' }]
+            }
+          },
+          {
+            id: 'ord-2',
+            page_id: 'page-engraving',
+            ticket_code: 'STN-002',
+            status: 'registered',
+            queue_number: 2,
+            queue_status: 'completed',
+            checked_in_at: nowIso,
+            checked_out_at: nowIso,
+            created_at: nowIso,
+            form_data: {
+              fullName: 'Guest Two Done',
+              _assigned_station_id: 'gate-3',
+              _assigned_station: 'Tab 3',
+              [ENGRAVING_KEY]: [{ id: '1', text: 'TWO', fontId: 'font-1', fontName: 'Lato Heavy' }]
+            }
+          }
+        ] as any
+      }
+    });
+
+    // Default In Process tab on Tab 1 shows ONLY Tab 1's orders (Guest Six + Guest One)
+    const panel = wrapper.get('[data-testid="scanner-orders-panel"]');
+    expect(panel.text()).toContain('Guest Six');
+    expect(panel.text()).toContain('Your Order · Tab 1');
+    expect(panel.text()).toContain('Guest One');
+    expect(panel.text()).toContain('Pickup Ready · Tab 1');
+    expect(panel.text()).not.toContain('Guest Four TabTwo');
+    expect(panel.text()).not.toContain('Guest Two Done');
+
+    // Clicking All [4] tab shows every order including Tab 2's engraving and Tab 3's Done order
+    const allTabBtn = wrapper.findAll('button').find(b => b.text().includes('All') && b.text().includes('4'));
+    expect(allTabBtn).toBeTruthy();
+    await allTabBtn!.trigger('click');
+
+    expect(panel.text()).toContain('Guest Four TabTwo');
+    expect(panel.text()).toContain('Engraving · Tab 2');
+    expect(panel.text()).toContain('Guest Two Done');
+    expect(panel.text()).toContain('Done · Tab 3');
+    wrapper.unmount();
+  });
+
   it('gateGuard scrubSubmission keeps Engraving Order, queue_number, and queue_status while stripping PII', () => {
     const items = [{ id: '1', text: 'RAISSA', fontId: 'font-5', fontName: 'BlackJack', note: 'Quencher 40oz' }];
     const scrubbed = scrubSubmission({
