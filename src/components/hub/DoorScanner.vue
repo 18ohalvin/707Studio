@@ -2847,10 +2847,14 @@ async function submitCode(raw: string, partySize: number = 1, loaderStartedAt?: 
     let detail = '';
     if (kind === 'admitted') {
       const partyCount = guest?.party_size && Number(guest.party_size) > 1 ? Number(guest.party_size) : 0;
+      const assignedNum = guest ? getGuestQueueNumber(guest) : 0;
+      const assignedTag = assignedNum > 0 ? `#${String(assignedNum).padStart(3, '0')}` : '';
       detail = isRedeemed
         ? pick('Checked in & completed at {time}', 'Masuk & selesai pukul {time}', { time: formatTime(guest?.checked_in_at) })
         : (isServiceFlow.value
-          ? pick('Drop-off logged · Engraving started at {time}', 'Drop-off tercatat · Proses ukir dimulai pukul {time}', { time: formatTime(guest?.checked_in_at) })
+          ? (guest?.queue_status === 'engraving'
+            ? pick('{num}Now Engraving · Drop-off at {time}', '{num}Sedang Diukir · Drop-off pukul {time}', { num: assignedTag ? `Queue ${assignedTag} · ` : '', time: formatTime(guest?.checked_in_at) })
+            : pick('{num}Added to engraving queue at {time}', '{num}Masuk antrean ukir pukul {time}', { num: assignedTag ? `Queue ${assignedTag} · ` : '', time: formatTime(guest?.checked_in_at) }))
           : (partyCount
             ? pick('Checked in at {time} ({count} guests)', 'Check-in pukul {time} ({count} orang)', { time: formatTime(guest?.checked_in_at), count: partyCount })
             : pick('Checked in at {time}', 'Check-in pukul {time}', { time: formatTime(guest?.checked_in_at) })));

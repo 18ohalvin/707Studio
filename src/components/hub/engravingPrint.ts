@@ -1,5 +1,5 @@
 import { parseEngravingOrder, resolveEngravingFont } from '../../utils/engravingDefaults.ts';
-import { type Submission, guestName, guestType, accessId } from './hubUtils.ts';
+import { type Submission, guestName, accessId } from './hubUtils.ts';
 
 function escapePrintHtml(raw: unknown): string {
   return String(raw ?? '')
@@ -15,6 +15,11 @@ export interface PrintEngravingOptions {
   fallbackCampaignName?: string;
 }
 
+/**
+ * Compact 80mm × 50mm thermal label printer layout.
+ * Prints 1 crisp, high-contrast sticker per engraving item so engravers can stick
+ * each label directly onto its matching tumbler with zero overflow or wasted paper.
+ */
 export function printEngravingOrderSlips(
   candidates: Submission[],
   options: PrintEngravingOptions = {}
@@ -39,74 +44,68 @@ export function printEngravingOrderSlips(
     options.fallbackCampaignName ||
     '707 Activation';
 
-  const generatedAt = new Date().toLocaleString('en-GB', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit'
-  });
-
   const origin = typeof window !== 'undefined' && window.location?.origin ? window.location.origin : '';
   const blackJackFontUrl = `${origin}/fonts/blackjack.otf`;
 
-  const slipsHtml = orders.map(({ guest, items }) => {
-    const tier = guestType(guest);
+  const labels: string[] = [];
+
+  for (const { guest, items } of orders) {
     const queueLabel = guest.queue_number ? `#${String(guest.queue_number).padStart(3, '0')}` : '';
-    const rowsHtml = items.map((item, idx) => {
+    const fullCode = accessId(guest);
+    const shortCode = fullCode.length > 7 ? fullCode.slice(-7) : fullCode;
+    const totalItems = items.length;
+
+    items.forEach((item, idx) => {
       const fontSpec = resolveEngravingFont(item.fontId);
+      const len = item.text.length;
+      // Auto-scale preview size so short & long engraving texts fill 80×50mm cleanly without clipping
+      const basePt = len <= 5 ? 24 : len <= 9 ? 20 : len <= 14 ? 16 : 13;
+      const scaledPt = Math.round(basePt * (fontSpec.summaryScale ?? 1));
       const previewStyle = [
         `font-family:${fontSpec.fontFamily}`,
         `font-weight:${fontSpec.fontWeight ?? 400}`,
         `font-style:${fontSpec.fontStyle ?? 'normal'}`,
-        `letter-spacing:${fontSpec.letterSpacing ?? '0.02em'}`
+        `letter-spacing:${fontSpec.letterSpacing ?? '0.01em'}`,
+        `font-size:${scaledPt}pt`
       ].join(';');
-      return `
-        <tr>
-          <td class="col-num">${idx + 1}.</td>
-          <td class="col-text">
-            <div class="engraving-preview" style="${escapePrintHtml(previewStyle)}">${escapePrintHtml(item.text)}</div>
-            <div class="engraving-raw">EXACT TEXT: <strong>${escapePrintHtml(item.text)}</strong> · ${item.text.length} chars</div>
-            ${item.note ? `<div class="engraving-raw" style="margin-top:3px;color:#111;">PRODUCT / NOTE: <strong>${escapePrintHtml(item.note)}</strong></div>` : ''}
-          </td>
-          <td class="col-font">${escapePrintHtml(item.fontName)}</td>
-        </tr>`;
-    }).join('');
 
-    return `
-      <section class="slip">
-        <header class="slip-head">
-          <div>
-            <div class="slip-eyebrow">${escapePrintHtml(campaignName)} · ENGRAVING WORK ORDER</div>
-            <h2 class="slip-guest">${escapePrintHtml(guestName(guest))}</h2>
-          </div>
-          <div class="slip-badges">
-            ${queueLabel ? `<span class="badge badge-queue">${escapePrintHtml(queueLabel)}</span>` : ''}
-            ${tier ? `<span class="badge">${escapePrintHtml(tier.toUpperCase())}</span>` : ''}
-            <span class="badge badge-code">${escapePrintHtml(accessId(guest))}</span>
-          </div>
-        </header>
-        <table class="slip-table">
-          <thead>
-            <tr>
-              <th class="col-num">#</th>
-              <th>ENGRAVING TEXT</th>
-              <th class="col-font">FONT</th>
-            </tr>
-          </thead>
-          <tbody>${rowsHtml}</tbody>
-        </table>
-      </section>`;
-  }).join('');
+      labels.push(`
+        <section class="label">
+          <header class="label-top">
+            <div class="label-who">
+              ${queueLabel ? `<span class="q-badge">${escapePrintHtml(queueLabel)}</span>` : ''}
+              <span class="guest-name">${escapePrintHtml(guestName(guest))}</span>
+            </div>
+            <div class="label-meta-right">
+              ${totalItems > 1 ? `<span class="item-idx">${idx + 1}/${totalItems}</span>` : ''}
+              <span class="code-tag">${escapePrintHtml(shortCode)}</span>
+            </div>
+          </header>
+
+          <main class="label-center">
+            <div class="engraving-preview" style="${escapePrintHtml(previewStyle)}">${escapePrintHtml(item.text)}</div>
+          </main>
+
+          <footer class="label-foot">
+            <div class="foot-row">
+              <span class="foot-font">${escapePrintHtml(item.fontName)}</span>
+              <span class="foot-exact">TXT: <strong>${escapePrintHtml(item.text)}</strong> (${len})</span>
+            </div>
+            ${item.note ? `<div class="foot-note">NOTE: <strong>${escapePrintHtml(item.note)}</strong></div>` : ''}
+          </footer>
+        </section>
+      `);
+    });
+  }
 
   const html = `<!doctype html>
 <html>
 <head>
   <meta charset="utf-8" />
-  <title>${escapePrintHtml(campaignName)} — Engraving Orders (${orders.length})</title>
+  <title>${escapePrintHtml(campaignName)} — Thermal Labels (${labels.length})</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Inter:wght@400;500;600;700&family=Lato:wght@900&family=Lobster&family=Pinyon+Script&family=Yellowtail&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Inter:wght@500;600;700;800&family=Lato:wght@900&family=Lobster&family=Pinyon+Script&family=Yellowtail&display=swap" rel="stylesheet" />
   <style>
     @font-face {
       font-family: 'BlackJack';
@@ -115,41 +114,178 @@ export function printEngravingOrderSlips(
       font-style: normal;
       font-display: swap;
     }
-    * { box-sizing: border-box; }
-    body { margin: 0; padding: 28px; font-family: 'Helvetica Neue', Helvetica, Inter, Arial, sans-serif; color: #111; background: #fff; }
-    .sheet-meta { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 14px; margin-bottom: 20px; border-bottom: 1px solid #111; font-size: 11px; color: #555; text-transform: uppercase; letter-spacing: 0.04em; }
-    .slip { border: 1px solid #d4d4d8; padding: 18px 20px; margin-bottom: 18px; page-break-inside: avoid; break-inside: avoid; }
-    .slip-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 0.5px solid #e4e4e7; }
-    .slip-eyebrow { font-size: 10px; color: #737373; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; }
-    .slip-guest { margin: 0; font-size: 18px; font-weight: 600; text-transform: uppercase; color: #111; }
-    .slip-badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-    .badge { display: inline-block; padding: 4px 8px; font-size: 11px; font-weight: 600; border: 1px solid #111; text-transform: uppercase; font-variant-numeric: tabular-nums; }
-    .badge-queue { background: #111; color: #fff; }
-    .badge-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-    .slip-table { width: 100%; border-collapse: collapse; }
-    .slip-table th { text-align: left; font-size: 10px; font-weight: 600; color: #737373; text-transform: uppercase; letter-spacing: 0.05em; padding: 0 0 8px 0; border-bottom: 1px solid #e4e4e7; }
-    .slip-table td { padding: 12px 0; border-bottom: 0.5px solid #f0f0f2; vertical-align: middle; }
-    .slip-table tr:last-child td { border-bottom: none; padding-bottom: 2px; }
-    .col-num { width: 32px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: #737373; }
-    .col-font { width: 180px; text-align: right; font-size: 12px; font-weight: 600; text-transform: uppercase; color: #111; }
-    .engraving-preview { font-size: 24px; line-height: 1.45; padding: 4px 8px; margin: 0 -8px 4px -8px; color: #000; overflow: visible; }
-    .engraving-raw { font-size: 10.5px; color: #666; }
-    @media print {
-      body { padding: 12px; }
-      @page { margin: 12mm; }
+    @page {
+      size: 80mm 50mm;
+      margin: 0;
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #fff;
+      color: #000;
+      font-family: 'Inter', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    }
+    .label {
+      width: 80mm;
+      height: 50mm;
+      padding: 2.8mm 3.2mm 2.6mm 3.2mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+      background: #fff;
+      color: #000;
+      page-break-after: always;
+      break-after: page;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .label:last-child {
+      page-break-after: auto;
+      break-after: auto;
+    }
+    .label-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 2mm;
+      padding-bottom: 1.6mm;
+      border-bottom: 0.4mm solid #000;
+      flex-shrink: 0;
+    }
+    .label-who {
+      display: flex;
+      align-items: center;
+      gap: 1.6mm;
+      min-width: 0;
+      flex: 1;
+    }
+    .q-badge {
+      display: inline-block;
+      background: #000;
+      color: #fff;
+      font-size: 9pt;
+      font-weight: 800;
+      line-height: 1;
+      padding: 1mm 1.6mm;
+      border-radius: 1mm;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+    .guest-name {
+      font-size: 8.5pt;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: #000;
+    }
+    .label-meta-right {
+      display: flex;
+      align-items: center;
+      gap: 1.4mm;
+      flex-shrink: 0;
+    }
+    .item-idx {
+      font-size: 7.5pt;
+      font-weight: 800;
+      border: 0.35mm solid #000;
+      padding: 0.4mm 1.1mm;
+      border-radius: 0.8mm;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+    .code-tag {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 7.5pt;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: #000;
+    }
+    .label-center {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 1mm 1.5mm;
+      overflow: visible;
+    }
+    .engraving-preview {
+      line-height: 1.25;
+      color: #000;
+      max-width: 100%;
+      padding: 0.8mm 2mm;
+      white-space: nowrap;
+      overflow: visible;
+    }
+    .label-foot {
+      border-top: 0.35mm solid #000;
+      padding-top: 1.5mm;
+      display: flex;
+      flex-direction: column;
+      gap: 0.8mm;
+      flex-shrink: 0;
+    }
+    .foot-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 2mm;
+      font-size: 7.5pt;
+      line-height: 1.2;
+    }
+    .foot-font {
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+    }
+    .foot-exact {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 7pt;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .foot-note {
+      font-size: 7.5pt;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: #000;
+    }
+    @media screen {
+      body {
+        background: #e5e5e5;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+      }
+      .label {
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14);
+        border-radius: 3px;
+      }
     }
   </style>
 </head>
 <body>
-  <div class="sheet-meta">
-    <span><strong>${escapePrintHtml(campaignName)}</strong> · ${orders.length} ${orders.length === 1 ? 'Order' : 'Orders'}</span>
-    <span>Printed ${escapePrintHtml(generatedAt)}</span>
-  </div>
-  ${slipsHtml}
+  ${labels.join('')}
 </body>
 </html>`;
 
-  const printWin = window.open('', '_blank', 'width=900,height=740');
+  const printWin = window.open('', '_blank', 'width=420,height=340');
   if (printWin) {
     printWin.document.open();
     printWin.document.write(html);
@@ -166,7 +302,7 @@ export function printEngravingOrderSlips(
     } else {
       setTimeout(triggerPrint, 380);
     }
-    return { printed: orders.length, emptyCandidates: false };
+    return { printed: labels.length, emptyCandidates: false };
   }
 
   // Fallback hidden iframe if browser blocks popups
@@ -195,5 +331,5 @@ export function printEngravingOrderSlips(
     frame.remove();
   }
 
-  return { printed: orders.length, emptyCandidates: false };
+  return { printed: labels.length, emptyCandidates: false };
 }

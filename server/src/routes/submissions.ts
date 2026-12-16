@@ -7,7 +7,7 @@ import { pool, getDbStatus } from '../db.js';
 import { readDataFile, writeDataFile } from '../fileStorage.js';
 import { requireAuth, getClaims, optionalClaims } from '../auth.js';
 import { accessiblePageIds, canAccessProject, canViewPublicPage, findProjectForEntry } from '../access.js';
-import { PLACEHOLDER_EMAIL, WISHLIST_KEY, emailKeyOf, clientKeyOf, phoneKeyOf, publicEntry, stripInternal, normalizeAccessCodeAlnum, formatAccessCode } from '../submissionHelpers.js';
+import { PLACEHOLDER_EMAIL, WISHLIST_KEY, ENGRAVING_KEY, emailKeyOf, clientKeyOf, phoneKeyOf, publicEntry, stripInternal, normalizeAccessCodeAlnum, formatAccessCode } from '../submissionHelpers.js';
 import { extractProjectVipConfig, isValidVipToken } from '../vipAccess.js';
 import {
   sendPassEmail,
@@ -193,18 +193,28 @@ async function scopedPageIds(req: Request, res: Response, strict: boolean, write
 const inScope = (scope: string[] | null, pageId: string) => scope === null || scope.includes(pageId);
 
 /** The existing entry for this visit's key, this email, or ticket code, if either has registered already. */
-async function findExisting(pageId: string, clientKey: string | null, emailKey: string | null, ticketCode?: string | null) {
+async function findExisting(
+  pageId: string,
+  clientKey: string | null,
+  emailKey: string | null,
+  ticketCode?: string | null,
+  activeOnly = false
+) {
   const cleanCode = ticketCode ? ticketCode.trim().toLowerCase() : null;
   if (!clientKey && !emailKey && !cleanCode) return null;
+  const activeClause = activeOnly
+    ? `AND status <> 'declined' AND checked_out_at IS NULL AND COALESCE(queue_status, 'waiting') <> 'completed'`
+    : '';
   const result = await pool.query(
     `SELECT * FROM submissions
       WHERE page_id = $1
+        ${activeClause}
         AND (
           ($2::text IS NOT NULL AND client_key = $2::text) OR 
           ($3::text IS NOT NULL AND email_key = $3::text) OR
           ($4::text IS NOT NULL AND LOWER(ticket_code) = $4::text)
         )
-      ORDER BY created_at ASC, id ASC
+      ORDER BY created_at DESC, id DESC
       LIMIT 1`,
     [pageId, clientKey, emailKey, cleanCode]
   );
@@ -212,14 +222,18 @@ async function findExisting(pageId: string, clientKey: string | null, emailKey: 
 }
 
 /** Checks whether an active registration on this campaign already uses the same normalised WhatsApp number. */
-async function findExistingByPhone(pageId: string, phoneKey: string | null) {
+async function findExistingByPhone(pageId: string, phoneKey: string | null, activeOnly = false) {
   if (!phoneKey) return null;
+  const activeClause = activeOnly
+    ? `AND status <> 'declined' AND checked_out_at IS NULL AND COALESCE(queue_status, 'waiting') <> 'completed'`
+    : '';
   const result = await pool.query(
     `SELECT * FROM submissions
       WHERE page_id = $1
         AND phone_key = $2::text
         AND duplicate_of IS NULL
-      ORDER BY created_at ASC, id ASC
+        ${activeClause}
+      ORDER BY created_at DESC, id DESC
       LIMIT 1`,
     [pageId, phoneKey]
   );
@@ -1707,11 +1721,17 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
   const isExplicitPassBranch =
     String(submission_type || '').toLowerCase() === 'pass' ||
     String(answers._pass_mode || '').toLowerCase() === 'ticket';
-  const queueNumber = isExplicitPassBranch ? null : await getNextQueueNumber(pageId, store === 'db', eventDate);
+  const hasEngravingPayload = Array.isArray(answers[ENGRAVING_KEY]) && answers[ENGRAVING_KEY].length > 0;
+  const isServiceOrder =
+    rules?.door?.doorFlowMode === 'service_dropoff' ||
+    (hasEngravingPayload && rules?.door?.doorFlowMode !== 'counter_redeem');
+  // Service/Engraving drop-off orders do NOT get a queue number on registration —
+  // their queue number is assigned in arrival order when the engraver scans their Drop-Off QR.
+  const queueNumber = (isExplicitPassBranch || isServiceOrder) ? null : await getNextQueueNumber(pageId, store === 'db', eventDate);
 
-  const dupEnabled = rules?.duplicateGuard?.enabled !== false;
-  const dupMatchBy = rules?.duplicateGuard?.matchBy || 'both';
-  const dupOnMatch = rules?.duplicateGuard?.onDuplicate || 'return_existing';
+  const dupEnabled = rules?.duplicateGuard?.enabled !== false || isServiceOrder;
+  const dupMatchBy = isServiceOrder ? 'both' : (rules?.duplicateGuard?.matchBy || 'both');
+  const dupOnMatch = isServiceOrder ? 'return_existing' : (rules?.duplicateGuard?.onDuplicate || 'return_existing');
 
   const draft = () => ({
     id: `sub-${Date.now()}-${crypto.randomBytes(5).toString('hex')}`,
@@ -1791,7 +1811,7 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
   if (store === 'db') {
     const isRequeue = req.body?.requeue === true;
     const existing = dupEnabled && (dupMatchBy === 'email' || dupMatchBy === 'both')
-      ? await findExisting(pageId, clientKey, emailKey, req.body?.ticket_code)
+      ? await findExisting(pageId, clientKey, emailKey, req.body?.ticket_code, isServiceOrder)
       : null;
     if (existing) {
       if (existing.queue_status === 'expired' || isRequeue) {
@@ -1858,7 +1878,7 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
     }
 
     if (dupEnabled && phoneKey && (dupMatchBy === 'phone' || dupMatchBy === 'both')) {
-      const existingByPhone = await findExistingByPhone(pageId, phoneKey);
+      const existingByPhone = await findExistingByPhone(pageId, phoneKey, isServiceOrder);
       if (existingByPhone && existingByPhone.queue_status !== 'expired' && !isRequeue) {
         return dupOnMatch === 'return_existing' ? alreadyRecorded(existingByPhone) : duplicatePhoneRefusal();
       }
@@ -1948,9 +1968,11 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
   // Development without a database.
   refreshMemory();
   const codeParam = typeof req.body?.ticket_code === 'string' ? req.body.ticket_code.trim().toLowerCase() : null;
+  const isCompletedForService = (s: any) =>
+    isServiceOrder && (s.status === 'declined' || Boolean(s.checked_out_at) || String(s.queue_status || '') === 'completed');
   const existing = dupEnabled && (dupMatchBy === 'email' || dupMatchBy === 'both')
     ? inMemorySubmissions.find(
-      s => s.page_id === pageId && (
+      s => s.page_id === pageId && !isCompletedForService(s) && (
         (clientKey && s.client_key === clientKey) ||
         (emailKey && s.email_key === emailKey) ||
         (codeParam && String(s.ticket_code || '').trim().toLowerCase() === codeParam)
@@ -2010,7 +2032,10 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
 
   if (dupEnabled && phoneKey && (dupMatchBy === 'phone' || dupMatchBy === 'both')) {
     const existingByPhone = inMemorySubmissions.find(
-      s => s.page_id === pageId && !s.duplicate_of && (s.phone_key || phoneKeyOf(s.form_data)) === phoneKey
+      s => s.page_id === pageId &&
+        !s.duplicate_of &&
+        !isCompletedForService(s) &&
+        (s.phone_key ?? phoneKeyOf(s.form_data)) === phoneKey
     );
     if (existingByPhone && existingByPhone.queue_status !== 'expired' && req.body?.requeue !== true) {
       return dupOnMatch === 'return_existing' ? alreadyRecorded(existingByPhone) : duplicatePhoneRefusal();
@@ -2811,16 +2836,32 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
         }
       }
 
+      const rowFormData = typeof row.form_data === 'string' ? (() => { try { return JSON.parse(row.form_data); } catch { return {}; } })() : (row.form_data || {});
+      const isServiceRow =
+        doorRules?.doorFlowMode === 'service_dropoff' ||
+        (Array.isArray(rowFormData?.[ENGRAVING_KEY]) && rowFormData[ENGRAVING_KEY].length > 0 && !isCounterRedeem);
+      const needsDropoffQueueNumber =
+        !isCounterRedeem &&
+        isServiceRow &&
+        (row.queue_number == null || Number(row.queue_number) <= 0);
+      const dropoffEventDate = queueRules?.numberingMode === 'daily_reset'
+        ? new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' })
+        : undefined;
+      const assignedDropoffQueueNumber = needsDropoffQueueNumber
+        ? await getNextQueueNumber(String(row.page_id), true, dropoffEventDate)
+        : null;
+
       const upd = await pool.query(
         `UPDATE submissions
             SET checked_in_at = ${scanMode === 'single' ? 'COALESCE(checked_in_at, NOW())' : 'NOW()'},
                 checked_in_by = $2,
                 checked_out_at = ${isCounterRedeem ? 'NOW()' : 'NULL'},
                 party_size = $3,
+                queue_number = COALESCE(queue_number, $4),
                 queue_status = ${isCounterRedeem ? "'completed'" : "'admitted'"}
           WHERE id = $1
           RETURNING *`,
-        [row.id, operator, partySize]
+        [row.id, operator, partySize, assignedDropoffQueueNumber]
       );
       if (!upd.rows[0]) return res.json({ success: false, result: 'already', data: normalizeRow(row) });
 
@@ -2850,12 +2891,28 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
       });
     }
     // mode === 'out' - Preserve checked_in_at timestamp, record checked_out_at!
+    // On service/engraving flows, clear active duplicate-lock keys (email_key, phone_key, client_key)
+    // once Pickup QR is completed while preserving all form_data so the guest can register a new order later.
+    const outQs = await getQueueSettings(String(row.page_id));
+    const outFormData = typeof row.form_data === 'string' ? (() => { try { return JSON.parse(row.form_data); } catch { return {}; } })() : (row.form_data || {});
+    const isServiceCheckout =
+      outQs?.rules?.door?.doorFlowMode === 'service_dropoff' ||
+      (Array.isArray(outFormData?.[ENGRAVING_KEY]) && outFormData[ENGRAVING_KEY].length > 0);
     const upd = await pool.query(
-      `UPDATE submissions
-          SET checked_out_at = NOW(),
-              queue_status = 'completed'
-        WHERE id = $1
-        RETURNING *`,
+      isServiceCheckout
+        ? `UPDATE submissions
+              SET checked_out_at = NOW(),
+                  queue_status = 'completed',
+                  email_key = NULL,
+                  phone_key = NULL,
+                  client_key = NULL
+            WHERE id = $1
+            RETURNING *`
+        : `UPDATE submissions
+              SET checked_out_at = NOW(),
+                  queue_status = 'completed'
+            WHERE id = $1
+            RETURNING *`,
       [row.id]
     );
     if (upd.rows[0]) {
@@ -2977,6 +3034,21 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
       }
     }
 
+    const curFormData = typeof current.form_data === 'string' ? (() => { try { return JSON.parse(current.form_data); } catch { return {}; } })() : (current.form_data || {});
+    const isServiceRow =
+      doorRules?.doorFlowMode === 'service_dropoff' ||
+      (Array.isArray(curFormData?.[ENGRAVING_KEY]) && curFormData[ENGRAVING_KEY].length > 0 && !isCounterRedeem);
+    const needsDropoffQueueNumber =
+      !isCounterRedeem &&
+      isServiceRow &&
+      (current.queue_number == null || Number(current.queue_number) <= 0);
+    const dropoffEventDate = queueRules?.numberingMode === 'daily_reset'
+      ? new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' })
+      : undefined;
+    const assignedDropoffQueueNumber = needsDropoffQueueNumber
+      ? await getNextQueueNumber(String(current.page_id), false, dropoffEventDate)
+      : current.queue_number;
+
     const nowIso = new Date().toISOString();
     inMemorySubmissions[idx] = {
       ...current,
@@ -2984,6 +3056,7 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
       checked_in_by: operator,
       checked_out_at: isCounterRedeem ? nowIso : null,
       party_size: partySize,
+      queue_number: assignedDropoffQueueNumber ?? current.queue_number ?? null,
       queue_status: isCounterRedeem ? 'completed' : 'admitted'
     };
     persistMemory();
@@ -3009,10 +3082,16 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
       data: normalizeRow(inMemorySubmissions[idx])
     });
   }
+  const outMemQs = await getQueueSettings(String(current.page_id));
+  const outMemFormData = typeof current.form_data === 'string' ? (() => { try { return JSON.parse(current.form_data); } catch { return {}; } })() : (current.form_data || {});
+  const isServiceCheckout =
+    outMemQs?.rules?.door?.doorFlowMode === 'service_dropoff' ||
+    (Array.isArray(outMemFormData?.[ENGRAVING_KEY]) && outMemFormData[ENGRAVING_KEY].length > 0);
   inMemorySubmissions[idx] = {
     ...current,
     checked_out_at: new Date().toISOString(),
-    queue_status: 'completed'
+    queue_status: 'completed',
+    ...(isServiceCheckout ? { email_key: null, phone_key: null, client_key: null } : {})
   };
   persistMemory();
   await autoPromoteServiceEngraving(current.page_id, false);

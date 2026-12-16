@@ -1847,7 +1847,7 @@
 
             <!-- 8. ActionButton Widget (707 Standard Action Button - Figma Node 244:11560) -->
             <div 
-              v-else-if="widget.type === 'ActionButton' && widget.props.positionMode !== 'sticky-bottom'" 
+              v-else-if="widget.type === 'ActionButton' && widget.props.positionMode !== 'sticky-bottom' && widget.props.ctaPositionMode !== 'sticky-bottom'" 
               class="relative w-full px-[24px] py-[4px] select-none group/btn"
               @click.stop="handleActionButtonClick(widget)"
               data-node-id="244:11560"
@@ -2682,7 +2682,10 @@ more</span>
                     </div>
 
                     <div class="relative z-10 w-full flex flex-col items-center gap-[8px]">
-                      <span class="font-707 font-medium text-[28px] leading-none text-black tabular-nums">
+                      <span
+                        v-if="getQueueStatus(widget).kind !== 'dropoff' && getQueueStatus(widget).myNumber > 0"
+                        class="font-707 font-medium text-[28px] leading-none text-black tabular-nums"
+                      >
                         #{{ String(getQueueStatus(widget).myNumber).padStart(3, '0') }}
                       </span>
 
@@ -3187,10 +3190,10 @@ more</span>
             </div>
           </div>
 
-          <!-- Physical Bottom Clearance Spacer for Sticky Bottom Button: 64px gap + 60px button + 16px bottom inset = 140px -->
+          <!-- Physical Bottom Clearance Spacer for Sticky Bottom Button: 64px gap + 60px flush button = 124px -->
           <div 
             v-if="stickyButtonForThisPage && !isLastWidgetHero && !isMenuCatalogFocusedPage" 
-            class="h-[140px] w-full shrink-0 pointer-events-none" 
+            class="h-[124px] w-full shrink-0 pointer-events-none" 
             aria-hidden="true" 
           />
           <!-- Exclusive 32px bottom padding spacer when the latest order of widgets is a text widget and no sticky button -->
@@ -5838,25 +5841,17 @@ const artboardScrollContainerStyle = computed<Record<string, string>>(() => {
   if (isTicketPage.value || isCoverHeaderPage.value || isVerificationFocusedPage.value) {
     return base;
   }
-  // Pages 2+ (no 707 header bar):
-  // 1) Studio iPhone Preview Mockup: 46px Dynamic Island bar + 18px = 64px total
-  if (props.isPreviewModal) {
-    base.paddingTop = '18px';
-    return base;
-  }
-  // 2) Live guest mobile page: iPhone standalone clears Dynamic Island; browser & Android use generous 48px clearance
+  // All active headerless pages across every canvas (Editor, Mini Overview, Preview Modal, Live Mobile)
+  // default strictly to 32px top padding (clearing Dynamic Island only in installed iOS standalone PWA).
   if (props.isLivePage) {
-    if (detectedMobilePlatform.value === 'ios') {
-      base.paddingTop = isStandaloneDisplay.value
-        ? 'max(64px, calc(env(safe-area-inset-top, 46px) + 8px))'
-        : '48px';
+    if (detectedMobilePlatform.value === 'ios' && isStandaloneDisplay.value) {
+      base.paddingTop = 'max(32px, calc(env(safe-area-inset-top, 0px) + 16px))';
     } else {
-      base.paddingTop = '48px';
+      base.paddingTop = '32px';
     }
     return base;
   }
-  // 3) Editor Canvas / Mini Overview: clean 48px top clearance on headerless active pages
-  base.paddingTop = '48px';
+  base.paddingTop = '32px';
   return base;
 });
 
@@ -9508,7 +9503,11 @@ function removeRegistrationFormFile(widget: any, field: any, index = 0) {
 
 const inFlowWidgets = computed(() => {
   return activePage.value.widget_tree.filter(
-    w => !w.isHidden && w.type !== 'ModalOverlay' && !(w.type === 'ActionButton' && w.props?.positionMode === 'sticky-bottom')
+    w => !w.isHidden &&
+      w.type !== 'ModalOverlay' &&
+      w.type !== 'StickyCtaDrawer' &&
+      w.type !== 'PassCTA' &&
+      !(w.type === 'ActionButton' && (w.props?.positionMode === 'sticky-bottom' || w.props?.ctaPositionMode === 'sticky-bottom'))
   );
 });
 
@@ -10309,16 +10308,16 @@ const isStickyBarTransparent = computed(() => {
 });
 
 /**
- * Floating sticky bottom CTA bar always sits 16px above the bottom of the screen
- * (and clears iOS home indicator safe-area inset when larger in Live view).
+ * Flush sticky bottom CTA bar anchored directly to the bottom edge of the screen
+ * (zero floating gap underneath; button extends cleanly through any home-indicator safe area).
  */
 const stickyBarOuterStyle = computed<Record<string, string>>(() => ({
-  paddingBottom: props.isLivePage ? 'max(16px, env(safe-area-inset-bottom, 0px))' : '16px'
+  paddingBottom: '0px'
 }));
 
 /**
  * Sticky bottom CTA height scaled cleanly to mobile screen ratio (56px–64px):
- * - Live mobile viewports: clamp(56px, 7.2dvh, 64px)
+ * - Live mobile viewports: min-height 56px–64px + safe-area-inset-bottom so the button sits flush to the bottom edge
  * - Fixed 393×852 editor / preview frame: 60px (~7.0% of 852px screen height)
  */
 const stickyButtonStyle = computed(() => {
@@ -10326,6 +10325,12 @@ const stickyButtonStyle = computed(() => {
   const baseHeight = Number.isFinite(customH) && customH > 48
     ? `${customH}px`
     : (props.isLivePage ? 'clamp(56px, 7.2dvh, 64px)' : '60px');
+  if (props.isLivePage) {
+    return {
+      minHeight: `calc(${baseHeight} + env(safe-area-inset-bottom, 0px))`,
+      paddingBottom: 'calc(12px + env(safe-area-inset-bottom, 0px))'
+    };
+  }
   return { height: baseHeight };
 });
 
@@ -10334,6 +10339,12 @@ const stickyDualButtonStyle = computed(() => {
   const baseHeight = Number.isFinite(customH) && customH > 48
     ? `${customH}px`
     : (props.isLivePage ? 'clamp(56px, 7.2dvh, 64px)' : '56px');
+  if (props.isLivePage) {
+    return {
+      minHeight: `calc(${baseHeight} + env(safe-area-inset-bottom, 0px))`,
+      paddingBottom: 'calc(12px + env(safe-area-inset-bottom, 0px))'
+    };
+  }
   return { height: baseHeight };
 });
 

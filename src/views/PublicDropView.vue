@@ -1187,6 +1187,16 @@ async function restorePassFromQuery() {
         if (!queryCode && savedCode) clearSavedPassCodeLocally();
         return;
       }
+      // On engraving/service flows, once Pickup QR is completed, don't force-restore the finished pass
+      // when the guest opens the clean booth link without ?code= — let them place a fresh order.
+      const itemForm = (item.form_data && typeof item.form_data === 'object') ? item.form_data : {};
+      const isCompletedServiceOrder =
+        (Array.isArray((itemForm as any)[ENGRAVING_ANSWER_KEY]) && (itemForm as any)[ENGRAVING_ANSWER_KEY].length > 0) &&
+        (Boolean(item.checked_out_at) || String(item.queue_status || '').toLowerCase() === 'completed');
+      if (!queryCode && savedCode && isCompletedServiceOrder) {
+        clearSavedPassCodeLocally();
+        return;
+      }
       hydrateLivePassFromRecord(item, code);
     }
   } catch (err) {
