@@ -1690,6 +1690,7 @@ const props = defineProps<{
   eventConfig?: EventConfig;
   standalone?: boolean;
   assignedMode?: 'in' | 'out' | 'both';
+  hasEngravingWidget?: boolean;
   hasMenuCatalog?: boolean;
   menuItemImages?: Record<string, string>;
   vipEnabled?: boolean;
@@ -1756,7 +1757,8 @@ const hasEngravingRows = computed(() =>
   activeRows.value.some(r => parseEngravingOrder((r.form_data as any)?.['Engraving Order']).length > 0)
 );
 const isServiceFlow = computed(() =>
-  doorFlowMode.value === 'service_dropoff' || (hasEngravingRows.value && doorFlowMode.value !== 'counter_redeem')
+  doorFlowMode.value === 'service_dropoff' ||
+  ((Boolean(props.hasEngravingWidget) || hasEngravingRows.value) && doorFlowMode.value !== 'counter_redeem')
 );
 const pickupBusyId = ref<string | null>(null);
 const engravingStations = ref<number>(1);

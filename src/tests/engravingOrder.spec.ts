@@ -13,6 +13,7 @@ import {
 } from '../utils/engravingDefaults.ts';
 import { publicEntry, ENGRAVING_KEY } from '../../server/src/submissionHelpers.ts';
 import { pickNextServiceEngravingIds } from '../../server/src/queueHelpers.ts';
+import { scrubSubmission } from '../../server/src/gateGuard.ts';
 import { parseOpaqueCssColor } from '../utils/screenEyeDropper.ts';
 
 describe('EngravingOrder widget & helpers', () => {
@@ -237,5 +238,37 @@ describe('EngravingOrder widget & helpers', () => {
     expect(wrapper.text()).toContain('Now Engraving');
     expect(wrapper.text()).toContain('Machines');
     wrapper.unmount();
+  });
+
+  it('gateGuard scrubSubmission keeps Engraving Order, queue_number, and queue_status while stripping PII', () => {
+    const items = [{ id: '1', text: 'RAISSA', fontId: 'font-5', fontName: 'BlackJack', note: 'Quencher 40oz' }];
+    const scrubbed = scrubSubmission({
+      id: 'sub-9',
+      page_id: 'page-engraving',
+      brand_slug: 'stanley',
+      submission_type: 'queue',
+      status: 'registered',
+      ticket_code: 'STN-HFW',
+      queue_number: 3,
+      queue_status: 'engraving',
+      party_size: 1,
+      checked_in_at: '2026-12-16T03:00:00Z',
+      checked_in_by: 'Gate 1',
+      checked_out_at: null,
+      created_at: '2026-12-16T02:55:00Z',
+      duplicate_of: null,
+      form_data: {
+        fullName: 'Alvin Oh',
+        email: 'alvin@example.com',
+        'WhatsApp Number': '6281277208270',
+        [ENGRAVING_KEY]: items
+      }
+    });
+
+    expect(scrubbed.queue_number).toBe(3);
+    expect(scrubbed.queue_status).toBe('engraving');
+    expect(scrubbed.form_data[ENGRAVING_KEY]).toEqual(items);
+    expect(scrubbed.form_data['WhatsApp Number']).toBe('8270');
+    expect(scrubbed.form_data.email).toBeUndefined();
   });
 });

@@ -117,6 +117,7 @@
         :operator="operatorName"
         :assigned-mode="authStore.currentUser?.stationMode"
         :event-config="selectedProject.event_config || selectedProject.pages?.[0]?.page_settings?.eventConfig"
+        :has-engraving-widget="hasEngravingWidget"
         :has-menu-catalog="hasMenuCatalog"
         :menu-item-images="menuItemImages"
         :vip-enabled="vipConfig.enabled"
@@ -198,6 +199,13 @@ const todayFormatted = computed(() => getTodayDateStrings().formattedShort);
 const { rows, loadError, selectedProjectId, selectedProject, pageIds, refresh, mergeRows } = useCampaignGuests({ pollMs: 2500, requireProject: true });
 
 const vipConfig = computed(() => extractCampaignVipConfig(selectedProject.value?.pages, selectedProject.value?.widget_tree));
+
+const hasEngravingWidget = computed(() => {
+  const pages = selectedProject.value?.pages || [];
+  const inPages = pages.some(p => (p?.widget_tree || []).some(w => !w.isHidden && w.type === 'EngravingOrder'));
+  if (inPages) return true;
+  return (selectedProject.value?.widget_tree || []).some(w => !w.isHidden && w.type === 'EngravingOrder');
+});
 
 const hasMenuCatalog = computed(() => {
   const pages = selectedProject.value?.pages || [];
