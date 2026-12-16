@@ -387,7 +387,9 @@ export function downloadText(filename: string, content: string, mime = 'text/csv
 
 export async function fetchSubmissions(pageIds: string[] | null): Promise<Submission[]> {
   const qs = pageIds && pageIds.length ? `?page_ids=${encodeURIComponent(pageIds.join(','))}` : '';
-  const json = await apiJson<{ success: boolean; data: Submission[] }>(`/api/submissions${qs}`);
+  const json = await apiJson<{ success: boolean; data: Submission[] }>(`/api/submissions${qs}`, {
+    cache: 'no-store'
+  });
   return Array.isArray(json?.data) ? json.data : [];
 }
 
@@ -443,24 +445,54 @@ export function getTodayDateStrings(refDate: Date = new Date()): {
   };
 }
 
+function stringifyDateField(raw: unknown): string {
+  if (raw === null || raw === undefined) return '';
+  if (typeof raw === 'string' || typeof raw === 'number') return String(raw).trim();
+  if (Array.isArray(raw)) {
+    const parts = raw.map(stringifyDateField).filter(Boolean);
+    return parts.join(' · ').trim();
+  }
+  if (typeof raw === 'object') {
+    const o = raw as Record<string, unknown>;
+    const pieces = [o.sublabel, o.date, o.label, o.value, o.name]
+      .map(v => (typeof v === 'string' || typeof v === 'number' ? String(v).trim() : ''))
+      .filter(Boolean);
+    return Array.from(new Set(pieces)).join(' · ').trim();
+  }
+  return '';
+}
+
+function looksLikeExplicitCalendarDate(text: string): boolean {
+  const t = text.trim();
+  if (!t) return false;
+  if (/\b\d{4}-\d{1,2}-\d{1,2}\b/.test(t)) return true;
+  if (/\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b/.test(t)) return true;
+  if (/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/i.test(t) && /\b\d{1,2}\b/.test(t)) return true;
+  const parsed = new Date(t);
+  return !isNaN(parsed.getTime()) && /\d/.test(t);
+}
+
 /** Extracts the target event date assigned to a guest submission. */
 export function extractSubmissionDate(r: Submission): string {
   const fd = r.form_data || {};
-  const d = String(
-    fd.event_iso_date ||
-    fd.event_date ||
-    fd.eventDate ||
-    fd['Access Valid For'] ||
-    fd['Event Date'] ||
-    fd['Date'] ||
-    ''
-  ).trim();
-  if (d) return d;
+  const candidates = [
+    fd.event_iso_date,
+    fd.event_date,
+    fd.eventDate,
+    fd['Event Date'],
+    fd['Date'],
+    fd['Access Valid For']
+  ];
+  for (const c of candidates) {
+    const text = stringifyDateField(c);
+    if (text && looksLikeExplicitCalendarDate(text)) return text;
+  }
 
   if (Array.isArray(fd.selected_sessions) && fd.selected_sessions.length > 0) {
-    const s = fd.selected_sessions[0];
-    const sub = String(s?.sublabel || s?.label || s?.date || '').trim();
-    if (sub) return sub;
+    for (const s of fd.selected_sessions) {
+      const sub = stringifyDateField(s);
+      if (sub && looksLikeExplicitCalendarDate(sub)) return sub;
+    }
   }
 
   if (r.created_at) {
@@ -479,22 +511,23 @@ export function isSubmissionForToday(r: Submission, refDate: Date = new Date()):
   const fd = r.form_data || {};
 
   // 1. Check exact event_iso_date (YYYY-MM-DD)
-  const isoDate = String(fd.event_iso_date || '').trim();
-  if (isoDate) {
+  const isoDate = stringifyDateField(fd.event_iso_date);
+  if (isoDate && looksLikeExplicitCalendarDate(isoDate)) {
     return isoDate === iso;
   }
 
-  // 2. Check explicit event_date or aliases
-  const rawDate = String(
-    fd.event_date ||
-    fd.eventDate ||
-    fd['Access Valid For'] ||
-    fd['Event Date'] ||
-    fd['Date'] ||
-    ''
-  ).trim();
-
-  if (rawDate) {
+  // 2. Check explicit event_date or aliases (only when the field actually carries a calendar date;
+  //    non-date strings/objects like disclaimer checkboxes fall through to created_at cleanly).
+  const dateCandidates = [
+    fd.event_date,
+    fd.eventDate,
+    fd['Event Date'],
+    fd['Date'],
+    fd['Access Valid For']
+  ];
+  for (const cand of dateCandidates) {
+    const rawDate = stringifyDateField(cand);
+    if (!rawDate || !looksLikeExplicitCalendarDate(rawDate)) continue;
     const lower = rawDate.toLowerCase();
     if (lower.includes(formatted.toLowerCase()) || lower.includes(formattedShort.toLowerCase()) || lower.includes(iso.toLowerCase())) {
       return true;
@@ -508,20 +541,23 @@ export function isSubmissionForToday(r: Submission, refDate: Date = new Date()):
     return false;
   }
 
-  // 3. Check selected_sessions
+  // 3. Check selected_sessions (only date-bearing sessions)
   if (Array.isArray(fd.selected_sessions) && fd.selected_sessions.length > 0) {
-    const s = fd.selected_sessions[0];
-    const sub = String(s?.sublabel || s?.label || s?.date || '').toLowerCase();
-    if (sub.includes(formatted.toLowerCase()) || sub.includes(formattedShort.toLowerCase()) || sub.includes(iso.toLowerCase())) {
-      return true;
+    for (const s of fd.selected_sessions) {
+      const sub = stringifyDateField(s);
+      if (!sub || !looksLikeExplicitCalendarDate(sub)) continue;
+      const lower = sub.toLowerCase();
+      if (lower.includes(formatted.toLowerCase()) || lower.includes(formattedShort.toLowerCase()) || lower.includes(iso.toLowerCase())) {
+        return true;
+      }
+      const d = new Date(sub);
+      if (!isNaN(d.getTime())) {
+        return d.getFullYear() === refDate.getFullYear() &&
+          d.getMonth() === refDate.getMonth() &&
+          d.getDate() === refDate.getDate();
+      }
+      return false;
     }
-    const d = new Date(sub);
-    if (!isNaN(d.getTime())) {
-      return d.getFullYear() === refDate.getFullYear() &&
-        d.getMonth() === refDate.getMonth() &&
-        d.getDate() === refDate.getDate();
-    }
-    return false;
   }
 
   // 4. Fallback to registration created_at calendar date
@@ -1242,7 +1278,9 @@ export async function verifyPublicAccessApi(
 }
 
 export async function fetchQueueSettings(pageId: string): Promise<QueueSettingsData | null> {
-  const json = await apiJson<{ success: boolean; data: QueueSettingsData }>(`/api/submissions/queue-settings?page_id=${encodeURIComponent(pageId)}`);
+  const json = await apiJson<{ success: boolean; data: QueueSettingsData }>(`/api/submissions/queue-settings?page_id=${encodeURIComponent(pageId)}`, {
+    cache: 'no-store'
+  });
   return json?.data || null;
 }
 

@@ -11,6 +11,12 @@ const KEPT_ANSWERS = [
   'Guest Type',
   'VIP Label',
   'Access Valid For',
+  'event_iso_date',
+  'event_date',
+  'eventDate',
+  'Event Date',
+  'Date',
+  'selected_sessions',
   'Engraving Order',
   'Menu Wishlist'
 ];

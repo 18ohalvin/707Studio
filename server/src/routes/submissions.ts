@@ -20,10 +20,65 @@ import {
 import { route, storeFor, unavailable } from '../routeSupport.js';
 import {
   evaluateDoorScanPolicy,
+  getCalendarDayKey,
   getStartOfDayUtcIso,
   isGuestCurrentlyInsideToday,
   isSameCalendarDay
 } from '../doorScanPolicy.js';
+
+function stringifyDateCandidate(raw: unknown): string {
+  if (raw === null || raw === undefined) return '';
+  if (typeof raw === 'string' || typeof raw === 'number') return String(raw).trim();
+  if (Array.isArray(raw)) return raw.map(stringifyDateCandidate).filter(Boolean).join(' · ').trim();
+  if (typeof raw === 'object') {
+    const o = raw as Record<string, unknown>;
+    const parts = [o.sublabel, o.date, o.label, o.value, o.name]
+      .map(v => (typeof v === 'string' || typeof v === 'number' ? String(v).trim() : ''))
+      .filter(Boolean);
+    return Array.from(new Set(parts)).join(' · ').trim();
+  }
+  return '';
+}
+
+function isExplicitDateText(text: string): boolean {
+  const t = text.trim();
+  if (!t) return false;
+  if (/\b\d{4}-\d{1,2}-\d{1,2}\b/.test(t)) return true;
+  if (/\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b/.test(t)) return true;
+  if (/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/i.test(t) && /\b\d{1,2}\b/.test(t)) return true;
+  const parsed = new Date(t);
+  return !isNaN(parsed.getTime()) && /\d/.test(t);
+}
+
+function extractRowCalendarDate(rawForm: unknown): string {
+  const fd = typeof rawForm === 'string' ? (() => { try { return JSON.parse(rawForm); } catch { return {}; } })() : ((rawForm as Record<string, any>) || {});
+  const candidates = [fd.event_iso_date, fd.event_date, fd.eventDate, fd['Event Date'], fd['Date'], fd['Access Valid For']];
+  for (const c of candidates) {
+    const text = stringifyDateCandidate(c);
+    if (text && isExplicitDateText(text)) return text;
+  }
+  if (Array.isArray(fd.selected_sessions)) {
+    for (const s of fd.selected_sessions) {
+      const text = stringifyDateCandidate(s);
+      if (text && isExplicitDateText(text)) return text;
+    }
+  }
+  return '';
+}
+
+function isRowDateMatchingToday(rowDate: string, now: Date): boolean {
+  const todayIso = getCalendarDayKey(now);
+  const [y, m, d] = todayIso.split('-').map(Number);
+  const months = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+  const monthsShort = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  const todayFormatted = `${d} ${months[(m || 1) - 1]} ${y}`;
+  const todayShort = `${d} ${monthsShort[(m || 1) - 1]} ${y}`;
+  const lower = rowDate.toLowerCase();
+  if (lower.includes(todayIso) || lower.includes(todayFormatted) || lower.includes(todayShort)) return true;
+  const parsed = new Date(rowDate);
+  if (!isNaN(parsed.getTime())) return isSameCalendarDay(parsed, now);
+  return false;
+}
 import {
   slotKey,
   poolKey,
@@ -1487,7 +1542,7 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
   const phoneKey = phoneKeyOf(answers);
   const picks: SlotPick[] = normalizePicks(req.body?.slot_picks);
   const partySize = Math.max(1, Math.min(10, Number(answers.party_size || answers['Jumlah Tamu'] || answers['Party Size'] || answers.guests) || 1));
-  const eventDate = String(answers.event_date || answers['Access Valid For'] || answers.eventDate || '');
+  const eventDate = extractRowCalendarDate(answers);
 
   // Auto-protect against bypassed single limited options or unassigned slots
   const slotDefs = await getSlotDefs(pageId, store === 'db');
@@ -2442,6 +2497,7 @@ submissionsRouter.get('/queue-now/:pageId', route('load queue position', async (
 
 // GET /api/submissions - Query submissions (by page_id, page_ids=a,b,c and/or brand_slug)
 submissionsRouter.get('/', requireAuth, route('load the guest list', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   const { brand_slug } = req.query;
   const store = await storeFor(res);
   if (!store) return;
@@ -2767,20 +2823,11 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
       const scanMode = doorRules?.scanMode || 'reentry';
       const isRollingOrMulti = eventConfig?.eventType === 'daily_rolling' || eventConfig?.eventType === 'multiday' || eventConfig?.dailyQueueReset;
       if (isRollingOrMulti || doorRules?.strictEventDate) {
-        const rowDate = String(row.form_data?.event_iso_date || row.form_data?.event_date || row.form_data?.eventDate || row.form_data?.['Access Valid For'] || '').trim();
+        const rowDate = extractRowCalendarDate(row.form_data);
         const now = new Date();
-        const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-        const monthsShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-        const todayFormatted = `${now.getDate()} ${months[now.getMonth()]} ${now.getFullYear()}`.toLowerCase();
-        const todayShort = `${now.getDate()} ${monthsShort[now.getMonth()]} ${now.getFullYear()}`.toLowerCase();
-        const todayIso = now.toISOString().slice(0, 10);
         let isToday = true;
         if (rowDate) {
-          const lower = rowDate.toLowerCase();
-          isToday = lower.includes(todayFormatted) || lower.includes(todayShort) || lower.includes(todayIso);
-          if (!isToday && !isNaN(new Date(rowDate).getTime())) {
-            isToday = isSameCalendarDay(rowDate, now);
-          }
+          isToday = isRowDateMatchingToday(rowDate, now);
         } else if (eventConfig?.eventType === 'daily_rolling' && scanMode !== 'daily' && row.created_at) {
           isToday = isSameCalendarDay(row.created_at, now);
         }
@@ -2976,20 +3023,11 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
     const scanMode = doorRules?.scanMode || 'reentry';
     const isRollingOrMulti = eventConfig?.eventType === 'daily_rolling' || eventConfig?.eventType === 'multiday' || eventConfig?.dailyQueueReset;
     if (isRollingOrMulti || doorRules?.strictEventDate) {
-      const rowDate = String(current.form_data?.event_iso_date || current.form_data?.event_date || current.form_data?.eventDate || current.form_data?.['Access Valid For'] || '').trim();
+      const rowDate = extractRowCalendarDate(current.form_data);
       const now = new Date();
-      const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-      const monthsShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-      const todayFormatted = `${now.getDate()} ${months[now.getMonth()]} ${now.getFullYear()}`.toLowerCase();
-      const todayShort = `${now.getDate()} ${monthsShort[now.getMonth()]} ${now.getFullYear()}`.toLowerCase();
-      const todayIso = now.toISOString().slice(0, 10);
       let isToday = true;
       if (rowDate) {
-        const lower = rowDate.toLowerCase();
-        isToday = lower.includes(todayFormatted) || lower.includes(todayShort) || lower.includes(todayIso);
-        if (!isToday && !isNaN(new Date(rowDate).getTime())) {
-          isToday = isSameCalendarDay(rowDate, now);
-        }
+        isToday = isRowDateMatchingToday(rowDate, now);
       } else if (eventConfig?.eventType === 'daily_rolling' && scanMode !== 'daily' && current.created_at) {
         isToday = isSameCalendarDay(current.created_at, now);
       }
@@ -3591,6 +3629,7 @@ submissionsRouter.post('/send-reminders', requireAuth, route('send event reminde
 
 // GET /api/submissions/queue-settings
 submissionsRouter.get('/queue-settings', requireAuth, route('get queue settings', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   const pageId = String(req.query.page_id || '');
   if (!pageId) return res.status(400).json({ success: false, error: 'page_id is required' });
   const settings = await getQueueSettings(pageId);

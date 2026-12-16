@@ -14,6 +14,7 @@ import {
 import { publicEntry, ENGRAVING_KEY } from '../../server/src/submissionHelpers.ts';
 import { pickNextServiceEngravingIds } from '../../server/src/queueHelpers.ts';
 import { scrubSubmission } from '../../server/src/gateScrub.ts';
+import { extractSubmissionDate, isSubmissionForToday } from '../components/hub/hubUtils.ts';
 import { parseOpaqueCssColor } from '../utils/screenEyeDropper.ts';
 
 describe('EngravingOrder widget & helpers', () => {
@@ -270,5 +271,36 @@ describe('EngravingOrder widget & helpers', () => {
     expect(scrubbed.form_data[ENGRAVING_KEY]).toEqual(items);
     expect(scrubbed.form_data['WhatsApp Number']).toBe('8270');
     expect(scrubbed.form_data.email).toBeUndefined();
+  });
+
+  it('handles object/array Access Valid For without [object Object] or false WRONG DAY rejections', () => {
+    const today = new Date('2026-12-16T11:52:00+07:00');
+    const rowWithObjectAccess = {
+      id: 'sub-obj-1',
+      page_id: 'page-engraving',
+      status: 'registered',
+      created_at: '2026-12-16T04:10:00.000Z',
+      form_data: {
+        fullName: 'Alvin Oh Testing',
+        'Access Valid For': [{ label: 'I have read and agreed.' }]
+      }
+    } as any;
+
+    const extracted = extractSubmissionDate(rowWithObjectAccess);
+    expect(extracted).not.toContain('[object Object]');
+    expect(isSubmissionForToday(rowWithObjectAccess, today)).toBe(true);
+
+    const rowWithDateObj = {
+      id: 'sub-obj-2',
+      page_id: 'page-engraving',
+      status: 'registered',
+      created_at: '2026-12-15T04:10:00.000Z',
+      form_data: {
+        fullName: 'Alvin Oh Day 2',
+        'Access Valid For': [{ label: 'Daily Rolling Pass', sublabel: '16 Dec 2026' }]
+      }
+    } as any;
+    expect(extractSubmissionDate(rowWithDateObj)).toContain('16 Dec 2026');
+    expect(isSubmissionForToday(rowWithDateObj, today)).toBe(true);
   });
 });
