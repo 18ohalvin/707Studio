@@ -236,7 +236,7 @@ describe('EngravingOrder widget & helpers', () => {
 
     expect(wrapper.text()).toContain('In Process');
     expect(wrapper.text()).toContain('Alvin Oh');
-    expect(wrapper.text()).toContain('Now Engraving');
+    expect(wrapper.text()).toContain('Engraving');
     expect(wrapper.text()).not.toContain('Machines');
     wrapper.unmount();
   });
@@ -391,7 +391,7 @@ describe('EngravingOrder widget & helpers', () => {
     await allTabBtn!.trigger('click');
 
     expect(panel.text()).toContain('Guest Four TabTwo');
-    expect(panel.text()).toContain('Engraving · Tab 2');
+    expect(panel.text()).toContain('Tab 2');
     expect(panel.text()).toContain('Guest Two Done');
     expect(panel.text()).toContain('Done · Tab 3');
     wrapper.unmount();

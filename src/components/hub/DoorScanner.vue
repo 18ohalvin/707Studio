@@ -984,51 +984,30 @@
                       :class="isDark ? 'bg-white text-[#111111]' : 'bg-[#111111] text-white'"
                     >{{ vipBadgeText(g) }}</span>
                     <span
-                      v-if="isServiceFlow && isOrderDone(g)"
-                      class="shrink-0 px-1.5 py-[1px] rounded-[4px] text-[9.5px] font-semibold bg-emerald-500/15 text-emerald-700"
-                      :class="isDark ? '!text-emerald-300' : ''"
-                    >{{ serviceStageBadge(g) }}</span>
-                    <span
-                      v-else-if="g.queue_status === 'ready_pickup'"
-                      class="shrink-0 px-1.5 py-[1px] rounded-[4px] text-[9.5px] font-semibold bg-[#0D72CB]/15 text-[#0D72CB]"
-                    >{{ serviceStageBadge(g) }}</span>
-                    <span
-                      v-else-if="g.queue_status === 'engraving'"
-                      class="shrink-0 px-1.5 py-[1px] rounded-[4px] text-[9.5px] font-semibold"
-                      :class="isAssignedToThisStation(g) ? 'bg-[#0D72CB] text-white' : 'bg-amber-500/20 text-amber-600'"
-                    >{{ serviceStageBadge(g) }}</span>
-                    <span
-                      v-else-if="isServiceFlow"
-                      class="shrink-0 px-1.5 py-[1px] rounded-[4px] text-[9.5px] font-medium"
-                      :class="isDark ? 'bg-white/10 text-white/75' : 'bg-black/[0.06] text-[#52525b]'"
-                    >{{ pick('In Queue', 'Antre') }}</span>
-                  </p>
-                  <p class="text-[11.5px] leading-tight truncate mt-0.5" :class="mutedClass">
-                    <span class="font-mono">···{{ codeTail(g) }}</span>
-                    · {{ formatTime(isOrderDone(g) ? (g.checked_out_at || g.checked_in_at) : g.checked_in_at) }}
-                    <template v-if="!isServiceFlow && g.checked_in_by"> · {{ g.checked_in_by }}</template>
+                      v-if="isServiceFlow && !isOrderDone(g) && g.queue_status === 'engraving'"
+                      class="shrink-0 px-1.5 py-[1px] rounded-[4px] text-[10px] font-semibold"
+                      :class="isAssignedToThisStation(g) ? 'bg-[#0D72CB] text-white' : 'bg-amber-500/20 text-amber-700'"
+                    >{{ assignedStationLabelOf(g) || pick('Engraving', 'Ukir') }}</span>
                   </p>
                   <p
-                    v-if="isServiceFlow && guestEngravingCompact(g)"
-                    class="text-[11px] leading-tight truncate mt-0.5 font-medium"
-                    :class="isDark ? 'text-white/75' : 'text-[#333333]'"
+                    v-if="isServiceFlow"
+                    class="text-[12px] leading-tight truncate mt-0.5"
+                    :class="isDark ? 'text-white/80' : 'text-[#333333]'"
                   >
-                    {{ guestEngravingCompact(g) }}
+                    <span v-if="guestEngravingCompact(g)" class="font-medium">{{ guestEngravingCompact(g) }}</span>
+                    <span v-else class="font-mono" :class="mutedClass">···{{ codeTail(g) }}</span>
+                    <span class="font-normal" :class="mutedClass"> · {{ formatTime(isOrderDone(g) ? (g.checked_out_at || g.checked_in_at) : g.checked_in_at) }}</span>
+                  </p>
+                  <p v-else class="text-[11.5px] leading-tight truncate mt-0.5" :class="mutedClass">
+                    <span class="font-mono">···{{ codeTail(g) }}</span>
+                    · {{ formatTime(g.checked_in_at) }}
+                    <template v-if="g.checked_in_by"> · {{ g.checked_in_by }}</template>
                   </p>
                 </div>
               </button>
 
-              <!-- Service Flow Row Actions: View Order · Print · Ready / Pick Up (44px thumb-friendly targets) -->
+              <!-- Service Flow Row Actions: Print + Ready / Single Status Pill (tap row to View Order) -->
               <div v-if="isServiceFlow" class="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  @click="openOrderModal(g)"
-                  class="size-[44px] rounded-full border-[0.5px] flex items-center justify-center cursor-pointer transition-colors shrink-0 active:scale-95"
-                  :class="isDark ? 'border-white/15 bg-white/[0.04] text-white/80 hover:text-white hover:bg-white/[0.12]' : 'border-black/12 bg-white text-[#52525b] hover:text-[#111111] hover:bg-black/[0.05]'"
-                  :title="pick('View engraving order', 'Lihat detail pesanan ukir')"
-                >
-                  <Eye class="w-[18px] h-[18px]" />
-                </button>
                 <button
                   v-if="guestEngravingItems(g).length > 0"
                   type="button"
@@ -1039,28 +1018,40 @@
                 >
                   <Printer class="w-[18px] h-[18px]" />
                 </button>
-                <template v-if="!isOrderDone(g)">
-                  <button
-                    v-if="canMarkReadyHere(g)"
-                    type="button"
-                    :disabled="pickupBusyId === g.id"
-                    @click="markReadyForPickup(g)"
-                    class="h-[44px] px-4 rounded-full bg-[#0D72CB] hover:bg-[#0B62B0] active:scale-[0.98] text-white text-[13.5px] font-semibold cursor-pointer inline-flex items-center gap-1.5 shrink-0 transition-all disabled:opacity-50"
-                    :title="pick('Mark Ready for Pickup — auto-starts next order in queue', 'Tandai Siap Diambil — otomatis mulai antrean berikutnya')"
-                  >
-                    <BellRing class="w-4 h-4" />
-                    <span>{{ pick('Ready', 'Siap') }}</span>
-                  </button>
-                  <span
-                    v-else-if="g.queue_status === 'ready_pickup'"
-                    class="h-[34px] px-3 rounded-full text-[11.5px] font-semibold inline-flex items-center gap-1.5 shrink-0 select-none border-[0.5px]"
-                    :class="isDark ? 'bg-[#0D72CB]/15 border-[#0D72CB]/30 text-[#7CC0F7]' : 'bg-[#0D72CB]/[0.08] border-[#0D72CB]/20 text-[#0D72CB]'"
-                    :title="pick('Waiting for customer to scan Pickup QR', 'Menunggu tamu scan QR Ambil')"
-                  >
-                    <CheckCircle2 class="w-3.5 h-3.5" />
-                    <span>{{ pick('Waiting Pickup', 'Siap Ambil') }}</span>
-                  </span>
-                </template>
+                <span
+                  v-if="isOrderDone(g)"
+                  class="h-[34px] px-3 rounded-full text-[11.5px] font-semibold inline-flex items-center shrink-0 select-none bg-emerald-500/15 text-emerald-700"
+                  :class="isDark ? '!text-emerald-300' : ''"
+                >
+                  {{ serviceStageBadge(g) }}
+                </span>
+                <button
+                  v-else-if="canMarkReadyHere(g)"
+                  type="button"
+                  :disabled="pickupBusyId === g.id"
+                  @click="markReadyForPickup(g)"
+                  class="h-[44px] px-4 rounded-full bg-[#0D72CB] hover:bg-[#0B62B0] active:scale-[0.98] text-white text-[13.5px] font-semibold cursor-pointer inline-flex items-center gap-1.5 shrink-0 transition-all disabled:opacity-50"
+                  :title="pick('Mark Ready for Pickup — auto-starts next order in queue', 'Tandai Siap Diambil — otomatis mulai antrean berikutnya')"
+                >
+                  <BellRing class="w-4 h-4" />
+                  <span>{{ pick('Ready', 'Siap') }}</span>
+                </button>
+                <span
+                  v-else-if="g.queue_status === 'ready_pickup'"
+                  class="h-[34px] px-3 rounded-full text-[11.5px] font-semibold inline-flex items-center gap-1.5 shrink-0 select-none border-[0.5px]"
+                  :class="isDark ? 'bg-[#0D72CB]/15 border-[#0D72CB]/30 text-[#7CC0F7]' : 'bg-[#0D72CB]/[0.08] border-[#0D72CB]/20 text-[#0D72CB]'"
+                  :title="pick('Waiting for customer to scan Pickup QR', 'Menunggu tamu scan QR Ambil')"
+                >
+                  <CheckCircle2 class="w-3.5 h-3.5" />
+                  <span>{{ assignedStationLabelOf(g) ? pick('Waiting Pickup · {st}', 'Siap Ambil · {st}', { st: assignedStationLabelOf(g) }) : pick('Waiting Pickup', 'Siap Ambil') }}</span>
+                </span>
+                <span
+                  v-else-if="g.queue_status !== 'engraving'"
+                  class="h-[34px] px-3 rounded-full text-[11.5px] font-medium inline-flex items-center shrink-0 select-none"
+                  :class="isDark ? 'bg-white/[0.08] text-white/70' : 'bg-black/[0.05] text-[#52525b]'"
+                >
+                  {{ pick('In Queue', 'Antre') }}
+                </span>
               </div>
 
               <template v-if="cancelArmed === g.id">
