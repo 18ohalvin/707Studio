@@ -13,7 +13,7 @@ import {
 } from '../utils/engravingDefaults.ts';
 import { publicEntry, ENGRAVING_KEY } from '../../server/src/submissionHelpers.ts';
 import { pickNextServiceEngravingIds } from '../../server/src/queueHelpers.ts';
-import { scrubSubmission } from '../../server/src/gateGuard.ts';
+import { scrubSubmission } from '../../server/src/gateScrub.ts';
 import { parseOpaqueCssColor } from '../utils/screenEyeDropper.ts';
 
 describe('EngravingOrder widget & helpers', () => {
