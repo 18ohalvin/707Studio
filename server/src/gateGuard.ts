@@ -30,7 +30,8 @@ function allowed(method: string, path: string): boolean {
   if (method === 'POST' && (
     p === '/submissions/check-in' ||
     p === '/submissions/call-next' ||
-    p === '/submissions/call-batch'
+    p === '/submissions/call-batch' ||
+    p === '/submissions/station-status'
   )) return true;
   // Cancel a wrong admit or advance an engraving/service stage (body strictly scoped below).
   if (method === 'PATCH' && /^\/submissions\/[^/]+$/.test(p) && p !== '/submissions/check-in') return true;
@@ -45,7 +46,7 @@ function scrubBody(path: string, body: any): any {
   if (p === '/submissions/queue-settings') {
     return body.data ? { ...body, data: scrubQueueSettings(body.data) } : body;
   }
-  if (p === '/submissions/call-next' || p === '/submissions/call-batch') {
+  if (p === '/submissions/call-next' || p === '/submissions/call-batch' || p === '/submissions/station-status') {
     return body;
   }
   if (p.startsWith('/submissions')) {
@@ -84,6 +85,15 @@ export async function gateGuard(req: Request, res: Response, next: NextFunction)
       sanitized.queue_status = queue_status;
     }
     req.body = sanitized;
+  }
+
+  // A gate tablet may only pause/resume its own station status (claims.sub).
+  if (req.method === 'POST' && path.replace(/\/+$/, '') === '/submissions/station-status' && req.body && typeof req.body === 'object') {
+    req.body = {
+      page_id: req.body.page_id,
+      paused: Boolean(req.body.paused),
+      station_id: claims.sub
+    };
   }
 
   const originalJson = res.json.bind(res);

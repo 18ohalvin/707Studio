@@ -717,44 +717,199 @@
         <!-- TAB 3 & 4: IN PROCESS (Focused per tablet) + ALL ORDERS [XX]   -->
         <!-- ============================================================== -->
         <div v-show="activeTab === 'log' || activeTab === 'all'" data-testid="scanner-orders-panel" class="flex-1 min-h-0 p-3.5 flex flex-col gap-2.5 overflow-hidden">
-          <!-- Engraving Live Station Status Bar (Auto-scaled by assigned Gate Scanners — read-only) -->
+          <!-- Engraving Live Booth Stations + Active / On Break Control -->
           <div
             v-if="isServiceFlow"
-            class="shrink-0 flex items-center justify-between gap-2 px-3 py-2 rounded-[12px] border-[0.5px]"
-            :class="isDark ? 'bg-white/[0.04] border-white/[0.09]' : 'bg-[#f5f5f7] border-black/[0.07]'"
+            class="shrink-0 flex flex-col gap-2 px-3 py-2.5 rounded-[14px] border-[0.5px]"
+            :class="isDark ? 'bg-white/[0.04] border-white/[0.10]' : 'bg-[#f5f5f7] border-black/[0.08]'"
           >
-            <div class="flex items-center gap-2 min-w-0 flex-wrap">
-              <span class="size-2 rounded-full shrink-0" :class="activeTab === 'all' ? 'bg-emerald-500' : 'bg-amber-500'" />
-              <template v-if="activeTab === 'all'">
-                <span class="text-[12px] font-medium">
-                  {{ pick('{done} Done', '{done} Selesai', { done: completedServiceCount }) }}
-                </span>
-                <span class="text-[11px]" :class="mutedClass">
-                  · {{ pick('{active}/{total} Engraving', '{active}/{total} Ukir', { active: activeEngravingCount, total: engravingStations }) }}
-                  <template v-if="waitingEngravingCount > 0">
-                    · {{ pick('{n} queued', '{n} antre', { n: waitingEngravingCount }) }}
-                  </template>
-                </span>
-              </template>
-              <template v-else>
-                <span class="text-[12px] font-medium truncate">
-                  {{ pick('{active}/{total} Engraving', '{active}/{total} Sedang Ukir', { active: activeEngravingCount, total: engravingStations }) }}
-                </span>
-                <span v-if="waitingEngravingCount > 0" class="text-[11px] shrink-0" :class="mutedClass">
-                  · {{ pick('{n} queued', '{n} antre', { n: waitingEngravingCount }) }}
-                </span>
-              </template>
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0 flex-wrap">
+                <span class="size-2 rounded-full shrink-0" :class="activeTab === 'all' ? 'bg-emerald-500' : (isThisStationPaused ? 'bg-amber-500' : 'bg-[#0D72CB]')" />
+                <template v-if="activeTab === 'all'">
+                  <span class="text-[12.5px] font-semibold">
+                    {{ pick('{done} Done', '{done} Selesai', { done: completedServiceCount }) }}
+                  </span>
+                  <span class="text-[11.5px]" :class="mutedClass">
+                    · {{ pick('{active}/{total} Engraving', '{active}/{total} Ukir', { active: activeEngravingCount, total: engravingStations }) }}
+                    <template v-if="waitingEngravingCount > 0">
+                      · {{ pick('{n} queued', '{n} antre', { n: waitingEngravingCount }) }}
+                    </template>
+                  </span>
+                </template>
+                <template v-else>
+                  <span class="text-[12.5px] font-semibold truncate">
+                    {{ pick('{active}/{total} Active Tabs', '{active}/{total} Tab Aktif', { active: activeStationsCount, total: Math.max(serviceStations.length, engravingStations) }) }}
+                  </span>
+                  <span v-if="waitingEngravingCount > 0" class="text-[11.5px] shrink-0" :class="mutedClass">
+                    · {{ pick('{n} in queue', '{n} antre', { n: waitingEngravingCount }) }}
+                  </span>
+                </template>
+              </div>
+
+              <!-- Gate Scanner Self Active / On Break Toggle -->
+              <button
+                v-if="isScopedToStation"
+                type="button"
+                :disabled="isTogglingStationStatus"
+                @click="toggleMyStationBreak"
+                class="shrink-0 h-[34px] px-3 rounded-full text-[12px] font-semibold cursor-pointer inline-flex items-center gap-1.5 transition-all active:scale-95 disabled:opacity-50 border-[0.5px]"
+                :class="isThisStationPaused
+                  ? 'bg-amber-500 text-white border-amber-500 hover:bg-amber-600'
+                  : (isDark ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/35 hover:bg-emerald-500/30' : 'bg-emerald-500/12 text-emerald-800 border-emerald-600/25 hover:bg-emerald-500/20')"
+                :title="isThisStationPaused
+                  ? pick('Resume receiving engraving orders on this tab', 'Lanjutkan terima pesanan ukir di tab ini')
+                  : pick('Go on break — moves active order to other active tabs', 'Istirahat — pindahkan pesanan aktif ke tab lain yang aktif')"
+              >
+                <span class="size-2 rounded-full" :class="isThisStationPaused ? 'bg-white' : 'bg-emerald-500'" />
+                <span>{{ isThisStationPaused ? pick('On Break · Resume', 'Istirahat · Lanjut') : pick('{st} · Active', '{st} · Aktif', { st: stationLabel || 'Tab' }) }}</span>
+              </button>
             </div>
-            <span
-              v-if="stationLabel"
-              class="shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border-[0.5px]"
-              :class="isDark ? 'bg-white/10 border-white/15 text-white' : 'bg-white border-black/10 text-[#111111]'"
-            >
-              {{ stationLabel }}
-            </span>
+
+            <!-- Live Per-Station Status Pills (Tab 1 · Tab 2 · Tab 3 · Tab 4) -->
+            <div v-if="serviceStations.length > 1" class="flex items-center gap-1.5 flex-wrap">
+              <span
+                v-for="st in serviceStations"
+                :key="st.id"
+                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border-[0.5px]"
+                :class="st.paused
+                  ? (isDark ? 'bg-amber-500/15 border-amber-400/25 text-amber-300' : 'bg-amber-500/10 border-amber-500/25 text-amber-800')
+                  : (st.id === stationId
+                    ? 'bg-[#0D72CB] border-[#0D72CB] text-white font-semibold'
+                    : (isDark ? 'bg-white/[0.06] border-white/12 text-white/85' : 'bg-white border-black/10 text-[#111111]'))"
+              >
+                <span
+                  class="size-1.5 rounded-full shrink-0"
+                  :class="st.paused ? 'bg-amber-500' : (st.id === stationId ? 'bg-white' : 'bg-emerald-500')"
+                />
+                <span>{{ st.label }}</span>
+                <span v-if="st.paused" class="text-[9.5px] opacity-80 uppercase">{{ pick('Break', 'Off') }}</span>
+              </span>
+            </div>
           </div>
 
-          <div class="relative shrink-0">
+          <!-- Calm On-Break Banner when this tablet is paused -->
+          <div
+            v-if="isServiceFlow && activeTab === 'log' && isScopedToStation && isThisStationPaused"
+            class="shrink-0 p-4 rounded-[16px] border-[0.5px] flex items-center justify-between gap-3"
+            :class="isDark ? 'bg-amber-500/12 border-amber-400/30 text-amber-100' : 'bg-amber-50 border-amber-300/80 text-amber-950'"
+          >
+            <div class="min-w-0">
+              <p class="text-[13.5px] font-semibold leading-tight">
+                {{ pick('{st} is On Break', '{st} Sedang Istirahat', { st: stationLabel || pick('This tablet', 'Tablet ini') }) }}
+              </p>
+              <p class="text-[12px] mt-1 leading-snug opacity-80">
+                {{ pick('Orders are routed automatically to other active tabs. Tap Resume when you return.', 'Pesanan dialihkan otomatis ke tab lain yang aktif. Ketuk Lanjut saat kembali.') }}
+              </p>
+            </div>
+            <button
+              type="button"
+              :disabled="isTogglingStationStatus"
+              @click="toggleMyStationBreak"
+              class="shrink-0 h-[44px] px-4 rounded-full bg-amber-500 hover:bg-amber-600 text-white text-[13px] font-semibold cursor-pointer transition-colors disabled:opacity-50"
+            >
+              {{ pick('Resume', 'Lanjut') }}
+            </button>
+          </div>
+
+          <!-- SPOTLIGHT ACTIVE ORDER CARD (Your Current Engraving Order — Ultra Clear & Zero Clutter) -->
+          <div
+            v-if="isServiceFlow && activeTab === 'log' && mySpotlightOrder && !logQuery"
+            data-testid="spotlight-active-order"
+            class="shrink-0 rounded-[18px] border p-4 flex flex-col gap-3 shadow-[0_6px_24px_rgba(13,114,203,0.10)]"
+            :class="isDark ? 'bg-[#0D72CB]/18 border-[#0D72CB]/45 text-white' : 'bg-white border-[#0D72CB]/35 text-[#111111]'"
+          >
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="h-10 min-w-[44px] px-2.5 rounded-[12px] bg-[#0D72CB] text-white font-mono text-[15px] font-bold flex items-center justify-center shrink-0 tabular-nums">
+                  {{ mySpotlightOrder.queue_number ? `#${String(mySpotlightOrder.queue_number).padStart(3, '0')}` : 'NOW' }}
+                </div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#0D72CB]">
+                      {{ pick('Your Active Order', 'Pesanan Aktifmu') }}
+                    </span>
+                    <span class="font-mono text-[11px]" :class="mutedClass">· ···{{ codeTail(mySpotlightOrder) }}</span>
+                  </div>
+                  <p class="text-[17px] font-semibold leading-tight truncate mt-0.5">
+                    {{ guestName(mySpotlightOrder) }}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                @click="openOrderModal(mySpotlightOrder)"
+                class="size-[40px] rounded-full border-[0.5px] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+                :class="isDark ? 'border-white/15 bg-white/[0.06] text-white/80 hover:bg-white/12' : 'border-black/10 bg-[#f5f5f7] text-[#52525b] hover:text-[#111111]'"
+                :title="pick('Expand order details', 'Lihat detail lengkap')"
+              >
+                <Eye class="w-[18px] h-[18px]" />
+              </button>
+            </div>
+
+            <!-- Inline Unclipped Engraving Items directly visible on card -->
+            <div
+              v-if="guestEngravingItems(mySpotlightOrder).length > 0"
+              class="rounded-[12px] px-3.5 py-2.5 divide-y-[0.5px] border-[0.5px] max-h-[190px] overflow-y-auto"
+              :class="isDark ? 'bg-black/25 border-white/10 divide-white/10' : 'bg-[#f7f7f8] border-black/[0.07] divide-black/[0.07]'"
+            >
+              <div
+                v-for="(item, idx) in guestEngravingItems(mySpotlightOrder)"
+                :key="`${item.id}-${idx}`"
+                class="py-2 first:pt-0.5 last:pb-0.5 flex items-start justify-between gap-2 overflow-visible"
+              >
+                <div class="min-w-0 flex-1 flex flex-col items-start gap-0.5 overflow-visible">
+                  <span
+                    class="leading-[1.4] py-[2px] px-[6px] -mx-[6px] -my-[2px] inline-block break-words max-w-full"
+                    :class="isDark ? 'text-white' : 'text-[#111111]'"
+                    :style="scannerEngravingStyle(item)"
+                  >
+                    {{ item.text }}
+                  </span>
+                  <span class="text-[10.5px] font-semibold uppercase tracking-[0.04em]" :class="mutedClass">
+                    {{ item.fontName }} · {{ item.text.length }} chars
+                  </span>
+                  <span v-if="item.note" class="text-[12px] leading-snug font-medium" :class="isDark ? 'text-white/85' : 'text-[#222222]'">
+                    {{ item.note }}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  @click="copyOrderText(item.text)"
+                  class="size-8 rounded-full border-[0.5px] flex items-center justify-center cursor-pointer shrink-0 mt-0.5"
+                  :class="isDark ? 'border-white/15 text-white/70 hover:text-white' : 'border-black/10 bg-white text-[#52525b] hover:text-[#111111]'"
+                  :title="pick('Copy text', 'Salin teks')"
+                >
+                  <Copy class="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+
+            <!-- Primary 46px Thumb-Friendly Action Row -->
+            <div class="flex items-center gap-2">
+              <button
+                v-if="guestEngravingItems(mySpotlightOrder).length > 0"
+                type="button"
+                @click="printSingleOrder(mySpotlightOrder)"
+                class="h-[46px] px-4 rounded-full border-[0.5px] text-[13.5px] font-semibold cursor-pointer inline-flex items-center justify-center gap-2 transition-colors shrink-0 active:scale-95"
+                :class="isDark ? 'border-white/20 bg-white/[0.08] text-white hover:bg-white/[0.14]' : 'border-black/15 bg-white text-[#111111] hover:bg-black/[0.04]'"
+              >
+                <Printer class="w-[18px] h-[18px]" />
+                <span>{{ pick('Print', 'Cetak') }}</span>
+              </button>
+              <button
+                type="button"
+                :disabled="pickupBusyId === mySpotlightOrder.id"
+                @click="markReadyForPickup(mySpotlightOrder)"
+                class="flex-1 h-[46px] px-5 rounded-full bg-[#0D72CB] hover:bg-[#0B62B0] active:scale-[0.98] text-white text-[14px] font-semibold cursor-pointer inline-flex items-center justify-center gap-2 transition-all disabled:opacity-50"
+              >
+                <BellRing class="w-[18px] h-[18px]" />
+                <span>{{ pick('Ready for Pickup', 'Siap Diambil') }}</span>
+              </button>
+            </div>
+          </div>
+
+          <div v-if="activeTab === 'all' || !isServiceFlow || !isScopedToStation || secondaryInProcessRows.length > 2" class="relative shrink-0">
             <Search class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4" :class="mutedClass" />
             <input
               v-model="logQuery"
@@ -780,11 +935,20 @@
           </div>
 
           <div
+            v-if="isServiceFlow && activeTab === 'log' && mySpotlightOrder && !logQuery && secondaryInProcessRows.length > 0"
+            class="shrink-0 px-1 pt-0.5 flex items-center justify-between"
+          >
+            <span class="text-[11px] font-semibold uppercase tracking-[0.05em]" :class="mutedClass">
+              {{ pick('Waiting Customer Pickup', 'Menunggu Diambil Tamu') }} ({{ secondaryInProcessRows.length }})
+            </span>
+          </div>
+
+          <div
             class="flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y-[0.5px] pr-0.5"
             :class="isDark ? 'divide-white/[0.07]' : 'divide-black/[0.06]'"
           >
             <div
-              v-for="g in visibleLog"
+              v-for="g in visibleRowsForPanel"
               :key="g.id"
               class="flex items-center gap-3 py-3 px-2 rounded-[12px] transition-colors"
               :class="isServiceFlow && isOrderDone(g)
@@ -877,7 +1041,7 @@
                 </button>
                 <template v-if="!isOrderDone(g)">
                   <button
-                    v-if="g.queue_status !== 'ready_pickup' && canMarkReadyHere(g)"
+                    v-if="canMarkReadyHere(g)"
                     type="button"
                     :disabled="pickupBusyId === g.id"
                     @click="markReadyForPickup(g)"
@@ -887,17 +1051,15 @@
                     <BellRing class="w-4 h-4" />
                     <span>{{ pick('Ready', 'Siap') }}</span>
                   </button>
-                  <button
+                  <span
                     v-else-if="g.queue_status === 'ready_pickup'"
-                    type="button"
-                    @click="openConfirm(g)"
-                    class="h-[44px] px-4 rounded-full bg-black hover:bg-neutral-800 active:scale-[0.98] text-white text-[13.5px] font-semibold cursor-pointer inline-flex items-center gap-1.5 shrink-0 transition-all"
-                    :class="isDark ? '!bg-white !text-[#111111]' : ''"
-                    :title="pick('Complete pickup & end queue', 'Selesaikan pengambilan & akhiri antrean')"
+                    class="h-[34px] px-3 rounded-full text-[11.5px] font-semibold inline-flex items-center gap-1.5 shrink-0 select-none border-[0.5px]"
+                    :class="isDark ? 'bg-[#0D72CB]/15 border-[#0D72CB]/30 text-[#7CC0F7]' : 'bg-[#0D72CB]/[0.08] border-[#0D72CB]/20 text-[#0D72CB]'"
+                    :title="pick('Waiting for customer to scan Pickup QR', 'Menunggu tamu scan QR Ambil')"
                   >
-                    <CheckCircle2 class="w-4 h-4" />
-                    <span>{{ pick('Pick Up', 'Ambil') }}</span>
-                  </button>
+                    <CheckCircle2 class="w-3.5 h-3.5" />
+                    <span>{{ pick('Waiting Pickup', 'Siap Ambil') }}</span>
+                  </span>
                 </template>
               </div>
 
@@ -925,7 +1087,7 @@
                 <span>{{ pick('Undo', 'Batal') }}</span>
               </button>
             </div>
-            <p v-if="!visibleLog.length" class="py-10 text-[13px] text-center" :class="mutedClass">
+            <p v-if="!visibleRowsForPanel.length && !(isServiceFlow && activeTab === 'log' && mySpotlightOrder && !logQuery)" class="py-10 text-[13px] text-center" :class="mutedClass">
               {{
                 logQuery
                   ? pick('No matching order found.', 'Tidak ada pesanan yang cocok.')
@@ -1712,9 +1874,9 @@ import { useThemeStore } from '../../stores/themeStore.ts';
 import { useI18n } from '../../i18n/index.ts';
 import VerificationOrbOverlay from '../editor/widgets/VerificationOrbOverlay.vue';
 import {
-  type Submission, type CheckInResult, checkInCode, patchSubmission, guestName, guestType, isVipGuest, guestLineLabel, guestEmail, accessId, initials,
+  type Submission, type CheckInResult, type ServiceStationStatusInfo, checkInCode, patchSubmission, guestName, guestType, isVipGuest, guestLineLabel, guestEmail, accessId, initials,
   formatTime, formatValue, normalizeStatus, findGuestsByShortCode, codeTail, phoneTail, maskEmail, alnum,
-  totalInsideGuests, isGuestInside, isGuestCheckedOut, fetchQueueSettings, callNextQueue, callBatchQueue,
+  totalInsideGuests, isGuestInside, isGuestCheckedOut, fetchQueueSettings, setScannerStationStatusApi, callNextQueue, callBatchQueue,
   getTodayDateStrings, extractSubmissionDate, isSubmissionForToday
 } from './hubUtils.ts';
 
@@ -1799,11 +1961,51 @@ const isServiceFlow = computed(() =>
 );
 const pickupBusyId = ref<string | null>(null);
 const engravingStations = ref<number>(1);
+const pausedStationIds = ref<string[]>([]);
+const serviceStations = ref<ServiceStationStatusInfo[]>([]);
+const isTogglingStationStatus = ref(false);
 const inspectingOrderId = ref<string | null>(null);
 
 const isScopedToStation = computed(() =>
   Boolean(String(props.stationId || '').trim() || String(props.stationLabel || '').trim())
 );
+
+const isThisStationPaused = computed(() => {
+  const myId = String(props.stationId || '').trim();
+  if (!myId) return false;
+  return pausedStationIds.value.includes(myId);
+});
+
+const activeStationsCount = computed(() => {
+  if (serviceStations.value.length > 0) {
+    return serviceStations.value.filter(s => !s.paused).length;
+  }
+  return engravingStations.value;
+});
+
+async function toggleMyStationBreak() {
+  const pageId = props.pageIds?.[0];
+  const myId = String(props.stationId || '').trim();
+  if (!pageId || !myId || isTogglingStationStatus.value) return;
+  const nextPaused = !isThisStationPaused.value;
+  isTogglingStationStatus.value = true;
+  try {
+    const res = await setScannerStationStatusApi(pageId, nextPaused, myId);
+    if (res) {
+      pausedStationIds.value = res.pausedStations || [];
+      serviceStations.value = res.serviceStations || [];
+      engravingStations.value = Math.max(0, Number(res.activeCount ?? 0));
+    }
+    emit('refresh');
+    emit('toast', nextPaused
+      ? pick('{st} is now On Break — active order moved to other active tabs.', '{st} sekarang Istirahat — pesanan aktif dialihkan ke tab aktif lain.', { st: props.stationLabel || 'Tab' })
+      : pick('{st} is back Active — ready for orders.', '{st} kembali Aktif — siap menerima pesanan.', { st: props.stationLabel || 'Tab' }));
+  } catch (err: any) {
+    emit('toast', err?.message || pick('Failed to update tab status.', 'Gagal mengubah status tab.'));
+  } finally {
+    isTogglingStationStatus.value = false;
+  }
+}
 
 function assignedStationIdOf(g: Submission): string {
   return String((g.form_data as any)?._assigned_station_id || '').trim();
@@ -1832,8 +2034,9 @@ function isOrderDone(g: Submission): boolean {
 }
 
 function canMarkReadyHere(g: Submission): boolean {
-  if (isOrderDone(g) || g.queue_status === 'ready_pickup') return false;
-  if (!isScopedToStation.value) return true; // Admin Hub scanner can mark any order ready
+  // Only active `Now Engraving` orders can be marked Ready (never `In Queue`, `Pickup Ready`, or `Done`).
+  if (isOrderDone(g) || g.queue_status !== 'engraving') return false;
+  if (!isScopedToStation.value) return true; // Admin Hub scanner can mark any active engraving order ready
   const hasOwner = Boolean(assignedStationIdOf(g) || assignedStationLabelOf(g));
   if (!hasOwner) return true;
   return isOwnedByThisStation(g);
@@ -2015,8 +2218,16 @@ async function loadCapacitySettings() {
     const flowMode = s?.rules?.door?.doorFlowMode;
     doorFlowMode.value = flowMode === 'counter_redeem' || flowMode === 'smart_single' || flowMode === 'service_dropoff' ? flowMode : 'separate';
     const configuredStations = Number(s?.rules?.door?.engravingStations ?? s?.engravingStations);
-    if (Number.isFinite(configuredStations) && configuredStations >= 1) {
-      engravingStations.value = Math.max(1, Math.min(12, Math.round(configuredStations)));
+    if (Number.isFinite(configuredStations) && configuredStations >= 0) {
+      engravingStations.value = Math.max(0, Math.min(12, Math.round(configuredStations)));
+    }
+    if (!isTogglingStationStatus.value) {
+      if (Array.isArray(s?.pausedStations)) {
+        pausedStationIds.value = s.pausedStations;
+      }
+      if (Array.isArray(s?.serviceStations)) {
+        serviceStations.value = s.serviceStations;
+      }
     }
 
     const rulesAutoAdvance = s?.rules?.queue?.autoAdvanceOnScan;
@@ -3061,7 +3272,23 @@ const completedServiceCount = computed(() =>
   allServiceOrders.value.filter(isOrderDone).length
 );
 
-// Default right panel to In Process on Engraving / Service Drop-Off campaigns (no lookup keyboard clutter)
+// Spotlight card for a Gate Scanner tablet's own current active Now Engraving order
+const mySpotlightOrder = computed<Submission | null>(() => {
+  if (!isServiceFlow.value || !isScopedToStation.value) return null;
+  return inProcessList.value.find(g => g.queue_status === 'engraving' && isOwnedByThisStation(g)) || null;
+});
+
+const secondaryInProcessRows = computed<Submission[]>(() => {
+  if (!mySpotlightOrder.value) return inProcessList.value;
+  return inProcessList.value.filter(g => g.id !== mySpotlightOrder.value!.id);
+});
+
+const visibleRowsForPanel = computed<Submission[]>(() => {
+  if (activeTab.value === 'log' && isServiceFlow.value && mySpotlightOrder.value && !logQuery.value.trim()) {
+    return secondaryInProcessRows.value;
+  }
+  return visibleLog.value;
+});
 watch(isServiceFlow, (serviceOn) => {
   if (serviceOn && !userSelectedTab.value) {
     activeTab.value = 'log';

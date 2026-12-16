@@ -373,12 +373,15 @@ describe('EngravingOrder widget & helpers', () => {
       }
     });
 
-    // Default In Process tab on Tab 1 shows ONLY Tab 1's orders (Guest Six + Guest One)
+    // Default In Process tab on Tab 1 shows Guest Six in the Spotlight Active Order card + Guest One as Waiting Pickup (NOT a black Pick Up button!)
     const panel = wrapper.get('[data-testid="scanner-orders-panel"]');
-    expect(panel.text()).toContain('Guest Six');
-    expect(panel.text()).toContain('Your Order · Tab 1');
+    const spotlight = wrapper.get('[data-testid="spotlight-active-order"]');
+    expect(spotlight.text()).toContain('Your Active Order');
+    expect(spotlight.text()).toContain('Guest Six');
+    expect(spotlight.text()).toContain('Ready for Pickup');
     expect(panel.text()).toContain('Guest One');
-    expect(panel.text()).toContain('Pickup Ready · Tab 1');
+    expect(panel.text()).toContain('Waiting Pickup');
+    expect(panel.text()).not.toContain('Pick Up');
     expect(panel.text()).not.toContain('Guest Four TabTwo');
     expect(panel.text()).not.toContain('Guest Two Done');
 
@@ -392,6 +395,43 @@ describe('EngravingOrder widget & helpers', () => {
     expect(panel.text()).toContain('Guest Two Done');
     expect(panel.text()).toContain('Done · Tab 3');
     wrapper.unmount();
+  });
+
+  it('skips paused (On Break) stations and routes orders only to remaining active stations', () => {
+    const activeOnly = [
+      { id: 'gate-1', label: 'Tab 1' },
+      { id: 'gate-2', label: 'Tab 2' },
+      { id: 'gate-4', label: 'Tab 4' }
+    ]; // Tab 3 is On Break!
+    const mk = (n: number, queueStatus = 'admitted', station?: { id: string; label: string }) => ({
+      id: `order-${n}`,
+      status: 'registered',
+      duplicate_of: null,
+      queue_number: n,
+      queue_status: queueStatus,
+      checked_in_at: `2026-12-16T03:${String(n).padStart(2, '0')}:00Z`,
+      checked_out_at: null,
+      created_at: `2026-12-16T02:${String(n).padStart(2, '0')}:00Z`,
+      form_data: {
+        [ENGRAVING_KEY]: [{ id: '1', text: `ITEM${n}`, fontId: 'font-1', fontName: 'Lato Heavy' }],
+        ...(station ? { _assigned_station_id: station.id, _assigned_station: station.label } : {})
+      }
+    });
+
+    // Tab 3 released order #3 back to `admitted` (keeping earliest checked_in_at) while Tab 1 & 2 are busy and Tab 4 is free:
+    const rows = [
+      mk(1, 'engraving', activeOnly[0]),
+      mk(2, 'engraving', activeOnly[1]),
+      mk(3, 'admitted'), // released by Tab 3 — oldest timestamp!
+      mk(5, 'admitted')
+    ];
+    const reassigned = assignServiceEngravingStations(rows, activeOnly, { isServiceFlow: true, allowZeroStations: true });
+    expect(reassigned).toEqual([
+      { rowId: 'order-3', stationId: 'gate-4', stationLabel: 'Tab 4', needsStatusPromotion: true }
+    ]);
+
+    // When ALL stations are On Break (`activeOnly = []`), no order gets assigned
+    expect(assignServiceEngravingStations(rows, [], { isServiceFlow: true, allowZeroStations: true })).toEqual([]);
   });
 
   it('gateGuard scrubSubmission keeps Engraving Order, queue_number, and queue_status while stripping PII', () => {

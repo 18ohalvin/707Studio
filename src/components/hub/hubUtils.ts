@@ -926,6 +926,12 @@ export function mergeFrontendCampaignRules(
   };
 }
 
+export interface ServiceStationStatusInfo {
+  id: string;
+  label: string;
+  paused: boolean;
+}
+
 export interface QueueSettingsData {
   enabled: boolean;
   requireApproval?: boolean;
@@ -934,6 +940,8 @@ export interface QueueSettingsData {
   activeWaStage?: 'ready' | 'welcome' | 'approaching' | 'expired' | 'approved' | 'reminder';
   maxCapacity: number;
   engravingStations?: number;
+  pausedStations?: string[];
+  serviceStations?: ServiceStationStatusInfo[];
   notifyThreshold: number;
   skippedTolerance: number;
   currentCalledNumber: number;
@@ -1282,6 +1290,26 @@ export async function fetchQueueSettings(pageId: string): Promise<QueueSettingsD
     cache: 'no-store'
   });
   return json?.data || null;
+}
+
+export async function setScannerStationStatusApi(
+  pageId: string,
+  paused: boolean,
+  stationId?: string
+): Promise<{ paused: boolean; pausedStations: string[]; serviceStations: ServiceStationStatusInfo[]; activeCount: number; reassigned: number } | null> {
+  const json = await apiJson<{
+    success: boolean;
+    paused: boolean;
+    pausedStations: string[];
+    serviceStations: ServiceStationStatusInfo[];
+    activeCount: number;
+    reassigned: number;
+  }>('/api/submissions/station-status', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ page_id: pageId, paused, ...(stationId ? { station_id: stationId } : {}) })
+  });
+  return json || null;
 }
 
 export interface PublicGuestQueueStatus {

@@ -69,10 +69,15 @@ function mergeQueueSettings(stored: Partial<QueueSettings> = {}, existing: Queue
   );
   mergedRules.door.engravingStations = effectiveStations;
 
+  const pausedStations = Array.isArray(stored.pausedStations)
+    ? Array.from(new Set(stored.pausedStations.map(s => String(s || '').trim()).filter(Boolean)))
+    : (Array.isArray(existing.pausedStations) ? existing.pausedStations : []);
+
   return {
     ...existing,
     ...stored,
     engravingStations: effectiveStations,
+    pausedStations,
     requireApproval: mergedRules.approval.enabled,
     maxCapacity: mergedRules.door.maxInside,
     notifyThreshold: mergedRules.queue.notifyThreshold,

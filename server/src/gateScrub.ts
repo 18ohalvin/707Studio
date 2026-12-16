@@ -122,6 +122,8 @@ export function scrubQueueSettings(s: any) {
     enabled: Boolean(s.enabled),
     maxCapacity: s.maxCapacity,
     engravingStations: s.engravingStations ?? s.rules?.door?.engravingStations ?? 1,
+    pausedStations: Array.isArray(s.pausedStations) ? s.pausedStations : [],
+    serviceStations: Array.isArray(s.serviceStations) ? s.serviceStations : [],
     currentCalledNumber: s.currentCalledNumber,
     rules: {
       door: s.rules?.door || undefined,

@@ -1226,11 +1226,36 @@ async function getActiveServiceStations(pageId: string, useDb: boolean): Promise
   return [{ id: 'station-1', label: 'Station 1' }];
 }
 
+interface ServiceStationWithState extends ServiceStationSlot {
+  paused: boolean;
+}
+
+/**
+ * Resolves all active Gate Scanner stations assigned to a campaign in deterministic creation order
+ * (e.g. Tab 1, Tab 2, Tab 3, Tab 4), separating active (accepting orders) from paused (On Break).
+ */
+async function getServiceStationsState(
+  pageId: string,
+  useDb: boolean,
+  pausedIdsInput?: string[]
+): Promise<{ allStations: ServiceStationWithState[]; activeStations: ServiceStationSlot[]; hasGateAccounts: boolean }> {
+  const pausedSet = new Set((pausedIdsInput || []).map(s => String(s || '').trim()).filter(Boolean));
+  const rawStations = await getActiveServiceStations(pageId, useDb);
+  const hasGateAccounts = rawStations.length > 0 && rawStations[0].id !== 'station-1';
+  const allStations: ServiceStationWithState[] = rawStations.map(s => ({
+    ...s,
+    paused: pausedSet.has(s.id)
+  }));
+  const activeStations: ServiceStationSlot[] = allStations
+    .filter(s => !s.paused)
+    .map(({ id, label }) => ({ id, label }));
+  return { allStations, activeStations, hasGateAccounts };
+}
+
 /**
  * Auto-promotes waiting dropped-off engraving/service guests (`admitted`) into active
  * `engraving` (`Now Engraving`) in strict FIFO order and assigns each order to a specific
- * free Gate Scanner station (`Tab 1`..`Tab N`). When a scanner finishes an order, its freed
- * station automatically claims the next waiting order.
+ * free active Gate Scanner station (`Tab 1`..`Tab N`). Paused ("On Break") stations are skipped.
  */
 async function autoPromoteServiceEngraving(
   pageId: string,
@@ -1243,7 +1268,7 @@ async function autoPromoteServiceEngraving(
     const doorMode = qs.rules?.door?.doorFlowMode;
     if (doorMode === 'counter_redeem') return [];
     const isServiceFlow = doorMode === 'service_dropoff';
-    const stations = await getActiveServiceStations(pageId, useDb);
+    const { activeStations, hasGateAccounts } = await getServiceStationsState(pageId, useDb, qs.pausedStations);
 
     if (useDb) {
       return await withClient(pool, async (client) => {
@@ -1261,9 +1286,10 @@ async function autoPromoteServiceEngraving(
                 AND queue_status IN ('admitted', 'engraving')`,
             [pageId]
           );
-          const assignments = assignServiceEngravingStations(rowsRes.rows || [], stations, {
+          const assignments = assignServiceEngravingStations(rowsRes.rows || [], activeStations, {
             isServiceFlow,
-            preferredStationId
+            preferredStationId,
+            allowZeroStations: hasGateAccounts
           });
           if (!assignments.length) {
             await client.query('COMMIT');
@@ -1296,9 +1322,10 @@ async function autoPromoteServiceEngraving(
 
     refreshMemory();
     const pageRows = inMemorySubmissions.filter(s => s && String(s.page_id) === String(pageId));
-    const assignments = assignServiceEngravingStations(pageRows, stations, {
+    const assignments = assignServiceEngravingStations(pageRows, activeStations, {
       isServiceFlow,
-      preferredStationId
+      preferredStationId,
+      allowZeroStations: hasGateAccounts
     });
     if (!assignments.length) return [];
     const byId = new Map(assignments.map(a => [a.rowId, a]));
@@ -3713,17 +3740,98 @@ submissionsRouter.get('/queue-settings', requireAuth, route('get queue settings'
   const pageId = String(req.query.page_id || '');
   if (!pageId) return res.status(400).json({ success: false, error: 'page_id is required' });
   const settings = await getQueueSettings(pageId);
-  const activeStations = await getActiveServiceStations(pageId, getDbStatus().isConnected);
+  const { allStations, activeStations } = await getServiceStationsState(pageId, getDbStatus().isConnected, settings.pausedStations);
   const effectiveCount = activeStations.length;
   return res.json({
     success: true,
     data: {
       ...settings,
       engravingStations: effectiveCount,
+      pausedStations: Array.isArray(settings.pausedStations) ? settings.pausedStations : [],
+      serviceStations: allStations,
       rules: settings.rules
-        ? { ...settings.rules, door: { ...settings.rules.door, engravingStations: effectiveCount } }
+        ? { ...settings.rules, door: { ...settings.rules.door, engravingStations: Math.max(1, effectiveCount) } }
         : settings.rules
     }
+  });
+}));
+
+// POST /api/submissions/station-status - Toggle a Gate Scanner tablet between Active and On Break
+// When pausing ("On Break"), politely releases any active `engraving` order on this tab back to the
+// front of the FIFO queue (`admitted`) so other active tabs automatically claim it.
+submissionsRouter.post('/station-status', requireAuth, route('update scanner station status', async (req, res) => {
+  const pageId = String(req.body?.page_id || '').trim();
+  const paused = Boolean(req.body?.paused);
+  const claims = getClaims(res);
+  const stationId = claims?.role === 'gate'
+    ? String(claims.sub || '').trim()
+    : String(req.body?.station_id || '').trim();
+  if (!pageId || !stationId) {
+    return res.status(400).json({ success: false, error: 'page_id and station_id are required' });
+  }
+
+  const useDb = getDbStatus().isConnected;
+  const currentSettings = await getQueueSettings(pageId);
+  const prevPaused = new Set(Array.isArray(currentSettings.pausedStations) ? currentSettings.pausedStations : []);
+  if (paused) prevPaused.add(stationId);
+  else prevPaused.delete(stationId);
+  const nextPaused = Array.from(prevPaused);
+  await saveQueueSettings(pageId, { pausedStations: nextPaused });
+
+  // If going On Break, release any active `engraving` order currently held by this station back to `admitted`
+  // (keeping its original `checked_in_at` so it stays #1 at the front of the queue for other active tabs).
+  if (paused) {
+    if (useDb) {
+      await withClient(pool, async (client) => {
+        await client.query('BEGIN');
+        try {
+          await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`service-engraving:${pageId}`]);
+          await client.query(
+            `UPDATE submissions
+                SET queue_status = 'admitted',
+                    form_data = COALESCE(form_data, '{}'::jsonb) - '_assigned_station_id' - '_assigned_station'
+              WHERE page_id = $1
+                AND queue_status = 'engraving'
+                AND checked_out_at IS NULL
+                AND form_data->>'_assigned_station_id' = $2`,
+            [pageId, stationId]
+          );
+          await client.query('COMMIT');
+        } catch (err) {
+          await client.query('ROLLBACK').catch(() => {});
+          throw err;
+        }
+      });
+    } else {
+      refreshMemory();
+      let changed = false;
+      for (let i = 0; i < inMemorySubmissions.length; i++) {
+        const row = inMemorySubmissions[i];
+        if (!row || String(row.page_id) !== pageId || row.queue_status !== 'engraving' || row.checked_out_at) continue;
+        const fd = typeof row.form_data === 'string'
+          ? (() => { try { return JSON.parse(row.form_data); } catch { return {}; } })()
+          : (row.form_data || {});
+        if (String(fd?._assigned_station_id || '') === stationId) {
+          const { _assigned_station_id: _a, _assigned_station: _b, ...restFd } = fd;
+          inMemorySubmissions[i] = { ...row, queue_status: 'admitted', form_data: restFd };
+          changed = true;
+        }
+      }
+      if (changed) persistMemory();
+    }
+  }
+
+  // Rebalance FIFO assignments: if paused, another free tab immediately picks up the released order;
+  // if resumed, this tab immediately claims the oldest waiting order.
+  const promoted = await autoPromoteServiceEngraving(pageId, useDb, paused ? null : stationId);
+  const { allStations, activeStations } = await getServiceStationsState(pageId, useDb, nextPaused);
+  return res.json({
+    success: true,
+    paused,
+    pausedStations: nextPaused,
+    serviceStations: allStations,
+    activeCount: activeStations.length,
+    reassigned: promoted.length
   });
 }));
 

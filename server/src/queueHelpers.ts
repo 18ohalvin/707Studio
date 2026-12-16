@@ -245,6 +245,8 @@ export interface QueueSettings {
   currentCalledNumber: number;
   /** Concurrent active engraving/service stations (mirrors rules.door.engravingStations). */
   engravingStations?: number;
+  /** Gate scanner account IDs currently paused ("On Break") — excluded from auto-assignment. */
+  pausedStations?: string[];
   waConnection?: WhatsAppConnection;
   waTemplates: Record<string, string>;
   emailTemplates?: {
@@ -951,8 +953,11 @@ export interface ServiceEngravingAssignment {
 export function assignServiceEngravingStations(
   rows: ReadonlyArray<ServiceQueueCandidate>,
   stationsInput: ReadonlyArray<ServiceStationSlot>,
-  opts: { isServiceFlow?: boolean; preferredStationId?: string | null } = {}
+  opts: { isServiceFlow?: boolean; preferredStationId?: string | null; allowZeroStations?: boolean } = {}
 ): ServiceEngravingAssignment[] {
+  if (opts.allowZeroStations && (!Array.isArray(stationsInput) || stationsInput.length === 0)) {
+    return [];
+  }
   const stations: ServiceStationSlot[] = Array.isArray(stationsInput) && stationsInput.length > 0
     ? stationsInput.slice(0, 12)
     : [{ id: 'station-1', label: 'Station 1' }];
