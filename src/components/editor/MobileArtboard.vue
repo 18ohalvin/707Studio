@@ -4355,47 +4355,33 @@ more</span>
       </Transition>
 
       <!-- Pass Booked Arrivals Bottom Sheet Modal (Symmetrical 32px Top / 32px Bottom) -->
-      <Transition
-        enter-active-class="transition duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
-        enter-from-class="opacity-0"
-        enter-to-class="opacity-100"
-        leave-active-class="transition duration-200 ease-in"
-        leave-from-class="opacity-100"
-        leave-to-class="opacity-0"
-      >
+      <Transition name="apple-bottom-sheet">
         <div
           v-if="showPassBookedArrivalsModal"
           @click.stop="showPassBookedArrivalsModal = false"
-          class="absolute inset-0 z-[88] bg-black/45 backdrop-blur-[3px] flex flex-col justify-end"
+          class="absolute inset-0 z-[88] flex flex-col justify-end overflow-hidden"
           data-name="Pass Booked Arrivals Modal"
         >
+          <div class="absolute inset-0 bg-black/45 transition-opacity" />
           <div
             @click.stop
-            class="w-full max-h-[82%] bg-white rounded-t-[24px] shadow-[0_-16px_48px_rgba(0,0,0,0.24)] flex flex-col overflow-hidden font-707 text-left"
+            class="apple-bottom-sheet-card relative z-10 w-full apple-frost-strong border-t border-white/60 text-black rounded-t-[20px] shadow-[0px_-10px_40px_rgba(0,0,0,0.16),0_-1px_3px_rgba(0,0,0,0.05)] max-h-[85%] flex flex-col overflow-hidden font-707 text-left"
           >
-            <div class="shrink-0 px-[24px] pt-[32px] pb-[14px] flex items-center justify-between gap-[16px] border-b border-black/[0.08]">
-              <div class="flex flex-col gap-[2px]">
-                <h3 class="font-707 font-medium text-[15px] uppercase tracking-[0.04em] text-black">
-                  {{ activeGuestLocale === 'id'
-                    ? `JADWAL KUNJUNGAN (${passBookedArrivalsTotalCount})`
-                    : `BOOKED ARRIVALS (${passBookedArrivalsTotalCount})` }}
-                </h3>
-                <p class="font-707 text-[11.5px] text-[#666666]">
-                  {{ activeGuestLocale === 'id'
-                    ? 'Hadir 30 menit sebelum jadwal · Tunjukkan QR e-pass ini di pintu masuk'
-                    : 'Arrive 30 min before your slot · Present this single QR at entrance' }}
-                </p>
-              </div>
-              <button
-                type="button"
-                @click.stop="showPassBookedArrivalsModal = false"
-                class="font-707 font-medium text-[11.5px] uppercase tracking-[0.06em] text-[#555555] hover:text-black bg-transparent border-0 p-0 cursor-pointer shrink-0"
-              >
-                {{ activeGuestLocale === 'id' ? 'TUTUP' : 'CLOSE' }}
-              </button>
+            <!-- Pure 707 Header Row: Title + Subtitle -->
+            <div class="shrink-0 px-[24px] pt-[32px] pb-[16px] flex flex-col gap-[6px] w-full text-left border-b border-black/[0.08]">
+              <h3 class="font-707 font-medium text-heading-h3 text-black uppercase tracking-tight text-left">
+                {{ activeGuestLocale === 'id'
+                  ? `JADWAL KUNJUNGAN (${passBookedArrivalsTotalCount})`
+                  : `BOOKED ARRIVALS (${passBookedArrivalsTotalCount})` }}
+              </h3>
+              <p class="font-707 font-normal text-bodytext text-neutral-700 text-left">
+                {{ activeGuestLocale === 'id'
+                  ? 'Hadir 30 menit sebelum jadwal · Tunjukkan QR e-pass ini di pintu masuk'
+                  : 'Arrive 30 min before your slot · Present this single QR at entrance' }}
+              </p>
             </div>
 
-            <div class="flex-1 min-h-0 overflow-y-auto px-[24px] pt-[16px] pb-[32px] no-scrollbar flex flex-col divide-y divide-black/[0.08]">
+            <div class="flex-1 min-h-0 overflow-y-auto px-[24px] py-[16px] no-scrollbar flex flex-col divide-y divide-black/[0.08]">
               <div
                 v-for="(grp, gIdx) in passBookedArrivalsGroups"
                 :key="grp.dateIso"
@@ -4424,6 +4410,20 @@ more</span>
                   </span>
                 </div>
               </div>
+            </div>
+
+            <!-- 707 Padded Bottom Close Action -->
+            <div
+              class="px-[24px] pt-[12px] shrink-0 w-full bg-transparent z-20"
+              :style="isLivePage ? { paddingBottom: 'calc(32px + env(safe-area-inset-bottom, 0px))' } : { paddingBottom: '32px' }"
+            >
+              <button
+                type="button"
+                @click.stop="showPassBookedArrivalsModal = false"
+                class="apple-cta-btn apple-cta-btn-dark bg-black text-white hover:bg-neutral-900 active:bg-neutral-800 w-full h-[48px] px-[16px] py-[12px] rounded-none flex items-center justify-center font-707 font-medium text-[13.5px] leading-[18px] tracking-normal cursor-pointer border-0 outline-none shadow-none uppercase transition-all"
+              >
+                <span>{{ activeGuestLocale === 'id' ? 'TUTUP' : 'CLOSE' }}</span>
+              </button>
             </div>
           </div>
         </div>

@@ -188,27 +188,18 @@
       >
         <div
           @click.stop
-          class="w-full max-h-[84%] bg-white rounded-t-[24px] shadow-[0_-16px_48px_rgba(0,0,0,0.24)] flex flex-col overflow-hidden"
+          class="apple-bottom-sheet-card relative z-10 w-full apple-frost-strong border-t border-white/60 text-black rounded-t-[20px] shadow-[0px_-10px_40px_rgba(0,0,0,0.16),0_-1px_3px_rgba(0,0,0,0.05)] max-h-[85%] flex flex-col overflow-hidden"
         >
-          <!-- Modal Header (32px top padding) -->
-          <div class="shrink-0 px-[24px] pt-[32px] pb-[14px] flex items-center justify-between gap-[16px] border-b border-black/[0.08]">
-            <div class="flex flex-col gap-[2px]">
-              <h3 class="font-707 font-medium text-[15px] uppercase tracking-[0.04em] text-black">
-                {{ isId ? `JADWAL KUNJUNGAN (${localSelected.length})` : `BOOKED ARRIVALS (${localSelected.length})` }}
-              </h3>
-              <p class="font-707 text-[11.5px] text-[#666666]">
-                {{ isId
-                  ? `${bookedDateGroups.length} tanggal dipilih · maks ${maxPerDay} slot/hari`
-                  : `${bookedDateGroups.length} ${bookedDateGroups.length === 1 ? 'date' : 'dates'} selected · max ${maxPerDay} slots/day` }}
-              </p>
-            </div>
-            <button
-              type="button"
-              @click.stop="isBookingModalOpen = false"
-              class="font-707 font-medium text-[11.5px] uppercase tracking-[0.06em] text-[#555555] hover:text-black bg-transparent border-0 p-0 cursor-pointer"
-            >
-              {{ isId ? 'TUTUP' : 'CLOSE' }}
-            </button>
+          <!-- Pure 707 Header Row: Title + Subtitle (32px top padding) -->
+          <div class="shrink-0 px-[24px] pt-[32px] pb-[16px] flex flex-col gap-[6px] w-full text-left border-b border-black/[0.08]">
+            <h3 class="font-707 font-medium text-heading-h3 text-black uppercase tracking-tight text-left">
+              {{ isId ? `JADWAL KUNJUNGAN (${localSelected.length})` : `BOOKED ARRIVALS (${localSelected.length})` }}
+            </h3>
+            <p class="font-707 font-normal text-bodytext text-neutral-700 text-left">
+              {{ isId
+                ? `${bookedDateGroups.length} tanggal dipilih · maks ${maxPerDay} slot/hari`
+                : `${bookedDateGroups.length} ${bookedDateGroups.length === 1 ? 'date' : 'dates'} selected · max ${maxPerDay} slots/day` }}
+            </p>
           </div>
 
           <!-- Scrollable Booked Arrivals List -->
