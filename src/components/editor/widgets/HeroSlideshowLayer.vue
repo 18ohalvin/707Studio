@@ -41,16 +41,17 @@
           class="w-full h-full absolute inset-0 pointer-events-none"
           :class="mediaFitClass"
           :style="heroFramingStyle"
+          crossorigin="anonymous"
           draggable="false"
+          @load="detectSlideTopTone(idx, $event)"
         />
       </div>
     </div>
 
-    <!-- Ultra-minimal 707 hairline slide progress indicators -->
+    <!-- Continuous Gapless Top Progress Bar (Auto-adapts White on dark slides / Black on light slides) -->
     <div
       v-if="showIndicators && slides.length > 1"
-      class="absolute inset-x-0 z-[18] px-[20px] flex items-center gap-[5px]"
-      :class="indicatorPositionClass"
+      class="absolute top-0 inset-x-0 z-[18] w-full flex items-stretch gap-0"
       @click.stop
     >
       <button
@@ -58,20 +59,27 @@
         :key="`ind_${slide.id || idx}`"
         type="button"
         @click.stop="jumpTo(idx)"
-        class="hero-slide-ind-btn flex-1 py-[6px] bg-transparent border-0 cursor-pointer flex items-center"
+        class="hero-slide-ind-btn flex-1 pt-0 pb-[10px] px-0 bg-transparent border-0 cursor-pointer flex items-start"
         :class="isInteractive ? 'pointer-events-auto' : 'pointer-events-none'"
         :aria-label="`Slide ${idx + 1} of ${slides.length}`"
       >
-        <span class="relative block w-full h-[2px] bg-white/30 overflow-hidden backdrop-blur-[2px]">
+        <span
+          class="relative block w-full h-[3px] overflow-hidden transition-colors duration-500"
+          :class="isActiveSlideLightTop ? 'bg-black/15' : 'bg-white/28'"
+        >
           <span
             v-if="idx < activeIndex"
-            class="block h-full w-full bg-white"
+            class="block h-full w-full transition-colors duration-500"
+            :class="isActiveSlideLightTop ? 'bg-black' : 'bg-white'"
           />
           <span
             v-else-if="idx === activeIndex"
             :key="`bar_${activeIndex}_${progressRunId}`"
-            class="hero-slide-bar-fill block h-full bg-white origin-left"
-            :class="{ 'is-paused': isPaused }"
+            class="hero-slide-bar-fill block h-full origin-left transition-colors duration-500"
+            :class="[
+              isActiveSlideLightTop ? 'bg-black' : 'bg-white',
+              { 'is-paused': isPaused }
+            ]"
             :style="{ '--slide-duration': `${intervalMs}ms` }"
           />
         </span>
@@ -137,9 +145,42 @@ const kenBurnsDurationStyle = computed(() => ({
   '--kb-duration': `${intervalMs.value + 1200}ms`
 }));
 
-const indicatorPositionClass = computed(() =>
-  props.hasBottomOverlayContent ? 'top-[14px]' : 'bottom-[14px]'
-);
+// Per-slide top-edge luminance detection: true = light background -> Black bar; false = dark -> White bar
+const slideTopIsLight = ref<Record<number, boolean>>({});
+const isActiveSlideLightTop = computed(() => Boolean(slideTopIsLight.value[activeIndex.value]));
+
+function detectSlideTopTone(idx: number, event: Event) {
+  const img = event.target as HTMLImageElement | null;
+  if (!img || !img.naturalWidth || !img.naturalHeight) return;
+  try {
+    const canvas = document.createElement('canvas');
+    const sampleW = 24;
+    const sampleH = 6;
+    canvas.width = sampleW;
+    canvas.height = sampleH;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return;
+    // Sample the top 12% band of the image directly behind the top progress bar
+    const srcH = Math.max(1, Math.round(img.naturalHeight * 0.12));
+    ctx.drawImage(img, 0, 0, img.naturalWidth, srcH, 0, 0, sampleW, sampleH);
+    const { data } = ctx.getImageData(0, 0, sampleW, sampleH);
+    let lumSum = 0;
+    let count = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const a = data[i + 3];
+      if (a < 32) continue;
+      // Rec. 709 relative luminance (0..255)
+      lumSum += 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+      count += 1;
+    }
+    if (count > 0) {
+      const avgLum = lumSum / count;
+      slideTopIsLight.value = { ...slideTopIsLight.value, [idx]: avgLum >= 165 };
+    }
+  } catch {
+    // Cross-origin image without CORS headers: keep default crisp white bar
+  }
+}
 
 function getImgAttrs(url: string, idx: number) {
   const isPriority = props.priority && idx === 0;

@@ -185,16 +185,76 @@ export function getMinutesSinceMidnightInTz(now: Date = new Date(), timeZone = '
   }
 }
 
+const MONTH_NAME_MAP: Record<string, number> = {
+  jan: 1, january: 1, januari: 1,
+  feb: 2, february: 2, februari: 2,
+  mar: 3, march: 3, maret: 3,
+  apr: 4, april: 4,
+  may: 5, mei: 5,
+  jun: 6, june: 6, juni: 6,
+  jul: 7, july: 7, juli: 7,
+  aug: 8, august: 8, agu: 8, agustus: 8,
+  sep: 9, sept: 9, september: 9,
+  oct: 10, october: 10, okt: 10, oktober: 10,
+  nov: 11, november: 11,
+  dec: 12, december: 12, des: 12, desember: 12
+};
+
+/**
+ * Parses ISO ('2026-12-23') OR human-readable Project Settings dates
+ * ('23 December 2026', '3 Jan 2027', '23 Desember 2026', 'December 23, 2026', '23/12/2026')
+ * into canonical YYYY-MM-DD.
+ */
+export function parseFlexibleDateToIso(raw?: string | null): string {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+
+  // "23 December 2026" or "3 Jan 2027"
+  const dmyWord = /^(\d{1,2})\s+([A-Za-z]+),?\s+(\d{4})$/.exec(s);
+  if (dmyWord) {
+    const day = Number(dmyWord[1]);
+    const mon = MONTH_NAME_MAP[dmyWord[2].toLowerCase()];
+    const yr = Number(dmyWord[3]);
+    if (mon && day >= 1 && day <= 31 && yr >= 2000 && yr <= 2100) {
+      return `${yr}-${String(mon).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    }
+  }
+
+  // "December 23, 2026" or "Jan 3 2027"
+  const mdyWord = /^([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})$/.exec(s);
+  if (mdyWord) {
+    const mon = MONTH_NAME_MAP[mdyWord[1].toLowerCase()];
+    const day = Number(mdyWord[2]);
+    const yr = Number(mdyWord[3]);
+    if (mon && day >= 1 && day <= 31 && yr >= 2000 && yr <= 2100) {
+      return `${yr}-${String(mon).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    }
+  }
+
+  // "23/12/2026" or "23-12-2026"
+  const dmyNum = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(s);
+  if (dmyNum) {
+    const day = Number(dmyNum[1]);
+    const mon = Number(dmyNum[2]);
+    const yr = Number(dmyNum[3]);
+    if (mon >= 1 && mon <= 12 && day >= 1 && day <= 31) {
+      return `${yr}-${String(mon).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    }
+  }
+
+  return '';
+}
+
 export function resolveCampaignDatesFromEventConfig(
   eventConfig?: { eventType?: string; eventDate?: string; startDate?: string; endDate?: string } | null
 ): { startDate: string; endDate: string } | null {
   if (!eventConfig || typeof eventConfig !== 'object') return null;
-  const isoRe = /^\d{4}-\d{2}-\d{2}$/;
-  const evDate = typeof eventConfig.eventDate === 'string' && isoRe.test(eventConfig.eventDate.trim()) ? eventConfig.eventDate.trim() : '';
-  const sDate = typeof eventConfig.startDate === 'string' && isoRe.test(eventConfig.startDate.trim()) ? eventConfig.startDate.trim() : '';
-  const eDate = typeof eventConfig.endDate === 'string' && isoRe.test(eventConfig.endDate.trim()) ? eventConfig.endDate.trim() : '';
+  const evDate = parseFlexibleDateToIso(eventConfig.eventDate);
+  const sDate = parseFlexibleDateToIso(eventConfig.startDate);
+  const eDate = parseFlexibleDateToIso(eventConfig.endDate);
 
-  if (eventConfig.eventType === 'single-day' && evDate) {
+  if ((eventConfig.eventType === 'single' || eventConfig.eventType === 'single-day') && evDate) {
     return { startDate: evDate, endDate: evDate };
   }
   if (sDate) {
