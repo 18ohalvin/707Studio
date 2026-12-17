@@ -5,6 +5,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { useEditorStore } from '../stores/editorStore.ts';
 import MobileArtboard from '../components/editor/MobileArtboard.vue';
 import HeroSlideshowLayer from '../components/editor/widgets/HeroSlideshowLayer.vue';
+import MediaBannerSidebar from '../components/editor/MediaBannerSidebar.vue';
 
 describe('Phantom Banner Prevention & Hero Slideshow Mode', () => {
   beforeEach(() => {
@@ -167,5 +168,24 @@ describe('Phantom Banner Prevention & Hero Slideshow Mode', () => {
     expect(wrapper.find('[data-name="Hero Slideshow Layer"]').exists()).toBe(true);
     expect(wrapper.findAll('.hero-slide-frame')).toHaveLength(2);
     expect(wrapper.findAll('.hero-slide-frame')[0].classes()).toContain('is-editorial');
+  });
+
+  it('mounts MediaBannerSidebar cleanly when closed and open (zero TDZ crash on immediate watcher)', async () => {
+    const editorStore = useEditorStore();
+    editorStore.addWidget('HeroDrop', 0, {
+      backgroundMode: 'slideshow',
+      slideshowImages: [{ id: 's1', url: '/uploads/a.jpg', alt: 'A' }],
+      imageUrl: '/uploads/a.jpg',
+      isSolidSpace: false
+    });
+
+    const closedWrapper = mount(MediaBannerSidebar, {
+      props: { isOpen: false }
+    });
+    expect(closedWrapper.html()).toBeTruthy();
+
+    await closedWrapper.setProps({ isOpen: true });
+    expect(closedWrapper.text()).toContain('Slideshow');
+    await closedWrapper.setProps({ isOpen: false });
   });
 });

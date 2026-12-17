@@ -1052,6 +1052,8 @@ function updateHeroProps(propsToUpdate: Record<string, any>) {
   }
 }
 
+const pinnedSlideIndex = ref<number | null>(null);
+
 // Auto select target widget whenever sidebar opens; unpin slide preview when closing
 watch(() => props.isOpen, (open) => {
   if (open) {
@@ -1106,7 +1108,6 @@ const slideshowImages = ref<Array<{ id: string; url: string; alt?: string }>>([]
 const slideshowTransition = ref<'kenburns' | 'crossfade' | 'editorial-slide'>('kenburns');
 const slideshowIntervalSec = ref<number>(4);
 const slideshowIndicators = ref<boolean>(true);
-const pinnedSlideIndex = ref<number | null>(null);
 
 const slideshowTransitionOptions = computed(() => [
   { value: 'kenburns' as const, label: pick('Cinematic', 'Sinematik') },
