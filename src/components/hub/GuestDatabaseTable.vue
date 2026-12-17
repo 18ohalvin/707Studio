@@ -451,6 +451,32 @@
             </button>
           </div>
 
+          <!-- Inline Time-Slot Filter Pill (Auto-enabled for TimeSlotPicker campaigns, exact glass pill design) -->
+          <div
+            v-if="isTimeSlotProject"
+            class="editor-glass-btn inline-flex items-center h-[32px] rounded-full px-3 text-[11.5px]"
+            :class="[
+              isDark ? 'is-dark' : '',
+              slotFilter !== 'all' ? (isDark ? '!border-[#0D72CB]/60 !text-[#76B8F1]' : '!border-[#0D72CB]/40 !text-[#0D72CB]') : ''
+            ]"
+          >
+            <span class="mr-1.5 opacity-60 text-[10.5px] font-medium">{{ pick('Slot:', 'Sesi:') }}</span>
+            <select
+              v-model="slotFilter"
+              class="bg-transparent text-[11.5px] font-medium outline-none cursor-pointer pr-0.5 max-w-[165px] tabular-nums"
+            >
+              <option value="all" class="text-black bg-white">{{ pick('All Slots', 'Semua Sesi') }}</option>
+              <option
+                v-for="opt in availableTimeSlotOptions"
+                :key="opt.key"
+                :value="opt.key"
+                class="text-black bg-white"
+              >
+                {{ opt.label }} ({{ opt.count }}{{ opt.capacity ? `/${opt.capacity}` : '' }})
+              </option>
+            </select>
+          </div>
+
           <!-- Inline Dynamic Facet Dropdown Pills (Only when form choices or uploads exist) -->
           <div
             v-for="f in facetFilterFields"
@@ -811,6 +837,51 @@
                     </span>
                     <span class="truncate text-[12px]" :class="isDark ? 'text-neutral-200' : 'text-neutral-800'">
                       {{ formatGuestWishlistCompact(s) }}
+                    </span>
+                  </div>
+                  <span v-else class="text-neutral-400 text-[11.5px]">—</span>
+                </td>
+
+                <!-- Auto-Activated Booked Arrivals Column (TimeSlotPicker campaigns — exact table typography) -->
+                <td
+                  v-else-if="col.key === 'booked_arrivals'"
+                  class="px-3.5 text-[12px] min-w-[190px] max-w-[270px]"
+                  :class="rowPad"
+                  :title="formatGuestTimeSlotsExport(s)"
+                >
+                  <div v-if="visibleTimeSlotGroupsForRow(s).length" class="flex flex-col gap-1.5 min-w-0">
+                    <div
+                      v-for="grp in visibleTimeSlotGroupsForRow(s).slice(0, 2)"
+                      :key="`ts-${s.id}-${grp.dateIso}`"
+                      class="flex flex-col gap-1 min-w-0"
+                    >
+                      <span
+                        v-if="dateFilter === 'all'"
+                        class="text-[11px] font-medium leading-tight tabular-nums"
+                        :class="isDark ? 'text-white/85' : 'text-[#111111]'"
+                      >
+                        {{ grp.shortDate }}
+                      </span>
+                      <div class="flex flex-wrap gap-1">
+                        <span
+                          v-for="sl in grp.slots"
+                          :key="sl.optionId"
+                          class="inline-flex items-center gap-1 px-1.5 py-[1.5px] rounded-[5px] text-[10.5px] font-normal tabular-nums border"
+                          :class="sl.checkedIn
+                            ? (isDark ? 'bg-emerald-500/15 border-emerald-400/30 text-emerald-300' : 'bg-emerald-50 border-emerald-200 text-emerald-700')
+                            : (isDark ? 'bg-white/[0.06] border-white/10 text-white/80' : 'bg-black/[0.04] border-black/[0.07] text-neutral-700')"
+                        >
+                          <Check v-if="sl.checkedIn" class="w-2.5 h-2.5 shrink-0" />
+                          <span>{{ dateFilter !== 'all' ? sl.label : sl.startStr }}</span>
+                        </span>
+                      </div>
+                    </div>
+                    <span
+                      v-if="visibleTimeSlotGroupsForRow(s).length > 2"
+                      class="text-[10.5px] font-medium"
+                      :class="isDark ? 'text-[#7CC0F7]' : 'text-[#0D72CB]'"
+                    >
+                      +{{ visibleTimeSlotGroupsForRow(s).length - 2 }} {{ pick('more dates', 'hari lagi') }}
                     </span>
                   </div>
                   <span v-else class="text-neutral-400 text-[11.5px]">—</span>
@@ -1385,6 +1456,47 @@
                 >
                   {{ o.label }}
                 </button>
+              </div>
+            </div>
+
+            <!-- Booked Arrivals Breakdown (TimeSlotPicker campaigns — matches existing drawer card design) -->
+            <div v-if="drawerBookedArrivals.length" class="flex flex-col gap-2">
+              <div class="flex items-center justify-between gap-2">
+                <p class="text-[10.5px] uppercase tracking-normal font-medium" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">
+                  {{ pick('Booked Arrivals', 'Jadwal Kunjungan') }}
+                </p>
+                <span class="text-[11px] font-medium tabular-nums" :class="isDark ? 'text-white' : 'text-black'">
+                  {{ drawerBookedArrivalsTotal }} {{ pick(drawerBookedArrivalsTotal === 1 ? 'slot' : 'slots', 'sesi') }}
+                </span>
+              </div>
+              <div class="rounded-[12px] border divide-y" :class="isDark ? 'border-white/10 bg-white/[0.04] divide-white/10 text-white' : 'border-black/[0.08] bg-white divide-black/5 text-black'">
+                <div
+                  v-for="(grp, gi) in drawerBookedArrivals"
+                  :key="`dr-ts-${grp.dateIso}-${gi}`"
+                  class="flex flex-col gap-2 px-3.5 py-2.5"
+                >
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[12px] font-medium tabular-nums" :class="isDark ? 'text-white' : 'text-black'">
+                      {{ grp.shortDate }}
+                    </span>
+                    <span class="text-[10.5px] tabular-nums" :class="isDark ? 'text-neutral-400' : 'text-neutral-500'">
+                      {{ grp.slots.length }} {{ pick(grp.slots.length === 1 ? 'slot' : 'slots', 'sesi') }}
+                    </span>
+                  </div>
+                  <div class="flex flex-wrap gap-1.5">
+                    <span
+                      v-for="sl in grp.slots"
+                      :key="sl.optionId"
+                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[6px] text-[11px] font-normal tabular-nums border"
+                      :class="sl.checkedIn
+                        ? (isDark ? 'bg-emerald-500/15 border-emerald-400/30 text-emerald-300' : 'bg-emerald-50 border-emerald-200 text-emerald-700')
+                        : (isDark ? 'bg-white/[0.06] border-white/10 text-neutral-200' : 'bg-black/[0.03] border-black/[0.08] text-neutral-800')"
+                    >
+                      <Check v-if="sl.checkedIn" class="w-3 h-3 shrink-0" />
+                      <span>{{ sl.label }} WIB</span>
+                    </span>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -2015,6 +2127,7 @@ import type { ActivationPage, EventConfig, EngravingOrderItem } from '../../type
 import { parseEngravingOrder, formatEngravingOrderExport, resolveEngravingFont } from '../../utils/engravingDefaults.ts';
 import { printEngravingOrderSlips } from './engravingPrint.ts';
 import { extractCampaignVipConfig } from '../../utils/vipAccess.ts';
+import { parseTimeSlotOptionId, type ParsedTimeSlot } from '../../../server/src/timeSlotHelpers.ts';
 import AllowlistImportModal from './AllowlistImportModal.vue';
 import {
   type Submission, type GuestStatus, type AllowlistEntry, type AllowlistRevisionMeta, STATUS_OPTIONS, normalizeStatus, statusBadgeClass, statusDotClass,
@@ -2245,10 +2358,119 @@ function formatIsoDateShort(iso: string): string {
   return `${d} ${months[(m || 1) - 1]} ${y}`;
 }
 
+function extractGuestTimeSlots(r: Submission | null | undefined): ParsedTimeSlot[] {
+  if (!r) return [];
+  const rawIds: string[] = [];
+  const fd = r.form_data || {};
+  if (Array.isArray(fd.__time_slots__)) {
+    for (const id of fd.__time_slots__) {
+      if (typeof id === 'string') rawIds.push(id);
+    }
+  }
+  const accessValidFor = fd['Access Valid For'];
+  if (Array.isArray(accessValidFor)) {
+    for (const item of accessValidFor) {
+      if (item && typeof item === 'object' && typeof item.id === 'string') {
+        rawIds.push(item.id);
+      } else if (typeof item === 'string') {
+        rawIds.push(item);
+      }
+    }
+  }
+  const slotPicks = (r as any).slot_picks;
+  if (Array.isArray(slotPicks)) {
+    for (const pickItem of slotPicks) {
+      if (pickItem && typeof pickItem.option === 'string') {
+        rawIds.push(pickItem.option);
+      }
+    }
+  }
+  const seen = new Set<string>();
+  const parsedList: ParsedTimeSlot[] = [];
+  for (const id of rawIds) {
+    const parsed = parseTimeSlotOptionId(id);
+    if (!parsed || seen.has(parsed.optionId)) continue;
+    seen.add(parsed.optionId);
+    parsedList.push(parsed);
+  }
+  return parsedList.sort((a, b) => a.dateIso.localeCompare(b.dateIso) || a.startMin - b.startMin);
+}
+
+function extractGuestCheckedInSlotIds(r: Submission | null | undefined): Set<string> {
+  const out = new Set<string>();
+  const fd = r?.form_data || {};
+  const list = Array.isArray(fd._checked_in_slots)
+    ? fd._checked_in_slots
+    : (Array.isArray((r as any)?.checked_in_slots) ? (r as any).checked_in_slots : []);
+  for (const id of list) {
+    if (typeof id === 'string' && id.trim()) out.add(id.trim());
+  }
+  return out;
+}
+
+interface GuestTimeSlotGroup {
+  dateIso: string;
+  shortDate: string;
+  slots: Array<{ optionId: string; label: string; startStr: string; startMin: number; checkedIn: boolean }>;
+}
+
+function groupGuestTimeSlots(r: Submission | null | undefined): GuestTimeSlotGroup[] {
+  const slots = extractGuestTimeSlots(r);
+  if (!slots.length) return [];
+  const checkedSet = extractGuestCheckedInSlotIds(r);
+  const byDate = new Map<string, GuestTimeSlotGroup['slots']>();
+  for (const s of slots) {
+    const startH = String(Math.floor(s.startMin / 60)).padStart(2, '0');
+    const startM = String(s.startMin % 60).padStart(2, '0');
+    const arr = byDate.get(s.dateIso) || [];
+    arr.push({
+      optionId: s.optionId,
+      label: s.label,
+      startStr: `${startH}:${startM}`,
+      startMin: s.startMin,
+      checkedIn: checkedSet.has(s.optionId)
+    });
+    byDate.set(s.dateIso, arr);
+  }
+  return Array.from(byDate.entries())
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([dateIso, list]) => ({
+      dateIso,
+      shortDate: formatIsoDateShort(dateIso),
+      slots: [...list].sort((a, b) => a.startMin - b.startMin)
+    }));
+}
+
+function visibleTimeSlotGroupsForRow(r: Submission): GuestTimeSlotGroup[] {
+  const groups = groupGuestTimeSlots(r);
+  if (dateFilter.value !== 'all' && /^\d{4}-\d{2}-\d{2}$/.test(dateFilter.value)) {
+    const matched = groups.filter(g => g.dateIso === dateFilter.value);
+    if (matched.length) return matched;
+  }
+  return groups;
+}
+
+function formatGuestTimeSlotsExport(r: Submission): string {
+  const groups = visibleTimeSlotGroupsForRow(r);
+  if (!groups.length) return '';
+  return groups
+    .map(g => `${g.shortDate}: ${g.slots.map(sl => sl.label).join(', ')}`)
+    .join(' | ');
+}
+
+function extractGuestBookedIsoDays(r: Submission): string[] {
+  const slots = extractGuestTimeSlots(r);
+  if (slots.length > 0) {
+    return Array.from(new Set(slots.map(s => s.dateIso)));
+  }
+  const fallback = extractGuestIsoDay(r);
+  return fallback ? [fallback] : [];
+}
+
 function matchesDate(r: Submission, targetDate: string): boolean {
   if (!targetDate || targetDate === 'all') return true;
   if (/^\d{4}-\d{2}-\d{2}$/.test(targetDate)) {
-    return extractGuestIsoDay(r) === targetDate;
+    return extractGuestBookedIsoDays(r).includes(targetDate);
   }
   const d = String(r.form_data?.event_date || r.form_data?.eventDate || r.form_data?.['Access Valid For'] || '');
   return d.toLowerCase().includes(targetDate.toLowerCase());
@@ -2259,8 +2481,10 @@ const todayIsoKey = computed(() => toLocalIsoDate(new Date()));
 const dayCountsMap = computed<Record<string, number>>(() => {
   const counts: Record<string, number> = {};
   for (const r of props.rows) {
-    const iso = extractGuestIsoDay(r);
-    if (iso) counts[iso] = (counts[iso] || 0) + 1;
+    const days = extractGuestBookedIsoDays(r);
+    for (const iso of days) {
+      counts[iso] = (counts[iso] || 0) + 1;
+    }
   }
   return counts;
 });
@@ -2300,8 +2524,11 @@ function toggleCalendarPopover() {
   }
 }
 
+const slotFilter = ref<string>('all');
+
 function selectCalendarDay(iso: string) {
   dateFilter.value = iso;
+  slotFilter.value = 'all';
   if (iso !== 'all') syncCalendarCursorTo(iso);
   isCalendarOpen.value = false;
 }
@@ -2579,7 +2806,7 @@ watch(
 
 const hasFieldFilter = computed(() => Object.keys(fieldFilters.value).length > 0 || uploadFilter.value !== 'all');
 const hasSecondaryFilters = computed(() => duplicatesOnly.value || lineFilter.value !== 'all');
-const hasActiveFilters = computed(() => !!search.value.trim() || primaryView.value !== 'all' || dateFilter.value !== 'all' || hasSecondaryFilters.value || hasFieldFilter.value);
+const hasActiveFilters = computed(() => !!search.value.trim() || primaryView.value !== 'all' || dateFilter.value !== 'all' || slotFilter.value !== 'all' || hasSecondaryFilters.value || hasFieldFilter.value);
 
 const guestLedgerSummary = computed(() => {
   const source = dayScopedRows.value;
@@ -2629,6 +2856,7 @@ function clearFilters() {
   setPrimaryView('all');
   lineFilter.value = 'all';
   dateFilter.value = 'all';
+  slotFilter.value = 'all';
   duplicatesOnly.value = false;
   fieldFilters.value = {};
   uploadFilter.value = 'all';
@@ -2646,6 +2874,14 @@ const filteredRows = computed(() => {
 
   return props.rows.filter(s => {
     if (dateFilter.value !== 'all' && !matchesDate(s, dateFilter.value)) return false;
+    if (slotFilter.value !== 'all') {
+      const slots = extractGuestTimeSlots(s);
+      const matchesSlot = slots.some(sl => {
+        if (dateFilter.value !== 'all' && sl.dateIso !== dateFilter.value) return false;
+        return sl.label === slotFilter.value;
+      });
+      if (!matchesSlot) return false;
+    }
     if (lineFilter.value === 'vip' && !isVipGuest(s)) return false;
     if (lineFilter.value === 'public' && isVipGuest(s)) return false;
     if (statusFilter.value !== 'all' && normalizeStatus(s.status) !== statusFilter.value) return false;
@@ -2675,6 +2911,7 @@ const filteredRows = computed(() => {
       guestLineLabel(s, customVipLabel.value),
       formatGuestWishlistSummary(s),
       formatGuestEngravingSummary(s),
+      formatGuestTimeSlotsExport(s),
       ...schemaFields.value.map(f => formatSchemaAnswer(s, f)),
       ...Object.values(s.form_data || {}).map(formatValue)
     ]
@@ -2809,6 +3046,50 @@ async function copyEngravingText(text: string) {
   }
 }
 
+const isTimeSlotProject = computed(() => {
+  if (props.pages?.some(pg => pg.widget_tree?.some(w => w.type === 'TimeSlotPicker' && !w.isHidden))) {
+    return true;
+  }
+  return props.rows.some(r => extractGuestTimeSlots(r).length > 0);
+});
+
+const timeSlotWidgetCapacity = computed<number | null>(() => {
+  for (const pg of props.pages || []) {
+    const w = pg.widget_tree?.find(item => item.type === 'TimeSlotPicker' && !item.isHidden);
+    if (w?.props?.limitCapacity && Number(w.props.slotsCapacity) > 0) {
+      return Number(w.props.slotsCapacity);
+    }
+  }
+  return null;
+});
+
+const availableTimeSlotOptions = computed(() => {
+  const byLabel = new Map<string, { key: string; label: string; startMin: number; count: number; capacity: number | null }>();
+  const source = dayScopedRows.value;
+  for (const r of source) {
+    const slots = extractGuestTimeSlots(r);
+    const seenForGuest = new Set<string>();
+    for (const sl of slots) {
+      if (dateFilter.value !== 'all' && sl.dateIso !== dateFilter.value) continue;
+      if (seenForGuest.has(sl.label)) continue;
+      seenForGuest.add(sl.label);
+      const prev = byLabel.get(sl.label);
+      if (prev) {
+        prev.count += 1;
+      } else {
+        byLabel.set(sl.label, {
+          key: sl.label,
+          label: sl.label,
+          startMin: sl.startMin,
+          count: 1,
+          capacity: dateFilter.value !== 'all' ? timeSlotWidgetCapacity.value : null
+        });
+      }
+    }
+  }
+  return Array.from(byLabel.values()).sort((a, b) => a.startMin - b.startMin);
+});
+
 const isEngravingOrderProject = computed(() => {
   if (props.pages?.some(pg => pg.widget_tree?.some(w => w.type === 'EngravingOrder' && !w.isHidden))) {
     return true;
@@ -2817,7 +3098,9 @@ const isEngravingOrderProject = computed(() => {
 });
 
 const archivedKeys = computed(() =>
-  archivedAnswerKeys(props.rows, schemaFields.value).filter(k => k !== 'Menu Wishlist' && k !== 'Engraving Order')
+  archivedAnswerKeys(props.rows, schemaFields.value).filter(
+    k => k !== 'Menu Wishlist' && k !== 'Engraving Order' && (!isTimeSlotProject.value || (k !== '__time_slots__' && k !== 'Access Valid For'))
+  )
 );
 
 const dynamicFormFields = computed(() =>
@@ -2874,6 +3157,11 @@ const allColumns = computed<Col[]>(() => {
       group: 'archived'
     });
   });
+
+  // Auto-activated Booked Arrivals column whenever the campaign has a TimeSlotPicker widget or time-slot data
+  if (isTimeSlotProject.value) {
+    cols.push({ key: 'booked_arrivals', label: pick('Booked Arrivals', 'Jadwal Kunjungan'), sortable: true, group: 'system' });
+  }
 
   // Auto-activated Menu Wishlist column whenever the campaign has a MenuCatalog widget or wishlist data
   if (isMenuCatalogProject.value) {
@@ -3078,6 +3366,10 @@ function sortValue(s: Submission, key: string): string | number {
   switch (key) {
     case 'queue_number': return Number(s.queue_number) || 999999;
     case 'party_size': return Number(s.party_size) || 1;
+    case 'booked_arrivals': {
+      const slots = extractGuestTimeSlots(s);
+      return slots.length ? slots[0].optionId : '';
+    }
     case 'menu_wishlist': return guestWishlistTotalQty(s);
     case 'engraving_order': return formatGuestEngravingTextCell(s).toLowerCase();
     case 'engraving_text': return formatGuestEngravingTextCell(s).toLowerCase();
@@ -3423,10 +3715,18 @@ function exportCsv(rows: Submission[]) {
     emit('toast', pick('Nothing to export.', 'Tidak ada data untuk diunduh.'));
     return;
   }
-  const stamp = dateFilter.value !== 'all' ? dateFilter.value : new Date().toISOString().slice(0, 10);
+  const slotSlug = slotFilter.value !== 'all' ? `-${slotFilter.value.replace(/[^0-9]+/g, '-')}` : '';
+  const stamp = (dateFilter.value !== 'all' ? dateFilter.value : new Date().toISOString().slice(0, 10)) + slotSlug;
   const exportCols = allColumns.value
-    .filter(c => c.group === 'form' || c.group === 'archived' || c.key === 'menu_wishlist' || c.key === 'engraving_order')
+    .filter(c => c.group === 'form' || c.group === 'archived' || c.key === 'booked_arrivals' || c.key === 'menu_wishlist' || c.key === 'engraving_order')
     .flatMap(c => {
+      if (c.key === 'booked_arrivals') {
+        return [{
+          key: 'booked_arrivals',
+          label: pick('Booked Arrivals', 'Jadwal Kunjungan'),
+          getValue: (s: Submission) => formatGuestTimeSlotsExport(s)
+        }];
+      }
       if (c.key === 'engraving_order') {
         return [
           { key: 'engraving_text', label: pick('Engraving Text', 'Teks Ukir'), getValue: (s: Submission) => formatGuestEngravingTextCell(s) },
@@ -3460,6 +3760,10 @@ const drawerRow = computed(() => props.rows.find(r => r.id === drawerId.value) |
 const drawerIndex = computed(() => sortedRows.value.findIndex(r => r.id === drawerId.value));
 const drawerWishlistItems = computed(() => parseGuestWishlist(drawerRow.value));
 const drawerEngravingItems = computed(() => parseGuestEngraving(drawerRow.value));
+const drawerBookedArrivals = computed(() => groupGuestTimeSlots(drawerRow.value));
+const drawerBookedArrivalsTotal = computed(() =>
+  drawerBookedArrivals.value.reduce((acc, g) => acc + g.slots.length, 0)
+);
 
 const drawerFieldItems = computed(() => {
   const row = drawerRow.value;
