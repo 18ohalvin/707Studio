@@ -42,3 +42,6 @@ Thumbs.db
 
 # Resized image cache made by the API (server/src/imageVariants.ts)
 .variants/
+
+# Local snapshot sync backups (npm run sync:live)
+server/data/.backup/

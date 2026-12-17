@@ -65,6 +65,13 @@ app.use('/uploads', express.static(uploadDir, {
   dotfiles: 'ignore',
   setHeaders: (res) => res.setHeader('Cache-Control', 'public, max-age=31536000, immutable')
 }));
+// In local dev, redirect missing /uploads/* files read-only to live production so synced snapshots render all media cleanly.
+if (process.env.NODE_ENV !== 'production') {
+  const liveMediaBase = (process.env.LIVE_MEDIA_FALLBACK_URL || 'https://events.707.co.id').replace(/\/+$/, '');
+  app.use('/uploads', (req, res) => {
+    res.redirect(302, `${liveMediaBase}/uploads${req.url}`);
+  });
+}
 
 // API Health Check — reports the database too. The pool falls back to
 // in-memory storage when Postgres is unreachable, which looks healthy from the

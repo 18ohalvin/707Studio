@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import EngravingOrderWidget from '../components/editor/widgets/EngravingOrderWidget.vue';
+import MobileArtboard from '../components/editor/MobileArtboard.vue';
 import DoorScanner from '../components/hub/DoorScanner.vue';
 import {
   ENGRAVING_PRESET_FONTS,
@@ -581,5 +582,103 @@ describe('EngravingOrder widget & helpers', () => {
     } finally {
       globalThis.fetch = origFetch;
     }
+  });
+
+  it('mounts MobileArtboard cleanly on a LiveQueuePass page with MenuCatalog (zero TDZ crash & single phase-aware CTA)', () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const menuPage = {
+      id: 'page-menu',
+      title: 'Menu',
+      widget_tree: [{ id: 'w-menu', type: 'MenuCatalog', props: { wishlistEnabled: true, items: [] } }]
+    } as any;
+    const passPage = {
+      id: 'page-pass',
+      title: 'Live Queue Pass',
+      widget_tree: [
+        {
+          id: 'w-pass',
+          type: 'LiveQueuePass',
+          props: { passMode: 'queue', previewState: 'calling', sampleQueueNumber: 42, sampleCalledNumber: 42 }
+        }
+      ]
+    } as any;
+
+    const wrapper = mount(MobileArtboard, {
+      props: {
+        page: passPage,
+        pageIndex: 1,
+        campaignPages: [menuPage, passPage]
+      },
+      global: { plugins: [pinia] }
+    });
+
+    expect(wrapper.text()).toContain("IT'S YOUR TURN");
+    expect(wrapper.text()).toContain('#042');
+    expect(wrapper.text()).toContain('PASS DETAILS');
+    expect(wrapper.text()).not.toContain('Pass details');
+    expect(wrapper.text()).not.toContain('Add to Apple Wallet');
+    expect(wrapper.text()).not.toContain("BROWSE TODAY'S MENU");
+    wrapper.unmount();
+
+    // Waiting with MenuCatalog shows inline BROWSE TODAY'S MENU under queue status numbers + unified sticky PASS DETAILS at bottom
+    const menuWaitingPage = {
+      id: 'page-menu-wait',
+      title: 'Live Queue Pass',
+      widget_tree: [
+        {
+          id: 'w-menu-wait',
+          type: 'LiveQueuePass',
+          props: { passMode: 'queue', previewState: 'green', sampleQueueNumber: 42, sampleCalledNumber: 23 }
+        }
+      ]
+    } as any;
+    const menuWaitWrapper = mount(MobileArtboard, {
+      props: { page: menuWaitingPage, pageIndex: 1, campaignPages: [menuPage, menuWaitingPage] },
+      global: { plugins: [pinia] }
+    });
+    expect(menuWaitWrapper.text()).toContain("BROWSE TODAY'S MENU");
+    expect(menuWaitWrapper.text()).toContain('PASS DETAILS');
+    expect(menuWaitWrapper.text()).not.toContain('PASS & QR DETAILS');
+    menuWaitWrapper.unmount();
+
+    // Standard LiveQueuePass (no MenuCatalog, no Engraving) uses the exact same unified sticky PASS DETAILS button
+    const stdWaitingPage = {
+      id: 'page-std-wait',
+      title: 'Live Queue Pass',
+      widget_tree: [
+        {
+          id: 'w-std-wait',
+          type: 'LiveQueuePass',
+          props: { passMode: 'queue', previewState: 'green', sampleQueueNumber: 42, sampleCalledNumber: 23 }
+        }
+      ]
+    } as any;
+    const stdWaitWrapper = mount(MobileArtboard, {
+      props: { page: stdWaitingPage, pageIndex: 0, campaignPages: [stdWaitingPage] },
+      global: { plugins: [pinia] }
+    });
+    expect(stdWaitWrapper.text()).toContain('PASS DETAILS');
+    expect(stdWaitWrapper.text()).not.toContain('PASS & QR DETAILS');
+    stdWaitWrapper.unmount();
+
+    // Expired LiveQueuePass still keeps RE-GENERATE QUEUE NUMBER as the bottom primary action
+    const stdExpiredPage = {
+      id: 'page-std-exp',
+      title: 'Live Queue Pass',
+      widget_tree: [
+        {
+          id: 'w-std-exp',
+          type: 'LiveQueuePass',
+          props: { passMode: 'queue', previewState: 'red', sampleQueueNumber: 42, sampleCalledNumber: 45 }
+        }
+      ]
+    } as any;
+    const stdExpWrapper = mount(MobileArtboard, {
+      props: { page: stdExpiredPage, pageIndex: 0, campaignPages: [stdExpiredPage] },
+      global: { plugins: [pinia] }
+    });
+    expect(stdExpWrapper.text()).toContain('RE-GENERATE QUEUE NUMBER');
+    stdExpWrapper.unmount();
   });
 });

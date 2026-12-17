@@ -85,9 +85,9 @@ describe('Modal Pop-up Enhancements (Dual Message/Alert Buttons, Padding, No Swi
     // 3. Top swipe indicator removed
     expect(modalCard.html()).not.toContain('w-10 h-1 rounded-full bg-neutral-300');
 
-    // 2. Top (+8px -> pt-[24px]) and bottom (+16px -> pb-[36px]) padding applied
-    expect(modalCard.html()).toContain('pt-[24px]');
-    expect(modalCard.html()).toContain('pb-[36px]');
+    // 2. Unified symmetrical 32px top and 32px bottom modal padding applied
+    expect(modalCard.html()).toContain('pt-[32px]');
+    expect(modalCard.html()).toContain('padding-bottom: 32px');
 
     // 1. Dual buttons rendered side by side with distinct labels
     const dualWrap = modalCard.find('[data-name="Modal Dual Buttons"]');
