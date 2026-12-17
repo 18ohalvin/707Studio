@@ -79,13 +79,13 @@ describe('RulesBriefing Widget & F&F ON SURABAYA Interactive Flow', () => {
     expect(termsBtn).toBeTruthy();
     await termsBtn!.trigger('click');
     expect(wrapper.text()).toContain('TERMS & CONDITIONS');
-    expect(wrapper.text()).toContain('1. REGISTRATION & ENTRY');
+    expect(wrapper.text()).toContain('REGISTRATION & ENTRY');
 
     // Close legal sheet
     const closeBtn = wrapper.findAll('button').find(b => b.text().trim() === 'CLOSE');
     expect(closeBtn).toBeTruthy();
     await closeBtn!.trigger('click');
-    expect(wrapper.text()).not.toContain('1. REGISTRATION & ENTRY');
+    expect(wrapper.text()).not.toContain('REGISTRATION & ENTRY');
   });
 
   it('switches slides, CTA, and full legal Terms cleanly to Indonesian when guestLocale is id', async () => {
@@ -113,7 +113,7 @@ describe('RulesBriefing Widget & F&F ON SURABAYA Interactive Flow', () => {
     const termsBtn = wrapper.findAll('button').find(b => b.text().includes('Baca Syarat & Ketentuan lengkap'));
     await termsBtn!.trigger('click');
     expect(wrapper.text()).toContain('SYARAT & KETENTUAN');
-    expect(wrapper.text()).toContain('1. REGISTRASI & AKSES MASUK');
+    expect(wrapper.text()).toContain('REGISTRASI & AKSES MASUK');
   });
 
   it('mounts cleanly inside MobileArtboard with 8px top padding on Page 2 and wires forward flow without audit blockers', () => {

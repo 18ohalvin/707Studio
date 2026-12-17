@@ -572,9 +572,37 @@
               {{ isId ? 'TUTUP' : 'CLOSE' }}
             </button>
           </div>
-          <div class="flex-1 min-h-0 overflow-y-auto px-[24px] pt-[18px] pb-[32px] no-scrollbar">
-            <div class="font-707 text-[12.5px] leading-[19.5px] text-[#333333] whitespace-pre-line">
-              {{ localizedRoot('fullTermsBody', '') }}
+          <div class="flex-1 min-h-0 overflow-y-auto px-[24px] pt-[20px] pb-[32px] no-scrollbar">
+            <div class="flex flex-col divide-y divide-black/[0.08]">
+              <section
+                v-for="(sec, sIdx) in parsedTermsSections"
+                :key="sIdx"
+                class="py-[18px] first:pt-0 last:pb-0 flex flex-col gap-[10px]"
+              >
+                <div v-if="sec.heading" class="flex items-baseline gap-[8px]">
+                  <span
+                    v-if="sec.number"
+                    class="font-707 text-[10.5px] font-medium tabular-nums text-black/35 shrink-0"
+                  >
+                    {{ sec.number }}
+                  </span>
+                  <h4 class="font-707 font-medium text-[11.5px] leading-[16px] uppercase tracking-[0.06em] text-black">
+                    {{ sec.heading }}
+                  </h4>
+                </div>
+                <ul v-if="sec.items.length > 0" class="flex flex-col gap-[8px]">
+                  <li
+                    v-for="(item, iIdx) in sec.items"
+                    :key="iIdx"
+                    class="flex items-start gap-[10px]"
+                  >
+                    <span class="mt-[8px] size-[3.5px] rounded-full bg-black/35 shrink-0" />
+                    <span class="font-707 text-[12.5px] leading-[19.5px] text-[#333333] flex-1">
+                      {{ item }}
+                    </span>
+                  </li>
+                </ul>
+              </section>
             </div>
           </div>
         </div>
@@ -807,6 +835,41 @@ watch(activeIndex, () => {
 
 // Full Legal Terms Bottom Sheet
 const isTermsModalOpen = ref(false);
+
+interface ParsedTermsSection {
+  number: string;
+  heading: string;
+  items: string[];
+}
+
+const parsedTermsSections = computed<ParsedTermsSection[]>(() => {
+  const raw = localizedRoot('fullTermsBody', '');
+  if (!raw.trim()) return [];
+  const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const sections: ParsedTermsSection[] = [];
+  let current: ParsedTermsSection | null = null;
+
+  for (const line of lines) {
+    const headingMatch = /^(\d+)\.\s+(.+)$/.exec(line);
+    if (headingMatch && !line.startsWith('•') && !line.startsWith('-')) {
+      current = {
+        number: headingMatch[1].padStart(2, '0'),
+        heading: headingMatch[2].trim(),
+        items: []
+      };
+      sections.push(current);
+    } else {
+      const cleaned = line.replace(/^[•\-–*]\s*/, '').trim();
+      if (!cleaned) continue;
+      if (!current) {
+        current = { number: '', heading: '', items: [] };
+        sections.push(current);
+      }
+      current.items.push(cleaned);
+    }
+  }
+  return sections;
+});
 </script>
 
 <style scoped>
