@@ -35,7 +35,7 @@
 
           <div
             ref="dateStripRef"
-            class="w-full flex items-stretch gap-[8px] overflow-x-auto no-scrollbar snap-x snap-mandatory pb-[2px]"
+            class="-mx-[16px] px-[16px] scroll-px-[16px] flex items-stretch gap-[8px] overflow-x-auto no-scrollbar snap-x snap-mandatory pb-[2px]"
             @touchstart.stop
             @mousedown.stop
           >

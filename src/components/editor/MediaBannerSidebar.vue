@@ -458,6 +458,34 @@
         </div>
       </div>
 
+      <!-- Zero Top Padding (Non-Cover Pages, Top Layer Only) -->
+      <div
+        v-if="isNonCoverTopLayerHero"
+        class="content-stretch flex items-center justify-between gap-3 px-[24px] py-[16px] shrink-0 w-full border-b border-[#f0f0f0]"
+      >
+        <div class="flex flex-col gap-[2px] min-w-0">
+          <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
+            {{ pick('Zero Top Padding', 'Tanpa Jarak Atas') }}
+          </p>
+          <p class="font-707 text-[11px] leading-[15px] text-neutral-500">
+            {{ pick('Flush banner directly to the top edge of the screen', 'Tempelkan banner langsung ke tepi atas layar') }}
+          </p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          :aria-checked="zeroTopPadding"
+          @click="toggleZeroTopPadding"
+          class="relative inline-flex h-[22px] w-[38px] shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 border-0 outline-none"
+          :class="zeroTopPadding ? 'bg-black' : 'bg-black/15'"
+        >
+          <span
+            class="pointer-events-none inline-block size-[18px] rounded-full bg-white shadow-sm transition-transform duration-200"
+            :class="zeroTopPadding ? 'translate-x-[18px]' : 'translate-x-[2px]'"
+          />
+        </button>
+      </div>
+
       <!-- Add Brand Logo Section -->
       <div class="content-stretch flex flex-col gap-[16px] items-start p-[24px] shrink-0 w-full">
         <!-- Title row with Apple Style Toggle Switch -->
@@ -1364,6 +1392,21 @@ function selectMediaFit(fit: 'Fill the screen' | 'Fit to screen' | 'Center') {
   updateHeroProps({ mediaFit: fit });
 }
 
+const zeroTopPadding = ref(false);
+const isNonCoverTopLayerHero = computed(() => {
+  const page = editorStore.pages[editorStore.activePageIndex];
+  if (!page || page.kind === 'ticket' || editorStore.activePageIndex === 0) return false;
+  const widget = targetWidget.value;
+  if (!widget || widget.type !== 'HeroDrop') return false;
+  const firstVisible = (page.widget_tree || []).find((w: any) => !w.isHidden && w.type !== 'ModalOverlay');
+  return firstVisible?.id === widget.id;
+});
+
+function toggleZeroTopPadding() {
+  zeroTopPadding.value = !zeroTopPadding.value;
+  updateHeroProps({ zeroTopPadding: zeroTopPadding.value });
+}
+
 const imagePositionY = ref<number>(50);
 const imagePositionX = ref<number>(50);
 const imageZoom = ref<number>(100);
@@ -1733,6 +1776,7 @@ watch(targetWidget, (widget) => {
           ? slideshowImages.value.length === 0
           : (widget.props.isSolidSpace ?? (!widget.props.imageUrl)));
     selectedMediaFit.value = widget.props.mediaFit || 'Fill the screen';
+    zeroTopPadding.value = widget.props.zeroTopPadding === true;
     imagePositionY.value = typeof widget.props.imagePositionY === 'number' 
       ? widget.props.imagePositionY 
       : (widget.props.imagePosition === 'top' ? 0 : (widget.props.imagePosition === 'bottom' ? 100 : 50));

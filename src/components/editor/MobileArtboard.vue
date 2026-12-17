@@ -6547,9 +6547,18 @@ const artboardScrollContainerStyle = computed<Record<string, string>>(() => {
   }
   if (isRulesBriefingFocusedPage.value) {
     if (props.isLivePage && detectedMobilePlatform.value === 'ios' && isStandaloneDisplay.value) {
-      base.paddingTop = 'max(8px, env(safe-area-inset-top, 0px))';
+      base.paddingTop = 'env(safe-area-inset-top, 0px)';
     } else {
-      base.paddingTop = '8px';
+      base.paddingTop = '0px';
+    }
+    return base;
+  }
+  const topFlowWidget = inFlowWidgets.value[0];
+  if (topFlowWidget?.type === 'HeroDrop' && topFlowWidget?.props?.zeroTopPadding === true) {
+    if (props.isLivePage && detectedMobilePlatform.value === 'ios' && isStandaloneDisplay.value) {
+      base.paddingTop = 'env(safe-area-inset-top, 0px)';
+    } else {
+      base.paddingTop = '0px';
     }
     return base;
   }
