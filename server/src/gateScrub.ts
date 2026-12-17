@@ -83,7 +83,8 @@ export function scrubScannerWidgets(tree: any): any[] {
         isHidden: Boolean(w.isHidden),
         props: {
           vipAccessEnabled: Boolean(w.props?.vipAccessEnabled),
-          vipLabel: typeof w.props?.vipLabel === 'string' ? w.props.vipLabel : ''
+          vipLabel: typeof w.props?.vipLabel === 'string' ? w.props.vipLabel : '',
+          ...(w.props?.engravingFlowMode ? { engravingFlowMode: w.props.engravingFlowMode } : {})
         }
       });
     }

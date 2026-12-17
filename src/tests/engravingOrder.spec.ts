@@ -496,4 +496,90 @@ describe('EngravingOrder widget & helpers', () => {
     expect(extractSubmissionDate(rowWithDateObj)).toContain('16 Dec 2026');
     expect(isSubmissionForToday(rowWithDateObj, today)).toBe(true);
   });
+
+  it('renders 1-Host Engraving Line mode cleanly when doorFlowMode is service_line without breaking Drop-Off mode', async () => {
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = (async () => ({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: {
+          enabled: true,
+          rules: {
+            door: { doorFlowMode: 'service_line', venueCapEnabled: false },
+            queue: { enabled: true }
+          }
+        }
+      })
+    })) as any;
+
+    try {
+      const nowIso = new Date().toISOString();
+      const wrapper = mount(DoorScanner, {
+        props: {
+          pageIds: ['page-engraving-line'],
+          operator: 'Line Host',
+          stationId: 'gate-host',
+          stationLabel: 'Host',
+          hasEngravingWidget: true,
+          rows: [
+            {
+              id: 'line-1',
+              page_id: 'page-engraving-line',
+              ticket_code: 'STN-L01',
+              status: 'registered',
+              queue_number: 1,
+              queue_status: 'engraving',
+              checked_in_at: nowIso,
+              checked_out_at: null,
+              created_at: nowIso,
+              form_data: {
+                fullName: 'Alvin At Engraver',
+                [ENGRAVING_KEY]: [{ id: '1', text: 'ALVIN', fontId: 'font-5', fontName: 'BlackJack', note: 'Quencher 40oz' }]
+              }
+            },
+            {
+              id: 'line-2',
+              page_id: 'page-engraving-line',
+              ticket_code: 'STN-L02',
+              status: 'registered',
+              queue_number: 2,
+              queue_status: 'admitted',
+              checked_in_at: nowIso,
+              checked_out_at: null,
+              created_at: nowIso,
+              form_data: {
+                fullName: 'Sarah Waiting Line',
+                [ENGRAVING_KEY]: [{ id: '1', text: 'SARAH', fontId: 'font-1', fontName: 'Lato Heavy' }]
+              }
+            }
+          ] as any
+        }
+      });
+
+      // Wait for loadCapacitySettings() promise to settle
+      await new Promise(resolve => setTimeout(resolve, 20));
+      await wrapper.vm.$nextTick();
+
+      expect(wrapper.text()).toContain('Engraving Line');
+      expect(wrapper.text()).toContain('In Line');
+      const summary = wrapper.get('[data-testid="service-line-summary"]');
+      expect(summary.text()).toContain('1-Host Mode');
+      expect(summary.text()).toContain('1 Now Engraving');
+      expect(summary.text()).toContain('1 waiting in line');
+
+      const panel = wrapper.get('[data-testid="scanner-orders-panel"]');
+      expect(panel.text()).toContain('Alvin At Engraver');
+      expect(panel.text()).toContain('Sarah Waiting Line');
+      expect(panel.text()).toContain('Now Engraving');
+      expect(panel.text()).toContain('Done');
+      // Zero multi-tab or printer clutter in 1-Host Line Mode
+      expect(panel.text()).not.toContain('Active Tabs');
+      expect(panel.text()).not.toContain('Ready for Pickup');
+      expect(panel.text()).not.toContain('Waiting Pickup');
+      wrapper.unmount();
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+  });
 });

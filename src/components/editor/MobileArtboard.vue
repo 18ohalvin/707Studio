@@ -184,12 +184,12 @@
           : (isEditorDark ? 'border-[0.75px] border-white/25' : 'border-[0.75px] border-black/22')"
       />
 
-      <!-- Full-Page Soft Ambient Breathing Background for Active Live Queue Pass (Fills Entire #F2F2F2 Viewport; skipped on default Drop-Off QR) -->
+      <!-- Full-Page Soft Ambient Breathing Background for Active Live Queue Pass (Fills Entire #F2F2F2 Viewport; skipped on Drop-Off QR only) -->
       <div
         v-if="activeLiveQueuePassStatus && activeLiveQueuePassStatus.kind !== 'dropoff'"
         class="queue-ambient-page pointer-events-none absolute inset-0 z-0 overflow-hidden bg-[#f2f2f2]"
         :class="[
-          (activeLiveQueuePassStatus.kind === 'calling' || activeLiveQueuePassStatus.kind === 'ready_pickup') ? 'is-calling' : '',
+          (activeLiveQueuePassStatus.kind === 'calling' || activeLiveQueuePassStatus.kind === 'ready_pickup' || activeLiveQueuePassStatus.kind === 'completed') ? 'is-calling' : '',
           activeLiveQueuePassStatus.kind === 'yellow' ? 'is-almost' : '',
           (activeLiveQueuePassStatus.kind === 'red' || activeLiveQueuePassStatus.kind === 'black') ? 'is-expired' : ''
         ]"
@@ -2637,9 +2637,106 @@ more</span>
 
                 <!-- 2. Borderless Hero Zone (Rests Over Full-Page Soft Ambient Motion) -->
                 <div class="w-full">
+                  <!-- PHASE D (ENGRAVING LINE SELF-COMPLETE): ENGRAVING COMPLETE (Seamless Orb Handoff + Living Bare Animated Check-Circle) -->
+                  <div
+                    v-if="getQueueStatus(widget).kind === 'completed'"
+                    class="w-full flex flex-col items-center text-center pt-[12px] pb-[4px] gap-[16px]"
+                  >
+                    <div class="relative size-[124px] flex items-center justify-center overflow-visible">
+                      <!-- Inline 2s Stippled Particle Orbit -> Luminous 707 Blue Dissolve Right Into Hero Check-Circle -->
+                      <VerificationOrbOverlay
+                        v-if="engravingCompleteOrbState !== 'idle'"
+                        :status="engravingCompleteOrbState"
+                        :inline="true"
+                        :transparent-bg="true"
+                        :hide-verified-check="true"
+                      />
+                      <!-- Soft containerless ambient blue aura -->
+                      <span
+                        v-if="engravingCompleteCheckVisible"
+                        class="engraving-complete-aura pointer-events-none absolute inset-[6px] rounded-full"
+                        aria-hidden="true"
+                      />
+                      <svg
+                        v-if="engravingCompleteCheckVisible"
+                        :key="`complete-icon-${engravingCompleteAnimKey}`"
+                        class="engraving-complete-svg relative z-10 size-[76px] text-[#0D72CB] overflow-visible"
+                        viewBox="0 0 76 76"
+                        fill="none"
+                        aria-hidden="true"
+                      >
+                        <defs>
+                          <linearGradient id="engravingCompleteGlintGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95" />
+                            <stop offset="55%" stop-color="#60b5ff" stop-opacity="0.7" />
+                            <stop offset="100%" stop-color="#0D72CB" stop-opacity="0" />
+                          </linearGradient>
+                        </defs>
+                        <!-- Dual Staggered Gossamer Outer Pulse Rings -->
+                        <circle class="engraving-complete-halo" cx="38" cy="38" r="34" stroke="currentColor" stroke-width="1.15" />
+                        <circle class="engraving-complete-halo is-delayed" cx="38" cy="38" r="34" stroke="currentColor" stroke-width="1.15" />
+                        <!-- Primary Crisp 0 -> 100% Ring Stroke -->
+                        <circle
+                          class="engraving-complete-ring"
+                          cx="38"
+                          cy="38"
+                          r="34"
+                          stroke="currentColor"
+                          stroke-width="1.85"
+                          stroke-linecap="round"
+                          pathLength="100"
+                          transform="rotate(-90 38 38)"
+                        />
+                        <!-- Continuous Luminous Orbital Glint Travelling Around Ring -->
+                        <circle
+                          class="engraving-complete-glint"
+                          cx="38"
+                          cy="38"
+                          r="34"
+                          stroke="url(#engravingCompleteGlintGrad)"
+                          stroke-width="2.4"
+                          stroke-linecap="round"
+                          pathLength="100"
+                          transform="rotate(-90 38 38)"
+                        />
+                        <!-- Crisp 0 -> 100% Checkmark Path -->
+                        <path
+                          class="engraving-complete-tick"
+                          d="M24.5 39.2L33.8 48.5L52.2 29.2"
+                          stroke="currentColor"
+                          stroke-width="2.15"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          pathLength="100"
+                        />
+                      </svg>
+                    </div>
+                    <div class="flex flex-col items-center gap-[6px]">
+                      <span
+                        v-if="getQueueStatus(widget).myNumber > 0"
+                        class="font-707 font-medium text-[32px] leading-none text-black tabular-nums"
+                      >
+                        #{{ String(getQueueStatus(widget).myNumber).padStart(3, '0') }}
+                      </span>
+                      <span class="font-707 font-medium text-[13.5px] leading-[18px] uppercase text-black break-words max-w-[280px]">
+                        {{ getGuestName(widget) }}
+                      </span>
+                      <button
+                        type="button"
+                        @click.stop="copyAccessId(getAccessId(widget))"
+                        class="inline-flex items-center gap-[5px] bg-transparent border-0 p-0 font-707 font-medium text-[11.5px] leading-[15px] text-[#737373] hover:text-black transition-colors tabular-nums cursor-pointer select-none"
+                        title="Copy Access ID"
+                      >
+                        <span>{{ getAccessId(widget) }}</span>
+                        <Check v-if="copiedAccessId" class="size-[11px] text-[#0D72CB] shrink-0" />
+                        <Copy v-else class="size-[11px] opacity-55 shrink-0" />
+                      </button>
+                    </div>
+                  </div>
+
                   <!-- PHASE B / DROP-OFF QR / PICKUP QR: Centered Scannable QR Focal Point -->
                   <div
-                    v-if="getQueueStatus(widget).kind === 'calling' || getQueueStatus(widget).kind === 'dropoff' || getQueueStatus(widget).kind === 'ready_pickup'"
+                    v-else-if="getQueueStatus(widget).kind === 'calling' || getQueueStatus(widget).kind === 'dropoff' || getQueueStatus(widget).kind === 'ready_pickup'"
                     class="w-full flex flex-col items-center text-center pt-[4px] gap-[20px]"
                   >
                     <div class="size-[208px] shrink-0 flex items-center justify-center bg-transparent">
@@ -2902,9 +2999,9 @@ more</span>
                   </div>
                 </div>
 
-                <!-- 3b. ENGRAVING ORDER SUMMARY MODULE (Clean Borderless Hairline Rows) -->
+                <!-- 3b. ENGRAVING ORDER SUMMARY MODULE (Clean Borderless Hairline Rows; hidden on self_line In Line & Now Engraving so customer opens the protected Order Modal for the engraver) -->
                 <div
-                  v-if="showQueueEngravingModule"
+                  v-if="showQueueEngravingModule && !(getQueueStatus(widget).isSelfLine && (getQueueStatus(widget).kind === 'green' || getQueueStatus(widget).kind === 'yellow'))"
                   class="w-full pt-[28px] border-t border-black/10 flex flex-col gap-[10px]"
                   @click.stop
                 >
@@ -3470,7 +3567,11 @@ more</span>
             v-else-if="stickyButtonForThisPage.type === 'AccessVerification' && verificationUiState === 'verified'"
             class="size-[16px] shrink-0 stroke-[2.25]"
           />
-          <!-- Live Queue Pass QR / Pass Details Icon -->
+          <!-- Live Queue Pass Action Icon (Order View for Self-Line In-Line/Engraving, QR for Pass Details) -->
+          <FileText
+            v-else-if="(stickyButtonForThisPage.type === 'LiveQueuePass' || stickyButtonForThisPage.props?.passMode === 'queue') && getQueueStatus(stickyButtonForThisPage).isSelfLine && (getQueueStatus(stickyButtonForThisPage).kind === 'green' || getQueueStatus(stickyButtonForThisPage).kind === 'yellow')"
+            class="size-[15px] shrink-0 stroke-[1.85]"
+          />
           <QrCode
             v-else-if="(stickyButtonForThisPage.type === 'LiveQueuePass' || stickyButtonForThisPage.props?.passMode === 'queue') && getQueueStatus(stickyButtonForThisPage).kind !== 'red' && getQueueStatus(stickyButtonForThisPage).kind !== 'black'"
             class="size-[15px] shrink-0 stroke-[1.85]"
@@ -3501,6 +3602,15 @@ more</span>
             <template v-else-if="stickyButtonForThisPage.type === 'LiveQueuePass' || stickyButtonForThisPage.props?.passMode === 'queue'">
               <template v-if="getQueueStatus(stickyButtonForThisPage).kind === 'red' || getQueueStatus(stickyButtonForThisPage).kind === 'black'">
                 RE-GENERATE QUEUE NUMBER
+              </template>
+              <template v-else-if="getQueueStatus(stickyButtonForThisPage).isSelfLine && getQueueStatus(stickyButtonForThisPage).kind === 'green'">
+                SHOW ORDER TO ENGRAVER
+              </template>
+              <template v-else-if="getQueueStatus(stickyButtonForThisPage).isSelfLine && getQueueStatus(stickyButtonForThisPage).kind === 'yellow'">
+                OPEN ORDER FOR ENGRAVER
+              </template>
+              <template v-else-if="getQueueStatus(stickyButtonForThisPage).kind === 'completed'">
+                PASS DETAILS
               </template>
               <template v-else-if="getQueueStatus(stickyButtonForThisPage).kind === 'calling' || getQueueStatus(stickyButtonForThisPage).kind === 'dropoff' || getQueueStatus(stickyButtonForThisPage).kind === 'ready_pickup'">
                 FULL PASS DETAILS
@@ -4618,8 +4728,17 @@ more</span>
             <!-- Airy Status Detail Body (Copy ONLY for Current Status + Animated Progressive Stage Bar) -->
             <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar px-[24px] pt-[4px] pb-[44px] flex flex-col gap-[32px] bg-[#f2f2f2]">
               <p class="font-707 font-normal text-[13.5px] leading-[21px] text-[#595959]">
-                <template v-if="getQueueStatus(queueStatusInfoWidget).kind === 'dropoff'">
+                <template v-if="getQueueStatus(queueStatusInfoWidget).kind === 'completed'">
+                  Your engraving order is complete. Thank you for visiting!
+                </template>
+                <template v-else-if="getQueueStatus(queueStatusInfoWidget).kind === 'dropoff' && getQueueStatus(queueStatusInfoWidget).isSelfLine">
+                  Show this QR code to the line host at the engraving entrance to enter the line and get your queue number.
+                </template>
+                <template v-else-if="getQueueStatus(queueStatusInfoWidget).kind === 'dropoff'">
                   Present this QR code to the engraver when dropping off your item. Scanning it starts your engraving queue.
+                </template>
+                <template v-else-if="getQueueStatus(queueStatusInfoWidget).isEngravingNow && getQueueStatus(queueStatusInfoWidget).isSelfLine">
+                  Keep your order screen open for the engraver. Slide to complete once your item is finished.
                 </template>
                 <template v-else-if="getQueueStatus(queueStatusInfoWidget).isEngravingNow">
                   Your item is on the engraving station right now. Feel free to stay nearby — we’ll switch this pass to your Pickup QR as soon as it finishes.
@@ -4641,11 +4760,13 @@ more</span>
                   Your turn window has passed. Re-generate a fresh number or check with staff.
                 </template>
                 <template v-else>
-                  {{ getQueueStatus(queueStatusInfoWidget).isServiceQueue
-                    ? 'Your item is queued for engraving — feel free to explore while this pass tracks live workshop progress.'
-                    : (queueStatusInfoWidget?.props?.queueStyle === 'stay_in_line'
-                        ? 'Please remain in the queue line — this pass updates live as the queue moves.'
-                        : 'Feel free to explore around — this pass updates live as the queue moves.') }}
+                  {{ getQueueStatus(queueStatusInfoWidget).isSelfLine
+                    ? 'You are in the engraving line. When you reach the engraver, tap "Show Order to Engraver" to start.'
+                    : (getQueueStatus(queueStatusInfoWidget).isServiceQueue
+                      ? 'Your item is queued for engraving — feel free to explore while this pass tracks live workshop progress.'
+                      : (queueStatusInfoWidget?.props?.queueStyle === 'stay_in_line'
+                          ? 'Please remain in the queue line — this pass updates live as the queue moves.'
+                          : 'Feel free to explore around — this pass updates live as the queue moves.')) }}
                 </template>
               </p>
 
@@ -5033,6 +5154,363 @@ more</span>
       </Transition>
 
       <!-- ═══════════════════════════════════════════════════════════════════════
+           ENGRAVING LINE — PRE-OPEN CONFIRMATION SHEET ("ONLY SHOW TO ENGRAVER")
+           Matches 707 Modal Language: Solid #F2F2F2, rounded-t-[20px], Bare Animated SVG Icon, Flush Black CTA
+           ═══════════════════════════════════════════════════════════════════════ -->
+      <Transition name="apple-bottom-sheet">
+        <div
+          v-if="engraverOpenConfirmWidget"
+          data-testid="engraver-open-confirm"
+          class="absolute inset-0 z-[75] flex flex-col justify-end overflow-hidden"
+          @click.stop="engraverOpenConfirmWidget = null"
+          @touchstart.stop
+          @touchmove.stop
+          @touchend.stop
+        >
+          <div class="absolute inset-0 bg-black/45 transition-opacity" />
+
+          <div
+            @click.stop
+            class="apple-bottom-sheet-card relative z-10 w-full apple-frost-strong border-t border-white/60 text-black rounded-t-[20px] shadow-[0px_-10px_40px_rgba(0,0,0,0.16),0_-1px_3px_rgba(0,0,0,0.05)] flex flex-col overflow-hidden text-left font-707"
+          >
+            <!-- Top Row: Bare Animated Icon (No Container) + NOT YET -->
+            <div class="shrink-0 px-[24px] pt-[24px] pb-[12px] flex items-start justify-between gap-[16px] select-none">
+              <svg
+                class="engraver-alert-icon size-[34px] text-black shrink-0 overflow-visible"
+                viewBox="0 0 36 36"
+                fill="none"
+                aria-hidden="true"
+              >
+                <circle class="engraver-ring-echo" cx="18" cy="18" r="15" stroke="currentColor" stroke-width="1.25" />
+                <circle class="engraver-ring-draw" cx="18" cy="18" r="15" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
+                <path class="engraver-stem-drop" d="M18 10.5V19.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                <circle class="engraver-dot-pop" cx="18" cy="24.5" r="1.35" fill="currentColor" />
+              </svg>
+              <button
+                type="button"
+                @click.stop="engraverOpenConfirmWidget = null"
+                class="font-707 text-[12px] leading-[22px] font-medium uppercase tracking-wider text-black hover:text-neutral-500 transition-colors cursor-pointer border-none bg-transparent p-0 m-0 shrink-0"
+              >
+                NOT YET
+              </button>
+            </div>
+
+            <!-- Left-Aligned 707 Copy -->
+            <div class="px-[24px] pt-[2px] pb-[18px] flex flex-col gap-[6px]">
+              <h3 class="font-707 font-medium text-heading-h3 text-black uppercase tracking-tight">
+                ONLY SHOW TO ENGRAVER
+              </h3>
+              <p class="font-707 font-normal text-bodytext text-neutral-700">
+                Only open your order when you are right in front of the engraver. Opening it will start your engraving session.
+              </p>
+            </div>
+
+            <!-- Slide-to-Open Bar (707 Modal Footer Padding) -->
+            <div
+              class="shrink-0 px-[24px] pt-[8px] bg-transparent"
+              :style="isLivePage ? { paddingBottom: 'calc(32px + env(safe-area-inset-bottom, 0px))' } : { paddingBottom: '32px' }"
+            >
+              <div
+                ref="slideOpenTrackRef"
+                data-testid="engraver-slide-open"
+                class="slide-pill-track relative w-full h-[56px] rounded-full border overflow-hidden select-none touch-none flex items-center justify-center"
+                :class="slideOpenProgress >= 0.85 ? 'is-confirmed border-[#0D72CB]/80' : 'bg-black/[0.08] border-black/[0.1]'"
+              >
+                <!-- Base Black Fill Following Handle Smoothly -->
+                <div
+                  class="absolute inset-y-0 left-0 bg-black pointer-events-none transition-[width] ease-out"
+                  :class="isDraggingSlideOpen ? 'duration-0' : 'duration-300'"
+                  :style="{
+                    width: slideOpenProgress >= 0.85
+                      ? '100%'
+                      : (slideOpenProgress > 0 ? `${Math.round(slideOpenTranslatePx + 52)}px` : '0px')
+                  }"
+                />
+
+                <!-- Liquid 707 Blue (#0D72CB) Bloom Sweeping Elegantly Over Black -->
+                <div
+                  class="slide-blue-bloom absolute inset-0 pointer-events-none"
+                  :class="slideOpenProgress >= 0.85 ? 'is-active' : ''"
+                >
+                  <span class="slide-blue-sheen absolute inset-y-0 w-[55%] pointer-events-none" />
+                </div>
+
+                <!-- Centered Animated SVG Stroke-Draw Checkmark (Dead-Center in Pill) -->
+                <span
+                  class="absolute inset-0 z-20 flex items-center justify-center pointer-events-none"
+                  :class="slideOpenProgress >= 0.85 ? 'slide-check-wrap is-active' : 'slide-check-wrap'"
+                >
+                  <svg class="size-[24px] text-white overflow-visible" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path
+                      class="slide-check-path"
+                      d="M5.5 12.5L10.2 17.2L18.8 7.8"
+                      stroke="currentColor"
+                      stroke-width="2.4"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                </span>
+
+                <!-- Track Prompt Label -->
+                <span
+                  class="relative z-10 font-707 text-[12px] font-medium uppercase tracking-[0.05em] pointer-events-none pl-[44px] pr-[16px] text-center transition-opacity duration-200 text-black/70"
+                  :style="{ opacity: slideOpenProgress >= 0.85 ? 0 : Math.max(0.12, 1 - slideOpenProgress * 1.45) }"
+                >
+                  SLIDE TO OPEN FOR ENGRAVER
+                </span>
+
+                <!-- Draggable Circular Handle (Melts Out Cleanly Into the Blue Bloom) -->
+                <button
+                  type="button"
+                  @pointerdown.stop.prevent="onSlideOpenPointerDown"
+                  aria-label="Slide to open for engraver"
+                  class="absolute left-[4px] top-[4px] z-20 size-[48px] rounded-full bg-black text-white shadow-[0_4px_14px_rgba(0,0,0,0.22)] flex items-center justify-center border-0 cursor-grab active:cursor-grabbing touch-none transition-[transform,opacity] ease-out"
+                  :class="[
+                    isDraggingSlideOpen ? 'duration-0' : 'duration-300',
+                    slideOpenProgress >= 0.85 ? 'opacity-0 scale-75 pointer-events-none' : (isDraggingSlideOpen ? 'scale-[1.03]' : 'opacity-100')
+                  ]"
+                  :style="{ transform: `translateX(${slideOpenTranslatePx}px)` }"
+                >
+                  <ChevronRight class="size-[22px] stroke-[2.2]" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </Transition>
+
+      <!-- ═══════════════════════════════════════════════════════════════════════
+           ENGRAVING LINE (SELF-COMPLETE) — SHOW ORDER TO ENGRAVER MODAL + SLIDE TO COMPLETE
+           ═══════════════════════════════════════════════════════════════════════ -->
+      <Transition name="apple-bottom-sheet">
+        <div
+          v-if="engraverOrderModalWidget"
+          data-testid="engraver-order-modal"
+          class="absolute inset-0 z-[70] flex flex-col justify-end overflow-hidden"
+          @click.stop="requestCloseEngraverOrderModal"
+          @touchstart.stop
+          @touchmove.stop
+          @touchend.stop
+        >
+          <div class="absolute inset-0 bg-black/45 transition-opacity" />
+
+          <div
+            @click.stop
+            class="apple-bottom-sheet-card relative z-10 w-full max-h-[94%] bg-[#f2f2f2] border-t border-black/10 text-black rounded-t-[20px] shadow-[0px_-10px_40px_rgba(0,0,0,0.16),0_-1px_3px_rgba(0,0,0,0.05)] flex flex-col overflow-hidden text-left font-707"
+          >
+            <!-- Top Header: Queue # + NOW ENGRAVING Status + Protected BACK (Same Baseline & 12px Font Size) -->
+            <div class="shrink-0 bg-[#f2f2f2] px-[24px] pt-[26px] pb-[16px] flex items-baseline justify-between gap-[12px] border-b border-black/[0.08] select-none">
+              <div class="flex items-baseline gap-[10px] min-w-0">
+                <span
+                  v-if="getQueueStatus(engraverOrderModalWidget).myNumber > 0"
+                  class="font-707 font-medium text-[22px] leading-none text-black tabular-nums shrink-0"
+                >
+                  #{{ String(getQueueStatus(engraverOrderModalWidget).myNumber).padStart(3, '0') }}
+                </span>
+                <span class="inline-flex items-center gap-[6px] font-707 text-[12px] leading-none font-medium uppercase tracking-wider text-[#8f7c50] shrink-0">
+                  <span class="size-[6px] rounded-full bg-[#8f7c50] animate-pulse shrink-0" />
+                  <span>NOW ENGRAVING</span>
+                </span>
+              </div>
+              <button
+                type="button"
+                @click.stop="requestCloseEngraverOrderModal"
+                class="font-707 text-[12px] leading-none font-medium uppercase tracking-wider text-black hover:text-neutral-500 transition-colors cursor-pointer border-0 bg-transparent p-0 shrink-0"
+              >
+                BACK
+              </button>
+            </div>
+
+            <!-- Scrollable Large Engraver View (Borderless 707 Hairlines, Zero Clipping on Script Fonts) -->
+            <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar px-[24px] pt-[20px] pb-[32px] flex flex-col gap-[20px] bg-[#f2f2f2]">
+              <div class="flex items-baseline justify-between gap-[12px]">
+                <div class="flex flex-col gap-[3px] min-w-0">
+                  <span class="text-[10px] uppercase tracking-[0.06em] text-[#737373]">GUEST NAME</span>
+                  <span class="text-[15px] font-medium uppercase text-black break-words">
+                    {{ getGuestName(engraverOrderModalWidget) }}
+                  </span>
+                </div>
+                <span class="text-[11px] font-medium uppercase text-[#737373] tabular-nums shrink-0">
+                  {{ getAccessId(engraverOrderModalWidget) }}
+                </span>
+              </div>
+
+              <div class="flex flex-col divide-y-[0.5px] divide-black/15 border-t border-black/10 overflow-visible">
+                <div
+                  v-for="(eItem, eIdx) in displayQueueEngravingItems"
+                  :key="`engraver-modal-${eItem.id}-${eIdx}`"
+                  class="w-full py-[20px] flex flex-col gap-[10px] overflow-visible"
+                >
+                  <div class="flex items-center justify-between gap-[10px]">
+                    <span class="text-[10px] font-medium uppercase tracking-[0.06em] text-[#737373]">
+                      ITEM {{ eIdx + 1 }} OF {{ displayQueueEngravingItems.length }}
+                    </span>
+                    <span class="text-[10.5px] font-medium uppercase tracking-[0.05em] text-black">
+                      {{ eItem.fontName }} · {{ eItem.text.length }} CHARS
+                    </span>
+                  </div>
+
+                  <!-- Oversized Unclipped Authentic Font Preview for Engraver -->
+                  <div class="w-full py-[4px] overflow-visible">
+                    <span
+                      class="text-black leading-[1.35] whitespace-normal break-words max-w-full inline-block py-[6px] px-[10px] -mx-[10px] -my-[6px] select-text"
+                      :style="getEngraverModalFontStyle(eItem)"
+                    >
+                      {{ eItem.text }}
+                    </span>
+                  </div>
+
+                  <div
+                    v-if="eItem.note"
+                    class="pt-[4px] flex flex-col gap-[2px]"
+                  >
+                    <span class="text-[10px] uppercase tracking-[0.06em] text-[#737373]">PRODUCT / NOTE</span>
+                    <span class="text-[13.5px] font-medium leading-[1.4] text-black break-words">
+                      {{ eItem.note }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <p class="text-[11.5px] leading-[17px] text-[#737373]">
+                Show this screen directly to your engraver. Keep it open until your item is finished.
+              </p>
+            </div>
+
+            <!-- Bottom Slide-to-Complete Bar (Prevents Accidental Taps While Engraver Reads Screen) -->
+            <div
+              class="shrink-0 bg-[#f2f2f2] px-[20px] pt-[14px] border-t border-black/[0.08]"
+              :style="isLivePage ? { paddingBottom: 'calc(20px + env(safe-area-inset-bottom, 0px))' } : { paddingBottom: '20px' }"
+            >
+              <div
+                ref="slideDoneTrackRef"
+                data-testid="engraver-slide-done"
+                class="slide-pill-track relative w-full h-[56px] rounded-full border overflow-hidden select-none touch-none flex items-center justify-center"
+                :class="(slideDoneProgress >= 0.85 || isCompletingEngraving) ? 'is-confirmed border-[#0D72CB]/80' : 'bg-black/[0.08] border-black/[0.1]'"
+              >
+                <!-- Base Black Fill Following Handle Smoothly -->
+                <div
+                  class="absolute inset-y-0 left-0 bg-black pointer-events-none transition-[width] ease-out"
+                  :class="isDraggingSlideDone ? 'duration-0' : 'duration-300'"
+                  :style="{
+                    width: (slideDoneProgress >= 0.85 || isCompletingEngraving)
+                      ? '100%'
+                      : (slideDoneProgress > 0 ? `${Math.round(slideDoneTranslatePx + 52)}px` : '0px')
+                  }"
+                />
+
+                <!-- Liquid 707 Blue (#0D72CB) Bloom Sweeping Elegantly Over Black -->
+                <div
+                  class="slide-blue-bloom absolute inset-0 pointer-events-none"
+                  :class="(slideDoneProgress >= 0.85 || isCompletingEngraving) ? 'is-active' : ''"
+                >
+                  <span class="slide-blue-sheen absolute inset-y-0 w-[55%] pointer-events-none" />
+                </div>
+
+                <!-- Centered Animated SVG Stroke-Draw Checkmark / Spinner (Dead-Center in Pill) -->
+                <span
+                  class="absolute inset-0 z-20 flex items-center justify-center pointer-events-none"
+                  :class="(slideDoneProgress >= 0.85 || isCompletingEngraving) ? 'slide-check-wrap is-active' : 'slide-check-wrap'"
+                >
+                  <Loader2 v-if="isCompletingEngraving" class="size-[22px] animate-spin text-white" />
+                  <svg v-else class="size-[24px] text-white overflow-visible" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path
+                      class="slide-check-path"
+                      d="M5.5 12.5L10.2 17.2L18.8 7.8"
+                      stroke="currentColor"
+                      stroke-width="2.4"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                </span>
+
+                <!-- Track Prompt Label -->
+                <span
+                  class="relative z-10 font-707 text-[12px] font-medium uppercase tracking-[0.05em] pointer-events-none pl-[44px] pr-[16px] text-center transition-opacity duration-200 text-black/70"
+                  :style="{ opacity: (slideDoneProgress >= 0.85 || isCompletingEngraving) ? 0 : Math.max(0.12, 1 - slideDoneProgress * 1.45) }"
+                >
+                  SLIDE WHEN ENGRAVING IS DONE
+                </span>
+
+                <!-- Draggable Circular Handle (Melts Out Cleanly Into the Blue Bloom) -->
+                <button
+                  type="button"
+                  :disabled="isCompletingEngraving"
+                  @pointerdown.stop.prevent="onSlideDonePointerDown"
+                  aria-label="Slide when engraving is done"
+                  class="absolute left-[4px] top-[4px] z-20 size-[48px] rounded-full bg-black text-white shadow-[0_4px_14px_rgba(0,0,0,0.22)] flex items-center justify-center border-0 cursor-grab active:cursor-grabbing touch-none transition-[transform,opacity] ease-out"
+                  :class="[
+                    isDraggingSlideDone ? 'duration-0' : 'duration-300',
+                    (slideDoneProgress >= 0.85 || isCompletingEngraving) ? 'opacity-0 scale-75 pointer-events-none' : (isDraggingSlideDone ? 'scale-[1.03]' : 'opacity-100')
+                  ]"
+                  :style="{ transform: `translateX(${slideDoneTranslatePx}px)` }"
+                >
+                  <ChevronRight class="size-[22px] stroke-[2.2]" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </Transition>
+
+      <!-- ═══════════════════════════════════════════════════════════════════════
+           ENGRAVING LINE — ACCIDENTAL CLOSE / BACK CONFIRMATION SHEET (707 Modal Style)
+           ═══════════════════════════════════════════════════════════════════════ -->
+      <Transition name="apple-bottom-sheet">
+        <div
+          v-if="engraverCloseConfirmOpen"
+          data-testid="engraver-close-confirm"
+          class="absolute inset-0 z-[80] flex flex-col justify-end overflow-hidden"
+          @click.stop="engraverCloseConfirmOpen = false"
+          @touchstart.stop
+          @touchmove.stop
+          @touchend.stop
+        >
+          <div class="absolute inset-0 bg-black/50 transition-opacity" />
+
+          <div
+            @click.stop
+            class="apple-bottom-sheet-card relative z-10 w-full apple-frost-strong border-t border-white/60 text-black rounded-t-[20px] shadow-[0px_-10px_40px_rgba(0,0,0,0.16),0_-1px_3px_rgba(0,0,0,0.05)] flex flex-col overflow-hidden text-left font-707"
+          >
+            <!-- Pure 707 Header Row: Title + Subtitle -->
+            <div class="shrink-0 px-[24px] pt-[24px] pb-[16px] flex flex-col gap-[6px]">
+              <h3 class="font-707 font-medium text-heading-h3 text-black uppercase tracking-tight">
+                IS YOUR ORDER FINISHED?
+              </h3>
+              <p class="font-707 font-normal text-bodytext text-neutral-700">
+                Do not close this screen if your item is still being engraved.
+              </p>
+            </div>
+
+            <!-- 707 Padded Dual Button Stack (Matches Native 707 Modal Actions) -->
+            <div
+              class="px-[24px] pt-[8px] shrink-0 w-full bg-transparent flex flex-col gap-[8px]"
+              :style="isLivePage ? { paddingBottom: 'calc(32px + env(safe-area-inset-bottom, 0px))' } : { paddingBottom: '32px' }"
+            >
+              <button
+                type="button"
+                @click.stop="engraverCloseConfirmOpen = false"
+                class="apple-cta-btn apple-cta-btn-dark bg-black text-white hover:bg-neutral-900 active:bg-neutral-800 w-full h-[48px] px-[16px] py-[12px] rounded-none flex items-center justify-center font-707 font-medium text-[13.5px] leading-[18px] tracking-normal uppercase cursor-pointer border-0 outline-none shadow-none transition-all"
+              >
+                NO, STILL ENGRAVING
+              </button>
+              <button
+                type="button"
+                :disabled="isCompletingEngraving"
+                @click.stop="completeEngravingOrder()"
+                class="w-full h-[48px] px-[16px] py-[12px] rounded-none bg-transparent text-black border-[0.5px] border-solid border-black hover:bg-black/5 flex items-center justify-center gap-[8px] font-707 font-medium text-[13.5px] leading-[18px] tracking-normal uppercase cursor-pointer outline-none shadow-none transition-all disabled:opacity-45"
+              >
+                <Loader2 v-if="isCompletingEngraving" class="size-[15px] animate-spin" />
+                <span>{{ isCompletingEngraving ? 'FINISHING…' : 'YES, ORDER FINISHED' }}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+
+      <!-- ═══════════════════════════════════════════════════════════════════════
            LIVE QUEUE PASS — WISHLIST LIST MODAL (Solid #F2F2F2, Pure Dark Scrim, Edit on Right of Each Card)
            ═══════════════════════════════════════════════════════════════════════ -->
       <Transition name="apple-bottom-sheet">
@@ -5312,7 +5790,7 @@ import {
   Info,
   Link2
 } from 'lucide-vue-next';
-import { fetchPublicQueueNow, formatAccessCode } from '../hub/hubUtils.ts';
+import { fetchPublicQueueNow, formatAccessCode, selfEngravingStage } from '../hub/hubUtils.ts';
 import { uploadMediaDirectly } from '../../services/mediaService.ts';
 import type { ActivationPage } from '../../types/editor.ts';
 
@@ -6926,6 +7404,18 @@ function getQueueEngravingItemStyle(item: PassEngravingItem) {
   };
 }
 
+function getEngraverModalFontStyle(item: PassEngravingItem) {
+  const font = resolveEngravingFont(item.fontId, campaignEngravingWidget.value?.props?.fontLabelOverrides);
+  const scale = font.summaryScale ?? 1;
+  return {
+    fontFamily: item.fontFamily || font.fontFamily,
+    fontWeight: font.fontWeight ?? 400,
+    fontStyle: font.fontStyle ?? 'normal',
+    letterSpacing: font.letterSpacing ?? '0.02em',
+    fontSize: `${Math.round(30 * scale)}px`
+  };
+}
+
 function handleEngravingOrderChange(items: PassEngravingItem[]) {
   editorStore.draftEngravingOrder = (items || []).map(item => ({ ...item }));
 }
@@ -7076,6 +7566,14 @@ function handlePrimaryStickyClick(widget: any) {
       openQueueRejoinConfirmSheet(widget);
       return;
     }
+    if (st.isSelfLine && st.kind === 'green') {
+      engraverOpenConfirmWidget.value = widget;
+      return;
+    }
+    if (st.isSelfLine && st.kind === 'yellow') {
+      void openEngraverOrderModal(widget);
+      return;
+    }
     if (campaignMenuCatalogWidget.value) {
       if (campaignWishlistEnabled.value && activeQueueWishlistTotal.value > 0) {
         openQueueWishlistModal();
@@ -7159,6 +7657,335 @@ const activeLiveQueuePassStatus = computed(() => {
 const queueStatusInfoWidget = ref<any | null>(null);
 const queueRejoinConfirmWidget = ref<any | null>(null);
 const queuePassDetailsWidget = ref<any | null>(null);
+const engraverOpenConfirmWidget = ref<any | null>(null);
+const engraverOrderModalWidget = ref<any | null>(null);
+const engraverCloseConfirmOpen = ref<boolean>(false);
+const isCompletingEngraving = ref<boolean>(false);
+const engravingCompleteOrbState = ref<'idle' | 'checking' | 'verified' | 'exiting'>('idle');
+const engravingCompleteCheckVisible = ref<boolean>(true);
+const engravingCompleteAnimKey = ref<number>(0);
+const engravingCompleteTimers: ReturnType<typeof setTimeout>[] = [];
+
+function clearEngravingCompleteTimers() {
+  while (engravingCompleteTimers.length > 0) {
+    const t = engravingCompleteTimers.pop();
+    if (t) clearTimeout(t);
+  }
+}
+
+function startEngravingCompleteOrbitSequence() {
+  clearEngravingCompleteTimers();
+  engravingCompleteCheckVisible.value = false;
+  engravingCompleteOrbState.value = 'checking';
+  // 2.00s smooth particle orbit -> morph into luminous 707 Blue & dissolve
+  engravingCompleteTimers.push(setTimeout(() => {
+    engravingCompleteOrbState.value = 'verified';
+  }, 2000));
+  // 2.38s (right as luminous blue dots evaporate) -> draw hero check-circle cleanly in the exact same center spot
+  engravingCompleteTimers.push(setTimeout(() => {
+    engravingCompleteAnimKey.value += 1;
+    engravingCompleteCheckVisible.value = true;
+  }, 2380));
+  // 2.90s (once particles fully clear) -> stop inline canvas loop cleanly
+  engravingCompleteTimers.push(setTimeout(() => {
+    engravingCompleteOrbState.value = 'idle';
+  }, 2900));
+}
+
+watch(
+  () => activeLiveQueuePassStatus.value?.kind,
+  (nextKind, prevKind) => {
+    if (nextKind === 'completed' && prevKind !== 'completed') {
+      startEngravingCompleteOrbitSequence();
+    } else if (nextKind !== 'completed') {
+      clearEngravingCompleteTimers();
+      engravingCompleteOrbState.value = 'idle';
+      engravingCompleteCheckVisible.value = true;
+    }
+  },
+  { immediate: true }
+);
+const slideDoneTrackRef = ref<HTMLElement | null>(null);
+const slideDoneProgress = ref<number>(0);
+const slideDoneTranslatePx = ref<number>(0);
+const isDraggingSlideDone = ref<boolean>(false);
+let slideDoneStartClientX = 0;
+let slideDoneMaxTravel = 220;
+let engraverHistoryGuardActive = false;
+
+function onEngraverPopState() {
+  if (!engraverOrderModalWidget.value) return;
+  const st = getQueueStatus(engraverOrderModalWidget.value);
+  if (st.kind === 'completed' || isCompletingEngraving.value) {
+    engraverHistoryGuardActive = false;
+    return;
+  }
+  // Re-push guard entry so browser swipe-back / Back button never exits the engraving order screen silently
+  try {
+    window.history.pushState({ engravingOrderGuard: true }, '');
+  } catch { /* ignore history restrictions */ }
+  engraverCloseConfirmOpen.value = true;
+}
+
+function onEngraverKeyDown(e: KeyboardEvent) {
+  if (e.key !== 'Escape') return;
+  if (!engraverOrderModalWidget.value) return;
+  e.preventDefault();
+  e.stopPropagation();
+  requestCloseEngraverOrderModal();
+}
+
+function onEngraverBeforeUnload(e: BeforeUnloadEvent) {
+  if (!engraverOrderModalWidget.value || isCompletingEngraving.value) return;
+  const st = getQueueStatus(engraverOrderModalWidget.value);
+  if (st.kind === 'completed') return;
+  e.preventDefault();
+  e.returnValue = 'Do not close this screen if your item is still being engraved.';
+}
+
+function attachEngraverModalGuards() {
+  if (typeof window === 'undefined') return;
+  if (!engraverHistoryGuardActive) {
+    try {
+      window.history.pushState({ engravingOrderGuard: true }, '');
+      engraverHistoryGuardActive = true;
+    } catch { /* ignore */ }
+  }
+  window.addEventListener('popstate', onEngraverPopState);
+  window.addEventListener('keydown', onEngraverKeyDown, true);
+  window.addEventListener('beforeunload', onEngraverBeforeUnload);
+}
+
+function detachEngraverModalGuards() {
+  if (typeof window === 'undefined') return;
+  window.removeEventListener('popstate', onEngraverPopState);
+  window.removeEventListener('keydown', onEngraverKeyDown, true);
+  window.removeEventListener('beforeunload', onEngraverBeforeUnload);
+  engraverHistoryGuardActive = false;
+}
+
+async function confirmOpenEngraverOrderModal() {
+  const widget = engraverOpenConfirmWidget.value;
+  engraverOpenConfirmWidget.value = null;
+  if (!widget) return;
+  await openEngraverOrderModal(widget);
+}
+
+async function openEngraverOrderModal(widget: any) {
+  engraverOrderModalWidget.value = widget;
+  engraverCloseConfirmOpen.value = false;
+  slideDoneProgress.value = 0;
+  slideDoneTranslatePx.value = 0;
+  isDraggingSlideDone.value = false;
+  attachEngraverModalGuards();
+
+  // Trigger "Now Engraving" phase right when the customer opens their Order Modal for the engraver
+  if (isLivePass.value && livePass?.code) {
+    if (
+      liveGuestCheckedInAt.value &&
+      !liveGuestCheckedOutAt.value &&
+      liveGuestQueueStatus.value !== 'engraving' &&
+      liveGuestQueueStatus.value !== 'completed'
+    ) {
+      liveGuestQueueStatus.value = 'engraving';
+      if (livePass) livePass.queueStatus = 'engraving';
+      try {
+        const res = await selfEngravingStage(
+          livePass.code,
+          'start',
+          livePass.pageId || props.submissionPageId || activePage.value?.id
+        );
+        if (res?.queue_status) {
+          liveGuestQueueStatus.value = String(res.queue_status);
+          if (livePass) livePass.queueStatus = liveGuestQueueStatus.value;
+        }
+      } catch (err: any) {
+        editorStore.showToast(err?.message || 'Could not start engraving status.');
+      }
+    }
+  } else if (widget && !props.isPreviewModal) {
+    // In Studio preview, switch the pass to "Now Engraving" so editors see the live transition
+    if (widget.props?.previewState === 'green') {
+      editorStore.updateWidgetProps(widget.id, { previewState: 'yellow' });
+    }
+  }
+}
+
+function requestCloseEngraverOrderModal() {
+  const widget = engraverOrderModalWidget.value;
+  if (!widget) return;
+  if (getQueueStatus(widget).kind === 'completed') {
+    closeEngraverOrderModalForce();
+    return;
+  }
+  engraverCloseConfirmOpen.value = true;
+}
+
+function closeEngraverOrderModalForce() {
+  engraverCloseConfirmOpen.value = false;
+  engraverOrderModalWidget.value = null;
+  slideDoneProgress.value = 0;
+  slideDoneTranslatePx.value = 0;
+  isDraggingSlideDone.value = false;
+  detachEngraverModalGuards();
+}
+
+function minimizeEngraverOrderModal() {
+  closeEngraverOrderModalForce();
+}
+
+async function completeEngravingOrder() {
+  if (isCompletingEngraving.value) return;
+  const widget = engraverOrderModalWidget.value;
+  isCompletingEngraving.value = true;
+  engraverCloseConfirmOpen.value = false;
+  try {
+    if (isLivePass.value && livePass?.code) {
+      const res = await selfEngravingStage(
+        livePass.code,
+        'complete',
+        livePass.pageId || props.submissionPageId || activePage.value?.id
+      );
+      liveGuestQueueStatus.value = String(res?.queue_status || 'completed');
+      liveGuestCheckedOutAt.value = res?.checked_out_at || new Date().toISOString();
+      if (livePass) {
+        livePass.queueStatus = liveGuestQueueStatus.value;
+        livePass.checkedOutAt = liveGuestCheckedOutAt.value;
+      }
+      closeEngraverOrderModalForce();
+      startEngravingCompleteOrbitSequence();
+    } else {
+      if (widget && !props.isPreviewModal) {
+        editorStore.updateWidgetProps(widget.id, { previewState: 'completed' });
+      }
+      liveGuestQueueStatus.value = 'completed';
+      liveGuestCheckedOutAt.value = new Date().toISOString();
+      closeEngraverOrderModalForce();
+      startEngravingCompleteOrbitSequence();
+    }
+  } catch (err: any) {
+    slideDoneProgress.value = 0;
+    slideDoneTranslatePx.value = 0;
+    editorStore.showToast(err?.message || 'Could not complete order. Please try again.');
+  } finally {
+    isCompletingEngraving.value = false;
+  }
+}
+
+let slideDoneScale = 1;
+
+function onSlideDonePointerMove(e: PointerEvent) {
+  if (!isDraggingSlideDone.value) return;
+  const delta = Math.max(0, Math.min(slideDoneMaxTravel, (e.clientX - slideDoneStartClientX) / slideDoneScale));
+  slideDoneTranslatePx.value = delta;
+  slideDoneProgress.value = slideDoneMaxTravel > 0 ? delta / slideDoneMaxTravel : 0;
+}
+
+function onSlideDonePointerUp() {
+  if (!isDraggingSlideDone.value) return;
+  isDraggingSlideDone.value = false;
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('pointermove', onSlideDonePointerMove);
+    window.removeEventListener('pointerup', onSlideDonePointerUp);
+    window.removeEventListener('pointercancel', onSlideDonePointerUp);
+  }
+  if (slideDoneProgress.value >= 0.85) {
+    slideDoneProgress.value = 1;
+    slideDoneTranslatePx.value = slideDoneMaxTravel;
+    setTimeout(() => {
+      if (engraverOrderModalWidget.value && !isCompletingEngraving.value) {
+        engraverCloseConfirmOpen.value = true;
+      }
+    }, 620);
+  } else {
+    slideDoneProgress.value = 0;
+    slideDoneTranslatePx.value = 0;
+  }
+}
+
+function onSlideDonePointerDown(e: PointerEvent) {
+  if (isCompletingEngraving.value || slideDoneProgress.value >= 0.85) return;
+  const trackEl = slideDoneTrackRef.value;
+  if (!trackEl) return;
+  const rect = trackEl.getBoundingClientRect();
+  const unscaledW = trackEl.offsetWidth || rect.width;
+  slideDoneScale = unscaledW > 0 ? (rect.width / unscaledW) || 1 : 1;
+  slideDoneMaxTravel = Math.max(40, unscaledW - 56);
+  slideDoneStartClientX = e.clientX - slideDoneTranslatePx.value * slideDoneScale;
+  isDraggingSlideDone.value = true;
+  if (typeof window !== 'undefined') {
+    window.addEventListener('pointermove', onSlideDonePointerMove);
+    window.addEventListener('pointerup', onSlideDonePointerUp);
+    window.addEventListener('pointercancel', onSlideDonePointerUp);
+  }
+}
+
+const slideOpenTrackRef = ref<HTMLElement | null>(null);
+const slideOpenProgress = ref<number>(0);
+const slideOpenTranslatePx = ref<number>(0);
+const isDraggingSlideOpen = ref<boolean>(false);
+let slideOpenStartClientX = 0;
+let slideOpenMaxTravel = 220;
+let slideOpenScale = 1;
+
+watch(engraverOpenConfirmWidget, () => {
+  slideOpenProgress.value = 0;
+  slideOpenTranslatePx.value = 0;
+  isDraggingSlideOpen.value = false;
+});
+
+watch(engraverCloseConfirmOpen, (open) => {
+  if (!open && !isCompletingEngraving.value) {
+    slideDoneProgress.value = 0;
+    slideDoneTranslatePx.value = 0;
+    isDraggingSlideDone.value = false;
+  }
+});
+
+function onSlideOpenPointerMove(e: PointerEvent) {
+  if (!isDraggingSlideOpen.value) return;
+  const delta = Math.max(0, Math.min(slideOpenMaxTravel, (e.clientX - slideOpenStartClientX) / slideOpenScale));
+  slideOpenTranslatePx.value = delta;
+  slideOpenProgress.value = slideOpenMaxTravel > 0 ? delta / slideOpenMaxTravel : 0;
+}
+
+function onSlideOpenPointerUp() {
+  if (!isDraggingSlideOpen.value) return;
+  isDraggingSlideOpen.value = false;
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('pointermove', onSlideOpenPointerMove);
+    window.removeEventListener('pointerup', onSlideOpenPointerUp);
+    window.removeEventListener('pointercancel', onSlideOpenPointerUp);
+  }
+  if (slideOpenProgress.value >= 0.85) {
+    slideOpenProgress.value = 1;
+    slideOpenTranslatePx.value = slideOpenMaxTravel;
+    setTimeout(() => {
+      void confirmOpenEngraverOrderModal();
+    }, 620);
+  } else {
+    slideOpenProgress.value = 0;
+    slideOpenTranslatePx.value = 0;
+  }
+}
+
+function onSlideOpenPointerDown(e: PointerEvent) {
+  if (slideOpenProgress.value >= 0.85) return;
+  const trackEl = slideOpenTrackRef.value;
+  if (!trackEl) return;
+  const rect = trackEl.getBoundingClientRect();
+  const unscaledW = trackEl.offsetWidth || rect.width;
+  slideOpenScale = unscaledW > 0 ? (rect.width / unscaledW) || 1 : 1;
+  slideOpenMaxTravel = Math.max(40, unscaledW - 56);
+  slideOpenStartClientX = e.clientX - slideOpenTranslatePx.value * slideOpenScale;
+  isDraggingSlideOpen.value = true;
+  if (typeof window !== 'undefined') {
+    window.addEventListener('pointermove', onSlideOpenPointerMove);
+    window.addEventListener('pointerup', onSlideOpenPointerUp);
+    window.addEventListener('pointercancel', onSlideOpenPointerUp);
+  }
+}
+
 const savePassSheetWidget = ref<any | null>(null);
 const queueWishlistModalOpen = ref<boolean>(false);
 const queuePassMenuOverlayOpen = ref<boolean>(false);
@@ -7225,6 +8052,16 @@ onUnmounted(() => {
     clearInterval(queuePassAvailPollTimer);
     queuePassAvailPollTimer = null;
   }
+  detachEngraverModalGuards();
+  clearEngravingCompleteTimers();
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('pointermove', onSlideDonePointerMove);
+    window.removeEventListener('pointerup', onSlideDonePointerUp);
+    window.removeEventListener('pointercancel', onSlideDonePointerUp);
+    window.removeEventListener('pointermove', onSlideOpenPointerMove);
+    window.removeEventListener('pointerup', onSlideOpenPointerUp);
+    window.removeEventListener('pointercancel', onSlideOpenPointerUp);
+  }
 });
 
 function isQueueWishlistEntrySoldOut(entry: PassWishlistItem): boolean {
@@ -7266,35 +8103,51 @@ function formatQueueWishlistLinePrice(rawPrice: string, qty: number): string {
 function getQueuePhaseCopy(widget: any): { headline: string; subtext: string } {
   const statusObj = getQueueStatus(widget);
   const kind = statusObj.kind;
-  const phaseKey = kind === 'dropoff'
-    ? 'dropoff'
-    : (kind === 'ready_pickup'
-        ? 'ready_pickup'
-        : (kind === 'calling'
-            ? 'calling'
-            : (kind === 'yellow'
-                ? (statusObj.isEngravingNow ? 'engraving' : 'almost')
-                : ((kind === 'red' || kind === 'black') ? 'expired' : 'waiting'))));
+  const phaseKey = kind === 'completed'
+    ? 'completed'
+    : (kind === 'dropoff'
+      ? 'dropoff'
+      : (kind === 'ready_pickup'
+          ? 'ready_pickup'
+          : (kind === 'calling'
+              ? 'calling'
+              : (kind === 'yellow'
+                  ? (statusObj.isEngravingNow ? 'engraving' : 'almost')
+                  : ((kind === 'red' || kind === 'black') ? 'expired' : 'waiting')))));
+  const isSelfLine = Boolean(statusObj.isSelfLine);
   const isStayInLine = !isServicePassCampaign() && widget?.props?.queueStyle === 'stay_in_line';
-  const defaults: Record<string, { headline: string; subtext: string }> = isStayInLine
+  const defaults: Record<string, { headline: string; subtext: string }> = isSelfLine
     ? {
-        dropoff: { headline: 'READY FOR\nDROP-OFF', subtext: 'Show this QR to the engraver' },
-        waiting: { headline: 'STAY IN LINE', subtext: 'Your item is queued for engraving' },
-        almost: { headline: 'GET READY', subtext: 'Have your QR & wishlist ready' },
-        engraving: { headline: 'NOW ENGRAVING', subtext: 'Your order is being engraved now' },
-        calling: { headline: "IT'S YOUR TURN", subtext: 'Step forward & show your QR' },
+        dropoff: { headline: 'READY FOR\nENGRAVING LINE', subtext: 'Show this QR to the line host' },
+        waiting: { headline: 'YOU’RE IN\nTHE LINE', subtext: 'Open your order when you reach the engraver' },
+        almost: { headline: 'YOU’RE IN\nTHE LINE', subtext: 'Open your order when you reach the engraver' },
+        engraving: { headline: 'NOW ENGRAVING', subtext: 'Show your order screen to the engraver' },
+        calling: { headline: 'NOW ENGRAVING', subtext: 'Show your order screen to the engraver' },
         expired: { headline: 'QUEUE EXPIRED', subtext: 'Your turn has passed' },
-        ready_pickup: { headline: 'READY FOR\nPICKUP', subtext: 'Show your QR at the counter to collect' }
+        ready_pickup: { headline: 'ENGRAVING\nCOMPLETE', subtext: 'Thank you — enjoy your item!' },
+        completed: { headline: 'ENGRAVING\nCOMPLETE', subtext: 'Thank you — enjoy your item!' }
       }
-    : {
-        dropoff: { headline: 'READY FOR\nDROP-OFF', subtext: 'Show this QR to the engraver' },
-        waiting: { headline: 'RELAX & EXPLORE', subtext: 'You’re in queue' },
-        almost: { headline: 'ALMOST YOUR TURN', subtext: 'Head back toward the booth' },
-        engraving: { headline: 'NOW ENGRAVING', subtext: 'Your order is being engraved now' },
-        calling: { headline: "IT'S YOUR TURN", subtext: 'Show your QR at the counter' },
-        expired: { headline: 'QUEUE EXPIRED', subtext: 'Your turn has passed' },
-        ready_pickup: { headline: 'READY FOR\nPICKUP', subtext: 'Show your QR at the counter to collect' }
-      };
+    : (isStayInLine
+      ? {
+          dropoff: { headline: 'READY FOR\nDROP-OFF', subtext: 'Show this QR to the engraver' },
+          waiting: { headline: 'STAY IN LINE', subtext: 'Your item is queued for engraving' },
+          almost: { headline: 'GET READY', subtext: 'Have your QR & wishlist ready' },
+          engraving: { headline: 'NOW ENGRAVING', subtext: 'Your order is being engraved now' },
+          calling: { headline: "IT'S YOUR TURN", subtext: 'Step forward & show your QR' },
+          expired: { headline: 'QUEUE EXPIRED', subtext: 'Your turn has passed' },
+          ready_pickup: { headline: 'READY FOR\nPICKUP', subtext: 'Show your QR at the counter to collect' },
+          completed: { headline: 'ENGRAVING\nCOMPLETE', subtext: 'Thank you — enjoy your item!' }
+        }
+      : {
+          dropoff: { headline: 'READY FOR\nDROP-OFF', subtext: 'Show this QR to the engraver' },
+          waiting: { headline: 'RELAX & EXPLORE', subtext: 'You’re in queue' },
+          almost: { headline: 'ALMOST YOUR TURN', subtext: 'Head back toward the booth' },
+          engraving: { headline: 'NOW ENGRAVING', subtext: 'Your order is being engraved now' },
+          calling: { headline: "IT'S YOUR TURN", subtext: 'Show your QR at the counter' },
+          expired: { headline: 'QUEUE EXPIRED', subtext: 'Your turn has passed' },
+          ready_pickup: { headline: 'READY FOR\nPICKUP', subtext: 'Show your QR at the counter to collect' },
+          completed: { headline: 'ENGRAVING\nCOMPLETE', subtext: 'Thank you — enjoy your item!' }
+        });
   const custom = widget?.props?.queueStatusCopy?.[phaseKey];
   const def = defaults[phaseKey] || defaults.waiting;
   const headline = typeof custom?.headline === 'string' && custom.headline.trim() ? custom.headline : def.headline;
@@ -9550,6 +10403,9 @@ const isAnyBottomSheetOpen = computed(() => {
     isModalOverlayVisible.value ||
     Boolean(displayedVerificationConfirm.value) ||
     Boolean(displayedVerificationFallback.value) ||
+    Boolean(engraverOpenConfirmWidget.value) ||
+    Boolean(engraverOrderModalWidget.value) ||
+    engraverCloseConfirmOpen.value ||
     showGenderSelectorSheet.value ||
     showDateSelectorSheet.value ||
     showCountryCodeSheet.value ||
@@ -10195,13 +11051,27 @@ const stickyButtonForThisPage = computed(() => {
   // 1b. Check if active page has a visible GuestEPass or LiveQueuePass with sticky CTA (part of E-Pass setup)
   // Suppress outer sticky CTA while Pass Details Sheet or Full-Screen Menu Overlay is open.
   // When a campaign includes a MenuCatalog widget, LiveQueuePass always displays its primary Menu/Wishlist CTA.
-  if (queueStatusInfoWidget.value || queueRejoinConfirmWidget.value || queuePassDetailsWidget.value || queueWishlistModalOpen.value || queuePassMenuOverlayOpen.value) {
+  if (
+    queueStatusInfoWidget.value ||
+    queueRejoinConfirmWidget.value ||
+    queuePassDetailsWidget.value ||
+    queueWishlistModalOpen.value ||
+    queuePassMenuOverlayOpen.value ||
+    engraverOpenConfirmWidget.value ||
+    engraverOrderModalWidget.value ||
+    engraverCloseConfirmOpen.value
+  ) {
     return null;
   }
   const epassWithStickyCta = activePage.value.widget_tree.find(w => {
     if (w.isHidden || (w.type !== 'GuestEPass' && w.type !== 'LiveQueuePass')) return false;
     if (w.type === 'LiveQueuePass' || w.props?.passMode === 'queue') {
       if (isLivePass.value && livePass?.waitlisted) return false;
+      if (isSelfLineServiceFlow(w)) {
+        const st = getQueueStatus(w);
+        if (st.kind === 'green' || st.kind === 'yellow') return true;
+        return Boolean(campaignMenuCatalogWidget.value);
+      }
       if (isServicePassCampaign() && !campaignMenuCatalogWidget.value) return false;
       return true;
     }
@@ -10726,6 +11596,7 @@ async function handleChoiceImageDrop(e: DragEvent, widget: any, optId: string) {
 const liveQueueNowServing = ref<number>(1);
 const liveDoorFlowMode = ref<string>('separate');
 const liveGuestQueueStatus = ref<string>(String(livePass?.queueStatus || 'waiting'));
+const liveGuestQueueNumber = ref<number>(Number(livePass?.queueNumber) || 0);
 const liveGuestCheckedInAt = ref<string | null>(livePass?.checkedInAt || null);
 const liveGuestCheckedOutAt = ref<string | null>(livePass?.checkedOutAt || null);
 const liveServiceNowServing = ref<number>(0);
@@ -10733,9 +11604,10 @@ const liveServiceAheadCount = ref<number>(0);
 let queuePollingTimer: ReturnType<typeof setInterval> | null = null;
 
 watch(
-  () => [livePass?.queueStatus, livePass?.checkedInAt, livePass?.checkedOutAt] as const,
-  ([qs, ci, co]) => {
+  () => [livePass?.queueStatus, livePass?.queueNumber, livePass?.checkedInAt, livePass?.checkedOutAt] as const,
+  ([qs, qn, ci, co]) => {
     if (qs) liveGuestQueueStatus.value = String(qs);
+    if (qn !== undefined && Number(qn) > 0) liveGuestQueueNumber.value = Number(qn);
     if (ci !== undefined) liveGuestCheckedInAt.value = ci || null;
     if (co !== undefined) liveGuestCheckedOutAt.value = co || null;
   },
@@ -10761,6 +11633,9 @@ async function pollQueueStatus() {
       liveGuestQueueStatus.value = String(s.guestStatus.queue_status || 'waiting');
       liveGuestCheckedInAt.value = s.guestStatus.checked_in_at || null;
       liveGuestCheckedOutAt.value = s.guestStatus.checked_out_at || null;
+      if (typeof s.guestStatus.queue_number === 'number' && s.guestStatus.queue_number > 0) {
+        liveGuestQueueNumber.value = s.guestStatus.queue_number;
+      }
       if (typeof s.guestStatus.serviceNowServing === 'number') {
         liveServiceNowServing.value = s.guestStatus.serviceNowServing;
       }
@@ -10769,6 +11644,7 @@ async function pollQueueStatus() {
       }
       if (livePass) {
         livePass.queueStatus = liveGuestQueueStatus.value;
+        if (liveGuestQueueNumber.value > 0) livePass.queueNumber = liveGuestQueueNumber.value;
         livePass.checkedInAt = liveGuestCheckedInAt.value;
         livePass.checkedOutAt = liveGuestCheckedOutAt.value;
       }
@@ -10839,13 +11715,32 @@ function getPassHeadline(widget: any): string {
 }
 
 function isServicePassCampaign(): boolean {
-  if (liveDoorFlowMode.value === 'service_dropoff') return true;
+  if (liveDoorFlowMode.value === 'service_dropoff' || liveDoorFlowMode.value === 'service_line') return true;
   if ((livePass?.engravingOrder?.length || 0) > 0) return true;
-  return editorStore.pages.some(p => (p.widget_tree || []).some(w => w.type === 'EngravingOrder' && !w.isHidden));
+  const pagesToScan = Array.isArray(props.campaignPages) && props.campaignPages.length > 0
+    ? props.campaignPages
+    : editorStore.pages;
+  return pagesToScan.some(p => (p?.widget_tree || []).some(w => w.type === 'EngravingOrder' && !w.isHidden));
+}
+
+function isSelfLineServiceFlow(widget?: any): boolean {
+  if (liveDoorFlowMode.value === 'service_line') return true;
+  if (liveDoorFlowMode.value === 'service_dropoff') return false;
+  if (widget?.props?.engravingFlowMode === 'self_line') return true;
+  const pagesToScan = Array.isArray(props.campaignPages) && props.campaignPages.length > 0
+    ? props.campaignPages
+    : editorStore.pages;
+  return pagesToScan.some(p =>
+    (p?.widget_tree || []).some((w: any) =>
+      !w.isHidden &&
+      (w.type === 'LiveQueuePass' || w.props?.passMode === 'queue') &&
+      w.props?.engravingFlowMode === 'self_line'
+    )
+  );
 }
 
 function getQueueStatus(widget: any): {
-  kind: 'dropoff' | 'green' | 'yellow' | 'calling' | 'ready_pickup' | 'red' | 'black';
+  kind: 'dropoff' | 'green' | 'yellow' | 'calling' | 'ready_pickup' | 'completed' | 'red' | 'black';
   myNumber: number;
   serving: number;
   partySize: number;
@@ -10856,9 +11751,10 @@ function getQueueStatus(widget: any): {
   progressPercent: number;
   isEngravingNow?: boolean;
   isServiceQueue?: boolean;
+  isSelfLine?: boolean;
 } {
-  let myNumber = isLivePass.value && livePass?.queueNumber 
-    ? Number(livePass.queueNumber) 
+  let myNumber = isLivePass.value
+    ? (liveGuestQueueNumber.value || Number(livePass?.queueNumber) || 0)
     : (Number(widget.props?.sampleQueueNumber) || 42);
   let serving = isLivePass.value 
     ? liveQueueNowServing.value 
@@ -10868,10 +11764,71 @@ function getQueueStatus(widget: any): {
     : (Number(widget.props?.samplePartySize) || 2);
 
   const serviceMode = isServicePassCampaign();
+  const selfLineMode = serviceMode && isSelfLineServiceFlow(widget);
 
   // Studio Preview overrides
   if (!isLivePass.value) {
     const st = widget.props?.previewState;
+    if (selfLineMode) {
+      if (!st || st === 'dropoff' || st === 'red' || st === 'black') {
+        return {
+          kind: 'dropoff',
+          isSelfLine: true,
+          myNumber,
+          serving,
+          partySize: pSize,
+          ahead: 0,
+          accentColor: '#0d72cb',
+          vibingText: 'Show this QR to the line host.',
+          aheadDisplay: 'Line QR',
+          progressPercent: 100
+        };
+      }
+      if (st === 'yellow' || st === 'engraving' || st === 'in_progress') {
+        return {
+          kind: 'yellow',
+          isEngravingNow: true,
+          isSelfLine: true,
+          myNumber,
+          serving: myNumber,
+          partySize: pSize,
+          ahead: 0,
+          accentColor: '#8f7c50',
+          vibingText: 'Now engraving.',
+          aheadDisplay: 'In Process',
+          progressPercent: 85
+        };
+      }
+      if (st === 'completed' || st === 'ready_pickup' || st === 'calling') {
+        return {
+          kind: 'completed',
+          isSelfLine: true,
+          myNumber,
+          serving: myNumber,
+          partySize: pSize,
+          ahead: 0,
+          accentColor: '#16a34a',
+          vibingText: 'Engraving complete.',
+          aheadDisplay: 'Done',
+          progressPercent: 100
+        };
+      }
+      myNumber = 42;
+      serving = 23;
+      return {
+        kind: 'green',
+        isServiceQueue: true,
+        isSelfLine: true,
+        myNumber,
+        serving,
+        partySize: pSize,
+        ahead: 19,
+        accentColor: '#5b84a8',
+        vibingText: 'You’re in the line.',
+        aheadDisplay: '19',
+        progressPercent: 55
+      };
+    }
     if (serviceMode) {
       // Phase 1: Drop-Off QR (default initial view — clean page color, centered QR layout, no download needed)
       if (!st || st === 'dropoff' || st === 'red' || st === 'black') {
@@ -10951,6 +11908,75 @@ function getQueueStatus(widget: any): {
         serving = 52;
       }
     }
+  }
+
+  // Live Guest Engraving Line (1-Host + Self-Complete) Lifecycle:
+  // Line QR -> Host Scans (#001 In Line) -> Customer opens Order Modal (Now Engraving) -> Customer slides Done (Completed)
+  if (isLivePass.value && selfLineMode) {
+    const gs = liveGuestQueueStatus.value || 'waiting';
+    if (
+      gs === 'completed' ||
+      (liveGuestCheckedOutAt.value && (!liveGuestCheckedInAt.value || new Date(liveGuestCheckedOutAt.value) >= new Date(liveGuestCheckedInAt.value)))
+    ) {
+      return {
+        kind: 'completed',
+        isSelfLine: true,
+        myNumber,
+        serving: myNumber,
+        partySize: pSize,
+        ahead: 0,
+        accentColor: '#16a34a',
+        vibingText: 'Engraving complete.',
+        aheadDisplay: 'Done',
+        progressPercent: 100
+      };
+    }
+    if (gs === 'engraving') {
+      return {
+        kind: 'yellow',
+        isEngravingNow: true,
+        isSelfLine: true,
+        myNumber,
+        serving: myNumber,
+        partySize: pSize,
+        ahead: 0,
+        accentColor: '#8f7c50',
+        vibingText: 'Now engraving.',
+        aheadDisplay: 'In Process',
+        progressPercent: 85
+      };
+    }
+    if (gs === 'admitted' || (liveGuestCheckedInAt.value && !liveGuestCheckedOutAt.value)) {
+      const svcServing = liveServiceNowServing.value || serving || 1;
+      const svcAhead = liveServiceAheadCount.value || 0;
+      const span = Math.max(svcAhead + 4, 10);
+      const progressPercent = Math.min(92, Math.max(24, Math.round(((span - svcAhead) / span) * 100)));
+      return {
+        kind: 'green',
+        isServiceQueue: true,
+        isSelfLine: true,
+        myNumber,
+        serving: svcServing,
+        partySize: pSize,
+        ahead: svcAhead,
+        accentColor: '#5b84a8',
+        vibingText: 'You’re in the line.',
+        aheadDisplay: String(svcAhead),
+        progressPercent
+      };
+    }
+    return {
+      kind: 'dropoff',
+      isSelfLine: true,
+      myNumber,
+      serving,
+      partySize: pSize,
+      ahead: 0,
+      accentColor: '#0d72cb',
+      vibingText: 'Show this QR to the line host.',
+      aheadDisplay: 'Line QR',
+      progressPercent: 100
+    };
   }
 
   // Live Guest Service Lifecycle: Drop-Off QR -> Scan #1 ("You're in queue") -> Now Engraving ("Almost your turn") -> Pickup QR (Latest customer state; Scan #2 completes in backend!)
@@ -12077,5 +13103,189 @@ function handleNoticeLinkClick(token: any, widget?: any) {
 .menu-overlay-slide-enter-from,
 .menu-overlay-slide-leave-to {
   transform: translate3d(0, 100%, 0);
+}
+
+/* Premium Bare SVG Stroke-Draw + Spring Alert Icon Animation (No Container Box) */
+.engraver-alert-icon {
+  animation: engraverIconSpring 0.56s cubic-bezier(0.22, 1.28, 0.36, 1) both;
+}
+.engraver-ring-draw {
+  stroke-dasharray: 96;
+  stroke-dashoffset: 96;
+  transform-origin: 18px 18px;
+  transform: rotate(-90deg);
+  animation: engraverRingDraw 0.62s cubic-bezier(0.22, 1, 0.36, 1) 0.08s forwards;
+}
+.engraver-ring-echo {
+  transform-origin: 18px 18px;
+  opacity: 0;
+  animation: engraverRingEcho 1.15s cubic-bezier(0.16, 1, 0.3, 1) 0.32s forwards;
+}
+.engraver-stem-drop {
+  stroke-dasharray: 12;
+  stroke-dashoffset: 12;
+  animation: engraverStemDraw 0.34s cubic-bezier(0.22, 1, 0.36, 1) 0.28s forwards;
+}
+.engraver-dot-pop {
+  transform-origin: 18px 24.5px;
+  opacity: 0;
+  transform: scale(0);
+  animation: engraverDotPop 0.36s cubic-bezier(0.34, 1.56, 0.64, 1) 0.42s forwards;
+}
+@keyframes engraverIconSpring {
+  0% { opacity: 0; transform: scale(0.76) translateY(6px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes engraverRingDraw {
+  0% { stroke-dashoffset: 96; }
+  100% { stroke-dashoffset: 0; }
+}
+@keyframes engraverRingEcho {
+  0% { opacity: 0.36; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.42); }
+}
+@keyframes engraverStemDraw {
+  0% { stroke-dashoffset: 12; }
+  100% { stroke-dashoffset: 0; }
+}
+@keyframes engraverDotPop {
+  0% { opacity: 0; transform: scale(0); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+/* Luxury Black -> 707 Studio Blue (#0D72CB) Liquid Bloom & Stroke-Draw Checkmark for Slide Buttons */
+.slide-pill-track {
+  transition:
+    border-color 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.slide-pill-track.is-confirmed {
+  box-shadow: 0 10px 28px -6px rgba(13, 114, 203, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  animation: slidePillSettle 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.slide-blue-bloom {
+  background: linear-gradient(100deg, #0a5ea8 0%, #0D72CB 48%, #2189e5 100%);
+  opacity: 0;
+  transform: scaleX(0.18);
+  transform-origin: left center;
+  filter: blur(8px);
+  transition:
+    opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.56s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity, filter;
+}
+.slide-blue-bloom.is-active {
+  opacity: 1;
+  transform: scaleX(1);
+  filter: blur(0px);
+}
+.slide-blue-sheen {
+  left: -60%;
+  background: linear-gradient(
+    105deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.34) 48%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  opacity: 0;
+}
+.slide-blue-bloom.is-active .slide-blue-sheen {
+  animation: slideBlueSheen 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.1s forwards;
+}
+.slide-check-wrap {
+  opacity: 0;
+  transform: scale(0.72);
+  transition:
+    opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1) 0.14s,
+    transform 0.48s cubic-bezier(0.34, 1.56, 0.64, 1) 0.14s;
+}
+.slide-check-wrap.is-active {
+  opacity: 1;
+  transform: scale(1);
+}
+.slide-check-path {
+  stroke-dasharray: 28;
+  stroke-dashoffset: 28;
+}
+.slide-check-wrap.is-active .slide-check-path {
+  animation: slideCheckDraw 0.44s cubic-bezier(0.22, 1, 0.36, 1) 0.18s forwards;
+}
+@keyframes slidePillSettle {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.015); }
+  100% { transform: scale(1); }
+}
+@keyframes slideBlueSheen {
+  0% { transform: translateX(0%); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: translateX(340%); opacity: 0; }
+}
+@keyframes slideCheckDraw {
+  0% { stroke-dashoffset: 28; }
+  100% { stroke-dashoffset: 0; }
+}
+
+/* Bare Animated 707 Check-Circle on ENGRAVING COMPLETE Hero (Seamless Reveal + Living Glow & Glint) */
+.engraving-complete-aura {
+  background: radial-gradient(circle at center, rgba(13, 114, 203, 0.16) 0%, rgba(13, 114, 203, 0.04) 48%, rgba(13, 114, 203, 0) 74%);
+  animation: engravingCompleteAuraBreathe 4.2s ease-in-out 0.15s infinite both;
+}
+.engraving-complete-svg {
+  animation:
+    engravingCompletePop 0.78s cubic-bezier(0.22, 1.22, 0.36, 1) both,
+    engravingCompleteFloat 4.2s ease-in-out 0.9s infinite;
+}
+.engraving-complete-ring {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: engravingCompleteStroke 0.72s cubic-bezier(0.65, 0, 0.35, 1) 0.06s forwards;
+}
+.engraving-complete-tick {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: engravingCompleteStroke 0.46s cubic-bezier(0.22, 1, 0.36, 1) 0.52s forwards;
+}
+.engraving-complete-glint {
+  stroke-dasharray: 18 82;
+  stroke-dashoffset: 100;
+  opacity: 0;
+  animation: engravingCompleteGlint 3.6s cubic-bezier(0.45, 0.05, 0.55, 0.95) 1.05s infinite;
+}
+.engraving-complete-halo {
+  transform-origin: 38px 38px;
+  opacity: 0;
+  animation: engravingCompleteHalo 3.2s cubic-bezier(0.16, 1, 0.3, 1) 0.72s infinite;
+}
+.engraving-complete-halo.is-delayed {
+  animation-delay: 2.32s;
+}
+@keyframes engravingCompletePop {
+  0% { opacity: 0; transform: scale(0.84); }
+  55% { opacity: 1; transform: scale(1.035); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes engravingCompleteFloat {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  50% { transform: translateY(-2.5px) scale(1.015); }
+}
+@keyframes engravingCompleteAuraBreathe {
+  0%, 100% { opacity: 0.65; transform: scale(0.95); }
+  50% { opacity: 1; transform: scale(1.1); }
+}
+@keyframes engravingCompleteStroke {
+  0% { stroke-dashoffset: 100; }
+  100% { stroke-dashoffset: 0; }
+}
+@keyframes engravingCompleteGlint {
+  0% { stroke-dashoffset: 100; opacity: 0; }
+  12% { opacity: 0.95; }
+  55% { stroke-dashoffset: -100; opacity: 0.9; }
+  68%, 100% { stroke-dashoffset: -100; opacity: 0; }
+}
+@keyframes engravingCompleteHalo {
+  0% { opacity: 0.3; transform: scale(1); }
+  72%, 100% { opacity: 0; transform: scale(1.36); }
 }
 </style>

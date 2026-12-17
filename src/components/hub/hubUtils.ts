@@ -740,7 +740,7 @@ export interface CampaignRulesConfig {
     maxInside: number;
     countBy: 'passes' | 'pax';
     scanMode: 'single' | 'reentry' | 'daily';
-    doorFlowMode?: 'separate' | 'counter_redeem' | 'smart_single' | 'service_dropoff';
+    doorFlowMode?: 'separate' | 'counter_redeem' | 'smart_single' | 'service_dropoff' | 'service_line';
     engravingStations?: number;
     strictEventDate: boolean;
     strictStatus: boolean;
@@ -1353,6 +1353,29 @@ export async function fetchPublicQueueNow(
   } catch {
     return null;
   }
+}
+
+/** Public (no sign-in): Customer self-triggers Now Engraving (on opening Order Modal) or Engraving Complete (on Slide Done) in Engraving Line mode. */
+export async function selfEngravingStage(
+  code: string,
+  action: 'start' | 'complete',
+  pageId?: string
+): Promise<{
+  queue_status: string;
+  checked_in_at: string | null;
+  checked_out_at: string | null;
+  queue_number: number;
+} | null> {
+  const res = await fetch('/api/submissions/self-engraving-stage', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code, action, page_id: pageId || undefined })
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok || !json?.success) {
+    throw new Error(json?.error || 'Could not update engraving status.');
+  }
+  return json.data || null;
 }
 
 export async function saveQueueSettingsApi(pageId: string, settings: Partial<QueueSettingsData>): Promise<QueueSettingsData | null> {

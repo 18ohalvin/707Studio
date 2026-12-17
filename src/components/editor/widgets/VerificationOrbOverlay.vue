@@ -2,13 +2,18 @@
   <Transition name="orb-overlay-fade">
     <div
       v-if="isVisible"
-      class="absolute inset-0 z-40 flex flex-col items-center justify-center overflow-hidden select-none pointer-events-auto font-707"
-      :class="transparentBg ? 'bg-transparent' : 'bg-[#f5f5f5]'"
+      :class="inline
+        ? 'absolute inset-0 z-20 flex items-center justify-center overflow-visible select-none pointer-events-none bg-transparent'
+        : ['absolute inset-0 z-40 flex flex-col items-center justify-center overflow-hidden select-none pointer-events-auto font-707', transparentBg ? 'bg-transparent' : 'bg-[#f5f5f5]']"
       role="status"
       aria-live="polite"
     >
       <!-- Centerpiece Stage: Charcoal Orb -> Brief Luminous Blue Bloom & Evaporate -> Pure 0-to-100 SVG Check-Circle -->
-      <div class="relative w-[320px] h-[320px] max-w-[86%] aspect-square flex items-center justify-center">
+      <div
+        :class="inline
+          ? 'relative w-[196px] h-[196px] shrink-0 flex items-center justify-center'
+          : 'relative w-[320px] h-[320px] max-w-[86%] aspect-square flex items-center justify-center'"
+      >
         <!-- 60fps Stippled Particle Canvas (Turns Luminous Blue on Verified, Then Completely Fades Out to 0) -->
         <canvas
           ref="canvasRef"
@@ -19,7 +24,7 @@
         <!-- Crisp Monochrome SVG Check-Circle: Draws cleanly from 0% to 100% Once Dots Evaporate, Then Softly Exhales Before Page Swap -->
         <Transition name="verify-svg-pop">
           <div
-            v-if="status === 'verified'"
+            v-if="status === 'verified' && !hideVerifiedCheck"
             class="relative z-10 flex items-center justify-center"
             aria-hidden="true"
           >
@@ -55,8 +60,8 @@
         </Transition>
       </div>
 
-      <!-- Quiet Monochrome Status Caption (Zero Blue Text) -->
-      <div class="absolute bottom-[58px] inset-x-0 flex flex-col items-center justify-center gap-1 px-6 text-center">
+      <!-- Quiet Monochrome Status Caption (Zero Blue Text; hidden in inline hero mode) -->
+      <div v-if="!inline" class="absolute bottom-[58px] inset-x-0 flex flex-col items-center justify-center gap-1 px-6 text-center">
         <Transition name="orb-label-swap" mode="out-in">
           <div v-if="status === 'verified'" key="verified" class="flex flex-col items-center gap-1">
             <p class="font-707 font-medium text-[14px] leading-[18px] tracking-[0.01em] text-black">
@@ -88,11 +93,15 @@ const props = withDefaults(defineProps<{
   verifiedTitle?: string;
   verifiedSubtitle?: string;
   transparentBg?: boolean;
+  hideVerifiedCheck?: boolean;
+  inline?: boolean;
 }>(), {
   checkingLabel: 'Checking…',
   verifiedTitle: 'Verified',
   verifiedSubtitle: 'Taking you to the next step…',
-  transparentBg: false
+  transparentBg: false,
+  hideVerifiedCheck: false,
+  inline: false
 });
 
 const canvasRef = ref<HTMLCanvasElement | null>(null);

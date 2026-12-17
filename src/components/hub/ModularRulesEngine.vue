@@ -1128,6 +1128,7 @@
                         { id: 'counter_redeem', label: pick('Counter Redeem', 'Counter / 1-Scan'), desc: pick('1 scan logs check-in & exit together. Ideal for F&B counters.', '1 scan catat masuk & keluar sekaligus. Ideal untuk booth F&B.') },
                         { id: 'smart_single', label: pick('Smart Single Door', '1 Pintu Pintar'), desc: pick('1 tablet auto-detects Check-In first, then Check-Out on rescan.', '1 tablet otomatis deteksi Masuk dulu, lalu Keluar saat scan ulang.') },
                         { id: 'service_dropoff', label: pick('Drop-Off & Pickup (Engraving)', 'Drop-Off & Ambil (Ukir)'), desc: pick('Scan #1 logs Drop-Off / In Progress, mark Ready for Pickup, then Scan #2 ends queue.', 'Scan #1 catat Serah Barang / Diproses, tandai Siap Diambil, Scan #2 akhiri antrean.') },
+                        { id: 'service_line', label: pick('Engraving Line (1-Host + Self-Done)', 'Antrean Ukir (1-Host + Tamu Selesai)'), desc: pick('1 host scans line entry QR; customer shows Order Modal to engraver & slides Done when finished.', '1 host scan QR masuk barisan; tamu buka Detail Pesanan ke engraver & geser Selesai.') },
                         { id: 'separate', label: pick('Entry & Exit Gates', 'Pintu Masuk & Keluar'), desc: pick('Separate Entrance & Exit scanners to track guests inside.', 'Scanner Masuk & Keluar terpisah untuk pantau jumlah di dalam.') }
                       ]"
                       :key="flow.id"
@@ -1483,6 +1484,11 @@
                         id: 'service_dropoff',
                         label: pick('Drop-Off & Pickup (Engraving)', 'Drop-Off & Ambil (Ukir)'),
                         desc: pick('Scan #1 Drop-Off → Mark Ready → Scan #2 Pickup & end queue.', 'Scan #1 Drop-Off → Siap Ambil → Scan #2 Ambil & akhiri antrean.')
+                      },
+                      {
+                        id: 'service_line',
+                        label: pick('Engraving Line (1-Host + Self-Done)', 'Antrean Ukir (1-Host + Tamu Selesai)'),
+                        desc: pick('1 host scans line QR → customer shows Order Modal & slides Done.', '1 host scan QR barisan → tamu tunjukkan Pesanan & geser Selesai.')
                       },
                       {
                         id: 'separate',

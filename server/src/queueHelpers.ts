@@ -101,7 +101,7 @@ export interface CampaignRulesConfig {
     maxInside: number;
     countBy: 'passes' | 'pax';
     scanMode: 'single' | 'reentry' | 'daily';
-    doorFlowMode?: 'separate' | 'counter_redeem' | 'smart_single' | 'service_dropoff';
+    doorFlowMode?: 'separate' | 'counter_redeem' | 'smart_single' | 'service_dropoff' | 'service_line';
     /** Concurrent active engraving/service stations (1 = single engraver, 2+ = multi-station FIFO). */
     engravingStations?: number;
     strictEventDate: boolean;

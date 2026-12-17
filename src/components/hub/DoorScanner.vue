@@ -307,17 +307,17 @@
           <div class="flex items-center justify-between gap-2">
             <div class="studio-segmented-track w-fit" :class="isDark ? 'is-dark' : ''">
               <button
-                v-if="isServiceFlow"
+                v-if="isAnyServiceFlow"
                 type="button"
                 @click="selectScannerTab('log')"
                 class="studio-segmented-tab h-[28px] px-3 text-[12px] cursor-pointer inline-flex items-center gap-1.5"
                 :class="[isDark ? 'is-dark' : '', activeTab === 'log' ? 'is-active' : '']"
               >
-                <span>{{ pick('In Process', 'Diproses') }}</span>
+                <span>{{ isServiceLineFlow ? pick('In Line', 'Di Barisan') : pick('In Process', 'Diproses') }}</span>
                 <span class="text-[10.5px] tabular-nums opacity-70">{{ inProcessList.length }}</span>
               </button>
               <button
-                v-if="isServiceFlow"
+                v-if="isAnyServiceFlow"
                 type="button"
                 @click="selectScannerTab('all')"
                 class="studio-segmented-tab h-[28px] px-3 text-[12px] cursor-pointer inline-flex items-center gap-1.5"
@@ -335,7 +335,7 @@
                 {{ pick('Lookup', 'Cari Tamu') }}
               </button>
               <button
-                v-if="queueEnabled && !isServiceFlow"
+                v-if="queueEnabled && !isAnyServiceFlow"
                 type="button"
                 @click="selectScannerTab('queue')"
                 class="studio-segmented-tab h-[28px] px-3 text-[12px] cursor-pointer inline-flex items-center gap-1.5"
@@ -350,7 +350,7 @@
                 </span>
               </button>
               <button
-                v-if="!isServiceFlow"
+                v-if="!isAnyServiceFlow"
                 type="button"
                 @click="selectScannerTab('log')"
                 class="studio-segmented-tab h-[28px] px-3 text-[12px] cursor-pointer inline-flex items-center gap-1.5"
@@ -717,7 +717,39 @@
         <!-- TAB 3 & 4: IN PROCESS (Focused per tablet) + ALL ORDERS [XX]   -->
         <!-- ============================================================== -->
         <div v-show="activeTab === 'log' || activeTab === 'all'" data-testid="scanner-orders-panel" class="flex-1 min-h-0 p-3.5 flex flex-col gap-2.5 overflow-hidden">
-          <!-- Engraving Live Booth Stations + Active / On Break Control -->
+          <!-- 1-Host Engraving Line Status Summary (Clean, zero multi-tab clutter) -->
+          <div
+            v-if="isServiceLineFlow"
+            data-testid="service-line-summary"
+            class="shrink-0 flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-[14px] border-[0.5px]"
+            :class="isDark ? 'bg-white/[0.04] border-white/[0.10]' : 'bg-[#f5f5f7] border-black/[0.08]'"
+          >
+            <div class="flex items-center gap-2 min-w-0 flex-wrap">
+              <span class="size-2 rounded-full shrink-0" :class="activeTab === 'all' ? 'bg-emerald-500' : (activeEngravingCount > 0 ? 'bg-amber-500' : 'bg-[#0D72CB]')" />
+              <template v-if="activeTab === 'all'">
+                <span class="text-[12.5px] font-semibold">
+                  {{ pick('{done} Done', '{done} Selesai', { done: completedServiceCount }) }}
+                </span>
+                <span class="text-[11.5px]" :class="mutedClass">
+                  · {{ pick('{active} Engraving', '{active} Sedang Ukir', { active: activeEngravingCount }) }}
+                  · {{ pick('{waiting} in line', '{waiting} di barisan', { waiting: waitingEngravingCount }) }}
+                </span>
+              </template>
+              <template v-else>
+                <span class="text-[12.5px] font-semibold">
+                  {{ pick('{active} Now Engraving', '{active} Sedang Ukir', { active: activeEngravingCount }) }}
+                </span>
+                <span class="text-[11.5px]" :class="mutedClass">
+                  · {{ pick('{waiting} waiting in line', '{waiting} menunggu di barisan', { waiting: waitingEngravingCount }) }}
+                </span>
+              </template>
+            </div>
+            <span class="text-[10.5px] font-medium shrink-0" :class="mutedClass">
+              {{ pick('1-Host Mode', 'Mode 1-Host') }}
+            </span>
+          </div>
+
+          <!-- Engraving Live Booth Stations + Active / On Break Control (Drop-Off & Pickup Multi-Tab Only) -->
           <div
             v-if="isServiceFlow"
             class="shrink-0 flex flex-col gap-2 px-3 py-2.5 rounded-[14px] border-[0.5px]"
@@ -929,8 +961,8 @@
               type="text"
               autocomplete="off"
               :placeholder="activeTab === 'all'
-                ? pick('Filter all orders (name, code, tab)…', 'Cari semua pesanan (nama, kode, tab)…')
-                : (isServiceFlow ? pick('Filter my active orders…', 'Cari pesanan aktif…') : pick('Filter checked-in guests…', 'Cari tamu yang sudah check-in…'))"
+                ? pick('Filter all orders (name, code)…', 'Cari semua pesanan (nama, kode)…')
+                : (isServiceLineFlow ? pick('Filter guests in engraving line…', 'Cari tamu di barisan ukir…') : (isServiceFlow ? pick('Filter my active orders…', 'Cari pesanan aktif…') : pick('Filter checked-in guests…', 'Cari tamu yang sudah check-in…')))"
               class="w-full h-[40px] pl-10 pr-9 rounded-[12px] border-[0.5px] text-[13.5px] outline-none transition-colors"
               :class="isDark
                 ? 'bg-white/[0.06] border-white/[0.12] text-white placeholder:text-white/35 focus:border-[#0D72CB]'
@@ -964,29 +996,29 @@
               v-for="g in visibleRowsForPanel"
               :key="g.id"
               class="flex items-center gap-3 py-3 px-2 rounded-[12px] transition-colors"
-              :class="isServiceFlow && isOrderDone(g)
+              :class="isAnyServiceFlow && isOrderDone(g)
                 ? (isDark ? 'opacity-70' : 'opacity-75')
                 : (isServiceFlow && isAssignedToThisStation(g) && g.queue_status === 'engraving'
                   ? (isDark ? 'bg-[#0D72CB]/20 ring-1 ring-[#0D72CB]/45' : 'bg-[#0D72CB]/[0.09] ring-1 ring-[#0D72CB]/30')
-                  : (isServiceFlow && g.queue_status === 'engraving'
+                  : (isAnyServiceFlow && g.queue_status === 'engraving'
                     ? (isDark ? 'bg-amber-500/[0.08]' : 'bg-amber-500/[0.06]')
                     : ''))"
             >
               <button
                 type="button"
-                @click="isServiceFlow ? openOrderModal(g) : undefined"
+                @click="isAnyServiceFlow ? openOrderModal(g) : undefined"
                 class="flex items-center gap-2.5 min-w-0 flex-1 text-left bg-transparent border-0 p-0"
-                :class="isServiceFlow ? 'cursor-pointer' : 'cursor-default'"
+                :class="isAnyServiceFlow ? 'cursor-pointer' : 'cursor-default'"
               >
                 <div
                   class="size-8 rounded-full flex items-center justify-center text-[11px] font-semibold shrink-0 tabular-nums"
-                  :class="isServiceFlow && isOrderDone(g)
+                  :class="isAnyServiceFlow && isOrderDone(g)
                     ? 'bg-emerald-600 text-white'
-                    : (isServiceFlow && g.queue_status === 'engraving'
-                      ? (isAssignedToThisStation(g) ? 'bg-[#0D72CB] text-white' : 'bg-amber-500 text-white')
+                    : (isAnyServiceFlow && g.queue_status === 'engraving'
+                      ? (isServiceFlow && isAssignedToThisStation(g) ? 'bg-[#0D72CB] text-white' : 'bg-amber-500 text-white')
                       : (isDark ? 'bg-white/[0.09] text-white' : 'bg-[#f2f2f7] text-[#111111]'))"
                 >
-                  {{ g.queue_number && isServiceFlow ? `#${g.queue_number}` : initials(guestName(g)) }}
+                  {{ g.queue_number && isAnyServiceFlow ? `#${g.queue_number}` : initials(guestName(g)) }}
                 </div>
                 <div class="min-w-0 flex-1">
                   <p class="text-[13.5px] font-medium leading-tight truncate flex items-center gap-1.5 flex-wrap">
@@ -996,8 +1028,15 @@
                       class="shrink-0 px-1.5 py-[1px] rounded-[4px] text-[9.5px] font-semibold"
                       :class="isDark ? 'bg-white text-[#111111]' : 'bg-[#111111] text-white'"
                     >{{ vipBadgeText(g) }}</span>
+                    <span
+                      v-if="isServiceLineFlow && !isOrderDone(g) && g.queue_status === 'engraving'"
+                      class="shrink-0 px-2 py-[2px] rounded-[6px] text-[10.5px] font-semibold bg-amber-500/20 text-amber-800"
+                      :class="isDark ? '!text-amber-300' : ''"
+                    >
+                      {{ pick('Now Engraving', 'Sedang Ukir') }}
+                    </span>
                     <button
-                      v-if="isServiceFlow && !isOrderDone(g) && g.queue_status === 'engraving'"
+                      v-else-if="isServiceFlow && !isOrderDone(g) && g.queue_status === 'engraving'"
                       type="button"
                       @click.stop="openReassignModal(g)"
                       class="shrink-0 px-2 py-[2px] rounded-[6px] text-[10.5px] font-semibold inline-flex items-center gap-0.5 cursor-pointer transition-opacity hover:opacity-85 border-0"
@@ -1009,7 +1048,7 @@
                     </button>
                   </p>
                   <p
-                    v-if="isServiceFlow"
+                    v-if="isAnyServiceFlow"
                     class="text-[12px] leading-tight truncate mt-0.5"
                     :class="isDark ? 'text-white/80' : 'text-[#333333]'"
                   >
@@ -1025,8 +1064,31 @@
                 </div>
               </button>
 
+              <!-- Engraving Line (1-Host) Row Action: Single 44px Done Fallback Button (or Done pill) -->
+              <div v-if="isServiceLineFlow" class="flex items-center gap-2 shrink-0">
+                <span
+                  v-if="isOrderDone(g)"
+                  class="h-[34px] px-3 rounded-full text-[11.5px] font-semibold inline-flex items-center shrink-0 select-none bg-emerald-500/15 text-emerald-700"
+                  :class="isDark ? '!text-emerald-300' : ''"
+                >
+                  {{ pick('Done', 'Selesai') }}
+                </span>
+                <button
+                  v-else
+                  type="button"
+                  :disabled="pickupBusyId === g.id"
+                  @click="markLineOrderDone(g)"
+                  class="h-[44px] px-4 rounded-full bg-[#111111] hover:bg-neutral-800 active:scale-[0.98] text-white text-[13.5px] font-semibold cursor-pointer inline-flex items-center gap-1.5 shrink-0 transition-all disabled:opacity-50"
+                  :class="isDark ? '!bg-white !text-[#111111] hover:!bg-white/90' : ''"
+                  :title="pick('Mark order finished (fallback if customer did not slide Done)', 'Tandai selesai (cadangan jika tamu belum geser Selesai)')"
+                >
+                  <CheckCircle2 class="w-4 h-4" />
+                  <span>{{ pick('Done', 'Selesai') }}</span>
+                </button>
+              </div>
+
               <!-- Service Flow Row Actions: Print + Ready / Single Status Pill (tap row to View Order) -->
-              <div v-if="isServiceFlow" class="flex items-center gap-2 shrink-0">
+              <div v-else-if="isServiceFlow" class="flex items-center gap-2 shrink-0">
                 <button
                   v-if="guestEngravingItems(g).length > 0"
                   type="button"
@@ -1091,7 +1153,7 @@
                 >{{ pick('Undo', 'Ya, Hapus') }}</button>
               </template>
               <button
-                v-else-if="!isServiceFlow"
+                v-else-if="!isAnyServiceFlow"
                 type="button"
                 @click="armCancel(g.id)"
                 class="h-[30px] px-2.5 rounded-full border-[0.5px] text-[11.5px] font-medium cursor-pointer inline-flex items-center gap-1 shrink-0 transition-colors"
@@ -1106,10 +1168,12 @@
                 logQuery
                   ? pick('No matching order found.', 'Tidak ada pesanan yang cocok.')
                   : (activeTab === 'all'
-                    ? pick('No orders yet. Scan a drop-off QR to start.', 'Belum ada pesanan. Scan QR drop-off untuk mulai.')
-                    : (isServiceFlow && isScopedToStation
-                      ? pick('No active order assigned to {st} yet. Scan a drop-off QR or wait for the next queue order.', 'Belum ada pesanan aktif untuk {st}. Scan QR drop-off atau tunggu antrean berikutnya.', { st: stationLabel || pick('this tablet', 'tablet ini') })
-                      : (isServiceFlow ? pick('No items in process yet. Scan a drop-off QR to start.', 'Belum ada pesanan diproses. Scan QR drop-off untuk mulai.') : pick('No guests checked in yet.', 'Belum ada tamu yang check-in.'))))
+                    ? (isServiceLineFlow ? pick('No orders yet. Scan a line entry QR to start.', 'Belum ada pesanan. Scan QR masuk barisan untuk mulai.') : pick('No orders yet. Scan a drop-off QR to start.', 'Belum ada pesanan. Scan QR drop-off untuk mulai.'))
+                    : (isServiceLineFlow
+                      ? pick('No guests in the engraving line yet. Scan a guest QR to check them in.', 'Belum ada tamu di barisan ukir. Scan QR tamu untuk mulai.')
+                      : (isServiceFlow && isScopedToStation
+                        ? pick('No active order assigned to {st} yet. Scan a drop-off QR or wait for the next queue order.', 'Belum ada pesanan aktif untuk {st}. Scan QR drop-off atau tunggu antrean berikutnya.', { st: stationLabel || pick('this tablet', 'tablet ini') })
+                        : (isServiceFlow ? pick('No items in process yet. Scan a drop-off QR to start.', 'Belum ada pesanan diproses. Scan QR drop-off untuk mulai.') : pick('No guests checked in yet.', 'Belum ada tamu yang check-in.')))))
               }}
             </p>
           </div>
@@ -1628,14 +1692,14 @@
             </div>
           </div>
 
-          <!-- Modal Footer: Undo · Print · Mark Ready / Pick Up -->
+          <!-- Modal Footer: Undo · Print · Mark Ready / Pick Up (or Done in 1-Host Line Mode) -->
           <div
             class="px-7 py-4 border-t-[0.5px] flex items-center justify-between gap-2.5 shrink-0"
             :class="isDark ? 'border-white/[0.08] bg-white/[0.02]' : 'border-black/[0.07] bg-[#fafafa]'"
           >
             <div class="flex items-center gap-2">
               <button
-                v-if="inspectingOrderItems.length > 0"
+                v-if="!isServiceLineFlow && inspectingOrderItems.length > 0"
                 type="button"
                 @click="printSingleOrder(inspectingOrderGuest)"
                 class="h-[46px] px-5 rounded-full border-[0.5px] text-[14px] font-medium cursor-pointer inline-flex items-center gap-2 transition-colors"
@@ -1650,7 +1714,7 @@
                 @click="undoInspectingOrder"
                 class="h-[46px] px-4 rounded-full border-[0.5px] text-[13.5px] font-medium cursor-pointer inline-flex items-center gap-1.5 transition-colors"
                 :class="isDark ? 'border-white/12 text-white/65 hover:text-rose-400 hover:border-rose-400/40' : 'border-black/10 text-[#6e6e73] hover:text-rose-600 hover:border-rose-300'"
-                :title="pick('Undo drop-off check-in', 'Batalkan drop-off')"
+                :title="pick('Undo check-in', 'Batalkan check-in')"
               >
                 <Undo2 class="w-4 h-4" />
                 <span>{{ pick('Undo', 'Batal') }}</span>
@@ -1661,8 +1725,18 @@
               class="px-3.5 py-2 rounded-full text-[13px] font-semibold bg-emerald-500/15 text-emerald-700"
               :class="isDark ? '!text-emerald-300' : ''"
             >
-              {{ serviceStageBadge(inspectingOrderGuest) }}
+              {{ isServiceLineFlow ? pick('Done', 'Selesai') : serviceStageBadge(inspectingOrderGuest) }}
             </span>
+            <button
+              v-else-if="isServiceLineFlow"
+              type="button"
+              :disabled="pickupBusyId === inspectingOrderGuest.id"
+              @click="markLineOrderDoneFromModal"
+              class="h-[46px] px-6 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[14px] font-semibold cursor-pointer inline-flex items-center gap-2 transition-colors disabled:opacity-50"
+            >
+              <CheckCircle2 class="w-[18px] h-[18px]" />
+              <span>{{ pick('Mark Done', 'Tandai Selesai') }}</span>
+            </button>
             <button
               v-else-if="inspectingOrderGuest.queue_status !== 'ready_pickup' && canMarkReadyHere(inspectingOrderGuest)"
               type="button"
@@ -2045,14 +2119,16 @@ const showKeypad = ref(true);
 /* ---------- Station Mode (Strictly locked to staff assignment) ---------- */
 const isSyncingLog = ref(false);
 
-const doorFlowMode = ref<'separate' | 'counter_redeem' | 'smart_single' | 'service_dropoff'>('separate');
+const doorFlowMode = ref<'separate' | 'counter_redeem' | 'smart_single' | 'service_dropoff' | 'service_line'>('separate');
 const hasEngravingRows = computed(() =>
   activeRows.value.some(r => parseEngravingOrder((r.form_data as any)?.['Engraving Order']).length > 0)
 );
+const isServiceLineFlow = computed(() => doorFlowMode.value === 'service_line');
 const isServiceFlow = computed(() =>
   doorFlowMode.value === 'service_dropoff' ||
-  ((Boolean(props.hasEngravingWidget) || hasEngravingRows.value) && doorFlowMode.value !== 'counter_redeem')
+  ((Boolean(props.hasEngravingWidget) || hasEngravingRows.value) && doorFlowMode.value !== 'counter_redeem' && doorFlowMode.value !== 'service_line')
 );
+const isAnyServiceFlow = computed(() => isServiceFlow.value || isServiceLineFlow.value);
 const pickupBusyId = ref<string | null>(null);
 const engravingStations = ref<number>(1);
 const pausedStationIds = ref<string[]>([]);
@@ -2281,8 +2357,31 @@ async function markReadyForPickup(g: Submission) {
   return setServiceStage(g, 'ready_pickup');
 }
 
+async function markLineOrderDone(g: Submission) {
+  if (pickupBusyId.value === g.id) return;
+  pickupBusyId.value = g.id;
+  try {
+    const updated = await patchSubmission(g.id, { checked_out: true, queue_status: 'completed', operator: effectiveOperator.value });
+    if (updated) emit('updated', [updated]);
+    emit('refresh');
+    emit('toast', pick('{name} marked Done — order complete.', '{name} ditandai Selesai — pesanan rampung.', { name: guestName(g) }));
+  } catch (err: any) {
+    emit('toast', err?.message || pick('Failed to finish order.', 'Gagal menyelesaikan pesanan.'));
+  } finally {
+    pickupBusyId.value = null;
+  }
+}
+
+async function markLineOrderDoneFromModal() {
+  const g = inspectingOrderGuest.value;
+  if (!g) return;
+  await markLineOrderDone(g);
+  closeOrderModal();
+}
+
 const stationModeLabel = computed(() => {
   if (doorFlowMode.value === 'counter_redeem') return pick('Counter Redeem', 'Counter / 1-Scan');
+  if (isServiceLineFlow.value) return pick('Engraving Line', 'Antrean Ukir');
   if (isServiceFlow.value) return pick('Drop-Off & Pickup', 'Drop-Off & Ambil');
   if (doorFlowMode.value === 'smart_single') return pick('Smart Gate (In/Out)', 'Pintu Pintar (In/Out)');
   if (props.assignedMode === 'out' || mode.value === 'out') return pick('Exit Gate', 'Pintu Keluar');
@@ -2344,7 +2443,7 @@ async function loadCapacitySettings() {
     queueEnabled.value = rulesQueueOn !== undefined ? Boolean(rulesQueueOn) : false;
     venueCapEnabled.value = rulesVenueCapOn !== undefined ? Boolean(rulesVenueCapOn) : false;
     const flowMode = s?.rules?.door?.doorFlowMode;
-    doorFlowMode.value = flowMode === 'counter_redeem' || flowMode === 'smart_single' || flowMode === 'service_dropoff' ? flowMode : 'separate';
+    doorFlowMode.value = (flowMode === 'counter_redeem' || flowMode === 'smart_single' || flowMode === 'service_dropoff' || flowMode === 'service_line') ? flowMode : 'separate';
     const configuredStations = Number(s?.rules?.door?.engravingStations ?? s?.engravingStations);
     if (Number.isFinite(configuredStations) && configuredStations >= 0) {
       engravingStations.value = Math.max(0, Math.min(12, Math.round(configuredStations)));
@@ -2747,7 +2846,7 @@ function cancelConfirm() {
 /** Effective scan mode for the current pending confirmation (handles Smart Single Door, Service Drop-Off & Counter Redeem). */
 const effectiveScanMode = computed<'in' | 'out'>(() => {
   if (doorFlowMode.value === 'counter_redeem') return 'in';
-  if ((doorFlowMode.value === 'smart_single' || isServiceFlow.value) && pending.value) {
+  if ((doorFlowMode.value === 'smart_single' || isAnyServiceFlow.value) && pending.value) {
     return isGuestInside(pending.value) ? 'out' : 'in';
   }
   return mode.value;
@@ -2778,7 +2877,7 @@ const pendingProblem = computed<{ text: string; class: string } | null>(() => {
   if (status === 'declined') return { text: pick('This registration was declined.', 'Pendaftaran ini ditolak.'), class: isDark.value ? 'bg-rose-500/15 text-rose-300' : 'bg-rose-50 text-rose-700' };
   const inside = isGuestInside(g);
   const scanModeForPending = effectiveScanMode.value;
-  if (isServiceFlow.value && scanModeForPending === 'in' && (g.queue_status === 'completed' || isGuestCheckedOut(g))) {
+  if (isAnyServiceFlow.value && scanModeForPending === 'in' && (g.queue_status === 'completed' || isGuestCheckedOut(g))) {
     return {
       text: pick('Already picked up & completed at {time}. Undo pickup in In Process / Guest DB if accidental.', 'Pesanan sudah diambil & selesai pukul {time}. Batalkan di tab Diproses / Database Tamu jika tidak sengaja.', { time: formatTime(g.checked_out_at) }),
       class: isDark.value ? 'bg-amber-500/15 text-amber-300 border border-amber-500/25' : 'bg-amber-50 text-amber-800 border border-amber-200'
@@ -3235,7 +3334,7 @@ async function submitCode(raw: string, partySize: number = 1, loaderStartedAt?: 
   codeInput.value = '';
   try {
     const resolvedMode: 'in' | 'out' = overrideMode
-      ?? ((doorFlowMode.value === 'smart_single' || isServiceFlow.value) && matchedInAll && isGuestInside(matchedInAll)
+      ?? ((doorFlowMode.value === 'smart_single' || isAnyServiceFlow.value) && matchedInAll && isGuestInside(matchedInAll)
         ? 'out'
         : (doorFlowMode.value === 'counter_redeem' ? 'in' : mode.value));
     const res = await checkInCode(code, props.pageIds, resolvedMode, effectiveOperator.value, partySize);
@@ -3253,13 +3352,15 @@ async function submitCode(raw: string, partySize: number = 1, loaderStartedAt?: 
       const assignedTag = assignedNum > 0 ? `#${String(assignedNum).padStart(3, '0')}` : '';
       detail = isRedeemed
         ? pick('Checked in & completed at {time}', 'Masuk & selesai pukul {time}', { time: formatTime(guest?.checked_in_at) })
-        : (isServiceFlow.value
-          ? (guest?.queue_status === 'engraving'
-            ? pick('{num}Now Engraving · Drop-off at {time}', '{num}Sedang Diukir · Drop-off pukul {time}', { num: assignedTag ? `Queue ${assignedTag} · ` : '', time: formatTime(guest?.checked_in_at) })
-            : pick('{num}Added to engraving queue at {time}', '{num}Masuk antrean ukir pukul {time}', { num: assignedTag ? `Queue ${assignedTag} · ` : '', time: formatTime(guest?.checked_in_at) }))
-          : (partyCount
-            ? pick('Checked in at {time} ({count} guests)', 'Check-in pukul {time} ({count} orang)', { time: formatTime(guest?.checked_in_at), count: partyCount })
-            : pick('Checked in at {time}', 'Check-in pukul {time}', { time: formatTime(guest?.checked_in_at) })));
+        : (isServiceLineFlow.value
+          ? pick('{num}Added to engraving line at {time}', '{num}Masuk barisan ukir pukul {time}', { num: assignedTag ? `Queue ${assignedTag} · ` : '', time: formatTime(guest?.checked_in_at) })
+          : (isServiceFlow.value
+            ? (guest?.queue_status === 'engraving'
+              ? pick('{num}Now Engraving · Drop-off at {time}', '{num}Sedang Diukir · Drop-off pukul {time}', { num: assignedTag ? `Queue ${assignedTag} · ` : '', time: formatTime(guest?.checked_in_at) })
+              : pick('{num}Added to engraving queue at {time}', '{num}Masuk antrean ukir pukul {time}', { num: assignedTag ? `Queue ${assignedTag} · ` : '', time: formatTime(guest?.checked_in_at) }))
+            : (partyCount
+              ? pick('Checked in at {time} ({count} guests)', 'Check-in pukul {time} ({count} orang)', { time: formatTime(guest?.checked_in_at), count: partyCount })
+              : pick('Checked in at {time}', 'Check-in pukul {time}', { time: formatTime(guest?.checked_in_at) }))));
 
       const serverCalled = Number(res.currentCalledNumber);
       const qNum = guest ? getGuestQueueNumber(guest) : 0;
@@ -3274,9 +3375,11 @@ async function submitCode(raw: string, partySize: number = 1, loaderStartedAt?: 
         ? pick('First check-in at {time} · by {by}', 'Check-in pertama pukul {time} · oleh {by}', { time: formatTime(guest?.checked_in_at), by: guest.checked_in_by })
         : pick('First check-in at {time}', 'Check-in pertama pukul {time}', { time: formatTime(guest?.checked_in_at) });
     } else if (kind === 'checked_out') {
-      detail = isServiceFlow.value
-        ? pick('Picked up — Queue & process ended', 'Pesanan diambil — Antrean & proses selesai')
-        : pick('Guest has checked out', 'Tamu sudah check-out');
+      detail = isServiceLineFlow.value
+        ? pick('Order finished — Engraving complete', 'Pesanan selesai — Proses ukir rampung')
+        : (isServiceFlow.value
+          ? pick('Picked up — Queue & process ended', 'Pesanan diambil — Antrean & proses selesai')
+          : pick('Guest has checked out', 'Tamu sudah check-out'));
       if (autoCallQueue.value && queueEnabled.value) {
         void triggerBatchCall();
       }
@@ -3334,12 +3437,12 @@ let armTimer: ReturnType<typeof setTimeout> | null = null;
 
 const loggedIn = computed(() => {
   const list = activeRows.value.filter(r => isGuestInside(r) && !r.duplicate_of);
-  if (isServiceFlow.value) {
+  if (isAnyServiceFlow.value) {
     // Shared FIFO work order across all engraving scanners, with this tablet's own
     // assigned active order pinned at the very top:
-    // 0 = Your Order (engraving on THIS station), 1 = Other Stations Engraving, 2 = In Queue, 3 = Pickup Ready
+    // 0 = Your Order (engraving on THIS station) / Engraving in 1-host line, 1 = Other Stations Engraving, 2 = In Queue / In Line, 3 = Pickup Ready
     const stageRank = (row: Submission) => {
-      if (row.queue_status === 'engraving') return isAssignedToThisStation(row) ? 0 : 1;
+      if (row.queue_status === 'engraving') return (isServiceLineFlow.value || isAssignedToThisStation(row)) ? 0 : 1;
       if (row.queue_status === 'ready_pickup') return 3;
       return 2;
     };
@@ -3417,7 +3520,7 @@ const visibleRowsForPanel = computed<Submission[]>(() => {
   }
   return visibleLog.value;
 });
-watch(isServiceFlow, (serviceOn) => {
+watch(isAnyServiceFlow, (serviceOn) => {
   if (serviceOn && !userSelectedTab.value) {
     activeTab.value = 'log';
   }
@@ -3697,7 +3800,7 @@ function onKeydown(e: KeyboardEvent) {
 function onScannerVisibilityChange() {
   if (typeof document !== 'undefined' && document.hidden) return;
   void loadCapacitySettings();
-  if (isServiceFlow.value) emit('refresh');
+  if (isAnyServiceFlow.value) emit('refresh');
 }
 
 onMounted(() => {
@@ -3716,7 +3819,7 @@ onMounted(() => {
   queuePollTimer = setInterval(() => {
     if (typeof document !== 'undefined' && document.hidden) return;
     void loadCapacitySettings();
-    if (isServiceFlow.value && !pending.value && !showTechLoader.value && !result.value) {
+    if (isAnyServiceFlow.value && !pending.value && !showTechLoader.value && !result.value) {
       emit('refresh');
     }
   }, 3000);

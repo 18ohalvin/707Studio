@@ -47,6 +47,43 @@
         :summary="activeQueueStatusPhaseLabel"
       >
         <div class="flex flex-col gap-[32px] p-[20px] w-full">
+          <!-- Engraving Queue Flow Selector (Same LiveQueuePass widget, selectable flow mode at top!) -->
+          <div v-if="hasEngravingWidgetInProject" class="flex flex-col gap-[6px] w-full">
+            <div class="flex items-center gap-1.5">
+              <span class="font-sans font-medium text-[11.5px] text-neutral-600">
+                {{ pick('Engraving Flow', 'Alur Ukir') }}
+              </span>
+              <InfoHint :text="pick('Drop-Off & Pickup: multi-tab staff scans drop-off & pickup. Engraving Line: 1 line host scans entry QR, customer shows Order Modal to engraver & slides done.', 'Drop-Off & Ambil: staf multi-tab scan drop-off & ambil. Antrean Ukir: 1 host scan QR masuk, tamu tunjukkan Detail Pesanan ke engraver & geser selesai.')" />
+            </div>
+            <div class="grid grid-cols-2 gap-[4px] p-[3px] rounded-[9px] bg-black/[0.045] border border-black/[0.05]">
+              <button
+                type="button"
+                @click="engravingFlowMode = 'dropoff_pickup'"
+                class="h-[30px] rounded-[7px] font-sans text-[11px] font-medium transition-all cursor-pointer flex items-center justify-center px-1.5 truncate"
+                :class="engravingFlowMode === 'dropoff_pickup'
+                  ? 'bg-white text-black shadow-[0_1px_3px_rgba(0,0,0,0.12)]'
+                  : 'text-neutral-500 hover:text-black'"
+              >
+                {{ pick('Drop-Off & Pickup', 'Drop-Off & Ambil') }}
+              </button>
+              <button
+                type="button"
+                @click="engravingFlowMode = 'self_line'"
+                class="h-[30px] rounded-[7px] font-sans text-[11px] font-medium transition-all cursor-pointer flex items-center justify-center px-1.5 truncate"
+                :class="engravingFlowMode === 'self_line'
+                  ? 'bg-white text-black shadow-[0_1px_3px_rgba(0,0,0,0.12)]'
+                  : 'text-neutral-500 hover:text-black'"
+              >
+                {{ pick('Engraving Line', 'Antrean Ukir') }}
+              </button>
+            </div>
+            <p class="font-sans text-[10.5px] leading-[14px] text-neutral-400">
+              {{ engravingFlowMode === 'self_line'
+                ? pick('1 line host scans QR → customer opens Order Modal (triggers Now Engraving) & slides Done when finished.', '1 host scan QR masuk → tamu buka Detail Pesanan (picu Sedang Diukir) & geser Selesai saat ukir selesai.')
+                : pick('Staff scans Drop-Off QR → multi-tab engravers mark Ready → Pickup QR scan completes order.', 'Staf scan QR Drop-Off → engraver multi-tab tandai Siap → scan QR Ambil akhiri pesanan.') }}
+            </p>
+          </div>
+
           <!-- Queue Style Toggle: Explore Freely vs Stay in Line (Hidden on Engraving Service Pass) -->
           <div v-if="!hasEngravingWidgetInProject" class="flex flex-col gap-[6px] w-full">
             <div class="flex items-center gap-1.5">
@@ -1027,6 +1064,7 @@ import {
 import { buildVipCampaignUrl, generateVipToken } from '../../utils/vipAccess.ts';
 import { liveLinkFor } from '../../services/campaignLink.ts';
 import { uploadMediaDirectly } from '../../services/mediaService.ts';
+import { useCampaignRules } from '../../composables/useCampaignRules.ts';
 import { 
   X,
   Ticket, 
@@ -1058,6 +1096,7 @@ defineEmits<{
 const editorStore = useEditorStore();
 const { pick } = useI18n();
 const sidebarRef = ref<HTMLElement | null>(null);
+const { rules: campaignRules, load: loadCampaignRulesNow, patch: patchCampaignRules } = useCampaignRules(() => editorStore.currentProjectId);
 
 const currentWidget = computed(() => {
   const selected = editorStore.currentPage.widget_tree.find(w => w.id === editorStore.selectedWidgetId);
@@ -1069,11 +1108,11 @@ const isLiveQueueMode = computed(() => {
   return currentWidget.value?.type === 'LiveQueuePass' || currentWidget.value?.props?.passMode === 'queue';
 });
 
-type QueueStatusPhaseKey = 'waiting' | 'almost' | 'calling' | 'expired' | 'dropoff' | 'engraving' | 'ready_pickup';
+type QueueStatusPhaseKey = 'waiting' | 'almost' | 'calling' | 'expired' | 'dropoff' | 'engraving' | 'ready_pickup' | 'completed';
 
 interface QueuePhaseMeta {
   key: QueueStatusPhaseKey;
-  previewState: 'dropoff' | 'green' | 'yellow' | 'calling' | 'black' | 'ready_pickup';
+  previewState: 'dropoff' | 'green' | 'yellow' | 'calling' | 'black' | 'ready_pickup' | 'completed';
   enLabel: string;
   idLabel: string;
   headline: string;
@@ -1085,6 +1124,44 @@ interface QueuePhaseMeta {
 const hasEngravingWidgetInProject = computed(() =>
   editorStore.pages.some(p => (p.widget_tree || []).some(w => w.type === 'EngravingOrder' && !w.isHidden))
 );
+
+const engravingFlowMode = computed<'dropoff_pickup' | 'self_line'>({
+  get: () => {
+    const widgetMode = currentWidget.value?.props?.engravingFlowMode;
+    if (widgetMode === 'self_line' || widgetMode === 'dropoff_pickup') return widgetMode;
+    return campaignRules.value?.door?.doorFlowMode === 'service_line' ? 'self_line' : 'dropoff_pickup';
+  },
+  set: (val: 'dropoff_pickup' | 'self_line') => {
+    if (!currentWidget.value) return;
+    const curPreview = currentWidget.value.props?.previewState;
+    const patch: Record<string, any> = { engravingFlowMode: val };
+    if (val === 'self_line' && curPreview === 'ready_pickup') {
+      patch.previewState = 'completed';
+    } else if (val === 'dropoff_pickup' && curPreview === 'completed') {
+      patch.previewState = 'ready_pickup';
+    }
+    editorStore.updateWidgetProps(currentWidget.value.id, patch);
+
+    // Keep any sibling LiveQueuePass widgets in this project synced
+    for (const p of editorStore.pages) {
+      for (const w of p.widget_tree || []) {
+        if ((w.type === 'LiveQueuePass' || w.props?.passMode === 'queue') && w.id !== currentWidget.value.id) {
+          editorStore.updateWidgetProps(w.id, { engravingFlowMode: val });
+        }
+      }
+    }
+
+    // Auto-sync Hub Rules -> Scanner & Exit Flow so Hub Scanner, Gate Scanner & Live Pass all switch in 1 click
+    const targetDoorFlow = val === 'self_line' ? 'service_line' : 'service_dropoff';
+    if (editorStore.currentProjectId) {
+      void loadCampaignRulesNow().then(() => {
+        patchCampaignRules((draft) => {
+          draft.door.doorFlowMode = targetDoorFlow;
+        }, { debounceMs: 0 });
+      });
+    }
+  }
+});
 
 const STANDARD_QUEUE_PHASES: QueuePhaseMeta[] = [
   {
@@ -1172,11 +1249,55 @@ const ENGRAVING_SERVICE_PHASES: QueuePhaseMeta[] = [
   }
 ];
 
-const visibleQueueStatusPhases = computed(() =>
-  hasEngravingWidgetInProject.value ? ENGRAVING_SERVICE_PHASES : STANDARD_QUEUE_PHASES
-);
+const ENGRAVING_SELF_LINE_PHASES: QueuePhaseMeta[] = [
+  {
+    key: 'dropoff',
+    previewState: 'dropoff',
+    enLabel: 'Line QR',
+    idLabel: 'QR Masuk',
+    headline: 'READY FOR\nENGRAVING LINE',
+    subtext: 'Show this QR to the line host',
+    stayHeadline: 'READY FOR\nENGRAVING LINE',
+    staySubtext: 'Show this QR to the line host'
+  },
+  {
+    key: 'waiting',
+    previewState: 'green',
+    enLabel: 'In Line',
+    idLabel: 'Di Barisan',
+    headline: 'YOU’RE IN\nTHE LINE',
+    subtext: 'Open your order when you reach the engraver',
+    stayHeadline: 'YOU’RE IN\nTHE LINE',
+    staySubtext: 'Open your order when you reach the engraver'
+  },
+  {
+    key: 'engraving',
+    previewState: 'yellow',
+    enLabel: 'Engraving',
+    idLabel: 'Diukir',
+    headline: 'NOW ENGRAVING',
+    subtext: 'Show your order screen to the engraver',
+    stayHeadline: 'NOW ENGRAVING',
+    staySubtext: 'Show your order screen to the engraver'
+  },
+  {
+    key: 'completed',
+    previewState: 'completed',
+    enLabel: 'Finished',
+    idLabel: 'Selesai',
+    headline: 'ENGRAVING\nCOMPLETE',
+    subtext: 'Thank you — enjoy your item!',
+    stayHeadline: 'ENGRAVING\nCOMPLETE',
+    staySubtext: 'Thank you — enjoy your item!'
+  }
+];
 
-const ALL_QUEUE_PHASES = [...ENGRAVING_SERVICE_PHASES, ...STANDARD_QUEUE_PHASES];
+const visibleQueueStatusPhases = computed(() => {
+  if (!hasEngravingWidgetInProject.value) return STANDARD_QUEUE_PHASES;
+  return engravingFlowMode.value === 'self_line' ? ENGRAVING_SELF_LINE_PHASES : ENGRAVING_SERVICE_PHASES;
+});
+
+const ALL_QUEUE_PHASES = [...ENGRAVING_SERVICE_PHASES, ...ENGRAVING_SELF_LINE_PHASES, ...STANDARD_QUEUE_PHASES];
 
 const queueStyle = computed<'explore' | 'stay_in_line'>({
   get: () => (currentWidget.value?.props?.queueStyle === 'stay_in_line' ? 'stay_in_line' : 'explore'),
@@ -1194,7 +1315,11 @@ function phaseFromPreviewState(st?: string): QueueStatusPhaseKey {
     if (!st || st === 'dropoff' || st === 'red' || st === 'black') return 'dropoff';
     if (st === 'green') return 'waiting';
     if (st === 'yellow' || st === 'engraving' || st === 'in_progress') return 'engraving';
-    if (st === 'ready_pickup' || st === 'calling' || st === 'completed') return 'ready_pickup';
+    if (engravingFlowMode.value === 'self_line') {
+      if (st === 'completed' || st === 'ready_pickup' || st === 'calling') return 'completed';
+    } else if (st === 'ready_pickup' || st === 'calling' || st === 'completed') {
+      return 'ready_pickup';
+    }
     return 'dropoff';
   }
   if (st === 'yellow') return 'almost';
@@ -1204,7 +1329,7 @@ function phaseFromPreviewState(st?: string): QueueStatusPhaseKey {
 }
 
 watch(
-  [() => currentWidget.value?.props?.previewState, hasEngravingWidgetInProject],
+  [() => currentWidget.value?.props?.previewState, hasEngravingWidgetInProject, engravingFlowMode],
   ([st]) => {
     activeQueueStatusPhase.value = phaseFromPreviewState(st);
   },

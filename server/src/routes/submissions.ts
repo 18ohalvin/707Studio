@@ -1257,6 +1257,43 @@ async function getServiceStationsState(
  * `engraving` (`Now Engraving`) in strict FIFO order and assigns each order to a specific
  * free active Gate Scanner station (`Tab 1`..`Tab N`). Paused ("On Break") stations are skipped.
  */
+function projectUsesSelfLineFlow(project: any): boolean {
+  if (!project || typeof project !== 'object') return false;
+  const parseArr = (v: any): any[] => {
+    if (Array.isArray(v)) return v;
+    if (typeof v === 'string') {
+      try { const p = JSON.parse(v); return Array.isArray(p) ? p : []; } catch { return []; }
+    }
+    return [];
+  };
+  const checkTree = (tree: any[]): boolean =>
+    tree.some((w: any) =>
+      w && !w.isHidden &&
+      (w.type === 'LiveQueuePass' || w.props?.passMode === 'queue') &&
+      w.props?.engravingFlowMode === 'self_line'
+    );
+  for (const p of parseArr(project.pages)) {
+    if (checkTree(parseArr(p?.widget_tree))) return true;
+  }
+  return checkTree(parseArr(project.widget_tree));
+}
+
+function resolveEffectiveDoorFlowMode(qs: any, project?: any): 'separate' | 'counter_redeem' | 'smart_single' | 'service_dropoff' | 'service_line' {
+  const explicit = qs?.rules?.door?.doorFlowMode;
+  if (
+    explicit === 'counter_redeem' ||
+    explicit === 'smart_single' ||
+    explicit === 'service_dropoff' ||
+    explicit === 'service_line'
+  ) {
+    return explicit;
+  }
+  if (project && projectUsesSelfLineFlow(project)) {
+    return 'service_line';
+  }
+  return 'separate';
+}
+
 async function autoPromoteServiceEngraving(
   pageId: string,
   useDb: boolean,
@@ -1265,8 +1302,12 @@ async function autoPromoteServiceEngraving(
   if (!pageId) return [];
   try {
     const qs = await getQueueSettings(pageId);
-    const doorMode = qs.rules?.door?.doorFlowMode;
-    if (doorMode === 'counter_redeem') return [];
+    const project = qs.rules?.door?.doorFlowMode && qs.rules.door.doorFlowMode !== 'separate'
+      ? null
+      : await findProjectForEntry(pageId, useDb);
+    const doorMode = resolveEffectiveDoorFlowMode(qs, project);
+    // In `service_line` mode, customers trigger `engraving` themselves when opening the Order Modal for the engraver.
+    if (doorMode === 'counter_redeem' || doorMode === 'service_line') return [];
     const isServiceFlow = doorMode === 'service_dropoff';
     const { activeStations, hasGateAccounts } = await getServiceStationsState(pageId, useDb, qs.pausedStations);
 
@@ -1926,9 +1967,11 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
     String(submission_type || '').toLowerCase() === 'pass' ||
     String(answers._pass_mode || '').toLowerCase() === 'ticket';
   const hasEngravingPayload = Array.isArray(answers[ENGRAVING_KEY]) && answers[ENGRAVING_KEY].length > 0;
+  const effectiveDoorMode = resolveEffectiveDoorFlowMode(qs, project);
   const isServiceOrder =
-    rules?.door?.doorFlowMode === 'service_dropoff' ||
-    (hasEngravingPayload && rules?.door?.doorFlowMode !== 'counter_redeem');
+    effectiveDoorMode === 'service_dropoff' ||
+    effectiveDoorMode === 'service_line' ||
+    (hasEngravingPayload && effectiveDoorMode !== 'counter_redeem');
   // Service/Engraving drop-off orders do NOT get a queue number on registration —
   // their queue number is assigned in arrival order when the engraver scans their Drop-Off QR.
   const queueNumber = (isExplicitPassBranch || isServiceOrder) ? null : await getNextQueueNumber(pageId, store === 'db', eventDate);
@@ -2632,14 +2675,181 @@ submissionsRouter.get('/queue-now/:pageId', route('load queue position', async (
     }
   }
 
+  const effectiveDoorFlowMode = resolveEffectiveDoorFlowMode(settings, project);
   res.setHeader('Cache-Control', 'no-store');
   return res.json({
     success: true,
     data: {
       currentCalledNumber: Number(settings.currentCalledNumber) || 1,
       skippedTolerance: Number(settings.skippedTolerance) || 0,
-      doorFlowMode: settings.rules?.door?.doorFlowMode || 'separate',
+      doorFlowMode: effectiveDoorFlowMode,
       guestStatus
+    }
+  });
+}));
+
+// POST /api/submissions/self-engraving-stage - Public customer trigger for Engraving Line (Self-Complete) flow
+// action: 'start' (when opening Order Modal at the engraver) -> sets queue_status = 'engraving'
+// action: 'complete' (when sliding Done after engraving finishes) -> checks out, sets queue_status = 'completed', unlocks WA/email lock
+submissionsRouter.post('/self-engraving-stage', route('update engraving progress', async (req, res) => {
+  const rawCode = String(req.body?.code || '').trim().toLowerCase();
+  const cleanCodeAlnum = normalizeAccessCodeAlnum(rawCode);
+  const action = String(req.body?.action || '').trim().toLowerCase();
+  const pageIdFilter = String(req.body?.page_id || '').trim();
+
+  if (!rawCode && !cleanCodeAlnum) {
+    return res.status(400).json({ success: false, error: 'Pass code is required.' });
+  }
+  if (action !== 'start' && action !== 'complete') {
+    return res.status(400).json({ success: false, error: 'Action must be "start" or "complete".' });
+  }
+
+  const store = await storeFor(res);
+  if (!store) return;
+
+  if (store === 'db') {
+    const params: any[] = [rawCode, cleanCodeAlnum];
+    let pageClause = '';
+    if (pageIdFilter) {
+      params.push(pageIdFilter);
+      pageClause = `AND page_id = $${params.length}`;
+    }
+    const found = await pool.query(
+      `SELECT id, page_id, status, queue_status, checked_in_at, checked_out_at, queue_number
+         FROM submissions
+        WHERE status != 'declined'
+          ${pageClause}
+          AND (
+            LOWER(ticket_code) = $1
+            OR ($2 != '' AND UPPER(REGEXP_REPLACE(COALESCE(ticket_code, ''), '[^A-Za-z0-9]', '', 'g')) = $2)
+            OR LOWER(id::text) = $1
+          )
+        ORDER BY created_at DESC
+        LIMIT 1`,
+      params
+    );
+    const row = found.rows[0];
+    if (!row) return res.status(404).json({ success: false, error: 'Pass not found.' });
+    if (!row.checked_in_at) {
+      return res.status(409).json({ success: false, error: 'Please have the line host scan your QR first.' });
+    }
+    if (row.checked_out_at || row.queue_status === 'completed') {
+      return res.json({
+        success: true,
+        data: {
+          queue_status: 'completed',
+          checked_in_at: row.checked_in_at,
+          checked_out_at: row.checked_out_at,
+          queue_number: Number(row.queue_number) || 0
+        }
+      });
+    }
+
+    if (action === 'start') {
+      const upd = await pool.query(
+        `UPDATE submissions
+            SET queue_status = 'engraving'
+          WHERE id = $1
+            AND checked_in_at IS NOT NULL
+            AND checked_out_at IS NULL
+            AND queue_status IN ('admitted', 'engraving')
+          RETURNING queue_status, checked_in_at, checked_out_at, queue_number`,
+        [row.id]
+      );
+      const next = upd.rows[0] || row;
+      return res.json({
+        success: true,
+        data: {
+          queue_status: String(next.queue_status || 'engraving'),
+          checked_in_at: next.checked_in_at || null,
+          checked_out_at: next.checked_out_at || null,
+          queue_number: Number(next.queue_number) || 0
+        }
+      });
+    }
+
+    // action === 'complete': finish order + unlock active WA/email lock while preserving full form_data
+    const upd = await pool.query(
+      `UPDATE submissions
+          SET checked_out_at = NOW(),
+              queue_status = 'completed',
+              email_key = NULL,
+              phone_key = NULL,
+              client_key = NULL
+        WHERE id = $1
+          AND checked_in_at IS NOT NULL
+        RETURNING queue_status, checked_in_at, checked_out_at, queue_number`,
+      [row.id]
+    );
+    const next = upd.rows[0] || row;
+    return res.json({
+      success: true,
+      data: {
+        queue_status: String(next.queue_status || 'completed'),
+        checked_in_at: next.checked_in_at || null,
+        checked_out_at: next.checked_out_at || new Date().toISOString(),
+        queue_number: Number(next.queue_number) || 0
+      }
+    });
+  }
+
+  refreshMemory();
+  const idx = inMemorySubmissions.findIndex(s =>
+    s &&
+    s.status !== 'declined' &&
+    (!pageIdFilter || String(s.page_id) === pageIdFilter) &&
+    (
+      String(s.ticket_code || '').toLowerCase() === rawCode ||
+      (cleanCodeAlnum && normalizeAccessCodeAlnum(s.ticket_code) === cleanCodeAlnum) ||
+      String(s.id).toLowerCase() === rawCode
+    )
+  );
+  if (idx < 0) return res.status(404).json({ success: false, error: 'Pass not found.' });
+  const row = inMemorySubmissions[idx];
+  if (!row.checked_in_at) {
+    return res.status(409).json({ success: false, error: 'Please have the line host scan your QR first.' });
+  }
+  if (row.checked_out_at || row.queue_status === 'completed') {
+    return res.json({
+      success: true,
+      data: {
+        queue_status: 'completed',
+        checked_in_at: row.checked_in_at,
+        checked_out_at: row.checked_out_at,
+        queue_number: Number(row.queue_number) || 0
+      }
+    });
+  }
+  if (action === 'start') {
+    inMemorySubmissions[idx] = { ...row, queue_status: 'engraving' };
+    persistMemory();
+    return res.json({
+      success: true,
+      data: {
+        queue_status: 'engraving',
+        checked_in_at: row.checked_in_at,
+        checked_out_at: null,
+        queue_number: Number(row.queue_number) || 0
+      }
+    });
+  }
+  const nowIso = new Date().toISOString();
+  inMemorySubmissions[idx] = {
+    ...row,
+    checked_out_at: nowIso,
+    queue_status: 'completed',
+    email_key: null,
+    phone_key: null,
+    client_key: null
+  };
+  persistMemory();
+  return res.json({
+    success: true,
+    data: {
+      queue_status: 'completed',
+      checked_in_at: row.checked_in_at,
+      checked_out_at: nowIso,
+      queue_number: Number(row.queue_number) || 0
     }
   });
 }));
@@ -3035,6 +3245,7 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
       const rowFormData = typeof row.form_data === 'string' ? (() => { try { return JSON.parse(row.form_data); } catch { return {}; } })() : (row.form_data || {});
       const isServiceRow =
         doorRules?.doorFlowMode === 'service_dropoff' ||
+        doorRules?.doorFlowMode === 'service_line' ||
         (Array.isArray(rowFormData?.[ENGRAVING_KEY]) && rowFormData[ENGRAVING_KEY].length > 0 && !isCounterRedeem);
       const needsDropoffQueueNumber =
         !isCounterRedeem &&
@@ -3093,6 +3304,7 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
     const outFormData = typeof row.form_data === 'string' ? (() => { try { return JSON.parse(row.form_data); } catch { return {}; } })() : (row.form_data || {});
     const isServiceCheckout =
       outQs?.rules?.door?.doorFlowMode === 'service_dropoff' ||
+      outQs?.rules?.door?.doorFlowMode === 'service_line' ||
       (Array.isArray(outFormData?.[ENGRAVING_KEY]) && outFormData[ENGRAVING_KEY].length > 0);
     const upd = await pool.query(
       isServiceCheckout
@@ -3224,6 +3436,7 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
     const curFormData = typeof current.form_data === 'string' ? (() => { try { return JSON.parse(current.form_data); } catch { return {}; } })() : (current.form_data || {});
     const isServiceRow =
       doorRules?.doorFlowMode === 'service_dropoff' ||
+      doorRules?.doorFlowMode === 'service_line' ||
       (Array.isArray(curFormData?.[ENGRAVING_KEY]) && curFormData[ENGRAVING_KEY].length > 0 && !isCounterRedeem);
     const needsDropoffQueueNumber =
       !isCounterRedeem &&
@@ -3273,6 +3486,7 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
   const outMemFormData = typeof current.form_data === 'string' ? (() => { try { return JSON.parse(current.form_data); } catch { return {}; } })() : (current.form_data || {});
   const isServiceCheckout =
     outMemQs?.rules?.door?.doorFlowMode === 'service_dropoff' ||
+    outMemQs?.rules?.door?.doorFlowMode === 'service_line' ||
     (Array.isArray(outMemFormData?.[ENGRAVING_KEY]) && outMemFormData[ENGRAVING_KEY].length > 0);
   inMemorySubmissions[idx] = {
     ...current,
@@ -3783,6 +3997,10 @@ submissionsRouter.get('/queue-settings', requireAuth, route('get queue settings'
   if (!pageId) return res.status(400).json({ success: false, error: 'page_id is required' });
   const useDb = getDbStatus().isConnected;
   const settings = await getQueueSettings(pageId);
+  const projectForMode = settings.rules?.door?.doorFlowMode && settings.rules.door.doorFlowMode !== 'separate'
+    ? null
+    : await findProjectForEntry(pageId, useDb);
+  const effectiveDoorFlowMode = resolveEffectiveDoorFlowMode(settings, projectForMode);
   // Keep orphaned/deleted station orders auto-healed and FIFO slots balanced whenever scanners poll.
   void autoPromoteServiceEngraving(pageId, useDb);
   const { allStations, activeStations } = await getServiceStationsState(pageId, useDb, settings.pausedStations);
@@ -3795,7 +4013,14 @@ submissionsRouter.get('/queue-settings', requireAuth, route('get queue settings'
       pausedStations: Array.isArray(settings.pausedStations) ? settings.pausedStations : [],
       serviceStations: allStations,
       rules: settings.rules
-        ? { ...settings.rules, door: { ...settings.rules.door, engravingStations: Math.max(1, effectiveCount) } }
+        ? {
+            ...settings.rules,
+            door: {
+              ...settings.rules.door,
+              doorFlowMode: effectiveDoorFlowMode,
+              engravingStations: Math.max(1, effectiveCount)
+            }
+          }
         : settings.rules
     }
   });
@@ -4243,10 +4468,25 @@ submissionsRouter.patch('/:id', requireAuth, route('update this guest', async (r
       params.push(scope);
       where += ` AND page_id = ANY($${params.length})`;
     }
-    // Read the old status/queue_status first for capacity checks and transition notifications.
-    const prior = (status !== undefined || queue_status !== undefined)
+    // Read the old status/queue_status first for capacity checks, transition notifications, and service-order unlock.
+    const prior = (status !== undefined || queue_status !== undefined || checked_out === true)
       ? await pool.query('SELECT id, page_id, status, queue_status, party_size, form_data, created_at FROM submissions WHERE id = $1', [id])
       : null;
+
+    if ((checked_out === true || queue_status === 'completed') && prior?.rows[0]) {
+      const priorFd = typeof prior.rows[0].form_data === 'string'
+        ? (() => { try { return JSON.parse(prior.rows[0].form_data); } catch { return {}; } })()
+        : (prior.rows[0].form_data || {});
+      const priorQs = await getQueueSettings(String(prior.rows[0].page_id));
+      const priorDoorMode = priorQs?.rules?.door?.doorFlowMode;
+      const isSvcComplete =
+        priorDoorMode === 'service_dropoff' ||
+        priorDoorMode === 'service_line' ||
+        (Array.isArray(priorFd?.[ENGRAVING_KEY]) && priorFd[ENGRAVING_KEY].length > 0);
+      if (isSvcComplete) {
+        sets.push('email_key = NULL, phone_key = NULL, client_key = NULL');
+      }
+    }
 
     if (status !== undefined && HAS_PLACE.includes(status) && force !== true && prior?.rows[0]) {
       const row = prior.rows[0];
@@ -4338,6 +4578,22 @@ submissionsRouter.patch('/:id', requireAuth, route('update this guest', async (r
   } else if (checked_out === false) {
     next.checked_out_at = null;
     if (queue_status === undefined) next.queue_status = next.checked_in_at ? 'admitted' : 'waiting';
+  }
+  if (checked_out === true || queue_status === 'completed') {
+    const nextFd = typeof next.form_data === 'string'
+      ? (() => { try { return JSON.parse(next.form_data); } catch { return {}; } })()
+      : (next.form_data || {});
+    const nextQs = await getQueueSettings(String(next.page_id));
+    const nextDoorMode = nextQs?.rules?.door?.doorFlowMode;
+    const isSvcCompleteMem =
+      nextDoorMode === 'service_dropoff' ||
+      nextDoorMode === 'service_line' ||
+      (Array.isArray(nextFd?.[ENGRAVING_KEY]) && nextFd[ENGRAVING_KEY].length > 0);
+    if (isSvcCompleteMem) {
+      next.email_key = null;
+      next.phone_key = null;
+      next.client_key = null;
+    }
   }
   inMemorySubmissions[idx] = next;
   persistMemory();
