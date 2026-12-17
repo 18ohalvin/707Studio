@@ -410,8 +410,13 @@
               <button
                 type="button"
                 @click.stop="editorStore.removeWidgetOnPage(pIdx, widget.id)"
-                class="editor-drawer-icon-btn !size-[22px] hover:!text-red-500 opacity-0 group-hover/layer:opacity-100 transition-opacity"
-                :class="isDark ? 'is-dark' : ''"
+                class="editor-drawer-icon-btn !size-[22px] hover:!text-red-500 transition-opacity"
+                :class="[
+                  isDark ? 'is-dark' : '',
+                  editorStore.activePageIndex === pIdx && editorStore.selectedWidgetId === widget.id
+                    ? 'opacity-100'
+                    : 'opacity-0 group-hover/layer:opacity-100'
+                ]"
                 :title="pick('Delete layer', 'Hapus lapisan')"
               >
                 <Trash2 class="w-2.5 h-2.5" />
@@ -740,8 +745,14 @@ function handleWidgetDrop(_event: DragEvent, targetPageIndex: number, targetWidg
 }
 
 function getLayerThumbUrl(widget: WidgetItem): string {
-  if (widget.type === 'HeroDrop' && widget.props?.imageUrl && !widget.props?.isSolidSpace) {
-    return String(widget.props.imageUrl);
+  if (widget.type === 'HeroDrop' && !widget.props?.isSolidSpace) {
+    if (widget.props?.backgroundMode === 'slideshow' && Array.isArray(widget.props?.slideshowImages)) {
+      const firstSlide = widget.props.slideshowImages.find((s: any) => s && typeof s.url === 'string' && s.url.trim());
+      if (firstSlide) return String(firstSlide.url);
+    }
+    if (widget.props?.imageUrl) {
+      return String(widget.props.imageUrl);
+    }
   }
   return '';
 }
@@ -793,7 +804,7 @@ function ratioLabel(ratio?: string): string {
 }
 
 function imageName(url?: string): string {
-  if (!url || url.startsWith('data:')) return url ? pick('Uploading image…', 'Mengunggah gambar…') : '';
+  if (!url || url.startsWith('data:') || url.startsWith('blob:')) return url ? pick('Uploading image…', 'Mengunggah gambar…') : '';
   const file = url.split('?')[0].split('/').pop() || '';
   return file.replace(/^upload_\d+_/, '').replace(/^inline_/, '');
 }
@@ -826,6 +837,9 @@ function getWidgetDisplayName(widget: WidgetItem, ticketMode = false): string {
         : pick('Form Field', 'Kolom Formulir');
     case 'HeroDrop':
       if (widget.props.ratio === 'Buttons') return pick('Button', 'Tombol');
+      if (widget.props.backgroundMode === 'slideshow') {
+        return pick('Slideshow · {ratio}', 'Slideshow · {ratio}', { ratio: ratioLabel(widget.props.ratio) });
+      }
       return ticketMode
         ? pick('Banner · {ratio}', 'Banner · {ratio}', {
             ratio: ratioLabel(widget.props.ratio === 'Full screen landing page' || widget.props.ratio === 'Dynamic Fit' ? '16:9' : widget.props.ratio)
@@ -907,6 +921,15 @@ function getWidgetSummary(widget: WidgetItem): string {
     case 'HeroDrop':
       if (widget.props.ratio === 'Buttons') {
         return widget.props.buttonText || widget.props.ctaLabel || pick('Button', 'Tombol');
+      }
+      if (widget.props.backgroundMode === 'slideshow') {
+        const slideCount = Array.isArray(widget.props.slideshowImages)
+          ? widget.props.slideshowImages.filter((s: any) => s && s.url).length
+          : 0;
+        if (slideCount === 0) return pick('No slides yet', 'Belum ada slide');
+        return slideCount === 1
+          ? pick('1 slide', '1 slide')
+          : pick('{count} slides', '{count} slide', { count: slideCount });
       }
       return widget.props.headline || widget.props.title
         || (widget.props.isSolidSpace || !widget.props.imageUrl ? pick('No image yet', 'Belum ada gambar') : imageName(widget.props.imageUrl));

@@ -29,17 +29,17 @@
     <div class="flex-1 overflow-y-auto w-full pb-[24px] no-scrollbar flex flex-col">
       <!-- 1. Media & Brand Logo (Open by default) -->
       <InspectorSection :title="pick('Banner & Brand Logo', 'Banner & Logo Brand')" :default-open="true">
-      <!-- Background Type Switcher: Media vs Solid Color -->
+      <!-- Background Type Switcher: Media vs Slideshow vs Solid Color -->
       <div class="content-stretch flex flex-col gap-[12px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0]">
-        <div class="flex items-center justify-between w-full gap-2">
+        <div class="flex flex-col gap-[8px] w-full">
           <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
             {{ pick('Background', 'Latar Banner') }}
           </p>
-          <div class="grid grid-cols-2 gap-[4px] p-[3px] rounded-[8px] bg-black/[0.045] border border-black/[0.05]">
+          <div class="grid grid-cols-3 gap-[3px] p-[3px] rounded-[9px] bg-black/[0.045] border border-black/[0.05] w-full">
             <button
               type="button"
               @click="setBackgroundMode('media')"
-              class="h-[28px] px-[10px] rounded-[6px] font-sans text-[11.5px] font-medium transition-all cursor-pointer flex items-center justify-center"
+              class="h-[28px] px-[8px] rounded-[6px] font-sans text-[11.5px] font-medium transition-all cursor-pointer flex items-center justify-center"
               :class="backgroundMode === 'media'
                 ? 'bg-white text-black shadow-[0_1px_3px_rgba(0,0,0,0.12)]'
                 : 'text-neutral-500 hover:text-black'"
@@ -48,13 +48,23 @@
             </button>
             <button
               type="button"
+              @click="setBackgroundMode('slideshow')"
+              class="h-[28px] px-[8px] rounded-[6px] font-sans text-[11.5px] font-medium transition-all cursor-pointer flex items-center justify-center"
+              :class="backgroundMode === 'slideshow'
+                ? 'bg-white text-black shadow-[0_1px_3px_rgba(0,0,0,0.12)]'
+                : 'text-neutral-500 hover:text-black'"
+            >
+              {{ pick('Slideshow', 'Slideshow') }}
+            </button>
+            <button
+              type="button"
               @click="setBackgroundMode('solid')"
-              class="h-[28px] px-[10px] rounded-[6px] font-sans text-[11.5px] font-medium transition-all cursor-pointer flex items-center justify-center"
+              class="h-[28px] px-[8px] rounded-[6px] font-sans text-[11.5px] font-medium transition-all cursor-pointer flex items-center justify-center"
               :class="backgroundMode === 'solid'
                 ? 'bg-white text-black shadow-[0_1px_3px_rgba(0,0,0,0.12)]'
                 : 'text-neutral-500 hover:text-black'"
             >
-              {{ pick('Solid Color', 'Warna Solid') }}
+              {{ pick('Solid', 'Solid') }}
             </button>
           </div>
         </div>
@@ -68,7 +78,191 @@
           />
         </div>
 
-        <!-- Upload or Drag Media Section (Media Mode Only) -->
+        <!-- Slideshow Multi-Image Mode -->
+        <div v-else-if="backgroundMode === 'slideshow'" class="w-full flex flex-col gap-[14px]">
+          <input
+            type="file"
+            ref="slideshowFileInputRef"
+            multiple
+            accept="image/*,video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.m4v"
+            @change="handleSlideshowFilesChange"
+            class="hidden"
+          />
+          <div
+            @click="triggerSlideshowUpload"
+            @dragover.prevent="isDragOverSlideshow = true"
+            @dragleave="isDragOverSlideshow = false"
+            @drop.prevent="handleSlideshowDrop"
+            :class="[
+              isDragOverSlideshow ? 'border-black bg-neutral-100 scale-[0.99]' : 'bg-[#f5f5f5] hover:bg-[#efefef] border-[#d9d9d9]',
+              'border border-dashed flex flex-col gap-[8px] py-[18px] px-3 items-center justify-center rounded-[8px] w-full cursor-pointer transition-all relative overflow-hidden'
+            ]"
+          >
+            <div v-if="isUploadingSlideshow" class="flex items-center gap-2 text-black">
+              <Loader2 class="size-4 animate-spin" />
+              <span class="font-707 text-[12px] font-medium">{{ pick('Uploading slides…', 'Mengunggah slide…') }}</span>
+            </div>
+            <template v-else>
+              <div class="size-[36px] flex items-center justify-center pointer-events-none text-black opacity-60">
+                <Images class="size-[26px] stroke-[1.4]" />
+              </div>
+              <p class="font-707 font-normal text-[12px] text-black text-center">
+                <button
+                  type="button"
+                  @click.stop="openSlideshowGallery"
+                  class="font-medium underline hover:opacity-75 cursor-pointer"
+                >
+                  {{ pick('Add from gallery', 'Tambah dari galeri') }}
+                </button>
+                <span>{{ pick(' or drop multiple photos', ' atau tarik beberapa foto') }}</span>
+              </p>
+            </template>
+          </div>
+
+          <!-- Slide Sequence Strip -->
+          <div v-if="slideshowImages.length > 0" class="w-full flex flex-col gap-[8px]">
+            <div class="flex items-center justify-between">
+              <span class="font-sans text-[11px] font-medium text-neutral-500">
+                {{ slideshowImages.length === 1 ? pick('1 slide', '1 slide') : pick('{count} slides', '{count} slide', { count: slideshowImages.length }) }}
+              </span>
+              <button
+                v-if="pinnedSlideIndex !== null"
+                type="button"
+                @click="clearPinnedSlide"
+                class="font-sans text-[11px] font-medium text-[#0D72CB] hover:underline cursor-pointer"
+              >
+                {{ pick('Resume preview', 'Lanjut pratinjau') }}
+              </button>
+            </div>
+            <div class="flex flex-col gap-[6px]">
+              <div
+                v-for="(slide, idx) in slideshowImages"
+                :key="slide.id"
+                @click="togglePinSlide(idx)"
+                class="group flex items-center gap-[8px] p-[6px] rounded-[9px] border transition-all cursor-pointer"
+                :class="pinnedSlideIndex === idx
+                  ? 'border-[#0D72CB] bg-[#0D72CB]/[0.05]'
+                  : 'border-black/[0.08] bg-white hover:border-black/20'"
+              >
+                <div class="relative size-[40px] rounded-[6px] overflow-hidden bg-black/5 shrink-0">
+                  <video
+                    v-if="isVideoUrl(slide.url)"
+                    :src="slide.url"
+                    muted
+                    playsinline
+                    class="size-full object-cover"
+                  />
+                  <img
+                    v-else
+                    :src="sizedUrl(slide.url, 160)"
+                    alt=""
+                    class="size-full object-cover"
+                  />
+                  <span class="absolute bottom-0.5 left-0.5 px-1 rounded-[3px] bg-black/70 text-white text-[9px] font-medium leading-[13px]">
+                    {{ idx + 1 }}
+                  </span>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <p class="font-sans text-[11.5px] font-medium text-black truncate">
+                    {{ slide.alt || pick('Slide {n}', 'Slide {n}', { n: idx + 1 }) }}
+                  </p>
+                  <p class="font-sans text-[10px] text-neutral-400 truncate">
+                    {{ pinnedSlideIndex === idx ? pick('Previewing on canvas', 'Ditampilkan di kanvas') : pick('Click to inspect', 'Klik untuk pratinjau') }}
+                  </p>
+                </div>
+                <div class="flex items-center gap-[2px] shrink-0" @click.stop>
+                  <button
+                    type="button"
+                    :disabled="idx === 0"
+                    @click="moveSlide(idx, -1)"
+                    class="size-[22px] rounded-[5px] flex items-center justify-center text-neutral-500 hover:text-black hover:bg-black/[0.06] disabled:opacity-25 cursor-pointer"
+                    :title="pick('Move up', 'Naikkan')"
+                  >
+                    <ChevronUp class="size-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    :disabled="idx === slideshowImages.length - 1"
+                    @click="moveSlide(idx, 1)"
+                    class="size-[22px] rounded-[5px] flex items-center justify-center text-neutral-500 hover:text-black hover:bg-black/[0.06] disabled:opacity-25 cursor-pointer"
+                    :title="pick('Move down', 'Turunkan')"
+                  >
+                    <ChevronDown class="size-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    @click="removeSlide(idx)"
+                    class="size-[22px] rounded-[5px] flex items-center justify-center text-neutral-400 hover:text-red-500 hover:bg-red-50 cursor-pointer"
+                    :title="pick('Remove slide', 'Hapus slide')"
+                  >
+                    <Trash2 class="size-3" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Transition Style -->
+          <div class="w-full flex flex-col gap-[8px] pt-[2px]">
+            <p class="font-707 font-medium text-[12px] text-black">
+              {{ pick('Transition Style', 'Gaya Transisi') }}
+            </p>
+            <div class="grid grid-cols-3 gap-[5px]">
+              <button
+                v-for="opt in slideshowTransitionOptions"
+                :key="opt.value"
+                type="button"
+                @click="setSlideshowTransition(opt.value)"
+                class="h-[32px] px-[6px] rounded-[7px] font-707 text-[11px] font-medium transition-all cursor-pointer truncate"
+                :class="slideshowTransition === opt.value ? 'apple-glass-btn-dark shadow-sm' : 'apple-glass-btn'"
+              >
+                {{ opt.label }}
+              </button>
+            </div>
+          </div>
+
+          <!-- Slide Duration -->
+          <div class="w-full flex items-center justify-between gap-2">
+            <p class="font-707 font-medium text-[12px] text-black">
+              {{ pick('Duration', 'Durasi') }}
+            </p>
+            <div class="flex items-center gap-[4px]">
+              <button
+                v-for="sec in slideshowDurationOptions"
+                :key="sec"
+                type="button"
+                @click="setSlideshowInterval(sec)"
+                class="h-[28px] min-w-[36px] px-[8px] rounded-[7px] font-707 text-[11px] font-medium transition-all cursor-pointer"
+                :class="slideshowIntervalSec === sec ? 'apple-glass-btn-dark shadow-sm' : 'apple-glass-btn'"
+              >
+                {{ sec }}s
+              </button>
+            </div>
+          </div>
+
+          <!-- Minimal Slide Indicators Toggle -->
+          <div class="w-full flex items-center justify-between gap-3">
+            <p class="font-707 font-medium text-[12px] text-black">
+              {{ pick('Slide Progress Bars', 'Indikator Slide') }}
+            </p>
+            <button
+              type="button"
+              role="switch"
+              :aria-checked="slideshowIndicators"
+              @click="toggleSlideshowIndicators"
+              class="apple-glass-switch h-[22px] w-[40px] focus:outline-none shrink-0"
+              :class="{ 'is-on': slideshowIndicators }"
+            >
+              <span
+                aria-hidden="true"
+                class="apple-glass-switch-thumb h-[17px] w-[17px]"
+                :class="slideshowIndicators ? 'translate-x-[18px]' : 'translate-x-0'"
+              />
+            </button>
+          </div>
+        </div>
+
+        <!-- Upload or Drag Media Section (Single Media Mode Only) -->
         <template v-else>
         <input 
           type="file" 
@@ -219,8 +413,8 @@
         </div>
       </div>
 
-      <!-- Set Media Fits (Media Mode Only) -->
-      <div v-if="backgroundMode === 'media'" class="content-stretch flex flex-col gap-[8px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0] relative">
+      <!-- Set Media Fits (Media & Slideshow Modes) -->
+      <div v-if="backgroundMode !== 'solid'" class="content-stretch flex flex-col gap-[8px] items-start p-[24px] pb-[20px] shrink-0 w-full border-b border-[#f0f0f0] relative">
         <div class="flex items-center gap-1.5">
           <p class="font-707 font-medium text-[13px] leading-[18px] text-black whitespace-nowrap">
             {{ pick('Image Fit', 'Posisi Gambar') }}
@@ -806,7 +1000,7 @@ import StudioColorPicker from '../common/StudioColorPicker.vue';
 import { normalizeHex } from '../../utils/colorUtils.ts';
 import { ref, computed, watch, nextTick } from 'vue';
 import { useEditorStore } from '../../stores/editorStore.ts';
-import { X, AlignLeft, AlignCenter, AlignRight, ChevronDown, Check, Trash2, Plus, Crop, Images, Film, Loader2 } from 'lucide-vue-next';
+import { X, AlignLeft, AlignCenter, AlignRight, ChevronDown, ChevronUp, Check, Trash2, Plus, Crop, Images, Film, Loader2 } from 'lucide-vue-next';
 import { uploadMediaDirectly } from '../../services/mediaService.ts';
 import { useModalPopover } from '../common/modalPopover.ts';
 import InfoHint from '../common/InfoHint.vue';
@@ -858,12 +1052,17 @@ function updateHeroProps(propsToUpdate: Record<string, any>) {
   }
 }
 
-// Auto select target widget whenever sidebar opens
+// Auto select target widget whenever sidebar opens; unpin slide preview when closing
 watch(() => props.isOpen, (open) => {
   if (open) {
     const target = targetWidget.value;
     if (target && editorStore.selectedWidgetId !== target.id) {
       editorStore.selectWidget(target.id);
+    }
+  } else if (pinnedSlideIndex.value !== null) {
+    pinnedSlideIndex.value = null;
+    if (targetWidget.value?.props?.editorPreviewSlideIndex != null) {
+      editorStore.updateWidgetProps(targetWidget.value.id, { editorPreviewSlideIndex: null });
     }
   }
 }, { immediate: true });
@@ -896,13 +1095,45 @@ function handleSubheadlineInput(e: Event) {
 }
 
 const isDragOverMedia = ref(false);
+const isDragOverSlideshow = ref(false);
+const isUploadingSlideshow = ref(false);
+const slideshowFileInputRef = ref<HTMLInputElement | null>(null);
 const currentImageUrl = ref('');
 const isCurrentSolidSpace = ref(true);
-const backgroundMode = ref<'media' | 'solid'>('media');
+const backgroundMode = ref<'media' | 'slideshow' | 'solid'>('media');
 const solidBackgroundColor = ref('#111111');
+const slideshowImages = ref<Array<{ id: string; url: string; alt?: string }>>([]);
+const slideshowTransition = ref<'kenburns' | 'crossfade' | 'editorial-slide'>('kenburns');
+const slideshowIntervalSec = ref<number>(4);
+const slideshowIndicators = ref<boolean>(true);
+const pinnedSlideIndex = ref<number | null>(null);
 
-function setBackgroundMode(mode: 'media' | 'solid') {
+const slideshowTransitionOptions = computed(() => [
+  { value: 'kenburns' as const, label: pick('Cinematic', 'Sinematik') },
+  { value: 'crossfade' as const, label: pick('Silk Fade', 'Halus') },
+  { value: 'editorial-slide' as const, label: pick('Parallax', 'Paralaks') }
+]);
+const slideshowDurationOptions = [3, 4, 5, 7] as const;
+
+function syncSlideshowToStore(nextSlides: Array<{ id: string; url: string; alt?: string }>) {
+  slideshowImages.value = nextSlides;
+  const firstUrl = nextSlides[0]?.url || '';
+  currentImageUrl.value = firstUrl;
+  isCurrentSolidSpace.value = nextSlides.length === 0;
+  updateHeroProps({
+    backgroundMode: 'slideshow',
+    slideshowImages: nextSlides,
+    slideshowTransition: slideshowTransition.value,
+    slideshowIntervalSec: slideshowIntervalSec.value,
+    slideshowIndicators: slideshowIndicators.value,
+    imageUrl: firstUrl,
+    isSolidSpace: nextSlides.length === 0
+  });
+}
+
+function setBackgroundMode(mode: 'media' | 'slideshow' | 'solid') {
   backgroundMode.value = mode;
+  pinnedSlideIndex.value = null;
   if (mode === 'solid') {
     const hex = normalizeHex(solidBackgroundColor.value, '#111111');
     solidBackgroundColor.value = hex;
@@ -910,22 +1141,195 @@ function setBackgroundMode(mode: 'media' | 'solid') {
     updateHeroProps({
       backgroundMode: 'solid',
       solidBackgroundColor: hex,
-      isSolidSpace: false
+      isSolidSpace: false,
+      editorPreviewSlideIndex: null
+    });
+  } else if (mode === 'slideshow') {
+    // Preserve existing hero photo as Slide 1 when switching from single media to slideshow
+    let seeded = [...slideshowImages.value];
+    if (seeded.length === 0 && currentImageUrl.value && !isCurrentSolidSpace.value) {
+      seeded = [{ id: `slide_seed_${Date.now()}`, url: currentImageUrl.value, alt: 'Slide 1' }];
+    }
+    slideshowImages.value = seeded;
+    isCurrentSolidSpace.value = seeded.length === 0;
+    updateHeroProps({
+      backgroundMode: 'slideshow',
+      slideshowImages: seeded,
+      slideshowTransition: slideshowTransition.value,
+      slideshowIntervalSec: slideshowIntervalSec.value,
+      slideshowIndicators: slideshowIndicators.value,
+      imageUrl: seeded[0]?.url || '',
+      isSolidSpace: seeded.length === 0,
+      editorPreviewSlideIndex: null
     });
   } else {
-    isCurrentSolidSpace.value = !currentImageUrl.value;
+    const fallbackUrl = currentImageUrl.value || slideshowImages.value[0]?.url || '';
+    currentImageUrl.value = fallbackUrl;
+    isCurrentSolidSpace.value = !fallbackUrl;
     updateHeroProps({
       backgroundMode: 'media',
-      isSolidSpace: !currentImageUrl.value
+      imageUrl: fallbackUrl,
+      isSolidSpace: !fallbackUrl,
+      editorPreviewSlideIndex: null
     });
   }
 }
 
+function triggerSlideshowUpload() {
+  slideshowFileInputRef.value?.click();
+}
+
+function openSlideshowGallery() {
+  editorStore.openMediaGallery('slideshowSlide');
+}
+
+function handleSlideshowFilesChange(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const files = input.files ? Array.from(input.files) : [];
+  if (files.length > 0) {
+    processSlideshowFiles(files);
+  }
+  input.value = '';
+}
+
+function handleSlideshowDrop(event: DragEvent) {
+  isDragOverSlideshow.value = false;
+  const files = event.dataTransfer?.files ? Array.from(event.dataTransfer.files) : [];
+  if (files.length > 0) {
+    processSlideshowFiles(files);
+  }
+}
+
+async function processSlideshowFiles(files: File[]) {
+  const validFiles = files.filter(f => f.type.startsWith('image/') || isVideoFile(f));
+  if (validFiles.length === 0) return;
+
+  let targetWidgetId = getTargetWidgetId();
+  if (!targetWidgetId) {
+    const newWidget = editorStore.addWidget('HeroDrop', 0, {
+      backgroundMode: 'slideshow',
+      slideshowImages: [],
+      slideshowTransition: slideshowTransition.value,
+      slideshowIntervalSec: slideshowIntervalSec.value,
+      slideshowIndicators: slideshowIndicators.value,
+      isSolidSpace: false,
+      ratio: selectedRatio.value || 'Full screen landing page'
+    });
+    if (!newWidget) return;
+    targetWidgetId = newWidget.id;
+    editorStore.selectWidget(newWidget.id);
+  }
+
+  const pendingEntries = validFiles.map((file, idx) => {
+    const isVideo = isVideoFile(file);
+    const previewUrl = URL.createObjectURL(file);
+    if (isVideo) registerVideoBlobUrl(previewUrl);
+    return {
+      file,
+      isVideo,
+      previewUrl,
+      slide: {
+        id: `slide_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
+        url: previewUrl,
+        alt: file.name.replace(/\.[^/.]+$/, '')
+      }
+    };
+  });
+
+  syncSlideshowToStore([...slideshowImages.value, ...pendingEntries.map(e => e.slide)]);
+  isUploadingSlideshow.value = true;
+
+  try {
+    await Promise.all(
+      pendingEntries.map(async (entry) => {
+        try {
+          const savedMedia = await uploadMediaDirectly({
+            file: entry.file,
+            title: entry.slide.alt || 'Slide',
+            category: entry.isVideo ? 'Videos' : 'Photos',
+            filename: entry.file.name
+          });
+          if (savedMedia?.url && savedMedia.url !== entry.previewUrl) {
+            const updated = slideshowImages.value.map(s =>
+              s.id === entry.slide.id ? { ...s, url: savedMedia.url } : s
+            );
+            syncSlideshowToStore(updated);
+            if (entry.isVideo) unregisterVideoBlobUrl(entry.previewUrl);
+            URL.revokeObjectURL(entry.previewUrl);
+          }
+        } catch (err) {
+          console.warn('Slideshow slide upload failed:', err);
+        }
+      })
+    );
+  } finally {
+    isUploadingSlideshow.value = false;
+  }
+}
+
+function moveSlide(index: number, delta: -1 | 1) {
+  const nextIndex = index + delta;
+  if (nextIndex < 0 || nextIndex >= slideshowImages.value.length) return;
+  const copy = [...slideshowImages.value];
+  const [moved] = copy.splice(index, 1);
+  copy.splice(nextIndex, 0, moved);
+  if (pinnedSlideIndex.value === index) {
+    pinnedSlideIndex.value = nextIndex;
+    updateHeroProps({ editorPreviewSlideIndex: nextIndex });
+  }
+  syncSlideshowToStore(copy);
+}
+
+function removeSlide(index: number) {
+  const copy = slideshowImages.value.filter((_, i) => i !== index);
+  if (pinnedSlideIndex.value !== null) {
+    if (copy.length === 0) {
+      pinnedSlideIndex.value = null;
+    } else if (pinnedSlideIndex.value >= copy.length) {
+      pinnedSlideIndex.value = copy.length - 1;
+    }
+    updateHeroProps({ editorPreviewSlideIndex: pinnedSlideIndex.value });
+  }
+  syncSlideshowToStore(copy);
+}
+
+function togglePinSlide(idx: number) {
+  pinnedSlideIndex.value = pinnedSlideIndex.value === idx ? null : idx;
+  updateHeroProps({ editorPreviewSlideIndex: pinnedSlideIndex.value });
+}
+
+function clearPinnedSlide() {
+  pinnedSlideIndex.value = null;
+  updateHeroProps({ editorPreviewSlideIndex: null });
+}
+
+function setSlideshowTransition(style: 'kenburns' | 'crossfade' | 'editorial-slide') {
+  slideshowTransition.value = style;
+  updateHeroProps({ slideshowTransition: style });
+}
+
+function setSlideshowInterval(sec: number) {
+  slideshowIntervalSec.value = sec;
+  updateHeroProps({ slideshowIntervalSec: sec });
+}
+
+function toggleSlideshowIndicators() {
+  slideshowIndicators.value = !slideshowIndicators.value;
+  updateHeroProps({ slideshowIndicators: slideshowIndicators.value });
+}
+
 const ratios = ['Full screen landing page', 'Dynamic Fit', '3:4', '4:5', '4:3', '16:9', '9:16', '1:1'];
-// The Ticket page's height follows its content, so screen-sized ratios do not apply there.
-const availableRatios = computed(() =>
-  editorStore.currentPage?.kind === 'ticket' ? ratios.filter(r => r !== 'Full screen landing page' && r !== 'Dynamic Fit') : ratios
-);
+// Ticket pages follow content height, and content pages with forms/passes should never use 1-screen Dynamic Fit.
+const availableRatios = computed(() => {
+  const page = editorStore.currentPage;
+  if (page?.kind === 'ticket') {
+    return ratios.filter(r => r !== 'Full screen landing page' && r !== 'Dynamic Fit');
+  }
+  const hasNonDynamicFitWidgets = (page?.widget_tree || []).some(
+    w => !w.isHidden && w.type !== 'HeroDrop' && w.type !== 'TextBanner' && w.type !== 'ActionButton' && w.type !== 'ModalOverlay'
+  );
+  return hasNonDynamicFitWidgets ? ratios.filter(r => r !== 'Dynamic Fit') : ratios;
+});
 const selectedRatio = ref(editorStore.selectedMediaRatio || 'Full screen landing page');
 
 function formatRatioLabel(ratio: string): string {
@@ -1302,11 +1706,31 @@ watch(targetWidget, (widget) => {
     textAlign.value = widget.props.textAlign || 'left';
     textPosition.value = widget.props.textPosition || 'bottom';
     currentImageUrl.value = widget.props.imageUrl || '';
-    backgroundMode.value = widget.props.backgroundMode === 'solid' ? 'solid' : 'media';
+    backgroundMode.value = widget.props.backgroundMode === 'solid'
+      ? 'solid'
+      : (widget.props.backgroundMode === 'slideshow' ? 'slideshow' : 'media');
     solidBackgroundColor.value = normalizeHex(widget.props.solidBackgroundColor, '#111111');
+    slideshowImages.value = Array.isArray(widget.props.slideshowImages)
+      ? widget.props.slideshowImages
+          .filter((s: any) => s && typeof s.url === 'string' && s.url.trim())
+          .map((s: any, idx: number) => ({ id: s.id || `slide_${idx}`, url: s.url, alt: s.alt || '' }))
+      : [];
+    slideshowTransition.value =
+      widget.props.slideshowTransition === 'crossfade' || widget.props.slideshowTransition === 'editorial-slide'
+        ? widget.props.slideshowTransition
+        : 'kenburns';
+    slideshowIntervalSec.value = typeof widget.props.slideshowIntervalSec === 'number'
+      ? widget.props.slideshowIntervalSec
+      : 4;
+    slideshowIndicators.value = widget.props.slideshowIndicators !== false;
+    pinnedSlideIndex.value = typeof widget.props.editorPreviewSlideIndex === 'number'
+      ? widget.props.editorPreviewSlideIndex
+      : null;
     isCurrentSolidSpace.value = widget.props.backgroundMode === 'solid'
       ? false
-      : (widget.props.isSolidSpace ?? (!widget.props.imageUrl));
+      : (widget.props.backgroundMode === 'slideshow'
+          ? slideshowImages.value.length === 0
+          : (widget.props.isSolidSpace ?? (!widget.props.imageUrl)));
     selectedMediaFit.value = widget.props.mediaFit || 'Fill the screen';
     imagePositionY.value = typeof widget.props.imagePositionY === 'number' 
       ? widget.props.imagePositionY 

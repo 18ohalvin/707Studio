@@ -453,18 +453,32 @@
               :class="[
                 isHeroSolidColor(widget)
                   ? (isHeroDarkSurface(widget) ? 'text-white' : 'text-black')
-                  : (widget.props.isSolidSpace || !widget.props.imageUrl ? 'bg-[#ededed] text-black' : 'bg-black text-white'),
+                  : (isHeroSlideshow(widget) ? 'bg-black text-white' : (widget.props.isSolidSpace || !widget.props.imageUrl ? 'bg-[#ededed] text-black' : 'bg-black text-white')),
                 getRatioClass(heroRatio(widget))
               ]"
               :style="isHeroSolidColor(widget) ? { backgroundColor: normalizeHex(widget.props.solidBackgroundColor, '#111111') } : undefined"
             >
-              <!-- If image or video is provided and not in solid color / solid placeholder mode, display hero media background -->
-              <template v-if="widget.props.imageUrl && !widget.props.isSolidSpace && !isHeroSolidColor(widget)">
+              <!-- If slideshow, image, or video is provided and not in solid color / solid placeholder mode, display hero media background -->
+              <template v-if="!isHeroSolidColor(widget) && (isHeroSlideshow(widget) || (widget.props.imageUrl && !widget.props.isSolidSpace))">
+                <!-- Luxury Slideshow Hero Mode (non-ticket pages) -->
+                <HeroSlideshowLayer
+                  v-if="isHeroSlideshow(widget) && !isTicketPage"
+                  :slides="heroSlideshowImages(widget)"
+                  :transition-style="widget.props.slideshowTransition || 'kenburns'"
+                  :interval-sec="widget.props.slideshowIntervalSec || 4"
+                  :show-indicators="widget.props.slideshowIndicators !== false"
+                  :has-bottom-overlay-content="!!(widget.props.showBannerText || widget.props.isCtaEnabled)"
+                  :media-fit-class="getMediaFitClass(widget.props.mediaFit)"
+                  :hero-framing-style="getHeroImageStyle(widget.props)"
+                  :is-interactive="isLivePage || isPreviewModal"
+                  :pinned-slide-index="(!isLivePage && !isPreviewModal && typeof widget.props.editorPreviewSlideIndex === 'number') ? widget.props.editorPreviewSlideIndex : null"
+                  :priority="index === 0"
+                />
                 <!-- Ticket page: an <img> placed and sized by hand. The PDF capture draws an <img> from the
                      picture's full resolution, but ignores object-fit, and shrinks a CSS background to
                      screen pixels before stretching it back up (soft, blocky banners). -->
                 <img
-                  v-if="isTicketPage && !isVideoUrl(widget.props.imageUrl)"
+                  v-else-if="isTicketPage && !isVideoUrl(widget.props.imageUrl)"
                   :src="sizedUrl(widget.props.imageUrl, TICKET_BANNER_WIDTH)"
                   alt="Ticket banner"
                   class="absolute max-w-none pointer-events-none select-none"
@@ -5696,6 +5710,7 @@ import AccessVerificationWidget, {
 } from './widgets/AccessVerificationWidget.vue';
 import MenuCatalogWidget from './widgets/MenuCatalogWidget.vue';
 import EngravingOrderWidget from './widgets/EngravingOrderWidget.vue';
+import HeroSlideshowLayer from './widgets/HeroSlideshowLayer.vue';
 import { ENGRAVING_SAMPLE_ITEMS, resolveEngravingFont } from '../../utils/engravingDefaults.ts';
 import VerificationOrbOverlay from './widgets/VerificationOrbOverlay.vue';
 import { FIGMA_ASSETS } from '../../constants/figmaAssets.ts';
@@ -8800,9 +8815,12 @@ function heroRatio(widget: any): string | undefined {
 function getRatioClass(ratio?: string) {
   switch (ratio) {
     case 'Dynamic Fit':
-      return props.isLivePage
-        ? 'min-h-[calc(100dvh-48px)] h-full flex-1 w-full shrink-0'
-        : 'h-full min-h-0 flex-1 w-full shrink-0';
+      if (isHeroWithButtonOnly.value) {
+        return props.isLivePage
+          ? 'min-h-[calc(100dvh-48px)] h-full flex-1 w-full shrink-0'
+          : 'h-full min-h-0 flex-1 w-full shrink-0';
+      }
+      return 'aspect-[4/3] w-full shrink-0';
     case '4:5':
       return 'aspect-[4/5] w-full shrink-0';
     case '3:4':
@@ -10698,6 +10716,22 @@ function isButtonInactive(widget: any, target: 'primary' | 'secondary' = 'primar
   return false;
 }
 
+function heroSlideshowImages(widget: any): Array<{ id: string; url: string; alt?: string }> {
+  const raw = widget?.props?.slideshowImages;
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((s: any) => s && typeof s.url === 'string' && s.url.trim().length > 0)
+    .map((s: any, idx: number) => ({
+      id: String(s.id || `slide_${idx}`),
+      url: String(s.url),
+      alt: typeof s.alt === 'string' ? s.alt : ''
+    }));
+}
+
+function isHeroSlideshow(widget: any): boolean {
+  return widget?.props?.backgroundMode === 'slideshow' && heroSlideshowImages(widget).length > 0;
+}
+
 function isHeroSolidColor(widget: any): boolean {
   return widget?.props?.backgroundMode === 'solid' && isValidHex(widget?.props?.solidBackgroundColor);
 }
@@ -10707,6 +10741,7 @@ function isHeroDarkSurface(widget: any): boolean {
   if (isHeroSolidColor(widget)) {
     return !isLightHex(widget.props.solidBackgroundColor);
   }
+  if (isHeroSlideshow(widget)) return true;
   return !!widget.props?.imageUrl && !widget.props?.isSolidSpace;
 }
 
@@ -11366,9 +11401,12 @@ function handleDrop(e: DragEvent, targetIndex?: number) {
         if (check.reason) editorStore.showToast(check.reason);
         return;
       }
-      // Always insert new hero banner widget at the drop location
+      // Always insert new hero banner widget at the drop location (never default to Dynamic Fit on content pages)
+      const pageHasContentWidgets = (activePage.value?.widget_tree || []).some(
+        w => !w.isHidden && w.type !== 'TextBanner' && w.type !== 'ActionButton' && w.type !== 'ModalOverlay'
+      );
       const newWidget = editorStore.addWidget('HeroDrop', insertIdx, {
-        ratio: 'Dynamic Fit',
+        ratio: pageHasContentWidgets ? '16:9' : 'Full screen landing page',
         isSolidSpace: !dragData.customProps?.imageUrl,
         mediaFit: 'Fill the screen',
         title: '',

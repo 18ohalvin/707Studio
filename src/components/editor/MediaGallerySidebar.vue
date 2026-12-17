@@ -457,10 +457,51 @@ function applyMediaToArtboard(media: MediaItem) {
 
   const isBrandLogoTarget = editorStore.mediaGalleryTarget === 'brandLogo';
   const isAddNewTarget = editorStore.mediaGalleryTarget === 'addNewMedia';
+  const isSlideshowSlideTarget = editorStore.mediaGalleryTarget === 'slideshowSlide';
 
   // Target selected hero banner widget if one is currently selected and we are not explicitly adding a new block
   const isHeroSelected = editorStore.selectedWidget && editorStore.selectedWidget.type === 'HeroDrop';
   const targetHero = (!isAddNewTarget && isHeroSelected) ? editorStore.selectedWidget : null;
+
+  if (isSlideshowSlideTarget) {
+    const heroToUse = targetHero || editorStore.currentPage.widget_tree.find(w => w.type === 'HeroDrop');
+    const newSlide = {
+      id: `slide_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      url: media.url,
+      alt: media.title || ''
+    };
+    if (heroToUse) {
+      const existing: Array<{ id: string; url: string; alt?: string }> = Array.isArray(heroToUse.props?.slideshowImages)
+        ? heroToUse.props.slideshowImages.filter((s: any) => s && s.url)
+        : (heroToUse.props?.imageUrl && !heroToUse.props?.isSolidSpace
+            ? [{ id: `slide_seed_${Date.now()}`, url: heroToUse.props.imageUrl }]
+            : []);
+      const nextSlides = [...existing, newSlide];
+      editorStore.updateWidgetProps(heroToUse.id, {
+        backgroundMode: 'slideshow',
+        slideshowImages: nextSlides,
+        imageUrl: nextSlides[0]?.url || media.url,
+        isSolidSpace: false
+      });
+      editorStore.selectWidget(heroToUse.id);
+    } else {
+      const newWidget = editorStore.addWidget('HeroDrop', 0, {
+        backgroundMode: 'slideshow',
+        slideshowImages: [newSlide],
+        slideshowTransition: 'kenburns',
+        slideshowIntervalSec: 4,
+        slideshowIndicators: true,
+        imageUrl: media.url,
+        isSolidSpace: false,
+        ratio: 'Full screen landing page',
+        mediaFit: 'Fill the screen'
+      });
+      if (newWidget) editorStore.selectWidget(newWidget.id);
+    }
+    editorStore.openMediaSidebar();
+    editorStore.mediaGalleryTarget = 'bannerImage';
+    return;
+  }
 
   if (isBrandLogoTarget) {
     if (isVideoItem(media)) {

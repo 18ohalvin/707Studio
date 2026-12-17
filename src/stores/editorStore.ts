@@ -23,7 +23,7 @@ import {
   resolveEmailDesign
 } from '../utils/emailDesign.ts';
 
-export type MediaGalleryTarget = 'bannerImage' | 'brandLogo' | 'replaceBannerImage' | 'addNewMedia' | 'choiceOptionImage';
+export type MediaGalleryTarget = 'bannerImage' | 'brandLogo' | 'replaceBannerImage' | 'addNewMedia' | 'choiceOptionImage' | 'slideshowSlide';
 
 export interface EditorActivityItem {
   id: string;
@@ -1473,12 +1473,30 @@ export const useEditorStore = defineStore('editor', () => {
     draggedWidget.value = { type, customProps, label };
   }
 
-  /** A banner added to the Ticket page gets a fixed ratio: screen-sized ones collapse on a page whose height follows its content. */
+  /**
+   * Keeps newly-added HeroDrop ratios safe for the target page:
+   * - Ticket pages follow content height, so screen-sized ratios collapse to 16:9.
+   * - Content pages that already hold non-cover widgets (forms, choices, passes, etc.)
+   *   must never receive 'Dynamic Fit', which is a 1-screen cover-only layout and would
+   *   otherwise become an invisible phantom banner.
+   */
   function ticketSafeProps(type: WidgetType, props: Record<string, any>): Record<string, any> {
-    if (type !== 'HeroDrop' || currentPage.value?.kind !== 'ticket') return props;
-    const screenRatios = ['Full screen landing page', 'Dynamic Fit', 'Buttons'];
-    if (!props.ratio || screenRatios.includes(props.ratio)) {
-      return { ...props, ratio: '16:9', isCtaEnabled: false, buttonText: '' };
+    if (type !== 'HeroDrop') return props;
+    if (currentPage.value?.kind === 'ticket') {
+      const screenRatios = ['Full screen landing page', 'Dynamic Fit', 'Buttons'];
+      if (!props.ratio || screenRatios.includes(props.ratio)) {
+        return { ...props, ratio: '16:9', isCtaEnabled: false, buttonText: '' };
+      }
+      return props;
+    }
+    if (props.ratio === 'Dynamic Fit') {
+      const existingTree = (currentPage.value?.widget_tree || []).filter(w => !w.isHidden);
+      const hasNonDynamicFitWidgets = existingTree.some(
+        w => w.type !== 'TextBanner' && w.type !== 'ActionButton' && w.type !== 'ModalOverlay'
+      );
+      if (hasNonDynamicFitWidgets) {
+        return { ...props, ratio: '16:9' };
+      }
     }
     return props;
   }
