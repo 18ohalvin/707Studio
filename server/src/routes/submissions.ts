@@ -3282,8 +3282,9 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
       let updatedCalledNumber = qSettings?.currentCalledNumber || 1;
       if (qSettings?.enabled && queueRules?.autoAdvanceOnScan !== false) {
         const guestQueueNum = Number(finalRow?.queue_number) || Number(row.queue_number) || Number(row.form_data?.queue_number) || 0;
-        if (guestQueueNum > 0 && guestQueueNum >= updatedCalledNumber) {
-          updatedCalledNumber = guestQueueNum;
+        const targetCalledNumber = isCounterRedeem ? guestQueueNum + 1 : guestQueueNum;
+        if (guestQueueNum > 0 && (isCounterRedeem ? targetCalledNumber > updatedCalledNumber : targetCalledNumber >= updatedCalledNumber)) {
+          updatedCalledNumber = targetCalledNumber;
           await saveQueueSettings(row.page_id, { currentCalledNumber: updatedCalledNumber });
           void processQueueProgression(row.page_id, updatedCalledNumber, publicBaseUrl(req));
         }
@@ -3467,8 +3468,9 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
     let updatedCalledNumber = qSettings?.currentCalledNumber || 1;
     if (qSettings?.enabled && queueRules?.autoAdvanceOnScan !== false) {
       const guestQueueNum = Number(current.queue_number) || Number(current.form_data?.queue_number) || 0;
-      if (guestQueueNum > 0 && guestQueueNum >= updatedCalledNumber) {
-        updatedCalledNumber = guestQueueNum;
+      const targetCalledNumber = isCounterRedeem ? guestQueueNum + 1 : guestQueueNum;
+      if (guestQueueNum > 0 && (isCounterRedeem ? targetCalledNumber > updatedCalledNumber : targetCalledNumber >= updatedCalledNumber)) {
+        updatedCalledNumber = targetCalledNumber;
         await saveQueueSettings(current.page_id, { currentCalledNumber: updatedCalledNumber });
         void processQueueProgression(current.page_id, updatedCalledNumber, publicBaseUrl(req));
       }
