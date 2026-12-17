@@ -166,6 +166,31 @@
           :default-open="true"
         />
       </div>
+
+      <!-- Button Interaction Mode: Tap vs Slide to Confirm (ActionButton single mode) -->
+      <div v-if="widget.type === 'ActionButton'" class="w-full flex flex-col gap-[8px] pt-[12px] border-t border-black/[0.06]">
+        <p class="font-707 font-medium text-[12px] leading-[16px] text-black">
+          {{ pick('Interaction', 'Interaksi Tombol') }}
+        </p>
+        <div class="grid grid-cols-2 gap-[6px] w-full">
+          <button
+            type="button"
+            @click="setInteractionMode('tap')"
+            :class="interactionMode === 'tap' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
+            class="h-[34px] px-[10px] rounded-[8px] text-[11.5px] font-707 cursor-pointer flex items-center justify-center"
+          >
+            {{ pick('Tap Button', 'Tombol Klik') }}
+          </button>
+          <button
+            type="button"
+            @click="setInteractionMode('slide')"
+            :class="interactionMode === 'slide' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
+            class="h-[34px] px-[10px] rounded-[8px] text-[11.5px] font-707 cursor-pointer flex items-center justify-center"
+          >
+            {{ pick('Slide to Confirm', 'Geser Konfirmasi') }}
+          </button>
+        </div>
+      </div>
     </div>
 
     <!-- Style Presets (Dual Mode) -->
@@ -481,10 +506,21 @@ const layoutMode = computed({
       secondaryActionType: props.widget.props?.secondaryActionType || 'modal',
       secondaryOpenInNewTab: props.widget.props?.secondaryOpenInNewTab ?? true,
       dualOrientation: props.widget.props?.dualOrientation || 'horizontal',
+      ...(val === 'dual' ? { interactionMode: 'tap' } : {}),
       ...(isHero.value ? { isCtaEnabled: true, showButton: true } : {})
     });
   }
 });
+
+const interactionMode = computed<'tap' | 'slide'>(() =>
+  props.widget.props?.interactionMode === 'slide' ? 'slide' : 'tap'
+);
+
+function setInteractionMode(mode: 'tap' | 'slide') {
+  editorStore.updateWidgetProps(props.widget.id, {
+    interactionMode: mode
+  });
+}
 
 const dualOrientation = computed({
   get: () => props.widget.props?.dualOrientation || 'horizontal',

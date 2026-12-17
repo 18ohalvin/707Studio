@@ -8,6 +8,8 @@
  * number alone is never treated as a limit.
  */
 
+import { generateTimeSlotsForWidget } from './timeSlotHelpers.js';
+
 export interface SlotDef {
   widget: string;
   option: string;
@@ -50,8 +52,28 @@ export function slotDefsFromDesign(design: any): Map<string, SlotDef> {
     widgets.push(...design.widget_tree);
   }
 
+  const eventConfig =
+    design?.page_settings?.eventConfig ||
+    (Array.isArray(design?.pages) ? design.pages[0]?.page_settings?.eventConfig : undefined);
+
   for (const w of widgets) {
-    if (w?.type !== 'MultipleChoice' || !w.id) continue;
+    if (!w?.id) continue;
+    if (w.type === 'TimeSlotPicker') {
+      const slots = generateTimeSlotsForWidget(w.props, eventConfig);
+      for (const s of slots) {
+        defs.set(slotKey(String(w.id), s.optionId), {
+          widget: String(w.id),
+          option: s.optionId,
+          label: s.fullLabel,
+          capacity: s.capacity,
+          pooled: false,
+          closed: s.closed,
+          waitlist: w.props?.waitlistEnabled === true
+        });
+      }
+      continue;
+    }
+    if (w.type !== 'MultipleChoice') continue;
     const limited = w.props?.limitPlaces === true;
     const isOverall = w.props?.capacityMode === 'overall';
     const shared = parseCapacity(w.props?.globalSlotsCapacity);

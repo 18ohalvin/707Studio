@@ -436,6 +436,20 @@
       @close="editorStore.isEngravingSidebarOpen = false"
     />
 
+    <!-- Time Slot Picker Setup Sidebar Drawer -->
+    <TimeSlotSetupSidebar
+      @click.stop
+      :is-open="editorStore.isTimeSlotSidebarOpen"
+      @close="editorStore.isTimeSlotSidebarOpen = false"
+    />
+
+    <!-- Rules Briefing Slides Setup Sidebar Drawer -->
+    <RulesBriefingSetupSidebar
+      @click.stop
+      :is-open="editorStore.isRulesBriefingSidebarOpen"
+      @close="editorStore.isRulesBriefingSidebarOpen = false"
+    />
+
     <!-- Pop Up Modal Setup Sidebar Drawer (Figma Node 276:4722) -->
     <ModalSetupSidebar 
       @click.stop
@@ -515,6 +529,8 @@ import DocumentSetupSidebar from './DocumentSetupSidebar.vue';
 import AccessVerificationSetupSidebar from './AccessVerificationSetupSidebar.vue';
 import MenuCatalogSetupSidebar from './MenuCatalogSetupSidebar.vue';
 import EngravingSetupSidebar from './EngravingSetupSidebar.vue';
+import TimeSlotSetupSidebar from './TimeSlotSetupSidebar.vue';
+import RulesBriefingSetupSidebar from './RulesBriefingSetupSidebar.vue';
 import ModalSetupSidebar from './ModalSetupSidebar.vue';
 import EPassSetupSidebar from './EPassSetupSidebar.vue';
 import TicketSetupSidebar from './TicketSetupSidebar.vue';

@@ -874,6 +874,22 @@ const interactiveWidgets = computed(() => [
     onClick: () => editorStore.addWidget('EngravingOrder')
   },
   {
+    id: 'time-slot-picker',
+    title: pick('Time Slot Picker', 'Jadwal Kunjungan'),
+    subtitle: pick('Date & hourly sessions', 'Tanggal & sesi per jam'),
+    icon: Clock,
+    dragPayload: { type: 'TimeSlotPicker' as WidgetType, label: 'Time Slot Picker' },
+    onClick: () => editorStore.addWidget('TimeSlotPicker')
+  },
+  {
+    id: 'rules-briefing',
+    title: pick('Rules Briefing', 'Panduan Acara'),
+    subtitle: pick('Interactive 2.0 slides', 'Slide aturan 2.0 interaktif'),
+    icon: ShieldCheck,
+    dragPayload: { type: 'RulesBriefing' as WidgetType, label: 'Rules Briefing' },
+    onClick: () => editorStore.addWidget('RulesBriefing')
+  },
+  {
     id: 'ticket-pdf',
     title: pick('Ticket (PDF)', 'Tiket (PDF)'),
     subtitle: pick('Downloadable pass', 'Tiket siap unduh'),

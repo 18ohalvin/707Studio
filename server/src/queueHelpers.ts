@@ -105,6 +105,9 @@ export interface CampaignRulesConfig {
     /** Concurrent active engraving/service stations (1 = single engraver, 2+ = multi-station FIFO). */
     engravingStations?: number;
     strictEventDate: boolean;
+    strictTimeSlot?: boolean;
+    slotEarlyGraceMinutes?: number;
+    slotAllowLateUntilEnd?: boolean;
     strictStatus: boolean;
     doorHoursEnabled: boolean;
     doorOpenTime: string;
@@ -194,6 +197,9 @@ export const DEFAULT_CAMPAIGN_RULES: CampaignRulesConfig = {
     scanMode: 'reentry',
     doorFlowMode: 'separate',
     strictEventDate: false,
+    strictTimeSlot: true,
+    slotEarlyGraceMinutes: 30,
+    slotAllowLateUntilEnd: true,
     strictStatus: false,
     doorHoursEnabled: false,
     doorOpenTime: '10:00',

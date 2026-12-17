@@ -147,6 +147,9 @@ function findPrimaryCtaWidgets(page: ActivationPage): WidgetItem[] {
   const engravingCtas = widgets.filter(w => w.type === 'EngravingOrder' && !w.isHidden);
   if (engravingCtas.length > 0) return engravingCtas;
 
+  const rulesBriefingCtas = widgets.filter(w => w.type === 'RulesBriefing' && !w.isHidden);
+  if (rulesBriefingCtas.length > 0) return rulesBriefingCtas;
+
   const actionButtons = widgets.filter(w => w.type === 'ActionButton' && !w.isHidden);
   if (actionButtons.length > 0) return actionButtons;
 
@@ -273,7 +276,8 @@ export function extractPagePorts(
     const isVerification = w.type === 'AccessVerification';
     const isMenuCatalog = w.type === 'MenuCatalog';
     const isEngraving = w.type === 'EngravingOrder';
-    const isDual = !isVerification && !isMenuCatalog && !isEngraving && w.props?.layoutMode === 'dual';
+    const isRulesBriefing = w.type === 'RulesBriefing';
+    const isDual = !isVerification && !isMenuCatalog && !isEngraving && !isRulesBriefing && w.props?.layoutMode === 'dual';
 
     // Primary button (Top branch when dual)
     const rawMenuLabel = isMenuCatalog
@@ -290,18 +294,22 @@ export function extractPagePorts(
           ? effectiveMenuLabel
           : isEngraving
             ? (w.props?.confirmLabel ?? 'CONFIRM')
-            : isHero
-              ? (w.props?.buttonText ?? w.props?.ctaLabel ?? w.props?.label)
-              : (w.props?.label ?? w.props?.buttonText ?? w.props?.ctaLabel),
+            : isRulesBriefing
+              ? (w.props?.agreeSlideLabel ?? 'SLIDE TO AGREE')
+              : isHero
+                ? (w.props?.buttonText ?? w.props?.ctaLabel ?? w.props?.label)
+                : (w.props?.label ?? w.props?.buttonText ?? w.props?.ctaLabel),
       isVerification
         ? 'VERIFY & CONTINUE'
         : isMenuCatalog
           ? (campaignHasQueue ? 'JOIN QUEUE' : 'CONTINUE')
           : isEngraving
             ? 'CONFIRM'
-            : (isDual ? 'YES' : 'CONTINUE')
+            : isRulesBriefing
+              ? 'SLIDE TO AGREE'
+              : (isDual ? 'YES' : 'CONTINUE')
     );
-    const primaryAction = (isVerification || isMenuCatalog)
+    const primaryAction = (isVerification || isMenuCatalog || isRulesBriefing)
       ? 'submit'
       : (normalizeCtaAction(w.props?.actionType ?? w.props?.ctaActionType) || 'submit');
     let primaryTargetRaw = String(w.props?.targetPageId || w.props?.ctaTargetPageId || '').trim();

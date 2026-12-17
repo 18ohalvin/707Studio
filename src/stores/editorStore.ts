@@ -1,6 +1,8 @@
 import { uploadMediaDirectly } from '../services/mediaService.ts';
 import { createDefaultMenuCatalogProps } from '../utils/menuCatalogDefaults.ts';
 import { createDefaultEngravingOrderProps } from '../utils/engravingDefaults.ts';
+import { createDefaultTimeSlotPickerProps } from '../utils/timeSlotDefaults.ts';
+import { createDefaultRulesBriefingProps } from '../utils/rulesBriefingDefaults.ts';
 import { apiFetch, apiJson } from '../services/apiClient.ts';
 import { defineStore, acceptHMRUpdate } from 'pinia';
 import { ref, computed, watch, nextTick } from 'vue';
@@ -101,6 +103,11 @@ export function inferPageName(page: ActivationPage, pageIndex: number): string {
   // 2b. Custom Engraving Order
   if (tree.some(w => w.type === 'EngravingOrder')) {
     return 'Custom Engraving';
+  }
+
+  // 2c. Rules Briefing
+  if (tree.some(w => w.type === 'RulesBriefing')) {
+    return 'Event Rules';
   }
 
   // 3. Forms, Verification & Registration
@@ -415,6 +422,9 @@ export const useEditorStore = defineStore('editor', () => {
   const isVerificationSidebarOpen = ref<boolean>(false);
   const isMenuCatalogSidebarOpen = ref<boolean>(false);
   const isEngravingSidebarOpen = ref<boolean>(false);
+  const isTimeSlotSidebarOpen = ref<boolean>(false);
+  const isRulesBriefingSidebarOpen = ref<boolean>(false);
+  const previewGuestLocale = ref<'en' | 'id'>('en');
   const focusedMenuCatalogItemId = ref<string | null>(null);
   const draftEngravingOrder = ref<Array<{
     id: string;
@@ -1720,6 +1730,12 @@ export const useEditorStore = defineStore('editor', () => {
       case 'EngravingOrder':
         defaultProps = createDefaultEngravingOrderProps();
         break;
+      case 'TimeSlotPicker':
+        defaultProps = createDefaultTimeSlotPickerProps();
+        break;
+      case 'RulesBriefing':
+        defaultProps = createDefaultRulesBriefingProps();
+        break;
       case 'GuestEPass':
         defaultProps = {
           passMode: 'ticket',
@@ -1831,6 +1847,10 @@ export const useEditorStore = defineStore('editor', () => {
       openMenuCatalogSidebar();
     } else if (type === 'EngravingOrder') {
       openEngravingSidebar();
+    } else if (type === 'TimeSlotPicker') {
+      openTimeSlotSidebar();
+    } else if (type === 'RulesBriefing') {
+      openRulesBriefingSidebar();
     } else if (type === 'ModalOverlay') {
       openModalSidebar();
     } else if (type === 'GuestEPass' || type === 'LiveQueuePass') {
@@ -2217,10 +2237,11 @@ export const useEditorStore = defineStore('editor', () => {
           w.type === 'ActionButton' ||
           w.type === 'AccessVerification' ||
           w.type === 'EngravingOrder' ||
+          w.type === 'RulesBriefing' ||
           (w.type === 'MenuCatalog' && w.props?.isCtaEnabled !== false && w.props?.showButton !== false && w.props?.showStickyButton !== false) ||
           (w.type === 'HeroDrop' && (w.props?.isCtaEnabled || w.props?.showButton));
         if (!isCta) continue;
-        const action = (w.type === 'AccessVerification' || w.type === 'MenuCatalog')
+        const action = (w.type === 'AccessVerification' || w.type === 'MenuCatalog' || w.type === 'RulesBriefing')
           ? 'submit'
           : (normalizeCtaAction(w.props?.actionType ?? w.props?.ctaActionType) || 'submit');
         const explicitTarget = String(w.props?.targetPageId || w.props?.ctaTargetPageId || '').trim();
@@ -2296,7 +2317,7 @@ export const useEditorStore = defineStore('editor', () => {
 
     if (port.sourceKind === 'auto-cta') {
       const existingBuiltInCta = sourcePage.widget_tree.find(
-        w => !w.isHidden && (w.type === 'AccessVerification' || w.type === 'MenuCatalog' || w.type === 'EngravingOrder')
+        w => !w.isHidden && (w.type === 'AccessVerification' || w.type === 'MenuCatalog' || w.type === 'EngravingOrder' || w.type === 'RulesBriefing')
       );
       if (existingBuiltInCta) {
         existingBuiltInCta.props = {
@@ -2551,6 +2572,8 @@ export const useEditorStore = defineStore('editor', () => {
     isVerificationSidebarOpen.value = false;
     isMenuCatalogSidebarOpen.value = false;
     isEngravingSidebarOpen.value = false;
+    isTimeSlotSidebarOpen.value = false;
+    isRulesBriefingSidebarOpen.value = false;
     isModalSidebarOpen.value = false;
     isEPassSidebarOpen.value = false;
     isTicketSidebarOpen.value = false;
@@ -2600,6 +2623,8 @@ export const useEditorStore = defineStore('editor', () => {
     isVerificationSidebarOpen.value = false;
     isMenuCatalogSidebarOpen.value = false;
     isEngravingSidebarOpen.value = false;
+    isTimeSlotSidebarOpen.value = false;
+    isRulesBriefingSidebarOpen.value = false;
     isModalSidebarOpen.value = false;
     isEPassSidebarOpen.value = false;
     isTicketSidebarOpen.value = false;
@@ -2798,6 +2823,34 @@ export const useEditorStore = defineStore('editor', () => {
     isEngravingSidebarOpen.value = false;
   }
 
+  function openTimeSlotSidebar() {
+    isAddMenuOpen.value = false;
+    isWidgetSidebarOpen.value = false;
+    isMediaGalleryOpen.value = false;
+    closeRightInspectorSidebars();
+    closeLeftDrawersOnMobileOnly();
+    isPagesOpen.value = false;
+    isTimeSlotSidebarOpen.value = true;
+  }
+
+  function closeTimeSlotSidebar() {
+    isTimeSlotSidebarOpen.value = false;
+  }
+
+  function openRulesBriefingSidebar() {
+    isAddMenuOpen.value = false;
+    isWidgetSidebarOpen.value = false;
+    isMediaGalleryOpen.value = false;
+    closeRightInspectorSidebars();
+    closeLeftDrawersOnMobileOnly();
+    isPagesOpen.value = false;
+    isRulesBriefingSidebarOpen.value = true;
+  }
+
+  function closeRulesBriefingSidebar() {
+    isRulesBriefingSidebarOpen.value = false;
+  }
+
   function openModalSidebar() {
     isAddMenuOpen.value = false;
     isWidgetSidebarOpen.value = false;
@@ -2830,7 +2883,7 @@ export const useEditorStore = defineStore('editor', () => {
   // Other right-side inspectors give way so two right inspectors never overlap (Left Layers tree stays open!)
   watch(
     () => [isWidgetSidebarOpen.value, isMediaSidebarOpen.value, isTextSidebarOpen.value, isButtonSidebarOpen.value,
-    isChoiceSidebarOpen.value, isFormSidebarOpen.value, isDocumentSidebarOpen.value, isVerificationSidebarOpen.value, isMenuCatalogSidebarOpen.value, isEngravingSidebarOpen.value, isModalSidebarOpen.value, isEPassSidebarOpen.value, isEmailSidebarOpen.value],
+    isChoiceSidebarOpen.value, isFormSidebarOpen.value, isDocumentSidebarOpen.value, isVerificationSidebarOpen.value, isMenuCatalogSidebarOpen.value, isEngravingSidebarOpen.value, isTimeSlotSidebarOpen.value, isRulesBriefingSidebarOpen.value, isModalSidebarOpen.value, isEPassSidebarOpen.value, isEmailSidebarOpen.value],
     (open) => {
       if (open.some(Boolean)) isTicketSidebarOpen.value = false;
     }
@@ -2919,6 +2972,8 @@ export const useEditorStore = defineStore('editor', () => {
     isVerificationSidebarOpen.value = false;
     isMenuCatalogSidebarOpen.value = false;
     isEngravingSidebarOpen.value = false;
+    isTimeSlotSidebarOpen.value = false;
+    isRulesBriefingSidebarOpen.value = false;
     isModalSidebarOpen.value = false;
     isLayersOpen.value = false;
     isCommentMode.value = false;
@@ -3177,7 +3232,7 @@ export const useEditorStore = defineStore('editor', () => {
     const now = opts.now || new Date().toISOString();
     const ts = opts.ts || Date.now();
     const visible = (page.widget_tree || []).filter(w => !w.isHidden);
-    const existingBuiltInCta = visible.find(w => w.type === 'AccessVerification' || w.type === 'MenuCatalog' || w.type === 'EngravingOrder');
+    const existingBuiltInCta = visible.find(w => w.type === 'AccessVerification' || w.type === 'MenuCatalog' || w.type === 'EngravingOrder' || w.type === 'RulesBriefing');
     if (existingBuiltInCta) {
       existingBuiltInCta.props = {
         ...existingBuiltInCta.props,
@@ -4195,6 +4250,8 @@ export const useEditorStore = defineStore('editor', () => {
     isVerificationSidebarOpen.value = false;
     isMenuCatalogSidebarOpen.value = false;
     isEngravingSidebarOpen.value = false;
+    isTimeSlotSidebarOpen.value = false;
+    isRulesBriefingSidebarOpen.value = false;
     isModalSidebarOpen.value = false;
     isEPassSidebarOpen.value = false;
     isTicketSidebarOpen.value = false;
@@ -5366,6 +5423,9 @@ export const useEditorStore = defineStore('editor', () => {
     isVerificationSidebarOpen,
     isMenuCatalogSidebarOpen,
     isEngravingSidebarOpen,
+    isTimeSlotSidebarOpen,
+    isRulesBriefingSidebarOpen,
+    previewGuestLocale,
     focusedMenuCatalogItemId,
     draftMenuWishlist,
     draftEngravingOrder,
@@ -5436,6 +5496,10 @@ export const useEditorStore = defineStore('editor', () => {
     closeMenuCatalogSidebar,
     openEngravingSidebar,
     closeEngravingSidebar,
+    openTimeSlotSidebar,
+    closeTimeSlotSidebar,
+    openRulesBriefingSidebar,
+    closeRulesBriefingSidebar,
     openModalSidebar,
     closeModalSidebar,
     toggleModalSidebar,

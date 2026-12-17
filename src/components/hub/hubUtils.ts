@@ -424,7 +424,19 @@ export async function bulkDelete(ids: string[]): Promise<string[]> {
   return Array.isArray(json?.ids) ? json.ids : ids;
 }
 
-export type CheckInResult = 'admitted' | 'redeemed' | 'already' | 'invalid' | 'ambiguous' | 'checked_out' | 'capacity_exceeded' | 'wrong_date';
+export type CheckInResult =
+  | 'admitted'
+  | 'redeemed'
+  | 'already'
+  | 'invalid'
+  | 'ambiguous'
+  | 'checked_out'
+  | 'capacity_exceeded'
+  | 'wrong_date'
+  | 'wrong_day'
+  | 'too_early'
+  | 'slot_expired'
+  | 'slot_already_used';
 
 /** Formats today's date into ISO, full British English, and short formats for strict date matching. */
 export function getTodayDateStrings(refDate: Date = new Date()): {
@@ -594,7 +606,7 @@ export function totalInsideGuests(rows: Submission[]): number {
   }, 0);
 }
 
-export async function checkInCode(code: string, pageIds: string[] | null, mode: 'in' | 'out', operator: string, partySize?: number): Promise<{ result: CheckInResult; counterRedeem?: boolean; data?: Submission; currentCalledNumber?: number; error?: string }> {
+export async function checkInCode(code: string, pageIds: string[] | null, mode: 'in' | 'out', operator: string, partySize?: number): Promise<{ result: CheckInResult; counterRedeem?: boolean; slotMeta?: any; data?: Submission; currentCalledNumber?: number; error?: string }> {
   return apiJson('/api/submissions/check-in', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -743,6 +755,9 @@ export interface CampaignRulesConfig {
     doorFlowMode?: 'separate' | 'counter_redeem' | 'smart_single' | 'service_dropoff' | 'service_line';
     engravingStations?: number;
     strictEventDate: boolean;
+    strictTimeSlot?: boolean;
+    slotEarlyGraceMinutes?: number;
+    slotAllowLateUntilEnd?: boolean;
     strictStatus: boolean;
     doorHoursEnabled: boolean;
     doorOpenTime: string;
@@ -834,6 +849,9 @@ export function createDefaultCampaignRules(): CampaignRulesConfig {
       doorFlowMode: 'separate',
       engravingStations: 1,
       strictEventDate: false,
+      strictTimeSlot: true,
+      slotEarlyGraceMinutes: 30,
+      slotAllowLateUntilEnd: true,
       strictStatus: false,
       doorHoursEnabled: false,
       doorOpenTime: '10:00',

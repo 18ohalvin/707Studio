@@ -14,9 +14,25 @@
 
     <!-- Compact Pixelmator Single-Row Header -->
     <div class="flex items-center justify-between gap-2 px-[16px] pt-[14px] pb-[11px] shrink-0 w-full border-b-[0.5px] border-[#f0f0f0]">
-      <p class="font-sans font-medium text-[14px] leading-[18px] tracking-[-0.012em] text-black whitespace-nowrap">
-        {{ pick('Choices', 'Pengaturan Pilihan') }}
-      </p>
+      <div class="flex items-center gap-2 min-w-0">
+        <p class="font-sans font-medium text-[14px] leading-[18px] tracking-[-0.012em] text-black whitespace-nowrap">
+          {{ pick('Choices', 'Pengaturan Pilihan') }}
+        </p>
+        <div v-if="isBilingualCampaign" class="inline-flex rounded-[7px] bg-black/[0.05] p-[2px]">
+          <button
+            type="button"
+            @click="editorStore.previewGuestLocale = 'en'"
+            class="px-[8px] py-[2px] text-[10.5px] font-medium rounded-[5px] cursor-pointer transition-colors"
+            :class="editorStore.previewGuestLocale !== 'id' ? 'bg-white text-black shadow-xs' : 'text-neutral-500'"
+          >EN</button>
+          <button
+            type="button"
+            @click="editorStore.previewGuestLocale = 'id'"
+            class="px-[8px] py-[2px] text-[10.5px] font-medium rounded-[5px] cursor-pointer transition-colors"
+            :class="editorStore.previewGuestLocale === 'id' ? 'bg-white text-black shadow-xs' : 'text-neutral-500'"
+          >ID</button>
+        </div>
+      </div>
       <button
         type="button"
         @click="$emit('close')"
@@ -1096,10 +1112,23 @@ const variantLabel = computed(() => {
   return match ? match.label : pick('Choice Block', 'Blok Pilihan');
 });
 
+const isBilingualCampaign = computed(() =>
+  Boolean((editorStore.currentPage?.page_settings as any)?.bilingualEnabled || (editorStore.pages[0]?.page_settings as any)?.bilingualEnabled)
+);
+const isEditingId = computed(() => isBilingualCampaign.value && editorStore.previewGuestLocale === 'id');
+
 const title = computed({
-  get: () => currentWidget.value?.props.title || '',
+  get: () => isEditingId.value
+    ? (currentWidget.value?.props?.i18n?.id?.title ?? '')
+    : (currentWidget.value?.props.title || ''),
   set: (val: string) => {
-    if (currentWidget.value) {
+    if (!currentWidget.value) return;
+    if (isEditingId.value) {
+      const prev = currentWidget.value.props.i18n || {};
+      editorStore.updateWidgetProps(currentWidget.value.id, {
+        i18n: { ...prev, id: { ...(prev.id || {}), title: val } }
+      });
+    } else {
       editorStore.updateWidgetProps(currentWidget.value.id, { title: val });
     }
   }
@@ -1141,9 +1170,17 @@ function selectOptionTypography(id: string) {
 }
 
 const subtitle = computed({
-  get: () => currentWidget.value?.props.subtitle || '',
+  get: () => isEditingId.value
+    ? (currentWidget.value?.props?.i18n?.id?.subtitle ?? '')
+    : (currentWidget.value?.props.subtitle || ''),
   set: (val: string) => {
-    if (currentWidget.value) {
+    if (!currentWidget.value) return;
+    if (isEditingId.value) {
+      const prev = currentWidget.value.props.i18n || {};
+      editorStore.updateWidgetProps(currentWidget.value.id, {
+        i18n: { ...prev, id: { ...(prev.id || {}), subtitle: val } }
+      });
+    } else {
       editorStore.updateWidgetProps(currentWidget.value.id, { subtitle: val });
     }
   }
@@ -1163,9 +1200,17 @@ const isDisclaimerVariant = computed(() =>
 );
 
 const disclaimerBody = computed({
-  get: () => currentWidget.value?.props.disclaimerBody || '',
+  get: () => isEditingId.value
+    ? (currentWidget.value?.props?.i18n?.id?.disclaimerBody ?? '')
+    : (currentWidget.value?.props.disclaimerBody || ''),
   set: (val: string) => {
-    if (currentWidget.value) {
+    if (!currentWidget.value) return;
+    if (isEditingId.value) {
+      const prev = currentWidget.value.props.i18n || {};
+      editorStore.updateWidgetProps(currentWidget.value.id, {
+        i18n: { ...prev, id: { ...(prev.id || {}), disclaimerBody: val } }
+      });
+    } else {
       editorStore.updateWidgetProps(currentWidget.value.id, { disclaimerBody: val });
     }
   }

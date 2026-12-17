@@ -2008,6 +2008,10 @@
               class="mt-2.5 px-3 py-0.5 rounded-full text-[12px] font-semibold animate-apple-scale"
               :class="isDark ? 'bg-white text-[#111111]' : 'bg-[#111111] text-white'"
             >{{ result.vipLabel || customVipLabel }}</span>
+            <span
+              v-if="result.backToBackBadge"
+              class="mt-2.5 px-3 py-1 rounded-full text-[11.5px] font-semibold tracking-[0.02em] bg-[#0D72CB] text-white animate-apple-scale"
+            >{{ result.backToBackBadge }}</span>
             <p class="text-[15.5px] mt-3 max-w-[460px] leading-snug" :class="isDark ? 'text-white/75' : 'text-[#52525b]'">
               {{ result.detail }}
             </p>
@@ -2601,7 +2605,7 @@ const upcomingQueueGuests = computed(() => {
 });
 
 type ScanKind = CheckInResult | 'waitlisted' | 'declined' | 'pending' | 'error';
-interface ScanResult { kind: ScanKind; name: string; detail: string; vip: boolean; vipLabel?: string; tail: string; hold: number }
+interface ScanResult { kind: ScanKind; name: string; detail: string; vip: boolean; vipLabel?: string; backToBackBadge?: string; tail: string; hold: number }
 const result = ref<ScanResult | null>(null);
 const isSuccessResult = computed(() => result.value?.kind === 'admitted' || result.value?.kind === 'checked_out');
 const pending = ref<Submission | null>(null);
@@ -3178,6 +3182,7 @@ const resultTheme = computed(() => {
         title: pick('Entry Blocked', 'Masuk Ditolak')
       };
     case 'wrong_date':
+    case 'wrong_day':
       return {
         accent: dark ? '#FB7185' : '#BE123C',
         ambienceStyle: {
@@ -3192,6 +3197,54 @@ const resultTheme = computed(() => {
         ringSoftClass: 'border-rose-500/15',
         kicker: pick('Wrong Day', 'Salah Hari'),
         title: pick('Not Valid Today', 'Tidak Berlaku Hari Ini')
+      };
+    case 'too_early':
+      return {
+        accent: dark ? '#FBBF24' : '#B45309',
+        ambienceStyle: {
+          background: dark
+            ? 'radial-gradient(ellipse 68% 62% at 50% 42%, rgba(245,158,11,0.32) 0%, transparent 76%)'
+            : 'radial-gradient(ellipse 68% 62% at 50% 42%, rgba(245,158,11,0.20) 0%, transparent 76%)'
+        },
+        edgeGlowStyle: {
+          boxShadow: dark ? 'inset 0 0 90px rgba(245,158,11,0.26)' : 'inset 0 0 90px rgba(217,119,6,0.14)'
+        },
+        ringClass: 'border-amber-500/30',
+        ringSoftClass: 'border-amber-500/15',
+        kicker: pick('Too Early', 'Terlalu Awal'),
+        title: pick('Slot Not Open Yet', 'Sesi Belum Dibuka')
+      };
+    case 'slot_expired':
+      return {
+        accent: dark ? '#FB7185' : '#BE123C',
+        ambienceStyle: {
+          background: dark
+            ? 'radial-gradient(ellipse 68% 62% at 50% 42%, rgba(225,29,72,0.36) 0%, transparent 78%)'
+            : 'radial-gradient(ellipse 68% 62% at 50% 42%, rgba(225,29,72,0.20) 0%, transparent 78%)'
+        },
+        edgeGlowStyle: {
+          boxShadow: dark ? 'inset 0 0 90px rgba(225,29,72,0.32)' : 'inset 0 0 90px rgba(190,18,60,0.16)'
+        },
+        ringClass: 'border-rose-500/30',
+        ringSoftClass: 'border-rose-500/15',
+        kicker: pick('Slot Ended', 'Sesi Berakhir'),
+        title: pick('Time Slot Expired', 'Jadwal Sudah Lewat')
+      };
+    case 'slot_already_used':
+      return {
+        accent: dark ? '#FBBF24' : '#B45309',
+        ambienceStyle: {
+          background: dark
+            ? 'radial-gradient(ellipse 68% 62% at 50% 42%, rgba(245,158,11,0.32) 0%, transparent 76%)'
+            : 'radial-gradient(ellipse 68% 62% at 50% 42%, rgba(245,158,11,0.20) 0%, transparent 76%)'
+        },
+        edgeGlowStyle: {
+          boxShadow: dark ? 'inset 0 0 90px rgba(245,158,11,0.26)' : 'inset 0 0 90px rgba(217,119,6,0.14)'
+        },
+        ringClass: 'border-amber-500/30',
+        ringSoftClass: 'border-amber-500/15',
+        kicker: pick('Already Scanned', 'Sudah Scan Sesi Ini'),
+        title: pick('Slot Already Used', 'Slot Sudah Dipakai')
       };
     case 'pending':
       return {
@@ -3266,10 +3319,14 @@ const frameColor = computed(() => {
   switch (result.value?.kind) {
     case 'admitted': return 'border-[#38BDF8]';
     case 'already':
+    case 'too_early':
+    case 'slot_already_used':
     case 'ambiguous': return 'border-amber-300';
     case 'capacity_exceeded':
       return 'border-rose-300';
     case 'wrong_date':
+    case 'wrong_day':
+    case 'slot_expired':
     case 'invalid':
     case 'pending':
     case 'waitlisted':
@@ -3346,21 +3403,37 @@ async function submitCode(raw: string, partySize: number = 1, loaderStartedAt?: 
     const isRedeemed = rawKind === 'redeemed' || Boolean(res.counterRedeem);
     const kind: ScanKind = isRedeemed ? 'admitted' : rawKind;
     let detail = '';
+    let backToBackBadge = '';
     if (kind === 'admitted') {
       const partyCount = guest?.party_size && Number(guest.party_size) > 1 ? Number(guest.party_size) : 0;
       const assignedNum = guest ? getGuestQueueNumber(guest) : 0;
       const assignedTag = assignedNum > 0 ? `#${String(assignedNum).padStart(3, '0')}` : '';
-      detail = isRedeemed
-        ? pick('Checked in & completed at {time}', 'Masuk & selesai pukul {time}', { time: formatTime(guest?.checked_in_at) })
-        : (isServiceLineFlow.value
-          ? pick('{num}Added to engraving line at {time}', '{num}Masuk barisan ukir pukul {time}', { num: assignedTag ? `Queue ${assignedTag} · ` : '', time: formatTime(guest?.checked_in_at) })
-          : (isServiceFlow.value
-            ? (guest?.queue_status === 'engraving'
-              ? pick('{num}Now Engraving · Drop-off at {time}', '{num}Sedang Diukir · Drop-off pukul {time}', { num: assignedTag ? `Queue ${assignedTag} · ` : '', time: formatTime(guest?.checked_in_at) })
-              : pick('{num}Added to engraving queue at {time}', '{num}Masuk antrean ukir pukul {time}', { num: assignedTag ? `Queue ${assignedTag} · ` : '', time: formatTime(guest?.checked_in_at) }))
-            : (partyCount
-              ? pick('Checked in at {time} ({count} guests)', 'Check-in pukul {time} ({count} orang)', { time: formatTime(guest?.checked_in_at), count: partyCount })
-              : pick('Checked in at {time}', 'Check-in pukul {time}', { time: formatTime(guest?.checked_in_at) }))));
+      const slotInfo = res.slotMeta?.matchedSlot;
+      if (slotInfo) {
+        const remMin = Number(res.slotMeta?.remainingMinutes);
+        detail = remMin > 0
+          ? pick('Slot {slot} · {mins}m remaining', 'Sesi {slot} · sisa {mins} mnt', { slot: slotInfo.label, mins: remMin })
+          : pick('Slot {slot} · Admitted at {time}', 'Sesi {slot} · Masuk pukul {time}', { slot: slotInfo.label, time: formatTime(guest?.checked_in_at) });
+        if (res.slotMeta?.nextConsecutiveSlot) {
+          backToBackBadge = pick(
+            'BACK-TO-BACK · NEXT SLOT {next}',
+            'BERUNTUN · SESI BERIKUTNYA {next}',
+            { next: res.slotMeta.nextConsecutiveSlot.label }
+          );
+        }
+      } else {
+        detail = isRedeemed
+          ? pick('Checked in & completed at {time}', 'Masuk & selesai pukul {time}', { time: formatTime(guest?.checked_in_at) })
+          : (isServiceLineFlow.value
+            ? pick('{num}Added to engraving line at {time}', '{num}Masuk barisan ukir pukul {time}', { num: assignedTag ? `Queue ${assignedTag} · ` : '', time: formatTime(guest?.checked_in_at) })
+            : (isServiceFlow.value
+              ? (guest?.queue_status === 'engraving'
+                ? pick('{num}Now Engraving · Drop-off at {time}', '{num}Sedang Diukir · Drop-off pukul {time}', { num: assignedTag ? `Queue ${assignedTag} · ` : '', time: formatTime(guest?.checked_in_at) })
+                : pick('{num}Added to engraving queue at {time}', '{num}Masuk antrean ukir pukul {time}', { num: assignedTag ? `Queue ${assignedTag} · ` : '', time: formatTime(guest?.checked_in_at) }))
+              : (partyCount
+                ? pick('Checked in at {time} ({count} guests)', 'Check-in pukul {time} ({count} orang)', { time: formatTime(guest?.checked_in_at), count: partyCount })
+                : pick('Checked in at {time}', 'Check-in pukul {time}', { time: formatTime(guest?.checked_in_at) }))));
+      }
 
       const serverCalled = Number(res.currentCalledNumber);
       const qNum = guest ? getGuestQueueNumber(guest) : 0;
@@ -3369,7 +3442,10 @@ async function submitCode(raw: string, partySize: number = 1, loaderStartedAt?: 
         currentCalledNumber.value = nextCalled;
       }
     } else if (kind === 'capacity_exceeded') detail = res.error || pick('Room is full. Entry is currently blocked.', 'Ruangan penuh. Akses masuk sementara ditahan.');
-    else if (kind === 'wrong_date') detail = res.error || pick('Pass is not valid for today ({today}).', 'Tiket tidak berlaku untuk hari ini ({today}).', { today: todayDisplay.value });
+    else if (kind === 'wrong_date' || kind === 'wrong_day') detail = res.error || pick('Pass is not valid for today ({today}).', 'Tiket tidak berlaku untuk hari ini ({today}).', { today: todayDisplay.value });
+    else if (kind === 'too_early') detail = res.error || pick('Check-in for this slot has not opened yet.', 'Check-in untuk sesi ini belum dibuka.');
+    else if (kind === 'slot_expired') detail = res.error || pick('This booked time slot has already ended.', 'Sesi waktu yang dipesan sudah berakhir.');
+    else if (kind === 'slot_already_used') detail = res.error || pick('This QR was already scanned for the active time slot.', 'QR ini sudah dipakai untuk sesi aktif ini.');
     else if (kind === 'already') {
       detail = guest?.checked_in_by
         ? pick('First check-in at {time} · by {by}', 'Check-in pertama pukul {time} · oleh {by}', { time: formatTime(guest?.checked_in_at), by: guest.checked_in_by })
@@ -3395,6 +3471,7 @@ async function submitCode(raw: string, partySize: number = 1, loaderStartedAt?: 
       detail,
       vip: Boolean(guest && isVip(guest)),
       vipLabel: guest && isVip(guest) ? vipBadgeText(guest) : '',
+      backToBackBadge: backToBackBadge || undefined,
       tail: guest ? codeTail(guest) : '',
       hold: kind === 'admitted' || kind === 'checked_out' ? HOLD_OK_MS : HOLD_PROBLEM_MS
     });

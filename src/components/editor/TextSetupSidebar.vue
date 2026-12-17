@@ -29,6 +29,24 @@
 
     <!-- Section 0: Text Content Input (Direct access from sidebar) -->
     <div class="content-stretch flex flex-col gap-[12px] items-start p-[24px] shrink-0 w-full border-b border-[#f0f0f0]">
+      <div v-if="isBilingualCampaign" class="flex items-center justify-between w-full">
+        <span class="font-707 text-[11px] font-medium text-neutral-500 uppercase">{{ pick('Copy Language', 'Bahasa Teks') }}</span>
+        <div class="inline-flex rounded-[7px] bg-black/[0.05] p-[2px]">
+          <button
+            type="button"
+            @click="editorStore.previewGuestLocale = 'en'"
+            class="px-[10px] py-[3px] text-[11px] font-medium rounded-[5px] cursor-pointer transition-colors"
+            :class="editorStore.previewGuestLocale !== 'id' ? 'bg-white text-black shadow-xs' : 'text-neutral-500'"
+          >EN</button>
+          <button
+            type="button"
+            @click="editorStore.previewGuestLocale = 'id'"
+            class="px-[10px] py-[3px] text-[11px] font-medium rounded-[5px] cursor-pointer transition-colors"
+            :class="editorStore.previewGuestLocale === 'id' ? 'bg-white text-black shadow-xs' : 'text-neutral-500'"
+          >ID</button>
+        </div>
+      </div>
+
       <div class="flex flex-col gap-[6px] w-full">
         <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
           {{ hasBodyText ? pick('Heading', 'Judul') : pick('Text Content', 'Isi Teks') }}
@@ -273,19 +291,40 @@ const hasBodyText = computed(() => {
   return Boolean(p?.hasBody || p?.variant === 'title-body' || p?.bodyText !== undefined);
 });
 
+const isBilingualCampaign = computed(() =>
+  Boolean((editorStore.currentPage?.page_settings as any)?.bilingualEnabled || (editorStore.pages[0]?.page_settings as any)?.bilingualEnabled)
+);
+const isEditingId = computed(() => isBilingualCampaign.value && editorStore.previewGuestLocale === 'id');
+
 const textContent = computed({
-  get: () => targetWidget.value?.props?.text || '',
+  get: () => isEditingId.value
+    ? (targetWidget.value?.props?.i18n?.id?.text ?? '')
+    : (targetWidget.value?.props?.text || ''),
   set: (val: string) => {
-    if (targetWidget.value) {
+    if (!targetWidget.value) return;
+    if (isEditingId.value) {
+      const prev = targetWidget.value.props?.i18n || {};
+      editorStore.updateWidgetProps(targetWidget.value.id, {
+        i18n: { ...prev, id: { ...(prev.id || {}), text: val } }
+      });
+    } else {
       editorStore.updateWidgetProps(targetWidget.value.id, { text: val });
     }
   }
 });
 
 const bodyTextContent = computed({
-  get: () => targetWidget.value?.props?.bodyText || '',
+  get: () => isEditingId.value
+    ? (targetWidget.value?.props?.i18n?.id?.bodyText ?? '')
+    : (targetWidget.value?.props?.bodyText || ''),
   set: (val: string) => {
-    if (targetWidget.value) {
+    if (!targetWidget.value) return;
+    if (isEditingId.value) {
+      const prev = targetWidget.value.props?.i18n || {};
+      editorStore.updateWidgetProps(targetWidget.value.id, {
+        i18n: { ...prev, id: { ...(prev.id || {}), bodyText: val } }
+      });
+    } else {
       editorStore.updateWidgetProps(targetWidget.value.id, { bodyText: val });
     }
   }

@@ -1161,6 +1161,82 @@
               </div>
             </div>
 
+            <!-- Card 1c: Time-Slot Entry Enforcement (Auto-active when campaign uses TimeSlotPicker) -->
+            <div class="flex flex-col gap-2">
+              <div :class="externalSectionHeaderClass">
+                <span :class="externalSectionTitleClass">{{ pick('Time-Slot Entry Window', 'Jendela Waktu Slot Masuk') }}</span>
+              </div>
+
+              <div :class="groupedCardClass">
+                <div class="px-4 py-3.5 flex flex-col gap-3">
+                  <div class="flex items-center justify-between gap-4">
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="text-[13px] font-medium leading-snug">{{ pick('Strict Time-Slot Validation', 'Validasi Jam Slot Ketat') }}</span>
+                        <span
+                          v-if="rules.door.strictTimeSlot !== false"
+                          class="px-2 py-0.5 rounded-full text-[10.5px] font-semibold tabular-nums"
+                          :class="isDark ? 'bg-[#0D72CB]/20 text-[#7CC0F7]' : 'bg-[#0D72CB]/10 text-[#0D72CB]'"
+                        >
+                          -{{ rules.door.slotEarlyGraceMinutes ?? 30 }}m
+                        </span>
+                      </div>
+                      <div class="text-[11.5px] mt-0.5 leading-snug" :class="mutedTextClass">
+                        {{ pick('Validate guest QR against their booked 1-hour entry slot & track each slot individually (supports up to 4 slots/day on 1 QR).', 'Validasi QR tamu sesuai jam slot yang dipesan & lacak per slot secara terpisah (mendukung hingga 4 slot/hari pada 1 QR).') }}
+                      </div>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                      <input
+                        type="checkbox"
+                        :checked="rules.door.strictTimeSlot !== false"
+                        @change="rules.door.strictTimeSlot = ($event.target as HTMLInputElement).checked"
+                        class="sr-only peer"
+                      />
+                      <div :class="toggleTrackClass" />
+                    </label>
+                  </div>
+
+                  <RuleExpand>
+                    <div v-if="rules.door.strictTimeSlot !== false" class="flex flex-col gap-3 pt-1 border-t" :class="isDark ? 'border-white/[0.06]' : 'border-black/[0.06]'">
+                      <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+                        <span class="text-[12px] font-medium" :class="mutedTextClass">{{ pick('Early check-in opens before slot', 'Check-in dibuka lebih awal') }}</span>
+                        <div class="studio-segmented-track w-fit shrink-0" :class="isDark ? 'is-dark' : ''">
+                          <button
+                            v-for="mins in [0, 15, 30, 45, 60]"
+                            :key="mins"
+                            type="button"
+                            @click="rules.door.slotEarlyGraceMinutes = mins"
+                            class="studio-segmented-tab h-[26px] px-2.5 text-[11px] cursor-pointer tabular-nums"
+                            :class="[isDark ? 'is-dark' : '', (rules.door.slotEarlyGraceMinutes ?? 30) === mins ? 'is-active' : '']"
+                          >
+                            {{ mins === 0 ? pick('Exact', 'Tepat') : `${mins}m` }}
+                          </button>
+                        </div>
+                      </div>
+
+                      <div class="flex items-center justify-between gap-4">
+                        <div class="min-w-0 flex-1">
+                          <span class="text-[12px] font-medium">{{ pick('Allow late entry until slot ends', 'Izinkan masuk terlambat sampai sesi berakhir') }}</span>
+                          <div class="text-[11px] leading-snug" :class="mutedTextClass">
+                            {{ pick('Late guests can still enter during their booked hour with remaining time (no extension).', 'Tamu terlambat tetap bisa masuk selama slot masih berjalan tanpa perpanjangan waktu.') }}
+                          </div>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                          <input
+                            type="checkbox"
+                            :checked="rules.door.slotAllowLateUntilEnd !== false"
+                            @change="rules.door.slotAllowLateUntilEnd = ($event.target as HTMLInputElement).checked"
+                            class="sr-only peer"
+                          />
+                          <div :class="toggleTrackClass" />
+                        </label>
+                      </div>
+                    </div>
+                  </RuleExpand>
+                </div>
+              </div>
+            </div>
+
             <!-- Card 2: Capacity & Queue Numbers -->
             <div class="flex flex-col gap-2">
               <div :class="externalSectionHeaderClass">

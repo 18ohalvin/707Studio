@@ -26,7 +26,79 @@ export type WidgetType =
   | 'DocumentUpload'
   | 'AccessVerification'
   | 'MenuCatalog'
-  | 'EngravingOrder';
+  | 'EngravingOrder'
+  | 'TimeSlotPicker'
+  | 'RulesBriefing';
+
+export type RulesBriefingVisualPreset = 'entry_qr' | 'session_timer' | 'venue_rules' | 'sales_final';
+
+export interface RulesBriefingSlide {
+  id: string;
+  visualPreset: RulesBriefingVisualPreset;
+  eyebrow: string;
+  title: string;
+  subtitle?: string;
+  points: string[];
+  i18n?: {
+    id?: {
+      eyebrow?: string;
+      title?: string;
+      subtitle?: string;
+      points?: string[];
+    };
+  };
+}
+
+export interface RulesBriefingProps {
+  slides: RulesBriefingSlide[];
+  nextButtonLabel?: string;
+  agreeSlideLabel?: string;
+  fullTermsLinkLabel?: string;
+  fullTermsTitle?: string;
+  fullTermsBody?: string;
+  /** Which slide index to preview while designing inside Studio (0..N-1). */
+  editorPreviewSlide?: number;
+  /** Navigation action after guest completes Slide-to-Agree on the final slide. */
+  actionType?: 'next_page' | 'submit';
+  targetPageId?: string;
+  i18n?: {
+    id?: {
+      nextButtonLabel?: string;
+      agreeSlideLabel?: string;
+      fullTermsLinkLabel?: string;
+      fullTermsTitle?: string;
+      fullTermsBody?: string;
+    };
+  };
+}
+
+export interface TimeSlotPickerProps {
+  title?: string;
+  subtitle?: string;
+  titleTypographyStyle?: 'headline-1' | 'heading-1' | 'heading-2' | 'heading-3' | 'heading-4';
+  startDate: string;
+  endDate: string;
+  startHour: number;
+  endHour: number;
+  slotDurationMinutes: number;
+  limitPlaces?: boolean;
+  capacityPerSlot: number | null;
+  maxSlotsPerDay: number;
+  minSelections?: number;
+  required?: boolean;
+  showRemaining?: boolean;
+  hidePastSlots?: boolean;
+  waitlistEnabled?: boolean;
+  closedDates?: string[];
+  closedSlots?: string[];
+  slotCapacityOverrides?: Record<string, number>;
+  i18n?: {
+    id?: {
+      title?: string;
+      subtitle?: string;
+    };
+  };
+}
 
 export interface EngravingFontOption {
   id: string;
@@ -342,6 +414,7 @@ export interface PageSettings {
   customCss?: string;
   eventConfig?: EventConfig;
   backNavigationMode?: BackNavigationMode;
+  bilingualEnabled?: boolean;
   headerLogoMode?: HeaderLogoMode;
   campaignGoal?: CampaignGoal;
   ignoredAuditIssueIds?: string[];

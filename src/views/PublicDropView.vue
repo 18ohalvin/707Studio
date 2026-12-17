@@ -742,6 +742,8 @@ function clearAllFunnelAnswers() {
             if (opt && typeof opt === 'object') opt.selected = false;
           });
         }
+      } else if (w.type === 'TimeSlotPicker') {
+        w.props.selectedValues = [];
       } else if (w.type === 'DocumentUpload') {
         w.props.uploadedFiles = [];
         w.props.errorMessage = '';
@@ -1124,7 +1126,10 @@ function hydrateLivePassFromRecord(item: any, fallbackCode: string) {
   const sessions = recorded[SESSIONS_ANSWER_KEY];
   const passWidget = projectPages.value.flatMap(p => p.widget_tree || []).find(w => w.type === 'GuestEPass' || w.type === 'LiveQueuePass');
   const hasChoicePicker = projectPages.value.some(p =>
-    (p.widget_tree || []).some(w => w.type === 'MultipleChoice' && !isDisclaimerChoiceWidget(w) && Array.isArray(w.props?.options) && w.props.options.length > 0)
+    (p.widget_tree || []).some(w =>
+      (w.type === 'MultipleChoice' && !isDisclaimerChoiceWidget(w) && Array.isArray(w.props?.options) && w.props.options.length > 0) ||
+      w.type === 'TimeSlotPicker'
+    )
   );
   const resolvedCampaignSession = resolveEventSession({
     eventConfig: resolveCampaignEventConfig(projectPages.value, currentPageData.value, ticketSource.context.eventConfig),
@@ -1380,7 +1385,10 @@ async function sendSubmission(targetPage?: ActivationPage | null): Promise<boole
   const passWidget = destinationPassPage?.widget_tree?.find(w => w.type === 'GuestEPass' || w.type === 'LiveQueuePass')
     || projectPages.value.flatMap(p => p.widget_tree || []).find(w => w.type === 'GuestEPass' || w.type === 'LiveQueuePass');
   const hasChoicePicker = projectPages.value.some(p =>
-    (p.widget_tree || []).some(w => w.type === 'MultipleChoice' && !isDisclaimerChoiceWidget(w) && Array.isArray(w.props?.options) && w.props.options.length > 0)
+    (p.widget_tree || []).some(w =>
+      (w.type === 'MultipleChoice' && !isDisclaimerChoiceWidget(w) && Array.isArray(w.props?.options) && w.props.options.length > 0) ||
+      w.type === 'TimeSlotPicker'
+    )
   );
   const now = new Date();
   const resolvedCampaignSession = resolveEventSession({

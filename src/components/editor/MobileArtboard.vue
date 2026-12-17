@@ -204,9 +204,30 @@
       <!-- Fixed 48px Header Bar — Rendered ONLY on Cover (Page 1) and Ticket Summary / Confirmation pages -->
       <div 
         v-if="!isTicketPage && isCoverHeaderPage"
-        class="sticky top-0 left-0 right-0 h-[48px] w-full z-30 flex items-center justify-end px-[24px] shrink-0"
-        :class="activeLiveQueuePassStatus && activeLiveQueuePassStatus.kind !== 'dropoff' ? 'bg-transparent' : 'bg-[#f2f2f2]'"
+        class="sticky top-0 left-0 right-0 h-[48px] w-full z-30 flex items-center px-[24px] shrink-0"
+        :class="[
+          activeLiveQueuePassStatus && activeLiveQueuePassStatus.kind !== 'dropoff' ? 'bg-transparent' : 'bg-[#f2f2f2]',
+          isBilingualCampaign ? 'justify-between' : 'justify-end'
+        ]"
       >
+        <div
+          v-if="isBilingualCampaign"
+          class="inline-flex items-center border-[0.5px] border-black/20 bg-white/80 backdrop-blur-sm select-none"
+          @click.stop
+        >
+          <button
+            type="button"
+            @click.stop="setActiveGuestLocale('en')"
+            class="px-[8px] py-[4px] font-707 text-[10px] leading-none font-medium uppercase cursor-pointer transition-colors border-0"
+            :class="activeGuestLocale === 'en' ? 'bg-black text-white' : 'bg-transparent text-black/55 hover:text-black'"
+          >EN</button>
+          <button
+            type="button"
+            @click.stop="setActiveGuestLocale('id')"
+            class="px-[8px] py-[4px] font-707 text-[10px] leading-none font-medium uppercase cursor-pointer transition-colors border-0"
+            :class="activeGuestLocale === 'id' ? 'bg-black text-white' : 'bg-transparent text-black/55 hover:text-black'"
+          >ID</button>
+        </div>
         <div class="h-[15px] w-[48px] relative flex items-center justify-end">
           <img 
             :src="FIGMA_ASSETS.logo707Mark" 
@@ -216,6 +237,27 @@
           />
           <span v-if="logoFailed" class="font-black text-[12px] tracking-tighter text-black">707</span>
         </div>
+      </div>
+
+      <!-- Floating EN | ID Switcher on Non-Header Form / T&C / TimeSlot Pages when Bilingual Mode is Active -->
+      <div
+        v-if="!isTicketPage && !isCoverHeaderPage && isBilingualCampaign"
+        class="absolute top-[10px] right-[20px] z-30 inline-flex items-center border-[0.5px] border-black/20 bg-white/85 backdrop-blur-sm select-none"
+        :style="isLivePage ? { top: 'calc(10px + env(safe-area-inset-top, 0px))' } : undefined"
+        @click.stop
+      >
+        <button
+          type="button"
+          @click.stop="setActiveGuestLocale('en')"
+          class="px-[8px] py-[4px] font-707 text-[10px] leading-none font-medium uppercase cursor-pointer transition-colors border-0"
+          :class="activeGuestLocale === 'en' ? 'bg-black text-white' : 'bg-transparent text-black/55 hover:text-black'"
+        >EN</button>
+        <button
+          type="button"
+          @click.stop="setActiveGuestLocale('id')"
+          class="px-[8px] py-[4px] font-707 text-[10px] leading-none font-medium uppercase cursor-pointer transition-colors border-0"
+          :class="activeGuestLocale === 'id' ? 'bg-black text-white' : 'bg-transparent text-black/55 hover:text-black'"
+        >ID</button>
       </div>
 
       <!-- Blank Canvas / Active Widgets Container (Platform-Exact Top Clearance on Non-Cover Pages: iPhone 64px incl. Dynamic Island, Android 32px) -->
@@ -278,9 +320,9 @@
           @click.self="handleArtboardClick"
           class="flex flex-col w-full min-h-full cursor-default"
           :class="[
-            (isHeroWithButtonOnly || isVerificationFocusedPage || isMenuCatalogFocusedPage || isEngravingFocusedPage) ? 'flex-1' : 'grow shrink-0',
+            (isHeroWithButtonOnly || isVerificationFocusedPage || isMenuCatalogFocusedPage || isEngravingFocusedPage || isRulesBriefingFocusedPage || isTimeSlotFocusedPage) ? 'flex-1' : 'grow shrink-0',
             isVerificationFocusedPage ? 'h-full justify-center pb-[60px]' : containerBottomPaddingClass,
-            (isHeroWithButtonOnly || isMenuCatalogFocusedPage || isEngravingFocusedPage) ? 'h-full justify-between' : ''
+            (isHeroWithButtonOnly || isMenuCatalogFocusedPage || isEngravingFocusedPage || isRulesBriefingFocusedPage || isTimeSlotFocusedPage) ? 'h-full justify-between' : ''
           ]"
         >
           <!-- If widgets are added, render them sequentially -->
@@ -298,14 +340,14 @@
             @dragover.prevent.stop="handleDragOver($event, index)"
             @drop.prevent.stop="handleDrop($event, index)"
             :class="[
-              (widget.type === 'TextBanner' || widget.type === 'MultipleChoice' || widget.type === 'FieldInput' || widget.type === 'RegistrationForm' || widget.type === 'RaffleForm' || widget.type === 'ActionButton' || widget.type === 'DocumentUpload' || widget.type === 'AccessVerification' || widget.type === 'MenuCatalog' || widget.type === 'EngravingOrder' || widget.type === 'GuestEPass' || widget.type === 'LiveQueuePass') ? 'overflow-visible' : 'overflow-hidden',
+              (widget.type === 'TextBanner' || widget.type === 'MultipleChoice' || widget.type === 'FieldInput' || widget.type === 'RegistrationForm' || widget.type === 'RaffleForm' || widget.type === 'ActionButton' || widget.type === 'DocumentUpload' || widget.type === 'AccessVerification' || widget.type === 'MenuCatalog' || widget.type === 'EngravingOrder' || widget.type === 'TimeSlotPicker' || widget.type === 'RulesBriefing' || widget.type === 'GuestEPass' || widget.type === 'LiveQueuePass') ? 'overflow-visible' : 'overflow-hidden',
               getWidgetMarginTopClass(index),
               (isHeroWithButtonOnly && widget.type === 'HeroDrop') ? 'h-full min-h-0 flex-1' : '',
-              ((isMenuCatalogFocusedPage && widget.type === 'MenuCatalog') || (isEngravingFocusedPage && widget.type === 'EngravingOrder')) ? 'h-full min-h-0 flex-1 flex flex-col' : '',
+              ((isMenuCatalogFocusedPage && widget.type === 'MenuCatalog') || (isEngravingFocusedPage && widget.type === 'EngravingOrder') || (isRulesBriefingFocusedPage && widget.type === 'RulesBriefing') || (isTimeSlotFocusedPage && widget.type === 'TimeSlotPicker')) ? 'h-full min-h-0 flex-1 flex flex-col' : '',
               (inFlowWidgets.length === 1 && widget.type === 'LiveQueuePass') ? 'grow shrink-0 flex flex-col' : '',
               (isHeroWithButtonOnly && (widget.type === 'ActionButton' || widget.type === 'TextBanner')) ? 'shrink-0' : '',
               'group relative cursor-pointer w-full transition-opacity duration-300',
-              ((isHeroWithButtonOnly && widget.type === 'HeroDrop') || (isMenuCatalogFocusedPage && widget.type === 'MenuCatalog') || (isEngravingFocusedPage && widget.type === 'EngravingOrder') || (inFlowWidgets.length === 1 && widget.type === 'LiveQueuePass')) ? '' : 'shrink-0',
+              ((isHeroWithButtonOnly && widget.type === 'HeroDrop') || (isMenuCatalogFocusedPage && widget.type === 'MenuCatalog') || (isEngravingFocusedPage && widget.type === 'EngravingOrder') || (isRulesBriefingFocusedPage && widget.type === 'RulesBriefing') || (isTimeSlotFocusedPage && widget.type === 'TimeSlotPicker') || (inFlowWidgets.length === 1 && widget.type === 'LiveQueuePass')) ? '' : 'shrink-0',
               copyFocusTarget
                 ? (isWidgetCopyFocused(widget) ? 'z-30 opacity-100' : 'opacity-20')
                 : ''
@@ -929,7 +971,7 @@
                       widget.props.variant === 'scrim' ? 'text-white' : (!widget.props.text ? 'text-neutral-400 opacity-60' : 'text-black')
                     ]"
                   >
-                    {{ widget.props.text || widget.props.placeholder || 'WRITE YOUR TEXT HERE' }}
+                    {{ localizedProp(widget, 'text') || widget.props.placeholder || 'WRITE YOUR TEXT HERE' }}
                   </p>
                   <p 
                     v-if="hasTextBannerBody(widget)"
@@ -937,10 +979,10 @@
                     :class="[
                       getTextBodyTypographyClass(widget),
                       widget.props.textAlign === 'center' ? 'text-center' : (widget.props.textAlign === 'right' ? 'text-right' : 'text-left'),
-                      widget.props.variant === 'scrim' ? 'text-white/85' : (!widget.props.bodyText ? 'text-neutral-400 opacity-60' : 'text-neutral-700')
+                      widget.props.variant === 'scrim' ? 'text-white/85' : (!localizedProp(widget, 'bodyText') ? 'text-neutral-400 opacity-60' : 'text-neutral-700')
                     ]"
                   >
-                    {{ widget.props.bodyText || widget.props.bodyPlaceholder || 'Write body text here...' }}
+                    {{ localizedProp(widget, 'bodyText') || widget.props.bodyPlaceholder || 'Write body text here...' }}
                   </p>
                 </div>
 
@@ -959,12 +1001,12 @@
                         widget.props.textAlign === 'center' ? 'text-center' : (widget.props.textAlign === 'right' ? 'text-right' : 'text-left')
                       ]"
                       aria-hidden="true"
-                    >{{ (widget.props.text || widget.props.placeholder || 'WRITE YOUR TEXT HERE') + '\u200B' }}</div>
+                    >{{ (localizedProp(widget, 'text') || widget.props.placeholder || 'WRITE YOUR TEXT HERE') + '\u200B' }}</div>
 
                     <!-- Real Textarea overlaid in same grid cell: 100% width and height -->
                     <textarea
                       :ref="el => registerTextarea(widget.id, el)"
-                      :value="widget.props.text || ''"
+                      :value="localizedProp(widget, 'text')"
                       :placeholder="widget.props.placeholder || 'WRITE YOUR TEXT HERE'"
                       @input="handleTextInput($event, widget.id)"
                       @focus="handleWidgetClick(widget)"
@@ -989,9 +1031,9 @@
                         widget.props.textAlign === 'center' ? 'text-center' : (widget.props.textAlign === 'right' ? 'text-right' : 'text-left')
                       ]"
                       aria-hidden="true"
-                    >{{ (widget.props.bodyText || widget.props.bodyPlaceholder || 'Write body text here...') + '\u200B' }}</div>
+                    >{{ (localizedProp(widget, 'bodyText') || widget.props.bodyPlaceholder || 'Write body text here...') + '\u200B' }}</div>
                     <textarea
-                      :value="widget.props.bodyText || ''"
+                      :value="localizedProp(widget, 'bodyText')"
                       :placeholder="widget.props.bodyPlaceholder || 'Write body text here...'"
                       @input="handleBodyTextInput($event, widget.id)"
                       @focus="handleWidgetClick(widget)"
@@ -1684,6 +1726,89 @@
               />
             </div>
 
+            <!-- 7.45. TimeSlotPicker Widget (Date Strip -> Hourly Entry Time Slots Grid) -->
+            <div
+              v-else-if="widget.type === 'TimeSlotPicker'"
+              class="relative w-full select-none"
+              :class="[
+                isTimeSlotFocusedPage ? 'h-full flex-1 flex flex-col' : '',
+                shakingFieldIds.has(widget.id) ? 'animate-luxury-jitter' : ''
+              ]"
+              @click.stop="handleWidgetClick(widget)"
+              data-name="Time Slot Picker Widget"
+            >
+              <!-- Floating Action Toolbar (Editor Mode) -->
+              <div
+                v-if="!isMiniPreview && !isPreviewModal && !isLivePage && (hoveredWidgetId === widget.id || editorStore.selectedWidgetId === widget.id)"
+                class="absolute top-[4px] right-[12px] z-30 apple-glass-modal flex gap-[4px] items-center p-[4px] rounded-[8px] shadow-[0px_4px_16px_rgba(0,0,0,0.18)] border border-black/10 transition-all animate-in fade-in duration-150 select-none"
+              >
+                <button
+                  v-if="!isWidgetSetupModalOpen(widget)"
+                  @click.stop="handleAdjustWidget(widget)"
+                  class="apple-glass-icon-btn size-[24px] flex items-center justify-center rounded-[6px] text-black cursor-pointer hover:bg-black/10"
+                  :title="pick('Time Slot Setup', 'Atur Jadwal')"
+                >
+                  <SlidersHorizontal class="w-3.5 h-3.5" />
+                </button>
+                <button
+                  @click.stop="editorStore.removeWidget(widget.id)"
+                  class="apple-glass-icon-btn size-[24px] flex items-center justify-center rounded-[6px] text-red-500 cursor-pointer hover:bg-red-50"
+                  :title="pick('Delete', 'Hapus')"
+                >
+                  <Trash2 class="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <TimeSlotPickerWidget
+                :widget-id="widget.id"
+                :widget-props="widget.props"
+                :event-config="(props.campaignPages?.[0]?.page_settings?.eventConfig || editorStore.pages[0]?.page_settings?.eventConfig || activePage?.page_settings?.eventConfig || null)"
+                :selected-option-ids="widget.props?.selectedValues || []"
+                :is-interactive="isLivePage || isPreviewModal"
+                :is-focused-page="isTimeSlotFocusedPage"
+                :guest-locale="activeGuestLocale"
+                @change="(payload) => handleTimeSlotSelectionChange(widget, payload)"
+                @confirm="handleTimeSlotConfirm(widget)"
+              />
+            </div>
+
+            <!-- 7.45. RulesBriefing Widget (Interactive 2.0 Rules Deck + Slide-to-Agree Finale) -->
+            <div
+              v-else-if="widget.type === 'RulesBriefing'"
+              class="relative w-full h-full flex-1 flex flex-col select-none"
+              data-name="Rules Briefing Wrapper"
+            >
+              <!-- Floating Action Toolbar (Editor Mode) -->
+              <div
+                v-if="!isMiniPreview && !isPreviewModal && !isLivePage && (hoveredWidgetId === widget.id || editorStore.selectedWidgetId === widget.id)"
+                class="absolute top-[10px] right-[12px] z-30 apple-glass-modal flex gap-[4px] items-center p-[4px] rounded-[8px] shadow-[0px_4px_16px_rgba(0,0,0,0.18)] border border-black/10 transition-all animate-in fade-in duration-150 select-none"
+              >
+                <button
+                  v-if="!isWidgetSetupModalOpen(widget)"
+                  @click.stop="handleAdjustWidget(widget)"
+                  class="apple-glass-icon-btn size-[24px] flex items-center justify-center rounded-[6px] text-black cursor-pointer hover:bg-black/10"
+                  :title="pick('Rules Briefing Setup', 'Pengaturan Panduan Acara')"
+                >
+                  <SlidersHorizontal class="w-3.5 h-3.5" />
+                </button>
+                <button
+                  @click.stop="editorStore.removeWidget(widget.id)"
+                  class="apple-glass-icon-btn size-[24px] flex items-center justify-center rounded-[6px] text-red-500 cursor-pointer hover:bg-red-50"
+                  :title="pick('Delete', 'Hapus')"
+                >
+                  <Trash2 class="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <RulesBriefingWidget
+                :widget-props="widget.props"
+                :is-live="isLivePage || isPreviewModal"
+                :guest-locale="activeGuestLocale"
+                @preview-slide-change="(idx) => setWidgetProps(widget, { editorPreviewSlide: idx })"
+                @agree="handleRulesBriefingAgree(widget)"
+              />
+            </div>
+
             <!-- 7.5. DocumentUpload Widget (Option A - Luxury Document / File Upload Dropzone) -->
             <div 
               v-else-if="widget.type === 'DocumentUpload'"
@@ -1937,9 +2062,20 @@
                   </button>
                 </div>
 
-                <!-- Single Button Layout -->
+                <!-- Single Button Layout: Slide to Confirm -->
+                <SlideConfirmButton
+                  v-if="widget.props.layoutMode !== 'dual' && widget.props.interactionMode === 'slide'"
+                  :label="widget.props.label || 'SLIDE TO CONTINUE'"
+                  :confirmed-label="activeGuestLocale === 'id' ? 'TERKONFIRMASI' : 'CONFIRMED'"
+                  :disabled="isButtonInactive(widget, 'primary')"
+                  :interactive="isLivePage || isPreviewModal"
+                  @confirm="handleActionButtonClick(widget, 'primary')"
+                  @disabled-tap="validateActivePageRequiredFields()"
+                />
+
+                <!-- Single Button Layout: Standard Tap -->
                 <button 
-                  v-if="widget.props.layoutMode !== 'dual'"
+                  v-else-if="widget.props.layoutMode !== 'dual'"
                   type="button"
                   @click.stop="handleActionButtonClick(widget, 'primary')"
                   :disabled="isButtonInactive(widget, 'primary')"
@@ -2056,12 +2192,12 @@
               </div>
 
               <!-- Title & Subtitle Header (Figma: Title with preset, Subtitle with Body Text style: 12px, 8px gap, 24px bottom spacing, 48px right edge clearance) -->
-              <div v-if="widget.props.title || widget.props.subtitle" class="w-full flex flex-col gap-[8px] items-start mb-[24px] pr-[24px]">
-                <h3 v-if="widget.props.title" class="font-707 whitespace-pre-line" :class="getChoiceTitleTypographyClass(widget)">
-                  {{ widget.props.title }}<span v-if="widget.props.required" class="text-neutral-400 text-[18px] ml-0.5">*</span>
+              <div v-if="localizedProp(widget, 'title') || localizedProp(widget, 'subtitle')" class="w-full flex flex-col gap-[8px] items-start mb-[24px] pr-[24px]">
+                <h3 v-if="localizedProp(widget, 'title')" class="font-707 whitespace-pre-line" :class="getChoiceTitleTypographyClass(widget)">
+                  {{ localizedProp(widget, 'title') }}<span v-if="widget.props.required" class="text-neutral-400 text-[18px] ml-0.5">*</span>
                 </h3>
-                <p v-if="widget.props.subtitle" class="font-707 font-normal text-bodytext text-[12px] leading-[18px] text-neutral-700 whitespace-pre-line">
-                  {{ widget.props.subtitle }}
+                <p v-if="localizedProp(widget, 'subtitle')" class="font-707 font-normal text-bodytext text-[12px] leading-[18px] text-neutral-700 whitespace-pre-line">
+                  {{ localizedProp(widget, 'subtitle') }}
                 </p>
               </div>
 
@@ -2350,11 +2486,11 @@ more</span>
               <!-- Variant 6: Terms Agreement (Borderless wide-spaced Terms Paragraphs + Single borderless I Agree checkbox) -->
               <div v-else-if="widget.props.variant === 'disclaimer-agree'" class="flex flex-col gap-[24px] w-full">
                 <div
-                  v-if="widget.props.disclaimerBody && String(widget.props.disclaimerBody).trim()"
+                  v-if="localizedProp(widget, 'disclaimerBody').trim()"
                   class="w-full flex flex-col gap-0 font-707 font-normal text-[12.5px] leading-[22px] text-neutral-700 break-words select-text"
                 >
                   <div
-                    v-for="(line, lIdx) in String(widget.props.disclaimerBody).split(/\r?\n/).map(s => s.trim()).filter(Boolean)"
+                    v-for="(line, lIdx) in localizedProp(widget, 'disclaimerBody').split(/\r?\n/).map(s => s.trim()).filter(Boolean)"
                     :key="`term-line-${lIdx}`"
                     class="flex items-start gap-[10px] w-full"
                   >
@@ -3142,16 +3278,32 @@ more</span>
                   </template>
                 </div>
 
-                <!-- 5. Simplified ACCESS VALID FOR Section (Crisp 2-Line Validity — No Redundant Filler Copy) -->
+                <!-- 5. Simplified ACCESS VALID FOR Section (Booked Arrivals button for TimeSlotPicker; crisp 2-line validity otherwise) -->
                 <div
-                  v-if="getValidForSessions(widget).length > 0"
-                  class="flex flex-col gap-[4px] w-full pt-[20px] border-t-[0.5px] border-black/10"
+                  v-if="hasBookedTimeSlots(widget) || getValidForSessions(widget).length > 0"
+                  class="flex flex-col gap-[8px] w-full pt-[20px] border-t-[0.5px] border-black/10"
                 >
                   <span class="text-[9.5px] font-normal text-black/45 uppercase leading-[1.3]">
-                    ACCESS VALID FOR
+                    {{ activeGuestLocale === 'id' ? 'JADWAL KUNJUNGAN' : 'ACCESS VALID FOR' }}
                   </span>
 
-                  <div class="flex flex-col divide-y-[0.5px] divide-black/10 w-full">
+                  <!-- Time-Slot Campaign: Clean Booked Arrivals Button -> 707 Bottom Sheet Modal (Zero Pass Clutter!) -->
+                  <template v-if="hasBookedTimeSlots(widget)">
+                    <button
+                      type="button"
+                      @click.stop="openPassBookedArrivalsModal(widget)"
+                      class="w-full h-[40px] px-[12px] rounded-none border-[0.5px] border-solid border-black/35 hover:border-black bg-transparent text-black font-707 font-medium text-[11.5px] uppercase tracking-[0.05em] flex items-center justify-between gap-[8px] cursor-pointer transition-colors"
+                    >
+                      <span class="truncate">
+                        {{ activeGuestLocale === 'id'
+                          ? `JADWAL KUNJUNGAN (${getBookedTimeSlotCount(widget)})`
+                          : `BOOKED ARRIVALS (${getBookedTimeSlotCount(widget)})` }}
+                      </span>
+                      <ChevronRight class="size-[14px] stroke-[2] shrink-0 text-black/65" />
+                    </button>
+                  </template>
+
+                  <div v-else class="flex flex-col divide-y-[0.5px] divide-black/10 w-full">
                     <div 
                       v-for="(sessionItem, sIdx) in getValidForSessions(widget)" 
                       :key="sessionItem.id || sIdx"
@@ -3304,7 +3456,7 @@ more</span>
 
           <!-- Physical Bottom Clearance Spacer for Sticky Bottom Button: 64px gap + 60px flush button = 124px -->
           <div 
-            v-if="stickyButtonForThisPage && !isLastWidgetHero && !isMenuCatalogFocusedPage" 
+            v-if="stickyButtonForThisPage && !isLastWidgetHero && !isMenuCatalogFocusedPage && !isRulesBriefingFocusedPage && !isTimeSlotFocusedPage" 
             class="h-[124px] w-full shrink-0 pointer-events-none" 
             aria-hidden="true" 
           />
@@ -3502,6 +3654,21 @@ more</span>
               </template>
             </span>
           </button>
+        </div>
+
+        <!-- Single Sticky Slide-to-Confirm ActionButton -->
+        <div
+          v-else-if="stickyButtonForThisPage.type === 'ActionButton' && stickyButtonForThisPage.props?.layoutMode !== 'dual' && stickyButtonForThisPage.props?.interactionMode === 'slide'"
+          class="w-full bg-[#f2f2f2] px-[20px] pt-[8px] pb-[16px]"
+        >
+          <SlideConfirmButton
+            :label="stickyButtonForThisPage.props?.label || 'SLIDE TO CONTINUE'"
+            :confirmed-label="activeGuestLocale === 'id' ? 'TERKONFIRMASI' : 'CONFIRMED'"
+            :disabled="isButtonInactive(stickyButtonForThisPage, 'primary')"
+            :interactive="isLivePage || isPreviewModal"
+            @confirm="handlePrimaryStickyClick(stickyButtonForThisPage)"
+            @disabled-tap="validateActivePageRequiredFields()"
+          />
         </div>
 
         <!-- Single Sticky Button (Also handles Standard E-Pass single CTA → opens Save Pass Sheet for Wallet + PDF) -->
@@ -4182,6 +4349,81 @@ more</span>
               >
                 <span class="truncate">{{ displayedVerificationFallback.secondaryLabel }}</span>
               </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+
+      <!-- Pass Booked Arrivals Bottom Sheet Modal (Symmetrical 32px Top / 32px Bottom) -->
+      <Transition
+        enter-active-class="transition duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+        enter-from-class="opacity-0"
+        enter-to-class="opacity-100"
+        leave-active-class="transition duration-200 ease-in"
+        leave-from-class="opacity-100"
+        leave-to-class="opacity-0"
+      >
+        <div
+          v-if="showPassBookedArrivalsModal"
+          @click.stop="showPassBookedArrivalsModal = false"
+          class="absolute inset-0 z-[88] bg-black/45 backdrop-blur-[3px] flex flex-col justify-end"
+          data-name="Pass Booked Arrivals Modal"
+        >
+          <div
+            @click.stop
+            class="w-full max-h-[82%] bg-white rounded-t-[24px] shadow-[0_-16px_48px_rgba(0,0,0,0.24)] flex flex-col overflow-hidden font-707 text-left"
+          >
+            <div class="shrink-0 px-[24px] pt-[32px] pb-[14px] flex items-center justify-between gap-[16px] border-b border-black/[0.08]">
+              <div class="flex flex-col gap-[2px]">
+                <h3 class="font-707 font-medium text-[15px] uppercase tracking-[0.04em] text-black">
+                  {{ activeGuestLocale === 'id'
+                    ? `JADWAL KUNJUNGAN (${passBookedArrivalsTotalCount})`
+                    : `BOOKED ARRIVALS (${passBookedArrivalsTotalCount})` }}
+                </h3>
+                <p class="font-707 text-[11.5px] text-[#666666]">
+                  {{ activeGuestLocale === 'id'
+                    ? 'Hadir 30 menit sebelum jadwal · Tunjukkan QR e-pass ini di pintu masuk'
+                    : 'Arrive 30 min before your slot · Present this single QR at entrance' }}
+                </p>
+              </div>
+              <button
+                type="button"
+                @click.stop="showPassBookedArrivalsModal = false"
+                class="font-707 font-medium text-[11.5px] uppercase tracking-[0.06em] text-[#555555] hover:text-black bg-transparent border-0 p-0 cursor-pointer shrink-0"
+              >
+                {{ activeGuestLocale === 'id' ? 'TUTUP' : 'CLOSE' }}
+              </button>
+            </div>
+
+            <div class="flex-1 min-h-0 overflow-y-auto px-[24px] pt-[16px] pb-[32px] no-scrollbar flex flex-col divide-y divide-black/[0.08]">
+              <div
+                v-for="(grp, gIdx) in passBookedArrivalsGroups"
+                :key="grp.dateIso"
+                class="py-[12px] first:pt-0 last:pb-0 flex flex-col gap-[8px]"
+              >
+                <div class="flex items-center justify-between gap-[10px]">
+                  <div class="flex items-center gap-[8px] min-w-0">
+                    <span class="font-707 text-[11.5px] font-medium tabular-nums text-[#888888] shrink-0">
+                      {{ gIdx + 1 }}.
+                    </span>
+                    <span class="font-707 font-medium text-[13.5px] text-black truncate">
+                      {{ grp.fullDate }}
+                    </span>
+                  </div>
+                  <span class="font-707 text-[10px] font-medium tabular-nums px-[6px] py-[2px] rounded-none border-[0.5px] border-[#0D72CB]/60 text-[#0D72CB] shrink-0">
+                    {{ grp.slots.length }} {{ activeGuestLocale === 'id' ? 'slot' : (grp.slots.length === 1 ? 'slot' : 'slots') }}
+                  </span>
+                </div>
+                <div class="pl-[18px] flex flex-wrap gap-[6px]">
+                  <span
+                    v-for="s in grp.slots"
+                    :key="s.optionId"
+                    class="inline-flex items-center px-[8px] py-[4px] rounded-none border-[0.5px] border-black/25 font-707 text-[11px] font-medium tabular-nums text-black"
+                  >
+                    {{ s.label }}
+                  </span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -5059,12 +5301,28 @@ more</span>
                   </div>
                 </div>
 
-                <div v-if="getValidForSessions(queuePassDetailsWidget).length > 0" class="flex flex-col gap-[6px] pt-[20px] border-t border-black/10">
-                  <span class="text-[10px] uppercase text-[#737373]">ACCESS VALID FOR</span>
-                  <div v-for="(sItem, sIdx) in getValidForSessions(queuePassDetailsWidget)" :key="`qpds-${sIdx}`" class="flex flex-col gap-[4px]">
-                    <span class="text-[13px] font-medium leading-[1.35] uppercase text-black break-words">{{ sItem.label }}</span>
-                    <span v-if="sItem.sublabel" class="text-[11.5px] leading-[1.35] uppercase text-[#737373] tabular-nums">{{ sItem.sublabel }}</span>
-                  </div>
+                <div v-if="hasBookedTimeSlots(queuePassDetailsWidget) || getValidForSessions(queuePassDetailsWidget).length > 0" class="flex flex-col gap-[8px] pt-[20px] border-t border-black/10">
+                  <span class="text-[10px] uppercase text-[#737373]">{{ activeGuestLocale === 'id' ? 'JADWAL KUNJUNGAN' : 'ACCESS VALID FOR' }}</span>
+                  <template v-if="hasBookedTimeSlots(queuePassDetailsWidget)">
+                    <button
+                      type="button"
+                      @click.stop="openPassBookedArrivalsModal(queuePassDetailsWidget)"
+                      class="w-full h-[40px] px-[12px] rounded-none border-[0.5px] border-solid border-black/35 hover:border-black bg-transparent text-black font-707 font-medium text-[11.5px] uppercase tracking-[0.05em] flex items-center justify-between gap-[8px] cursor-pointer transition-colors"
+                    >
+                      <span class="truncate">
+                        {{ activeGuestLocale === 'id'
+                          ? `JADWAL KUNJUNGAN (${getBookedTimeSlotCount(queuePassDetailsWidget)})`
+                          : `BOOKED ARRIVALS (${getBookedTimeSlotCount(queuePassDetailsWidget)})` }}
+                      </span>
+                      <ChevronRight class="size-[14px] stroke-[2] shrink-0 text-black/65" />
+                    </button>
+                  </template>
+                  <template v-else>
+                    <div v-for="(sItem, sIdx) in getValidForSessions(queuePassDetailsWidget)" :key="`qpds-${sIdx}`" class="flex flex-col gap-[4px]">
+                      <span class="text-[13px] font-medium leading-[1.35] uppercase text-black break-words">{{ sItem.label }}</span>
+                      <span v-if="sItem.sublabel" class="text-[11.5px] leading-[1.35] uppercase text-[#737373] tabular-nums">{{ sItem.sublabel }}</span>
+                    </div>
+                  </template>
                 </div>
 
                 <!-- Live Pass Share Link (when issued on live page) -->
@@ -5711,6 +5969,10 @@ import AccessVerificationWidget, {
 import MenuCatalogWidget from './widgets/MenuCatalogWidget.vue';
 import EngravingOrderWidget from './widgets/EngravingOrderWidget.vue';
 import HeroSlideshowLayer from './widgets/HeroSlideshowLayer.vue';
+import TimeSlotPickerWidget from './widgets/TimeSlotPickerWidget.vue';
+import RulesBriefingWidget from './widgets/RulesBriefingWidget.vue';
+import SlideConfirmButton from './widgets/SlideConfirmButton.vue';
+import { parseTimeSlotOptionId, formatIsoDateShort } from '../../../server/src/timeSlotHelpers.ts';
 import { ENGRAVING_SAMPLE_ITEMS, resolveEngravingFont } from '../../utils/engravingDefaults.ts';
 import VerificationOrbOverlay from './widgets/VerificationOrbOverlay.vue';
 import { FIGMA_ASSETS } from '../../constants/figmaAssets.ts';
@@ -6283,6 +6545,14 @@ const artboardScrollContainerStyle = computed<Record<string, string>>(() => {
   if (isTicketPage.value || isCoverHeaderPage.value || isVerificationFocusedPage.value) {
     return base;
   }
+  if (isRulesBriefingFocusedPage.value) {
+    if (props.isLivePage && detectedMobilePlatform.value === 'ios' && isStandaloneDisplay.value) {
+      base.paddingTop = 'max(8px, env(safe-area-inset-top, 0px))';
+    } else {
+      base.paddingTop = '8px';
+    }
+    return base;
+  }
   // All active headerless pages across every canvas (Editor, Mini Overview, Preview Modal, Live Mobile)
   // default strictly to 32px top padding (clearing Dynamic Island only in installed iOS standalone PWA).
   if (props.isLivePage) {
@@ -6707,6 +6977,39 @@ function deleteThisWidget(widgetId: string) {
   editorStore.showToast('Widget removed.');
 }
 
+const isBilingualCampaign = computed(() => {
+  const pageFlag = Boolean((activePage.value?.page_settings as any)?.bilingualEnabled);
+  const firstPageFlag = Boolean(((props.campaignPages?.[0] || editorStore.pages[0])?.page_settings as any)?.bilingualEnabled);
+  return pageFlag || firstPageFlag;
+});
+const localGuestLocale = ref<'en' | 'id'>('en');
+const activeGuestLocale = computed<'en' | 'id'>(() => {
+  if (!isBilingualCampaign.value) return 'en';
+  if (props.isLivePage || props.isPreviewModal) return localGuestLocale.value;
+  return editorStore.previewGuestLocale || 'en';
+});
+function setActiveGuestLocale(lang: 'en' | 'id') {
+  if (props.isLivePage || props.isPreviewModal) {
+    localGuestLocale.value = lang;
+  } else {
+    editorStore.previewGuestLocale = lang;
+  }
+}
+function localizedProp(widget: any, key: string, fallback = ''): string {
+  if (activeGuestLocale.value === 'id') {
+    const idVal = widget?.props?.i18n?.id?.[key];
+    if (typeof idVal === 'string' && idVal.trim().length > 0) return idVal;
+  }
+  const baseVal = widget?.props?.[key];
+  return typeof baseVal === 'string' ? baseVal : fallback;
+}
+function handleTimeSlotSelectionChange(
+  widget: any,
+  payload: { optionIds: string[]; sessions: any[]; picks: Array<{ widget: string; option: string }> }
+) {
+  setWidgetProps(widget, { selectedValues: [...(payload?.optionIds || [])] });
+}
+
 function handleWidgetClick(widget: any) {
   if (wasDraggingRecently.value || editorStore.isReadOnlyViewer) return;
   if (props.isPreviewModal || props.isMiniPreview) return;
@@ -6743,6 +7046,12 @@ function isWidgetSetupModalOpen(widget: any): boolean {
   }
   if (widget.type === 'EngravingOrder') {
     return editorStore.isEngravingSidebarOpen;
+  }
+  if (widget.type === 'TimeSlotPicker') {
+    return editorStore.isTimeSlotSidebarOpen;
+  }
+  if (widget.type === 'RulesBriefing') {
+    return editorStore.isRulesBriefingSidebarOpen;
   }
   if (widget.type === 'ModalOverlay') {
     return editorStore.isModalSidebarOpen;
@@ -6781,6 +7090,10 @@ function handleAdjustWidget(widget: any) {
       setWidgetProps(widget, { editorPreviewStep: 'configure' });
     }
     editorStore.openEngravingSidebar();
+  } else if (widget.type === 'TimeSlotPicker') {
+    editorStore.openTimeSlotSidebar();
+  } else if (widget.type === 'RulesBriefing') {
+    editorStore.openRulesBriefingSidebar();
   } else if (widget.type === 'ModalOverlay') {
     editorStore.openModalSidebar();
   } else if (widget.type === 'GuestEPass' || widget.type === 'LiveQueuePass') {
@@ -6987,6 +7300,18 @@ function collectPageAnswers(): Record<string, any> {
       if (w.id && key !== w.id) {
         formData[w.id] = labels;
       }
+    } else if (w.type === 'TimeSlotPicker') {
+      const selected = Array.isArray(w.props?.selectedValues) ? (w.props.selectedValues as string[]) : [];
+      const key = (w.props?.title || 'Entry Time Slots').trim();
+      const readable = selected.map((id: string) => {
+        const parsed = parseTimeSlotOptionId(id);
+        return parsed ? parsed.fullLabel : id;
+      });
+      formData[key] = readable;
+      if (selected.length > 0) {
+        formData.__time_slots__ = selected;
+      }
+      if (w.id) fieldMap['ts:' + w.id] = key;
     }
   });
 
@@ -7072,6 +7397,15 @@ function validateActivePageRequiredFields(): boolean {
     } else if (w.type === 'DocumentUpload') {
       if (w.props?.required && (!w.props.uploadedFiles || !w.props.uploadedFiles.length)) {
         w.props.errorMessage = `Please upload ${w.props.title || 'the required document'}.`;
+        allValid = false;
+        if (!firstInvalidWidget) firstInvalidWidget = w;
+        triggerFieldShake(w.id);
+      }
+    } else if (w.type === 'TimeSlotPicker') {
+      const isReq = w.props?.required !== false;
+      const minSel = Math.max(1, Number(w.props?.minSelections) || 1);
+      const selected = Array.isArray(w.props?.selectedValues) ? w.props.selectedValues : [];
+      if (isReq && selected.length < minSel) {
         allValid = false;
         if (!firstInvalidWidget) firstInvalidWidget = w;
         triggerFieldShake(w.id);
@@ -7326,6 +7660,16 @@ const isEngravingFocusedPage = computed(() =>
   !isTicketPage.value && (activePage.value?.widget_tree || []).some(w => w.type === 'EngravingOrder' && !w.isHidden)
 );
 
+const isRulesBriefingFocusedPage = computed(() =>
+  !isTicketPage.value && (activePage.value?.widget_tree || []).some(w => w.type === 'RulesBriefing' && !w.isHidden)
+);
+
+const isTimeSlotFocusedPage = computed(() => {
+  if (isTicketPage.value) return false;
+  const visible = (activePage.value?.widget_tree || []).filter(w => !w.isHidden && w.type !== 'ModalOverlay');
+  return visible.some(w => w.type === 'TimeSlotPicker') && !visible.some(w => w.type === 'RegistrationForm' || w.type === 'RaffleForm' || w.type === 'RsvpForm');
+});
+
 const campaignEngravingWidget = computed(() => {
   const pagesToScan = Array.isArray(props.campaignPages) && props.campaignPages.length > 0
     ? props.campaignPages
@@ -7387,6 +7731,18 @@ function handleEngravingOrderChange(items: PassEngravingItem[]) {
 function handleEngravingOrderConfirm(widget: any, items: PassEngravingItem[]) {
   handleEngravingOrderChange(items);
   handleActionButtonClick(widget, 'primary');
+}
+
+function handleRulesBriefingAgree(widget: any) {
+  if (props.isLivePage || props.isPreviewModal) {
+    handleActionButtonClick(widget, 'primary');
+  }
+}
+
+function handleTimeSlotConfirm(widget: any) {
+  if (isTimeSlotFocusedPage.value && (props.isLivePage || props.isPreviewModal)) {
+    handleActionButtonClick(widget, 'primary');
+  }
 }
 
 const engravingComponentRefs = new Map<string, { triggerPrimaryAction?: () => void }>();
@@ -10322,6 +10678,63 @@ const isFollowGateVisited = ref(false);
 let followGateVisitedAt = 0;
 let followGateFallbackTimer: ReturnType<typeof setTimeout> | null = null;
 
+// Pass Booked Arrivals Bottom Sheet Modal (for campaigns using TimeSlotPicker)
+const showPassBookedArrivalsModal = ref(false);
+const passBookedArrivalsGroups = ref<Array<{ dateIso: string; fullDate: string; slots: Array<{ optionId: string; label: string; startMin: number }> }>>([]);
+const passBookedArrivalsTotalCount = computed(() =>
+  passBookedArrivalsGroups.value.reduce((acc, g) => acc + g.slots.length, 0)
+);
+
+const campaignHasTimeSlotPicker = computed(() => {
+  const pagesToScan = Array.isArray(props.campaignPages) && props.campaignPages.length > 0
+    ? props.campaignPages
+    : editorStore.pages;
+  return pagesToScan.some(p => (p?.widget_tree || []).some(w => w.type === 'TimeSlotPicker' && !w.isHidden));
+});
+
+function getBookedTimeSlotGroups(widget: any) {
+  const sessions = getValidForSessions(widget);
+  const byDate = new Map<string, Array<{ optionId: string; label: string; startMin: number }>>();
+  for (const s of sessions) {
+    const parsed = parseTimeSlotOptionId(String(s?.id || ''));
+    if (!parsed) continue;
+    const arr = byDate.get(parsed.dateIso) || [];
+    arr.push({ optionId: parsed.optionId, label: parsed.label, startMin: parsed.startMin });
+    byDate.set(parsed.dateIso, arr);
+  }
+  // In Studio canvas preview (when no real slots picked yet), show a clean sample preview if campaign uses TimeSlotPicker
+  if (byDate.size === 0 && !props.isLivePage && campaignHasTimeSlotPicker.value) {
+    const evCfg = props.campaignPages?.[0]?.page_settings?.eventConfig || editorStore.pages[0]?.page_settings?.eventConfig;
+    const sampleDate = evCfg?.startDate || evCfg?.eventDate || '2026-12-23';
+    byDate.set(sampleDate, [
+      { optionId: `ts_${sampleDate}_1000_1100`, label: '10:00 – 11:00', startMin: 600 },
+      { optionId: `ts_${sampleDate}_1400_1500`, label: '14:00 – 15:00', startMin: 840 }
+    ]);
+  }
+  return Array.from(byDate.entries())
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([dateIso, slots]) => ({
+      dateIso,
+      fullDate: formatIsoDateShort(dateIso, activeGuestLocale.value),
+      slots: [...slots].sort((a, b) => a.startMin - b.startMin)
+    }));
+}
+
+function hasBookedTimeSlots(widget: any): boolean {
+  return getBookedTimeSlotGroups(widget).length > 0;
+}
+
+function getBookedTimeSlotCount(widget: any): number {
+  return getBookedTimeSlotGroups(widget).reduce((acc, g) => acc + g.slots.length, 0);
+}
+
+function openPassBookedArrivalsModal(widget: any) {
+  passBookedArrivalsGroups.value = getBookedTimeSlotGroups(widget);
+  if (passBookedArrivalsGroups.value.length > 0) {
+    showPassBookedArrivalsModal.value = true;
+  }
+}
+
 // Live Queue Tracking Notice Bottom Sheet (Figma Node 276:4722 Token Harmonization)
 const showTrackNoticeSheet = ref(false);
 const trackNoticeResolve = ref<((value: boolean) => void) | null>(null);
@@ -10639,6 +11052,11 @@ const isPageRequiredFieldsComplete = computed(() => {
       if (w.props?.required && (!w.props?.uploadedFiles || !w.props?.uploadedFiles.length)) {
         return false;
       }
+    } else if (w.type === 'TimeSlotPicker') {
+      const isReq = w.props?.required !== false;
+      const minSel = Math.max(1, Number(w.props?.minSelections) || 1);
+      const selected = Array.isArray(w.props?.selectedValues) ? w.props.selectedValues : [];
+      if (isReq && selected.length < minSel) return false;
     } else if (w.type === 'MultipleChoice') {
       const isReq = w.props?.required !== false;
       if (isReq) {
@@ -11254,6 +11672,8 @@ const containerBottomPaddingClass = computed(() => {
   if (tree.length === 0) return 'pb-0';
   if (isLastWidgetHero.value) return 'pb-0';
   if (isMenuCatalogFocusedPage.value) return 'pb-0';
+  if (isRulesBriefingFocusedPage.value) return 'pb-0';
+  if (isTimeSlotFocusedPage.value) return 'pb-0';
   if (stickyButtonForThisPage.value) return 'pb-0';
   if (isHeroWithButtonOnly.value) return 'pb-[16px]';
   if (isLastWidgetButton.value) return 'pb-[24px]';
@@ -12244,6 +12664,20 @@ function selectedSessionsIn(widgets: any[]): PassSession[] {
     sublabel: opt.sublabel || '',
     description: opt.description || ''
   });
+  for (const tw of widgets.filter(w => w.type === 'TimeSlotPicker')) {
+    const selected = Array.isArray(tw.props?.selectedValues) ? (tw.props.selectedValues as string[]) : [];
+    if (selected.length) {
+      return [...selected].sort().map((id: string) => {
+        const parsed = parseTimeSlotOptionId(id);
+        return {
+          id,
+          label: parsed ? parsed.label : id,
+          sublabel: parsed ? formatIsoDateShort(parsed.dateIso) : '',
+          description: ''
+        } as PassSession;
+      });
+    }
+  }
   for (const cw of widgets.filter(w => w.type === 'MultipleChoice' && !isDisclaimerChoiceWidget(w))) {
     const selected = (cw.props?.selectedValues || []) as string[];
     const picked = (cw.props?.options || []).filter((opt: any) => selected.includes(opt.id));

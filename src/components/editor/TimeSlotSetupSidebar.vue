@@ -1,0 +1,342 @@
+<template>
+  <!-- Time Slot Picker Setup Sidebar (Unified 707 Studio Inspector Rail Tokens) -->
+  <aside
+    v-if="isOpen && widget"
+    @click.stop
+    @wheel.stop
+    class="editor-sidedrawer editor-sidedrawer-right editor-inspector-rail max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:w-full max-sm:max-h-[82vh] max-sm:rounded-b-none max-sm:rounded-t-[24px] max-sm:shadow-[0_-16px_40px_rgba(0,0,0,0.22)] max-sm:z-[55] max-sm:animate-apple-slide-up flex flex-col overflow-hidden select-none"
+    data-name="Time Slot Picker Setup Sidebar"
+  >
+    <!-- Mobile Drag Handle -->
+    <div class="sm:hidden w-10 h-1 bg-black/20 rounded-full mx-auto mt-2.5 mb-1 shrink-0 self-center" />
+
+    <!-- Header -->
+    <div class="flex items-center justify-between gap-2 px-[24px] pt-[18px] pb-[14px] shrink-0 w-full">
+      <div class="flex items-center gap-2 min-w-0">
+        <p class="font-sans font-medium text-[14px] leading-[18px] tracking-[-0.012em] text-black whitespace-nowrap">
+          {{ pick('Time Slot Picker', 'Jadwal Kunjungan') }}
+        </p>
+        <span class="text-[10.5px] font-medium px-1.5 py-0.5 rounded-full bg-black/5 text-neutral-600 shrink-0 whitespace-nowrap">
+          {{ pick('Max {n}/day', 'Maks {n}/hari', { n: widget.props.maxSlotsPerDay ?? 4 }) }}
+        </span>
+      </div>
+      <button
+        type="button"
+        @click="$emit('close')"
+        class="editor-drawer-close apple-press shrink-0"
+        :title="pick('Close', 'Tutup')"
+        :aria-label="pick('Close', 'Tutup')"
+      >
+        <X class="w-[13.5px] h-[13.5px] stroke-[2]" />
+      </button>
+    </div>
+
+    <div class="flex-1 overflow-y-auto w-full pb-[28px] no-scrollbar flex flex-col">
+      <!-- 1. Headline & Subtitle (with EN/ID switcher when Bilingual enabled) -->
+      <InspectorSection :title="pick('Headline & Subtitle', 'Judul & Subjudul')" :default-open="true">
+        <div class="flex flex-col gap-[14px] px-[18px] py-[16px] w-full border-b border-[#f0f0f0]">
+          <div v-if="isBilingualCampaign" class="flex items-center justify-between gap-2">
+            <span class="font-707 text-[11px] font-medium text-neutral-500 uppercase">{{ pick('Copy Language', 'Bahasa Teks') }}</span>
+            <div class="inline-flex rounded-[7px] bg-black/[0.05] p-[2px]">
+              <button
+                type="button"
+                @click="copyLang = 'en'; editorStore.previewGuestLocale = 'en'"
+                class="px-[10px] py-[3px] text-[11px] font-medium rounded-[5px] cursor-pointer transition-colors"
+                :class="copyLang === 'en' ? 'bg-white text-black shadow-xs' : 'text-neutral-500'"
+              >EN</button>
+              <button
+                type="button"
+                @click="copyLang = 'id'; editorStore.previewGuestLocale = 'id'"
+                class="px-[10px] py-[3px] text-[11px] font-medium rounded-[5px] cursor-pointer transition-colors"
+                :class="copyLang === 'id' ? 'bg-white text-black shadow-xs' : 'text-neutral-500'"
+              >ID</button>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-[5px] w-full">
+            <p class="font-707 font-medium text-[12px] leading-[16px] text-black">
+              {{ pick('Heading', 'Judul') }}
+            </p>
+            <input
+              type="text"
+              :value="copyLang === 'id' ? (widget.props.i18n?.id?.title || '') : (widget.props.title || '')"
+              @input="updateLocalizedField('title', ($event.target as HTMLInputElement).value)"
+              placeholder="SELECT ENTRY TIME SLOT"
+              class="h-[36px] px-[12px] rounded-[8px] border-[0.5px] border-[#aaa] focus:border-black bg-white text-[12.5px] font-707 text-black outline-none w-full"
+            />
+          </div>
+
+          <div class="flex flex-col gap-[5px] w-full">
+            <p class="font-707 font-medium text-[12px] leading-[16px] text-black">
+              {{ pick('Subtitle', 'Subjudul') }}
+            </p>
+            <textarea
+              rows="2"
+              :value="copyLang === 'id' ? (widget.props.i18n?.id?.subtitle || '') : (widget.props.subtitle || '')"
+              @input="updateLocalizedField('subtitle', ($event.target as HTMLTextAreaElement).value)"
+              placeholder="Choose your preferred event date and 1-hour entry session (max 4 slots/day)."
+              class="px-[12px] py-[8px] rounded-[8px] border-[0.5px] border-[#aaa] focus:border-black bg-white text-[12px] leading-[17px] font-707 text-black outline-none w-full resize-none"
+            />
+          </div>
+        </div>
+      </InspectorSection>
+
+      <!-- 2. Schedule & Operating Hours -->
+      <InspectorSection :title="pick('Event Dates & Hours', 'Tanggal & Jam Acara')" :default-open="true" :summary="`${widget.props.startHour ?? 10}:00–${widget.props.endHour ?? 22}:00`">
+        <div class="flex flex-col gap-[14px] px-[18px] py-[16px] w-full border-b border-[#f0f0f0]">
+          <!-- Synced Campaign Dates from Project Settings -->
+          <div class="flex flex-col gap-[6px] p-[11px] rounded-[10px] bg-black/[0.03] border border-black/[0.08]">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-707 font-medium text-[10.5px] uppercase tracking-[0.05em] text-black/55">
+                {{ pick('Campaign Dates', 'Tanggal Acara') }}
+              </span>
+              <span class="font-707 text-[10px] font-medium text-[#0D72CB]">
+                {{ pick('Synced', 'Tersinkron') }}
+              </span>
+            </div>
+            <p class="font-707 font-medium text-[12.5px] text-black leading-[17px]">
+              {{ syncedCampaignDateLabel }}
+            </p>
+            <button
+              type="button"
+              @click="openProjectSettingsDates"
+              class="self-start inline-flex items-center gap-[3px] font-707 text-[11px] font-medium text-black/65 hover:text-black underline underline-offset-2 bg-transparent border-0 p-0 cursor-pointer transition-colors"
+            >
+              <span>{{ pick('Edit dates in Project Settings', 'Ubah tanggal di Pengaturan Proyek') }}</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-3 gap-[8px]">
+            <div class="flex flex-col gap-[5px]">
+              <p class="font-707 font-medium text-[11px] text-black">{{ pick('Open (WIB)', 'Buka') }}</p>
+              <div class="relative">
+                <select
+                  :value="widget.props.startHour ?? 10"
+                  @change="updateProp('startHour', Number(($event.target as HTMLSelectElement).value))"
+                  class="appearance-none w-full h-[34px] pl-[9px] pr-[24px] rounded-[8px] border-[0.5px] border-[#aaa] focus:border-black bg-white text-[12px] font-707 text-black outline-none cursor-pointer"
+                >
+                  <option v-for="h in 24" :key="h - 1" :value="h - 1">{{ String(h - 1).padStart(2, '0') }}:00</option>
+                </select>
+                <ChevronDown class="pointer-events-none absolute right-[7px] top-1/2 -translate-y-1/2 size-[13px] text-black/55 stroke-[2]" />
+              </div>
+            </div>
+            <div class="flex flex-col gap-[5px]">
+              <p class="font-707 font-medium text-[11px] text-black">{{ pick('Close (WIB)', 'Tutup') }}</p>
+              <div class="relative">
+                <select
+                  :value="widget.props.endHour ?? 22"
+                  @change="updateProp('endHour', Number(($event.target as HTMLSelectElement).value))"
+                  class="appearance-none w-full h-[34px] pl-[9px] pr-[24px] rounded-[8px] border-[0.5px] border-[#aaa] focus:border-black bg-white text-[12px] font-707 text-black outline-none cursor-pointer"
+                >
+                  <option v-for="h in 24" :key="h" :value="h">{{ String(h).padStart(2, '0') }}:00</option>
+                </select>
+                <ChevronDown class="pointer-events-none absolute right-[7px] top-1/2 -translate-y-1/2 size-[13px] text-black/55 stroke-[2]" />
+              </div>
+            </div>
+            <div class="flex flex-col gap-[5px]">
+              <p class="font-707 font-medium text-[11px] text-black">{{ pick('Duration', 'Durasi') }}</p>
+              <div class="relative">
+                <select
+                  :value="widget.props.slotDurationMinutes ?? 60"
+                  @change="updateProp('slotDurationMinutes', Number(($event.target as HTMLSelectElement).value))"
+                  class="appearance-none w-full h-[34px] pl-[9px] pr-[24px] rounded-[8px] border-[0.5px] border-[#aaa] focus:border-black bg-white text-[12px] font-707 text-black outline-none cursor-pointer"
+                >
+                  <option :value="30">30 min</option>
+                  <option :value="45">45 min</option>
+                  <option :value="60">60 min</option>
+                  <option :value="90">90 min</option>
+                  <option :value="120">120 min</option>
+                </select>
+                <ChevronDown class="pointer-events-none absolute right-[7px] top-1/2 -translate-y-1/2 size-[13px] text-black/55 stroke-[2]" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </InspectorSection>
+
+      <!-- 3. Capacity & Daily Guest Quota -->
+      <InspectorSection :title="pick('Capacity & Daily Quota', 'Kapasitas & Kuota Harian')" :default-open="true">
+        <div class="flex flex-col gap-[14px] px-[18px] py-[16px] w-full border-b border-[#f0f0f0]">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex flex-col">
+              <span class="font-707 font-medium text-[12px] text-black">{{ pick('Limit Spots per Slot', 'Batasi Kapasitas Slot') }}</span>
+              <span class="font-707 text-[10.5px] text-neutral-500">{{ pick('Enforce atomic per-slot capacity', 'Kunci kapasitas per jam secara atomik') }}</span>
+            </div>
+            <input
+              type="checkbox"
+              :checked="widget.props.limitPlaces !== false"
+              @change="updateProp('limitPlaces', ($event.target as HTMLInputElement).checked)"
+              class="size-[16px] accent-black cursor-pointer"
+            />
+          </div>
+
+          <div class="grid grid-cols-2 gap-[10px]">
+            <div v-if="widget.props.limitPlaces !== false" class="flex flex-col gap-[5px]">
+              <p class="font-707 font-medium text-[11.5px] text-black">{{ pick('Guests / Slot', 'Tamu / Slot') }}</p>
+              <input
+                type="number"
+                min="1"
+                max="5000"
+                :value="widget.props.capacityPerSlot ?? 50"
+                @input="updateProp('capacityPerSlot', Math.max(1, Number(($event.target as HTMLInputElement).value) || 1))"
+                class="h-[34px] px-[10px] rounded-[8px] border-[0.5px] border-[#aaa] focus:border-black bg-white text-[12px] font-707 text-black outline-none w-full tabular-nums"
+              />
+            </div>
+
+            <div class="flex flex-col gap-[5px]">
+              <p class="font-707 font-medium text-[11.5px] text-black">{{ pick('Max Slots / Day', 'Maks Slot / Hari') }}</p>
+              <input
+                type="number"
+                min="1"
+                max="24"
+                :value="widget.props.maxSlotsPerDay ?? 4"
+                @input="updateProp('maxSlotsPerDay', Math.max(1, Math.min(24, Number(($event.target as HTMLInputElement).value) || 1)))"
+                class="h-[34px] px-[10px] rounded-[8px] border-[0.5px] border-[#aaa] focus:border-black bg-white text-[12px] font-707 text-black outline-none w-full tabular-nums"
+              />
+            </div>
+          </div>
+
+          <label class="flex items-center justify-between gap-2 cursor-pointer">
+            <span class="font-707 text-[12px] text-black">{{ pick('Show remaining spots', 'Tampilkan sisa kuota') }}</span>
+            <input
+              type="checkbox"
+              :checked="widget.props.showRemaining !== false"
+              @change="updateProp('showRemaining', ($event.target as HTMLInputElement).checked)"
+              class="size-[15px] accent-black cursor-pointer"
+            />
+          </label>
+
+          <label class="flex items-center justify-between gap-2 cursor-pointer">
+            <span class="font-707 text-[12px] text-black">{{ pick('Auto-disable past slots (WIB)', 'Nonaktifkan slot lewat (WIB)') }}</span>
+            <input
+              type="checkbox"
+              :checked="widget.props.hidePastSlots !== false"
+              @change="updateProp('hidePastSlots', ($event.target as HTMLInputElement).checked)"
+              class="size-[15px] accent-black cursor-pointer"
+            />
+          </label>
+        </div>
+      </InspectorSection>
+
+      <!-- 4. Close Specific Slots Manually -->
+      <InspectorSection v-if="previewDates.length > 0" :title="pick('Close Specific Slots', 'Tutup Slot Tertentu')" :default-open="false">
+        <div class="flex flex-col gap-[10px] px-[18px] py-[14px] w-full">
+          <div class="relative w-full">
+            <select
+              v-model="overrideDate"
+              class="appearance-none w-full h-[34px] pl-[10px] pr-[28px] rounded-[8px] border-[0.5px] border-[#aaa] focus:border-black bg-white text-[12px] font-707 text-black outline-none cursor-pointer"
+            >
+              <option v-for="d in previewDates" :key="d" :value="d">{{ formatIsoDateShort(d) }}</option>
+            </select>
+            <ChevronDown class="pointer-events-none absolute right-[9px] top-1/2 -translate-y-1/2 size-[13.5px] text-black/55 stroke-[2]" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-[6px]">
+            <button
+              v-for="s in slotsForOverrideDate"
+              :key="s.optionId"
+              type="button"
+              @click="toggleClosedSlot(s.optionId)"
+              class="px-[8px] py-[6px] rounded-[6px] border text-[11px] font-707 tabular-nums cursor-pointer transition-colors flex items-center justify-between"
+              :class="isSlotClosed(s.optionId)
+                ? 'bg-red-50 border-red-300 text-red-700 line-through'
+                : 'bg-white border-black/15 text-black hover:border-black'"
+            >
+              <span>{{ s.label }}</span>
+              <span class="text-[9.5px] uppercase">{{ isSlotClosed(s.optionId) ? 'OFF' : 'ON' }}</span>
+            </button>
+          </div>
+        </div>
+      </InspectorSection>
+    </div>
+  </aside>
+</template>
+
+<script setup lang="ts">
+import { ref, computed, watch } from 'vue';
+import { X, ChevronDown } from 'lucide-vue-next';
+import { useEditorStore } from '../../stores/editorStore.ts';
+import { useI18n } from '../../i18n/index.ts';
+import InspectorSection from './InspectorSection.vue';
+import { generateTimeSlotsForWidget, formatIsoDateShort, resolveCampaignDatesFromEventConfig } from '../../../server/src/timeSlotHelpers.ts';
+
+defineProps<{ isOpen: boolean }>();
+defineEmits<{ (e: 'close'): void }>();
+
+const editorStore = useEditorStore();
+const { pick } = useI18n();
+
+const widget = computed(() => {
+  const sel = editorStore.selectedWidget;
+  return sel?.type === 'TimeSlotPicker' ? sel : null;
+});
+
+const isBilingualCampaign = computed(() =>
+  Boolean((editorStore.currentPage?.page_settings as any)?.bilingualEnabled || (editorStore.pages[0]?.page_settings as any)?.bilingualEnabled)
+);
+const copyLang = ref<'en' | 'id'>('en');
+
+const campaignEventConfig = computed(() =>
+  editorStore.pages[0]?.page_settings?.eventConfig || editorStore.currentPage?.page_settings?.eventConfig || null
+);
+
+const syncedCampaignDates = computed(() =>
+  resolveCampaignDatesFromEventConfig(campaignEventConfig.value)
+);
+
+const syncedCampaignDateLabel = computed(() => {
+  const dates = syncedCampaignDates.value;
+  if (!dates) {
+    return pick('Not set in Project Settings yet', 'Belum diatur di Pengaturan Proyek');
+  }
+  const locale = copyLang.value === 'id' ? 'id' : 'en';
+  if (dates.startDate === dates.endDate) {
+    return formatIsoDateShort(dates.startDate, locale);
+  }
+  return `${formatIsoDateShort(dates.startDate, locale)} – ${formatIsoDateShort(dates.endDate, locale)}`;
+});
+
+function openProjectSettingsDates() {
+  editorStore.isProjectSettingsOpen = true;
+}
+
+function updateProp(key: string, value: any) {
+  if (!widget.value) return;
+  editorStore.updateWidgetProps(widget.value.id, { [key]: value });
+}
+
+function updateLocalizedField(field: 'title' | 'subtitle', value: string) {
+  if (!widget.value) return;
+  if (copyLang.value === 'id') {
+    const prevI18n = widget.value.props.i18n || {};
+    editorStore.updateWidgetProps(widget.value.id, {
+      i18n: {
+        ...prevI18n,
+        id: { ...(prevI18n.id || {}), [field]: value }
+      }
+    });
+  } else {
+    editorStore.updateWidgetProps(widget.value.id, { [field]: value });
+  }
+}
+
+const allSlots = computed(() => widget.value ? generateTimeSlotsForWidget(widget.value.props, campaignEventConfig.value) : []);
+const previewDates = computed(() => Array.from(new Set(allSlots.value.map(s => s.dateIso))));
+const overrideDate = ref('');
+watch(previewDates, (dates) => {
+  if (dates.length && !dates.includes(overrideDate.value)) overrideDate.value = dates[0];
+}, { immediate: true });
+
+const slotsForOverrideDate = computed(() => allSlots.value.filter(s => s.dateIso === overrideDate.value));
+
+function isSlotClosed(optionId: string): boolean {
+  return Array.isArray(widget.value?.props?.closedSlots) && widget.value!.props.closedSlots.includes(optionId);
+}
+
+function toggleClosedSlot(optionId: string) {
+  if (!widget.value) return;
+  const current: string[] = Array.isArray(widget.value.props.closedSlots) ? [...widget.value.props.closedSlots] : [];
+  const next = current.includes(optionId) ? current.filter(id => id !== optionId) : [...current, optionId];
+  updateProp('closedSlots', next);
+}
+</script>

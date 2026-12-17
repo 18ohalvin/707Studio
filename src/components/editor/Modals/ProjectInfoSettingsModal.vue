@@ -523,6 +523,29 @@
                 </p>
               </div>
 
+              <!-- Bilingual Campaign Switcher (EN | ID) -->
+              <div
+                class="flex items-center justify-between gap-3 px-[14px] py-[12px] rounded-[12px] border-[0.5px] mt-[4px]"
+                :class="isDark ? 'bg-white/[0.03] border-white/[0.10]' : 'bg-black/[0.02] border-black/[0.08]'"
+              >
+                <div class="flex flex-col gap-[2px] min-w-0">
+                  <span class="text-[12.5px] font-medium leading-tight" :class="isDark ? 'text-white' : 'text-black'">
+                    {{ pick('Bilingual Guest Switcher (EN / ID)', 'Tombol Bahasa Tamu (EN / ID)') }}
+                  </span>
+                  <span class="text-[11px] leading-[15px]" :class="isDark ? 'text-[#9ca3af]' : 'text-[#737373]'">
+                    {{ pick('Shows an EN | ID toggle on every guest page so visitors can read T&Cs, slots, and forms in English or Indonesian.', 'Menampilkan tombol EN | ID di setiap halaman tamu untuk membaca S&K, jadwal, dan formulir dalam Bahasa Inggris atau Indonesia.') }}
+                  </span>
+                </div>
+                <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                  <input
+                    type="checkbox"
+                    v-model="bilingualEnabled"
+                    class="sr-only peer"
+                  />
+                  <div class="w-[38px] h-[22px] rounded-full bg-black/15 peer-checked:bg-[#0D72CB] transition-colors relative after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:w-[18px] after:h-[18px] after:rounded-full after:bg-white after:shadow-xs after:transition-transform peer-checked:after:translate-x-[16px]" />
+                </label>
+              </div>
+
               <!-- 6. Registration Availability (Open Now | Schedule | Pause — Eliminated from separate Rules tab!) -->
               <div v-if="canSwitchToRules" class="flex flex-col gap-[7px] w-full pt-[2px]">
                 <div class="flex items-center justify-between">
@@ -872,6 +895,7 @@ const eventDate = ref('');
 const startDate = ref('');
 const endDate = ref('');
 const backNavigationMode = ref<BackNavigationMode>('allow');
+const bilingualEnabled = ref<boolean>(false);
 const campaignGoal = ref<CampaignGoal>('auto');
 const userTouchedGoal = ref(false);
 const seoTitle = ref('');
@@ -1250,6 +1274,11 @@ watch(
         editorStore.currentPage?.page_settings?.backNavigationMode ||
         proj?.page_settings?.backNavigationMode ||
         'allow';
+      bilingualEnabled.value = Boolean(
+        editorStore.pages[0]?.page_settings?.bilingualEnabled ||
+        editorStore.currentPage?.page_settings?.bilingualEnabled ||
+        proj?.page_settings?.bilingualEnabled
+      );
       campaignGoal.value = editorStore.campaignGoal || 'auto';
       userTouchedGoal.value = false;
       const rootPageSettings = editorStore.pages[0]?.page_settings || proj?.page_settings;
@@ -1299,6 +1328,7 @@ function handleSave() {
       editorStore.pages[0].page_settings.ogImage = ogImage.value.trim();
       editorStore.pages[0].page_settings.eventConfig = eventConfig;
       editorStore.pages[0].page_settings.backNavigationMode = backNavigationMode.value;
+      editorStore.pages[0].page_settings.bilingualEnabled = bilingualEnabled.value;
     }
   }
 
@@ -1309,6 +1339,7 @@ function handleSave() {
     if (p.page_settings) {
       p.page_settings.eventConfig = { ...eventConfig };
       p.page_settings.backNavigationMode = backNavigationMode.value;
+      p.page_settings.bilingualEnabled = bilingualEnabled.value;
     }
     if (Array.isArray(p.widget_tree)) {
       p.widget_tree.forEach(w => {
@@ -1337,6 +1368,7 @@ function handleSave() {
       proj.page_settings.seoDescription = seoDescription.value.trim();
       proj.page_settings.ogImage = ogImage.value.trim();
       proj.page_settings.backNavigationMode = backNavigationMode.value;
+      proj.page_settings.bilingualEnabled = bilingualEnabled.value;
     }
     proj.updated_at = new Date().toISOString();
   }

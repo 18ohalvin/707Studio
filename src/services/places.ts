@@ -101,7 +101,15 @@ export function collectPicks(pages: Array<{ widget_tree?: any[] }>): PickInput[]
   const picks: PickInput[] = [];
   for (const page of pages) {
     for (const w of page.widget_tree || []) {
-      if (w?.type !== 'MultipleChoice' || !w.id || isDisclaimerChoiceWidget(w)) continue;
+      if (!w?.id) continue;
+      if (w.type === 'TimeSlotPicker') {
+        const selected = Array.isArray(w.props?.selectedValues) ? (w.props.selectedValues as string[]) : [];
+        for (const id of selected) {
+          if (id) picks.push({ widget: String(w.id), option: String(id) });
+        }
+        continue;
+      }
+      if (w.type !== 'MultipleChoice' || isDisclaimerChoiceWidget(w)) continue;
       const options = (w.props?.options || []) as any[];
       const known = new Set(options.map((o: any) => o.id));
       let selected = ((w.props?.selectedValues || []) as string[]).filter(id => known.has(id));

@@ -92,6 +92,14 @@ import {
   type CapacityPolicy
 } from '../slotHelpers.js';
 import { getSlotDefs, getAvailability, touchAvailability, takenCounts } from '../slots.js';
+import {
+  parseTimeSlotOptionId,
+  extractBookedTimeSlotIds,
+  extractUsedTimeSlotRecords,
+  evaluateTimeSlotScan,
+  checkDailyTimeSlotQuota,
+  type TimeSlotScanResult
+} from '../timeSlotHelpers.js';
 import { withClient } from '../dbClient.js';
 import {
   getQueueSettings,
@@ -1976,9 +1984,67 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
   // their queue number is assigned in arrival order when the engraver scans their Drop-Off QR.
   const queueNumber = (isExplicitPassBranch || isServiceOrder) ? null : await getNextQueueNumber(pageId, store === 'db', eventDate);
 
-  const dupEnabled = rules?.duplicateGuard?.enabled !== false || isServiceOrder;
+  // Detect TimeSlotPicker widget in campaign design so repeat bookings up to maxSlotsPerDay issue a fresh QR
+  // while enforcing per-customer daily slot quota and blocking double-booking the exact same hour.
+  const allProjectWidgets: any[] = [];
+  if (Array.isArray(project?.pages)) {
+    for (const pg of project.pages) if (Array.isArray(pg?.widget_tree)) allProjectWidgets.push(...pg.widget_tree);
+  }
+  if (Array.isArray(project?.widget_tree)) allProjectWidgets.push(...project.widget_tree);
+  const timeSlotWidget = allProjectWidgets.find(w => w?.type === 'TimeSlotPicker' && !w.isHidden);
+  const requestedTimeSlotIds = Array.from(new Set([
+    ...picks.map(p => p.option).filter(opt => Boolean(parseTimeSlotOptionId(opt))),
+    ...(Array.isArray(answers.__time_slots__) ? answers.__time_slots__.map((s: any) => String(typeof s === 'string' ? s : s?.optionId || s?.id || '')).filter((id: string) => Boolean(parseTimeSlotOptionId(id))) : [])
+  ]));
+  const isTimeSlotMultiBooking = Boolean(timeSlotWidget && requestedTimeSlotIds.length > 0);
+  if (isTimeSlotMultiBooking) {
+    answers.__time_slots__ = requestedTimeSlotIds;
+    const maxSlotsPerDay = Math.max(1, Math.min(24, Number(timeSlotWidget.props?.maxSlotsPerDay) || 4));
+    let matchingCustomerRows: any[] = [];
+    if (emailKey || phoneKey) {
+      if (store === 'db') {
+        const qRes = await pool.query(
+          `SELECT id, status, form_data FROM submissions
+            WHERE page_id = $1
+              AND status <> 'declined'
+              AND (
+                ($2::text IS NOT NULL AND LOWER(BTRIM(form_data->>'email')) = $2)
+                OR ($3::text IS NOT NULL AND phone_key = $3)
+              )`,
+          [pageId, emailKey, phoneKey]
+        );
+        matchingCustomerRows = qRes.rows;
+      } else {
+        refreshMemory();
+        matchingCustomerRows = inMemorySubmissions.filter(s =>
+          s.page_id === pageId &&
+          s.status !== 'declined' &&
+          (
+            (emailKey && emailKeyOf(s.form_data) === emailKey) ||
+            (phoneKey && (s.phone_key ?? phoneKeyOf(s.form_data)) === phoneKey)
+          )
+        );
+      }
+    }
+    const quota = checkDailyTimeSlotQuota(matchingCustomerRows, requestedTimeSlotIds, maxSlotsPerDay);
+    if (!quota.ok) {
+      return res.status(409).json({
+        success: false,
+        code: quota.code || 'daily_slot_limit',
+        error: quota.error || `Maximum ${maxSlotsPerDay} entry slots per day reached.`
+      });
+    }
+  }
+
+  const dupEnabled = isTimeSlotMultiBooking ? false : (rules?.duplicateGuard?.enabled !== false || isServiceOrder);
   const dupMatchBy = isServiceOrder ? 'both' : (rules?.duplicateGuard?.matchBy || 'both');
   const dupOnMatch = isServiceOrder ? 'return_existing' : (rules?.duplicateGuard?.onDuplicate || 'return_existing');
+
+  // For TimeSlotPicker repeat bookings, salt email_key per booking so Postgres UNIQUE(page_id, email_key)
+  // allows issuing a fresh QR for additional slots on the same day while form_data.email stays clean.
+  const bookingEmailKey = isTimeSlotMultiBooking && emailKey
+    ? `${emailKey}#ts_${crypto.randomBytes(4).toString('hex')}`
+    : emailKey;
 
   const draft = () => ({
     id: `sub-${Date.now()}-${crypto.randomBytes(5).toString('hex')}`,
@@ -1991,8 +2057,8 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
     user_agent: req.get('user-agent') || '',
     status: initialStatus,
     created_at: new Date().toISOString(),
-    email_key: emailKey,
-    client_key: clientKey,
+    email_key: bookingEmailKey,
+    client_key: isTimeSlotMultiBooking ? null : clientKey,
     phone_key: phoneKey,
     party_size: effectivePartySize,
     queue_number: queueNumber,
@@ -3200,16 +3266,44 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
         }
       }
 
-      // Modular Rule: Scan & Re-Entry Policy (single | reentry | daily) — multi-day & overnight safe
+      // Modular Rule: Time-Slot Window & Per-Slot Check-In Validation (F&F / Timed Entry)
       const now = new Date();
-      const scanDecision = evaluateDoorScanPolicy({
-        scanMode,
-        checkedInAt: row.checked_in_at,
-        checkedOutAt: row.checked_out_at,
-        now
-      });
-      if (!scanDecision.allowed) {
-        return res.json({ success: false, result: 'already', error: scanDecision.error, data: normalizeRow(row) });
+      const rowBookedSlots = extractBookedTimeSlotIds(row);
+      let timeSlotEval: TimeSlotScanResult | null = null;
+      if (rowBookedSlots.length > 0 && doorRules?.strictTimeSlot !== false) {
+        const usedRecords = extractUsedTimeSlotRecords(row);
+        timeSlotEval = evaluateTimeSlotScan(
+          rowBookedSlots,
+          usedRecords.map(r => r.slotId),
+          now,
+          {
+            earlyGraceMinutes: doorRules?.slotEarlyGraceMinutes ?? 30,
+            allowLateUntilEnd: doorRules?.slotAllowLateUntilEnd !== false
+          }
+        );
+        if (!timeSlotEval.ok) {
+          return res.json({
+            success: false,
+            result: timeSlotEval.status,
+            error: timeSlotEval.error,
+            slotMeta: timeSlotEval,
+            data: normalizeRow(row)
+          });
+        }
+      }
+
+      // Modular Rule: Scan & Re-Entry Policy (single | reentry | daily) — multi-day & overnight safe
+      // When per-slot validation already approved an unused timed slot, allow scanning the same QR for that next slot!
+      if (!timeSlotEval?.matchedSlot) {
+        const scanDecision = evaluateDoorScanPolicy({
+          scanMode,
+          checkedInAt: row.checked_in_at,
+          checkedOutAt: row.checked_out_at,
+          now
+        });
+        if (!scanDecision.allowed) {
+          return res.json({ success: false, result: 'already', error: scanDecision.error, data: normalizeRow(row) });
+        }
       }
 
       // Modular Rule: Live Venue Headcount Cap (counts guests currently inside TODAY so forgotten Day 1 exits never block Day 2)
@@ -3258,17 +3352,28 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
         ? await getNextQueueNumber(String(row.page_id), true, dropoffEventDate)
         : null;
 
+      const nextFormDataForUpdate = timeSlotEval?.matchedSlot
+        ? {
+            ...rowFormData,
+            __slot_checkins__: [
+              ...extractUsedTimeSlotRecords(row),
+              { slotId: timeSlotEval.matchedSlot.optionId, checkedInAt: new Date().toISOString(), checkedInBy: operator }
+            ]
+          }
+        : null;
+
       const upd = await pool.query(
         `UPDATE submissions
-            SET checked_in_at = ${scanMode === 'single' ? 'COALESCE(checked_in_at, NOW())' : 'NOW()'},
+            SET checked_in_at = ${scanMode === 'single' && !timeSlotEval?.matchedSlot ? 'COALESCE(checked_in_at, NOW())' : 'NOW()'},
                 checked_in_by = $2,
                 checked_out_at = ${isCounterRedeem ? 'NOW()' : 'NULL'},
                 party_size = $3,
                 queue_number = COALESCE(queue_number, $4),
-                queue_status = ${isCounterRedeem ? "'completed'" : "'admitted'"}
+                queue_status = ${isCounterRedeem ? "'completed'" : "'admitted'"},
+                form_data = COALESCE($5::jsonb, form_data)
           WHERE id = $1
           RETURNING *`,
-        [row.id, operator, partySize, assignedDropoffQueueNumber]
+        [row.id, operator, partySize, assignedDropoffQueueNumber, nextFormDataForUpdate ? JSON.stringify(nextFormDataForUpdate) : null]
       );
       if (!upd.rows[0]) return res.json({ success: false, result: 'already', data: normalizeRow(row) });
 
@@ -3295,6 +3400,7 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
         result: isCounterRedeem ? 'redeemed' : 'admitted',
         counterRedeem: isCounterRedeem,
         currentCalledNumber: updatedCalledNumber,
+        slotMeta: timeSlotEval?.matchedSlot ? timeSlotEval : undefined,
         data: normalizeRow(finalRow)
       });
     }
@@ -3404,14 +3510,40 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
     }
 
     const now = new Date();
-    const scanDecision = evaluateDoorScanPolicy({
-      scanMode,
-      checkedInAt: current.checked_in_at,
-      checkedOutAt: current.checked_out_at,
-      now
-    });
-    if (!scanDecision.allowed) {
-      return res.json({ success: false, result: 'already', error: scanDecision.error, data: normalizeRow(current) });
+    const memBookedSlots = extractBookedTimeSlotIds(current);
+    let memTimeSlotEval: TimeSlotScanResult | null = null;
+    if (memBookedSlots.length > 0 && doorRules?.strictTimeSlot !== false) {
+      const usedRecords = extractUsedTimeSlotRecords(current);
+      memTimeSlotEval = evaluateTimeSlotScan(
+        memBookedSlots,
+        usedRecords.map(r => r.slotId),
+        now,
+        {
+          earlyGraceMinutes: doorRules?.slotEarlyGraceMinutes ?? 30,
+          allowLateUntilEnd: doorRules?.slotAllowLateUntilEnd !== false
+        }
+      );
+      if (!memTimeSlotEval.ok) {
+        return res.json({
+          success: false,
+          result: memTimeSlotEval.status,
+          error: memTimeSlotEval.error,
+          slotMeta: memTimeSlotEval,
+          data: normalizeRow(current)
+        });
+      }
+    }
+
+    if (!memTimeSlotEval?.matchedSlot) {
+      const scanDecision = evaluateDoorScanPolicy({
+        scanMode,
+        checkedInAt: current.checked_in_at,
+        checkedOutAt: current.checked_out_at,
+        now
+      });
+      if (!scanDecision.allowed) {
+        return res.json({ success: false, result: 'already', error: scanDecision.error, data: normalizeRow(current) });
+      }
     }
 
     const isCounterRedeem = doorRules?.doorFlowMode === 'counter_redeem';
@@ -3451,9 +3583,19 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
       : current.queue_number;
 
     const nowIso = new Date().toISOString();
+    const nextMemFormData = memTimeSlotEval?.matchedSlot
+      ? {
+          ...curFormData,
+          __slot_checkins__: [
+            ...extractUsedTimeSlotRecords(current),
+            { slotId: memTimeSlotEval.matchedSlot.optionId, checkedInAt: nowIso, checkedInBy: operator }
+          ]
+        }
+      : current.form_data;
     inMemorySubmissions[idx] = {
       ...current,
-      checked_in_at: scanMode === 'single' ? (current.checked_in_at || nowIso) : nowIso,
+      form_data: nextMemFormData,
+      checked_in_at: scanMode === 'single' && !memTimeSlotEval?.matchedSlot ? (current.checked_in_at || nowIso) : nowIso,
       checked_in_by: operator,
       checked_out_at: isCounterRedeem ? nowIso : null,
       party_size: partySize,
@@ -3481,6 +3623,7 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
       result: isCounterRedeem ? 'redeemed' : 'admitted',
       counterRedeem: isCounterRedeem,
       currentCalledNumber: updatedCalledNumber,
+      slotMeta: memTimeSlotEval?.matchedSlot ? memTimeSlotEval : undefined,
       data: normalizeRow(inMemorySubmissions[idx])
     });
   }
