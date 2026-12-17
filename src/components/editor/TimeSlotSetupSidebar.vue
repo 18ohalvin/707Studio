@@ -218,7 +218,29 @@
         </div>
       </InspectorSection>
 
-      <!-- 4. Close Specific Slots Manually -->
+      <!-- 4. Button Action & Destination -->
+      <InspectorSection :title="pick('Button Action', 'Aksi Tombol')" :default-open="true">
+        <div class="flex flex-col gap-[12px] px-[18px] py-[16px] w-full border-b border-[#f0f0f0]">
+          <div class="flex flex-col gap-[5px]">
+            <p class="font-707 font-medium text-[11.5px] text-black">{{ pick('Go To Page After Confirm', 'Halaman Tujuan Setelah Konfirmasi') }}</p>
+            <div class="relative">
+              <select
+                :value="widget.props.targetPageId || ''"
+                @change="updateProp('targetPageId', ($event.target as HTMLSelectElement).value)"
+                class="appearance-none w-full h-[34px] pl-[10px] pr-[28px] rounded-[8px] border-[0.5px] border-[#aaa] focus:border-black bg-white text-[12px] font-707 text-black outline-none cursor-pointer"
+              >
+                <option value="">{{ pick('Next Page in Funnel (Auto)', 'Halaman Berikutnya (Otomatis)') }}</option>
+                <option v-for="(p, pIdx) in editorStore.pages" :key="p.id" :value="p.id">
+                  Page {{ pIdx + 1 }}: {{ p.page_name || p.title || 'Untitled' }}
+                </option>
+              </select>
+              <ChevronDown class="pointer-events-none absolute right-[9px] top-1/2 -translate-y-1/2 size-[13.5px] text-black/55 stroke-[2]" />
+            </div>
+          </div>
+        </div>
+      </InspectorSection>
+
+      <!-- 5. Close Specific Slots Manually -->
       <InspectorSection v-if="previewDates.length > 0" :title="pick('Close Specific Slots', 'Tutup Slot Tertentu')" :default-open="false">
         <div class="flex flex-col gap-[10px] px-[18px] py-[14px] w-full">
           <div class="relative w-full">

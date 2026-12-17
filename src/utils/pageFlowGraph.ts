@@ -150,6 +150,14 @@ function findPrimaryCtaWidgets(page: ActivationPage): WidgetItem[] {
   const rulesBriefingCtas = widgets.filter(w => w.type === 'RulesBriefing' && !w.isHidden);
   if (rulesBriefingCtas.length > 0) return rulesBriefingCtas;
 
+  const hasFormOnPage = widgets.some(
+    w => !w.isHidden && (w.type === 'RegistrationForm' || w.type === 'RaffleForm' || w.type === 'RsvpForm')
+  );
+  if (!hasFormOnPage) {
+    const timeSlotCtas = widgets.filter(w => w.type === 'TimeSlotPicker' && !w.isHidden);
+    if (timeSlotCtas.length > 0) return timeSlotCtas;
+  }
+
   const actionButtons = widgets.filter(w => w.type === 'ActionButton' && !w.isHidden);
   if (actionButtons.length > 0) return actionButtons;
 
@@ -277,7 +285,8 @@ export function extractPagePorts(
     const isMenuCatalog = w.type === 'MenuCatalog';
     const isEngraving = w.type === 'EngravingOrder';
     const isRulesBriefing = w.type === 'RulesBriefing';
-    const isDual = !isVerification && !isMenuCatalog && !isEngraving && !isRulesBriefing && w.props?.layoutMode === 'dual';
+    const isTimeSlot = w.type === 'TimeSlotPicker';
+    const isDual = !isVerification && !isMenuCatalog && !isEngraving && !isRulesBriefing && !isTimeSlot && w.props?.layoutMode === 'dual';
 
     // Primary button (Top branch when dual)
     const rawMenuLabel = isMenuCatalog
@@ -296,9 +305,11 @@ export function extractPagePorts(
             ? (w.props?.confirmLabel ?? 'CONFIRM')
             : isRulesBriefing
               ? (w.props?.agreeSlideLabel ?? 'SLIDE TO AGREE')
-              : isHero
-                ? (w.props?.buttonText ?? w.props?.ctaLabel ?? w.props?.label)
-                : (w.props?.label ?? w.props?.buttonText ?? w.props?.ctaLabel),
+              : isTimeSlot
+                ? 'CONFIRM & CONTINUE'
+                : isHero
+                  ? (w.props?.buttonText ?? w.props?.ctaLabel ?? w.props?.label)
+                  : (w.props?.label ?? w.props?.buttonText ?? w.props?.ctaLabel),
       isVerification
         ? 'VERIFY & CONTINUE'
         : isMenuCatalog
@@ -307,9 +318,11 @@ export function extractPagePorts(
             ? 'CONFIRM'
             : isRulesBriefing
               ? 'SLIDE TO AGREE'
-              : (isDual ? 'YES' : 'CONTINUE')
+              : isTimeSlot
+                ? 'CONFIRM & CONTINUE'
+                : (isDual ? 'YES' : 'CONTINUE')
     );
-    const primaryAction = (isVerification || isMenuCatalog || isRulesBriefing)
+    const primaryAction = (isVerification || isMenuCatalog || isRulesBriefing || isTimeSlot)
       ? 'submit'
       : (normalizeCtaAction(w.props?.actionType ?? w.props?.ctaActionType) || 'submit');
     let primaryTargetRaw = String(w.props?.targetPageId || w.props?.ctaTargetPageId || '').trim();

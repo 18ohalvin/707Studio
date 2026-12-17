@@ -154,6 +154,7 @@ function pageHasLocalCta(page: ActivationPage): boolean {
     if (w.type === 'MenuCatalog' && w.props?.isCtaEnabled !== false && w.props?.showButton !== false && w.props?.showStickyButton !== false) return true;
     if (w.type === 'EngravingOrder') return true;
     if (w.type === 'RulesBriefing') return true;
+    if (w.type === 'TimeSlotPicker') return true;
     if (w.type === 'HeroDrop' && (w.props?.isCtaEnabled || w.props?.showButton)) return true;
     return false;
   });
@@ -292,7 +293,7 @@ export function auditCampaign(
       const prev = pages[pi];
       if (!prev || prev.kind === 'ticket' || prev.kind === 'email') continue;
       const cta = (prev.widget_tree || []).find(
-        (w: WidgetItem) => !w.isHidden && (w.type === 'ActionButton' || w.type === 'AccessVerification' || w.type === 'MenuCatalog' || w.type === 'EngravingOrder' || w.type === 'RulesBriefing' || (w.type === 'HeroDrop' && (w.props?.isCtaEnabled || w.props?.showButton)))
+        (w: WidgetItem) => !w.isHidden && (w.type === 'ActionButton' || w.type === 'AccessVerification' || w.type === 'MenuCatalog' || w.type === 'EngravingOrder' || w.type === 'RulesBriefing' || w.type === 'TimeSlotPicker' || (w.type === 'HeroDrop' && (w.props?.isCtaEnabled || w.props?.showButton)))
       );
       if (cta) {
         linkFromPageIndex = pi;
@@ -628,6 +629,7 @@ export function auditCampaign(
         w.type === 'AccessVerification' ||
         w.type === 'EngravingOrder' ||
         w.type === 'RulesBriefing' ||
+        w.type === 'TimeSlotPicker' ||
         (w.type === 'MenuCatalog' && w.props?.isCtaEnabled !== false && w.props?.showButton !== false && w.props?.showStickyButton !== false) ||
         (w.type === 'HeroDrop' && (w.props?.isCtaEnabled || w.props?.showButton))
       ) {
@@ -636,7 +638,8 @@ export function auditCampaign(
         const isMenuCatalog = w.type === 'MenuCatalog';
         const isEngraving = w.type === 'EngravingOrder';
         const isRulesBriefing = w.type === 'RulesBriefing';
-        const isDual = !isVerification && !isMenuCatalog && !isEngraving && !isRulesBriefing && w.props?.layoutMode === 'dual';
+        const isTimeSlot = w.type === 'TimeSlotPicker';
+        const isDual = !isVerification && !isMenuCatalog && !isEngraving && !isRulesBriefing && !isTimeSlot && w.props?.layoutMode === 'dual';
         const primaryLabel = String(
           isVerification
             ? (w.props?.buttonLabel || w.props?.label || 'VERIFY & CONTINUE')
@@ -646,11 +649,13 @@ export function auditCampaign(
                 ? (w.props?.confirmLabel || 'CONFIRM')
                 : isRulesBriefing
                   ? (w.props?.agreeSlideLabel || 'SLIDE TO AGREE')
-                  : isHero
-                    ? (w.props?.buttonText || w.props?.ctaLabel || w.props?.label || 'Button')
-                    : (w.props?.label || w.props?.buttonText || 'Button')
+                  : isTimeSlot
+                    ? 'CONFIRM & CONTINUE'
+                    : isHero
+                      ? (w.props?.buttonText || w.props?.ctaLabel || w.props?.label || 'Button')
+                      : (w.props?.label || w.props?.buttonText || 'Button')
         ).trim();
-        const primaryAction = (isVerification || isMenuCatalog || isRulesBriefing)
+        const primaryAction = (isVerification || isMenuCatalog || isRulesBriefing || isTimeSlot)
           ? 'submit'
           : (normalizeCtaAction(w.props?.actionType ?? w.props?.ctaActionType) || 'submit');
         const primaryTargetRaw = String(w.props?.targetPageId || w.props?.ctaTargetPageId || '').trim();
