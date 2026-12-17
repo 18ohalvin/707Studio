@@ -4422,7 +4422,11 @@ submissionsRouter.patch('/:id', requireAuth, route('update this guest', async (r
   }
   const store = await storeFor(res);
   if (!store) return;
-  const scope = await scopedPageIds(req, res, store === 'db', true);
+  // Gate scanner accounts are strictly scoped to their single assigned project by canAccessProject
+  // (and gateGuard sanitizes PATCH bodies to check-in/out & service queue stages only).
+  // Passing write=true rejects role='gate' via canEditProject -> 404 "Submission not found."
+  const isGateCaller = getClaims(res)?.role === 'gate';
+  const scope = await scopedPageIds(req, res, store === 'db', !isGateCaller);
 
   if (store === 'db') {
     type ColUpdate = { sql: string } | { param: any; wrap?: (ph: string) => string };
