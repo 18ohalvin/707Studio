@@ -35,7 +35,7 @@
     <!-- Live Published Activation Page Canvas -->
     <div 
       v-else 
-      class="w-full flex-1 flex flex-col items-center justify-start relative z-10"
+      class="w-full flex-1 flex flex-col items-center justify-start min-[600px]:justify-center min-[600px]:h-full min-[600px]:min-h-0 relative z-10"
     >
       <!-- Mobile-only experience: pinned to live visual viewport on phones so sticky CTA never hides behind Chrome/Safari bottom bars; on larger screens the same 393x852 phone frame as the editor's mobile preview -->
       <main 
@@ -315,6 +315,7 @@ import {
   reconcileLivePassSessions,
   isDisclaimerChoiceWidget
 } from '../utils/eventDate.ts';
+import { parseTimeSlotOptionId, formatIsoDateShort } from '../../server/src/timeSlotHelpers.ts';
 import {
   assembleFunnelPagesForAudience,
   extractCampaignVipConfig
@@ -1114,6 +1115,41 @@ function clearSavedPassCodeLocally() {
   }
 }
 
+function reconstructTimeSlotSessions(
+  recorded: Record<string, any> | null | undefined,
+  fallbackPicks?: Array<{ widget?: string; option?: string }> | null
+): Array<{ id: string; label: string; sublabel?: string }> {
+  const existing = Array.isArray(recorded?.[SESSIONS_ANSWER_KEY]) ? recorded![SESSIONS_ANSWER_KEY] : [];
+  const hasExistingTimeSlots = existing.some((s: any) => Boolean(parseTimeSlotOptionId(String(s?.id || ''))));
+  if (hasExistingTimeSlots) {
+    return existing;
+  }
+  const rawIds: string[] = [];
+  if (Array.isArray(recorded?.__time_slots__)) {
+    for (const id of recorded!.__time_slots__) {
+      if (typeof id === 'string' && parseTimeSlotOptionId(id)) rawIds.push(id);
+    }
+  }
+  if (rawIds.length === 0 && Array.isArray(fallbackPicks)) {
+    for (const pick of fallbackPicks) {
+      const opt = String(pick?.option || '');
+      if (parseTimeSlotOptionId(opt)) rawIds.push(opt);
+    }
+  }
+  if (rawIds.length === 0) return existing;
+  const uniqueIds = Array.from(new Set(rawIds));
+  return uniqueIds
+    .map((id) => {
+      const parsed = parseTimeSlotOptionId(id)!;
+      return {
+        id: parsed.optionId,
+        label: parsed.label,
+        sublabel: formatIsoDateShort(parsed.dateIso)
+      };
+    })
+    .sort((a, b) => a.id.localeCompare(b.id));
+}
+
 function hydrateLivePassFromRecord(item: any, fallbackCode: string) {
   const recorded = item.form_data || {};
   const finalCode = String(item.ticket_code || fallbackCode || '').trim();
@@ -1123,7 +1159,7 @@ function hydrateLivePassFromRecord(item: any, fallbackCode: string) {
   livePass.phone = extractVerifiedPassPhone(recorded);
   livePass.guestType = String(recorded['Guest Type'] || campaignGuestType() || '');
   livePass.extraDetails = extractVerifiedPassDetails(recorded);
-  const sessions = recorded[SESSIONS_ANSWER_KEY];
+  const sessions = reconstructTimeSlotSessions(recorded, item.slot_picks);
   const passWidget = projectPages.value.flatMap(p => p.widget_tree || []).find(w => w.type === 'GuestEPass' || w.type === 'LiveQueuePass');
   const hasChoicePicker = projectPages.value.some(p =>
     (p.widget_tree || []).some(w =>
@@ -1398,6 +1434,12 @@ async function sendSubmission(targetPage?: ActivationPage | null): Promise<boole
     now
   });
 
+  const picks = collectPicks(projectPages.value);
+  const reconstructedPreSubmit = reconstructTimeSlotSessions(answers, picks);
+  if (reconstructedPreSubmit.length > 0 && reconstructedPreSubmit.some((s: any) => Boolean(parseTimeSlotOptionId(String(s?.id || ''))))) {
+    answers[SESSIONS_ANSWER_KEY] = reconstructedPreSubmit;
+  }
+
   if (resolvedCampaignSession.sublabel) {
     answers.event_date = resolvedCampaignSession.sublabel;
     answers.event_iso_date = now.toISOString().slice(0, 10);
@@ -1421,7 +1463,6 @@ async function sendSubmission(targetPage?: ActivationPage | null): Promise<boole
 
   // Transient failures (signal drop, server briefly without its database) are retried
   // here, with the pass still showing "Issuing…", before the guest sees an error.
-  const picks = collectPicks(projectPages.value);
   const outcome = await postEntry(
     {
       page_id: submissionPageId.value,
@@ -1445,9 +1486,10 @@ async function sendSubmission(targetPage?: ActivationPage | null): Promise<boole
     livePass.phone = extractVerifiedPassPhone(recorded);
     livePass.guestType = String(recorded['Guest Type'] || campaignGuestType() || '');
     livePass.extraDetails = extractVerifiedPassDetails(recorded);
-    const sessions = recorded[SESSIONS_ANSWER_KEY] || answers[SESSIONS_ANSWER_KEY];
+    const sessions = reconstructTimeSlotSessions(recorded, outcome.entry.slot_picks || picks);
+    const effectiveSessions = sessions.length ? sessions : (answers[SESSIONS_ANSWER_KEY] || []);
     livePass.sessions = reconcileLivePassSessions(
-      Array.isArray(sessions) ? sessions : [],
+      Array.isArray(effectiveSessions) ? effectiveSessions : [],
       resolvedCampaignSession,
       hasChoicePicker
     );
@@ -1612,13 +1654,21 @@ watch(
   -webkit-text-size-adjust: 100%;
 }
 
-/* Tablets / desktops: pin the page to the mobile preview size instead of stretching it */
+/* Tablets / desktops: pin the page to the mobile preview size and keep it fit-to-screen inside the viewport */
 @media (min-width: 600px) {
+  .public-drop-view {
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+    justify-content: center;
+  }
   .public-drop-frame {
+    flex: 0 0 auto !important;
     width: 393px;
     max-width: 393px;
     min-height: 0;
     height: min(852px, calc(100dvh - 48px));
+    max-height: calc(100dvh - 48px);
     margin: 24px 0;
     border-radius: 40px;
     overflow: hidden;

@@ -9172,9 +9172,7 @@ function getRatioClass(ratio?: string) {
   switch (ratio) {
     case 'Dynamic Fit':
       if (isHeroWithButtonOnly.value) {
-        return props.isLivePage
-          ? 'min-h-[calc(100dvh-48px)] h-full flex-1 w-full shrink-0'
-          : 'h-full min-h-0 flex-1 w-full shrink-0';
+        return 'h-full min-h-0 flex-1 w-full shrink-0';
       }
       return 'aspect-[4/3] w-full shrink-0';
     case '4:5':
@@ -9194,12 +9192,10 @@ function getRatioClass(ratio?: string) {
     case 'Full screen landing page':
     default:
       if (isHeroWithButtonOnly.value) {
-        return props.isLivePage
-          ? 'min-h-[calc(100dvh-48px)] h-full flex-1 w-full shrink-0'
-          : 'h-full min-h-0 flex-1 w-full shrink-0';
+        return 'h-full min-h-0 flex-1 w-full shrink-0';
       }
       return props.isLivePage
-        ? 'min-h-[calc(100dvh-48px)] h-[calc(100dvh-48px)] w-full shrink-0'
+        ? 'min-h-[calc(100dvh-48px)] min-[600px]:min-h-0 min-[600px]:h-full h-[calc(100dvh-48px)] w-full shrink-0'
         : 'h-[804px] min-h-[804px] w-full shrink-0';
   }
 }
@@ -10693,11 +10689,17 @@ const campaignHasTimeSlotPicker = computed(() => {
 });
 
 function getBookedTimeSlotGroups(widget: any) {
-  const sessions = getValidForSessions(widget);
+  const primary = getValidForSessions(widget);
+  const fallbackLive = Array.isArray(livePass?.sessions) ? livePass.sessions : [];
+  const sessions = primary.some((s: any) => Boolean(parseTimeSlotOptionId(String(s?.id || ''))))
+    ? primary
+    : [...primary, ...fallbackLive];
   const byDate = new Map<string, Array<{ optionId: string; label: string; startMin: number }>>();
+  const seen = new Set<string>();
   for (const s of sessions) {
     const parsed = parseTimeSlotOptionId(String(s?.id || ''));
-    if (!parsed) continue;
+    if (!parsed || seen.has(parsed.optionId)) continue;
+    seen.add(parsed.optionId);
     const arr = byDate.get(parsed.dateIso) || [];
     arr.push({ optionId: parsed.optionId, label: parsed.label, startMin: parsed.startMin });
     byDate.set(parsed.dateIso, arr);

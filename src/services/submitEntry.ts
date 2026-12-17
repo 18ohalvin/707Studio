@@ -131,8 +131,10 @@ const SYNTHETIC_SESSION_LABELS = new Set([
 const FORM_INPUT_WIDGET_TYPES = new Set([
   'FieldInput',
   'RegistrationForm',
+  'RaffleForm',
   'DocumentUpload',
   'MultipleChoice',
+  'TimeSlotPicker',
   'EngravingOrder',
 ]);
 const PASS_WIDGET_TYPES = new Set(['GuestEPass', 'LiveQueuePass']);

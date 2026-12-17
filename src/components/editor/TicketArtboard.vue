@@ -337,6 +337,7 @@ import {
   reconcileLivePassSessions,
   isDisclaimerChoiceWidget
 } from '../../utils/eventDate.ts';
+import { parseTimeSlotOptionId, formatIsoDateShort } from '../../../server/src/timeSlotHelpers.ts';
 import { useI18n } from '../../i18n/index.ts';
 import { formatAccessCode } from '../hub/hubUtils.ts';
 
@@ -509,8 +510,41 @@ const showQueueBadge = computed(() =>
   hasLiveQueue.value && design.value.showQueueNumber
 );
 
+function formatCompactTimeSlotGroups(
+  rawSessions: Array<{ id?: string; label?: string; sublabel?: string }>
+): Array<{ label: string; sublabel?: string }> | null {
+  const byDate = new Map<string, Array<{ startMin: number; label: string; startStr: string }>>();
+  for (const s of rawSessions) {
+    const parsed = parseTimeSlotOptionId(String(s?.id || ''));
+    if (!parsed) continue;
+    const startH = String(Math.floor(parsed.startMin / 60)).padStart(2, '0');
+    const startM = String(parsed.startMin % 60).padStart(2, '0');
+    const arr = byDate.get(parsed.dateIso) || [];
+    arr.push({ startMin: parsed.startMin, label: parsed.label, startStr: `${startH}:${startM}` });
+    byDate.set(parsed.dateIso, arr);
+  }
+  if (byDate.size === 0) return null;
+
+  return Array.from(byDate.entries())
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([dateIso, slots]) => {
+      const sorted = [...slots].sort((a, b) => a.startMin - b.startMin);
+      const dateHeading = formatIsoDateShort(dateIso).toUpperCase();
+      const timeSummary = sorted.length <= 2
+        ? `${sorted.map(s => s.label).join('  ·  ')} WIB`
+        : `${sorted.map(s => s.startStr).join(' · ')} WIB (${sorted.length} slots)`;
+      return {
+        label: dateHeading,
+        sublabel: timeSummary
+      };
+    });
+}
+
 const displaySessions = computed<{ label: string; sublabel?: string }[]>(() => {
-  const hasChoiceWidget = allWidgets.value.some(
+  const hasTimeSlotWidget = allWidgets.value.some(
+    w => w.type === 'TimeSlotPicker' && !w.isHidden
+  );
+  const hasChoiceWidget = hasTimeSlotWidget || allWidgets.value.some(
     w => w.type === 'MultipleChoice' && !isDisclaimerChoiceWidget(w) && Array.isArray(w.props?.options) && w.props.options.length > 0
   );
   const campaignEventConfig =
@@ -523,8 +557,18 @@ const displaySessions = computed<{ label: string; sublabel?: string }[]>(() => {
   });
 
   if (livePass?.sessions && livePass.sessions.length > 0) {
-    return reconcileLivePassSessions(livePass.sessions, resolvedSession, hasChoiceWidget)
-      .map(s => ({ label: s.label, sublabel: s.sublabel }));
+    const reconciled = reconcileLivePassSessions(livePass.sessions, resolvedSession, hasChoiceWidget);
+    const compactSlots = formatCompactTimeSlotGroups(reconciled);
+    if (compactSlots) return compactSlots;
+    return reconciled.map(s => ({ label: s.label, sublabel: s.sublabel }));
+  }
+  if (hasTimeSlotWidget) {
+    const sampleDate = campaignEventConfig?.startDate || campaignEventConfig?.eventDate || '2026-12-23';
+    const sampleCompact = formatCompactTimeSlotGroups([
+      { id: `ts_${sampleDate}_1000_1100` },
+      { id: `ts_${sampleDate}_1400_1500` }
+    ]);
+    if (sampleCompact) return sampleCompact;
   }
   const choiceWidget = allWidgets.value.find(
     w => w.type === 'MultipleChoice' && !isDisclaimerChoiceWidget(w) && Array.isArray(w.props?.options) && w.props.options.length > 0
