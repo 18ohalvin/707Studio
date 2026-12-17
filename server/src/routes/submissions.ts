@@ -4425,51 +4425,51 @@ submissionsRouter.patch('/:id', requireAuth, route('update this guest', async (r
   const scope = await scopedPageIds(req, res, store === 'db', true);
 
   if (store === 'db') {
-    const sets: string[] = [];
-    const params: any[] = [id];
+    type ColUpdate = { sql: string } | { param: any; wrap?: (ph: string) => string };
+    const colSets = new Map<string, ColUpdate>();
     if (status !== undefined) {
-      params.push(status);
-      sets.push(`status = $${params.length}`);
+      colSets.set('status', { param: status });
     }
     if (queue_status !== undefined) {
-      params.push(queue_status);
-      sets.push(`queue_status = $${params.length}`);
+      colSets.set('queue_status', { param: queue_status });
       if (queue_status === 'ready_pickup' || queue_status === 'engraving' || queue_status === 'admitted') {
-        params.push(String(operator || 'studio').slice(0, 100));
-        sets.push(`checked_in_at = COALESCE(checked_in_at, NOW()), checked_in_by = COALESCE(checked_in_by, $${params.length}), checked_out_at = NULL`);
+        colSets.set('checked_in_at', { sql: 'COALESCE(checked_in_at, NOW())' });
+        colSets.set('checked_in_by', { param: String(operator || 'studio').slice(0, 100), wrap: (ph) => `COALESCE(checked_in_by, ${ph})` });
+        colSets.set('checked_out_at', { sql: 'NULL' });
       } else if (queue_status === 'completed') {
-        sets.push('checked_out_at = COALESCE(checked_out_at, NOW())');
+        colSets.set('checked_in_at', { sql: 'COALESCE(checked_in_at, NOW())' });
+        colSets.set('checked_out_at', { sql: 'NOW()' });
       } else if (queue_status === 'waiting' || queue_status === 'called') {
-        sets.push('checked_out_at = NULL');
+        colSets.set('checked_out_at', { sql: 'NULL' });
       }
     }
     if (checked_in === true) {
-      params.push(String(operator || 'studio').slice(0, 100));
-      sets.push(`checked_in_at = COALESCE(checked_in_at, NOW()), checked_in_by = $${params.length}, checked_out_at = NULL`);
+      colSets.set('checked_in_at', { sql: 'COALESCE(checked_in_at, NOW())' });
+      colSets.set('checked_in_by', { param: String(operator || 'studio').slice(0, 100) });
+      colSets.set('checked_out_at', { sql: 'NULL' });
       if (queue_status === undefined) {
-        sets.push(`queue_status = 'admitted'`);
+        colSets.set('queue_status', { sql: `'admitted'` });
       }
     } else if (checked_in === false) {
-      sets.push('checked_in_at = NULL, checked_in_by = NULL, checked_out_at = NULL');
+      colSets.set('checked_in_at', { sql: 'NULL' });
+      colSets.set('checked_in_by', { sql: 'NULL' });
+      colSets.set('checked_out_at', { sql: 'NULL' });
       if (queue_status === undefined) {
-        sets.push(`queue_status = 'waiting'`);
+        colSets.set('queue_status', { sql: `'waiting'` });
       }
     }
     if (checked_out === true) {
-      sets.push(`checked_out_at = NOW(), queue_status = 'completed'`);
+      colSets.set('checked_in_at', { sql: 'COALESCE(checked_in_at, NOW())' });
+      colSets.set('checked_out_at', { sql: 'NOW()' });
+      colSets.set('queue_status', { sql: `'completed'` });
     } else if (checked_out === false) {
-      sets.push('checked_out_at = NULL');
+      colSets.set('checked_out_at', { sql: 'NULL' });
       if (queue_status === undefined) {
-        sets.push(`queue_status = CASE WHEN checked_in_at IS NOT NULL THEN 'admitted' ELSE 'waiting' END`);
+        colSets.set('queue_status', { sql: `CASE WHEN checked_in_at IS NOT NULL THEN 'admitted' ELSE 'waiting' END` });
       }
     }
-    if (sets.length === 0) return res.status(400).json({ success: false, error: 'Nothing to update.' });
+    if (colSets.size === 0) return res.status(400).json({ success: false, error: 'Nothing to update.' });
 
-    let where = 'id = $1';
-    if (scope) {
-      params.push(scope);
-      where += ` AND page_id = ANY($${params.length})`;
-    }
     // Read the old status/queue_status first for capacity checks, transition notifications, and service-order unlock.
     const prior = (status !== undefined || queue_status !== undefined || checked_out === true)
       ? await pool.query('SELECT id, page_id, status, queue_status, party_size, form_data, created_at FROM submissions WHERE id = $1', [id])
@@ -4486,7 +4486,9 @@ submissionsRouter.patch('/:id', requireAuth, route('update this guest', async (r
         priorDoorMode === 'service_line' ||
         (Array.isArray(priorFd?.[ENGRAVING_KEY]) && priorFd[ENGRAVING_KEY].length > 0);
       if (isSvcComplete) {
-        sets.push('email_key = NULL, phone_key = NULL, client_key = NULL');
+        colSets.set('email_key', { sql: 'NULL' });
+        colSets.set('phone_key', { sql: 'NULL' });
+        colSets.set('client_key', { sql: 'NULL' });
       }
     }
 
@@ -4500,7 +4502,23 @@ submissionsRouter.patch('/:id', requireAuth, route('update this guest', async (r
       }
     }
 
-    const result = await pool.query(`UPDATE submissions SET ${sets.join(', ')} WHERE ${where} RETURNING *`, params);
+    const params: any[] = [id];
+    const setClauses: string[] = [];
+    for (const [col, spec] of colSets.entries()) {
+      if ('sql' in spec) {
+        setClauses.push(`${col} = ${spec.sql}`);
+      } else {
+        params.push(spec.param);
+        const ph = `$${params.length}`;
+        setClauses.push(`${col} = ${spec.wrap ? spec.wrap(ph) : ph}`);
+      }
+    }
+    let where = 'id = $1';
+    if (scope) {
+      params.push(scope);
+      where += ` AND page_id = ANY($${params.length})`;
+    }
+    const result = await pool.query(`UPDATE submissions SET ${setClauses.join(', ')} WHERE ${where} RETURNING *`, params);
     if (!result.rows[0]) return res.status(404).json({ success: false, error: 'Submission not found.' });
     touchAvailability(String(result.rows[0].page_id));
 
@@ -4558,7 +4576,8 @@ submissionsRouter.patch('/:id', requireAuth, route('update this guest', async (r
       next.checked_in_by = next.checked_in_by || String(operator || 'studio').slice(0, 100);
       next.checked_out_at = null;
     } else if (queue_status === 'completed') {
-      next.checked_out_at = next.checked_out_at || new Date().toISOString();
+      next.checked_in_at = next.checked_in_at || new Date().toISOString();
+      next.checked_out_at = new Date().toISOString();
     } else if (queue_status === 'waiting' || queue_status === 'called') {
       next.checked_out_at = null;
     }
@@ -4575,6 +4594,7 @@ submissionsRouter.patch('/:id', requireAuth, route('update this guest', async (r
     if (queue_status === undefined) next.queue_status = 'waiting';
   }
   if (checked_out === true) {
+    next.checked_in_at = next.checked_in_at || new Date().toISOString();
     next.checked_out_at = new Date().toISOString();
     next.queue_status = 'completed';
   } else if (checked_out === false) {

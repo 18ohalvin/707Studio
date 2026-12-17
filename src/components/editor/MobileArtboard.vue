@@ -3603,7 +3603,7 @@ more</span>
         <div 
           v-else
           :class="[
-            stickyButtonForThisPage.props?.dualOrientation === 'vertical' ? 'flex flex-col gap-2 w-full px-2.5 pt-2.5 pb-0' : 'grid grid-cols-2 gap-2.5 w-full px-2.5 pt-2.5 pb-0',
+            stickyButtonForThisPage.props?.dualOrientation === 'vertical' ? 'flex flex-col gap-2 w-full px-2.5 pt-2.5 pb-[16px]' : 'grid grid-cols-2 gap-2.5 w-full px-2.5 pt-2.5 pb-[16px]',
             isStickyBarTransparent ? 'bg-transparent' : 'bg-[#f2f2f2] border-t border-black/10'
           ]"
         >
