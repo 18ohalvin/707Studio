@@ -276,9 +276,9 @@
         <div 
           v-else 
           @click.self="handleArtboardClick"
-          class="flex-1 flex flex-col w-full min-h-full cursor-default"
+          class="flex flex-col w-full min-h-full cursor-default"
           :class="[
-            (isPreviewModal || isLivePage || isHeroWithButtonOnly || isVerificationFocusedPage || isMenuCatalogFocusedPage || isEngravingFocusedPage) ? '' : 'shrink-0',
+            (isHeroWithButtonOnly || isVerificationFocusedPage || isMenuCatalogFocusedPage || isEngravingFocusedPage) ? 'flex-1' : 'grow shrink-0',
             isVerificationFocusedPage ? 'h-full justify-center pb-[60px]' : containerBottomPaddingClass,
             (isHeroWithButtonOnly || isMenuCatalogFocusedPage || isEngravingFocusedPage) ? 'h-full justify-between' : ''
           ]"
@@ -301,7 +301,8 @@
               (widget.type === 'TextBanner' || widget.type === 'MultipleChoice' || widget.type === 'FieldInput' || widget.type === 'RegistrationForm' || widget.type === 'RaffleForm' || widget.type === 'ActionButton' || widget.type === 'DocumentUpload' || widget.type === 'AccessVerification' || widget.type === 'MenuCatalog' || widget.type === 'EngravingOrder' || widget.type === 'GuestEPass' || widget.type === 'LiveQueuePass') ? 'overflow-visible' : 'overflow-hidden',
               getWidgetMarginTopClass(index),
               (isHeroWithButtonOnly && widget.type === 'HeroDrop') ? 'h-full min-h-0 flex-1' : '',
-              ((isMenuCatalogFocusedPage && widget.type === 'MenuCatalog') || (isEngravingFocusedPage && widget.type === 'EngravingOrder') || (inFlowWidgets.length === 1 && widget.type === 'LiveQueuePass')) ? 'h-full min-h-0 flex-1 flex flex-col' : '',
+              ((isMenuCatalogFocusedPage && widget.type === 'MenuCatalog') || (isEngravingFocusedPage && widget.type === 'EngravingOrder')) ? 'h-full min-h-0 flex-1 flex flex-col' : '',
+              (inFlowWidgets.length === 1 && widget.type === 'LiveQueuePass') ? 'grow shrink-0 flex flex-col' : '',
               (isHeroWithButtonOnly && (widget.type === 'ActionButton' || widget.type === 'TextBanner')) ? 'shrink-0' : '',
               'group relative cursor-pointer w-full transition-opacity duration-300',
               ((isHeroWithButtonOnly && widget.type === 'HeroDrop') || (isMenuCatalogFocusedPage && widget.type === 'MenuCatalog') || (isEngravingFocusedPage && widget.type === 'EngravingOrder') || (inFlowWidgets.length === 1 && widget.type === 'LiveQueuePass')) ? '' : 'shrink-0',
@@ -2456,10 +2457,11 @@ more</span>
             <!-- 10. GuestEPass / LiveQueuePass Widget (Figma Node 222:4188 & 328:3545) -->
             <div 
               v-else-if="widget.type === 'GuestEPass' || widget.type === 'LiveQueuePass'" 
-              class="ticket-canvas relative w-full px-[24px] pb-[20px] pt-0 select-none group/epass text-black bg-transparent flex flex-col tracking-normal"
+              class="ticket-canvas relative w-full px-[24px] pt-0 select-none group/epass text-black bg-transparent flex flex-col tracking-normal"
               :class="[
                 'gap-[22px]',
-                widget.type === 'LiveQueuePass' ? 'flex-1' : ''
+                stickyButtonForThisPage ? 'pb-[92px]' : 'pb-[20px]',
+                widget.type === 'LiveQueuePass' ? 'grow shrink-0' : ''
               ]"
               style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; letter-spacing: 0;"
               @click.stop="handleWidgetClick(widget)"
@@ -2604,7 +2606,7 @@ more</span>
               <!-- 3a. Revamped Borderless, Phase-Aware Apple-Style Live Queue Pass -->
               <div 
                 v-if="(widget.type === 'LiveQueuePass' || widget.props?.passMode === 'queue') && !(isLivePass && livePass!.waitlisted)" 
-                class="w-full flex-1 flex flex-col gap-[28px] pt-[4px] text-left"
+                class="w-full grow shrink-0 flex flex-col gap-[28px] pt-[4px] text-left"
               >
                 <!-- 1. Human-First 707 Headline + Clean Subtext -->
                 <div class="flex flex-col items-start gap-[6px] pr-[24px]">
@@ -4175,7 +4177,7 @@ more</span>
       <Transition name="apple-bottom-sheet">
         <div 
           v-if="showTrackNoticeSheet"
-          class="absolute inset-0 z-50 flex flex-col justify-end overflow-hidden"
+          class="absolute inset-0 z-[85] flex flex-col justify-end overflow-hidden"
           @click.stop="resolveTrackNotice(false)"
         >
           <!-- Frosted Dark Backdrop -->
@@ -4812,8 +4814,11 @@ more</span>
                 </div>
               </div>
 
-              <!-- Live Snapshot Row -->
-              <div class="grid grid-cols-3 gap-[12px] pt-[24px] border-t border-black/10">
+              <!-- Live Snapshot Row (Hidden on Drop-Off before queue number is issued) -->
+              <div
+                v-if="getQueueStatus(queueStatusInfoWidget).kind !== 'dropoff' && getQueueStatus(queueStatusInfoWidget).myNumber > 0"
+                class="grid grid-cols-3 gap-[12px] pt-[24px] border-t border-black/10"
+              >
                 <div class="flex flex-col gap-[6px]">
                   <span class="text-[10px] uppercase tracking-[0.06em] text-[#737373]">YOUR NUMBER</span>
                   <span class="font-medium text-[18px] leading-none text-black tabular-nums">
@@ -4934,12 +4939,19 @@ more</span>
             <!-- Sheet Header (Guest Class + Queue #042 Label + CLOSE, No Divider Line) -->
             <div class="shrink-0 bg-[#f2f2f2] px-[24px] pt-[26px] pb-[18px] flex items-center justify-between select-none">
               <div class="inline-flex items-baseline gap-[8px]">
-                <span class="font-707 font-medium text-[14px] leading-tight text-black uppercase">
-                  {{ getGuestType(queuePassDetailsWidget) }}
-                </span>
-                <span class="font-707 font-medium text-[13px] leading-tight text-[#0D72CB] tabular-nums">
-                  #{{ String(getQueueStatus(queuePassDetailsWidget).myNumber).padStart(3, '0') }}
-                </span>
+                <template v-if="getQueueStatus(queuePassDetailsWidget).kind === 'dropoff' || getQueueStatus(queuePassDetailsWidget).myNumber <= 0">
+                  <span class="font-707 font-medium text-[14px] leading-tight text-black uppercase">
+                    PASS DETAILS
+                  </span>
+                </template>
+                <template v-else>
+                  <span class="font-707 font-medium text-[14px] leading-tight text-black uppercase">
+                    {{ getGuestType(queuePassDetailsWidget) }}
+                  </span>
+                  <span class="font-707 font-medium text-[13px] leading-tight text-[#0D72CB] tabular-nums">
+                    #{{ String(getQueueStatus(queuePassDetailsWidget).myNumber).padStart(3, '0') }}
+                  </span>
+                </template>
               </div>
               <button
                 type="button"
