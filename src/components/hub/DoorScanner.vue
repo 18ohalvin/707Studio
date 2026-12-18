@@ -722,24 +722,38 @@
             v-if="isServiceLineFlow"
             data-testid="service-line-summary"
             class="shrink-0 flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-[14px] border-[0.5px]"
-            :class="isDark ? 'bg-white/[0.04] border-white/[0.10]' : 'bg-[#f5f5f7] border-black/[0.08]'"
+            :class="activeTab !== 'all' && activeEngravingCount > 0
+              ? (isDark ? 'bg-amber-500/[0.10] border-amber-400/25' : 'bg-amber-50/90 border-amber-500/25')
+              : (isDark ? 'bg-white/[0.04] border-white/[0.10]' : 'bg-[#f5f5f7] border-black/[0.08]')"
           >
             <div class="flex items-center gap-2 min-w-0 flex-wrap">
-              <span class="size-2 rounded-full shrink-0" :class="activeTab === 'all' ? 'bg-emerald-500' : (activeEngravingCount > 0 ? 'bg-amber-500' : 'bg-[#0D72CB]')" />
+              <span class="relative flex size-2.5 shrink-0">
+                <span
+                  v-if="activeTab !== 'all' && activeEngravingCount > 0"
+                  class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"
+                />
+                <span
+                  class="relative inline-flex rounded-full size-2.5"
+                  :class="activeTab === 'all' ? 'bg-emerald-500' : (activeEngravingCount > 0 ? 'bg-amber-500' : 'bg-[#0D72CB]')"
+                />
+              </span>
               <template v-if="activeTab === 'all'">
-                <span class="text-[12.5px] font-semibold">
+                <span class="text-[13px] font-semibold">
                   {{ pick('{done} Done', '{done} Selesai', { done: completedServiceCount }) }}
                 </span>
-                <span class="text-[11.5px]" :class="mutedClass">
+                <span class="text-[12px]" :class="mutedClass">
                   · {{ pick('{active} Engraving', '{active} Sedang Ukir', { active: activeEngravingCount }) }}
                   · {{ pick('{waiting} in line', '{waiting} di barisan', { waiting: waitingEngravingCount }) }}
                 </span>
               </template>
               <template v-else>
-                <span class="text-[12.5px] font-semibold">
+                <span
+                  class="text-[13.5px] font-semibold tracking-[-0.01em]"
+                  :class="activeEngravingCount > 0 ? (isDark ? 'text-amber-300' : 'text-amber-900') : ''"
+                >
                   {{ pick('{active} Now Engraving', '{active} Sedang Ukir', { active: activeEngravingCount }) }}
                 </span>
-                <span class="text-[11.5px]" :class="mutedClass">
+                <span class="text-[12px]" :class="mutedClass">
                   · {{ pick('{waiting} waiting in line', '{waiting} menunggu di barisan', { waiting: waitingEngravingCount }) }}
                 </span>
               </template>
@@ -989,11 +1003,108 @@
           </div>
 
           <div
-            class="flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y-[0.5px] pr-0.5"
-            :class="isDark ? 'divide-white/[0.07]' : 'divide-black/[0.06]'"
+            class="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-0.5 flex flex-col"
+            :class="!(isServiceLineFlow && activeTab === 'log' && serviceLineNowEngravingRows.length > 0) ? (isDark ? 'divide-y-[0.5px] divide-white/[0.07]' : 'divide-y-[0.5px] divide-black/[0.06]') : ''"
           >
+            <!-- High-Visibility NOW ENGRAVING Spotlight Cards (1-Host Gate Scanner) -->
             <div
-              v-for="g in visibleRowsForPanel"
+              v-if="isServiceLineFlow && activeTab === 'log' && serviceLineNowEngravingRows.length > 0"
+              class="flex flex-col gap-3 pb-3"
+            >
+              <div
+                v-for="g in serviceLineNowEngravingRows"
+                :key="`spotlight-${g.id}`"
+                class="rounded-[18px] border p-4 flex flex-col gap-3.5 transition-all shadow-xs"
+                :class="isDark
+                  ? 'bg-amber-500/[0.12] border-amber-400/35'
+                  : 'bg-[#FFF9EE] border-amber-500/35'"
+              >
+                <!-- Status Header Strip -->
+                <div class="flex items-center justify-between gap-2">
+                  <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-amber-500 text-white text-[11px] font-bold uppercase tracking-[0.08em] shadow-xs">
+                    <span class="relative flex size-2 shrink-0">
+                      <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75" />
+                      <span class="relative inline-flex rounded-full size-2 bg-white" />
+                    </span>
+                    <span>{{ pick('Now Engraving', 'Sedang Ukir') }}</span>
+                  </div>
+                  <span class="text-[12px] font-medium tabular-nums" :class="isDark ? 'text-amber-200/75' : 'text-amber-900/65'">
+                    {{ formatTime(g.checked_in_at) }}
+                  </span>
+                </div>
+
+                <!-- Hero Queue Number + Guest Name + Order Items + Done CTA -->
+                <div class="flex items-center gap-3.5">
+                  <button
+                    type="button"
+                    @click="openOrderModal(g)"
+                    class="flex items-center gap-3.5 min-w-0 flex-1 text-left bg-transparent border-0 p-0 cursor-pointer"
+                  >
+                    <div class="min-w-[60px] h-[60px] px-2 rounded-[14px] bg-amber-500 text-white flex items-center justify-center text-[22px] font-bold tabular-nums tracking-[-0.02em] shrink-0 shadow-sm">
+                      {{ g.queue_number ? `#${g.queue_number}` : initials(guestName(g)) }}
+                    </div>
+                    <div class="min-w-0 flex-1 flex flex-col gap-1">
+                      <p class="text-[18px] font-semibold leading-tight tracking-[-0.015em] truncate flex items-center gap-2">
+                        <span class="truncate">{{ guestName(g) }}</span>
+                        <span
+                          v-if="isVip(g)"
+                          class="shrink-0 px-1.5 py-[2px] rounded-[5px] text-[10px] font-semibold"
+                          :class="isDark ? 'bg-white text-[#111111]' : 'bg-[#111111] text-white'"
+                        >{{ vipBadgeText(g) }}</span>
+                      </p>
+                      <div v-if="guestEngravingItems(g).length > 0" class="flex flex-wrap items-center gap-1.5">
+                        <span
+                          v-for="(item, idx) in guestEngravingItems(g).slice(0, 4)"
+                          :key="idx"
+                          class="inline-flex items-center px-2 py-0.5 rounded-[7px] text-[13px] font-medium border-[0.5px]"
+                          :class="isDark
+                            ? 'bg-black/25 border-amber-300/25 text-white'
+                            : 'bg-white border-amber-500/25 text-[#111111]'"
+                        >
+                          {{ item.text }}
+                        </span>
+                        <span
+                          v-if="guestEngravingItems(g).length > 4"
+                          class="text-[12px] font-medium"
+                          :class="mutedClass"
+                        >
+                          +{{ guestEngravingItems(g).length - 4 }}
+                        </span>
+                      </div>
+                      <p v-else class="text-[13.5px] font-medium truncate" :class="isDark ? 'text-white/80' : 'text-[#333333]'">
+                        {{ guestEngravingCompact(g) || `···${codeTail(g)}` }}
+                      </p>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    :disabled="pickupBusyId === g.id"
+                    @click="markLineOrderDone(g)"
+                    class="h-[48px] px-5 rounded-full bg-[#111111] hover:bg-neutral-800 active:scale-[0.98] text-white text-[14.5px] font-semibold cursor-pointer inline-flex items-center gap-2 shrink-0 transition-all shadow-sm disabled:opacity-50"
+                    :class="isDark ? '!bg-white !text-[#111111] hover:!bg-white/90' : ''"
+                    :title="pick('Mark order finished (fallback if customer did not slide Done)', 'Tandai selesai (cadangan jika tamu belum geser Selesai)')"
+                  >
+                    <CheckCircle2 class="w-[18px] h-[18px]" />
+                    <span>{{ pick('Done', 'Selesai') }}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Section Divider for Waiting in Line (when 1-Host Spotlight is visible) -->
+            <div
+              v-if="isServiceLineFlow && activeTab === 'log' && serviceLineNowEngravingRows.length > 0 && serviceLineWaitingRows.length > 0"
+              class="pt-1 pb-2 px-1 flex items-center justify-between border-t-[0.5px]"
+              :class="isDark ? 'border-white/[0.08]' : 'border-black/[0.07]'"
+            >
+              <span class="text-[11px] font-semibold uppercase tracking-[0.06em]" :class="mutedClass">
+                {{ pick('Next in Line', 'Antrean Berikutnya') }} ({{ serviceLineWaitingRows.length }})
+              </span>
+            </div>
+
+            <div
+              v-for="g in displayPanelRows"
               :key="g.id"
               class="flex items-center gap-3 py-3 px-2 rounded-[12px] transition-colors"
               :class="isAnyServiceFlow && isOrderDone(g)
@@ -1011,12 +1122,15 @@
                 :class="isAnyServiceFlow ? 'cursor-pointer' : 'cursor-default'"
               >
                 <div
-                  class="size-8 rounded-full flex items-center justify-center text-[11px] font-semibold shrink-0 tabular-nums"
-                  :class="isAnyServiceFlow && isOrderDone(g)
-                    ? 'bg-emerald-600 text-white'
-                    : (isAnyServiceFlow && g.queue_status === 'engraving'
-                      ? (isServiceFlow && isAssignedToThisStation(g) ? 'bg-[#0D72CB] text-white' : 'bg-amber-500 text-white')
-                      : (isDark ? 'bg-white/[0.09] text-white' : 'bg-[#f2f2f7] text-[#111111]'))"
+                  class="rounded-full flex items-center justify-center font-semibold shrink-0 tabular-nums"
+                  :class="[
+                    isServiceLineFlow ? 'size-10 text-[13px]' : 'size-8 text-[11px]',
+                    isAnyServiceFlow && isOrderDone(g)
+                      ? 'bg-emerald-600 text-white'
+                      : (isAnyServiceFlow && g.queue_status === 'engraving'
+                        ? (isServiceFlow && isAssignedToThisStation(g) ? 'bg-[#0D72CB] text-white' : 'bg-amber-500 text-white')
+                        : (isDark ? 'bg-white/[0.09] text-white' : 'bg-[#f2f2f7] text-[#111111]'))
+                  ]"
                 >
                   {{ g.queue_number && isAnyServiceFlow ? `#${g.queue_number}` : initials(guestName(g)) }}
                 </div>
@@ -1163,7 +1277,7 @@
                 <span>{{ pick('Undo', 'Batal') }}</span>
               </button>
             </div>
-            <p v-if="!visibleRowsForPanel.length && !(isServiceFlow && activeTab === 'log' && mySpotlightOrder && !logQuery)" class="py-10 text-[13px] text-center" :class="mutedClass">
+            <p v-if="!displayPanelRows.length && !(isServiceLineFlow && activeTab === 'log' && serviceLineNowEngravingRows.length > 0) && !(isServiceFlow && activeTab === 'log' && mySpotlightOrder && !logQuery)" class="py-10 text-[13px] text-center" :class="mutedClass">
               {{
                 logQuery
                   ? pick('No matching order found.', 'Tidak ada pesanan yang cocok.')
@@ -3596,6 +3710,23 @@ const visibleRowsForPanel = computed<Submission[]>(() => {
     return secondaryInProcessRows.value;
   }
   return visibleLog.value;
+});
+
+const serviceLineNowEngravingRows = computed<Submission[]>(() => {
+  if (!isServiceLineFlow.value || activeTab.value !== 'log') return [];
+  return visibleRowsForPanel.value.filter(g => !isOrderDone(g) && g.queue_status === 'engraving');
+});
+
+const serviceLineWaitingRows = computed<Submission[]>(() => {
+  if (!isServiceLineFlow.value || activeTab.value !== 'log') return [];
+  return visibleRowsForPanel.value.filter(g => isOrderDone(g) || g.queue_status !== 'engraving');
+});
+
+const displayPanelRows = computed<Submission[]>(() => {
+  if (isServiceLineFlow.value && activeTab.value === 'log' && serviceLineNowEngravingRows.value.length > 0) {
+    return serviceLineWaitingRows.value;
+  }
+  return visibleRowsForPanel.value;
 });
 watch(isAnyServiceFlow, (serviceOn) => {
   if (serviceOn && !userSelectedTab.value) {
