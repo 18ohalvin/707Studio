@@ -2526,6 +2526,7 @@ const todayIsoKey = computed(() => toLocalIsoDate(new Date()));
 const dayCountsMap = computed<Record<string, number>>(() => {
   const counts: Record<string, number> = {};
   for (const r of props.rows) {
+    if (primaryView.value !== 'pending' && !isConfirmedInMainLedger(r)) continue;
     const days = extractGuestBookedIsoDays(r);
     for (const iso of days) {
       counts[iso] = (counts[iso] || 0) + 1;
@@ -2535,8 +2536,11 @@ const dayCountsMap = computed<Record<string, number>>(() => {
 });
 
 const dayScopedRows = computed(() => {
-  if (dateFilter.value === 'all') return props.rows;
-  return props.rows.filter(r => matchesDate(r, dateFilter.value));
+  const base = primaryView.value === 'pending'
+    ? props.rows
+    : props.rows.filter(r => isConfirmedInMainLedger(r));
+  if (dateFilter.value === 'all') return base;
+  return base.filter(r => matchesDate(r, dateFilter.value));
 });
 
 const isCalendarOpen = ref(false);
@@ -2604,8 +2608,18 @@ const isDualModeProject = computed(() => {
   return false;
 });
 
+function isConfirmedInMainLedger(s: Submission): boolean {
+  if (isEngravingOrderProject.value && classifySubmissionBranch(s) === 'queue') {
+    return Boolean(s.checked_in_at) || Number(s.queue_number) > 0;
+  }
+  return true;
+}
+
 const queueBranchDayCount = computed(() =>
-  dayScopedRows.value.filter(r => classifySubmissionBranch(r) === 'queue').length
+  dayScopedRows.value.filter(r =>
+    classifySubmissionBranch(r) === 'queue' &&
+    (primaryView.value === 'pending' ? !r.checked_in_at : isConfirmedInMainLedger(r))
+  ).length
 );
 const passBranchDayCount = computed(() =>
   dayScopedRows.value.filter(r => classifySubmissionBranch(r) === 'pass').length
@@ -2841,9 +2855,11 @@ const checkedOutCount = computed(() => props.rows.filter(r => isGuestCheckedOut(
 const pendingCount = computed(() => Math.max(0, props.rows.length - checkedInCount.value));
 const waitlistCount = computed(() => props.rows.filter(r => normalizeStatus(r.status) === 'waitlisted').length);
 
+const confirmedMainLedgerCount = computed(() => props.rows.filter(r => isConfirmedInMainLedger(r)).length);
+
 const primaryTabs = computed(() => {
   const list = [
-    { id: 'all' as PrimaryView, label: pick('All', 'Semua'), count: props.rows.length },
+    { id: 'all' as PrimaryView, label: pick('All', 'Semua'), count: confirmedMainLedgerCount.value },
     { id: 'checked_in' as PrimaryView, label: pick('Checked In', 'Sudah Check-In'), count: checkedInCount.value },
     ...(checkedOutCount.value > 0
       ? [{ id: 'checked_out' as PrimaryView, label: pick('Checked Out', 'Sudah Check-Out'), count: checkedOutCount.value }]
@@ -2959,6 +2975,7 @@ const filteredRows = computed(() => {
   const fileFields = schemaFields.value.filter(f => f.kind === 'file');
 
   return props.rows.filter(s => {
+    if (primaryView.value === 'all' && !isConfirmedInMainLedger(s)) return false;
     if (dateFilter.value !== 'all' && !matchesDate(s, dateFilter.value)) return false;
     if (isDualModeProject.value && flowFilter.value !== 'all' && classifySubmissionBranch(s) !== flowFilter.value) return false;
     if (slotFilter.value !== 'all') {
