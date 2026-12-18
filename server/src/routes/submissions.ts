@@ -1982,7 +1982,15 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
     (hasEngravingPayload && effectiveDoorMode !== 'counter_redeem');
   // Service/Engraving drop-off orders do NOT get a queue number on registration —
   // their queue number is assigned in arrival order when the engraver scans their Drop-Off QR.
-  const queueNumber = (isExplicitPassBranch || isServiceOrder) ? null : await getNextQueueNumber(pageId, store === 'db', eventDate);
+  const projectEventCfg = project?.event_config || project?.pages?.[0]?.page_settings?.eventConfig;
+  const shouldDailyResetOnReg =
+    projectEventCfg?.eventType === 'daily_rolling' ||
+    Boolean(projectEventCfg?.dailyQueueReset) ||
+    rules?.queue?.numberingMode === 'daily_reset';
+  const regQueueDateScope = shouldDailyResetOnReg
+    ? new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' })
+    : eventDate;
+  const queueNumber = (isExplicitPassBranch || isServiceOrder) ? null : await getNextQueueNumber(pageId, store === 'db', regQueueDateScope);
 
   // Detect TimeSlotPicker widget in campaign design so repeat bookings up to maxSlotsPerDay issue a fresh QR
   // while enforcing per-customer daily slot quota and blocking double-booking the exact same hour.
@@ -3345,7 +3353,11 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
         !isCounterRedeem &&
         isServiceRow &&
         (row.queue_number == null || Number(row.queue_number) <= 0);
-      const dropoffEventDate = queueRules?.numberingMode === 'daily_reset'
+      const shouldDailyResetDropoff =
+        queueRules?.numberingMode === 'daily_reset' ||
+        eventConfig?.eventType === 'daily_rolling' ||
+        Boolean(eventConfig?.dailyQueueReset);
+      const dropoffEventDate = shouldDailyResetDropoff
         ? new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' })
         : undefined;
       const assignedDropoffQueueNumber = needsDropoffQueueNumber
@@ -3575,7 +3587,11 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
       !isCounterRedeem &&
       isServiceRow &&
       (current.queue_number == null || Number(current.queue_number) <= 0);
-    const dropoffEventDate = queueRules?.numberingMode === 'daily_reset'
+    const shouldDailyResetMemDropoff =
+      queueRules?.numberingMode === 'daily_reset' ||
+      eventConfig?.eventType === 'daily_rolling' ||
+      Boolean(eventConfig?.dailyQueueReset);
+    const dropoffEventDate = shouldDailyResetMemDropoff
       ? new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' })
       : undefined;
     const assignedDropoffQueueNumber = needsDropoffQueueNumber
