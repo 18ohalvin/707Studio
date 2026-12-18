@@ -407,6 +407,51 @@
           </div>
 
           <!-- VIP / Public Line Filter Pills (Auto-shown when VIP is configured or VIP guests exist) -->
+          <!-- Dual-Mode Flow Switcher: All · Live Queue · E-Pass (Auto-shown only on dual-branch campaigns) -->
+          <div
+            v-if="isDualModeProject && primaryView !== 'invited'"
+            class="studio-segmented-track shrink-0"
+            :class="isDark ? 'is-dark' : ''"
+            :aria-label="pick('Filter by flow type', 'Filter tipe alur')"
+          >
+            <button
+              type="button"
+              @click="flowFilter = 'all'"
+              class="studio-segmented-tab h-[28px] px-2.5 cursor-pointer whitespace-nowrap text-[11.5px] inline-flex items-center gap-1"
+              :class="[isDark ? 'is-dark' : '', flowFilter === 'all' ? 'is-active' : '']"
+            >
+              <span>{{ pick('All', 'Semua') }}</span>
+            </button>
+            <button
+              type="button"
+              @click="flowFilter = 'queue'"
+              class="studio-segmented-tab h-[28px] px-2.5 cursor-pointer whitespace-nowrap text-[11.5px] inline-flex items-center gap-1.5"
+              :class="[isDark ? 'is-dark' : '', flowFilter === 'queue' ? 'is-active' : '']"
+            >
+              <span>{{ pick('Live Queue', 'Antrean Live') }}</span>
+              <span
+                class="tabular-nums text-[10.5px]"
+                :class="flowFilter === 'queue' ? 'text-[#0D72CB] font-semibold' : 'opacity-50'"
+              >
+                {{ queueBranchDayCount }}
+              </span>
+            </button>
+            <button
+              type="button"
+              @click="flowFilter = 'pass'"
+              class="studio-segmented-tab h-[28px] px-2.5 cursor-pointer whitespace-nowrap text-[11.5px] inline-flex items-center gap-1.5"
+              :class="[isDark ? 'is-dark' : '', flowFilter === 'pass' ? 'is-active' : '']"
+            >
+              <span>{{ pick('E-Pass', 'E-Pass') }}</span>
+              <span
+                class="tabular-nums text-[10.5px]"
+                :class="flowFilter === 'pass' ? 'text-[#0D72CB] font-semibold' : 'opacity-50'"
+              >
+                {{ passBranchDayCount }}
+              </span>
+            </button>
+          </div>
+
           <div
             v-if="hasVipLine && primaryView !== 'invited'"
             class="studio-segmented-track shrink-0"
@@ -2525,6 +2570,46 @@ function toggleCalendarPopover() {
 }
 
 const slotFilter = ref<string>('all');
+const flowFilter = ref<'all' | 'queue' | 'pass'>('all');
+
+function classifySubmissionBranch(s: Submission): 'queue' | 'pass' {
+  const fd = (s.form_data || {}) as Record<string, any>;
+  const explicitMode = String(fd._pass_mode || '').trim().toLowerCase();
+  const subType = String(s.submission_type || '').trim().toLowerCase();
+  if (explicitMode === 'queue' || subType === 'queue') return 'queue';
+  if (explicitMode === 'ticket' || explicitMode === 'pass' || subType === 'pass' || subType === 'ticket') return 'pass';
+  if (parseGuestEngraving(s).length > 0) return 'queue';
+  if (Number(s.queue_number) > 0) return 'queue';
+  const qs = String(s.queue_status || '').toLowerCase();
+  if (qs === 'calling' || qs === 'engraving' || qs === 'ready_pickup' || qs === 'admitted') return 'queue';
+  return 'pass';
+}
+
+const isDualModeProject = computed(() => {
+  const pages = (props.pages || []).filter(p => p?.kind !== 'ticket');
+  const hasQueuePage = pages.some(p =>
+    (p.widget_tree || []).some(w => !w.isHidden && (w.type === 'LiveQueuePass' || (w.type === 'GuestEPass' && w.props?.passMode === 'queue')))
+  );
+  const hasStandardPassPage = pages.some(p =>
+    (p.widget_tree || []).some(w => !w.isHidden && w.type === 'GuestEPass' && w.props?.passMode !== 'queue')
+  );
+  if (hasQueuePage && hasStandardPassPage) return true;
+  let sawQueue = false;
+  let sawPass = false;
+  for (const r of props.rows) {
+    if (classifySubmissionBranch(r) === 'queue') sawQueue = true;
+    else sawPass = true;
+    if (sawQueue && sawPass) return true;
+  }
+  return false;
+});
+
+const queueBranchDayCount = computed(() =>
+  dayScopedRows.value.filter(r => classifySubmissionBranch(r) === 'queue').length
+);
+const passBranchDayCount = computed(() =>
+  dayScopedRows.value.filter(r => classifySubmissionBranch(r) === 'pass').length
+);
 
 function selectCalendarDay(iso: string) {
   dateFilter.value = iso;
@@ -2806,7 +2891,7 @@ watch(
 
 const hasFieldFilter = computed(() => Object.keys(fieldFilters.value).length > 0 || uploadFilter.value !== 'all');
 const hasSecondaryFilters = computed(() => duplicatesOnly.value || lineFilter.value !== 'all');
-const hasActiveFilters = computed(() => !!search.value.trim() || primaryView.value !== 'all' || dateFilter.value !== 'all' || slotFilter.value !== 'all' || hasSecondaryFilters.value || hasFieldFilter.value);
+const hasActiveFilters = computed(() => !!search.value.trim() || primaryView.value !== 'all' || dateFilter.value !== 'all' || slotFilter.value !== 'all' || flowFilter.value !== 'all' || hasSecondaryFilters.value || hasFieldFilter.value);
 
 const guestLedgerSummary = computed(() => {
   const source = dayScopedRows.value;
@@ -2855,6 +2940,7 @@ function clearFilters() {
   search.value = '';
   setPrimaryView('all');
   lineFilter.value = 'all';
+  flowFilter.value = 'all';
   dateFilter.value = 'all';
   slotFilter.value = 'all';
   duplicatesOnly.value = false;
@@ -2874,6 +2960,7 @@ const filteredRows = computed(() => {
 
   return props.rows.filter(s => {
     if (dateFilter.value !== 'all' && !matchesDate(s, dateFilter.value)) return false;
+    if (isDualModeProject.value && flowFilter.value !== 'all' && classifySubmissionBranch(s) !== flowFilter.value) return false;
     if (slotFilter.value !== 'all') {
       const slots = extractGuestTimeSlots(s);
       const matchesSlot = slots.some(sl => {
@@ -3112,8 +3199,8 @@ const dynamicFormFields = computed(() =>
 const allColumns = computed<Col[]>(() => {
   const cols: Col[] = [];
 
-  // When live queue is active on project or submissions have queue numbers, show Queue No first
-  if (isLiveQueueProject.value) {
+  // When live queue is active on project or submissions have queue numbers, show Queue No first (hidden on E-Pass-only tab)
+  if (isLiveQueueProject.value && flowFilter.value !== 'pass') {
     cols.push({ key: 'queue_number', label: pick('Queue No', 'No. Antrean'), sortable: true, group: 'system' });
   }
 
@@ -3130,7 +3217,7 @@ const allColumns = computed<Col[]>(() => {
 
   if (props.showCampaignColumn) cols.push({ key: 'campaign', label: pick('Event', 'Acara'), sortable: true, group: 'system' });
 
-  if (isLiveQueueProject.value && props.rows.some(r => (Number(r.party_size) || 1) > 1)) {
+  if (isLiveQueueProject.value && flowFilter.value !== 'pass' && props.rows.some(r => (Number(r.party_size) || 1) > 1)) {
     cols.push({ key: 'party_size', label: pick('Party Size', 'Jumlah Tamu'), sortable: true, group: 'system' });
   }
 
@@ -3168,8 +3255,8 @@ const allColumns = computed<Col[]>(() => {
     cols.push({ key: 'menu_wishlist', label: pick('Menu Wishlist', 'Wishlist Menu'), sortable: true, group: 'system' });
   }
 
-  // Auto-activated Engraving Order column whenever the campaign has an EngravingOrder widget or order data
-  if (isEngravingOrderProject.value) {
+  // Auto-activated Engraving Order column whenever the campaign has an EngravingOrder widget or order data (hidden on E-Pass-only tab)
+  if (isEngravingOrderProject.value && flowFilter.value !== 'pass') {
     cols.push({ key: 'engraving_order', label: pick('Engraving Order', 'Pesanan Ukir'), sortable: true, group: 'system' });
   }
 
@@ -3715,8 +3802,9 @@ function exportCsv(rows: Submission[]) {
     emit('toast', pick('Nothing to export.', 'Tidak ada data untuk diunduh.'));
     return;
   }
+  const flowSlug = flowFilter.value === 'queue' ? '-live-queue' : (flowFilter.value === 'pass' ? '-epass' : '');
   const slotSlug = slotFilter.value !== 'all' ? `-${slotFilter.value.replace(/[^0-9]+/g, '-')}` : '';
-  const stamp = (dateFilter.value !== 'all' ? dateFilter.value : new Date().toISOString().slice(0, 10)) + slotSlug;
+  const stamp = (dateFilter.value !== 'all' ? dateFilter.value : new Date().toISOString().slice(0, 10)) + flowSlug + slotSlug;
   const exportCols = allColumns.value
     .filter(c => c.group === 'form' || c.group === 'archived' || c.key === 'booked_arrivals' || c.key === 'menu_wishlist' || c.key === 'engraving_order')
     .flatMap(c => {
