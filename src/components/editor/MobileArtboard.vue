@@ -2610,7 +2610,9 @@ more</span>
               class="ticket-canvas relative w-full px-[24px] pt-0 select-none group/epass text-black bg-transparent flex flex-col tracking-normal"
               :class="[
                 'gap-[22px]',
-                stickyButtonForThisPage ? 'pb-[92px]' : 'pb-[20px]',
+                widget.type === 'LiveQueuePass'
+                  ? (stickyButtonForThisPage ? 'pb-[92px]' : 'pb-[20px]')
+                  : 'pb-0',
                 widget.type === 'LiveQueuePass' ? 'grow shrink-0' : ''
               ]"
               style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; letter-spacing: 0;"
