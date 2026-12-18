@@ -37,13 +37,17 @@
       v-else 
       class="w-full flex-1 flex flex-col items-center justify-start min-[600px]:justify-center min-[600px]:h-full min-[600px]:min-h-0 relative z-10"
     >
-      <!-- Mobile-only experience: pinned to live visual viewport on phones so sticky CTA never hides behind Chrome/Safari bottom bars; on larger screens the same 393x852 phone frame as the editor's mobile preview -->
-      <main 
-        class="public-drop-frame max-[599px]:fixed max-[599px]:inset-0 w-full bg-[#f2f2f2] flex flex-col relative flex-1 overflow-hidden"
-        style="-webkit-overflow-scrolling: touch;"
-        @touchstart="handleTouchStart"
-        @touchend="handleTouchEnd"
+      <!-- Mobile-only experience: pinned to live visual viewport on phones; on desktop/tablets wrapped in the exact 393x852 iPhone 17 Lavender hardware frame scaled proportionally to fit -->
+      <component
+        :is="isDesktopViewport ? IPhone17LavenderFrame : 'div'"
+        v-bind="isDesktopViewport ? { scale: desktopFrameScale, dark: true, screenBg: '#f2f2f2' } : { class: 'contents' }"
       >
+        <main 
+          class="public-drop-frame max-[599px]:fixed max-[599px]:inset-0 w-full bg-[#f2f2f2] flex flex-col relative flex-1 overflow-hidden"
+          style="-webkit-overflow-scrolling: touch;"
+          @touchstart="handleTouchStart"
+          @touchend="handleTouchEnd"
+        >
         <div
           v-if="isUnpublishedPreview"
           class="sticky top-0 z-40 w-full px-4 py-2 bg-amber-50 border-b border-amber-200 text-amber-900 font-707 text-[11.5px] leading-[16px] text-center"
@@ -260,7 +264,8 @@
             </form>
           </div>
         </Transition>
-      </main>
+        </main>
+      </component>
 
       <!-- Floating Toast Notification for Live Drop -->
       <Transition name="apple-toast-pop">
@@ -320,6 +325,24 @@ import {
   assembleFunnelPagesForAudience,
   extractCampaignVipConfig
 } from '../utils/vipAccess.ts';
+import IPhone17LavenderFrame from '../components/common/IPhone17LavenderFrame.vue';
+
+const DESKTOP_MOCKUP_W = 419;
+const DESKTOP_MOCKUP_H = 878;
+const viewportWidth = ref<number>(typeof window !== 'undefined' ? window.innerWidth : 393);
+const viewportHeight = ref<number>(typeof window !== 'undefined' ? window.innerHeight : 852);
+const isDesktopViewport = computed(() => viewportWidth.value >= 600);
+const desktopFrameScale = computed(() => {
+  const availH = Math.max(320, viewportHeight.value - 48);
+  const availW = Math.max(320, viewportWidth.value - 48);
+  return Math.min(1, availH / DESKTOP_MOCKUP_H, availW / DESKTOP_MOCKUP_W);
+});
+
+function handleViewportResize() {
+  if (typeof window === 'undefined') return;
+  viewportWidth.value = window.innerWidth;
+  viewportHeight.value = window.innerHeight;
+}
 
 const route = useRoute();
 const editorStore = useEditorStore();
@@ -1620,6 +1643,8 @@ onMounted(() => {
   void fetchWalletCapabilities();
   loadPage().then(startPlacesPolling);
   if (typeof window !== 'undefined') {
+    handleViewportResize();
+    window.addEventListener('resize', handleViewportResize);
     window.addEventListener('popstate', handlePopState);
   }
 });
@@ -1627,6 +1652,7 @@ onMounted(() => {
 onUnmounted(() => {
   stopPlacesPolling();
   if (typeof window !== 'undefined') {
+    window.removeEventListener('resize', handleViewportResize);
     window.removeEventListener('popstate', handlePopState);
   }
 });
@@ -1654,7 +1680,7 @@ watch(
   -webkit-text-size-adjust: 100%;
 }
 
-/* Tablets / desktops: pin the page to the mobile preview size and keep it fit-to-screen inside the viewport */
+/* Tablets / desktops: fit the true-to-scale 393x852 iPhone 17 Lavender hardware frame cleanly inside 100dvh */
 @media (min-width: 600px) {
   .public-drop-view {
     height: 100dvh;
@@ -1663,18 +1689,13 @@ watch(
     justify-content: center;
   }
   .public-drop-frame {
-    flex: 0 0 auto !important;
     width: 393px;
     max-width: 393px;
+    height: 852px;
     min-height: 0;
-    height: min(852px, calc(100dvh - 48px));
-    max-height: calc(100dvh - 48px);
-    margin: 24px 0;
-    border-radius: 40px;
     overflow: hidden;
     scrollbar-width: none;
-    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.4);
-    /* makes position:fixed children (bars, toasts) stay inside the frame */
+    /* makes position:fixed children (bars, toasts) stay inside the 393x852 screen */
     transform: translateZ(0);
   }
 }
