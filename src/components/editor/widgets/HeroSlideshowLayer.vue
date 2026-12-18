@@ -1,10 +1,22 @@
 <template>
   <div
-    class="hero-slideshow-layer absolute inset-0 w-full h-full overflow-hidden bg-black select-none"
+    class="hero-slideshow-layer w-full overflow-hidden bg-black select-none"
+    :class="naturalRatio ? 'relative' : 'absolute inset-0 h-full'"
     @touchstart.passive="onTouchStart"
     @touchend.passive="onTouchEnd"
     data-name="Hero Slideshow Layer"
   >
+    <!-- Invisible sizer for Original (Source Ratio) mode so container matches first slide's native aspect ratio -->
+    <template v-if="naturalRatio && slides.length > 0">
+      <img
+        v-if="!isVideoUrl(slides[0].url)"
+        :src="sizedUrl(slides[0].url, 800)"
+        alt=""
+        aria-hidden="true"
+        class="w-full h-auto block invisible pointer-events-none select-none"
+      />
+      <div v-else class="w-full aspect-[4/3] invisible pointer-events-none" aria-hidden="true" />
+    </template>
     <!-- Overlapping GPU-composited slide layers (zero flash / zero unmount blink) -->
     <div
       v-for="(slide, idx) in slides"
@@ -110,6 +122,7 @@ const props = withDefaults(defineProps<{
   heroFramingStyle?: Record<string, any>;
   isInteractive?: boolean;
   pinnedSlideIndex?: number | null;
+  naturalRatio?: boolean;
   priority?: boolean;
 }>(), {
   transitionStyle: 'kenburns',

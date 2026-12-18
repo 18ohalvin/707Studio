@@ -490,13 +490,16 @@
             <!-- 1. HeroDrop / Media Banner Widget (Solid space preview blocking #EDEDED, custom solid color, or populated media) -->
             <div 
               v-if="widget.type === 'HeroDrop'" 
+              @click="handleHeroBannerClick(widget, $event)"
               @dblclick.stop="startCanvasHeroDragMode(widget)"
               class="relative overflow-hidden w-full flex flex-col justify-between transition-all"
               :class="[
                 isHeroSolidColor(widget)
                   ? (isHeroDarkSurface(widget) ? 'text-white' : 'text-black')
                   : (isHeroSlideshow(widget) ? 'bg-black text-white' : (widget.props.isSolidSpace || !widget.props.imageUrl ? 'bg-[#ededed] text-black' : 'bg-black text-white')),
-                getRatioClass(heroRatio(widget))
+                getRatioClass(heroRatio(widget)),
+                heroRatio(widget) === 'Original' && (isHeroSolidColor(widget) || (!isHeroSlideshow(widget) && (widget.props.isSolidSpace || !widget.props.imageUrl))) ? 'min-h-[200px]' : '',
+                hasHeroBannerLink(widget) && (isLivePage || isPreviewModal) ? 'cursor-pointer' : ''
               ]"
               :style="isHeroSolidColor(widget) ? { backgroundColor: normalizeHex(widget.props.solidBackgroundColor, '#111111') } : undefined"
             >
@@ -514,6 +517,7 @@
                   :hero-framing-style="getHeroImageStyle(widget.props)"
                   :is-interactive="isLivePage || isPreviewModal"
                   :pinned-slide-index="(!isLivePage && !isPreviewModal && typeof widget.props.editorPreviewSlideIndex === 'number') ? widget.props.editorPreviewSlideIndex : null"
+                  :natural-ratio="heroRatio(widget) === 'Original'"
                   :priority="index === 0"
                 />
                 <!-- Ticket page: an <img> placed and sized by hand. The PDF capture draws an <img> from the
@@ -540,9 +544,10 @@
                   playsinline
                   webkit-playsinline
                   preload="auto"
-                  class="w-full h-full absolute inset-0 transition-transform duration-150 pointer-events-none"
-                  :class="getMediaFitClass(widget.props.mediaFit)"
-                  :style="getHeroImageStyle(widget.props)"
+                  :class="heroRatio(widget) === 'Original'
+                    ? 'w-full h-auto block transition-transform duration-150 pointer-events-none'
+                    : ['w-full h-full absolute inset-0 transition-transform duration-150 pointer-events-none', getMediaFitClass(widget.props.mediaFit)]"
+                  :style="heroRatio(widget) === 'Original' ? undefined : getHeroImageStyle(widget.props)"
                   @error="handleHeroImageError(widget)"
                 />
                 <!-- Screen-sized AVIF/WebP from the upload, not the photoshoot original; blurred preview until it lands -->
@@ -550,8 +555,9 @@
                   v-else
                   v-bind="responsiveImgAttrs(widget.props.imageUrl, { priority: index === 0 })"
                   alt="Drop Banner" 
-                  class="w-full h-full absolute inset-0 transition-transform duration-150"
-                  :class="getMediaFitClass(widget.props.mediaFit)"
+                  :class="heroRatio(widget) === 'Original'
+                    ? 'w-full h-auto block transition-transform duration-150'
+                    : ['w-full h-full absolute inset-0 transition-transform duration-150', getMediaFitClass(widget.props.mediaFit)]"
                   :style="[
                     isCoverFit(widget.props.mediaFit) ? placeholderStyle(widget.props.imageUrl) : undefined,
                     getHeroImageStyle(widget.props)
@@ -9179,8 +9185,26 @@ function heroRatio(widget: any): string | undefined {
   return ratio;
 }
 
+function hasHeroBannerLink(widget: any): boolean {
+  return Boolean(String(widget?.props?.bannerLinkUrl || '').trim());
+}
+
+function handleHeroBannerClick(widget: any, event: MouseEvent) {
+  if (!props.isLivePage && !props.isPreviewModal) return;
+  const raw = String(widget?.props?.bannerLinkUrl || '').trim();
+  if (!raw) return;
+  const target = event?.target as HTMLElement | null;
+  if (target?.closest('button, a, input, select, textarea')) return;
+  const url = /^https?:\/\//i.test(raw) ? raw : ('https://' + raw);
+  if (typeof window !== 'undefined') {
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
+}
+
 function getRatioClass(ratio?: string) {
   switch (ratio) {
+    case 'Original':
+      return 'w-full shrink-0';
     case 'Dynamic Fit':
       if (isHeroWithButtonOnly.value) {
         return 'h-full min-h-0 flex-1 w-full shrink-0';

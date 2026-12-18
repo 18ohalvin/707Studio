@@ -205,15 +205,15 @@
         class="ticket-canvas relative flex-1 min-h-0 overflow-y-auto no-scrollbar bg-white text-[#111111] pb-[92px] tracking-normal"
         style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; letter-spacing: 0;"
       >
-        <!-- Optional Full-Bleed Header Banner -->
+        <!-- Optional Full-Bleed Header Banner (Free natural source ratio) -->
         <div
           v-if="activeTemplate.bannerUrl"
-          class="w-full max-h-[188px] overflow-hidden bg-neutral-100 border-b border-black/[0.05]"
+          class="w-full overflow-hidden bg-neutral-100 border-b border-black/[0.05]"
         >
           <img
             :src="sizedUrl(activeTemplate.bannerUrl, 786)"
             alt="Email banner"
-            class="w-full h-full object-cover block"
+            class="w-full h-auto block"
           />
         </div>
 

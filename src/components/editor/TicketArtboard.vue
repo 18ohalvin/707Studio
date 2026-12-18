@@ -67,17 +67,17 @@
         ]"
       >
 
-      <!-- 1. OPTIONAL FULL-BLEED HEADER BANNER (Sharp <img> for 3x PDF capture) -->
+      <!-- 1. OPTIONAL FULL-BLEED HEADER BANNER (Free natural source ratio, sharp <img> for 3x PDF capture) -->
       <div
         v-if="design.showHeaderBanner && effectiveBannerUrl"
-        class="w-[340px] h-[168px] overflow-hidden relative shrink-0"
+        class="w-[340px] overflow-hidden relative shrink-0"
         :class="isDarkTicket ? 'bg-[#1E1E22]' : 'bg-[#F2F2F4]'"
       >
         <img
           :src="sizedUrl(effectiveBannerUrl, 1600)"
           alt="Ticket banner"
           crossorigin="anonymous"
-          class="w-full h-full object-cover block"
+          class="w-full h-auto block"
         />
       </div>
 

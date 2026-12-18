@@ -486,6 +486,33 @@
         </button>
       </div>
 
+      <!-- Banner Tap Link (External URL — turns entire banner into a clickable link) -->
+      <div class="content-stretch flex flex-col gap-[8px] items-start px-[24px] py-[16px] shrink-0 w-full border-b border-[#f0f0f0]">
+        <div class="flex items-center justify-between w-full gap-2">
+          <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
+            {{ pick('Banner Link (Optional)', 'Tautan Banner (Opsional)') }}
+          </p>
+          <button
+            v-if="bannerLinkUrl"
+            type="button"
+            @click="clearBannerLinkUrl"
+            class="font-707 text-[11px] text-neutral-500 hover:text-black cursor-pointer bg-transparent border-0 p-0"
+          >
+            {{ pick('Clear', 'Hapus') }}
+          </button>
+        </div>
+        <input
+          type="url"
+          v-model="bannerLinkUrl"
+          @input="handleBannerLinkUrlInput"
+          :placeholder="pick('https://example.com', 'https://contoh.com')"
+          class="w-full h-[36px] px-[12px] rounded-[8px] border border-black/12 bg-white text-[12.5px] font-707 text-black placeholder:text-neutral-400 outline-none focus:border-black/40 transition-colors"
+        />
+        <p class="font-707 text-[11px] leading-[15px] text-neutral-500">
+          {{ pick('Tapping anywhere on this banner opens this external link.', 'Mengetuk banner ini akan langsung membuka tautan eksternal tersebut.') }}
+        </p>
+      </div>
+
       <!-- Add Brand Logo Section -->
       <div class="content-stretch flex flex-col gap-[16px] items-start p-[24px] shrink-0 w-full">
         <!-- Title row with Apple Style Toggle Switch -->
@@ -1347,7 +1374,7 @@ function toggleSlideshowIndicators() {
   updateHeroProps({ slideshowIndicators: slideshowIndicators.value });
 }
 
-const ratios = ['Full screen landing page', 'Dynamic Fit', '3:4', '4:5', '4:3', '16:9', '9:16', '1:1'];
+const ratios = ['Original', 'Full screen landing page', 'Dynamic Fit', '3:4', '4:5', '4:3', '16:9', '9:16', '1:1'];
 // Ticket pages follow content height, and content pages with forms/passes should never use 1-screen Dynamic Fit.
 const availableRatios = computed(() => {
   const page = editorStore.currentPage;
@@ -1362,6 +1389,7 @@ const availableRatios = computed(() => {
 const selectedRatio = ref(editorStore.selectedMediaRatio || 'Full screen landing page');
 
 function formatRatioLabel(ratio: string): string {
+  if (ratio === 'Original') return pick('Original', 'Asli');
   if (ratio === 'Full screen landing page') return pick('Full Screen', 'Layar Penuh');
   if (ratio === 'Dynamic Fit') return pick('Fit Screen', 'Pas Layar');
   return ratio;
@@ -1405,6 +1433,15 @@ const isNonCoverTopLayerHero = computed(() => {
 function toggleZeroTopPadding() {
   zeroTopPadding.value = !zeroTopPadding.value;
   updateHeroProps({ zeroTopPadding: zeroTopPadding.value });
+}
+
+const bannerLinkUrl = ref('');
+function handleBannerLinkUrlInput() {
+  updateHeroProps({ bannerLinkUrl: bannerLinkUrl.value.trim() });
+}
+function clearBannerLinkUrl() {
+  bannerLinkUrl.value = '';
+  updateHeroProps({ bannerLinkUrl: '' });
 }
 
 const imagePositionY = ref<number>(50);
@@ -1777,6 +1814,7 @@ watch(targetWidget, (widget) => {
           : (widget.props.isSolidSpace ?? (!widget.props.imageUrl)));
     selectedMediaFit.value = widget.props.mediaFit || 'Fill the screen';
     zeroTopPadding.value = widget.props.zeroTopPadding === true;
+    bannerLinkUrl.value = String(widget.props.bannerLinkUrl || '');
     imagePositionY.value = typeof widget.props.imagePositionY === 'number' 
       ? widget.props.imagePositionY 
       : (widget.props.imagePosition === 'top' ? 0 : (widget.props.imagePosition === 'bottom' ? 100 : 50));

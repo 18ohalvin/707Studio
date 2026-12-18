@@ -116,7 +116,7 @@ function shell(
   <table width="100%" cellpadding="0" cellspacing="0" style="background:#f5f5f5;padding:32px 16px;">
     <tr><td align="center">
       <table width="100%" style="max-width:520px;background:#fff;border-radius:16px;overflow:hidden;" cellpadding="0" cellspacing="0">
-        ${safeBanner ? `<tr><td style="padding:0;"><img src="${escape(safeBanner)}" alt="" width="520" style="display:block;width:100%;max-height:220px;object-fit:cover;border:0;" /></td></tr>` : ''}
+        ${safeBanner ? `<tr><td style="padding:0;"><img src="${escape(safeBanner)}" alt="" width="520" style="display:block;width:100%;height:auto;border:0;" /></td></tr>` : ''}
         <tr><td style="padding:32px;">
           <table width="100%" cellpadding="0" cellspacing="0">
             <tr><td style="padding-bottom:24px;"><img src="cid:logo707" alt="707" width="84" height="26" style="display:block;border:0;width:84px;height:auto;" /></td></tr>
