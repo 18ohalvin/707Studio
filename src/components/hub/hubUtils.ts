@@ -859,7 +859,7 @@ export function createDefaultCampaignRules(): CampaignRulesConfig {
     },
     queue: {
       enabled: false,
-      numberingMode: 'continuous',
+      numberingMode: 'daily_reset',
       maxPartySize: 4,
       notifyThreshold: 10,
       skippedTolerance: 5,

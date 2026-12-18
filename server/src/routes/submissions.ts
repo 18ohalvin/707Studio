@@ -1983,10 +1983,8 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
   // Service/Engraving drop-off orders do NOT get a queue number on registration —
   // their queue number is assigned in arrival order when the engraver scans their Drop-Off QR.
   const projectEventCfg = project?.event_config || project?.pages?.[0]?.page_settings?.eventConfig;
-  const shouldDailyResetOnReg =
-    projectEventCfg?.eventType === 'daily_rolling' ||
-    Boolean(projectEventCfg?.dailyQueueReset) ||
-    rules?.queue?.numberingMode === 'daily_reset';
+  const isExplicitContinuousReg = rules?.queue?.numberingMode === 'continuous' && projectEventCfg?.eventType !== 'daily_rolling';
+  const shouldDailyResetOnReg = !isExplicitContinuousReg;
   const regQueueDateScope = shouldDailyResetOnReg
     ? new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' })
     : eventDate;
@@ -2679,9 +2677,9 @@ submissionsRouter.get('/queue-now/:pageId', route('load queue position', async (
     const statusEventCfg = project?.event_config || project?.pages?.[0]?.page_settings?.eventConfig;
     const statusRules = project?.rules || project?.pages?.[0]?.page_settings?.rules;
     const scopeServiceToTodayWib =
+      statusRules?.queue?.numberingMode !== 'continuous' ||
       statusEventCfg?.eventType === 'daily_rolling' ||
-      Boolean(statusEventCfg?.dailyQueueReset) ||
-      statusRules?.queue?.numberingMode === 'daily_reset';
+      Boolean(statusEventCfg?.dailyQueueReset);
     const todayWibIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
     let matchedRow: any = null;
     let activeServiceRows: any[] = [];
@@ -3385,10 +3383,11 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
         !isCounterRedeem &&
         isServiceRow &&
         (row.queue_number == null || Number(row.queue_number) <= 0);
-      const shouldDailyResetDropoff =
-        queueRules?.numberingMode === 'daily_reset' ||
-        eventConfig?.eventType === 'daily_rolling' ||
-        Boolean(eventConfig?.dailyQueueReset);
+      const isExplicitContinuousDropoff =
+        queueRules?.numberingMode === 'continuous' &&
+        eventConfig?.eventType !== 'daily_rolling' &&
+        !eventConfig?.dailyQueueReset;
+      const shouldDailyResetDropoff = !isExplicitContinuousDropoff;
       const dropoffEventDate = shouldDailyResetDropoff
         ? new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' })
         : undefined;
@@ -3619,10 +3618,11 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
       !isCounterRedeem &&
       isServiceRow &&
       (current.queue_number == null || Number(current.queue_number) <= 0);
-    const shouldDailyResetMemDropoff =
-      queueRules?.numberingMode === 'daily_reset' ||
-      eventConfig?.eventType === 'daily_rolling' ||
-      Boolean(eventConfig?.dailyQueueReset);
+    const isExplicitContinuousMemDropoff =
+      queueRules?.numberingMode === 'continuous' &&
+      eventConfig?.eventType !== 'daily_rolling' &&
+      !eventConfig?.dailyQueueReset;
+    const shouldDailyResetMemDropoff = !isExplicitContinuousMemDropoff;
     const dropoffEventDate = shouldDailyResetMemDropoff
       ? new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' })
       : undefined;

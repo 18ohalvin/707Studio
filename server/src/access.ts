@@ -200,9 +200,10 @@ export async function findProjectForEntry(
 ): Promise<any | null> {
   if (!pageId) return null;
   if (useDb) {
+    const eventConfigExpr = `COALESCE(live_snapshot->'page_settings'->'eventConfig', live_snapshot->'pages'->0->'page_settings'->'eventConfig', page_settings->'eventConfig', pages->0->'page_settings'->'eventConfig') AS event_config`;
     const columns = includeDesign
-      ? 'id, brand_slug, slug, owner_id, owner_email, status, live_version, pages, widget_tree, live_snapshot'
-      : 'id, brand_slug, slug, owner_id, owner_email, status, live_version';
+      ? `id, brand_slug, slug, owner_id, owner_email, status, live_version, pages, page_settings, widget_tree, live_snapshot, ${eventConfigExpr}`
+      : `id, brand_slug, slug, owner_id, owner_email, status, live_version, ${eventConfigExpr}`;
     const direct = await pool.query(`SELECT ${columns} FROM pages WHERE id = $1 LIMIT 1`, [pageId]);
     if (direct.rows[0]) return direct.rows[0];
     const viaFunnelPage = await pool.query(
@@ -212,5 +213,13 @@ export async function findProjectForEntry(
     return viaFunnelPage.rows[0] || null;
   }
   const all = readDataFile<any[]>('pages.json', []);
-  return all.find(p => p.id === pageId) || all.find(p => projectPageIds(p).includes(pageId)) || null;
+  const foundMem = all.find(p => p.id === pageId) || all.find(p => projectPageIds(p).includes(pageId)) || null;
+  if (foundMem && !foundMem.event_config) {
+    const cfg = foundMem.live_snapshot?.page_settings?.eventConfig
+      || foundMem.live_snapshot?.pages?.[0]?.page_settings?.eventConfig
+      || foundMem.page_settings?.eventConfig
+      || foundMem.pages?.[0]?.page_settings?.eventConfig;
+    if (cfg) return { ...foundMem, event_config: cfg };
+  }
+  return foundMem;
 }
