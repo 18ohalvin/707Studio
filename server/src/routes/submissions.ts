@@ -2140,7 +2140,7 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
           return res.status(403).json({ success: false, code: 'requeue_disabled', error: 'Self re-queueing is disabled for this campaign.' });
         }
         // Re-queueing after expired: issue a brand-new queue number
-        const newQueueNum = await getNextQueueNumber(pageId, true, eventDate);
+        const newQueueNum = await getNextQueueNumber(pageId, true, regQueueDateScope);
         const newTicketCode = generateTicketCode();
         const updatedRes = await pool.query(
           `UPDATE submissions
@@ -2305,7 +2305,7 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
       if (rules?.queue?.enabled && rules.queue.allowSelfRequeue === false) {
         return res.status(403).json({ success: false, code: 'requeue_disabled', error: 'Self re-queueing is disabled for this campaign.' });
       }
-      const newQueueNum = await getNextQueueNumber(pageId, false, eventDate);
+      const newQueueNum = await getNextQueueNumber(pageId, false, regQueueDateScope);
       const newTicketCode = generateTicketCode();
       existing.queue_number = newQueueNum;
       existing.ticket_code = newTicketCode;
@@ -2676,6 +2676,13 @@ submissionsRouter.get('/queue-now/:pageId', route('load queue position', async (
 
   if (rawCode || cleanCodeAlnum) {
     const pid = String(project.id);
+    const statusEventCfg = project?.event_config || project?.pages?.[0]?.page_settings?.eventConfig;
+    const statusRules = project?.rules || project?.pages?.[0]?.page_settings?.rules;
+    const scopeServiceToTodayWib =
+      statusEventCfg?.eventType === 'daily_rolling' ||
+      Boolean(statusEventCfg?.dailyQueueReset) ||
+      statusRules?.queue?.numberingMode === 'daily_reset';
+    const todayWibIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
     let matchedRow: any = null;
     let activeServiceRows: any[] = [];
     if (store === 'db') {
@@ -2696,17 +2703,32 @@ submissionsRouter.get('/queue-now/:pageId', route('load queue position', async (
       matchedRow = qRes.rows[0] || null;
       if (matchedRow) {
         const svcRes = await pool.query(
-          `SELECT id, queue_status, queue_number, checked_in_at, created_at
-             FROM submissions
-            WHERE page_id = $1
-              AND status != 'declined'
-              AND checked_out_at IS NULL
-              AND queue_status IN ('admitted', 'engraving')
-            ORDER BY CASE WHEN queue_status = 'engraving' THEN 0 ELSE 1 END ASC,
-                     checked_in_at ASC NULLS LAST,
-                     COALESCE(queue_number, 999999) ASC,
-                     created_at ASC`,
-          [pid]
+          scopeServiceToTodayWib
+            ? `SELECT id, queue_status, queue_number, checked_in_at, created_at
+                 FROM submissions
+                WHERE page_id = $1
+                  AND status != 'declined'
+                  AND checked_out_at IS NULL
+                  AND queue_status IN ('admitted', 'engraving')
+                  AND (
+                    (checked_in_at IS NOT NULL AND to_char(checked_in_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD') = $2)
+                    OR (checked_in_at IS NULL AND to_char(created_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD') = $2)
+                  )
+                ORDER BY CASE WHEN queue_status = 'engraving' THEN 0 ELSE 1 END ASC,
+                         checked_in_at ASC NULLS LAST,
+                         COALESCE(queue_number, 999999) ASC,
+                         created_at ASC`
+            : `SELECT id, queue_status, queue_number, checked_in_at, created_at
+                 FROM submissions
+                WHERE page_id = $1
+                  AND status != 'declined'
+                  AND checked_out_at IS NULL
+                  AND queue_status IN ('admitted', 'engraving')
+                ORDER BY CASE WHEN queue_status = 'engraving' THEN 0 ELSE 1 END ASC,
+                         checked_in_at ASC NULLS LAST,
+                         COALESCE(queue_number, 999999) ASC,
+                         created_at ASC`,
+          scopeServiceToTodayWib ? [pid, todayWibIso] : [pid]
         );
         activeServiceRows = svcRes.rows || [];
       }
@@ -2719,8 +2741,18 @@ submissionsRouter.get('/queue-now/:pageId', route('load queue position', async (
         String(s.id).toLowerCase() === rawCode
       ) || null;
       if (matchedRow) {
+        const toWibIso = (ts: any) => {
+          if (!ts) return '';
+          const d = new Date(ts);
+          return isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+        };
         activeServiceRows = pageRows
-          .filter(s => !s.checked_out_at && (s.queue_status === 'admitted' || s.queue_status === 'engraving'))
+          .filter(s => {
+            if (s.checked_out_at || (s.queue_status !== 'admitted' && s.queue_status !== 'engraving')) return false;
+            if (!scopeServiceToTodayWib) return true;
+            const activeDay = s.checked_in_at ? toWibIso(s.checked_in_at) : toWibIso(s.created_at);
+            return activeDay === todayWibIso;
+          })
           .sort((a, b) => {
             const rankA = a.queue_status === 'engraving' ? 0 : 1;
             const rankB = b.queue_status === 'engraving' ? 0 : 1;
