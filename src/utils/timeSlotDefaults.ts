@@ -25,6 +25,7 @@ export function createDefaultTimeSlotPickerProps(): TimeSlotPickerProps {
     slotDurationMinutes: 60,
     limitPlaces: true,
     capacityPerSlot: 50,
+    vipCapacityPerSlot: null,
     maxSlotsPerDay: 4,
     minSelections: 1,
     required: true,
@@ -34,10 +35,22 @@ export function createDefaultTimeSlotPickerProps(): TimeSlotPickerProps {
     closedDates: [],
     closedSlots: [],
     slotCapacityOverrides: {},
+    fullSlotHintEnabled: false,
+    fullSlotHintLabel: 'Slot full? See how to access',
+    fullSlotModalTitle: 'HOW TO ACCESS FULL SLOTS',
+    fullSlotModalBody:
+      '• Online slots for this hour have reached full capacity.\n• Priority access or walk-in entry may still be available at the venue entrance.\n• Please check with our booth staff on-site or choose another open time slot.',
+    fullSlotModalActionLabel: '',
+    fullSlotModalActionUrl: '',
     i18n: {
       id: {
         title: 'PILIH JADWAL KUNJUNGAN',
-        subtitle: 'Pilih tanggal dan sesi kunjungan 1 jam yang diinginkan (maksimal 4 slot/hari).'
+        subtitle: 'Pilih tanggal dan sesi kunjungan 1 jam yang diinginkan (maksimal 4 slot/hari).',
+        fullSlotHintLabel: 'Slot penuh? Lihat cara masuk',
+        fullSlotModalTitle: 'CARA AKSES SLOT PENUH',
+        fullSlotModalBody:
+          '• Kuota online untuk sesi jam ini sudah penuh.\n• Akses prioritas atau walk-in mungkin masih tersedia di pintu masuk acara.\n• Silakan hubungi petugas kami di lokasi atau pilih sesi jam lain yang masih tersedia.',
+        fullSlotModalActionLabel: ''
       }
     }
   };

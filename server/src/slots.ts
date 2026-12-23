@@ -2,6 +2,7 @@ import { pool } from './db.js';
 import { readDataFile } from './fileStorage.js';
 import {
   slotDefsFromDesign,
+  resolveSlotDefsForAudience,
   applyCapacityPolicyToDefs,
   availabilityOf,
   slotKey,
@@ -10,6 +11,17 @@ import {
   type Availability,
   type CapacityPolicy
 } from './slotHelpers.js';
+
+export const VIP_POOL_SQL = `(COALESCE(s.form_data->>'_vip_pool', '') = 'true' OR (COALESCE(s.form_data->>'Guest Type', '') <> '' AND LOWER(s.form_data->>'Guest Type') <> 'public'))`;
+
+export function isVipPoolSubmission(s: any): boolean {
+  const fd = typeof s?.form_data === 'string'
+    ? (() => { try { return JSON.parse(s.form_data); } catch { return {}; } })()
+    : (s?.form_data || {});
+  if (fd?._vip_pool === true || String(fd?._vip_pool || '') === 'true') return true;
+  const gt = String(fd?.['Guest Type'] || '').trim().toLowerCase();
+  return Boolean(gt) && gt !== 'public';
+}
 
 /**
  * Live places for a campaign.
@@ -34,6 +46,8 @@ const availabilityCache = new Map<string, { at: number; value: Promise<Record<st
 /** A registration changed the numbers: the next poll recounts instead of waiting out the second. */
 export function touchAvailability(pageId: string) {
   availabilityCache.delete(pageId);
+  availabilityCache.delete(`${pageId}:public`);
+  availabilityCache.delete(`${pageId}:vip`);
 }
 
 /** Called when a campaign is published or its design otherwise changes, so new limits apply at once. */
@@ -41,6 +55,8 @@ export function clearSlotCache(pageId?: string) {
   if (pageId) {
     designCache.delete(pageId);
     availabilityCache.delete(pageId);
+    availabilityCache.delete(`${pageId}:public`);
+    availabilityCache.delete(`${pageId}:vip`);
   } else {
     designCache.clear();
     availabilityCache.clear();
@@ -71,20 +87,27 @@ export async function getSlotDefs(pageId: string, useDb: boolean): Promise<Map<s
 }
 
 /** Places taken per option (and per widget pool): every confirmed/active entry (excluding waitlisted, declined, pending). */
-export async function takenCounts(pageId: string, countUnit: 'entries' | 'pax' = 'entries'): Promise<Map<string, number>> {
+export async function takenCounts(
+  pageId: string,
+  countUnit: 'entries' | 'pax' = 'entries',
+  audienceFilter: 'all' | 'public' | 'vip' = 'all'
+): Promise<Map<string, number>> {
   const isPax = countUnit === 'pax';
+  const audienceWhere = audienceFilter === 'vip'
+    ? ` AND ${VIP_POOL_SQL}`
+    : (audienceFilter === 'public' ? ` AND NOT ${VIP_POOL_SQL}` : '');
   const [byOption, byWidget] = await Promise.all([
     pool.query(
       isPax
         ? `SELECT ss.widget_id, ss.option_id, COALESCE(SUM(GREATEST(1, COALESCE(s.party_size, 1))), 0)::int AS taken
              FROM submission_slots ss
              JOIN submissions s ON s.id = ss.submission_id
-            WHERE ss.page_id = $1 AND s.status NOT IN ('waitlisted', 'declined', 'pending')
+            WHERE ss.page_id = $1 AND s.status NOT IN ('waitlisted', 'declined', 'pending')${audienceWhere}
             GROUP BY ss.widget_id, ss.option_id`
         : `SELECT ss.widget_id, ss.option_id, COUNT(*)::int AS taken
              FROM submission_slots ss
              JOIN submissions s ON s.id = ss.submission_id
-            WHERE ss.page_id = $1 AND s.status NOT IN ('waitlisted', 'declined', 'pending')
+            WHERE ss.page_id = $1 AND s.status NOT IN ('waitlisted', 'declined', 'pending')${audienceWhere}
             GROUP BY ss.widget_id, ss.option_id`,
       [pageId]
     ),
@@ -95,13 +118,13 @@ export async function takenCounts(pageId: string, countUnit: 'entries' | 'pax' =
                SELECT DISTINCT ss.widget_id, ss.submission_id, GREATEST(1, COALESCE(s.party_size, 1)) AS weight
                  FROM submission_slots ss
                  JOIN submissions s ON s.id = ss.submission_id
-                WHERE ss.page_id = $1 AND s.status NOT IN ('waitlisted', 'declined', 'pending')
+                WHERE ss.page_id = $1 AND s.status NOT IN ('waitlisted', 'declined', 'pending')${audienceWhere}
              ) sub
             GROUP BY widget_id`
         : `SELECT ss.widget_id, COUNT(DISTINCT ss.submission_id)::int AS taken
              FROM submission_slots ss
              JOIN submissions s ON s.id = ss.submission_id
-            WHERE ss.page_id = $1 AND s.status NOT IN ('waitlisted', 'declined', 'pending')
+            WHERE ss.page_id = $1 AND s.status NOT IN ('waitlisted', 'declined', 'pending')${audienceWhere}
             GROUP BY ss.widget_id`,
       [pageId]
     )
@@ -164,13 +187,15 @@ function describe(
   defs: Map<string, SlotDef>,
   taken: Map<string, number>,
   waitlistTaken?: Map<string, number>,
-  waitlistCap = 0
+  waitlistCap = 0,
+  audienceTaken?: Map<string, number>
 ): Record<string, Availability> {
   const out: Record<string, Availability> = {};
   for (const [key, def] of defs) {
     // Only options a guest's page has something to say about.
     if (def.capacity === null && !def.closed) continue;
-    const used = def.pooled ? (taken.get(poolKey(def.widget)) ?? 0) : (taken.get(key) ?? 0);
+    const activeMap = def.poolAudience && audienceTaken ? audienceTaken : taken;
+    const used = def.pooled ? (activeMap.get(poolKey(def.widget)) ?? 0) : (activeMap.get(key) ?? 0);
     const wlUsed = waitlistTaken
       ? (def.pooled ? (waitlistTaken.get(poolKey(def.widget)) ?? 0) : (waitlistTaken.get(key) ?? 0))
       : 0;
@@ -190,28 +215,37 @@ export function getAvailability(
   opts: {
     fresh?: boolean;
     fileTaken?: Map<string, number>;
+    fileAudienceTaken?: Map<string, number>;
     fileWaitlistTaken?: Map<string, number>;
     policy?: CapacityPolicy | null;
+    audience?: 'public' | 'vip';
   } = {}
 ): Promise<Record<string, Availability>> {
+  const audience: 'public' | 'vip' = opts.audience === 'vip' ? 'vip' : 'public';
+  const cacheKey = `${pageId}:${audience}`;
   const countUnit: 'entries' | 'pax' = opts.policy?.enabled && opts.policy?.countUnit === 'pax' ? 'pax' : 'entries';
   const waitlistCap = opts.policy?.enabled ? Math.max(0, Math.floor(Number(opts.policy?.waitlistCap) || 0)) : 0;
-  const hit = availabilityCache.get(pageId);
+  const hit = availabilityCache.get(cacheKey);
   if (!opts.fresh && useDb && hit && Date.now() - hit.at < AVAILABILITY_TTL_MS) return hit.value;
 
   const value = (async () => {
     const rawDefs = await getSlotDefs(pageId, useDb);
-    const defs = applyCapacityPolicyToDefs(rawDefs, opts.policy);
-    const taken = useDb ? await takenCounts(pageId, countUnit) : (opts.fileTaken ?? new Map<string, number>());
+    const policyDefs = applyCapacityPolicyToDefs(rawDefs, opts.policy);
+    const defs = resolveSlotDefsForAudience(policyDefs, audience);
+    const hasSplitPools = Array.from(defs.values()).some(d => Boolean(d.poolAudience));
+    const taken = useDb ? await takenCounts(pageId, countUnit, 'all') : (opts.fileTaken ?? new Map<string, number>());
+    const audienceTaken = hasSplitPools
+      ? (useDb ? await takenCounts(pageId, countUnit, audience) : (opts.fileAudienceTaken ?? taken))
+      : undefined;
     const wlTaken = waitlistCap > 0
       ? (useDb ? await waitlistCounts(pageId, countUnit) : (opts.fileWaitlistTaken ?? new Map<string, number>()))
       : undefined;
-    return describe(defs, taken, wlTaken, waitlistCap);
+    return describe(defs, taken, wlTaken, waitlistCap, audienceTaken);
   })();
   if (useDb) {
-    availabilityCache.set(pageId, { at: Date.now(), value });
+    availabilityCache.set(cacheKey, { at: Date.now(), value });
     // A failed lookup must not be served again for the rest of the second.
-    value.catch(() => availabilityCache.delete(pageId));
+    value.catch(() => availabilityCache.delete(cacheKey));
   }
   return value;
 }

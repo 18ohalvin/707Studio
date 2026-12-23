@@ -175,10 +175,12 @@ export interface CampaignAvailability {
 
 export async function fetchAvailability(
   pageId: string,
-  fetchImpl: typeof fetch = fetch
+  fetchImpl: typeof fetch = fetch,
+  vipToken?: string
 ): Promise<{ places: PlacesMap; campaign: CampaignAvailability | null } | null> {
   try {
-    const res = await fetchImpl(`/api/submissions/availability/${encodeURIComponent(pageId)}`, { cache: 'no-store' });
+    const qs = vipToken ? `?vip=${encodeURIComponent(vipToken)}` : '';
+    const res = await fetchImpl(`/api/submissions/availability/${encodeURIComponent(pageId)}${qs}`, { cache: 'no-store' });
     if (!res.ok) return null;
     const json = await res.json();
     const data = json?.data ?? json?.availability ?? null;

@@ -376,6 +376,11 @@ const hasLiveQueue = computed(() =>
 );
 
 const effectiveBannerUrl = computed(() => {
+  const vipBanner = String(passWidget.value?.props?.vipBannerUrl || '').trim();
+  const isVipPass = livePass
+    ? Boolean(livePass.guestType && livePass.guestType.trim().toLowerCase() !== 'public')
+    : (Boolean(passWidget.value?.props?.vipAccessEnabled) && String(passWidget.value?.props?.vipPreviewTier || '').toLowerCase() === 'vip');
+  if (isVipPass && vipBanner && !isVideoUrl(vipBanner)) return vipBanner;
   if (design.value.bannerUrl && !isVideoUrl(design.value.bannerUrl)) return design.value.bannerUrl;
   const hero = allWidgets.value.find(
     w => w.type === 'HeroDrop' && w.props?.imageUrl && !w.props?.isSolidSpace && !isVideoUrl(w.props.imageUrl)

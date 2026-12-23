@@ -16,6 +16,10 @@ export interface SlotDef {
   label: string;
   /** null = no limit (option limit in per-option mode, or shared pool limit when pooled). */
   capacity: number | null;
+  /** Optional separate per-slot reserve cap for verified ?vip= Special Line guests. */
+  vipCapacity?: number | null;
+  /** When set, counts & locks are scoped exclusively to this audience pool ('public' vs 'vip'). */
+  poolAudience?: 'public' | 'vip';
   /** true when this option draws from a widget-wide shared pool (`capacityMode === 'overall'`). */
   pooled?: boolean;
   /** The editor closed this option by hand. */
@@ -60,12 +64,14 @@ export function slotDefsFromDesign(design: any): Map<string, SlotDef> {
     if (!w?.id) continue;
     if (w.type === 'TimeSlotPicker') {
       const slots = generateTimeSlotsForWidget(w.props, eventConfig);
+      const vipCap = w.props?.limitPlaces === false ? null : parseCapacity(w.props?.vipCapacityPerSlot);
       for (const s of slots) {
         defs.set(slotKey(String(w.id), s.optionId), {
           widget: String(w.id),
           option: s.optionId,
           label: s.fullLabel,
           capacity: s.capacity,
+          vipCapacity: vipCap,
           pooled: false,
           closed: s.closed,
           waitlist: w.props?.waitlistEnabled === true
@@ -96,6 +102,30 @@ export function slotDefsFromDesign(design: any): Map<string, SlotDef> {
     }
   }
   return defs;
+}
+
+/**
+ * Resolves per-slot capacity definitions for either Public or verified ?vip= Special Line guests.
+ * Slots with an explicit `vipCapacity` split into two independent pools ('public' vs 'vip');
+ * slots without `vipCapacity` continue sharing a single combined pool cleanly.
+ */
+export function resolveSlotDefsForAudience(
+  defs: Map<string, SlotDef>,
+  audience: 'public' | 'vip'
+): Map<string, SlotDef> {
+  const out = new Map<string, SlotDef>();
+  for (const [key, def] of defs) {
+    if (def.vipCapacity !== null && def.vipCapacity !== undefined) {
+      out.set(key, {
+        ...def,
+        capacity: audience === 'vip' ? def.vipCapacity : def.capacity,
+        poolAudience: audience
+      });
+    } else {
+      out.set(key, def);
+    }
+  }
+  return out;
 }
 
 /** What the guest's page says they picked: valid ids only, no repeats, bounded. */

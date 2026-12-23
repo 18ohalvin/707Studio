@@ -13,6 +13,7 @@
       <div v-if="displayTitle || displaySubtitle" class="flex flex-col gap-[4px] w-full">
         <h3
           v-if="displayTitle"
+          data-707-inline="headline"
           :class="titleClass"
           class="font-707 font-medium text-black uppercase tracking-tight whitespace-pre-line break-words"
         >
@@ -20,6 +21,7 @@
         </h3>
         <p
           v-if="displaySubtitle"
+          data-707-inline="subtitle"
           class="font-707 font-normal text-[12px] leading-[17px] text-[#595959] whitespace-pre-line"
         >
           {{ displaySubtitle }}
@@ -132,6 +134,23 @@
           >
             {{ quotaHint }}
           </p>
+
+          <!-- Full Slot Access Hint Trigger (707 Blue Accent Sharp 0.5px Outline Container + Lamp Icon) -->
+          <button
+            v-if="showFullSlotHintTrigger"
+            type="button"
+            @click.stop="openFullSlotModal(null)"
+            class="mt-[24px] w-full min-h-[44px] px-[14px] py-[10px] rounded-none border-[0.5px] border-solid border-[#0D72CB] bg-[#0D72CB]/[0.035] hover:bg-[#0D72CB]/[0.08] active:bg-[#0D72CB]/[0.12] flex items-center justify-between gap-[10px] text-left cursor-pointer transition-colors group"
+            data-name="Full Slot Access Hint Button"
+          >
+            <span class="flex items-center gap-[9px] min-w-0">
+              <Lightbulb class="size-[15px] text-[#0D72CB] stroke-[1.85] shrink-0" />
+              <span class="font-707 font-medium text-[12px] leading-[16px] text-[#0D72CB] truncate">
+                {{ fullSlotHintLabelText }}
+              </span>
+            </span>
+            <ChevronRight class="size-[14px] text-[#0D72CB]/80 group-hover:translate-x-[2px] transition-transform shrink-0" />
+          </button>
         </div>
 
         <!-- Inline Trigger (Only when sharing a page with RegistrationForm / another sticky CTA) -->
@@ -282,13 +301,80 @@
         </div>
       </div>
     </Transition>
+
+    <!-- Full Slot Access Instructions Modal (707 Bottom-Sheet Design Token) -->
+    <Transition name="apple-bottom-sheet">
+      <div
+        v-if="isFullSlotModalOpen"
+        @click.stop="isFullSlotModalOpen = false"
+        class="absolute inset-0 z-[82] flex flex-col justify-end overflow-hidden"
+        data-name="Full Slot Access Modal"
+      >
+        <div class="absolute inset-0 bg-black/45 transition-opacity" />
+        <div
+          @click.stop
+          class="apple-bottom-sheet-card relative z-10 w-full apple-frost-strong border-t border-white/60 text-black rounded-t-[20px] shadow-[0px_-10px_40px_rgba(0,0,0,0.16),0_-1px_3px_rgba(0,0,0,0.05)] max-h-[85%] flex flex-col overflow-hidden text-left"
+        >
+          <!-- Pure 707 Header Row (32px top padding) -->
+          <div class="shrink-0 px-[24px] pt-[32px] pb-[16px] flex flex-col gap-[6px] w-full text-left border-b border-black/[0.08]">
+            <h3 class="font-707 font-medium text-heading-h3 text-black uppercase tracking-tight text-left">
+              {{ fullSlotModalTitleText }}
+            </h3>
+            <p v-if="tappedFullSlotContext" class="font-707 text-[11.5px] leading-[16px] text-[#9b0707] tabular-nums">
+              {{ tappedFullSlotContext }}
+            </p>
+          </div>
+
+          <!-- Scrollable Instructions Body -->
+          <div class="flex-1 min-h-0 overflow-y-auto px-[24px] py-[20px] no-scrollbar">
+            <div class="flex flex-col gap-[10px]">
+              <template v-for="(line, lIdx) in fullSlotModalLines" :key="lIdx">
+                <div v-if="line.isBullet" class="flex items-start gap-[10px]">
+                  <span class="mt-[8px] size-[3.5px] rounded-full bg-black/40 shrink-0" />
+                  <p class="font-707 text-[12.5px] leading-[19.5px] text-[#333333] flex-1 m-0">
+                    {{ line.text }}
+                  </p>
+                </div>
+                <p v-else class="font-707 text-[12.5px] leading-[19.5px] text-[#333333] m-0">
+                  {{ line.text }}
+                </p>
+              </template>
+            </div>
+          </div>
+
+          <!-- 707 Padded Bottom Action Stack (32px bottom padding) -->
+          <div class="px-[24px] pt-[12px] pb-[32px] shrink-0 w-full flex flex-col gap-[8px] bg-transparent z-20">
+            <button
+              v-if="fullSlotModalActionLabelText && fullSlotModalActionHref"
+              type="button"
+              @click.stop="openFullSlotActionLink"
+              class="apple-cta-btn apple-cta-btn-dark bg-black text-white hover:bg-neutral-900 active:bg-neutral-800 w-full h-[48px] px-[16px] py-[12px] rounded-none flex items-center justify-center gap-[8px] font-707 font-medium text-[13.5px] leading-[18px] tracking-normal cursor-pointer border-0 outline-none shadow-none uppercase transition-all"
+            >
+              <span>{{ fullSlotModalActionLabelText }}</span>
+              <ChevronRight class="size-[15px] stroke-[2]" />
+            </button>
+            <button
+              type="button"
+              @click.stop="isFullSlotModalOpen = false"
+              :class="fullSlotModalActionLabelText && fullSlotModalActionHref
+                ? 'w-full h-[48px] px-[16px] py-[12px] rounded-none bg-transparent text-black border-[0.5px] border-solid border-black hover:bg-black/5'
+                : 'apple-cta-btn apple-cta-btn-dark bg-black text-white hover:bg-neutral-900 active:bg-neutral-800 w-full h-[48px] px-[16px] py-[12px] rounded-none border-0'"
+              class="flex items-center justify-center font-707 font-medium text-[13.5px] leading-[18px] tracking-normal uppercase cursor-pointer outline-none shadow-none transition-all"
+            >
+              <span>{{ isId ? 'TUTUP' : 'CLOSE' }}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </Transition>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, watch, inject, nextTick } from 'vue';
-import { ChevronRight, Plus, X } from 'lucide-vue-next';
+import { ChevronRight, Plus, X, Lightbulb } from 'lucide-vue-next';
 import { PLACES_KEY, placeKey, type PlacesInfo } from '../../../services/places.ts';
+import { resolve707TypographyClass } from '../../../utils/typography707.ts';
 import {
   generateTimeSlotsForWidget,
   formatIsoDateChip,
@@ -328,6 +414,70 @@ const places = inject(PLACES_KEY, null);
 const isId = computed(() => props.guestLocale === 'id');
 const dateStripRef = ref<HTMLElement | null>(null);
 const isBookingModalOpen = ref(false);
+const isFullSlotModalOpen = ref(false);
+const tappedFullSlotContext = ref('');
+
+const fullSlotHintEnabled = computed(() => props.widgetProps?.fullSlotHintEnabled === true);
+const hasFullSlotOnActiveDate = computed(() => slotsForActiveDate.value.some(s => !isSlotPassed(s) && isSlotFull(s)));
+const showFullSlotHintTrigger = computed(() => {
+  if (!fullSlotHintEnabled.value) return false;
+  if (!props.isInteractive) return true;
+  return hasFullSlotOnActiveDate.value;
+});
+
+const fullSlotHintLabelText = computed(() => {
+  if (isId.value && props.widgetProps?.i18n?.id?.fullSlotHintLabel) return String(props.widgetProps.i18n.id.fullSlotHintLabel);
+  if (props.widgetProps?.fullSlotHintLabel) return String(props.widgetProps.fullSlotHintLabel);
+  return isId.value ? 'Slot penuh? Lihat cara masuk' : 'Slot full? See how to access';
+});
+
+const fullSlotModalTitleText = computed(() => {
+  if (isId.value && props.widgetProps?.i18n?.id?.fullSlotModalTitle) return String(props.widgetProps.i18n.id.fullSlotModalTitle);
+  if (props.widgetProps?.fullSlotModalTitle) return String(props.widgetProps.fullSlotModalTitle);
+  return isId.value ? 'CARA AKSES SLOT PENUH' : 'HOW TO ACCESS FULL SLOTS';
+});
+
+const fullSlotModalBodyText = computed(() => {
+  if (isId.value && props.widgetProps?.i18n?.id?.fullSlotModalBody) return String(props.widgetProps.i18n.id.fullSlotModalBody);
+  if (props.widgetProps?.fullSlotModalBody) return String(props.widgetProps.fullSlotModalBody);
+  return isId.value
+    ? '• Kuota online untuk sesi jam ini sudah penuh.\n• Akses prioritas atau walk-in mungkin masih tersedia di pintu masuk acara.\n• Silakan hubungi petugas kami di lokasi atau pilih sesi jam lain yang masih tersedia.'
+    : '• Online slots for this hour have reached full capacity.\n• Priority access or walk-in entry may still be available at the venue entrance.\n• Please check with our booth staff on-site or choose another open time slot.';
+});
+
+const fullSlotModalLines = computed(() =>
+  fullSlotModalBodyText.value
+    .split(/\r?\n/)
+    .map(l => l.trim())
+    .filter(Boolean)
+    .map(line => {
+      const m = /^[•\-–—*]\s*(.+)$/.exec(line);
+      return m ? { isBullet: true, text: m[1] } : { isBullet: false, text: line };
+    })
+);
+
+const fullSlotModalActionLabelText = computed(() => {
+  if (isId.value && props.widgetProps?.i18n?.id?.fullSlotModalActionLabel) return String(props.widgetProps.i18n.id.fullSlotModalActionLabel).trim();
+  return String(props.widgetProps?.fullSlotModalActionLabel || '').trim();
+});
+
+const fullSlotModalActionHref = computed(() => {
+  const raw = String(props.widgetProps?.fullSlotModalActionUrl || '').trim();
+  if (!raw) return '';
+  return /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+});
+
+function openFullSlotModal(slot: TimeSlotDefItem | null) {
+  tappedFullSlotContext.value = slot
+    ? `${formatIsoDateShort(slot.dateIso, props.guestLocale)} · ${slot.label} WIB (${isId.value ? 'Penuh' : 'Full'})`
+    : '';
+  isFullSlotModalOpen.value = true;
+}
+
+function openFullSlotActionLink() {
+  if (!fullSlotModalActionHref.value || typeof window === 'undefined') return;
+  window.open(fullSlotModalActionHref.value, '_blank', 'noopener,noreferrer');
+}
 
 const displayTitle = computed(() => {
   if (isId.value && props.widgetProps?.i18n?.id?.title) return String(props.widgetProps.i18n.id.title);
@@ -339,14 +489,9 @@ const displaySubtitle = computed(() => {
   return String(props.widgetProps?.subtitle || '');
 });
 
-const titleClass = computed(() => {
-  const style = props.widgetProps?.titleTypographyStyle || 'heading-3';
-  if (style === 'headline-1') return 'text-[28px] leading-[1.15]';
-  if (style === 'heading-1') return 'text-[24px] leading-[1.18]';
-  if (style === 'heading-2') return 'text-[20px] leading-[1.2]';
-  if (style === 'heading-4') return 'text-[14px] leading-[1.25]';
-  return 'text-[16px] leading-[1.25]';
-});
+const titleClass = computed(() =>
+  resolve707TypographyClass(props.widgetProps?.titleTypographyStyle, { fallback: 'heading-3' })
+);
 
 const allSlots = computed<TimeSlotDefItem[]>(() =>
   generateTimeSlotsForWidget(props.widgetProps, props.eventConfig)
@@ -498,7 +643,9 @@ function isDateClosed(dateIso: string): boolean {
 function isSlotDisabled(slot: TimeSlotDefItem): boolean {
   if (!props.isInteractive) return false;
   if (isSelected(slot.optionId)) return false;
-  return isSlotUnavailable(slot);
+  if (isSlotPassed(slot)) return true;
+  if (isSlotFull(slot)) return !fullSlotHintEnabled.value;
+  return false;
 }
 
 function slotButtonClass(slot: TimeSlotDefItem): string {
@@ -586,7 +733,12 @@ function toggleSlot(slot: TimeSlotDefItem) {
     emitSelection(next);
     return;
   }
-  if (isSlotUnavailable(slot)) return;
+  if (isSlotUnavailable(slot)) {
+    if (!isSlotPassed(slot) && isSlotFull(slot) && fullSlotHintEnabled.value) {
+      openFullSlotModal(slot);
+    }
+    return;
+  }
   const countOnDate = selectedCountForDate(slot.dateIso);
   if (countOnDate >= maxPerDay.value) {
     showQuotaHint(

@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { shouldSubmitAfterNavigation } from '../services/submitEntry.ts';
+import { slotDefsFromDesign, resolveSlotDefsForAudience } from '../../server/src/slotHelpers.ts';
 import TicketArtboard from '../components/editor/TicketArtboard.vue';
 import { LIVE_PASS_KEY } from '../components/editor/livePass.ts';
 import { TICKET_CONTEXT_KEY } from '../components/editor/ticket/ticketFields.ts';
@@ -89,5 +90,41 @@ describe('TimeSlotPicker live flow & TicketArtboard rendering', () => {
     expect(text).toContain('24 DEC 2026');
     expect(text).toContain('10:00 – 11:00  ·  13:00 – 14:00 WIB');
     expect(text).not.toContain('DAILY ROLLING PASS');
+  });
+
+  it('splits TimeSlotPicker into independent Public (150) and VIP/Special Line (30) capacity pools when vipCapacityPerSlot is set', () => {
+    const design = {
+      page_settings: {
+        eventConfig: { startDate: '2026-12-23', endDate: '2026-12-23' }
+      },
+      pages: [
+        {
+          id: 'p1',
+          widget_tree: [
+            {
+              id: 'ts_1',
+              type: 'TimeSlotPicker',
+              props: {
+                limitPlaces: true,
+                capacityPerSlot: 150,
+                vipCapacityPerSlot: 30,
+                startHour: 10,
+                endHour: 12,
+                slotDurationMinutes: 60
+              }
+            }
+          ]
+        }
+      ]
+    };
+    const raw = slotDefsFromDesign(design);
+    const pub = resolveSlotDefsForAudience(raw, 'public');
+    const vip = resolveSlotDefsForAudience(raw, 'vip');
+
+    const slotId = 'ts_1::ts_2026-12-23_1000_1100';
+    expect(pub.get(slotId)?.capacity).toBe(150);
+    expect(pub.get(slotId)?.poolAudience).toBe('public');
+    expect(vip.get(slotId)?.capacity).toBe(30);
+    expect(vip.get(slotId)?.poolAudience).toBe('vip');
   });
 });

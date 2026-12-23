@@ -4,6 +4,7 @@ export interface VipAccessConfig {
   enabled: boolean;
   token: string;
   vipLabel: string;
+  vipBannerUrl: string;
   hasCustomCover: boolean;
   hasCustomForm: boolean;
   previewTier: 'Public' | 'VIP';
@@ -70,6 +71,7 @@ export function extractCampaignVipConfig(
   const enabled = Boolean(props.vipAccessEnabled);
   const token = String(props.vipToken || '').trim();
   const vipLabel = resolveVipLabel(props.vipLabel);
+  const vipBannerUrl = String(props.vipBannerUrl || '').trim();
   const previewTier: 'Public' | 'VIP' =
     String(props.vipPreviewTier || '').toLowerCase() === 'vip' ? 'VIP' : 'Public';
 
@@ -77,6 +79,7 @@ export function extractCampaignVipConfig(
     enabled,
     token,
     vipLabel,
+    vipBannerUrl,
     hasCustomCover,
     hasCustomForm,
     previewTier
@@ -131,10 +134,50 @@ function remapTargetPageIds(pages: ActivationPage[], idMap: Record<string, strin
 }
 
 /**
+ * Replaces the pass page's banner (GuestEPass/LiveQueuePass header banner and any HeroDrop on the pass page)
+ * with the dedicated VIP E-Pass banner image when configured.
+ */
+export function applyVipBannerToPassPages(pages: ActivationPage[], vipBannerUrl?: string): ActivationPage[] {
+  const cleanUrl = String(vipBannerUrl || '').trim();
+  if (!cleanUrl) return pages;
+  return pages.map((page) => {
+    if (!page || !pageHasWidgetTypes(page, ['GuestEPass', 'LiveQueuePass'])) return page;
+    return {
+      ...page,
+      widget_tree: (page.widget_tree || []).map((w) => {
+        if (!w) return w;
+        if (w.type === 'GuestEPass' || w.type === 'LiveQueuePass') {
+          return {
+            ...w,
+            props: {
+              ...(w.props || {}),
+              showHeaderBanner: true,
+              bannerUrl: cleanUrl
+            }
+          };
+        }
+        if (w.type === 'HeroDrop') {
+          return {
+            ...w,
+            props: {
+              ...(w.props || {}),
+              imageUrl: cleanUrl,
+              isSolidSpace: false,
+              backgroundMode: 'media'
+            }
+          };
+        }
+        return w;
+      })
+    };
+  });
+}
+
+/**
  * Builds the guest-facing page funnel for either Public or verified VIP visitors.
  * - Public guests only ever receive non-VIP funnel pages.
- * - Verified VIP guests get any Custom VIP Cover and/or Custom VIP Form seamlessly
- *   swapped into the flow, with explicit CTA target IDs remapped automatically.
+ * - Verified VIP guests get any Custom VIP Cover, Custom VIP Form, and Custom VIP E-Pass Banner
+ *   seamlessly swapped into the flow, with explicit CTA target IDs remapped automatically.
  */
 export function assembleFunnelPagesForAudience(
   pages: ActivationPage[],
@@ -144,8 +187,11 @@ export function assembleFunnelPagesForAudience(
   const publicPages = funnelOnly.filter((p) => p.audience !== 'vip');
   if (!isVipSession) return publicPages;
 
+  const vipCfg = extractCampaignVipConfig(pages);
   const vipPages = funnelOnly.filter((p) => p.audience === 'vip');
-  if (!vipPages.length) return publicPages;
+  if (!vipPages.length) {
+    return vipCfg.vipBannerUrl ? applyVipBannerToPassPages(publicPages, vipCfg.vipBannerUrl) : publicPages;
+  }
 
   const result = publicPages.slice();
   const idMap: Record<string, string> = {};
@@ -186,5 +232,5 @@ export function assembleFunnelPagesForAudience(
   }
 
   remapTargetPageIds(result, idMap);
-  return result;
+  return vipCfg.vipBannerUrl ? applyVipBannerToPassPages(result, vipCfg.vipBannerUrl) : result;
 }

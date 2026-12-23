@@ -562,6 +562,54 @@
             </button>
           </div>
 
+          <!-- Optional Special VIP E-Pass & PDF Ticket Banner Image -->
+          <div class="flex flex-col gap-[8px] pt-2.5 border-t border-black/[0.06] w-full">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex flex-col gap-[1px] min-w-0">
+                <span class="font-sans font-medium text-[12px] leading-[16px] text-black">
+                  {{ pick('VIP E-Pass Banner', 'Banner E-Pass VIP') }}
+                </span>
+                <span class="font-sans text-[10.5px] leading-[14px] text-neutral-500">
+                  {{ pick('Custom banner shown on VIP E-Pass & PDF Ticket.', 'Banner khusus untuk E-Pass & Tiket PDF tamu VIP.') }}
+                </span>
+              </div>
+              <button
+                v-if="vipBannerUrl"
+                type="button"
+                @click="clearVipBanner"
+                class="text-[10.5px] font-medium text-neutral-500 hover:text-black cursor-pointer bg-transparent border-0 p-0 shrink-0"
+              >
+                {{ pick('Remove', 'Hapus') }}
+              </button>
+            </div>
+            <div
+              v-if="vipBannerUrl"
+              class="relative w-full h-[76px] rounded-[8px] overflow-hidden border border-black/10 bg-neutral-100"
+            >
+              <img
+                :src="vipBannerUrl"
+                alt="VIP pass banner preview"
+                class="w-full h-full object-cover"
+              />
+            </div>
+            <button
+              type="button"
+              @click="triggerVipBannerUpload"
+              :disabled="isUploadingVipBanner"
+              class="apple-glass-btn w-full h-[32px] px-2.5 rounded-[8px] text-[11.5px] font-medium text-black flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <Upload class="w-3.5 h-3.5" />
+              <span>{{ isUploadingVipBanner ? pick('Uploading…', 'Mengupload…') : (vipBannerUrl ? pick('Change VIP Banner', 'Ganti Banner VIP') : pick('Upload VIP Banner', 'Upload Banner VIP')) }}</span>
+            </button>
+            <input
+              ref="vipBannerFileInput"
+              type="file"
+              accept="image/*"
+              class="hidden"
+              @change="handleVipBannerFileChange"
+            />
+          </div>
+
           <!-- Quick Private VIP Link Controls -->
           <div v-if="studioVipUrl" class="flex items-center gap-1.5 pt-2.5 border-t border-black/[0.06] w-full">
             <button
@@ -1424,6 +1472,40 @@ const passMode = computed<'ticket' | 'queue'>({
 // Landscape Banner Cover (Standard E-Pass Editorial Header)
 const bannerFileInput = ref<HTMLInputElement | null>(null);
 const isUploadingBanner = ref(false);
+const vipBannerFileInput = ref<HTMLInputElement | null>(null);
+const isUploadingVipBanner = ref(false);
+const vipBannerUrl = computed(() => String(currentWidget.value?.props?.vipBannerUrl || '').trim());
+
+function triggerVipBannerUpload() {
+  vipBannerFileInput.value?.click();
+}
+
+async function handleVipBannerFileChange(e: Event) {
+  const input = e.target as HTMLInputElement;
+  const file = input?.files?.[0];
+  if (!file || !currentWidget.value) return;
+  isUploadingVipBanner.value = true;
+  try {
+    const uploaded = await uploadMediaDirectly({ file, title: file.name });
+    const url = uploaded?.url;
+    if (url) {
+      editorStore.updateWidgetProps(currentWidget.value.id, {
+        showHeaderBanner: true,
+        vipBannerUrl: url
+      });
+    }
+  } catch (err: any) {
+    editorStore.showToast(err?.message || pick('Could not upload VIP banner image.', 'Gagal mengupload gambar banner VIP.'));
+  } finally {
+    isUploadingVipBanner.value = false;
+    if (input) input.value = '';
+  }
+}
+
+function clearVipBanner() {
+  if (!currentWidget.value) return;
+  editorStore.updateWidgetProps(currentWidget.value.id, { vipBannerUrl: '' });
+}
 
 const showHeaderBanner = computed({
   get: () => currentWidget.value?.props?.showHeaderBanner === true,

@@ -323,6 +323,7 @@ import {
 import { parseTimeSlotOptionId, formatIsoDateShort } from '../../server/src/timeSlotHelpers.ts';
 import {
   assembleFunnelPagesForAudience,
+  applyVipBannerToPassPages,
   extractCampaignVipConfig
 } from '../utils/vipAccess.ts';
 import IPhone17LavenderFrame from '../components/common/IPhone17LavenderFrame.vue';
@@ -1076,7 +1077,7 @@ function handleAccessVerified(payload: {
 
 async function refreshPlaces() {
   if (!submissionPageId.value || document.hidden) return;
-  const next = await fetchAvailability(submissionPageId.value);
+  const next = await fetchAvailability(submissionPageId.value, fetch, activeVipToken.value || undefined);
   if (next) {
     places.value = next.places;
     if (next.campaign) campaignAvailability.value = next.campaign;
@@ -1213,6 +1214,15 @@ function hydrateLivePassFromRecord(item: any, fallbackCode: string) {
 
   Object.assign(collectedFormData.value, recorded);
   persistPassCodeLocally(finalCode);
+
+  // If a returning ?code= guest is VIP / Special Line, swap the pass page banner to their VIP E-Pass banner
+  const hydratedTier = String(livePass.guestType || '').trim().toLowerCase();
+  if (hydratedTier && hydratedTier !== 'public') {
+    const vipCfg = extractCampaignVipConfig(projectPages.value);
+    if (vipCfg.vipBannerUrl) {
+      projectPages.value = applyVipBannerToPassPages(projectPages.value, vipCfg.vipBannerUrl);
+    }
+  }
 
   const passPageIdx = resolveGuestPassPageIndex(projectPages.value, recorded, item);
   if (passPageIdx >= 0) {

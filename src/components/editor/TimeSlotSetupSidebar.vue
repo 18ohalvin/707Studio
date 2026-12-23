@@ -170,9 +170,9 @@
             />
           </div>
 
-          <div class="grid grid-cols-2 gap-[10px]">
-            <div v-if="widget.props.limitPlaces !== false" class="flex flex-col gap-[5px]">
-              <p class="font-707 font-medium text-[11.5px] text-black">{{ pick('Guests / Slot', 'Tamu / Slot') }}</p>
+          <div v-if="widget.props.limitPlaces !== false" class="grid grid-cols-2 gap-[10px]">
+            <div class="flex flex-col gap-[5px]">
+              <p class="font-707 font-medium text-[11.5px] text-black">{{ pick('Public Guests / Slot', 'Kuota Umum / Jam') }}</p>
               <input
                 type="number"
                 min="1"
@@ -184,7 +184,22 @@
             </div>
 
             <div class="flex flex-col gap-[5px]">
-              <p class="font-707 font-medium text-[11.5px] text-black">{{ pick('Max Slots / Day', 'Maks Slot / Hari') }}</p>
+              <p class="font-707 font-medium text-[11.5px] text-black truncate" :title="`${vipLineLabel} Guests / Slot`">{{ vipLineLabel }} / Slot</p>
+              <input
+                type="number"
+                min="1"
+                max="5000"
+                :value="widget.props.vipCapacityPerSlot ?? ''"
+                @input="updateProp('vipCapacityPerSlot', ($event.target as HTMLInputElement).value.trim() === '' ? null : Math.max(1, Number(($event.target as HTMLInputElement).value) || 1))"
+                :placeholder="pick('Same as Public', 'Sama dgn Umum')"
+                class="h-[34px] px-[10px] rounded-[8px] border-[0.5px] border-[#aaa] focus:border-black bg-white text-[12px] font-707 text-black outline-none w-full tabular-nums"
+              />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-[10px]">
+            <div class="flex flex-col gap-[5px]">
+              <p class="font-707 font-medium text-[11.5px] text-black">{{ pick('Public Limit / Guest', 'Batas Umum / Tamu') }}</p>
               <input
                 type="number"
                 min="1"
@@ -194,7 +209,24 @@
                 class="h-[34px] px-[10px] rounded-[8px] border-[0.5px] border-[#aaa] focus:border-black bg-white text-[12px] font-707 text-black outline-none w-full tabular-nums"
               />
             </div>
+
+            <div class="flex flex-col gap-[5px]">
+              <p class="font-707 font-medium text-[11.5px] text-black truncate" :title="`${vipLineLabel} Limit / Guest`">{{ vipLineLabel }} {{ pick('/ Guest', '/ Tamu') }}</p>
+              <input
+                type="number"
+                min="1"
+                max="24"
+                :value="widget.props.vipMaxSlotsPerDay ?? ''"
+                @input="updateProp('vipMaxSlotsPerDay', ($event.target as HTMLInputElement).value.trim() === '' ? null : Math.max(1, Math.min(24, Number(($event.target as HTMLInputElement).value) || 1)))"
+                :placeholder="String(widget.props.maxSlotsPerDay ?? 4)"
+                class="h-[34px] px-[10px] rounded-[8px] border-[0.5px] border-[#aaa] focus:border-black bg-white text-[12px] font-707 text-black outline-none w-full tabular-nums"
+              />
+            </div>
           </div>
+
+          <p v-if="widget.props.limitPlaces !== false" class="font-707 text-[10.5px] leading-[14px] text-neutral-500 -mt-[6px]">
+            {{ pick('Set a separate per-hour cap for your ?vip= Special QR link (follows all global 30-min gate & 1-hour slot rules). Leave blank to share the Public pool.', 'Atur kuota per jam terpisah untuk link QR Khusus (?vip=) dengan aturan gerbang 30 menit & sesi 1 jam yang sama. Kosongkan jika gabung kuota Umum.') }}
+          </p>
 
           <label class="flex items-center justify-between gap-2 cursor-pointer">
             <span class="font-707 text-[12px] text-black">{{ pick('Show remaining spots', 'Tampilkan sisa kuota') }}</span>
@@ -215,6 +247,95 @@
               class="size-[15px] accent-black cursor-pointer"
             />
           </label>
+        </div>
+      </InspectorSection>
+
+      <!-- 3.5. Full Slot Access Hint Modal -->
+      <InspectorSection :title="pick('Full Slot Access Hint', 'Petunjuk Akses Slot Penuh')" :default-open="widget.props.fullSlotHintEnabled === true">
+        <div class="flex flex-col gap-[12px] px-[18px] py-[16px] w-full border-b border-[#f0f0f0]">
+          <label class="flex items-center justify-between gap-2 cursor-pointer">
+            <div class="flex flex-col min-w-0">
+              <span class="font-707 font-medium text-[12px] text-black">{{ pick('Show Access Hint When Full', 'Tampilkan Petunjuk Saat Penuh') }}</span>
+              <span class="font-707 text-[10.5px] text-neutral-500">{{ pick('Adds a hint link & tapping full slots opens instructions', 'Tampilkan tautan petunjuk & ketuk slot penuh untuk info akses') }}</span>
+            </div>
+            <input
+              type="checkbox"
+              :checked="widget.props.fullSlotHintEnabled === true"
+              @change="updateProp('fullSlotHintEnabled', ($event.target as HTMLInputElement).checked)"
+              class="size-[16px] accent-black cursor-pointer shrink-0"
+            />
+          </label>
+
+          <template v-if="widget.props.fullSlotHintEnabled === true">
+            <div class="flex flex-col gap-[5px]">
+              <p class="font-707 font-medium text-[11.5px] text-black">
+                {{ pick('Hint Button Text', 'Teks Tombol Petunjuk') }}
+                <span v-if="isBilingualCampaign" class="text-[10px] font-normal text-neutral-400">({{ copyLang.toUpperCase() }})</span>
+              </p>
+              <input
+                type="text"
+                :value="copyLang === 'id' ? (widget.props.i18n?.id?.fullSlotHintLabel || '') : (widget.props.fullSlotHintLabel || '')"
+                @input="updateLocalizedField('fullSlotHintLabel', ($event.target as HTMLInputElement).value)"
+                :placeholder="copyLang === 'id' ? 'Slot penuh? Lihat cara masuk' : 'Slot full? See how to access'"
+                class="h-[34px] px-[10px] rounded-[8px] border-[0.5px] border-[#aaa] focus:border-black bg-white text-[12px] font-707 text-black outline-none w-full"
+              />
+            </div>
+
+            <div class="flex flex-col gap-[5px]">
+              <p class="font-707 font-medium text-[11.5px] text-black">
+                {{ pick('Modal Title', 'Judul Modal') }}
+                <span v-if="isBilingualCampaign" class="text-[10px] font-normal text-neutral-400">({{ copyLang.toUpperCase() }})</span>
+              </p>
+              <input
+                type="text"
+                :value="copyLang === 'id' ? (widget.props.i18n?.id?.fullSlotModalTitle || '') : (widget.props.fullSlotModalTitle || '')"
+                @input="updateLocalizedField('fullSlotModalTitle', ($event.target as HTMLInputElement).value)"
+                :placeholder="copyLang === 'id' ? 'CARA AKSES SLOT PENUH' : 'HOW TO ACCESS FULL SLOTS'"
+                class="h-[34px] px-[10px] rounded-[8px] border-[0.5px] border-[#aaa] focus:border-black bg-white text-[12px] font-707 text-black outline-none w-full"
+              />
+            </div>
+
+            <div class="flex flex-col gap-[5px]">
+              <p class="font-707 font-medium text-[11.5px] text-black">
+                {{ pick('Access Instructions', 'Instruksi Akses') }}
+                <span v-if="isBilingualCampaign" class="text-[10px] font-normal text-neutral-400">({{ copyLang.toUpperCase() }})</span>
+              </p>
+              <textarea
+                rows="4"
+                :value="copyLang === 'id' ? (widget.props.i18n?.id?.fullSlotModalBody || '') : (widget.props.fullSlotModalBody || '')"
+                @input="updateLocalizedField('fullSlotModalBody', ($event.target as HTMLTextAreaElement).value)"
+                :placeholder="copyLang === 'id' ? '• Jelaskan cara masuk untuk slot penuh...' : '• Explain how guests can access full slots...'"
+                class="px-[10px] py-[8px] rounded-[8px] border-[0.5px] border-[#aaa] focus:border-black bg-white text-[12px] font-707 text-black outline-none w-full resize-y leading-[1.45]"
+              />
+            </div>
+
+            <div class="grid grid-cols-1 gap-[8px] pt-[2px]">
+              <div class="flex flex-col gap-[5px]">
+                <p class="font-707 font-medium text-[11.5px] text-black">
+                  {{ pick('Action Button Label (Optional)', 'Label Tombol Aksi (Opsional)') }}
+                  <span v-if="isBilingualCampaign" class="text-[10px] font-normal text-neutral-400">({{ copyLang.toUpperCase() }})</span>
+                </p>
+                <input
+                  type="text"
+                  :value="copyLang === 'id' ? (widget.props.i18n?.id?.fullSlotModalActionLabel || '') : (widget.props.fullSlotModalActionLabel || '')"
+                  @input="updateLocalizedField('fullSlotModalActionLabel', ($event.target as HTMLInputElement).value)"
+                  :placeholder="copyLang === 'id' ? 'Contoh: Info Akses Prioritas' : 'e.g. Priority Access Info'"
+                  class="h-[34px] px-[10px] rounded-[8px] border-[0.5px] border-[#aaa] focus:border-black bg-white text-[12px] font-707 text-black outline-none w-full"
+                />
+              </div>
+
+              <div class="flex flex-col gap-[5px]">
+                <p class="font-707 font-medium text-[11.5px] text-black">{{ pick('External Link URL (Optional)', 'Tautan Eksternal (Opsional)') }}</p>
+                <input
+                  type="url"
+                  :value="widget.props.fullSlotModalActionUrl || ''"
+                  @input="updateProp('fullSlotModalActionUrl', ($event.target as HTMLInputElement).value.trim())"
+                  placeholder="https://..."
+                  class="h-[34px] px-[10px] rounded-[8px] border-[0.5px] border-[#aaa] focus:border-black bg-white text-[12px] font-707 text-black outline-none w-full"
+                />
+              </div>
+            </div>
+          </template>
         </div>
       </InspectorSection>
 
@@ -281,6 +402,7 @@ import { useEditorStore } from '../../stores/editorStore.ts';
 import { useI18n } from '../../i18n/index.ts';
 import InspectorSection from './InspectorSection.vue';
 import { generateTimeSlotsForWidget, formatIsoDateShort, resolveCampaignDatesFromEventConfig } from '../../../server/src/timeSlotHelpers.ts';
+import { extractCampaignVipConfig } from '../../utils/vipAccess.ts';
 
 defineProps<{ isOpen: boolean }>();
 defineEmits<{ (e: 'close'): void }>();
@@ -296,6 +418,7 @@ const widget = computed(() => {
 const isBilingualCampaign = computed(() =>
   Boolean((editorStore.currentPage?.page_settings as any)?.bilingualEnabled || (editorStore.pages[0]?.page_settings as any)?.bilingualEnabled)
 );
+const vipLineLabel = computed(() => extractCampaignVipConfig(editorStore.pages).vipLabel || 'VIP');
 const copyLang = ref<'en' | 'id'>('en');
 
 const campaignEventConfig = computed(() =>
@@ -327,7 +450,10 @@ function updateProp(key: string, value: any) {
   editorStore.updateWidgetProps(widget.value.id, { [key]: value });
 }
 
-function updateLocalizedField(field: 'title' | 'subtitle', value: string) {
+function updateLocalizedField(
+  field: 'title' | 'subtitle' | 'fullSlotHintLabel' | 'fullSlotModalTitle' | 'fullSlotModalBody' | 'fullSlotModalActionLabel',
+  value: string
+) {
   if (!widget.value) return;
   if (copyLang.value === 'id') {
     const prevI18n = widget.value.props.i18n || {};

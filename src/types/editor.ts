@@ -83,7 +83,9 @@ export interface TimeSlotPickerProps {
   slotDurationMinutes: number;
   limitPlaces?: boolean;
   capacityPerSlot: number | null;
+  vipCapacityPerSlot?: number | null;
   maxSlotsPerDay: number;
+  vipMaxSlotsPerDay?: number | null;
   minSelections?: number;
   required?: boolean;
   showRemaining?: boolean;
@@ -92,10 +94,20 @@ export interface TimeSlotPickerProps {
   closedDates?: string[];
   closedSlots?: string[];
   slotCapacityOverrides?: Record<string, number>;
+  fullSlotHintEnabled?: boolean;
+  fullSlotHintLabel?: string;
+  fullSlotModalTitle?: string;
+  fullSlotModalBody?: string;
+  fullSlotModalActionLabel?: string;
+  fullSlotModalActionUrl?: string;
   i18n?: {
     id?: {
       title?: string;
       subtitle?: string;
+      fullSlotHintLabel?: string;
+      fullSlotModalTitle?: string;
+      fullSlotModalBody?: string;
+      fullSlotModalActionLabel?: string;
     };
   };
 }

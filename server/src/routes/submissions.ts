@@ -84,6 +84,7 @@ import {
   poolKey,
   normalizePicks,
   applyCapacityPolicyToDefs,
+  resolveSlotDefsForAudience,
   decidePlaces,
   evaluateCampaignCapacity,
   canPromoteWaitlistedCandidate,
@@ -91,7 +92,7 @@ import {
   type SlotPick,
   type CapacityPolicy
 } from '../slotHelpers.js';
-import { getSlotDefs, getAvailability, touchAvailability, takenCounts } from '../slots.js';
+import { getSlotDefs, getAvailability, touchAvailability, takenCounts, VIP_POOL_SQL, isVipPoolSubmission } from '../slots.js';
 import {
   parseTimeSlotOptionId,
   extractBookedTimeSlotIds,
@@ -393,11 +394,12 @@ async function insertWithPlaces(
       if (limited.length) {
         const lockKeys = Array.from(
           new Set(
-            limited.map(d =>
-              d.pooled
-                ? `places:${entry.page_id}:pool:${d.widget}`
-                : `places:${entry.page_id}:${slotKey(d.widget, d.option)}`
-            )
+            limited.map(d => {
+              const audSuffix = d.poolAudience ? `:${d.poolAudience}` : '';
+              return d.pooled
+                ? `places:${entry.page_id}:pool:${d.widget}${audSuffix}`
+                : `places:${entry.page_id}:${slotKey(d.widget, d.option)}${audSuffix}`;
+            })
           )
         ).sort();
         for (const lockKey of lockKeys) {
@@ -449,14 +451,17 @@ async function insertWithPlaces(
               wlTaken.set(slotKey(d.widget, d.option), pooledWidgetWlCounts.get(d.widget) ?? 0);
             }
           } else {
+            const audWhere = d.poolAudience === 'vip'
+              ? ` AND ${VIP_POOL_SQL}`
+              : (d.poolAudience === 'public' ? ` AND NOT ${VIP_POOL_SQL}` : '');
             const r = await client.query(
               isPax
                 ? `SELECT COALESCE(SUM(GREATEST(1, COALESCE(s.party_size, 1))), 0)::int AS taken
                    FROM submission_slots ss JOIN submissions s ON s.id = ss.submission_id
-                  WHERE ss.page_id = $1 AND ss.widget_id = $2 AND ss.option_id = $3 AND s.status NOT IN ('waitlisted', 'declined', 'pending')`
+                  WHERE ss.page_id = $1 AND ss.widget_id = $2 AND ss.option_id = $3 AND s.status NOT IN ('waitlisted', 'declined', 'pending')${audWhere}`
                 : `SELECT COUNT(*)::int AS taken
                    FROM submission_slots ss JOIN submissions s ON s.id = ss.submission_id
-                  WHERE ss.page_id = $1 AND ss.widget_id = $2 AND ss.option_id = $3 AND s.status NOT IN ('waitlisted', 'declined', 'pending')`,
+                  WHERE ss.page_id = $1 AND ss.widget_id = $2 AND ss.option_id = $3 AND s.status NOT IN ('waitlisted', 'declined', 'pending')${audWhere}`,
               [entry.page_id, d.widget, d.option]
             );
             taken.set(slotKey(d.widget, d.option), r.rows[0].taken);
@@ -537,11 +542,17 @@ async function insertWithPlaces(
 }
 
 /** Places taken per option (and widget pool) in development mode (no database): from the entries held in memory. */
-function fileTakenCounts(pageId: string, countUnit: 'entries' | 'pax' = 'entries'): Map<string, number> {
+function fileTakenCounts(
+  pageId: string,
+  countUnit: 'entries' | 'pax' = 'entries',
+  audienceFilter: 'all' | 'public' | 'vip' = 'all'
+): Map<string, number> {
   refreshMemory();
   const taken = new Map<string, number>();
   for (const s of inMemorySubmissions) {
     if (s.page_id !== pageId || ['waitlisted', 'declined', 'pending'].includes(s.status)) continue;
+    if (audienceFilter === 'vip' && !isVipPoolSubmission(s)) continue;
+    if (audienceFilter === 'public' && isVipPoolSubmission(s)) continue;
     const weight = countUnit === 'pax' ? Math.max(1, Number(s.party_size) || 1) : 1;
     const seenWidgets = new Set<string>();
     for (const pick of Array.isArray(s.slot_picks) ? s.slot_picks : []) {
@@ -584,7 +595,7 @@ async function placesRefusal(
   pageId: string,
   useDb: boolean,
   full: SlotDef[],
-  opts: { fileTaken?: Map<string, number>; fileWaitlistTaken?: Map<string, number>; policy?: CapacityPolicy | null; waitlistFull?: boolean } = {}
+  opts: { fileTaken?: Map<string, number>; fileAudienceTaken?: Map<string, number>; fileWaitlistTaken?: Map<string, number>; policy?: CapacityPolicy | null; waitlistFull?: boolean; audience?: 'public' | 'vip' } = {}
 ) {
   return res.status(409).json({
     success: false,
@@ -596,8 +607,10 @@ async function placesRefusal(
     availability: await getAvailability(pageId, useDb, {
       fresh: true,
       fileTaken: opts.fileTaken,
+      fileAudienceTaken: opts.fileAudienceTaken,
       fileWaitlistTaken: opts.fileWaitlistTaken,
-      policy: opts.policy
+      policy: opts.policy,
+      audience: opts.audience
     })
   });
 }
@@ -670,10 +683,10 @@ async function computeCampaignAvailability(pageId: string, useDb: boolean, qs: a
     windowTitle: win.ok
       ? ''
       : (win.code === 'registration_paused'
-          ? String(rules?.window?.pausedTitle || 'Registration Paused')
-          : win.code === 'not_open_yet'
-            ? String(rules?.window?.beforeOpenTitle || 'Opening Soon')
-            : String(rules?.window?.afterCloseTitle || 'Registration Closed')),
+        ? String(rules?.window?.pausedTitle || 'Registration Paused')
+        : win.code === 'not_open_yet'
+          ? String(rules?.window?.beforeOpenTitle || 'Opening Soon')
+          : String(rules?.window?.afterCloseTitle || 'Registration Closed')),
     windowMessage: win.ok ? '' : win.message,
     accessGate: {
       enabled: Boolean(rules?.accessGate?.enabled),
@@ -1387,7 +1400,7 @@ async function autoPromoteServiceEngraving(
           await client.query('COMMIT');
           return updatedRows;
         } catch (err) {
-          await client.query('ROLLBACK').catch(() => {});
+          await client.query('ROLLBACK').catch(() => { });
           throw err;
         }
       });
@@ -1726,7 +1739,7 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
   // The campaign — and therefore the brand — comes from the server's own
   // record, never from the visitor. An entry for an unknown page would never
   // appear in any Campaign Hub, so refuse it instead of storing an orphan.
-  const project = await findProjectForEntry(String(page_id || ''), store === 'db');
+  const project = await findProjectForEntry(String(page_id || ''), store === 'db', true);
   // An unpublished campaign takes entries only from its owner or the
   // superadmin testing the funnel — the public cannot sign up to it yet.
   if (!project || !canViewPublicPage(optionalClaims(req), project)) {
@@ -1859,6 +1872,7 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
   const isStaffWalkIn = Boolean(callerClaims && canAccessProject(callerClaims, project));
 
   if (verifiedViaVipLink) {
+    answers._vip_pool = true;
     if (!matchedAllowlistEntry || !answers['Guest Type'] || String(answers['Guest Type']).toLowerCase() === 'public') {
       answers['Guest Type'] = resolvedVipLabel;
     }
@@ -1913,7 +1927,11 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
     waitlistCap: Math.max(0, Math.floor(Number(rules.capacity.waitlistCap) || 0)),
     countUnit: rules.capacity.countUnit === 'pax' ? 'pax' : 'entries'
   } : null;
-  const effectiveSlotDefs = applyCapacityPolicyToDefs(slotDefs, capacityPolicy);
+  const slotAudience: 'public' | 'vip' = verifiedViaVipLink ? 'vip' : 'public';
+  const effectiveSlotDefs = resolveSlotDefsForAudience(
+    applyCapacityPolicyToDefs(slotDefs, capacityPolicy),
+    slotAudience
+  );
   const effectiveCountUnit: 'entries' | 'pax' = capacityPolicy?.enabled && capacityPolicy.countUnit === 'pax' ? 'pax' : 'entries';
   const effectiveIncomingWeight = effectiveCountUnit === 'pax' ? effectivePartySize : 1;
   const effectiveWaitlistCap = capacityPolicy?.enabled ? (capacityPolicy.waitlistCap || 0) : 0;
@@ -2005,7 +2023,10 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
   const isTimeSlotMultiBooking = Boolean(timeSlotWidget && requestedTimeSlotIds.length > 0);
   if (isTimeSlotMultiBooking) {
     answers.__time_slots__ = requestedTimeSlotIds;
-    const maxSlotsPerDay = Math.max(1, Math.min(24, Number(timeSlotWidget.props?.maxSlotsPerDay) || 4));
+    const configuredMaxPerDay = verifiedViaVipLink && Number(timeSlotWidget.props?.vipMaxSlotsPerDay) > 0
+      ? Number(timeSlotWidget.props.vipMaxSlotsPerDay)
+      : Number(timeSlotWidget.props?.maxSlotsPerDay);
+    const maxSlotsPerDay = Math.max(1, Math.min(24, configuredMaxPerDay || 4));
     let matchingCustomerRows: any[] = [];
     if (emailKey || phoneKey) {
       if (store === 'db') {
@@ -2272,7 +2293,8 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
       if (outcome.kind === 'full') {
         return placesRefusal(res, pageId, true, outcome.full, {
           policy: capacityPolicy,
-          waitlistFull: outcome.waitlistFull
+          waitlistFull: outcome.waitlistFull,
+          audience: slotAudience
         });
       }
       if (outcome.kind === 'duplicate_phone') return duplicatePhoneRefusal();
@@ -2366,11 +2388,15 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
   if (fileChosen.some(d => d.closed)) {
     return res.status(409).json({ success: false, code: 'option_closed', error: 'This option is no longer open for registration.', full: fileChosen.filter(d => d.closed).map(d => ({ widget: d.widget, option: d.option, label: d.label, waitlist: false })) });
   }
-  const fileTaken = fileTakenCounts(pageId, effectiveCountUnit);
+  const fileTaken = fileTakenCounts(pageId, effectiveCountUnit, 'all');
+  const fileAudienceTaken = fileTakenCounts(pageId, effectiveCountUnit, slotAudience);
   const fileWaitlistTaken = effectiveWaitlistCap > 0 ? fileWaitlistCounts(pageId, effectiveCountUnit) : undefined;
   const decision = decidePlaces(
     fileChosen.filter(d => d.capacity !== null),
-    d => (d.pooled ? (fileTaken.get(poolKey(d.widget)) ?? 0) : (fileTaken.get(slotKey(d.widget, d.option)) ?? 0)),
+    d => {
+      const m = d.poolAudience ? fileAudienceTaken : fileTaken;
+      return d.pooled ? (m.get(poolKey(d.widget)) ?? 0) : (m.get(slotKey(d.widget, d.option)) ?? 0);
+    },
     wantsWaitlist,
     {
       incomingWeight: effectiveIncomingWeight,
@@ -2621,11 +2647,17 @@ submissionsRouter.put('/pass/:code/wishlist', route('update pass wishlist', asyn
 submissionsRouter.get('/availability/:pageId', route('load availability', async (req, res) => {
   const store = await storeFor(res);
   if (!store) return;
-  const project = await findProjectForEntry(String(req.params.pageId || ''), store === 'db');
+  const rawVipQuery = String(req.query.vip || '').trim();
+  const project = await findProjectForEntry(String(req.params.pageId || ''), store === 'db', Boolean(rawVipQuery));
   if (!project || !canViewPublicPage(optionalClaims(req), project)) {
     return res.status(404).json({ success: false, error: 'This campaign is not available.' });
   }
   const pageId = String(project.id);
+  const availVipCfg = rawVipQuery ? extractProjectVipConfig((project as any)?.live_snapshot || project) : null;
+  const availAudience: 'public' | 'vip' =
+    availVipCfg && availVipCfg.enabled && availVipCfg.token && isValidVipToken(rawVipQuery, availVipCfg.token)
+      ? 'vip'
+      : 'public';
   const qs = await getQueueSettings(pageId);
   const cap = qs.rules?.capacity;
   const policy: CapacityPolicy | null = cap ? {
@@ -2640,11 +2672,13 @@ submissionsRouter.get('/availability/:pageId', route('load availability', async 
     store === 'db',
     store === 'file'
       ? {
-        fileTaken: fileTakenCounts(pageId, countUnit),
+        fileTaken: fileTakenCounts(pageId, countUnit, 'all'),
+        fileAudienceTaken: fileTakenCounts(pageId, countUnit, availAudience),
         fileWaitlistTaken: (policy?.waitlistCap || 0) > 0 ? fileWaitlistCounts(pageId, countUnit) : undefined,
-        policy
+        policy,
+        audience: availAudience
       }
-      : { policy }
+      : { policy, audience: availAudience }
   );
   const campaign = await computeCampaignAvailability(pageId, store === 'db', qs);
   res.setHeader('Cache-Control', 'no-store');
@@ -3397,12 +3431,12 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
 
       const nextFormDataForUpdate = timeSlotEval?.matchedSlot
         ? {
-            ...rowFormData,
-            __slot_checkins__: [
-              ...extractUsedTimeSlotRecords(row),
-              { slotId: timeSlotEval.matchedSlot.optionId, checkedInAt: new Date().toISOString(), checkedInBy: operator }
-            ]
-          }
+          ...rowFormData,
+          __slot_checkins__: [
+            ...extractUsedTimeSlotRecords(row),
+            { slotId: timeSlotEval.matchedSlot.optionId, checkedInAt: new Date().toISOString(), checkedInBy: operator }
+          ]
+        }
         : null;
 
       const upd = await pool.query(
@@ -3633,12 +3667,12 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
     const nowIso = new Date().toISOString();
     const nextMemFormData = memTimeSlotEval?.matchedSlot
       ? {
-          ...curFormData,
-          __slot_checkins__: [
-            ...extractUsedTimeSlotRecords(current),
-            { slotId: memTimeSlotEval.matchedSlot.optionId, checkedInAt: nowIso, checkedInBy: operator }
-          ]
-        }
+        ...curFormData,
+        __slot_checkins__: [
+          ...extractUsedTimeSlotRecords(current),
+          { slotId: memTimeSlotEval.matchedSlot.optionId, checkedInAt: nowIso, checkedInBy: operator }
+        ]
+      }
       : current.form_data;
     inMemorySubmissions[idx] = {
       ...current,
@@ -3847,7 +3881,7 @@ submissionsRouter.post('/verify-passcode', route('verify campaign passcode', asy
   const store = await storeFor(res);
   if (!store) return;
 
-  const project = await findProjectForEntry(String(page_id || ''), store === 'db');
+  const project = await findProjectForEntry(String(page_id || ''), store === 'db', true);
   if (!project || !canViewPublicPage(optionalClaims(req), project)) {
     return res.status(404).json({ success: false, error: 'This campaign is not available.' });
   }
@@ -4207,13 +4241,13 @@ submissionsRouter.get('/queue-settings', requireAuth, route('get queue settings'
       serviceStations: allStations,
       rules: settings.rules
         ? {
-            ...settings.rules,
-            door: {
-              ...settings.rules.door,
-              doorFlowMode: effectiveDoorFlowMode,
-              engravingStations: Math.max(1, effectiveCount)
-            }
+          ...settings.rules,
+          door: {
+            ...settings.rules.door,
+            doorFlowMode: effectiveDoorFlowMode,
+            engravingStations: Math.max(1, effectiveCount)
           }
+        }
         : settings.rules
     }
   });
@@ -4264,7 +4298,7 @@ submissionsRouter.post('/reassign-station', requireAuth, route('reassign engravi
   if (useDb) {
     const upd = targetStation
       ? await pool.query(
-          `UPDATE submissions
+        `UPDATE submissions
               SET queue_status = 'engraving',
                   form_data = COALESCE(form_data, '{}'::jsonb) || jsonb_build_object(
                     '_assigned_station_id', $2::text,
@@ -4272,16 +4306,16 @@ submissionsRouter.post('/reassign-station', requireAuth, route('reassign engravi
                   )
             WHERE id = $1
             RETURNING *`,
-          [submissionId, targetStation.id, targetStation.label]
-        )
+        [submissionId, targetStation.id, targetStation.label]
+      )
       : await pool.query(
-          `UPDATE submissions
+        `UPDATE submissions
               SET queue_status = 'admitted',
                   form_data = COALESCE(form_data, '{}'::jsonb) - '_assigned_station_id' - '_assigned_station'
             WHERE id = $1
             RETURNING *`,
-          [submissionId]
-        );
+        [submissionId]
+      );
     updatedRow = upd.rows[0] || row;
   } else {
     refreshMemory();
@@ -4358,7 +4392,7 @@ submissionsRouter.post('/station-status', requireAuth, route('update scanner sta
           );
           await client.query('COMMIT');
         } catch (err) {
-          await client.query('ROLLBACK').catch(() => {});
+          await client.query('ROLLBACK').catch(() => { });
           throw err;
         }
       });
