@@ -82,6 +82,25 @@ describe('Door Scanner Date Filtering for Rolling / Multi-day Events', () => {
     expect(isSubmissionForToday(tomorrowSession, refDate)).toBe(false);
   });
 
+  it('trusts booked time slots over the registration-day event_date stamp', () => {
+    const slot = (id: string) => ({ id, label: '10:00 – 11:00' });
+    const registeredEarlier = { event_date: '16 October 2026', event_iso_date: '2026-10-16' };
+    const bookedToday = mockGuest('1', 'T-001', 'Lia', {
+      ...registeredEarlier,
+      'Access Valid For': [slot('ts_2026-10-17_1000_1100'), slot('ts_2026-10-18_1000_1100')]
+    });
+    expect(isSubmissionForToday(bookedToday, refDate)).toBe(true);
+    expect(extractSubmissionDate(bookedToday)).toBe('17 Oct 2026, 18 Oct 2026');
+
+    // Registered today, but booked for tomorrow: must still be refused today.
+    const bookedTomorrow = mockGuest('2', 'T-002', 'Bob', {
+      event_date: '17 October 2026',
+      event_iso_date: '2026-10-17',
+      __time_slots__: ['ts_2026-10-18_1000_1100']
+    });
+    expect(isSubmissionForToday(bookedTomorrow, refDate)).toBe(false);
+  });
+
   it('falls back to created_at when no explicit event_date field exists', () => {
     const todayCreated = mockGuest('1', 'T-001', 'Alice', {}, { created_at: '2026-10-17T08:30:00Z' });
     const oldCreated = mockGuest('2', 'T-002', 'Bob', {}, { created_at: '2026-10-10T08:30:00Z' });
