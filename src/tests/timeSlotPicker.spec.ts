@@ -7,7 +7,8 @@ import {
   formatTimeSlotOptionId,
   parseTimeSlotOptionId,
   evaluateTimeSlotScan,
-  checkDailyTimeSlotQuota
+  checkDailyTimeSlotQuota,
+  areAllBookedTimeSlotsExpired
 } from '../../server/src/timeSlotHelpers.ts';
 import { slotDefsFromDesign, slotKey } from '../../server/src/slotHelpers.ts';
 import TimeSlotPickerWidget from '../components/editor/widgets/TimeSlotPickerWidget.vue';
@@ -69,6 +70,82 @@ describe('TimeSlotPicker & F&F Timed Entry engine', () => {
     );
     expect(overLimit.ok).toBe(false);
     expect(overLimit.code).toBe('daily_slot_limit');
+  });
+
+  it('frees daily quota for missed (no-show & ended) slots while still counting attended or upcoming slots', () => {
+    const nowAt1130Wib = new Date('2026-12-23T04:30:00Z'); // 11:30 WIB
+
+    // 1. Guest missed 10:00-11:00 (ended, never checked in) with maxPerDay=1 -> CAN re-book 13:00-14:00
+    const missedOnly = [
+      {
+        id: 'sub-missed',
+        status: 'registered',
+        checked_in_at: null,
+        form_data: { __time_slots__: ['ts_2026-12-23_1000_1100'] }
+      }
+    ];
+    const rebookAfterMiss = checkDailyTimeSlotQuota(
+      missedOnly,
+      ['ts_2026-12-23_1300_1400'],
+      1,
+      { now: nowAt1130Wib, timeZone: 'Asia/Jakarta', excludeMissedSlots: true }
+    );
+    expect(rebookAfterMiss.ok).toBe(true);
+
+    // 2. Guest ATTENDED 10:00-11:00 (checked in) with maxPerDay=1 -> still counts toward daily quota
+    const attended = [
+      {
+        id: 'sub-attended',
+        status: 'registered',
+        checked_in_at: '2026-12-23T03:10:00Z',
+        form_data: {
+          __time_slots__: ['ts_2026-12-23_1000_1100'],
+          __slot_checkins__: [{ slotId: 'ts_2026-12-23_1000_1100', checkedInAt: '2026-12-23T03:10:00Z' }]
+        }
+      }
+    ];
+    const afterAttended = checkDailyTimeSlotQuota(
+      attended,
+      ['ts_2026-12-23_1300_1400'],
+      1,
+      { now: nowAt1130Wib, timeZone: 'Asia/Jakarta', excludeMissedSlots: true }
+    );
+    expect(afterAttended.ok).toBe(false);
+    expect(afterAttended.code).toBe('daily_slot_limit');
+
+    // 3. Guest has an UPCOMING slot (14:00-15:00) with maxPerDay=1 -> still counts toward daily quota
+    const upcoming = [
+      {
+        id: 'sub-upcoming',
+        status: 'registered',
+        checked_in_at: null,
+        form_data: { __time_slots__: ['ts_2026-12-23_1400_1500'] }
+      }
+    ];
+    const whileUpcoming = checkDailyTimeSlotQuota(
+      upcoming,
+      ['ts_2026-12-23_1500_1600'],
+      1,
+      { now: nowAt1130Wib, timeZone: 'Asia/Jakarta', excludeMissedSlots: true }
+    );
+    expect(whileUpcoming.ok).toBe(false);
+    expect(whileUpcoming.code).toBe('daily_slot_limit');
+  });
+
+  it('detects when all booked time slots on a pass have expired so local pass cache can reset cleanly', () => {
+    const passSingle = { form_data: { __time_slots__: ['ts_2026-12-23_1000_1100'] } };
+    const passMulti = { form_data: { __time_slots__: ['ts_2026-12-23_1000_1100', 'ts_2026-12-23_1400_1500'] } };
+    const passNonTimeSlot = { form_data: { fullName: 'Alvin' } };
+
+    // 10:30 WIB (03:30 UTC) -> 10:00-11:00 still active
+    expect(areAllBookedTimeSlotsExpired(passSingle, new Date('2026-12-23T03:30:00Z'))).toBe(false);
+    // 11:05 WIB (04:05 UTC) -> 10:00-11:00 ended; single-slot pass expired, multi-slot still has 14:00-15:00
+    expect(areAllBookedTimeSlotsExpired(passSingle, new Date('2026-12-23T04:05:00Z'))).toBe(true);
+    expect(areAllBookedTimeSlotsExpired(passMulti, new Date('2026-12-23T04:05:00Z'))).toBe(false);
+    // 15:01 WIB (08:01 UTC) -> both slots ended
+    expect(areAllBookedTimeSlotsExpired(passMulti, new Date('2026-12-23T08:01:00Z'))).toBe(true);
+    // Non-time-slot passes never auto-expire
+    expect(areAllBookedTimeSlotsExpired(passNonTimeSlot, new Date('2026-12-24T08:01:00Z'))).toBe(false);
   });
 
   it('handles back-to-back slots (Slot 3 + Slot 4) under Option A (Exit & Re-Scan) with 30m early window & consecutive badge', () => {

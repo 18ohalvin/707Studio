@@ -320,7 +320,7 @@ import {
   reconcileLivePassSessions,
   isDisclaimerChoiceWidget
 } from '../utils/eventDate.ts';
-import { parseTimeSlotOptionId, formatIsoDateShort } from '../../server/src/timeSlotHelpers.ts';
+import { parseTimeSlotOptionId, formatIsoDateShort, areAllBookedTimeSlotsExpired } from '../../server/src/timeSlotHelpers.ts';
 import {
   assembleFunnelPagesForAudience,
   applyVipBannerToPassPages,
@@ -1268,6 +1268,13 @@ async function restorePassFromQuery() {
         (Array.isArray((itemForm as any)[ENGRAVING_ANSWER_KEY]) && (itemForm as any)[ENGRAVING_ANSWER_KEY].length > 0) &&
         (Boolean(item.checked_out_at) || String(item.queue_status || '').toLowerCase() === 'completed');
       if (!queryCode && savedCode && isCompletedServiceOrder) {
+        clearSavedPassCodeLocally();
+        return;
+      }
+      // On TimeSlotPicker flows, if every booked slot on the locally saved pass has already ended
+      // and the guest opened the clean campaign link (without ?code=), clear the stale local pass
+      // so they can cleanly register for another slot using the same email & details.
+      if (!queryCode && savedCode && areAllBookedTimeSlotsExpired(item)) {
         clearSavedPassCodeLocally();
         return;
       }

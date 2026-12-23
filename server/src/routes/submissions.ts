@@ -299,7 +299,7 @@ async function findExistingByPhone(pageId: string, phoneKey: string | null, acti
   if (!phoneKey) return null;
   const activeClause = activeOnly
     ? `AND status <> 'declined' AND checked_out_at IS NULL AND COALESCE(queue_status, 'waiting') <> 'completed'`
-    : '';
+    : `AND status <> 'declined'`;
   const result = await pool.query(
     `SELECT * FROM submissions
       WHERE page_id = $1
@@ -332,6 +332,8 @@ interface CampaignCapTxConfig {
 interface InsertCapacityOptions {
   policy?: CapacityPolicy | null;
   campaignCap?: CampaignCapTxConfig | null;
+  /** Skip atomic phone_key uniqueness guard (used by TimeSlotPicker repeat bookings and campaigns with phone dedup disabled). */
+  allowDuplicatePhone?: boolean;
 }
 
 /**
@@ -505,10 +507,10 @@ async function insertWithPlaces(
         if (decision.waitlisted) status = 'waitlisted';
       }
 
-      if (entry.phone_key) {
+      if (entry.phone_key && !capOpts.allowDuplicatePhone) {
         await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`phone:${entry.page_id}:${entry.phone_key}`]);
         const phoneTaken = await client.query(
-          `SELECT id FROM submissions WHERE page_id = $1 AND phone_key = $2 AND duplicate_of IS NULL AND COALESCE(queue_status, 'waiting') <> 'expired' LIMIT 1`,
+          `SELECT id FROM submissions WHERE page_id = $1 AND phone_key = $2 AND duplicate_of IS NULL AND status <> 'declined' AND COALESCE(queue_status, 'waiting') <> 'expired' LIMIT 1`,
           [entry.page_id, entry.phone_key]
         );
         if (phoneTaken.rows.length > 0) {
@@ -2041,7 +2043,7 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
     if (emailKey || phoneKey) {
       if (store === 'db') {
         const qRes = await pool.query(
-          `SELECT id, status, form_data FROM submissions
+          `SELECT id, status, checked_in_at, form_data FROM submissions
             WHERE page_id = $1
               AND status <> 'declined'
               AND (
@@ -2063,7 +2065,11 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
         );
       }
     }
-    const quota = checkDailyTimeSlotQuota(matchingCustomerRows, requestedTimeSlotIds, maxSlotsPerDay);
+    const quota = checkDailyTimeSlotQuota(matchingCustomerRows, requestedTimeSlotIds, maxSlotsPerDay, {
+      now: new Date(),
+      timeZone: 'Asia/Jakarta',
+      excludeMissedSlots: true
+    });
     if (!quota.ok) {
       return res.status(409).json({
         success: false,
@@ -2124,8 +2130,9 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
     });
 
   // 1-pass-per-invited-guest guarantee: if this invited guest already claimed a pass,
-  // return their exact original QR pass instead of creating a duplicate registration.
-  if (matchedAllowlistEntry?.submission_id && req.body?.requeue !== true) {
+  // return their exact original QR pass instead of creating a duplicate registration
+  // (skipped for TimeSlotPicker campaigns where repeat / missed-slot bookings are governed by checkDailyTimeSlotQuota).
+  if (matchedAllowlistEntry?.submission_id && req.body?.requeue !== true && !isTimeSlotMultiBooking) {
     if (store === 'db') {
       const claimedRes = await pool.query(
         `SELECT * FROM submissions WHERE id = $1 AND page_id = $2 AND status <> 'declined' LIMIT 1`,
@@ -2248,10 +2255,15 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
 
     // The database itself refuses a second entry for the same visit/email and a repeated
     // Access ID, however many requests arrive at once (ON CONFLICT DO NOTHING, no error).
+    const allowDuplicatePhone =
+      isTimeSlotMultiBooking ||
+      !dupEnabled ||
+      (dupMatchBy !== 'phone' && dupMatchBy !== 'both');
     for (let attempt = 0; attempt < 5; attempt++) {
       const outcome = await insertWithPlaces(draft(), chosen, wantsWaitlist, {
         policy: capacityPolicy,
-        campaignCap: campaignCapConfig
+        campaignCap: campaignCapConfig,
+        allowDuplicatePhone
       });
       if (outcome.kind === 'inserted') {
         touchAvailability(pageId);
@@ -2514,11 +2526,15 @@ submissionsRouter.post('/pass-lookup', route('look up existing pass', async (req
     );
     matched = byCode.rows[0] || null;
 
-    // 2. Exact Email match
+    // 2. Exact Email match (checks clean form_data email too so salted TimeSlotPicker email_key bookings match)
     if (!matched && normalizedEmail) {
       const byEmail = await pool.query(
         `SELECT * FROM submissions
-          WHERE page_id = $1 AND status <> 'declined' AND LOWER(COALESCE(email_key, form_data->>'email', '')) = $2
+          WHERE page_id = $1 AND status <> 'declined'
+            AND (
+              LOWER(BTRIM(COALESCE(form_data->>'email', ''))) = $2
+              OR LOWER(COALESCE(email_key, '')) = $2
+            )
           ORDER BY created_at DESC LIMIT 1`,
         [pageId, normalizedEmail]
       );

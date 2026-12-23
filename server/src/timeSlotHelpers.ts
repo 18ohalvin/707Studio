@@ -478,6 +478,45 @@ export function evaluateTimeSlotScan(
   };
 }
 
+/** Whether a single parsed time slot has already ended in the given timezone. */
+export function isTimeSlotExpired(
+  slot: ParsedTimeSlot,
+  now: Date = new Date(),
+  timeZone = 'Asia/Jakarta'
+): boolean {
+  const todayIso = getTodayIsoInTz(now, timeZone);
+  if (slot.dateIso < todayIso) return true;
+  if (slot.dateIso > todayIso) return false;
+  const nowMin = getMinutesSinceMidnightInTz(now, timeZone);
+  return nowMin >= slot.endMin;
+}
+
+/**
+ * Returns true when a submission has at least one booked TimeSlotPicker slot
+ * and EVERY booked slot on that submission has already ended.
+ */
+export function areAllBookedTimeSlotsExpired(
+  submission: any,
+  now: Date = new Date(),
+  timeZone = 'Asia/Jakarta'
+): boolean {
+  const booked = extractBookedTimeSlotIds(submission)
+    .map(parseTimeSlotOptionId)
+    .filter((s): s is ParsedTimeSlot => s !== null);
+  if (booked.length === 0) return false;
+  return booked.every(slot => isTimeSlotExpired(slot, now, timeZone));
+}
+
+export interface DailyQuotaCheckOptions {
+  now?: Date;
+  timeZone?: string;
+  /**
+   * When true, slots that have already ended without a check-in (missed / no-show)
+   * do not consume the guest's daily slot quota, allowing late guests to re-book another slot.
+   */
+  excludeMissedSlots?: boolean;
+}
+
 /**
  * Enforce max N entry slots per date per guest across all existing bookings (supports repeat bookings up to maxPerDay)
  * and prevent double-booking the exact same hour.
@@ -485,7 +524,8 @@ export function evaluateTimeSlotScan(
 export function checkDailyTimeSlotQuota(
   existingSubmissions: any[],
   requestedSlotIds: string[],
-  maxPerDay: number
+  maxPerDay: number,
+  options?: DailyQuotaCheckOptions
 ): DailyQuotaCheckResult {
   const cap = Math.max(1, Math.floor(Number(maxPerDay) || 4));
   const requested = requestedSlotIds
@@ -493,17 +533,26 @@ export function checkDailyTimeSlotQuota(
     .filter((s): s is ParsedTimeSlot => s !== null);
   if (requested.length === 0) return { ok: true };
 
+  const excludeMissed = options?.excludeMissedSlots === true;
+  const now = options?.now ?? new Date();
+  const timeZone = options?.timeZone || 'Asia/Jakarta';
+
   const existingSlotSet = new Set<string>();
   const existingByDate = new Map<string, number>();
 
   for (const sub of existingSubmissions) {
     if (!sub || sub.status === 'declined') continue;
     const ids = extractBookedTimeSlotIds(sub);
+    const usedSlotSet = new Set(extractUsedTimeSlotRecords(sub).map(r => r.slotId));
+    const legacySingleSlotCheckedIn = Boolean(sub.checked_in_at) && usedSlotSet.size === 0 && ids.length === 1;
     for (const id of ids) {
       if (existingSlotSet.has(id)) continue;
       existingSlotSet.add(id);
       const parsed = parseTimeSlotOptionId(id);
-      if (parsed) {
+      if (!parsed) continue;
+      const wasUsed = usedSlotSet.has(id) || legacySingleSlotCheckedIn;
+      const isMissed = excludeMissed && !wasUsed && isTimeSlotExpired(parsed, now, timeZone);
+      if (!isMissed) {
         existingByDate.set(parsed.dateIso, (existingByDate.get(parsed.dateIso) || 0) + 1);
       }
     }
