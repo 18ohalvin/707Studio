@@ -1490,7 +1490,6 @@ async function handleVipBannerFileChange(e: Event) {
     const url = uploaded?.url;
     if (url) {
       editorStore.updateWidgetProps(currentWidget.value.id, {
-        showHeaderBanner: true,
         vipBannerUrl: url
       });
     }

@@ -134,14 +134,17 @@ function remapTargetPageIds(pages: ActivationPage[], idMap: Record<string, strin
 }
 
 /**
- * Replaces the pass page's banner (GuestEPass/LiveQueuePass header banner and any HeroDrop on the pass page)
- * with the dedicated VIP E-Pass banner image when configured.
+ * Replaces the pass page's single top banner with the dedicated VIP E-Pass banner image when configured.
+ * - If the pass page already has a HeroDrop top banner, replace ONLY that HeroDrop and suppress
+ *   the internal GuestEPass header banner so the banner is never doubled.
+ * - Otherwise, replace the GuestEPass/LiveQueuePass internal header banner.
  */
 export function applyVipBannerToPassPages(pages: ActivationPage[], vipBannerUrl?: string): ActivationPage[] {
   const cleanUrl = String(vipBannerUrl || '').trim();
   if (!cleanUrl) return pages;
   return pages.map((page) => {
     if (!page || !pageHasWidgetTypes(page, ['GuestEPass', 'LiveQueuePass'])) return page;
+    const hasPassHero = (page.widget_tree || []).some((w) => w?.type === 'HeroDrop' && !w.isHidden);
     return {
       ...page,
       widget_tree: (page.widget_tree || []).map((w) => {
@@ -151,17 +154,21 @@ export function applyVipBannerToPassPages(pages: ActivationPage[], vipBannerUrl?
             ...w,
             props: {
               ...(w.props || {}),
-              showHeaderBanner: true,
-              bannerUrl: cleanUrl
+              vipBannerUrl: cleanUrl,
+              ...(hasPassHero
+                ? { showHeaderBanner: false }
+                : { showHeaderBanner: true, bannerUrl: cleanUrl })
             }
           };
         }
-        if (w.type === 'HeroDrop') {
+        if (w.type === 'HeroDrop' && hasPassHero) {
           return {
             ...w,
             props: {
               ...(w.props || {}),
               imageUrl: cleanUrl,
+              mediaMode: 'single',
+              slides: [],
               isSolidSpace: false,
               backgroundMode: 'media'
             }

@@ -69,7 +69,7 @@
 
       <!-- 1. OPTIONAL FULL-BLEED HEADER BANNER (Free natural source ratio, sharp <img> for 3x PDF capture) -->
       <div
-        v-if="design.showHeaderBanner && effectiveBannerUrl"
+        v-if="(design.showHeaderBanner || hasVipBannerOverride) && effectiveBannerUrl"
         class="w-[340px] overflow-hidden relative shrink-0"
         :class="isDarkTicket ? 'bg-[#1E1E22]' : 'bg-[#F2F2F4]'"
       >
@@ -375,12 +375,21 @@ const hasLiveQueue = computed(() =>
   passWidget.value?.type === 'LiveQueuePass'
 );
 
-const effectiveBannerUrl = computed(() => {
-  const vipBanner = String(passWidget.value?.props?.vipBannerUrl || '').trim();
-  const isVipPass = livePass
+const isVipTicketPass = computed(() =>
+  livePass
     ? Boolean(livePass.guestType && livePass.guestType.trim().toLowerCase() !== 'public')
-    : (Boolean(passWidget.value?.props?.vipAccessEnabled) && String(passWidget.value?.props?.vipPreviewTier || '').toLowerCase() === 'vip');
-  if (isVipPass && vipBanner && !isVideoUrl(vipBanner)) return vipBanner;
+    : (Boolean(passWidget.value?.props?.vipAccessEnabled) && String(passWidget.value?.props?.vipPreviewTier || '').toLowerCase() === 'vip')
+);
+
+const vipBannerOverrideUrl = computed(() => {
+  const vipBanner = String(passWidget.value?.props?.vipBannerUrl || '').trim();
+  return isVipTicketPass.value && vipBanner && !isVideoUrl(vipBanner) ? vipBanner : '';
+});
+
+const hasVipBannerOverride = computed(() => Boolean(vipBannerOverrideUrl.value));
+
+const effectiveBannerUrl = computed(() => {
+  if (vipBannerOverrideUrl.value) return vipBannerOverrideUrl.value;
   if (design.value.bannerUrl && !isVideoUrl(design.value.bannerUrl)) return design.value.bannerUrl;
   const hero = allWidgets.value.find(
     w => w.type === 'HeroDrop' && w.props?.imageUrl && !w.props?.isSolidSpace && !isVideoUrl(w.props.imageUrl)
