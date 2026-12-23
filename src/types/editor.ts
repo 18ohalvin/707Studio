@@ -84,6 +84,7 @@ export interface TimeSlotPickerProps {
   limitPlaces?: boolean;
   capacityPerSlot: number | null;
   vipCapacityPerSlot?: number | null;
+  limitSlotsPerDay?: boolean;
   maxSlotsPerDay: number;
   vipMaxSlotsPerDay?: number | null;
   minSelections?: number;

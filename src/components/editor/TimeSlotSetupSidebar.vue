@@ -154,13 +154,13 @@
         </div>
       </InspectorSection>
 
-      <!-- 3. Capacity & Daily Guest Quota -->
-      <InspectorSection :title="pick('Capacity & Daily Quota', 'Kapasitas & Kuota Harian')" :default-open="true">
+      <!-- 3. Slot Capacity (Clean, slot-first — optional daily guest limit) -->
+      <InspectorSection :title="pick('Slot Capacity', 'Kapasitas Slot')" :default-open="true">
         <div class="flex flex-col gap-[14px] px-[18px] py-[16px] w-full border-b border-[#f0f0f0]">
           <div class="flex items-center justify-between gap-2">
             <div class="flex flex-col">
-              <span class="font-707 font-medium text-[12px] text-black">{{ pick('Limit Spots per Slot', 'Batasi Kapasitas Slot') }}</span>
-              <span class="font-707 text-[10.5px] text-neutral-500">{{ pick('Enforce atomic per-slot capacity', 'Kunci kapasitas per jam secara atomik') }}</span>
+              <span class="font-707 font-medium text-[12px] text-black">{{ pick('Limit Spots per Slot', 'Batasi Kapasitas per Slot') }}</span>
+              <span class="font-707 text-[10.5px] text-neutral-500">{{ pick('Enforce atomic per-slot capacity', 'Kunci kapasitas per jam secara otomatis') }}</span>
             </div>
             <input
               type="checkbox"
@@ -170,9 +170,15 @@
             />
           </div>
 
-          <div v-if="widget.props.limitPlaces !== false" class="grid grid-cols-2 gap-[10px]">
+          <div
+            v-if="widget.props.limitPlaces !== false"
+            class="grid gap-[10px]"
+            :class="isVipAccessEnabled ? 'grid-cols-2' : 'grid-cols-1'"
+          >
             <div class="flex flex-col gap-[5px]">
-              <p class="font-707 font-medium text-[11.5px] text-black">{{ pick('Public Guests / Slot', 'Kuota Umum / Jam') }}</p>
+              <p class="font-707 font-medium text-[11.5px] text-black">
+                {{ isVipAccessEnabled ? pick('Public / Slot', 'Umum / Slot') : pick('Guests / Slot', 'Tamu / Slot') }}
+              </p>
               <input
                 type="number"
                 min="1"
@@ -183,8 +189,8 @@
               />
             </div>
 
-            <div class="flex flex-col gap-[5px]">
-              <p class="font-707 font-medium text-[11.5px] text-black truncate" :title="`${vipLineLabel} Guests / Slot`">{{ vipLineLabel }} / Slot</p>
+            <div v-if="isVipAccessEnabled" class="flex flex-col gap-[5px]">
+              <p class="font-707 font-medium text-[11.5px] text-black truncate" :title="`${vipLineLabel} / Slot`">{{ vipLineLabel }} / Slot</p>
               <input
                 type="number"
                 min="1"
@@ -197,36 +203,54 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-2 gap-[10px]">
-            <div class="flex flex-col gap-[5px]">
-              <p class="font-707 font-medium text-[11.5px] text-black">{{ pick('Public Limit / Guest', 'Batas Umum / Tamu') }}</p>
+          <!-- Optional Per-Guest Daily Limit (Collapsed unless toggled ON) -->
+          <div class="flex flex-col gap-[10px] pt-[10px] border-t border-black/[0.06]">
+            <label class="flex items-center justify-between gap-2 cursor-pointer">
+              <div class="flex flex-col min-w-0">
+                <span class="font-707 font-medium text-[12px] text-black">{{ pick('Limit Slots per Guest / Day', 'Batasi Slot per Tamu / Hari') }}</span>
+                <span class="font-707 text-[10.5px] text-neutral-500">{{ pick('Optional cap on how many hours 1 person can book per day', 'Opsional — batasi jumlah jam yg bisa dipesan 1 tamu/hari') }}</span>
+              </div>
               <input
-                type="number"
-                min="1"
-                max="24"
-                :value="widget.props.maxSlotsPerDay ?? 4"
-                @input="updateProp('maxSlotsPerDay', Math.max(1, Math.min(24, Number(($event.target as HTMLInputElement).value) || 1)))"
-                class="h-[34px] px-[10px] rounded-[8px] border-[0.5px] border-[#aaa] focus:border-black bg-white text-[12px] font-707 text-black outline-none w-full tabular-nums"
+                type="checkbox"
+                :checked="isDailyGuestLimitEnabled"
+                @change="updateProp('limitSlotsPerDay', ($event.target as HTMLInputElement).checked)"
+                class="size-[15px] accent-black cursor-pointer shrink-0"
               />
-            </div>
+            </label>
 
-            <div class="flex flex-col gap-[5px]">
-              <p class="font-707 font-medium text-[11.5px] text-black truncate" :title="`${vipLineLabel} Limit / Guest`">{{ vipLineLabel }} {{ pick('/ Guest', '/ Tamu') }}</p>
-              <input
-                type="number"
-                min="1"
-                max="24"
-                :value="widget.props.vipMaxSlotsPerDay ?? ''"
-                @input="updateProp('vipMaxSlotsPerDay', ($event.target as HTMLInputElement).value.trim() === '' ? null : Math.max(1, Math.min(24, Number(($event.target as HTMLInputElement).value) || 1)))"
-                :placeholder="String(widget.props.maxSlotsPerDay ?? 4)"
-                class="h-[34px] px-[10px] rounded-[8px] border-[0.5px] border-[#aaa] focus:border-black bg-white text-[12px] font-707 text-black outline-none w-full tabular-nums"
-              />
+            <div
+              v-if="isDailyGuestLimitEnabled"
+              class="grid gap-[10px]"
+              :class="isVipAccessEnabled ? 'grid-cols-2' : 'grid-cols-1'"
+            >
+              <div class="flex flex-col gap-[5px]">
+                <p class="font-707 font-medium text-[11.5px] text-black">
+                  {{ isVipAccessEnabled ? pick('Public Max / Day', 'Maks Umum / Hari') : pick('Max Slots / Day', 'Maks Slot / Hari') }}
+                </p>
+                <input
+                  type="number"
+                  min="1"
+                  max="24"
+                  :value="widget.props.maxSlotsPerDay ?? 4"
+                  @input="updateProp('maxSlotsPerDay', Math.max(1, Math.min(24, Number(($event.target as HTMLInputElement).value) || 1)))"
+                  class="h-[34px] px-[10px] rounded-[8px] border-[0.5px] border-[#aaa] focus:border-black bg-white text-[12px] font-707 text-black outline-none w-full tabular-nums"
+                />
+              </div>
+
+              <div v-if="isVipAccessEnabled" class="flex flex-col gap-[5px]">
+                <p class="font-707 font-medium text-[11.5px] text-black truncate" :title="`${vipLineLabel} Max / Day`">{{ vipLineLabel }} {{ pick('Max / Day', 'Maks / Hari') }}</p>
+                <input
+                  type="number"
+                  min="1"
+                  max="24"
+                  :value="widget.props.vipMaxSlotsPerDay ?? ''"
+                  @input="updateProp('vipMaxSlotsPerDay', ($event.target as HTMLInputElement).value.trim() === '' ? null : Math.max(1, Math.min(24, Number(($event.target as HTMLInputElement).value) || 1)))"
+                  :placeholder="String(widget.props.maxSlotsPerDay ?? 4)"
+                  class="h-[34px] px-[10px] rounded-[8px] border-[0.5px] border-[#aaa] focus:border-black bg-white text-[12px] font-707 text-black outline-none w-full tabular-nums"
+                />
+              </div>
             </div>
           </div>
-
-          <p v-if="widget.props.limitPlaces !== false" class="font-707 text-[10.5px] leading-[14px] text-neutral-500 -mt-[6px]">
-            {{ pick('Set a separate per-hour cap for your ?vip= Special QR link (follows all global 30-min gate & 1-hour slot rules). Leave blank to share the Public pool.', 'Atur kuota per jam terpisah untuk link QR Khusus (?vip=) dengan aturan gerbang 30 menit & sesi 1 jam yang sama. Kosongkan jika gabung kuota Umum.') }}
-          </p>
 
           <label class="flex items-center justify-between gap-2 cursor-pointer">
             <span class="font-707 text-[12px] text-black">{{ pick('Show remaining spots', 'Tampilkan sisa kuota') }}</span>
@@ -418,7 +442,14 @@ const widget = computed(() => {
 const isBilingualCampaign = computed(() =>
   Boolean((editorStore.currentPage?.page_settings as any)?.bilingualEnabled || (editorStore.pages[0]?.page_settings as any)?.bilingualEnabled)
 );
-const vipLineLabel = computed(() => extractCampaignVipConfig(editorStore.pages).vipLabel || 'VIP');
+const vipCfg = computed(() => extractCampaignVipConfig(editorStore.pages));
+const isVipAccessEnabled = computed(() => vipCfg.value.enabled);
+const vipLineLabel = computed(() => vipCfg.value.vipLabel || 'VIP');
+const isDailyGuestLimitEnabled = computed(() => {
+  if (!widget.value) return false;
+  if (typeof widget.value.props?.limitSlotsPerDay === 'boolean') return widget.value.props.limitSlotsPerDay;
+  return Number(widget.value.props?.maxSlotsPerDay) > 0;
+});
 const copyLang = ref<'en' | 'id'>('en');
 
 const campaignEventConfig = computed(() =>

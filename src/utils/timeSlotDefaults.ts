@@ -26,6 +26,7 @@ export function createDefaultTimeSlotPickerProps(): TimeSlotPickerProps {
     limitPlaces: true,
     capacityPerSlot: 50,
     vipCapacityPerSlot: null,
+    limitSlotsPerDay: false,
     maxSlotsPerDay: 4,
     minSelections: 1,
     required: true,

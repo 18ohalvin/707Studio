@@ -216,8 +216,8 @@
             </h3>
             <p class="font-707 font-normal text-bodytext text-neutral-700 text-left">
               {{ isId
-                ? `${bookedDateGroups.length} tanggal dipilih · maks ${maxPerDay} slot/hari`
-                : `${bookedDateGroups.length} ${bookedDateGroups.length === 1 ? 'date' : 'dates'} selected · max ${maxPerDay} slots/day` }}
+                ? `${bookedDateGroups.length} tanggal dipilih${hasDailyGuestLimit ? ` · maks ${maxPerDay} slot/hari` : ''}`
+                : `${bookedDateGroups.length} ${bookedDateGroups.length === 1 ? 'date' : 'dates'} selected${hasDailyGuestLimit ? ` · max ${maxPerDay} slots/day` : ''}` }}
             </p>
           </div>
 
@@ -509,6 +509,8 @@ const availableDates = computed<string[]>(() => {
   return out;
 });
 
+const hasDailyGuestLimit = computed(() => props.widgetProps?.limitSlotsPerDay !== false);
+
 const maxPerDay = computed(() => {
   const n = Number(props.widgetProps?.maxSlotsPerDay);
   return Number.isFinite(n) && n >= 1 ? Math.min(24, Math.floor(n)) : 4;
@@ -740,7 +742,7 @@ function toggleSlot(slot: TimeSlotDefItem) {
     return;
   }
   const countOnDate = selectedCountForDate(slot.dateIso);
-  if (countOnDate >= maxPerDay.value) {
+  if (hasDailyGuestLimit.value && countOnDate >= maxPerDay.value) {
     showQuotaHint(
       isId.value
         ? `Maksimal ${maxPerDay.value} slot kunjungan per hari untuk ${formatIsoDateShort(slot.dateIso, 'id')}.`

@@ -2030,10 +2030,13 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
   const isTimeSlotMultiBooking = Boolean(timeSlotWidget && requestedTimeSlotIds.length > 0);
   if (isTimeSlotMultiBooking) {
     answers.__time_slots__ = requestedTimeSlotIds;
+    const enforceDailyGuestLimit = timeSlotWidget.props?.limitSlotsPerDay !== false;
     const configuredMaxPerDay = verifiedViaVipLink && Number(timeSlotWidget.props?.vipMaxSlotsPerDay) > 0
       ? Number(timeSlotWidget.props.vipMaxSlotsPerDay)
       : Number(timeSlotWidget.props?.maxSlotsPerDay);
-    const maxSlotsPerDay = Math.max(1, Math.min(24, configuredMaxPerDay || 4));
+    const maxSlotsPerDay = enforceDailyGuestLimit
+      ? Math.max(1, Math.min(24, configuredMaxPerDay || 4))
+      : 24;
     let matchingCustomerRows: any[] = [];
     if (emailKey || phoneKey) {
       if (store === 'db') {
