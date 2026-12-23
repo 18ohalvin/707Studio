@@ -358,6 +358,12 @@ export function extractBookedTimeSlotIds(submission: any): string[] {
   return Array.from(seen).sort();
 }
 
+/** Unique ISO dates (YYYY-MM-DD, ascending) of every time slot booked on a submission. Empty when it has none. */
+export function extractBookedTimeSlotDates(submission: any): string[] {
+  const dates = extractBookedTimeSlotIds(submission).map(id => parseTimeSlotOptionId(id)!.dateIso);
+  return Array.from(new Set(dates)).sort();
+}
+
 /** Extract per-slot check-in history stored inside form_data.__slot_checkins__. */
 export function extractUsedTimeSlotRecords(submission: any): SlotCheckInRecord[] {
   const fd = typeof submission?.form_data === 'string'

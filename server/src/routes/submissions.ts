@@ -66,6 +66,12 @@ function extractRowCalendarDate(rawForm: unknown): string {
   return '';
 }
 
+/** Date(s) a pass is valid for at the gate: booked time slots win over event_date, which only records the day the guest registered. */
+function extractGateValidDates(row: any): string {
+  const slotDates = extractBookedTimeSlotDates(row);
+  return slotDates.length > 0 ? slotDates.join(', ') : extractRowCalendarDate(row?.form_data);
+}
+
 function isRowDateMatchingToday(rowDate: string, now: Date): boolean {
   const todayIso = getCalendarDayKey(now);
   const [y, m, d] = todayIso.split('-').map(Number);
@@ -96,6 +102,7 @@ import { getSlotDefs, getAvailability, touchAvailability, takenCounts, VIP_POOL_
 import {
   parseTimeSlotOptionId,
   extractBookedTimeSlotIds,
+  extractBookedTimeSlotDates,
   extractUsedTimeSlotRecords,
   evaluateTimeSlotScan,
   checkDailyTimeSlotQuota,
@@ -3320,7 +3327,7 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
       const scanMode = doorRules?.scanMode || 'reentry';
       const isRollingOrMulti = eventConfig?.eventType === 'daily_rolling' || eventConfig?.eventType === 'multiday' || eventConfig?.dailyQueueReset;
       if (isRollingOrMulti || doorRules?.strictEventDate) {
-        const rowDate = extractRowCalendarDate(row.form_data);
+        const rowDate = extractGateValidDates(row);
         const now = new Date();
         let isToday = true;
         if (rowDate) {
@@ -3568,7 +3575,7 @@ submissionsRouter.post('/check-in', requireAuth, route('check this pass', async 
     const scanMode = doorRules?.scanMode || 'reentry';
     const isRollingOrMulti = eventConfig?.eventType === 'daily_rolling' || eventConfig?.eventType === 'multiday' || eventConfig?.dailyQueueReset;
     if (isRollingOrMulti || doorRules?.strictEventDate) {
-      const rowDate = extractRowCalendarDate(current.form_data);
+      const rowDate = extractGateValidDates(current);
       const now = new Date();
       let isToday = true;
       if (rowDate) {

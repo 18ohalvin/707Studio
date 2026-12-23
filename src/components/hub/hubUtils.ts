@@ -4,6 +4,7 @@
  * typed in the editor, so everything here works off that loose shape.
  */
 import { apiJson, getToken } from '../../services/apiClient.ts';
+import { extractBookedTimeSlotDates } from '../../../server/src/timeSlotHelpers.ts';
 
 export interface Submission {
   id: string;
@@ -486,6 +487,12 @@ function looksLikeExplicitCalendarDate(text: string): boolean {
 
 /** Extracts the target event date assigned to a guest submission. */
 export function extractSubmissionDate(r: Submission): string {
+  // Booked time slots are the real validity; event_date only records the day the guest registered.
+  const slotDates = extractBookedTimeSlotDates(r);
+  if (slotDates.length > 0) {
+    return slotDates.map(d => getTodayDateStrings(new Date(`${d}T00:00:00`)).formattedShort).join(', ');
+  }
+
   const fd = r.form_data || {};
   const candidates = [
     fd.event_iso_date,
@@ -521,6 +528,10 @@ export function extractSubmissionDate(r: Submission): string {
 export function isSubmissionForToday(r: Submission, refDate: Date = new Date()): boolean {
   const { iso, formatted, formattedShort } = getTodayDateStrings(refDate);
   const fd = r.form_data || {};
+
+  // 0. Booked time slots decide on their own: any slot today is valid today, whatever day the guest registered.
+  const slotDates = extractBookedTimeSlotDates(r);
+  if (slotDates.length > 0) return slotDates.includes(iso);
 
   // 1. Check exact event_iso_date (YYYY-MM-DD)
   const isoDate = stringifyDateField(fd.event_iso_date);
