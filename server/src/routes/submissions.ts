@@ -20,70 +20,18 @@ import {
 import { route, storeFor, unavailable } from '../routeSupport.js';
 import {
   evaluateDoorScanPolicy,
+  extractRowCalendarDate,
   getCalendarDayKey,
   getStartOfDayUtcIso,
   isGuestCurrentlyInsideToday,
+  isRowDateMatchingToday,
   isSameCalendarDay
 } from '../doorScanPolicy.js';
 
-function stringifyDateCandidate(raw: unknown): string {
-  if (raw === null || raw === undefined) return '';
-  if (typeof raw === 'string' || typeof raw === 'number') return String(raw).trim();
-  if (Array.isArray(raw)) return raw.map(stringifyDateCandidate).filter(Boolean).join(' · ').trim();
-  if (typeof raw === 'object') {
-    const o = raw as Record<string, unknown>;
-    const parts = [o.sublabel, o.date, o.label, o.value, o.name]
-      .map(v => (typeof v === 'string' || typeof v === 'number' ? String(v).trim() : ''))
-      .filter(Boolean);
-    return Array.from(new Set(parts)).join(' · ').trim();
-  }
-  return '';
-}
-
-function isExplicitDateText(text: string): boolean {
-  const t = text.trim();
-  if (!t) return false;
-  if (/\b\d{4}-\d{1,2}-\d{1,2}\b/.test(t)) return true;
-  if (/\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b/.test(t)) return true;
-  if (/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/i.test(t) && /\b\d{1,2}\b/.test(t)) return true;
-  const parsed = new Date(t);
-  return !isNaN(parsed.getTime()) && /\d/.test(t);
-}
-
-function extractRowCalendarDate(rawForm: unknown): string {
-  const fd = typeof rawForm === 'string' ? (() => { try { return JSON.parse(rawForm); } catch { return {}; } })() : ((rawForm as Record<string, any>) || {});
-  const candidates = [fd.event_iso_date, fd.event_date, fd.eventDate, fd['Event Date'], fd['Date'], fd['Access Valid For']];
-  for (const c of candidates) {
-    const text = stringifyDateCandidate(c);
-    if (text && isExplicitDateText(text)) return text;
-  }
-  if (Array.isArray(fd.selected_sessions)) {
-    for (const s of fd.selected_sessions) {
-      const text = stringifyDateCandidate(s);
-      if (text && isExplicitDateText(text)) return text;
-    }
-  }
-  return '';
-}
-
-/** Date(s) a pass is valid for at the gate: booked time slots win over event_date, which only records the day the guest registered. */
+/** Date(s) a pass is valid for at the gate: booked time slots win over calendar choices & registration-day event_date. */
 function extractGateValidDates(row: any): string {
   const slotDates = extractBookedTimeSlotDates(row);
   return slotDates.length > 0 ? slotDates.join(', ') : extractRowCalendarDate(row?.form_data);
-}
-
-function isRowDateMatchingToday(rowDate: string, now: Date): boolean {
-  const todayIso = getCalendarDayKey(now);
-  const [y, m, d] = todayIso.split('-').map(Number);
-  const months = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
-  const monthsShort = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-  const todayFormatted = `${d} ${months[(m || 1) - 1]} ${y}`;
-  const todayShort = `${d} ${monthsShort[(m || 1) - 1]} ${y}`;
-  const lower = rowDate.toLowerCase();
-  if (lower.includes(todayIso) || lower.includes(todayFormatted) || lower.includes(todayShort)) return true;
-  const parsed = new Date(rowDate);
-  if (!isNaN(parsed.getTime())) return isSameCalendarDay(parsed, now);
-  return false;
 }
 import {
   slotKey,
@@ -106,6 +54,8 @@ import {
   extractUsedTimeSlotRecords,
   evaluateTimeSlotScan,
   checkDailyTimeSlotQuota,
+  isTimeSlotInAutoReleaseWindow,
+  computeEffectiveTakenWithNoShowRelease,
   type TimeSlotScanResult
 } from '../timeSlotHelpers.js';
 import { withClient } from '../dbClient.js';
@@ -463,17 +413,46 @@ async function insertWithPlaces(
             const audWhere = d.poolAudience === 'vip'
               ? ` AND ${VIP_POOL_SQL}`
               : (d.poolAudience === 'public' ? ` AND NOT ${VIP_POOL_SQL}` : '');
-            const r = await client.query(
-              isPax
-                ? `SELECT COALESCE(SUM(GREATEST(1, COALESCE(s.party_size, 1))), 0)::int AS taken
-                   FROM submission_slots ss JOIN submissions s ON s.id = ss.submission_id
-                  WHERE ss.page_id = $1 AND ss.widget_id = $2 AND ss.option_id = $3 AND s.status NOT IN ('waitlisted', 'declined', 'pending')${audWhere}`
-                : `SELECT COUNT(*)::int AS taken
+            const releaseMins = d.noShowReleaseMinutes ?? 10;
+            const autoRelNow = new Date();
+            const isAutoRelActive = Boolean(
+              d.autoReleaseNoShow && isTimeSlotInAutoReleaseWindow(d.option, releaseMins, autoRelNow).active
+            );
+            if (isAutoRelActive) {
+              const r = await client.query(
+                `SELECT s.created_at, s.checked_in_at, s.party_size, s.form_data
                    FROM submission_slots ss JOIN submissions s ON s.id = ss.submission_id
                   WHERE ss.page_id = $1 AND ss.widget_id = $2 AND ss.option_id = $3 AND s.status NOT IN ('waitlisted', 'declined', 'pending')${audWhere}`,
-              [entry.page_id, d.widget, d.option]
-            );
-            taken.set(slotKey(d.widget, d.option), r.rows[0].taken);
+                [entry.page_id, d.widget, d.option]
+              );
+              const effective = computeEffectiveTakenWithNoShowRelease(
+                r.rows.map((row: any) => ({
+                  weight: isPax ? Math.max(1, Number(row.party_size) || 1) : 1,
+                  createdAt: row.created_at,
+                  checkedInAt: row.checked_in_at,
+                  formData: row.form_data
+                })),
+                d.option,
+                {
+                  releaseAfterMinutes: releaseMins,
+                  lateBufferPercent: d.noShowLateBufferPercent ?? 0,
+                  now: autoRelNow
+                }
+              );
+              taken.set(slotKey(d.widget, d.option), effective);
+            } else {
+              const r = await client.query(
+                isPax
+                  ? `SELECT COALESCE(SUM(GREATEST(1, COALESCE(s.party_size, 1))), 0)::int AS taken
+                     FROM submission_slots ss JOIN submissions s ON s.id = ss.submission_id
+                    WHERE ss.page_id = $1 AND ss.widget_id = $2 AND ss.option_id = $3 AND s.status NOT IN ('waitlisted', 'declined', 'pending')${audWhere}`
+                  : `SELECT COUNT(*)::int AS taken
+                     FROM submission_slots ss JOIN submissions s ON s.id = ss.submission_id
+                    WHERE ss.page_id = $1 AND ss.widget_id = $2 AND ss.option_id = $3 AND s.status NOT IN ('waitlisted', 'declined', 'pending')${audWhere}`,
+                [entry.page_id, d.widget, d.option]
+              );
+              taken.set(slotKey(d.widget, d.option), r.rows[0].taken);
+            }
 
             if (waitlistCap > 0) {
               const wr = await client.query(
@@ -2024,6 +2003,30 @@ submissionsRouter.post('/', route('record your entry', async (req, res) => {
     for (const pg of project.pages) if (Array.isArray(pg?.widget_tree)) allProjectWidgets.push(...pg.widget_tree);
   }
   if (Array.isArray(project?.widget_tree)) allProjectWidgets.push(...project.widget_tree);
+
+  // Enforce MultipleChoice maxSelections if configured on any non-disclaimer MultipleChoice widget
+  if (picks.length > 0) {
+    const picksByWidget = new Map<string, number>();
+    for (const p of picks) {
+      picksByWidget.set(p.widget, (picksByWidget.get(p.widget) || 0) + 1);
+    }
+    for (const w of allProjectWidgets) {
+      if (w?.type !== 'MultipleChoice' || w.isHidden) continue;
+      if (w.props?.variant === 'disclaimer-checklist' || w.props?.variant === 'disclaimer-agree') continue;
+      const allowMulti = w.props?.allowMultiple ?? true;
+      const maxSel = allowMulti ? Math.floor(Number(w.props?.maxSelections) || 0) : 1;
+      if (maxSel > 0) {
+        const count = picksByWidget.get(String(w.id)) || 0;
+        if (count > maxSel) {
+          return res.status(400).json({
+            success: false,
+            code: 'max_selections_exceeded',
+            error: `You can select up to ${maxSel} option${maxSel === 1 ? '' : 's'} for ${w.props?.title || 'this question'}.`
+          });
+        }
+      }
+    }
+  }
   const timeSlotWidget = allProjectWidgets.find(w => w?.type === 'TimeSlotPicker' && !w.isHidden);
   const requestedTimeSlotIds = Array.from(new Set([
     ...picks.map(p => p.option).filter(opt => Boolean(parseTimeSlotOptionId(opt))),

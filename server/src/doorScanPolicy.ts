@@ -125,3 +125,117 @@ export function evaluateDoorScanPolicy(params: {
   }
   return { allowed: true };
 }
+
+const MONTH_ALIASES: string[][] = [
+  ['january', 'januari', 'jan'],
+  ['february', 'februari', 'feb'],
+  ['march', 'maret', 'mar'],
+  ['april', 'apr'],
+  ['may', 'mei'],
+  ['june', 'juni', 'jun'],
+  ['july', 'juli', 'jul'],
+  ['august', 'agustus', 'aug', 'agu'],
+  ['september', 'sept', 'sep'],
+  ['october', 'oktober', 'oct', 'okt'],
+  ['november', 'nov'],
+  ['december', 'desember', 'dec', 'des']
+];
+
+const ALL_MONTH_RE = new RegExp(
+  `\\b(?:${MONTH_ALIASES.flat().join('|')})\\b`,
+  'i'
+);
+
+export function stringifyDateCandidate(raw: unknown): string {
+  if (raw === null || raw === undefined) return '';
+  if (typeof raw === 'string' || typeof raw === 'number') return String(raw).trim();
+  if (Array.isArray(raw)) return raw.map(stringifyDateCandidate).filter(Boolean).join(' · ').trim();
+  if (typeof raw === 'object') {
+    const o = raw as Record<string, unknown>;
+    const parts = [o.sublabel, o.date, o.label, o.value, o.name]
+      .map(v => (typeof v === 'string' || typeof v === 'number' ? String(v).trim() : ''))
+      .filter(Boolean);
+    return Array.from(new Set(parts)).join(' · ').trim();
+  }
+  return '';
+}
+
+export function isExplicitDateText(text: string): boolean {
+  const t = text.trim();
+  if (!t) return false;
+  if (/\b\d{4}-\d{1,2}-\d{1,2}\b/.test(t)) return true;
+  if (/\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b/.test(t)) return true;
+  if (ALL_MONTH_RE.test(t) && /\b\d{1,2}\b/.test(t)) return true;
+  const parsed = new Date(t);
+  return !isNaN(parsed.getTime()) && /\d/.test(t);
+}
+
+/**
+ * Extracts explicit calendar date(s) from a submission's form_data.
+ * Guest-selected session dates (e.g. MultipleChoice multi-day picks in "Access Valid For" or selected_sessions)
+ * take priority over registration-day `event_iso_date` / `event_date`, so a guest who registers on Day 2
+ * for Day 3 (or picks 2 dates like "24 Dec 2026" & "25 Dec 2026") is validated against their chosen dates.
+ */
+export function extractRowCalendarDate(rawForm: unknown): string {
+  const fd = typeof rawForm === 'string'
+    ? (() => { try { return JSON.parse(rawForm); } catch { return {}; } })()
+    : ((rawForm as Record<string, any>) || {});
+  const candidates: unknown[] = [
+    fd['Access Valid For'],
+    fd.selected_sessions,
+    fd['Event Date'],
+    fd['Date'],
+    fd.event_iso_date,
+    fd.event_date,
+    fd.eventDate
+  ];
+  for (const c of candidates) {
+    const text = stringifyDateCandidate(c);
+    if (text && isExplicitDateText(text)) return text;
+  }
+  return '';
+}
+
+/**
+ * Checks whether a single- or multi-date string (e.g. "24 Dec 2026 · 25 Dec 2026", "24 Des", "2026-12-24", "24/12/2026")
+ * includes today's calendar date in the event timezone. Uses strict digit boundaries so "4 Dec" never matches "24 Dec".
+ */
+export function isRowDateMatchingToday(
+  rowDate: string,
+  now: Date = new Date(),
+  timeZone: string = DEFAULT_EVENT_TIMEZONE
+): boolean {
+  const todayIso = getCalendarDayKey(now, timeZone);
+  if (!todayIso) return false;
+  const [y, m, d] = todayIso.split('-').map(Number);
+  const lower = String(rowDate || '').toLowerCase();
+  if (!lower.trim()) return false;
+
+  // 1. ISO date match (YYYY-MM-DD)
+  if (new RegExp(`(?<!\\d)${todayIso}(?!\\d)`).test(lower)) return true;
+
+  // 2. Named month match (EN + ID, day-first or month-first, with matching year or omitted year)
+  const monthPattern = (MONTH_ALIASES[(m || 1) - 1] || []).join('|');
+  if (monthPattern) {
+    // Day-first: "24 Dec 2026", "24 Des 2026", "24 Dec" (but NOT "24 Dec 2025" and NOT "14 Dec" when d=4)
+    const dmyWithYear = new RegExp(`(?<!\\d)0?${d}\\s+(?:${monthPattern})\\b[,.]?\\s+${y}(?!\\d)`, 'i');
+    const dmyNoYear = new RegExp(`(?<!\\d)0?${d}\\s+(?:${monthPattern})\\b(?![,.]?\\s+\\d{4})`, 'i');
+    // Month-first: "Dec 24, 2026", "December 24", "Des 24 2026"
+    const mdyWithYear = new RegExp(`\\b(?:${monthPattern})\\s+0?${d}(?!\\d)[,.]?\\s+${y}(?!\\d)`, 'i');
+    const mdyNoYear = new RegExp(`\\b(?:${monthPattern})\\s+0?${d}(?!\\d)(?![,.]?\\s+\\d{4})`, 'i');
+    if (dmyWithYear.test(lower) || dmyNoYear.test(lower) || mdyWithYear.test(lower) || mdyNoYear.test(lower)) {
+      return true;
+    }
+  }
+
+  // 3. Numeric DMY match: "24/12/2026", "24-12-2026", "24/12/26"
+  const shortY = String(y).slice(-2);
+  if (new RegExp(`(?<!\\d)0?${d}[/-]0?${m}[/-](?:${y}|${shortY})(?!\\d)`).test(lower)) return true;
+
+  // 4. Fallback single-date native parser (skip multi-date strings separated by '·' / ',')
+  if (!/[·|;]/.test(rowDate)) {
+    const parsed = new Date(rowDate);
+    if (!isNaN(parsed.getTime())) return isSameCalendarDay(parsed, now, timeZone);
+  }
+  return false;
+}

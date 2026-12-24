@@ -669,6 +669,24 @@
           </div>
         </div>
 
+        <div v-if="!isDisclaimerVariant && allowMultiple" class="flex items-center justify-between w-full gap-2">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <p class="font-707 font-medium text-[13px] leading-[18px] text-black truncate">
+              {{ pick('Max Selections', 'Maks. Pilihan') }}
+            </p>
+            <InfoHint :text="pick('Limit how many options a guest can select (e.g. 2 days). Leave blank for unlimited.', 'Batasi jumlah opsi yang bisa dipilih tamu (mis. 2 hari). Kosongkan jika tanpa batas.')" />
+          </div>
+          <input
+            type="number"
+            min="1"
+            max="50"
+            :value="maxSelections"
+            @input="onMaxSelectionsInput(($event.target as HTMLInputElement).value)"
+            :placeholder="pick('No limit', 'Bebas')"
+            class="w-[96px] h-[32px] px-[10px] rounded-[6px] border-[0.5px] border-[#aaa] focus:border-black bg-white text-[12px] font-707 text-black outline-none tabular-nums text-right"
+          />
+        </div>
+
         <div class="flex flex-col gap-1 w-full">
           <div class="flex items-center justify-between w-full">
             <div class="flex items-center gap-1.5">
@@ -1233,6 +1251,23 @@ const allowMultiple = computed({
     }
   }
 });
+
+const maxSelections = computed<string>(() => {
+  const raw = currentWidget.value?.props.maxSelections;
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 1 ? String(Math.floor(n)) : '';
+});
+
+function onMaxSelectionsInput(raw: string) {
+  if (!currentWidget.value) return;
+  const trimmed = String(raw || '').trim();
+  if (!trimmed) {
+    editorStore.updateWidgetProps(currentWidget.value.id, { maxSelections: null });
+    return;
+  }
+  const n = Math.max(1, Math.min(50, Math.floor(Number(trimmed) || 1)));
+  editorStore.updateWidgetProps(currentWidget.value.id, { maxSelections: n });
+}
 
 const required = computed({
   get: () => (currentWidget.value?.props.required ?? false) || currentWidget.value?.props.limitPlaces === true,

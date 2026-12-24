@@ -252,6 +252,48 @@
             </div>
           </div>
 
+          <!-- Optional Auto-Release Unclaimed No-Show Spots (Collapsed unless toggled ON) -->
+          <div v-if="widget.props.limitPlaces !== false" class="flex flex-col gap-[10px] pt-[10px] border-t border-black/[0.06]">
+            <label class="flex items-center justify-between gap-2 cursor-pointer">
+              <div class="flex flex-col min-w-0">
+                <span class="font-707 font-medium text-[12px] text-black">{{ pick('Auto-Release No-Show Spots', 'Lepas Otomatis Kursi No-Show') }}</span>
+                <span class="font-707 text-[10.5px] text-neutral-500">{{ pick('Reopen unclaimed spots after slot starts; late passes stay valid at the door', 'Buka ulang kursi yang belum check-in; pass telat tetap valid di pintu') }}</span>
+              </div>
+              <input
+                type="checkbox"
+                :checked="widget.props.autoReleaseNoShow === true"
+                @change="updateProp('autoReleaseNoShow', ($event.target as HTMLInputElement).checked)"
+                class="size-[15px] accent-black cursor-pointer shrink-0"
+              />
+            </label>
+
+            <div v-if="widget.props.autoReleaseNoShow === true" class="grid grid-cols-2 gap-[10px]">
+              <div class="flex flex-col gap-[5px]">
+                <p class="font-707 font-medium text-[11.5px] text-black">{{ pick('Release After (min)', 'Lepas Setelah (mnt)') }}</p>
+                <input
+                  type="number"
+                  min="5"
+                  max="45"
+                  :value="widget.props.noShowReleaseMinutes ?? 10"
+                  @input="updateProp('noShowReleaseMinutes', Math.max(5, Math.min(45, Number(($event.target as HTMLInputElement).value) || 10)))"
+                  class="h-[34px] px-[10px] rounded-[8px] border-[0.5px] border-[#aaa] focus:border-black bg-white text-[12px] font-707 text-black outline-none w-full tabular-nums"
+                />
+              </div>
+              <div class="flex flex-col gap-[5px]">
+                <p class="font-707 font-medium text-[11.5px] text-black">{{ pick('Latecomer Hold (%)', 'Buffer Telat (%)') }}</p>
+                <input
+                  type="number"
+                  min="0"
+                  max="80"
+                  :value="widget.props.noShowLateBufferPercent ?? 0"
+                  @input="updateProp('noShowLateBufferPercent', Math.max(0, Math.min(80, Number(($event.target as HTMLInputElement).value) || 0)))"
+                  placeholder="0"
+                  class="h-[34px] px-[10px] rounded-[8px] border-[0.5px] border-[#aaa] focus:border-black bg-white text-[12px] font-707 text-black outline-none w-full tabular-nums"
+                />
+              </div>
+            </div>
+          </div>
+
           <label class="flex items-center justify-between gap-2 cursor-pointer">
             <span class="font-707 text-[12px] text-black">{{ pick('Show remaining spots', 'Tampilkan sisa kuota') }}</span>
             <input

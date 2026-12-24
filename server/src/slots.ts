@@ -11,6 +11,10 @@ import {
   type Availability,
   type CapacityPolicy
 } from './slotHelpers.js';
+import {
+  isTimeSlotInAutoReleaseWindow,
+  computeEffectiveTakenWithNoShowRelease
+} from './timeSlotHelpers.js';
 
 export const VIP_POOL_SQL = `(COALESCE(s.form_data->>'_vip_pool', '') = 'true' OR (COALESCE(s.form_data->>'Guest Type', '') <> '' AND LOWER(s.form_data->>'Guest Type') <> 'public'))`;
 
@@ -84,6 +88,58 @@ export async function getSlotDefs(pageId: string, useDb: boolean): Promise<Map<s
   const defs = slotDefsFromDesign(design);
   designCache.set(pageId, { at: Date.now(), defs });
   return defs;
+}
+
+/**
+ * For any TimeSlotPicker slot with `autoReleaseNoShow` enabled that is currently inside its
+ * live release window (`[start + releaseAfterMinutes, end)`), replaces raw booked counts
+ * with effective taken counts (checked-in + fresh walk-ins + optional latecomer buffer).
+ */
+async function applyAutoReleaseCountsToMap(
+  pageId: string,
+  defs: Map<string, SlotDef>,
+  takenMap: Map<string, number>,
+  countUnit: 'entries' | 'pax',
+  audienceFilter: 'all' | 'public' | 'vip',
+  now: Date = new Date()
+): Promise<void> {
+  const isPax = countUnit === 'pax';
+  const audienceWhere = audienceFilter === 'vip'
+    ? ` AND ${VIP_POOL_SQL}`
+    : (audienceFilter === 'public' ? ` AND NOT ${VIP_POOL_SQL}` : '');
+
+  for (const [key, def] of defs) {
+    if (!def.autoReleaseNoShow || def.pooled) continue;
+    if (audienceFilter === 'all' && def.poolAudience) continue;
+    if (audienceFilter !== 'all' && def.poolAudience !== audienceFilter) continue;
+    const releaseMins = def.noShowReleaseMinutes ?? 10;
+    const win = isTimeSlotInAutoReleaseWindow(def.option, releaseMins, now);
+    if (!win.active) continue;
+
+    const res = await pool.query(
+      `SELECT s.created_at, s.checked_in_at, s.party_size, s.form_data
+         FROM submission_slots ss
+         JOIN submissions s ON s.id = ss.submission_id
+        WHERE ss.page_id = $1 AND ss.widget_id = $2 AND ss.option_id = $3
+          AND s.status NOT IN ('waitlisted', 'declined', 'pending')${audienceWhere}`,
+      [pageId, def.widget, def.option]
+    );
+    const effective = computeEffectiveTakenWithNoShowRelease(
+      res.rows.map((row: any) => ({
+        weight: isPax ? Math.max(1, Number(row.party_size) || 1) : 1,
+        createdAt: row.created_at,
+        checkedInAt: row.checked_in_at,
+        formData: row.form_data
+      })),
+      def.option,
+      {
+        releaseAfterMinutes: releaseMins,
+        lateBufferPercent: def.noShowLateBufferPercent ?? 0,
+        now
+      }
+    );
+    takenMap.set(key, effective);
+  }
 }
 
 /** Places taken per option (and per widget pool): every confirmed/active entry (excluding waitlisted, declined, pending). */
@@ -237,6 +293,13 @@ export function getAvailability(
     const audienceTaken = hasSplitPools
       ? (useDb ? await takenCounts(pageId, countUnit, audience) : (opts.fileAudienceTaken ?? taken))
       : undefined;
+    if (useDb) {
+      const now = new Date();
+      await applyAutoReleaseCountsToMap(pageId, defs, taken, countUnit, 'all', now);
+      if (audienceTaken) {
+        await applyAutoReleaseCountsToMap(pageId, defs, audienceTaken, countUnit, audience, now);
+      }
+    }
     const wlTaken = waitlistCap > 0
       ? (useDb ? await waitlistCounts(pageId, countUnit) : (opts.fileWaitlistTaken ?? new Map<string, number>()))
       : undefined;

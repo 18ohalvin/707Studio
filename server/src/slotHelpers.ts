@@ -22,6 +22,10 @@ export interface SlotDef {
   poolAudience?: 'public' | 'vip';
   /** true when this option draws from a widget-wide shared pool (`capacityMode === 'overall'`). */
   pooled?: boolean;
+  /** Optional auto-release of unclaimed no-show seats after slot starts (opt-in, default false). */
+  autoReleaseNoShow?: boolean;
+  noShowReleaseMinutes?: number;
+  noShowLateBufferPercent?: number;
   /** The editor closed this option by hand. */
   closed: boolean;
   /** When full, guests may join a waitlist instead of being turned away. */
@@ -65,6 +69,10 @@ export function slotDefsFromDesign(design: any): Map<string, SlotDef> {
     if (w.type === 'TimeSlotPicker') {
       const slots = generateTimeSlotsForWidget(w.props, eventConfig);
       const vipCap = w.props?.limitPlaces === false ? null : parseCapacity(w.props?.vipCapacityPerSlot);
+      const autoReleaseNoShow = w.props?.autoReleaseNoShow === true;
+      const noShowReleaseMinutes = Math.max(5, Math.min(45, Math.floor(Number(w.props?.noShowReleaseMinutes) || 10)));
+      const rawBuf = Number(w.props?.noShowLateBufferPercent);
+      const noShowLateBufferPercent = Number.isFinite(rawBuf) ? Math.max(0, Math.min(80, Math.floor(rawBuf))) : 0;
       for (const s of slots) {
         defs.set(slotKey(String(w.id), s.optionId), {
           widget: String(w.id),
@@ -73,6 +81,9 @@ export function slotDefsFromDesign(design: any): Map<string, SlotDef> {
           capacity: s.capacity,
           vipCapacity: vipCap,
           pooled: false,
+          ...(autoReleaseNoShow
+            ? { autoReleaseNoShow: true, noShowReleaseMinutes, noShowLateBufferPercent }
+            : {}),
           closed: s.closed,
           waitlist: w.props?.waitlistEnabled === true
         });

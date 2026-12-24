@@ -87,6 +87,9 @@ export interface TimeSlotPickerProps {
   limitSlotsPerDay?: boolean;
   maxSlotsPerDay: number;
   vipMaxSlotsPerDay?: number | null;
+  autoReleaseNoShow?: boolean;
+  noShowReleaseMinutes?: number;
+  noShowLateBufferPercent?: number;
   minSelections?: number;
   required?: boolean;
   showRemaining?: boolean;

@@ -8,7 +8,9 @@ import {
   parseTimeSlotOptionId,
   evaluateTimeSlotScan,
   checkDailyTimeSlotQuota,
-  areAllBookedTimeSlotsExpired
+  areAllBookedTimeSlotsExpired,
+  isTimeSlotInAutoReleaseWindow,
+  computeEffectiveTakenWithNoShowRelease
 } from '../../server/src/timeSlotHelpers.ts';
 import { slotDefsFromDesign, slotKey } from '../../server/src/slotHelpers.ts';
 import TimeSlotPickerWidget from '../components/editor/widgets/TimeSlotPickerWidget.vue';
@@ -148,6 +150,67 @@ describe('TimeSlotPicker & F&F Timed Entry engine', () => {
     expect(areAllBookedTimeSlotsExpired(passNonTimeSlot, new Date('2026-12-24T08:01:00Z'))).toBe(false);
   });
 
+  it('auto-releases unclaimed no-show spots after grace window while keeping checked-in, fresh walk-in, and latecomer hold counts', () => {
+    const slotId = 'ts_2026-12-24_1500_1600'; // 15:00-16:00 WIB (08:00-09:00 UTC)
+    const beforeRelease = new Date('2026-12-24T08:08:00Z'); // 15:08 WIB (< +10m)
+    const afterRelease = new Date('2026-12-24T08:15:00Z');  // 15:15 WIB (>= +10m)
+    const afterEnd = new Date('2026-12-24T09:01:00Z');      // 16:01 WIB (ended)
+
+    expect(isTimeSlotInAutoReleaseWindow(slotId, 10, beforeRelease).active).toBe(false);
+    expect(isTimeSlotInAutoReleaseWindow(slotId, 10, afterRelease).active).toBe(true);
+    expect(isTimeSlotInAutoReleaseWindow(slotId, 10, afterEnd).active).toBe(false);
+
+    const rows = [
+      // 1. Checked-in pre-booker -> stays counted
+      {
+        weight: 1,
+        createdAt: '2026-12-24T03:00:00Z',
+        checkedInAt: '2026-12-24T08:02:00Z',
+        formData: { __slot_checkins__: [{ slotId, checkedInAt: '2026-12-24T08:02:00Z' }] }
+      },
+      // 2. Unclaimed pre-booker #1 (no-show at 15:15) -> released
+      { weight: 1, createdAt: '2026-12-24T04:00:00Z', checkedInAt: null, formData: {} },
+      // 3. Unclaimed pre-booker #2 -> released
+      { weight: 1, createdAt: '2026-12-24T05:00:00Z', checkedInAt: null, formData: {} },
+      // 4. Unclaimed pre-booker #3 -> released
+      { weight: 1, createdAt: '2026-12-24T06:00:00Z', checkedInAt: null, formData: {} },
+      // 5. Unclaimed pre-booker #4 -> released
+      { weight: 1, createdAt: '2026-12-24T07:00:00Z', checkedInAt: null, formData: {} },
+      // 6. Fresh walk-in booked at 15:12 WIB (08:12 UTC >= 08:10 cutoff) -> MUST stay counted (anti double-release!)
+      { weight: 1, createdAt: '2026-12-24T08:12:00Z', checkedInAt: null, formData: {} }
+    ];
+
+    // Before +10m -> all 6 count
+    expect(computeEffectiveTakenWithNoShowRelease(rows, slotId, { releaseAfterMinutes: 10, lateBufferPercent: 0, now: beforeRelease })).toBe(6);
+    // At 15:15 with 0% buffer -> 1 checked-in + 1 fresh walk-in = 2 (4 unclaimed released!)
+    expect(computeEffectiveTakenWithNoShowRelease(rows, slotId, { releaseAfterMinutes: 10, lateBufferPercent: 0, now: afterRelease })).toBe(2);
+    // At 15:15 with 25% latecomer buffer -> 2 + ceil(4 * 0.25) = 3
+    expect(computeEffectiveTakenWithNoShowRelease(rows, slotId, { releaseAfterMinutes: 10, lateBufferPercent: 25, now: afterRelease })).toBe(3);
+
+    // Verify slotDefsFromDesign reads autoReleaseNoShow flags only when opted in
+    const optInDefs = slotDefsFromDesign({
+      pages: [{
+        id: 'p1',
+        widget_tree: [{
+          id: 'w-ts',
+          type: 'TimeSlotPicker',
+          props: {
+            ...createDefaultTimeSlotPickerProps(),
+            startDate: '2026-12-24',
+            endDate: '2026-12-24',
+            autoReleaseNoShow: true,
+            noShowReleaseMinutes: 12,
+            noShowLateBufferPercent: 20
+          }
+        }]
+      }]
+    });
+    const def = optInDefs.get(slotKey('w-ts', slotId));
+    expect(def?.autoReleaseNoShow).toBe(true);
+    expect(def?.noShowReleaseMinutes).toBe(12);
+    expect(def?.noShowLateBufferPercent).toBe(20);
+  });
+
   it('handles back-to-back slots (Slot 3 + Slot 4) under Option A (Exit & Re-Scan) with 30m early window & consecutive badge', () => {
     const slot3 = formatTimeSlotOptionId('2026-12-20', 12 * 60, 13 * 60); // 12:00-13:00
     const slot4 = formatTimeSlotOptionId('2026-12-20', 13 * 60, 14 * 60); // 13:00-14:00
@@ -261,6 +324,56 @@ describe('TimeSlotPicker & F&F Timed Entry engine', () => {
     expect(wrapper.text()).toContain('PILIH JADWAL KUNJUNGAN');
     expect(wrapper.text()).toContain('SYARAT & KETENTUAN');
     expect(wrapper.text()).toContain('Setiap sesi berlangsung selama 1 jam.');
+    wrapper.unmount();
+  });
+
+  it('enforces maxSelections=2 on MultipleChoice widgets in MobileArtboard and allows deselecting to pick another', async () => {
+    const pinia = createPinia();
+    const page = {
+      id: 'page-days',
+      title: 'Pick Event Days',
+      page_settings: { theme: 'the-707-standard' },
+      widget_tree: [
+        {
+          id: 'mc-days',
+          type: 'MultipleChoice',
+          props: {
+            variant: 'detailed-card',
+            title: 'SELECT EVENT DAYS',
+            allowMultiple: true,
+            maxSelections: 2,
+            selectedValues: [],
+            options: [
+              { id: 'd1', label: '24 Dec 2026' },
+              { id: 'd2', label: '25 Dec 2026' },
+              { id: 'd3', label: '26 Dec 2026' }
+            ]
+          }
+        }
+      ]
+    } as any;
+
+    const wrapper = mount(MobileArtboard, {
+      props: { page, pageIndex: 0, campaignPages: [page], isLivePage: true },
+      global: { plugins: [pinia] }
+    });
+
+    const tiles = wrapper.findAll('.luxury-choice-tile');
+    expect(tiles.length).toBe(3);
+
+    await tiles[0].trigger('click');
+    await tiles[1].trigger('click');
+    expect(page.widget_tree[0].props.selectedValues).toEqual(['d1', 'd2']);
+
+    // 3rd selection is blocked and shows inline max-selection hint
+    await tiles[2].trigger('click');
+    expect(page.widget_tree[0].props.selectedValues).toEqual(['d1', 'd2']);
+    expect(wrapper.text()).toContain('You can select up to 2 options.');
+
+    // Deselecting 1st option allows picking the 3rd option
+    await tiles[0].trigger('click');
+    await tiles[2].trigger('click');
+    expect(page.widget_tree[0].props.selectedValues).toEqual(['d2', 'd3']);
     wrapper.unmount();
   });
 });

@@ -478,6 +478,101 @@ export function evaluateTimeSlotScan(
   };
 }
 
+/**
+ * Checks whether a TimeSlotPicker slot is currently inside its live no-show auto-release window:
+ * on the slot's event date, at or after `startMin + releaseAfterMinutes`, and before `endMin`.
+ * Also returns the UTC ISO cutoff timestamp corresponding to `startMin + releaseAfterMinutes`
+ * so fresh walk-in bookings made AFTER release begins still count as taken (no double-release).
+ */
+export function isTimeSlotInAutoReleaseWindow(
+  optionId: string,
+  releaseAfterMinutes: number,
+  now: Date = new Date(),
+  timeZone = 'Asia/Jakarta'
+): { active: boolean; cutoffMs: number; parsed: ParsedTimeSlot | null } {
+  const parsed = parseTimeSlotOptionId(optionId);
+  if (!parsed) return { active: false, cutoffMs: 0, parsed: null };
+  const releaseMins = Math.max(5, Math.min(45, Math.floor(Number(releaseAfterMinutes) || 10)));
+  const todayIso = getTodayIsoInTz(now, timeZone);
+  if (parsed.dateIso !== todayIso) return { active: false, cutoffMs: 0, parsed };
+  const nowMin = getMinutesSinceMidnightInTz(now, timeZone);
+  const cutoffMin = parsed.startMin + releaseMins;
+  if (nowMin < cutoffMin || nowMin >= parsed.endMin) {
+    return { active: false, cutoffMs: 0, parsed };
+  }
+  // Compute exact UTC timestamp of (parsed.dateIso + cutoffMin) in WIB (+07:00)
+  const wibMidnightMs = Date.parse(`${parsed.dateIso}T00:00:00+07:00`);
+  const cutoffMs = Number.isFinite(wibMidnightMs) ? wibMidnightMs + cutoffMin * 60_000 : now.getTime();
+  return { active: true, cutoffMs, parsed };
+}
+
+export interface AutoReleaseSlotRow {
+  weight: number;
+  createdAt?: string | Date | null;
+  checkedInAt?: string | Date | null;
+  formData?: any;
+}
+
+/**
+ * Computes effective taken seats for a TimeSlotPicker slot when Auto-Release No-Show is enabled.
+ * - Outside the active release window: returns the full booked weight.
+ * - Inside `[start + releaseAfterMinutes, end)`:
+ *     * Guests who already checked in for this slot stay counted.
+ *     * Fresh walk-ins who registered AFTER `start + releaseAfterMinutes` stay counted (prevents double-release).
+ *     * Pre-booked guests still un-scanned are released, optionally retaining `lateBufferPercent`% as a latecomer hold.
+ *   Note: Unclaimed passes are NEVER cancelled or expired — late guests are still admitted at the door.
+ */
+export function computeEffectiveTakenWithNoShowRelease(
+  rows: AutoReleaseSlotRow[],
+  slotOptionId: string,
+  opts: {
+    releaseAfterMinutes: number;
+    lateBufferPercent?: number;
+    now?: Date;
+    timeZone?: string;
+  }
+): number {
+  const now = opts.now ?? new Date();
+  const timeZone = opts.timeZone || 'Asia/Jakarta';
+  const win = isTimeSlotInAutoReleaseWindow(slotOptionId, opts.releaseAfterMinutes, now, timeZone);
+  if (!win.active || !win.parsed) {
+    return rows.reduce((sum, r) => sum + Math.max(1, Number(r.weight) || 1), 0);
+  }
+
+  const parsed = win.parsed;
+  const bufPct = Math.max(0, Math.min(80, Math.floor(Number(opts.lateBufferPercent) || 0)));
+  let claimedOrFresh = 0;
+  let unclaimed = 0;
+
+  for (const r of rows) {
+    const w = Math.max(1, Number(r.weight) || 1);
+    const usedIds = extractUsedTimeSlotRecords({ form_data: r.formData }).map(rec => rec.slotId);
+    let isClaimed = usedIds.includes(slotOptionId);
+    if (!isClaimed && r.checkedInAt) {
+      const ciDt = r.checkedInAt instanceof Date ? r.checkedInAt : new Date(String(r.checkedInAt));
+      if (!Number.isNaN(ciDt.getTime()) && getTodayIsoInTz(ciDt, timeZone) === parsed.dateIso) {
+        const ciMin = getMinutesSinceMidnightInTz(ciDt, timeZone);
+        if (ciMin >= parsed.startMin - 30 && ciMin < parsed.endMin) {
+          isClaimed = true;
+        }
+      }
+    }
+    const createdMs = r.createdAt
+      ? (r.createdAt instanceof Date ? r.createdAt.getTime() : Date.parse(String(r.createdAt)))
+      : NaN;
+    const isFreshWalkIn = Number.isFinite(createdMs) && createdMs >= win.cutoffMs;
+
+    if (isClaimed || isFreshWalkIn) {
+      claimedOrFresh += w;
+    } else {
+      unclaimed += w;
+    }
+  }
+
+  const heldUnclaimed = bufPct > 0 ? Math.ceil((unclaimed * bufPct) / 100) : 0;
+  return claimedOrFresh + heldUnclaimed;
+}
+
 /** Whether a single parsed time slot has already ended in the given timezone. */
 export function isTimeSlotExpired(
   slot: ParsedTimeSlot,

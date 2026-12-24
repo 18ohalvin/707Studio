@@ -2525,6 +2525,12 @@ more</span>
                   </div>
                 </div>
               </div>
+              <p
+                v-if="choiceMaxHintByWidget[widget.id]"
+                class="font-707 text-[11px] leading-[15px] text-[#9b0707] mt-[6px]"
+              >
+                {{ choiceMaxHintByWidget[widget.id] }}
+              </p>
             </div>
 
             <!-- Ticket data block (Ticket page): guest fields, filled in per guest -->
@@ -9328,6 +9334,24 @@ function setWidgetProps(widget: any, patch: Record<string, any>) {
   editorStore.updateWidgetProps(widget.id, patch);
 }
 
+const choiceMaxHintByWidget = ref<Record<string, string>>({});
+const choiceMaxHintTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+function flashChoiceMaxHint(widgetId: string, maxSel: number) {
+  const msg = activeGuestLocale.value === 'id'
+    ? `Maksimal ${maxSel} pilihan yang diperbolehkan.`
+    : `You can select up to ${maxSel} option${maxSel === 1 ? '' : 's'}.`;
+  choiceMaxHintByWidget.value = { ...choiceMaxHintByWidget.value, [widgetId]: msg };
+  const prev = choiceMaxHintTimers.get(widgetId);
+  if (prev) clearTimeout(prev);
+  choiceMaxHintTimers.set(widgetId, setTimeout(() => {
+    const next = { ...choiceMaxHintByWidget.value };
+    delete next[widgetId];
+    choiceMaxHintByWidget.value = next;
+    choiceMaxHintTimers.delete(widgetId);
+  }, 3000));
+}
+
 function toggleChoiceOption(widget: any, optId: string) {
   if (wasDraggingRecently.value) return;
   if (props.isMiniPreview) return;
@@ -9346,15 +9370,27 @@ function toggleChoiceOption(widget: any, optId: string) {
     return;
   }
 
-  const allowMultiple = (widget.props?.variant === 'disclaimer-checklist' || widget.props?.variant === 'disclaimer-agree')
+  const isDisclaimer = widget.props?.variant === 'disclaimer-checklist' || widget.props?.variant === 'disclaimer-agree';
+  const allowMultiple = isDisclaimer
     ? true
     : (widget.props?.allowMultiple ?? true);
+  const rawMax = Number(widget.props?.maxSelections);
+  const maxSel = !isDisclaimer && allowMultiple && Number.isFinite(rawMax) && rawMax >= 1 ? Math.floor(rawMax) : 0;
   let selected = [...((widget.props?.selectedValues || []) as string[])];
 
   if (selected.includes(optId)) {
     selected = selected.filter(id => id !== optId);
+    if (choiceMaxHintByWidget.value[widget.id]) {
+      const next = { ...choiceMaxHintByWidget.value };
+      delete next[widget.id];
+      choiceMaxHintByWidget.value = next;
+    }
   } else {
     if (allowMultiple) {
+      if (maxSel > 0 && selected.length >= maxSel) {
+        flashChoiceMaxHint(widget.id, maxSel);
+        return;
+      }
       selected.push(optId);
     } else {
       selected = [optId];
