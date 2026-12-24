@@ -42,6 +42,51 @@
     </div>
 
     <div class="flex-1 overflow-y-auto w-full pb-[28px] no-scrollbar flex flex-col">
+      <!-- 0. Briefing Mode (Timed Slots vs Daily Pass — adapts SVG animations & copy) -->
+      <div class="flex flex-col gap-[10px] px-[18px] py-[14px] w-full border-b border-[#f0f0f0]">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-707 font-medium text-[11.5px] text-black">{{ pick('Event Format', 'Format Acara') }}</span>
+          <div class="inline-flex rounded-[7px] bg-black/[0.05] p-[2px]">
+            <button
+              type="button"
+              @click="switchBriefingMode('timed_slots')"
+              class="px-[9px] py-[3px] text-[11px] font-medium rounded-[5px] cursor-pointer transition-colors"
+              :class="briefingMode !== 'daily_pass' ? 'bg-white text-black shadow-xs' : 'text-neutral-500'"
+            >{{ pick('Timed Slots', 'Slot Jam') }}</button>
+            <button
+              type="button"
+              @click="switchBriefingMode('daily_pass')"
+              class="px-[9px] py-[3px] text-[11px] font-medium rounded-[5px] cursor-pointer transition-colors"
+              :class="briefingMode === 'daily_pass' ? 'bg-white text-black shadow-xs' : 'text-neutral-500'"
+            >{{ pick('Daily Pass', 'Harian') }}</button>
+          </div>
+        </div>
+        <div v-if="briefingMode === 'daily_pass'" class="grid grid-cols-2 gap-[8px]">
+          <div class="flex flex-col gap-[4px]">
+            <span class="font-707 text-[10.5px] font-medium text-neutral-600">{{ pick('Max Days / Pass', 'Maks Hari / Pass') }}</span>
+            <input
+              type="number"
+              min="1"
+              max="14"
+              :value="widget.props.graphicMaxDays ?? 2"
+              @input="updateDailyMaxDays(Number(($event.target as HTMLInputElement).value))"
+              class="h-[30px] px-[9px] rounded-[7px] border-[0.5px] border-[#aaa] focus:border-black bg-white text-[12px] font-707 text-black outline-none tabular-nums"
+            />
+          </div>
+          <div class="flex flex-col gap-[4px]">
+            <span class="font-707 text-[10.5px] font-medium text-neutral-600">{{ pick('Open Hours Label', 'Label Jam Buka') }}</span>
+            <input
+              type="text"
+              maxlength="18"
+              :value="widget.props.graphicOperatingHours ?? '10:00 – 22:00'"
+              @input="editorStore.updateWidgetProps(widget.id, { graphicOperatingHours: ($event.target as HTMLInputElement).value })"
+              placeholder="10:00 – 22:00"
+              class="h-[30px] px-[9px] rounded-[7px] border-[0.5px] border-[#aaa] focus:border-black bg-white text-[12px] font-707 text-black outline-none"
+            />
+          </div>
+        </div>
+      </div>
+
       <!-- 1. Slide Switcher & Editor -->
       <InspectorSection :title="pick('Interactive Slides', 'Slide Interaktif')" :default-open="true" :summary="`${activeSlideIdx + 1} / ${slides.length}`">
         <div class="flex flex-col gap-[14px] px-[18px] py-[16px] w-full border-b border-[#f0f0f0]">
@@ -171,7 +216,14 @@ import { useEditorStore } from '../../stores/editorStore.ts';
 import { useI18n } from '../../i18n/index.ts';
 import InspectorSection from './InspectorSection.vue';
 import type { RulesBriefingSlide } from '../../types/editor.ts';
-import { createDefaultRulesBriefingProps } from '../../utils/rulesBriefingDefaults.ts';
+import {
+  createDefaultRulesBriefingProps,
+  createDailyPassRulesSlides,
+  FF_FULL_TERMS_EN,
+  FF_FULL_TERMS_ID,
+  FF_DAILY_PASS_TERMS_EN,
+  FF_DAILY_PASS_TERMS_ID
+} from '../../utils/rulesBriefingDefaults.ts';
 
 defineProps<{ isOpen: boolean }>();
 defineEmits<{ (e: 'close'): void }>();
@@ -191,6 +243,48 @@ const isEditingId = computed(() => isBilingualCampaign.value && editorStore.prev
 
 const PERMANENT_PRESETS = ['entry_qr', 'session_timer', 'venue_rules', 'sales_final'] as const;
 const defaultSlides = createDefaultRulesBriefingProps().slides;
+
+const briefingMode = computed<'timed_slots' | 'daily_pass'>(() =>
+  widget.value?.props?.briefingMode === 'daily_pass' ? 'daily_pass' : 'timed_slots'
+);
+
+function switchBriefingMode(mode: 'timed_slots' | 'daily_pass') {
+  if (!widget.value || briefingMode.value === mode) return;
+  const maxDays = Math.max(1, Math.min(14, Math.floor(Number(widget.value.props?.graphicMaxDays) || 2)));
+  const current = cloneSlides();
+  const presetSlides = mode === 'daily_pass' ? createDailyPassRulesSlides(maxDays) : defaultSlides;
+  // Adapt Slide 1 (entry_qr) & Slide 2 (session_timer) copy while preserving custom Slide 3 & Slide 4
+  const nextSlides = current.map((s, idx) => (idx <= 1 ? presetSlides[idx] : s));
+  const nextTermsEn = mode === 'daily_pass' ? FF_DAILY_PASS_TERMS_EN : FF_FULL_TERMS_EN;
+  const nextTermsId = mode === 'daily_pass' ? FF_DAILY_PASS_TERMS_ID : FF_FULL_TERMS_ID;
+  editorStore.updateWidgetProps(widget.value.id, {
+    briefingMode: mode,
+    ...(mode === 'daily_pass'
+      ? { graphicMaxDays: maxDays, graphicOperatingHours: widget.value.props?.graphicOperatingHours || '10:00 – 22:00' }
+      : {}),
+    slides: nextSlides,
+    fullTermsBody: nextTermsEn,
+    i18n: {
+      ...(widget.value.props?.i18n || {}),
+      id: {
+        ...(widget.value.props?.i18n?.id || {}),
+        fullTermsBody: nextTermsId
+      }
+    }
+  });
+}
+
+function updateDailyMaxDays(raw: number) {
+  if (!widget.value) return;
+  const days = Math.max(1, Math.min(14, Math.floor(raw) || 1));
+  const current = cloneSlides();
+  const updatedSlide1 = createDailyPassRulesSlides(days)[0];
+  current[0] = updatedSlide1;
+  editorStore.updateWidgetProps(widget.value.id, {
+    graphicMaxDays: days,
+    slides: current
+  });
+}
 
 const slides = computed<RulesBriefingSlide[]>(() => {
   const raw = Array.isArray(widget.value?.props?.slides) ? widget.value!.props.slides : [];

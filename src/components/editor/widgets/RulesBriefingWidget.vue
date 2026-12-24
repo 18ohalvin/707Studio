@@ -103,8 +103,8 @@
                     </g>
                   </g>
 
-                  <!-- Bottom Hairline Timeline: Max 4 Bookable Time Slots / Day -->
-                  <g transform="translate(0, 158)">
+                  <!-- Bottom Hairline Timeline: Timed Slots (Max N Slots/Day) OR Daily Pass (Max N Days + Re-Entry) -->
+                  <g v-if="!isDailyPassMode" transform="translate(0, 158)">
                     <line x1="28" y1="0" x2="284" y2="0" stroke="rgba(17,17,17,0.12)" stroke-width="0.5" />
                     <text x="28" y="21" fill="rgba(17,17,17,0.5)" font-size="7.5" font-weight="500" letter-spacing="0.1em">
                       {{ isId ? `MAKS ${graphicMaxSlots} SLOT / HARI` : `MAX ${graphicMaxSlots} SLOTS / DAY` }}
@@ -133,11 +133,41 @@
                       </text>
                     </g>
                   </g>
+                  <g v-else transform="translate(0, 158)">
+                    <line x1="28" y1="0" x2="284" y2="0" stroke="rgba(17,17,17,0.12)" stroke-width="0.5" />
+                    <text x="28" y="21" fill="rgba(17,17,17,0.5)" font-size="7.5" font-weight="500" letter-spacing="0.1em">
+                      {{ isId ? `MAKS ${graphicMaxDays} HARI / PASS` : `MAX ${graphicMaxDays} ${graphicMaxDays === 1 ? 'DAY' : 'DAYS'} / PASS` }}
+                    </text>
+                    <g v-for="(pill, idx) in dailyPassPills" :key="pill.label">
+                      <rect
+                        :x="pill.x"
+                        y="10"
+                        :width="pill.w"
+                        height="17"
+                        rx="4"
+                        :stroke="idx <= activeDailyPillIndex ? '#0D72CB' : 'rgba(17,17,17,0.2)'"
+                        :stroke-width="idx <= activeDailyPillIndex ? '0.9' : '0.6'"
+                        class="transition-all duration-500"
+                      />
+                      <text
+                        :x="pill.x + pill.w / 2"
+                        y="21"
+                        text-anchor="middle"
+                        :fill="idx <= activeDailyPillIndex ? '#0D72CB' : 'rgba(17,17,17,0.42)'"
+                        font-size="6.8"
+                        font-weight="500"
+                        letter-spacing="0.04em"
+                        class="transition-all duration-500"
+                      >
+                        {{ pill.label }}
+                      </text>
+                    </g>
+                  </g>
                 </svg>
               </template>
 
-              <!-- PRESET 2: Apple Precision Hairline Chronograph (0.5px ticks + 1.0px 45m Shopping / 15m Checkout arcs) -->
-              <template v-else-if="activeSlide.visualPreset === 'session_timer'">
+              <!-- PRESET 2A: Timed Slots — Apple Precision Hairline Chronograph (0.5px ticks + 1.0px 45m Shopping / 15m Checkout arcs) -->
+              <template v-else-if="activeSlide.visualPreset === 'session_timer' && !isDailyPassMode">
                 <svg class="w-full max-w-[345px] h-[244px] overflow-visible" viewBox="0 0 300 196" fill="none" aria-hidden="true">
                   <!-- Outer architectural reference ring (0.5px) -->
                   <circle cx="150" cy="94" r="76" stroke="rgba(17,17,17,0.12)" stroke-width="0.5" />
@@ -225,6 +255,101 @@
                   <!-- Bottom Hairline Note -->
                   <text x="150" y="188" text-anchor="middle" fill="rgba(17,17,17,0.44)" font-size="7.2" letter-spacing="0.08em">
                     {{ isId ? 'TANPA PERPANJANGAN WAKTU' : 'STRICT 1-HOUR · NO EXTENSIONS' }}
+                  </text>
+                </svg>
+              </template>
+
+              <!-- PRESET 2B: Daily Pass — Architectural Venue Portal (Scan IN -> Flexible Shopping -> Scan OUT + Re-Entry Loop) -->
+              <template v-else-if="activeSlide.visualPreset === 'session_timer' && isDailyPassMode">
+                <svg class="w-full max-w-[345px] h-[244px] overflow-visible" viewBox="0 0 312 196" fill="none" aria-hidden="true">
+                  <!-- Top Hairline Operating Hours Pill -->
+                  <g>
+                    <rect x="92" y="10" width="128" height="20" rx="10" stroke="rgba(17,17,17,0.2)" stroke-width="0.6" />
+                    <circle cx="105" cy="20" r="2.2" fill="#0D72CB" class="reentry-live-dot" />
+                    <text x="160" y="22.8" text-anchor="middle" fill="#111111" font-size="7.4" font-weight="500" letter-spacing="0.09em">
+                      {{ graphicOperatingHours }} WIB
+                    </text>
+                  </g>
+
+                  <!-- Center: Architectural Venue Floor Box with Open Left (IN) & Right (OUT) Portals -->
+                  <g>
+                    <!-- Subtle inner floor blueprint grid (0.5px) -->
+                    <rect x="106" y="47" width="100" height="72" rx="7" stroke="rgba(17,17,17,0.1)" stroke-width="0.5" stroke-dasharray="2.5 3" />
+                    <!-- Top & bottom structural walls + left/right wall segments leaving doorways open at y=69..97 -->
+                    <path d="M100 67V50C100 45.5 103.5 42 108 42H204C208.5 42 212 45.5 212 50V67" stroke="#111111" stroke-width="0.9" stroke-linecap="round" />
+                    <path d="M100 99V116C100 120.5 103.5 124 108 124H204C208.5 124 212 120.5 212 116V99" stroke="#111111" stroke-width="0.9" stroke-linecap="round" />
+                    <!-- Portal jamb tick marks -->
+                    <line x1="97" y1="67" x2="103" y2="67" stroke="#0D72CB" stroke-width="0.8" />
+                    <line x1="97" y1="99" x2="103" y2="99" stroke="#0D72CB" stroke-width="0.8" />
+                    <line x1="209" y1="67" x2="215" y2="67" stroke="#111111" stroke-width="0.7" />
+                    <line x1="209" y1="99" x2="215" y2="99" stroke="#111111" stroke-width="0.7" />
+
+                    <!-- Minimalist Shopping Bag Silhouette inside the Venue (gentle float) -->
+                    <g class="reentry-bag-float" transform="translate(156, 78)">
+                      <path d="M-15 -10H15L17 15C17 17.2 15.2 19 13 19H-13C-15.2 19 -17 17.2 -17 15L-15 -10Z" stroke="#111111" stroke-width="0.9" stroke-linejoin="round" />
+                      <path d="M-7 -10V-14.5C-7 -18.4 -3.9 -21.5 0 -21.5C3.9 -21.5 7 -18.4 7 -14.5V-10" stroke="#111111" stroke-width="0.85" stroke-linecap="round" />
+                      <line x1="-8" y1="3" x2="8" y2="3" stroke="rgba(17,17,17,0.22)" stroke-width="0.55" />
+                      <text x="0" y="13.5" text-anchor="middle" fill="rgba(17,17,17,0.52)" font-size="6.4" font-weight="500" letter-spacing="0.14em">
+                        {{ graphicBrandMark }}
+                      </text>
+                    </g>
+
+                    <!-- Calm Crowd-Control Flow Dots along Venue Base -->
+                    <g>
+                      <circle cx="144" cy="112" r="2" stroke="#111111" stroke-width="0.7" :fill="activeVenueTileIndex === 0 ? '#0D72CB' : 'none'" class="transition-all duration-500" />
+                      <circle cx="156" cy="112" r="2" stroke="#111111" stroke-width="0.7" :fill="activeVenueTileIndex === 1 ? '#0D72CB' : 'none'" class="transition-all duration-500" />
+                      <circle cx="168" cy="112" r="2" stroke="#111111" stroke-width="0.7" :fill="activeVenueTileIndex >= 2 ? '#0D72CB' : 'none'" class="transition-all duration-500" />
+                    </g>
+                  </g>
+
+                  <!-- Left Gate: SCAN IN Arrow gliding into Venue Portal (707 Blue) -->
+                  <g class="reentry-in-arrow">
+                    <text x="48" y="67" text-anchor="middle" fill="#0D72CB" font-size="7.4" font-weight="500" letter-spacing="0.08em">
+                      {{ isId ? 'SCAN MASUK' : 'SCAN IN' }}
+                    </text>
+                    <line x1="28" y1="83" x2="88" y2="83" stroke="#0D72CB" stroke-width="1" stroke-linecap="round" />
+                    <path d="M81 77.5L88.5 83L81 88.5" stroke="#0D72CB" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+                  </g>
+
+                  <!-- Right Gate: SCAN OUT Arrow gliding out of Venue Portal -->
+                  <g class="reentry-out-arrow">
+                    <text x="264" y="67" text-anchor="middle" fill="#111111" font-size="7.4" font-weight="500" letter-spacing="0.08em">
+                      {{ isId ? 'SCAN KELUAR' : 'SCAN OUT' }}
+                    </text>
+                    <line x1="224" y1="83" x2="284" y2="83" stroke="#111111" stroke-width="0.95" stroke-linecap="round" />
+                    <path d="M277 77.5L284.5 83L277 88.5" stroke="#111111" stroke-width="0.95" stroke-linecap="round" stroke-linejoin="round" />
+                  </g>
+
+                  <!-- Graceful Curved Re-Entry Return Arc (OUT -> IN) -->
+                  <g>
+                    <!-- Base hairline track -->
+                    <path
+                      d="M264 102V138C264 147 256 154 246 154H66C56 154 48 147 48 138V102"
+                      stroke="rgba(17,17,17,0.16)"
+                      stroke-width="0.65"
+                      stroke-linecap="round"
+                    />
+                    <!-- Animated 707 Blue re-entry flow sweep along return arc -->
+                    <path
+                      d="M264 102V138C264 147 256 154 246 154H66C56 154 48 147 48 138V102"
+                      stroke="#0D72CB"
+                      stroke-width="0.95"
+                      stroke-linecap="round"
+                      stroke-dasharray="78 260"
+                      class="reentry-loop-arc"
+                    />
+                    <!-- Return arrowhead pointing back up into SCAN IN -->
+                    <path d="M43.5 107.5L48 101L52.5 107.5" stroke="#0D72CB" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round" />
+                    <!-- Centered RE-ENTRY Pill resting cleanly on the return arc -->
+                    <rect x="114" y="144.5" width="84" height="19" rx="9.5" fill="#f2f2f2" stroke="#0D72CB" stroke-width="0.8" />
+                    <text x="156" y="156.5" text-anchor="middle" fill="#0D72CB" font-size="7" font-weight="500" letter-spacing="0.1em">
+                      {{ isId ? 'KELUAR-MASUK' : 'RE-ENTRY' }}
+                    </text>
+                  </g>
+
+                  <!-- Bottom Hairline Note -->
+                  <text x="156" y="186" text-anchor="middle" fill="rgba(17,17,17,0.44)" font-size="7" letter-spacing="0.08em">
+                    {{ isId ? 'PENGATURAN KAPASITAS · IKUTI ARAHAN PETUGAS' : 'CROWD CONTROL · FOLLOW STAFF GUIDANCE' }}
                   </text>
                 </svg>
               </template>
@@ -696,11 +821,29 @@ function localizedSlide(s: RulesBriefingSlide) {
 const showFullTermsLink = computed(() => props.widgetProps?.showFullTermsLink !== false);
 const showProgressBar = computed(() => props.widgetProps?.showProgressBar !== false);
 const showGraphic = computed(() => props.widgetProps?.showGraphic !== false);
+const isDailyPassMode = computed(() => props.widgetProps?.briefingMode === 'daily_pass');
 const graphicBrandMark = computed(() => String(props.widgetProps?.graphicBrandMark || '707').trim().toUpperCase().slice(0, 8) || '707');
 const graphicMaxSlots = computed(() => Math.max(1, Math.min(8, Number(props.widgetProps?.graphicMaxSlots) || 4)));
+const graphicMaxDays = computed(() => Math.max(1, Math.min(14, Number(props.widgetProps?.graphicMaxDays) || 2)));
+const graphicOperatingHours = computed(() => String(props.widgetProps?.graphicOperatingHours || '10:00 – 22:00').trim().slice(0, 18) || '10:00 – 22:00');
 const graphicShoppingMinutes = computed(() => Math.max(5, Math.min(180, Number(props.widgetProps?.graphicShoppingMinutes) || 45)));
 const graphicCheckoutMinutes = computed(() => Math.max(5, Math.min(60, Number(props.widgetProps?.graphicCheckoutMinutes) || 15)));
 const graphicTotalMinutes = computed(() => graphicShoppingMinutes.value + graphicCheckoutMinutes.value);
+
+const dailyPassPills = computed(() => {
+  if (graphicMaxDays.value <= 1) {
+    return [
+      { label: isId.value ? 'HARI 1' : 'DAY 1', x: 174, w: 48 },
+      { label: 'RE-ENTRY', x: 228, w: 56 }
+    ];
+  }
+  return [
+    { label: isId.value ? 'HARI 1' : 'DAY 1', x: 140, w: 41 },
+    { label: isId.value ? 'HARI 2' : 'DAY 2', x: 186, w: 41 },
+    { label: 'RE-ENTRY', x: 232, w: 52 }
+  ];
+});
+const activeDailyPillIndex = computed(() => cadenceTick.value % Math.max(1, dailyPassPills.value.length));
 
 // Static precision geometry data
 const demoSlotLabels = ['10:00', '11:00', '14:00', '15:00'];
@@ -1028,6 +1171,54 @@ const parsedTermsSections = computed<ParsedTermsSection[]>(() => {
   50% { transform: scale(1.08); opacity: 0.78; }
 }
 
+/* Slide 2B (Daily Pass): Open Venue Portal -> Scan IN -> Shop -> Scan OUT -> Re-Entry Loop (3.8s choreography) */
+.reentry-live-dot {
+  animation: reentry-dot-pulse 2.2s ease-in-out infinite;
+}
+
+@keyframes reentry-dot-pulse {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+
+.reentry-bag-float {
+  animation: reentry-bag-glide 3.8s cubic-bezier(0.32, 0, 0.2, 1) infinite;
+}
+
+@keyframes reentry-bag-glide {
+  0%, 100% { transform: translate(156px, 78px); }
+  45%, 65% { transform: translate(156px, 74px); }
+}
+
+.reentry-in-arrow {
+  animation: reentry-in-nudge 3.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes reentry-in-nudge {
+  0%, 100% { transform: translateX(-3px); opacity: 0.5; }
+  22%, 44% { transform: translateX(3px); opacity: 1; }
+  62% { transform: translateX(-2px); opacity: 0.45; }
+}
+
+.reentry-out-arrow {
+  animation: reentry-out-nudge 3.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes reentry-out-nudge {
+  0%, 34% { transform: translateX(-3px); opacity: 0.4; }
+  54%, 76% { transform: translateX(3px); opacity: 1; }
+  100% { transform: translateX(-3px); opacity: 0.4; }
+}
+
+.reentry-loop-arc {
+  animation: reentry-loop-sweep 3.8s linear infinite;
+}
+
+@keyframes reentry-loop-sweep {
+  0% { stroke-dashoffset: 260; }
+  100% { stroke-dashoffset: -78; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .phone-present-group,
   .phone-qr-laser,
@@ -1037,6 +1228,11 @@ const parsedTermsSections = computed<ParsedTermsSection[]>(() => {
   .timer-arc-shop,
   .timer-arc-pay,
   .chrono-hand-sweep,
+  .reentry-live-dot,
+  .reentry-bag-float,
+  .reentry-in-arrow,
+  .reentry-out-arrow,
+  .reentry-loop-arc,
   .claim-tag-swing,
   .receipt-rise-group,
   .seal-check-stroke,

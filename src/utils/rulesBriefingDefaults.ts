@@ -50,6 +50,113 @@ export const FF_FULL_TERMS_ID = `1. REGISTRASI & AKSES MASUK
 • Wajib mengikuti seluruh arahan petugas dan peraturan acara.
 • Penyelenggara berhak mengatur alur masuk, antrean, menolak e-pass tidak sah, serta mengubah S&K apabila diperlukan.`;
 
+export const FF_DAILY_PASS_TERMS_EN = `1. REGISTRATION & ENTRY
+• Register via the official event link or QR code to receive your personal QR e-pass.
+• Each e-pass is valid for 1 person only and cannot be shared or transferred.
+• Operating hours: 10:00 AM – 10:00 PM WIB daily. Choose up to 2 event dates per registration.
+• Present your QR e-pass at the entrance gate on your registered event date.
+
+2. FLEXIBLE SHOPPING & RE-ENTRY
+• Entry is flexible during operating hours (10:00 AM – 10:00 PM WIB) with no fixed 1-hour session limit.
+• Re-entry is allowed on your registered date — please scan Out at the exit gate when leaving and scan In upon return.
+• Entry flow and in-venue capacity are managed live on-site for crowd comfort and safety.
+
+3. EVENT REGULATIONS
+• No photography or videography inside the venue.
+• No outside food or beverages permitted.
+• Fitting rooms are not available during the sale.
+• Large bags, luggage, and bulky items are not permitted inside. Free baggage deposit with a numbered claim card is available.
+
+4. PURCHASE POLICY
+• All purchases are final — no exchanges or refunds.
+• Please inspect all items carefully before completing payment.
+
+5. GENERAL TERMS
+• Guests must follow all event staff instructions and venue regulations.
+• The organizer reserves the right to manage entry, crowd flow, refuse invalid e-passes, or amend these terms when necessary.`;
+
+export const FF_DAILY_PASS_TERMS_ID = `1. REGISTRASI & AKSES MASUK
+• Wajib mendaftar melalui tautan atau QR resmi acara untuk menerima e-pass QR pribadi.
+• Setiap e-pass berlaku untuk 1 orang dan tidak dapat dipindahtangankan.
+• Jam operasional: 10.00 – 22.00 WIB setiap hari. Pilih hingga 2 tanggal kunjungan per pendaftaran.
+• Tunjukkan e-pass QR Anda di pintu masuk pada tanggal acara yang terdaftar.
+
+2. BELANJA FLEKSIBEL & KELUAR-MASUK (RE-ENTRY)
+• Akses masuk fleksibel sepanjang jam operasional (10.00 – 22.00 WIB) tanpa batas sesi 1 jam.
+• Pengunjung diperbolehkan keluar-masuk di tanggal terdaftar — wajib scan Keluar di pintu keluar dan scan Masuk saat kembali.
+• Arus masuk dan kapasitas area diatur langsung di lokasi demi kenyamanan bersama.
+
+3. PERATURAN ACARA
+• Dilarang mengambil foto atau video di dalam area acara.
+• Dilarang membawa makanan dan minuman dari luar.
+• Fasilitas fitting room tidak tersedia selama acara berlangsung.
+• Tas besar, koper, dan barang bawaan besar tidak diperkenankan masuk. Tersedia penitipan tas gratis dengan kartu nomor pengambilan.
+
+4. KETENTUAN PEMBELIAN
+• Seluruh pembelian bersifat final — tidak berlaku penukaran maupun pengembalian barang atau dana.
+• Periksa kondisi dan pilihan barang dengan teliti sebelum membayar.
+
+5. KETENTUAN UMUM
+• Wajib mengikuti seluruh arahan petugas dan peraturan acara.
+• Penyelenggara berhak mengatur alur masuk, kepadatan area, menolak e-pass tidak sah, serta mengubah S&K apabila diperlukan.`;
+
+export function createDailyPassRulesSlides(maxDays = 2): RulesBriefingProps['slides'] {
+  const days = Math.max(1, Math.min(14, Math.floor(Number(maxDays) || 2)));
+  const defaults = createDefaultRulesBriefingProps().slides;
+  return [
+    {
+      id: 'slide_entry',
+      visualPreset: 'entry_qr',
+      eyebrow: '01 · ENTRY & DATES',
+      title: `1 QR · 1 PERSON\nMAX ${days} ${days === 1 ? 'DAY' : 'DAYS'} ACCESS`,
+      subtitle: `Register once and choose up to ${days} event ${days === 1 ? 'date' : 'dates'}.`,
+      points: [
+        'Unique QR e-pass for 1 person only — non-transferable.',
+        `Valid on your chosen event ${days === 1 ? 'date' : 'dates'} (max ${days} ${days === 1 ? 'day' : 'days'} per pass).`,
+        'Re-entry allowed on your valid day — scan In & Out at the gate.'
+      ],
+      i18n: {
+        id: {
+          eyebrow: '01 · AKSES & TANGGAL',
+          title: `1 QR · 1 ORANG\nMAKS ${days} HARI AKSES`,
+          subtitle: `Daftar sekali dan pilih hingga ${days} tanggal kunjungan.`,
+          points: [
+            'E-pass QR khusus untuk 1 orang — tidak dapat dipindahtangankan.',
+            `Berlaku pada tanggal pilihan Anda (maksimal ${days} hari per pass).`,
+            'Bisa keluar-masuk di hari yang sama — wajib scan Masuk & Keluar.'
+          ]
+        }
+      }
+    },
+    {
+      id: 'slide_session',
+      visualPreset: 'session_timer',
+      eyebrow: '02 · OPEN ENTRY & RE-ENTRY',
+      title: 'FLEXIBLE ENTRY\n10:00 – 22:00 WIB',
+      subtitle: 'Shop at your own pace during operating hours.',
+      points: [
+        'Open daily 10:00 – 22:00 WIB — no fixed 1-hour time slot.',
+        'Re-entry allowed on your registered date (scan Out when leaving).',
+        'Entry flow is managed live on-site for comfort and crowd control.'
+      ],
+      i18n: {
+        id: {
+          eyebrow: '02 · AKSES FLEKSIBEL & RE-ENTRY',
+          title: 'MASUK FLEKSIBEL\n10:00 – 22:00 WIB',
+          subtitle: 'Belanja lebih leluasa sepanjang jam operasional.',
+          points: [
+            'Buka setiap hari 10.00 – 22.00 WIB — tanpa batasan sesi 1 jam.',
+            'Bisa keluar-masuk di tanggal terdaftar (wajib scan Keluar saat pergi).',
+            'Arus masuk diatur langsung di lokasi untuk kenyamanan bersama.'
+          ]
+        }
+      }
+    },
+    defaults[2],
+    defaults[3]
+  ];
+}
+
 export function createDefaultRulesBriefingProps(): RulesBriefingProps {
   return {
     slides: [

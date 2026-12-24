@@ -3,8 +3,16 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import RulesBriefingWidget from '../components/editor/widgets/RulesBriefingWidget.vue';
+import RulesBriefingSetupSidebar from '../components/editor/RulesBriefingSetupSidebar.vue';
 import MobileArtboard from '../components/editor/MobileArtboard.vue';
-import { createDefaultRulesBriefingProps, FF_FULL_TERMS_EN, FF_FULL_TERMS_ID } from '../utils/rulesBriefingDefaults.ts';
+import {
+  createDefaultRulesBriefingProps,
+  createDailyPassRulesSlides,
+  FF_FULL_TERMS_EN,
+  FF_FULL_TERMS_ID,
+  FF_DAILY_PASS_TERMS_EN,
+  FF_DAILY_PASS_TERMS_ID
+} from '../utils/rulesBriefingDefaults.ts';
 import { auditCampaign } from '../utils/campaignAudit.ts';
 import { buildPageFlowLayout } from '../utils/pageFlowGraph.ts';
 import { useEditorStore } from '../stores/editorStore.ts';
@@ -213,5 +221,51 @@ describe('RulesBriefing Widget & F&F ON SURABAYA Interactive Flow', () => {
     expect(wrapper.find('.artboard-scroll-container').attributes('style')).toContain('padding-top: 8px');
     expect(wrapper.text()).toContain('GOT IT, NEXT');
     expect(wrapper.text()).not.toContain('BACK');
+  });
+
+  it('adapts Slide 1 & Slide 2 animations and copy when switched to Daily Pass mode (preserving Slide 3 & 4)', async () => {
+    const store = useEditorStore();
+    const defaults = createDefaultRulesBriefingProps();
+    defaults.slides[2].title = 'CUSTOM VENUE RULES';
+    store.pages[0].widget_tree = [
+      { id: 'w-rules-dp', type: 'RulesBriefing', props: defaults } as any
+    ];
+    store.selectedWidgetId = 'w-rules-dp';
+
+    const sidebar = mount(RulesBriefingSetupSidebar, {
+      props: { isOpen: true }
+    });
+    const dailyBtn = sidebar.findAll('button').find(b => b.text().includes('Daily Pass'));
+    expect(dailyBtn).toBeTruthy();
+    await dailyBtn!.trigger('click');
+
+    const updatedProps = store.pages[0].widget_tree[0].props;
+    expect(updatedProps.briefingMode).toBe('daily_pass');
+    expect(updatedProps.graphicMaxDays).toBe(2);
+    expect(updatedProps.slides[0].title).toContain('MAX 2 DAYS');
+    expect(updatedProps.slides[1].title).toContain('10:00 – 22:00 WIB');
+    expect(updatedProps.slides[2].title).toBe('CUSTOM VENUE RULES');
+    expect(updatedProps.fullTermsBody).toBe(FF_DAILY_PASS_TERMS_EN);
+    expect(updatedProps.i18n?.id?.fullTermsBody).toBe(FF_DAILY_PASS_TERMS_ID);
+    sidebar.unmount();
+
+    const widget = mount(RulesBriefingWidget, {
+      props: { widgetProps: { ...updatedProps, slides: createDailyPassRulesSlides(2) }, isLive: true, guestLocale: 'en' }
+    });
+    expect(widget.text()).toContain('MAX 2 DAYS / PASS');
+    expect(widget.text()).toContain('DAY 1');
+    expect(widget.text()).toContain('DAY 2');
+    expect(widget.text()).toContain('RE-ENTRY');
+    expect(widget.text()).not.toContain('MAX 4 SLOTS');
+
+    const nextBtn = widget.findAll('button').find(b => b.text().includes('GOT IT, NEXT'));
+    await nextBtn!.trigger('click');
+    expect(widget.text()).toContain('10:00 – 22:00 WIB');
+    expect(widget.text()).toContain('SCAN IN');
+    expect(widget.text()).toContain('SCAN OUT');
+    expect(widget.text()).toContain('RE-ENTRY');
+    expect(widget.text()).toContain('CROWD CONTROL');
+    expect(widget.text()).not.toContain('STRICT 1-HOUR');
+    widget.unmount();
   });
 });

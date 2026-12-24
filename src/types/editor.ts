@@ -51,6 +51,11 @@ export interface RulesBriefingSlide {
 
 export interface RulesBriefingProps {
   slides: RulesBriefingSlide[];
+  /** Visual & copy preset mode: 'timed_slots' (1-hour slots) or 'daily_pass' (flexible daily entry + re-entry). */
+  briefingMode?: 'timed_slots' | 'daily_pass';
+  graphicMaxSlots?: number;
+  graphicMaxDays?: number;
+  graphicOperatingHours?: string;
   nextButtonLabel?: string;
   agreeSlideLabel?: string;
   fullTermsLinkLabel?: string;
