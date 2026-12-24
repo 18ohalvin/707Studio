@@ -318,6 +318,8 @@ export interface ChoiceOption {
   id: string;
   label: string;
   sublabel?: string;
+  /** Canonical YYYY-MM-DD when generated from Project Settings Event Dates. */
+  dateIso?: string;
   description?: string;
   slotsCapacity?: number | string;
   /** Explicitly disables capacity limit for this option even when a default capacity is set. */

@@ -187,6 +187,89 @@
 
       <!-- Options Manager -->
       <div class="content-stretch flex flex-col gap-[14px] items-start p-[24px] pt-[20px] shrink-0 w-full">
+        <!-- Option Source Switcher (Custom vs Project Event Dates) -->
+        <div v-if="!isDisclaimerVariant" class="flex flex-col gap-[10px] w-full">
+          <div class="flex items-center justify-between w-full gap-2">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <p class="font-707 font-medium text-[13px] leading-[18px] text-black truncate">
+                {{ pick('Option Type', 'Tipe Pilihan') }}
+              </p>
+              <InfoHint :text="pick('Type custom options manually or auto-fill directly from Project Settings event dates.', 'Ketik pilihan manual atau isi otomatis dari tanggal acara di Pengaturan Proyek.')" />
+            </div>
+            <div class="flex gap-[6px] items-center shrink-0">
+              <button
+                type="button"
+                @click="setOptionsSource('custom')"
+                :class="optionsSource === 'custom' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
+                class="px-2.5 h-[30px] rounded-[6px] flex items-center justify-center font-707 text-[11.5px] whitespace-nowrap cursor-pointer"
+              >
+                {{ pick('Custom', 'Manual') }}
+              </button>
+              <button
+                type="button"
+                @click="setOptionsSource('event_dates')"
+                :class="optionsSource === 'event_dates' ? 'apple-glass-btn-dark font-medium shadow-sm' : 'apple-glass-btn'"
+                class="px-2.5 h-[30px] rounded-[6px] flex items-center justify-center gap-1 font-707 text-[11.5px] whitespace-nowrap cursor-pointer"
+              >
+                <Calendar class="w-3 h-3" />
+                <span>{{ pick('Event Dates', 'Tanggal Acara') }}</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Project Settings Event Dates Sync Card -->
+          <div
+            v-if="optionsSource === 'event_dates'"
+            class="flex flex-col gap-[8px] p-[12px] rounded-[10px] bg-black/[0.03] border border-black/[0.08] w-full"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-707 font-medium text-[10.5px] uppercase tracking-[0.05em] text-black/55">
+                {{ pick('Project Settings Dates', 'Tanggal di Pengaturan Proyek') }}
+              </span>
+              <span v-if="syncedCampaignDates" class="font-707 text-[10px] font-medium text-[#0D72CB]">
+                {{ pick('{n} days', '{n} hari', { n: syncedCampaignDateList.length }) }}
+              </span>
+            </div>
+            <p class="font-707 font-medium text-[12px] text-black leading-[16px]">
+              {{ syncedCampaignDateLabel }}
+            </p>
+            <div class="flex flex-wrap items-center gap-[8px] pt-[2px]">
+              <button
+                v-if="syncedCampaignDates"
+                type="button"
+                @click="syncOptionsFromProjectDates(false)"
+                class="apple-glass-btn-dark px-2.5 h-[26px] rounded-[6px] font-707 text-[11px] font-medium cursor-pointer"
+              >
+                {{ pick('Sync All Dates', 'Sinkron Semua') }}
+              </button>
+              <button
+                v-if="syncedCampaignDates && upcomingCampaignDateList.length > 0 && upcomingCampaignDateList.length < syncedCampaignDateList.length"
+                type="button"
+                @click="syncOptionsFromProjectDates(true)"
+                class="apple-glass-btn px-2.5 h-[26px] rounded-[6px] font-707 text-[11px] font-medium cursor-pointer"
+              >
+                {{ pick('From Today Only ({n})', 'Mulai Hari Ini ({n})', { n: upcomingCampaignDateList.length }) }}
+              </button>
+              <button
+                type="button"
+                @click="openProjectSettingsDates"
+                class="font-707 text-[11px] font-medium text-black/65 hover:text-black underline underline-offset-2 bg-transparent border-0 p-0 cursor-pointer"
+              >
+                {{ pick('Edit dates', 'Ubah tanggal') }}
+              </button>
+            </div>
+            <label class="flex items-center justify-between gap-2 pt-[6px] border-t border-black/[0.06] cursor-pointer">
+              <span class="font-707 text-[11.5px] text-black">{{ pick('Auto-disable past dates (WIB)', 'Nonaktifkan tanggal lewat (WIB)') }}</span>
+              <input
+                type="checkbox"
+                :checked="hidePastDateOptions"
+                @change="setHidePastDateOptions(($event.target as HTMLInputElement).checked)"
+                class="size-[14px] accent-black cursor-pointer shrink-0"
+              />
+            </label>
+          </div>
+        </div>
+
         <div class="flex items-center justify-between w-full">
           <p class="font-707 font-medium text-[13px] leading-[18px] text-black">
             {{
@@ -925,6 +1008,12 @@ import InfoHint from '../common/InfoHint.vue';
 import AutoGrowTextarea from '../common/AutoGrowTextarea.vue';
 import InspectorSection from './InspectorSection.vue';
 import AiRefineButton from './AiRefineButton.vue';
+import {
+  resolveCampaignDatesFromEventConfig,
+  generateDatesInRange,
+  formatIsoDateShort,
+  getTodayIsoInTz
+} from '../../../server/src/timeSlotHelpers.ts';
 import { 
   X,
   Plus, 
@@ -1019,6 +1108,104 @@ function updateOptionDate(index: number, part: 'day' | 'month' | 'year', val: st
 
 const editorStore = useEditorStore();
 const { pick } = useI18n();
+
+const campaignEventConfig = computed(() =>
+  editorStore.pages[0]?.page_settings?.eventConfig || editorStore.currentPage?.page_settings?.eventConfig || null
+);
+
+const syncedCampaignDates = computed(() =>
+  resolveCampaignDatesFromEventConfig(campaignEventConfig.value)
+);
+
+const syncedCampaignDateList = computed<string[]>(() => {
+  const range = syncedCampaignDates.value;
+  if (!range) return [];
+  return generateDatesInRange(range.startDate, range.endDate);
+});
+
+const upcomingCampaignDateList = computed<string[]>(() => {
+  const todayIso = getTodayIsoInTz(new Date(), 'Asia/Jakarta');
+  return syncedCampaignDateList.value.filter(d => d >= todayIso);
+});
+
+const syncedCampaignDateLabel = computed(() => {
+  const dates = syncedCampaignDates.value;
+  if (!dates) {
+    return pick('Not set in Project Settings yet', 'Belum diatur di Pengaturan Proyek');
+  }
+  if (dates.startDate === dates.endDate) {
+    return formatIsoDateShort(dates.startDate, 'en');
+  }
+  return `${formatIsoDateShort(dates.startDate, 'en')} – ${formatIsoDateShort(dates.endDate, 'en')}`;
+});
+
+const optionsSource = computed<'custom' | 'event_dates'>(() =>
+  currentWidget.value?.props?.optionsSource === 'event_dates' ? 'event_dates' : 'custom'
+);
+
+const hidePastDateOptions = computed<boolean>(() =>
+  currentWidget.value?.props?.hidePastDateOptions !== false
+);
+
+function openProjectSettingsDates() {
+  editorStore.isProjectSettingsOpen = true;
+}
+
+function setHidePastDateOptions(val: boolean) {
+  if (!currentWidget.value) return;
+  editorStore.updateWidgetProps(currentWidget.value.id, { hidePastDateOptions: val });
+}
+
+function syncOptionsFromProjectDates(fromTodayOnly = false) {
+  if (!currentWidget.value) return;
+  const dateList = fromTodayOnly && upcomingCampaignDateList.value.length > 0
+    ? upcomingCampaignDateList.value
+    : syncedCampaignDateList.value;
+  if (dateList.length === 0) {
+    editorStore.updateWidgetProps(currentWidget.value.id, { optionsSource: 'event_dates' });
+    return;
+  }
+
+  const existing = (currentWidget.value.props.options || []) as ChoiceOption[];
+  const existingByIso = new Map<string, ChoiceOption>();
+  for (const opt of existing) {
+    if (opt.dateIso) existingByIso.set(opt.dateIso, opt);
+  }
+
+  const isDetailed = variant.value === 'detailed-card';
+  const nextOptions: ChoiceOption[] = dateList.map((dateIso) => {
+    const prev = existingByIso.get(dateIso);
+    const fullLabel = formatIsoDateShort(dateIso, 'en'); // e.g. "Thu, 24 Dec 2026"
+    const dateOnlySublabel = fullLabel.replace(/^[A-Za-z]+,\s*/, ''); // e.g. "24 Dec 2026"
+    return {
+      ...(prev || {}),
+      id: prev?.id || `opt_date_${dateIso}`,
+      dateIso,
+      label: prev?.label || fullLabel,
+      ...(isDetailed ? { sublabel: prev?.sublabel || dateOnlySublabel } : {})
+    };
+  });
+
+  const validIds = new Set(nextOptions.map(o => o.id));
+  const nextSelected = ((currentWidget.value.props.selectedValues || []) as string[]).filter(id => validIds.has(id));
+
+  editorStore.updateWidgetProps(currentWidget.value.id, {
+    optionsSource: 'event_dates',
+    hidePastDateOptions: currentWidget.value.props.hidePastDateOptions ?? true,
+    options: nextOptions,
+    selectedValues: nextSelected
+  });
+}
+
+function setOptionsSource(source: 'custom' | 'event_dates') {
+  if (!currentWidget.value) return;
+  if (source === 'event_dates') {
+    const hasUpcomingSubset = upcomingCampaignDateList.value.length > 0 && upcomingCampaignDateList.value.length < syncedCampaignDateList.value.length;
+    syncOptionsFromProjectDates(hasUpcomingSubset);
+    return;
+  }
+  editorStore.updateWidgetProps(currentWidget.value.id, { optionsSource: 'custom' });
+}
 const sidebarRef = ref<HTMLElement | null>(null);
 const titleDropdownRef = ref<HTMLElement | null>(null);
 const optionDropdownRef = ref<HTMLElement | null>(null);

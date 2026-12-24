@@ -5986,7 +5986,7 @@ import HeroSlideshowLayer from './widgets/HeroSlideshowLayer.vue';
 import TimeSlotPickerWidget from './widgets/TimeSlotPickerWidget.vue';
 import RulesBriefingWidget from './widgets/RulesBriefingWidget.vue';
 import SlideConfirmButton from './widgets/SlideConfirmButton.vue';
-import { parseTimeSlotOptionId, formatIsoDateShort } from '../../../server/src/timeSlotHelpers.ts';
+import { parseTimeSlotOptionId, formatIsoDateShort, getTodayIsoInTz } from '../../../server/src/timeSlotHelpers.ts';
 import { ENGRAVING_SAMPLE_ITEMS, resolveEngravingFont } from '../../utils/engravingDefaults.ts';
 import VerificationOrbOverlay from './widgets/VerificationOrbOverlay.vue';
 import { FIGMA_ASSETS } from '../../constants/figmaAssets.ts';
@@ -6900,6 +6900,10 @@ function placeStatusOf(widget: any, opt: any): PlaceStatus {
 function isChoiceOptionDisabled(widget: any, opt: any): boolean {
   if (!opt) return false;
   if (opt.disabled) return true;
+  if (props.isLivePage && widget?.props?.hidePastDateOptions !== false && opt.dateIso) {
+    const todayIso = getTodayIsoInTz(new Date(), 'Asia/Jakarta');
+    if (String(opt.dateIso) < todayIso) return true;
+  }
   return !placeStatusOf(widget, opt).selectable;
 }
 
