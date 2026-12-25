@@ -160,6 +160,70 @@ export async function findProject(id: string): Promise<any | null> {
   return readDataFile<any[]>('pages.json', []).find(p => p.id === id) || null;
 }
 
+const GATE_PAGE_IDS_CACHE_TTL_MS = 15_000;
+const gatePageIdsCache = new Map<string, { at: number; ids: string[] }>();
+
+const ENTRY_PROJECT_CACHE_TTL_MS = 10_000;
+const entryProjectMetaCache = new Map<string, { at: number; project: any | null }>();
+
+async function loadProjectPageIdsForSingle(projectId: string, strict = false): Promise<string[]> {
+  const hit = gatePageIdsCache.get(projectId);
+  if (hit && Date.now() - hit.at < GATE_PAGE_IDS_CACHE_TTL_MS) return hit.ids;
+  if (getDbStatus().isConnected || strict) {
+    try {
+      const result = await pool.query(
+        `SELECT id,
+                COALESCE(
+                  (SELECT jsonb_agg(pg->>'id')
+                     FROM jsonb_array_elements(CASE WHEN jsonb_typeof(pages) = 'array' THEN pages ELSE '[]'::jsonb END) pg
+                    WHERE pg->>'id' IS NOT NULL),
+                  '[]'::jsonb
+                ) AS page_ids
+           FROM pages
+          WHERE id = $1
+          LIMIT 1`,
+        [projectId]
+      );
+      const row = result.rows[0];
+      const ids = row
+        ? [String(row.id), ...(Array.isArray(row.page_ids) ? row.page_ids.map(String) : [])].filter(Boolean)
+        : [];
+      gatePageIdsCache.set(projectId, { at: Date.now(), ids });
+      return ids;
+    } catch (err: any) {
+      console.error('[Access] Could not read gate project page IDs:', err.message);
+      if (strict) throw err;
+    }
+  }
+  const found = readDataFile<any[]>('pages.json', []).find(p => String(p.id) === projectId);
+  const ids = found ? projectPageIds(found) : [];
+  gatePageIdsCache.set(projectId, { at: Date.now(), ids });
+  return ids;
+}
+
+/** Lightweight project list carrying only access metadata + page IDs (never the multi-MB widget trees). */
+async function loadAllProjectsLight(strict = false): Promise<any[]> {
+  if (getDbStatus().isConnected || strict) {
+    try {
+      const result = await pool.query(
+        `SELECT id, brand_slug, owner_id, owner_email, collaborators, access_mode, status, live_version,
+                COALESCE(
+                  (SELECT jsonb_agg(pg->>'id')
+                     FROM jsonb_array_elements(CASE WHEN jsonb_typeof(pages) = 'array' THEN pages ELSE '[]'::jsonb END) pg
+                    WHERE pg->>'id' IS NOT NULL),
+                  '[]'::jsonb
+                ) AS page_ids
+           FROM pages`
+      );
+      return result.rows;
+    } catch (err: any) {
+      console.error('[Access] Could not read projects (light):', err.message);
+      if (strict) throw err;
+    }
+  }
+  return readDataFile<any[]>('pages.json', []);
+}
+
 /**
  * Page ids whose submissions this account may read (or modify when `write: true`).
  * null means unrestricted (superadmin).
@@ -169,11 +233,26 @@ export async function accessiblePageIds(
   opts: { strict?: boolean; write?: boolean } = {}
 ): Promise<Set<string> | null> {
   if (isSuperAdminClaims(claims)) return null;
+
+  // Fast path for Gate Staff scanners: JWT already binds them to a single project — never scan all projects.
+  if (claims.role === 'gate') {
+    if (opts.write || !claims.project) return new Set<string>();
+    const ids = await loadProjectPageIdsForSingle(String(claims.project), opts.strict);
+    return new Set(ids);
+  }
+
   const ids = new Set<string>();
   const check = opts.write ? canEditProject : canAccessProject;
-  (await loadAllProjects(opts.strict))
+  (await loadAllProjectsLight(opts.strict))
     .filter(p => check(claims, p))
-    .forEach(p => projectPageIds(p).forEach(id => ids.add(id)));
+    .forEach(p => {
+      if (Array.isArray(p.page_ids)) {
+        if (p.id) ids.add(String(p.id));
+        p.page_ids.forEach((id: any) => id && ids.add(String(id)));
+      } else {
+        projectPageIds(p).forEach(id => ids.add(id));
+      }
+    });
   return ids;
 }
 
@@ -200,17 +279,26 @@ export async function findProjectForEntry(
 ): Promise<any | null> {
   if (!pageId) return null;
   if (useDb) {
+    if (!includeDesign) {
+      const hit = entryProjectMetaCache.get(pageId);
+      if (hit && Date.now() - hit.at < ENTRY_PROJECT_CACHE_TTL_MS) return hit.project;
+    }
     const eventConfigExpr = `COALESCE(live_snapshot->'page_settings'->'eventConfig', live_snapshot->'pages'->0->'page_settings'->'eventConfig', page_settings->'eventConfig', pages->0->'page_settings'->'eventConfig') AS event_config`;
     const columns = includeDesign
       ? `id, brand_slug, slug, owner_id, owner_email, status, live_version, pages, page_settings, widget_tree, live_snapshot, ${eventConfigExpr}`
       : `id, brand_slug, slug, owner_id, owner_email, status, live_version, ${eventConfigExpr}`;
     const direct = await pool.query(`SELECT ${columns} FROM pages WHERE id = $1 LIMIT 1`, [pageId]);
-    if (direct.rows[0]) return direct.rows[0];
+    if (direct.rows[0]) {
+      if (!includeDesign) entryProjectMetaCache.set(pageId, { at: Date.now(), project: direct.rows[0] });
+      return direct.rows[0];
+    }
     const viaFunnelPage = await pool.query(
       `SELECT ${columns} FROM pages WHERE pages @> $1::jsonb OR COALESCE(live_snapshot->'pages', '[]'::jsonb) @> $1::jsonb LIMIT 1`,
       [JSON.stringify([{ id: pageId }])]
     );
-    return viaFunnelPage.rows[0] || null;
+    const found = viaFunnelPage.rows[0] || null;
+    if (!includeDesign) entryProjectMetaCache.set(pageId, { at: Date.now(), project: found });
+    return found;
   }
   const all = readDataFile<any[]>('pages.json', []);
   const foundMem = all.find(p => p.id === pageId) || all.find(p => projectPageIds(p).includes(pageId)) || null;

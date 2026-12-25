@@ -49,49 +49,63 @@ export function useCampaignGuests(opts: { pollMs?: number; requireProject?: bool
   }
 
   let requestSeq = 0;
-  async function refresh(): Promise<number | null> {
+  let inFlightRefresh: Promise<number | null> | null = null;
+  async function refresh(force = false): Promise<number | null> {
     if (pageIds.value && pageIds.value.length === 0) {
       rows.value = [];
       isInitialLoad.value = false;
       lastSyncedAt.value = Date.now();
       return 0;
     }
+    // Prevent overlapping multi-MB guest list downloads from saturating the browser connection pool
+    if (inFlightRefresh && !force) return inFlightRefresh;
     const seq = ++requestSeq;
     isLoading.value = true;
-    try {
-      const data = await fetchSubmissions(pageIds.value);
-      if (seq !== requestSeq) return null; // a newer campaign selection superseded this request
-      rows.value = data;
-      loadError.value = '';
-      lastSyncedAt.value = Date.now();
-      return data.length;
-    } catch (err: any) {
-      if (seq !== requestSeq) return null;
-      const msg = String(err?.message || '');
-      const isDraftOrNotFound =
-        err?.status === 404 ||
-        msg.includes('404') ||
-        (selectedProject.value && (selectedProject.value.status === 'draft' || !selectedProject.value.status) && msg.includes('401'));
-      if (isDraftOrNotFound) {
-        rows.value = [];
+    const run = (async (): Promise<number | null> => {
+      try {
+        const data = await fetchSubmissions(pageIds.value);
+        if (seq !== requestSeq) return null; // a newer campaign selection superseded this request
+        rows.value = data;
         loadError.value = '';
         lastSyncedAt.value = Date.now();
-        return 0;
+        return data.length;
+      } catch (err: any) {
+        if (seq !== requestSeq) return null;
+        const msg = String(err?.message || '');
+        const isDraftOrNotFound =
+          err?.status === 404 ||
+          msg.includes('404') ||
+          (selectedProject.value && (selectedProject.value.status === 'draft' || !selectedProject.value.status) && msg.includes('401'));
+        if (isDraftOrNotFound) {
+          rows.value = [];
+          loadError.value = '';
+          lastSyncedAt.value = Date.now();
+          return 0;
+        }
+        loadError.value = msg ? `Couldn't reach the guest database (${msg}).` : "Couldn't reach the guest database.";
+        return null;
+      } finally {
+        if (seq === requestSeq) {
+          isLoading.value = false;
+          isInitialLoad.value = false;
+          inFlightRefresh = null;
+        }
       }
-      loadError.value = msg ? `Couldn't reach the guest database (${msg}).` : "Couldn't reach the guest database.";
-      return null;
-    } finally {
-      if (seq === requestSeq) {
-        isLoading.value = false;
-        isInitialLoad.value = false;
-      }
-    }
+    })();
+    inFlightRefresh = run;
+    return run;
   }
 
   function mergeRows(updated: Submission[]) {
     if (!updated.length) return;
     const byId = new Map(updated.map(u => [u.id, u]));
-    rows.value = rows.value.map(r => byId.get(r.id) || r);
+    const existingIds = new Set<string>();
+    const next = rows.value.map(r => {
+      existingIds.add(r.id);
+      return byId.get(r.id) || r;
+    });
+    const unseen = updated.filter(u => !existingIds.has(u.id));
+    rows.value = unseen.length ? [...unseen, ...next] : next;
   }
 
   function removeRows(ids: string[]) {
@@ -101,7 +115,7 @@ export function useCampaignGuests(opts: { pollMs?: number; requireProject?: bool
 
   watch(() => pageIds.value?.join(','), () => {
     isInitialLoad.value = rows.value.length === 0;
-    refresh();
+    refresh(true);
   });
 
   let pollTimer: ReturnType<typeof setInterval> | null = null;

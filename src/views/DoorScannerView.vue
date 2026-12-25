@@ -198,7 +198,7 @@ function handleSignOut() {
 
 const todayFormatted = computed(() => getTodayDateStrings().formattedShort);
 
-const { rows, loadError, selectedProjectId, selectedProject, pageIds, refresh, mergeRows } = useCampaignGuests({ pollMs: 2500, requireProject: true });
+const { rows, loadError, selectedProjectId, selectedProject, pageIds, refresh, mergeRows } = useCampaignGuests({ pollMs: 12000, requireProject: true });
 
 const vipConfig = computed(() => extractCampaignVipConfig(selectedProject.value?.pages, selectedProject.value?.widget_tree));
 

@@ -129,8 +129,15 @@ function mergeQueueSettings(stored: Partial<QueueSettings> = {}, existing: Queue
   };
 }
 
-/** Get queue settings for a specific campaign / page */
-export async function getQueueSettings(pageId: string): Promise<QueueSettings> {
+const QUEUE_SETTINGS_CACHE_TTL_MS = 5_000;
+const queueSettingsCache = new Map<string, { at: number; value: QueueSettings }>();
+
+/** Get queue settings for a specific campaign / page (short 5s TTL cache; immediately updated on save). */
+export async function getQueueSettings(pageId: string, opts?: { fresh?: boolean }): Promise<QueueSettings> {
+  if (!opts?.fresh && pageId) {
+    const hit = queueSettingsCache.get(pageId);
+    if (hit && Date.now() - hit.at < QUEUE_SETTINGS_CACHE_TTL_MS) return hit.value;
+  }
   try {
     if (getDbStatus().isConnected) {
       // Live queue state has its own table: the editor re-saves a project's whole
@@ -143,12 +150,16 @@ export async function getQueueSettings(pageId: string): Promise<QueueSettings> {
         const res = await pool.query('SELECT page_settings FROM pages WHERE id = $1', [pageId]);
         stored = res.rows[0]?.page_settings?.queue_settings || {};
       }
-      return mergeQueueSettings(stored || {});
+      const merged = mergeQueueSettings(stored || {});
+      if (pageId) queueSettingsCache.set(pageId, { at: Date.now(), value: merged });
+      return merged;
     } else {
       const pages = readDataFile<any[]>('pages.json', []);
       const p = pages.find(item => item.id === pageId);
       const settings = p?.page_settings || {};
-      return mergeQueueSettings(settings.queue_settings || {});
+      const merged = mergeQueueSettings(settings.queue_settings || {});
+      if (pageId) queueSettingsCache.set(pageId, { at: Date.now(), value: merged });
+      return merged;
     }
   } catch (err) {
     console.warn('[QueueManager] Could not read queue settings, using defaults:', err);
@@ -158,8 +169,9 @@ export async function getQueueSettings(pageId: string): Promise<QueueSettings> {
 
 /** Save updated queue settings */
 export async function saveQueueSettings(pageId: string, updates: Partial<QueueSettings>): Promise<QueueSettings> {
-  const current = await getQueueSettings(pageId);
+  const current = await getQueueSettings(pageId, { fresh: true });
   const merged = mergeQueueSettings(updates, current);
+  if (pageId) queueSettingsCache.set(pageId, { at: Date.now(), value: merged });
 
   try {
     if (getDbStatus().isConnected) {

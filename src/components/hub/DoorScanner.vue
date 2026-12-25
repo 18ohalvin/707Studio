@@ -2194,9 +2194,9 @@ const { pick } = useI18n();
 const isDark = computed(() => props.dark ?? themeStore.isDark);
 const mutedClass = computed(() => isDark.value ? 'text-white/50' : 'text-[#6e6e73]');
 
-const HOLD_OK_MS = 1400;
+const HOLD_OK_MS = 1200;
 const HOLD_PROBLEM_MS = 3200;
-const MIN_VERIFY_MS = 2000;
+const MIN_VERIFY_MS = 350;
 
 const KEY_ROWS = [
   ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'],
@@ -3517,8 +3517,11 @@ async function submitCode(raw: string, partySize: number = 1, loaderStartedAt?: 
     const res = await checkInCode(code, props.pageIds, resolvedMode, effectiveOperator.value, partySize);
     await minBeat();
     const guest = res.data || null;
-    if (guest) emit('updated', [guest]);
-    emit('refresh');
+    if (guest) {
+      emit('updated', [guest]);
+    } else {
+      emit('refresh');
+    }
     const rawKind = res.result as ScanKind;
     const isRedeemed = rawKind === 'redeemed' || Boolean(res.counterRedeem);
     const kind: ScanKind = isRedeemed ? 'admitted' : rawKind;
