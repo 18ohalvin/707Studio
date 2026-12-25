@@ -852,7 +852,7 @@ import {
   fetchAllowlistApi,
   createDefaultCampaignRules,
   mergeFrontendCampaignRules,
-  totalInsideGuests,
+  totalInsideGuestsToday,
   normalizeStatus,
   normalizeWhatsAppNumber,
   formatWhatsAppDisplay,
@@ -1291,7 +1291,7 @@ const form = reactive<QueueSettingsData>({
 /* Live Headcount Computations */
 const insideCount = computed(() => {
   if (props.rows && props.rows.length) {
-    return totalInsideGuests(props.rows);
+    return totalInsideGuestsToday(props.rows);
   }
   return 0;
 });

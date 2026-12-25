@@ -5,6 +5,11 @@
  */
 import { apiJson, getToken } from '../../services/apiClient.ts';
 import { extractBookedTimeSlotDates } from '../../../server/src/timeSlotHelpers.ts';
+import {
+  extractRowCalendarDate,
+  isRowDateMatchingToday,
+  isGuestCurrentlyInsideToday
+} from '../../../server/src/doorScanPolicy.ts';
 
 export interface Submission {
   id: string;
@@ -458,33 +463,6 @@ export function getTodayDateStrings(refDate: Date = new Date()): {
   };
 }
 
-function stringifyDateField(raw: unknown): string {
-  if (raw === null || raw === undefined) return '';
-  if (typeof raw === 'string' || typeof raw === 'number') return String(raw).trim();
-  if (Array.isArray(raw)) {
-    const parts = raw.map(stringifyDateField).filter(Boolean);
-    return parts.join(' · ').trim();
-  }
-  if (typeof raw === 'object') {
-    const o = raw as Record<string, unknown>;
-    const pieces = [o.sublabel, o.date, o.label, o.value, o.name]
-      .map(v => (typeof v === 'string' || typeof v === 'number' ? String(v).trim() : ''))
-      .filter(Boolean);
-    return Array.from(new Set(pieces)).join(' · ').trim();
-  }
-  return '';
-}
-
-function looksLikeExplicitCalendarDate(text: string): boolean {
-  const t = text.trim();
-  if (!t) return false;
-  if (/\b\d{4}-\d{1,2}-\d{1,2}\b/.test(t)) return true;
-  if (/\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b/.test(t)) return true;
-  if (/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/i.test(t) && /\b\d{1,2}\b/.test(t)) return true;
-  const parsed = new Date(t);
-  return !isNaN(parsed.getTime()) && /\d/.test(t);
-}
-
 /** Extracts the target event date assigned to a guest submission. */
 export function extractSubmissionDate(r: Submission): string {
   // Booked time slots are the real validity; event_date only records the day the guest registered.
@@ -493,26 +471,10 @@ export function extractSubmissionDate(r: Submission): string {
     return slotDates.map(d => getTodayDateStrings(new Date(`${d}T00:00:00`)).formattedShort).join(', ');
   }
 
-  const fd = r.form_data || {};
-  const candidates = [
-    fd.event_iso_date,
-    fd.event_date,
-    fd.eventDate,
-    fd['Event Date'],
-    fd['Date'],
-    fd['Access Valid For']
-  ];
-  for (const c of candidates) {
-    const text = stringifyDateField(c);
-    if (text && looksLikeExplicitCalendarDate(text)) return text;
-  }
-
-  if (Array.isArray(fd.selected_sessions) && fd.selected_sessions.length > 0) {
-    for (const s of fd.selected_sessions) {
-      const sub = stringifyDateField(s);
-      if (sub && looksLikeExplicitCalendarDate(sub)) return sub;
-    }
-  }
+  // Guest-selected calendar dates (e.g. MultipleChoice multi-day picks in "Access Valid For")
+  // win over registration-day event_iso_date / event_date via the shared backend policy helper.
+  const explicitDate = extractRowCalendarDate(r.form_data);
+  if (explicitDate) return explicitDate;
 
   if (r.created_at) {
     const created = new Date(r.created_at);
@@ -526,64 +488,20 @@ export function extractSubmissionDate(r: Submission): string {
 
 /** Verifies whether a submission is explicitly stamped or registered for 'today'. */
 export function isSubmissionForToday(r: Submission, refDate: Date = new Date()): boolean {
-  const { iso, formatted, formattedShort } = getTodayDateStrings(refDate);
-  const fd = r.form_data || {};
+  const { iso } = getTodayDateStrings(refDate);
 
   // 0. Booked time slots decide on their own: any slot today is valid today, whatever day the guest registered.
   const slotDates = extractBookedTimeSlotDates(r);
   if (slotDates.length > 0) return slotDates.includes(iso);
 
-  // 1. Check exact event_iso_date (YYYY-MM-DD)
-  const isoDate = stringifyDateField(fd.event_iso_date);
-  if (isoDate && looksLikeExplicitCalendarDate(isoDate)) {
-    return isoDate === iso;
+  // 1. Shared calendar-date extraction & matching (prioritizes guest-chosen MultipleChoice dates in
+  //    "Access Valid For" / selected_sessions over registration-day event_iso_date / event_date).
+  const explicitDate = extractRowCalendarDate(r.form_data);
+  if (explicitDate) {
+    return isRowDateMatchingToday(explicitDate, refDate);
   }
 
-  // 2. Check explicit event_date or aliases (only when the field actually carries a calendar date;
-  //    non-date strings/objects like disclaimer checkboxes fall through to created_at cleanly).
-  const dateCandidates = [
-    fd.event_date,
-    fd.eventDate,
-    fd['Event Date'],
-    fd['Date'],
-    fd['Access Valid For']
-  ];
-  for (const cand of dateCandidates) {
-    const rawDate = stringifyDateField(cand);
-    if (!rawDate || !looksLikeExplicitCalendarDate(rawDate)) continue;
-    const lower = rawDate.toLowerCase();
-    if (lower.includes(formatted.toLowerCase()) || lower.includes(formattedShort.toLowerCase()) || lower.includes(iso.toLowerCase())) {
-      return true;
-    }
-    const d = new Date(rawDate);
-    if (!isNaN(d.getTime())) {
-      return d.getFullYear() === refDate.getFullYear() &&
-        d.getMonth() === refDate.getMonth() &&
-        d.getDate() === refDate.getDate();
-    }
-    return false;
-  }
-
-  // 3. Check selected_sessions (only date-bearing sessions)
-  if (Array.isArray(fd.selected_sessions) && fd.selected_sessions.length > 0) {
-    for (const s of fd.selected_sessions) {
-      const sub = stringifyDateField(s);
-      if (!sub || !looksLikeExplicitCalendarDate(sub)) continue;
-      const lower = sub.toLowerCase();
-      if (lower.includes(formatted.toLowerCase()) || lower.includes(formattedShort.toLowerCase()) || lower.includes(iso.toLowerCase())) {
-        return true;
-      }
-      const d = new Date(sub);
-      if (!isNaN(d.getTime())) {
-        return d.getFullYear() === refDate.getFullYear() &&
-          d.getMonth() === refDate.getMonth() &&
-          d.getDate() === refDate.getDate();
-      }
-      return false;
-    }
-  }
-
-  // 4. Fallback to registration created_at calendar date
+  // 2. Fallback to registration created_at calendar date
   if (r.created_at) {
     const created = new Date(r.created_at);
     if (!isNaN(created.getTime())) {
@@ -602,6 +520,14 @@ export function isGuestInside(g: Submission): boolean {
   return new Date(g.checked_out_at).getTime() < new Date(g.checked_in_at).getTime();
 }
 
+/**
+ * True when a guest checked in TODAY (event timezone, Asia/Jakarta) and has not checked out since.
+ * Automatically resets to false overnight so yesterday's forgotten exit scans never carry into today's opening count.
+ */
+export function isGuestInsideToday(g: Submission, refDate: Date = new Date()): boolean {
+  return isGuestCurrentlyInsideToday(g.checked_in_at, g.checked_out_at, refDate);
+}
+
 export function isGuestCheckedOut(g: Submission): boolean {
   if (!g.checked_out_at) return false;
   if (!g.checked_in_at) return true;
@@ -611,6 +537,15 @@ export function isGuestCheckedOut(g: Submission): boolean {
 export function totalInsideGuests(rows: Submission[]): number {
   return rows.reduce((total, g) => {
     if (isGuestInside(g) && !g.duplicate_of) {
+      return total + (Number(g.party_size) || 1);
+    }
+    return total;
+  }, 0);
+}
+
+export function totalInsideGuestsToday(rows: Submission[], refDate: Date = new Date()): number {
+  return rows.reduce((total, g) => {
+    if (isGuestInsideToday(g, refDate) && !g.duplicate_of) {
       return total + (Number(g.party_size) || 1);
     }
     return total;

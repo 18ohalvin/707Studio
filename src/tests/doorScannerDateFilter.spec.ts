@@ -3,6 +3,8 @@ import {
   getTodayDateStrings,
   extractSubmissionDate,
   isSubmissionForToday,
+  isGuestInsideToday,
+  totalInsideGuestsToday,
   findGuestsByShortCode,
   type Submission
 } from '../components/hub/hubUtils.ts';
@@ -125,5 +127,57 @@ describe('Door Scanner Date Filtering for Rolling / Multi-day Events', () => {
     const hits = findGuestsByShortCode(activeRows, '888A');
     expect(hits.length).toBe(1);
     expect(hits[0].guest.id).toBe('a');
+  });
+
+  it('trusts MultipleChoice Access Valid For dates (e.g. Fri, 25 Dec & Sat, 26 Dec) over registration-day event_iso_date', () => {
+    // Exact field bug: Ignacia Darmanto registered on 24 Dec 2026 for 25 Dec & 26 Dec
+    const ignacia = mockGuest('ignacia', '3XG-96Y', 'Ignacia Darmanto', {
+      event_iso_date: '2026-12-24',
+      event_date: '24 December 2026',
+      'Access Valid For': [
+        { id: 'opt_date_2026-12-25', label: 'Fri, 25 Dec 2026' },
+        { id: 'opt_date_2026-12-26', label: 'Sat, 26 Dec 2026' }
+      ]
+    });
+
+    const dec24 = new Date('2026-12-24T10:05:00+07:00');
+    const dec25 = new Date('2026-12-25T10:05:00+07:00');
+    const dec26 = new Date('2026-12-26T10:05:00+07:00');
+    const dec27 = new Date('2026-12-27T10:05:00+07:00');
+
+    expect(extractSubmissionDate(ignacia)).toContain('Fri, 25 Dec 2026');
+    expect(isSubmissionForToday(ignacia, dec24)).toBe(false);
+    expect(isSubmissionForToday(ignacia, dec25)).toBe(true);
+    expect(isSubmissionForToday(ignacia, dec26)).toBe(true);
+    expect(isSubmissionForToday(ignacia, dec27)).toBe(false);
+  });
+
+  it('resets daily scanner insideCount to 0 at opening even when multi-day guests forgot to scan OUT yesterday', () => {
+    const dec25Opening = new Date('2026-12-25T10:00:00+07:00');
+    const dec25AfterFirstCheckIn = new Date('2026-12-25T10:05:00+07:00');
+
+    // Guest A checked in on 24 Dec (forgot to scan OUT) and also holds a valid 25 Dec pass
+    const yesterdayForgotOut = mockGuest('g1', 'AAA-111', 'Yesterday Guest', {
+      'Access Valid For': [
+        { id: 'd1', label: 'Thu, 24 Dec 2026' },
+        { id: 'd2', label: 'Fri, 25 Dec 2026' }
+      ]
+    }, {
+      checked_in_at: '2026-12-24T14:20:00+07:00',
+      checked_out_at: null
+    });
+
+    // At 25 Dec opening: counter MUST start at 0!
+    expect(isGuestInsideToday(yesterdayForgotOut, dec25Opening)).toBe(false);
+    expect(totalInsideGuestsToday([yesterdayForgotOut], dec25Opening)).toBe(0);
+
+    // Once first guest checks in on 25 Dec -> counter becomes 1
+    const firstTodayGuest = mockGuest('g2', 'BBB-222', 'First Today Guest', {
+      'Access Valid For': [{ id: 'd2', label: 'Fri, 25 Dec 2026' }]
+    }, {
+      checked_in_at: '2026-12-25T10:04:00+07:00',
+      checked_out_at: null
+    });
+    expect(totalInsideGuestsToday([yesterdayForgotOut, firstTodayGuest], dec25AfterFirstCheckIn)).toBe(1);
   });
 });

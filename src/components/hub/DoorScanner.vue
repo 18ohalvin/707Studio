@@ -678,7 +678,7 @@
                 type="button"
                 @click="openConfirm(guest)"
                 class="w-full flex items-center justify-between gap-2 p-2.5 rounded-[12px] border-[0.5px] text-left cursor-pointer transition-colors"
-                :class="isGuestInside(guest)
+                :class="isGuestInsideForActiveDay(guest)
                   ? (isDark ? 'border-white/[0.06] bg-white/[0.015] opacity-55' : 'border-black/[0.05] bg-black/[0.02] opacity-55')
                   : (isDark ? 'border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.07]' : 'border-black/[0.07] bg-white hover:bg-black/[0.025]')"
               >
@@ -702,8 +702,8 @@
                     <p class="text-[11px] font-mono" :class="mutedClass">···{{ codeTail(guest) }}</p>
                   </div>
                 </div>
-                <span class="text-[11px] font-medium px-2.5 py-0.5 rounded-full shrink-0" :class="isGuestInside(guest) ? (isDark ? 'bg-white/10 text-white/60' : 'bg-black/[0.06] text-[#6e6e73]') : (isDark ? 'bg-white/10 text-white/85' : 'bg-black/[0.05] text-[#111111]')">
-                  {{ isGuestInside(guest) ? pick('Inside', 'Masuk') : pick('Check In', 'Check-In') }}
+                <span class="text-[11px] font-medium px-2.5 py-0.5 rounded-full shrink-0" :class="isGuestInsideForActiveDay(guest) ? (isDark ? 'bg-white/10 text-white/60' : 'bg-black/[0.06] text-[#6e6e73]') : (isDark ? 'bg-white/10 text-white/85' : 'bg-black/[0.05] text-[#111111]')">
+                  {{ isGuestInsideForActiveDay(guest) ? pick('Inside', 'Masuk') : pick('Check In', 'Check-In') }}
                 </span>
               </button>
               <p v-if="!upcomingQueueGuests.length" class="text-[12.5px] text-center py-8" :class="mutedClass">
@@ -2162,7 +2162,7 @@ import VerificationOrbOverlay from '../editor/widgets/VerificationOrbOverlay.vue
 import {
   type Submission, type CheckInResult, type ServiceStationStatusInfo, checkInCode, patchSubmission, guestName, guestType, isVipGuest, guestLineLabel, guestEmail, accessId, initials,
   formatTime, formatValue, normalizeStatus, findGuestsByShortCode, codeTail, phoneTail, maskEmail, alnum,
-  totalInsideGuests, isGuestInside, isGuestCheckedOut, fetchQueueSettings, setScannerStationStatusApi, reassignOrderStationApi, callNextQueue, callBatchQueue,
+  totalInsideGuests, totalInsideGuestsToday, isGuestInside, isGuestInsideToday, isGuestCheckedOut, fetchQueueSettings, setScannerStationStatusApi, reassignOrderStationApi, callNextQueue, callBatchQueue,
   getTodayDateStrings, extractSubmissionDate, isSubmissionForToday
 } from './hubUtils.ts';
 
@@ -2679,12 +2679,18 @@ const activeRows = computed(() => {
   return props.rows;
 });
 
+const isGuestInsideForActiveDay = (g: Submission): boolean =>
+  isDailyOrMultiday.value ? isGuestInsideToday(g) : isGuestInside(g);
+
+const countInsideForActiveDay = (rows: Submission[]): number =>
+  isDailyOrMultiday.value ? totalInsideGuestsToday(rows) : totalInsideGuests(rows);
+
 const currentlyCalledGuests = computed(() => {
   if (!activeRows.value) return [];
   return activeRows.value
     .filter(r => {
       const q = getGuestQueueNumber(r);
-      const isInside = isGuestInside(r);
+      const isInside = isGuestInsideForActiveDay(r);
       const st = normalizeStatus(r.status);
       return q > 0 && !isInside && !['declined', 'waitlisted', 'pending'].includes(st) && (r.queue_status === 'called' || q === currentCalledNumber.value);
     })
@@ -2696,7 +2702,7 @@ const waitingQueueGuests = computed(() => {
   return activeRows.value
     .filter(r => {
       const q = getGuestQueueNumber(r);
-      const isInside = isGuestInside(r);
+      const isInside = isGuestInsideForActiveDay(r);
       const st = normalizeStatus(r.status);
       return q > 0 && !isInside && !['declined', 'waitlisted', 'pending'].includes(st) && r.queue_status !== 'called' && q > currentCalledNumber.value;
     })
@@ -2734,9 +2740,9 @@ const approvedActiveRows = computed(() =>
   activeRows.value.filter(r => !r.duplicate_of && !['declined', 'waitlisted', 'pending'].includes(normalizeStatus(r.status)))
 );
 const expectedCount = computed(() => approvedActiveRows.value.length);
-const insideCount = computed(() => totalInsideGuests(activeRows.value));
-const vipInsideCount = computed(() => totalInsideGuests(activeRows.value.filter(r => isVip(r))));
-const publicInsideCount = computed(() => totalInsideGuests(activeRows.value.filter(r => !isVip(r))));
+const insideCount = computed(() => countInsideForActiveDay(activeRows.value));
+const vipInsideCount = computed(() => countInsideForActiveDay(activeRows.value.filter(r => isVip(r))));
+const publicInsideCount = computed(() => countInsideForActiveDay(activeRows.value.filter(r => !isVip(r))));
 const vipExpectedCount = computed(() => approvedActiveRows.value.filter(r => isVip(r)).reduce((acc, r) => acc + (Number(r.party_size) || 1), 0));
 const publicExpectedCount = computed(() => approvedActiveRows.value.filter(r => !isVip(r)).reduce((acc, r) => acc + (Number(r.party_size) || 1), 0));
 const capacityPercent = computed(() => Math.min(100, Math.round((insideCount.value / Math.max(1, maxCapacity.value)) * 100)));
@@ -2745,7 +2751,7 @@ const barColor = computed(() => capacityPercent.value >= 100 ? '#c92a2a' : capac
 
 const recentArrivals = computed(() => {
   const cutoff = Date.now() - 15 * 60 * 1000;
-  return activeRows.value.filter(r => isGuestInside(r) && r.checked_in_at && new Date(r.checked_in_at).getTime() >= cutoff).length;
+  return activeRows.value.filter(r => isGuestInsideForActiveDay(r) && r.checked_in_at && new Date(r.checked_in_at).getTime() >= cutoff).length;
 });
 
 /* ---------- Universal Lookup ---------- */
@@ -2757,7 +2763,7 @@ function matchChipLabel(g: Submission): string {
   if (status === 'pending') return pick('Pending', 'Menunggu');
   if (status === 'waitlisted') return pick('Waitlisted', 'Antrean');
   if (status === 'declined') return pick('Declined', 'Ditolak');
-  if (isGuestInside(g)) return pick('In {time}', 'Masuk {time}', { time: formatTime(g.checked_in_at) });
+  if (isGuestInsideForActiveDay(g)) return pick('In {time}', 'Masuk {time}', { time: formatTime(g.checked_in_at) });
   return pick('Ready', 'Siap');
 }
 
@@ -2766,7 +2772,7 @@ function matchChipClass(g: Submission): string {
   if (status === 'pending' || status === 'waitlisted' || status === 'declined') {
     return isDark.value ? 'bg-rose-500/18 text-rose-300' : 'bg-rose-50 text-rose-700';
   }
-  if (isGuestInside(g)) {
+  if (isGuestInsideForActiveDay(g)) {
     return isDark.value ? 'bg-amber-500/18 text-amber-300' : 'bg-amber-50 text-amber-700';
   }
   return isDark.value ? 'bg-[#0D72CB]/25 text-[#93C5FD]' : 'bg-[#0D72CB]/10 text-[#0D72CB]';
@@ -2965,7 +2971,7 @@ function cancelConfirm() {
 const effectiveScanMode = computed<'in' | 'out'>(() => {
   if (doorFlowMode.value === 'counter_redeem') return 'in';
   if ((doorFlowMode.value === 'smart_single' || isAnyServiceFlow.value) && pending.value) {
-    return isGuestInside(pending.value) ? 'out' : 'in';
+    return isGuestInsideForActiveDay(pending.value) ? 'out' : 'in';
   }
   return mode.value;
 });
@@ -2993,7 +2999,7 @@ const pendingProblem = computed<{ text: string; class: string } | null>(() => {
   if (status === 'pending') return { text: pick('Pending review: this registration has not been approved yet.', 'Menunggu review: pendaftaran ini belum disetujui.'), class: isDark.value ? 'bg-rose-500/15 text-rose-300' : 'bg-rose-50 text-rose-700' };
   if (status === 'waitlisted') return { text: pick('On the waitlist: no spot yet. Please direct guest to the event team.', 'Masuk daftar tunggu: belum dapat slot. Arahkan tamu ke tim event.'), class: isDark.value ? 'bg-rose-500/15 text-rose-300' : 'bg-rose-50 text-rose-700' };
   if (status === 'declined') return { text: pick('This registration was declined.', 'Pendaftaran ini ditolak.'), class: isDark.value ? 'bg-rose-500/15 text-rose-300' : 'bg-rose-50 text-rose-700' };
-  const inside = isGuestInside(g);
+  const inside = isGuestInsideForActiveDay(g);
   const scanModeForPending = effectiveScanMode.value;
   if (isAnyServiceFlow.value && scanModeForPending === 'in' && (g.queue_status === 'completed' || isGuestCheckedOut(g))) {
     return {
@@ -3505,7 +3511,7 @@ async function submitCode(raw: string, partySize: number = 1, loaderStartedAt?: 
   codeInput.value = '';
   try {
     const resolvedMode: 'in' | 'out' = overrideMode
-      ?? ((doorFlowMode.value === 'smart_single' || isAnyServiceFlow.value) && matchedInAll && isGuestInside(matchedInAll)
+      ?? ((doorFlowMode.value === 'smart_single' || isAnyServiceFlow.value) && matchedInAll && isGuestInsideForActiveDay(matchedInAll)
         ? 'out'
         : (doorFlowMode.value === 'counter_redeem' ? 'in' : mode.value));
     const res = await checkInCode(code, props.pageIds, resolvedMode, effectiveOperator.value, partySize);
@@ -3627,7 +3633,7 @@ const cancelArmed = ref<string | null>(null);
 let armTimer: ReturnType<typeof setTimeout> | null = null;
 
 const loggedIn = computed(() => {
-  const list = activeRows.value.filter(r => isGuestInside(r) && !r.duplicate_of);
+  const list = activeRows.value.filter(r => isGuestInsideForActiveDay(r) && !r.duplicate_of);
   if (isAnyServiceFlow.value) {
     // Shared FIFO work order across all engraving scanners, with this tablet's own
     // assigned active order pinned at the very top:
