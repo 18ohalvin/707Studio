@@ -391,12 +391,26 @@ export function downloadText(filename: string, content: string, mime = 'text/csv
 
 /* ---------------- API ---------------- */
 
-export async function fetchSubmissions(pageIds: string[] | null): Promise<Submission[]> {
-  const qs = pageIds && pageIds.length ? `?page_ids=${encodeURIComponent(pageIds.join(','))}` : '';
-  const json = await apiJson<{ success: boolean; data: Submission[] }>(`/api/submissions${qs}`, {
+export async function fetchSubmissionsWithMeta(
+  pageIds: string[] | null,
+  opts: { since?: string } = {}
+): Promise<{ data: Submission[]; serverTime?: string }> {
+  const params = new URLSearchParams();
+  if (pageIds && pageIds.length) params.set('page_ids', pageIds.join(','));
+  if (opts.since) params.set('since', opts.since);
+  const qs = params.toString() ? `?${params.toString()}` : '';
+  const json = await apiJson<{ success: boolean; data: Submission[]; serverTime?: string }>(`/api/submissions${qs}`, {
     cache: 'no-store'
   });
-  return Array.isArray(json?.data) ? json.data : [];
+  return {
+    data: Array.isArray(json?.data) ? json.data : [],
+    serverTime: typeof json?.serverTime === 'string' ? json.serverTime : undefined
+  };
+}
+
+export async function fetchSubmissions(pageIds: string[] | null): Promise<Submission[]> {
+  const res = await fetchSubmissionsWithMeta(pageIds);
+  return res.data;
 }
 
 export async function patchSubmission(
@@ -553,11 +567,23 @@ export function totalInsideGuestsToday(rows: Submission[], refDate: Date = new D
 }
 
 export async function checkInCode(code: string, pageIds: string[] | null, mode: 'in' | 'out', operator: string, partySize?: number): Promise<{ result: CheckInResult; counterRedeem?: boolean; slotMeta?: any; data?: Submission; currentCalledNumber?: number; error?: string }> {
-  return apiJson('/api/submissions/check-in', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ code, page_ids: pageIds || undefined, mode, operator, party_size: partySize })
-  });
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timeoutId = controller ? setTimeout(() => controller.abort(), 12_000) : null;
+  try {
+    return await apiJson('/api/submissions/check-in', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller?.signal,
+      body: JSON.stringify({ code, page_ids: pageIds || undefined, mode, operator, party_size: partySize })
+    });
+  } catch (err: any) {
+    if (err?.name === 'AbortError') {
+      throw new Error('Request timed out — check venue internet and retry.');
+    }
+    throw err;
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
+  }
 }
 
 export interface WhatsAppDeviceInfo {
@@ -1249,8 +1275,9 @@ export async function verifyPublicAccessApi(
   };
 }
 
-export async function fetchQueueSettings(pageId: string): Promise<QueueSettingsData | null> {
-  const json = await apiJson<{ success: boolean; data: QueueSettingsData }>(`/api/submissions/queue-settings?page_id=${encodeURIComponent(pageId)}`, {
+export async function fetchQueueSettings(pageId: string, opts: { service?: boolean } = {}): Promise<QueueSettingsData | null> {
+  const qs = `page_id=${encodeURIComponent(pageId)}${opts.service ? '&service=1' : ''}`;
+  const json = await apiJson<{ success: boolean; data: QueueSettingsData }>(`/api/submissions/queue-settings?${qs}`, {
     cache: 'no-store'
   });
   return json?.data || null;

@@ -1,21 +1,53 @@
 export type DoorScanMode = 'single' | 'reentry' | 'daily';
 
-export const DEFAULT_EVENT_TIMEZONE = process.env.EVENT_TIMEZONE || 'Asia/Jakarta';
+export const DEFAULT_EVENT_TIMEZONE =
+  (typeof process !== 'undefined' && process.env?.EVENT_TIMEZONE) || 'Asia/Jakarta';
+
+const dayFormatterCache = new Map<string, Intl.DateTimeFormat>();
+const partsFormatterCache = new Map<string, Intl.DateTimeFormat>();
+
+function getDayFormatter(timeZone: string): Intl.DateTimeFormat {
+  let fmt = dayFormatterCache.get(timeZone);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    });
+    dayFormatterCache.set(timeZone, fmt);
+  }
+  return fmt;
+}
+
+function getPartsFormatter(timeZone: string): Intl.DateTimeFormat {
+  let fmt = partsFormatterCache.get(timeZone);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      hour12: false,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit'
+    });
+    partsFormatterCache.set(timeZone, fmt);
+  }
+  return fmt;
+}
 
 /**
  * Returns YYYY-MM-DD for a Date in the configured event timezone (default Asia/Jakarta).
- * Prevents UTC midnight rollover bugs on cloud servers when events run in local time.
+ * Reuses a cached Intl.DateTimeFormat instance so filtering thousands of rows on mobile
+ * never stalls the main thread constructing thousands of formatters.
  */
 export function getCalendarDayKey(input: Date | string, timeZone: string = DEFAULT_EVENT_TIMEZONE): string {
   const date = typeof input === 'string' ? new Date(input) : input;
   if (isNaN(date.getTime())) return '';
   try {
-    return new Intl.DateTimeFormat('en-CA', {
-      timeZone,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit'
-    }).format(date);
+    return getDayFormatter(timeZone).format(date);
   } catch {
     return date.toISOString().slice(0, 10);
   }
@@ -43,16 +75,7 @@ export function getStartOfDayUtcIso(now: Date = new Date(), timeZone: string = D
   const [y, m, d] = dayKey.split('-').map(Number);
   const utcMidnightGuess = Date.UTC(y, m - 1, d, 0, 0, 0);
   try {
-    const parts = new Intl.DateTimeFormat('en-US', {
-      timeZone,
-      hour12: false,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit'
-    }).formatToParts(new Date(utcMidnightGuess));
+    const parts = getPartsFormatter(timeZone).formatToParts(new Date(utcMidnightGuess));
     const get = (t: string) => Number(parts.find(p => p.type === t)?.value || 0);
     const tzAtUtcMidnight = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour') % 24, get('minute'), get('second'));
     const offsetMs = tzAtUtcMidnight - utcMidnightGuess;
@@ -196,6 +219,37 @@ export function extractRowCalendarDate(rawForm: unknown): string {
   return '';
 }
 
+interface TodayDateMatchers {
+  todayIso: string;
+  isoRe: RegExp;
+  dmyWithYear: RegExp | null;
+  dmyNoYear: RegExp | null;
+  mdyWithYear: RegExp | null;
+  mdyNoYear: RegExp | null;
+  numericRe: RegExp;
+}
+
+let cachedTodayMatchers: TodayDateMatchers | null = null;
+
+function getTodayDateMatchers(todayIso: string): TodayDateMatchers {
+  if (cachedTodayMatchers && cachedTodayMatchers.todayIso === todayIso) {
+    return cachedTodayMatchers;
+  }
+  const [y, m, d] = todayIso.split('-').map(Number);
+  const monthPattern = (MONTH_ALIASES[(m || 1) - 1] || []).join('|');
+  const shortY = String(y).slice(-2);
+  cachedTodayMatchers = {
+    todayIso,
+    isoRe: new RegExp(`(?<!\\d)${todayIso}(?!\\d)`),
+    dmyWithYear: monthPattern ? new RegExp(`(?<!\\d)0?${d}\\s+(?:${monthPattern})\\b[,.]?\\s+${y}(?!\\d)`, 'i') : null,
+    dmyNoYear: monthPattern ? new RegExp(`(?<!\\d)0?${d}\\s+(?:${monthPattern})\\b(?![,.]?\\s+\\d{4})`, 'i') : null,
+    mdyWithYear: monthPattern ? new RegExp(`\\b(?:${monthPattern})\\s+0?${d}(?!\\d)[,.]?\\s+${y}(?!\\d)`, 'i') : null,
+    mdyNoYear: monthPattern ? new RegExp(`\\b(?:${monthPattern})\\s+0?${d}(?!\\d)(?![,.]?\\s+\\d{4})`, 'i') : null,
+    numericRe: new RegExp(`(?<!\\d)0?${d}[/-]0?${m}[/-](?:${y}|${shortY})(?!\\d)`)
+  };
+  return cachedTodayMatchers;
+}
+
 /**
  * Checks whether a single- or multi-date string (e.g. "24 Dec 2026 · 25 Dec 2026", "24 Des", "2026-12-24", "24/12/2026")
  * includes today's calendar date in the event timezone. Uses strict digit boundaries so "4 Dec" never matches "24 Dec".
@@ -207,30 +261,26 @@ export function isRowDateMatchingToday(
 ): boolean {
   const todayIso = getCalendarDayKey(now, timeZone);
   if (!todayIso) return false;
-  const [y, m, d] = todayIso.split('-').map(Number);
   const lower = String(rowDate || '').toLowerCase();
   if (!lower.trim()) return false;
 
+  const matchers = getTodayDateMatchers(todayIso);
+
   // 1. ISO date match (YYYY-MM-DD)
-  if (new RegExp(`(?<!\\d)${todayIso}(?!\\d)`).test(lower)) return true;
+  if (matchers.isoRe.test(lower)) return true;
 
   // 2. Named month match (EN + ID, day-first or month-first, with matching year or omitted year)
-  const monthPattern = (MONTH_ALIASES[(m || 1) - 1] || []).join('|');
-  if (monthPattern) {
-    // Day-first: "24 Dec 2026", "24 Des 2026", "24 Dec" (but NOT "24 Dec 2025" and NOT "14 Dec" when d=4)
-    const dmyWithYear = new RegExp(`(?<!\\d)0?${d}\\s+(?:${monthPattern})\\b[,.]?\\s+${y}(?!\\d)`, 'i');
-    const dmyNoYear = new RegExp(`(?<!\\d)0?${d}\\s+(?:${monthPattern})\\b(?![,.]?\\s+\\d{4})`, 'i');
-    // Month-first: "Dec 24, 2026", "December 24", "Des 24 2026"
-    const mdyWithYear = new RegExp(`\\b(?:${monthPattern})\\s+0?${d}(?!\\d)[,.]?\\s+${y}(?!\\d)`, 'i');
-    const mdyNoYear = new RegExp(`\\b(?:${monthPattern})\\s+0?${d}(?!\\d)(?![,.]?\\s+\\d{4})`, 'i');
-    if (dmyWithYear.test(lower) || dmyNoYear.test(lower) || mdyWithYear.test(lower) || mdyNoYear.test(lower)) {
-      return true;
-    }
+  if (
+    (matchers.dmyWithYear && matchers.dmyWithYear.test(lower)) ||
+    (matchers.dmyNoYear && matchers.dmyNoYear.test(lower)) ||
+    (matchers.mdyWithYear && matchers.mdyWithYear.test(lower)) ||
+    (matchers.mdyNoYear && matchers.mdyNoYear.test(lower))
+  ) {
+    return true;
   }
 
   // 3. Numeric DMY match: "24/12/2026", "24-12-2026", "24/12/26"
-  const shortY = String(y).slice(-2);
-  if (new RegExp(`(?<!\\d)0?${d}[/-]0?${m}[/-](?:${y}|${shortY})(?!\\d)`).test(lower)) return true;
+  if (matchers.numericRe.test(lower)) return true;
 
   // 4. Fallback single-date native parser (skip multi-date strings separated by '·' / ',')
   if (!/[·|;]/.test(rowDate)) {

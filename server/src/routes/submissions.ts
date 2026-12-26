@@ -1188,9 +1188,18 @@ async function campaignAndLiveLink(row: any, explicitBaseUrl?: string): Promise<
 /**
  * Resolves the active Gate Scanner stations assigned to a campaign in deterministic creation order
  * (e.g. Tab 1, Tab 2, Tab 3, Tab 4). Falls back to 1 station when no gate accounts are assigned.
+ * Cached briefly per campaign so frequent scanner polls don't query `users` every few seconds.
  */
+const SERVICE_STATIONS_CACHE_TTL_MS = 10_000;
+const serviceStationsCache = new Map<string, { at: number; stations: ServiceStationSlot[] }>();
+
 async function getActiveServiceStations(pageId: string, useDb: boolean): Promise<ServiceStationSlot[]> {
   if (!pageId) return [{ id: 'station-1', label: 'Station 1' }];
+  const cacheKey = `${useDb ? 'db' : 'mem'}:${pageId}`;
+  const cached = serviceStationsCache.get(cacheKey);
+  if (cached && Date.now() - cached.at < SERVICE_STATIONS_CACHE_TTL_MS) {
+    return cached.stations;
+  }
   try {
     if (useDb) {
       const res = await pool.query(
@@ -1205,10 +1214,12 @@ async function getActiveServiceStations(pageId: string, useDb: boolean): Promise
         [pageId]
       );
       if (res.rows.length > 0) {
-        return res.rows.map((u: any, idx: number) => ({
+        const stations = res.rows.map((u: any, idx: number) => ({
           id: String(u.id),
           label: String(u.device_label || u.name || `Scanner ${idx + 1}`).trim()
         }));
+        serviceStationsCache.set(cacheKey, { at: Date.now(), stations });
+        return stations;
       }
     } else {
       const users = readDataFile<any[]>('users.json', []);
@@ -1223,16 +1234,20 @@ async function getActiveServiceStations(pageId: string, useDb: boolean): Promise
         .sort((a: any, b: any) => new Date(a.createdAt || a.created_at || 0).getTime() - new Date(b.createdAt || b.created_at || 0).getTime())
         .slice(0, 12);
       if (active.length > 0) {
-        return active.map((u: any, idx: number) => ({
+        const stations = active.map((u: any, idx: number) => ({
           id: String(u.id),
           label: String(u.deviceLabel || u.device_label || u.name || `Scanner ${idx + 1}`).trim()
         }));
+        serviceStationsCache.set(cacheKey, { at: Date.now(), stations });
+        return stations;
       }
     }
   } catch (err: any) {
     console.warn('[Submissions] getActiveServiceStations error:', err?.message || err);
   }
-  return [{ id: 'station-1', label: 'Station 1' }];
+  const fallback = [{ id: 'station-1', label: 'Station 1' }];
+  serviceStationsCache.set(cacheKey, { at: Date.now(), stations: fallback });
+  return fallback;
 }
 
 interface ServiceStationWithState extends ServiceStationSlot {
@@ -2605,15 +2620,31 @@ submissionsRouter.get('/pass/:code', route('fetch pass by code', async (req, res
   if (!store) return;
 
   if (store === 'db') {
-    const result = await pool.query(
-      `SELECT * FROM submissions 
-        WHERE LOWER(ticket_code) = $1
-           OR ($2::text <> '' AND REGEXP_REPLACE(UPPER(COALESCE(ticket_code, '')), '[^A-Z0-9]', '', 'g') = $2::text)
-           OR LOWER(id) = $1 
-        ORDER BY created_at DESC LIMIT 1`,
-      [code, cleanAlnum]
-    );
-    const row = result.rows[0];
+    let row: any = null;
+    // Fast-path: hit B-tree index on ticket_code in <1ms before falling back to normalized scan
+    const exactCandidates = Array.from(new Set([
+      code.toUpperCase(),
+      cleanAlnum.length >= 4 ? formatAccessCode(cleanAlnum) : '',
+      cleanAlnum
+    ].filter(Boolean)));
+    if (exactCandidates.length > 0) {
+      const exactRes = await pool.query(
+        `SELECT * FROM submissions WHERE ticket_code = ANY($1) ORDER BY created_at DESC LIMIT 1`,
+        [exactCandidates]
+      );
+      row = exactRes.rows[0] || null;
+    }
+    if (!row) {
+      const result = await pool.query(
+        `SELECT * FROM submissions 
+          WHERE LOWER(ticket_code) = $1
+             OR ($2::text <> '' AND REGEXP_REPLACE(UPPER(COALESCE(ticket_code, '')), '[^A-Z0-9]', '', 'g') = $2::text)
+             OR LOWER(id) = $1 
+          ORDER BY created_at DESC LIMIT 1`,
+        [code, cleanAlnum]
+      );
+      row = result.rows[0] || null;
+    }
     if (!row) return res.status(404).json({ success: false, error: 'Pass not found' });
     return res.json({ success: true, data: publicEntry(row) });
   } else {
@@ -3035,14 +3066,18 @@ submissionsRouter.post('/self-engraving-stage', route('update engraving progress
   });
 }));
 
-// GET /api/submissions - Query submissions (by page_id, page_ids=a,b,c and/or brand_slug)
+// GET /api/submissions - Query submissions (by page_id, page_ids=a,b,c and/or brand_slug, optional delta `since=<ISO>`)
 submissionsRouter.get('/', requireAuth, route('load the guest list', async (req, res) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   const { brand_slug } = req.query;
+  const rawSince = typeof req.query.since === 'string' ? req.query.since.trim() : '';
+  const sinceMs = rawSince ? Date.parse(rawSince) : NaN;
+  const sinceIso = Number.isFinite(sinceMs) ? new Date(sinceMs).toISOString() : '';
+  const serverTime = new Date().toISOString();
   const store = await storeFor(res);
   if (!store) return;
   const scope = await scopedPageIds(req, res, store === 'db', false);
-  if (scope && scope.length === 0) return res.json({ success: true, data: [] });
+  if (scope && scope.length === 0) return res.json({ success: true, data: [], serverTime });
 
   if (store === 'db') {
     let query = 'SELECT * FROM submissions WHERE 1=1';
@@ -3055,12 +3090,17 @@ submissionsRouter.get('/', requireAuth, route('load the guest list', async (req,
       params.push(String(brand_slug).toLowerCase());
       query += ` AND LOWER(brand_slug) = $${params.length}`;
     }
+    if (sinceIso) {
+      params.push(sinceIso);
+      const p = `$${params.length}::timestamptz`;
+      query += ` AND (created_at >= ${p} OR checked_in_at >= ${p} OR checked_out_at >= ${p})`;
+    }
     query += ' ORDER BY created_at DESC';
 
     const result = await pool.query(query, params);
 
     // Auto-heal proj-1792652006255 slot registrations in PostgreSQL background
-    if (!scope || scope.includes('proj-1792652006255')) {
+    if (!sinceIso && (!scope || scope.includes('proj-1792652006255'))) {
       void pool.query(`
         INSERT INTO submission_slots (submission_id, page_id, widget_id, option_id)
         SELECT s.id, s.page_id, 'multiplechoice_1793178196321', 'opt_1'
@@ -3077,7 +3117,7 @@ submissionsRouter.get('/', requireAuth, route('load the guest list', async (req,
       `).then(() => touchAvailability('proj-1792652006255')).catch(() => { });
     }
 
-    return res.json({ success: true, data: result.rows.map(normalizeRow) });
+    return res.json({ success: true, data: result.rows.map(normalizeRow), serverTime });
   }
 
   refreshMemory();
@@ -3085,7 +3125,16 @@ submissionsRouter.get('/', requireAuth, route('load the guest list', async (req,
   if (brand_slug) {
     filtered = filtered.filter(s => (s.brand_slug || '').toLowerCase() === (brand_slug as string).toLowerCase());
   }
-  return res.json({ success: true, data: filtered.map(normalizeRow) });
+  if (sinceIso) {
+    const cutoff = sinceMs;
+    filtered = filtered.filter(s => {
+      const c = s.created_at ? Date.parse(s.created_at) : NaN;
+      const i = s.checked_in_at ? Date.parse(s.checked_in_at) : NaN;
+      const o = s.checked_out_at ? Date.parse(s.checked_out_at) : NaN;
+      return (Number.isFinite(c) && c >= cutoff) || (Number.isFinite(i) && i >= cutoff) || (Number.isFinite(o) && o >= cutoff);
+    });
+  }
+  return res.json({ success: true, data: filtered.map(normalizeRow), serverTime });
 }));
 
 // POST /api/submissions/bulk-status - Update status for many entries at once
@@ -4291,10 +4340,19 @@ submissionsRouter.get('/queue-settings', requireAuth, route('get queue settings'
     ? null
     : await findProjectForEntry(pageId, useDb);
   const effectiveDoorFlowMode = resolveEffectiveDoorFlowMode(settings, projectForMode);
-  // Keep orphaned/deleted station orders auto-healed and FIFO slots balanced whenever scanners poll.
-  void autoPromoteServiceEngraving(pageId, useDb);
+  const isServiceCampaign =
+    effectiveDoorFlowMode === 'service_dropoff' ||
+    effectiveDoorFlowMode === 'service_line' ||
+    String(req.query.service || '') === '1';
+
+  // Only run engraving station auto-healing (which takes a Postgres advisory lock + scans submissions)
+  // for actual engraving/service campaigns. Station list lookup is cached in memory (10s TTL).
+  if (isServiceCampaign && effectiveDoorFlowMode !== 'service_line') {
+    void autoPromoteServiceEngraving(pageId, useDb);
+  }
   const { allStations, activeStations } = await getServiceStationsState(pageId, useDb, settings.pausedStations);
   const effectiveCount = activeStations.length;
+
   return res.json({
     success: true,
     data: {

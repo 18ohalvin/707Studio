@@ -5,6 +5,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import path from 'path';
 import fs from 'fs';
+import zlib from 'zlib';
 import { testDbConnection, getDbStatus } from './db.js';
 import { mailerStatus } from './mailer.js';
 import { authRouter, requireAuth, activeAccountGuard } from './auth.js';
@@ -89,6 +90,51 @@ app.get('/api/health', (req, res) => {
     },
     timestamp: new Date().toISOString()
   });
+});
+
+// Compress large /api JSON/text payloads (>= 2 KB) with gzip when supported by the client.
+// Wraps res.send (not res.json) so gateGuard's JSON scrubbing runs before serialization & compression.
+const GZIP_MIN_BYTES = 2048;
+app.use('/api', (req, res, next) => {
+  const acceptEncoding = String(req.headers['accept-encoding'] || '');
+  if (!/\bgzip\b/i.test(acceptEncoding)) return next();
+
+  const originalSend = res.send.bind(res);
+  res.send = ((body?: any) => {
+    if (
+      res.headersSent ||
+      res.statusCode < 200 ||
+      res.statusCode === 204 ||
+      res.statusCode === 304 ||
+      res.getHeader('Content-Encoding')
+    ) {
+      return originalSend(body);
+    }
+    const buf = Buffer.isBuffer(body)
+      ? body
+      : typeof body === 'string'
+        ? Buffer.from(body, 'utf8')
+        : null;
+    if (!buf || buf.length < GZIP_MIN_BYTES) {
+      return originalSend(body);
+    }
+    const contentType = String(res.getHeader('Content-Type') || '');
+    if (contentType && !/json|text|javascript|xml|svg/i.test(contentType)) {
+      return originalSend(body);
+    }
+    res.setHeader('Vary', 'Accept-Encoding');
+    zlib.gzip(buf, { level: zlib.constants.Z_BEST_SPEED }, (err, compressed) => {
+      if (err || res.headersSent) {
+        if (!res.headersSent) originalSend(body);
+        return;
+      }
+      res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Content-Length', String(compressed.length));
+      originalSend(compressed);
+    });
+    return res;
+  }) as typeof res.send;
+  next();
 });
 
 // Gate-security accounts reach the door scanner and nothing else (checked before any route).

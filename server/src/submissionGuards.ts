@@ -209,13 +209,16 @@ export async function installSubmissionGuards(pool: Pool): Promise<{ flagged: nu
     await client.query(`CREATE UNIQUE INDEX IF NOT EXISTS ${EMAIL_INDEX} ON submissions (page_id, email_key) WHERE email_key IS NOT NULL`);
     await client.query(`CREATE UNIQUE INDEX IF NOT EXISTS ${CLIENT_INDEX} ON submissions (page_id, client_key) WHERE client_key IS NOT NULL`);
     await client.query(`CREATE INDEX IF NOT EXISTS ${LIST_INDEX} ON submissions (page_id, created_at DESC)`);
+    await client.query(`CREATE INDEX IF NOT EXISTS submissions_page_checked_in_idx ON submissions (page_id, checked_in_at DESC) WHERE checked_in_at IS NOT NULL`);
 
     // Two guests holding the same Access ID is worse than a missing index: if old data already
-    // has such a pair, leave the index out (and say so) rather than fail the whole migration.
+    // has such a pair, leave the unique index out (and say so) rather than fail the whole migration,
+    // but still build a non-unique lookup index so gate QR check-in never falls back to a full scan.
     let ticketCodeUnique = true;
     if (await hasDuplicateTicketCodes(client)) {
       ticketCodeUnique = false;
       warnTicketClash();
+      await client.query(`CREATE INDEX IF NOT EXISTS submissions_ticket_code_lookup_idx ON submissions (ticket_code) WHERE ticket_code IS NOT NULL`);
     } else {
       await client.query(`CREATE UNIQUE INDEX IF NOT EXISTS ${TICKET_INDEX} ON submissions (ticket_code) WHERE ticket_code IS NOT NULL`);
     }

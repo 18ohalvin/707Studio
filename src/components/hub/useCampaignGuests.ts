@@ -1,21 +1,22 @@
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
+import { ref, shallowRef, computed, watch, onMounted, onUnmounted } from 'vue';
 import { useRoute } from 'vue-router';
 import { useEditorStore } from '../../stores/editorStore.ts';
 import { useAuthStore } from '../../stores/authStore.ts';
 import type { ProjectItem } from '../../types/editor.ts';
-import { fetchSubmissions, type Submission } from './hubUtils.ts';
+import { fetchSubmissionsWithMeta, type Submission } from './hubUtils.ts';
 
 /**
  * The guest list of the selected campaign (or all campaigns this account can
  * see), kept near-live by polling. Shared by the Campaign Hub and the
  * stand-alone Door Scanner page, which both pick the campaign from ?project=.
  */
-export function useCampaignGuests(opts: { pollMs?: number; requireProject?: boolean } = {}) {
+export function useCampaignGuests(opts: { pollMs?: number; requireProject?: boolean; deltaPoll?: boolean; fullSyncEveryMs?: number } = {}) {
   const route = useRoute();
   const editorStore = useEditorStore();
   const authStore = useAuthStore();
 
-  const rows = ref<Submission[]>([]);
+  // shallowRef avoids recursively proxying thousands of nested form_data objects on mobile scanners
+  const rows = shallowRef<Submission[]>([]);
   const isLoading = ref(false);
   const isInitialLoad = ref(true);
   const loadError = ref('');
@@ -50,9 +51,15 @@ export function useCampaignGuests(opts: { pollMs?: number; requireProject?: bool
 
   let requestSeq = 0;
   let inFlightRefresh: Promise<number | null> | null = null;
+  let lastServerTimeIso = '';
+  let lastFullSyncAt = 0;
+  const fullSyncIntervalMs = opts.fullSyncEveryMs ?? 120_000;
+
   async function refresh(force = false): Promise<number | null> {
     if (pageIds.value && pageIds.value.length === 0) {
       rows.value = [];
+      lastServerTimeIso = '';
+      lastFullSyncAt = 0;
       isInitialLoad.value = false;
       lastSyncedAt.value = Date.now();
       return 0;
@@ -60,15 +67,31 @@ export function useCampaignGuests(opts: { pollMs?: number; requireProject?: bool
     // Prevent overlapping multi-MB guest list downloads from saturating the browser connection pool
     if (inFlightRefresh && !force) return inFlightRefresh;
     const seq = ++requestSeq;
+    const canDelta =
+      Boolean(opts.deltaPoll) &&
+      !force &&
+      Boolean(lastServerTimeIso) &&
+      rows.value.length > 0 &&
+      Date.now() - lastFullSyncAt < fullSyncIntervalMs;
+    const sinceIso = canDelta
+      ? new Date(Math.max(0, Date.parse(lastServerTimeIso) - 15_000)).toISOString()
+      : undefined;
+
     isLoading.value = true;
     const run = (async (): Promise<number | null> => {
       try {
-        const data = await fetchSubmissions(pageIds.value);
+        const res = await fetchSubmissionsWithMeta(pageIds.value, sinceIso ? { since: sinceIso } : {});
         if (seq !== requestSeq) return null; // a newer campaign selection superseded this request
-        rows.value = data;
+        if (sinceIso) {
+          if (res.data.length > 0) mergeRows(res.data);
+        } else {
+          rows.value = res.data;
+          lastFullSyncAt = Date.now();
+        }
+        lastServerTimeIso = res.serverTime || new Date().toISOString();
         loadError.value = '';
         lastSyncedAt.value = Date.now();
-        return data.length;
+        return rows.value.length;
       } catch (err: any) {
         if (seq !== requestSeq) return null;
         const msg = String(err?.message || '');
@@ -114,6 +137,8 @@ export function useCampaignGuests(opts: { pollMs?: number; requireProject?: bool
   }
 
   watch(() => pageIds.value?.join(','), () => {
+    lastServerTimeIso = '';
+    lastFullSyncAt = 0;
     isInitialLoad.value = rows.value.length === 0;
     refresh(true);
   });

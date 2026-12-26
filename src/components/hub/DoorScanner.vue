@@ -2194,9 +2194,9 @@ const { pick } = useI18n();
 const isDark = computed(() => props.dark ?? themeStore.isDark);
 const mutedClass = computed(() => isDark.value ? 'text-white/50' : 'text-[#6e6e73]');
 
-const HOLD_OK_MS = 1200;
+const HOLD_OK_MS = 900;
 const HOLD_PROBLEM_MS = 3200;
-const MIN_VERIFY_MS = 350;
+const MIN_VERIFY_MS = 180;
 
 const KEY_ROWS = [
   ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'],
@@ -2239,7 +2239,10 @@ const isSyncingLog = ref(false);
 
 const doorFlowMode = ref<'separate' | 'counter_redeem' | 'smart_single' | 'service_dropoff' | 'service_line'>('separate');
 const hasEngravingRows = computed(() =>
-  activeRows.value.some(r => parseEngravingOrder((r.form_data as any)?.['Engraving Order']).length > 0)
+  activeRows.value.some(r => {
+    const raw = (r.form_data as any)?.['Engraving Order'];
+    return Boolean(raw) && parseEngravingOrder(raw).length > 0;
+  })
 );
 const isServiceLineFlow = computed(() => doorFlowMode.value === 'service_line');
 const isServiceFlow = computed(() =>
@@ -2549,11 +2552,14 @@ watch(autoCallQueue, (val) => {
 
 let lastRuleAutoAdvance: boolean | null = null;
 
+let lastQueueSettingsFetchAt = 0;
+
 async function loadCapacitySettings() {
   const pageId = props.pageIds?.[0];
   if (!pageId) return;
+  lastQueueSettingsFetchAt = Date.now();
   try {
-    const s = await fetchQueueSettings(pageId);
+    const s = await fetchQueueSettings(pageId, { service: isAnyServiceFlow.value });
     // Read the true Rules switches (`rules.queue.enabled` and `rules.door.venueCapEnabled`),
     // never legacy top-level defaults (which always carried enabled:true / maxCapacity:50).
     const rulesQueueOn = s?.rules?.queue?.enabled;
@@ -2937,6 +2943,34 @@ async function refreshPendingWishlistLive(guest: Submission) {
   }
 }
 
+/** O(1) lookup table for QR & Access ID scans across large multi-day campaigns. */
+const rowsByCode = computed(() => {
+  const exact = new Map<string, Submission>();
+  const normalized = new Map<string, Submission>();
+  for (const r of props.rows || []) {
+    if (r.ticket_code) {
+      const low = r.ticket_code.toLowerCase();
+      if (!exact.has(low)) exact.set(low, r);
+      const norm = alnum(r.ticket_code);
+      if (norm.length >= 4 && !normalized.has(norm)) normalized.set(norm, r);
+    }
+    if (r.id) {
+      const idLow = r.id.toLowerCase();
+      if (!exact.has(idLow)) exact.set(idLow, r);
+    }
+  }
+  return { exact, normalized };
+});
+
+function findLocalGuestByCode(rawCode: string): Submission | undefined {
+  const low = rawCode.trim().toLowerCase();
+  if (!low) return undefined;
+  const hit = rowsByCode.value.exact.get(low);
+  if (hit) return hit;
+  const norm = alnum(rawCode);
+  return norm.length >= 4 ? rowsByCode.value.normalized.get(norm) : undefined;
+}
+
 function openConfirm(guest: Submission) {
   if (isDailyOrMultiday.value && !isSubmissionForToday(guest)) {
     const passDate = extractSubmissionDate(guest) || pick('another date', 'tanggal lain');
@@ -2954,7 +2988,10 @@ function openConfirm(guest: Submission) {
   scannerLiveWishlistOverride.value = null;
   pending.value = guest;
   pendingPartySize.value = Number(guest.party_size) || 1;
-  void refreshPendingWishlistLive(guest);
+  // Only fetch live menu wishlist & sold-out flags on campaigns that actually use MenuCatalog
+  if (props.hasMenuCatalog) {
+    void refreshPendingWishlistLive(guest);
+  }
 }
 
 function cancelConfirm() {
@@ -3482,11 +3519,7 @@ async function submitCode(raw: string, partySize: number = 1, loaderStartedAt?: 
     }
   };
 
-  const codeAlnum = alnum(code);
-  const matchedInAll = (props.rows || []).find(r =>
-    (r.ticket_code && (r.ticket_code.toLowerCase() === code.toLowerCase() || (codeAlnum.length >= 4 && alnum(r.ticket_code) === codeAlnum))) ||
-    (r.id && r.id.toLowerCase() === code.toLowerCase())
-  );
+  const matchedInAll = findLocalGuestByCode(code);
   if (matchedInAll && isDailyOrMultiday.value && !isSubmissionForToday(matchedInAll)) {
     const passDate = extractSubmissionDate(matchedInAll) || pick('another date', 'tanggal lain');
     await minBeat();
@@ -3834,7 +3867,7 @@ async function createDecoder(): Promise<FrameDecoder> {
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   return async (video) => {
     if (!ctx || !video.videoWidth) return null;
-    const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
+    const scale = Math.min(1, 480 / Math.max(video.videoWidth, video.videoHeight));
     canvas.width = Math.round(video.videoWidth * scale);
     canvas.height = Math.round(video.videoHeight * scale);
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
@@ -3904,27 +3937,30 @@ async function handleCameraScan(rawCode: string) {
   lastCameraCode = codeLower;
   lastCameraAt = Date.now();
 
-  // 1. Instant local lookup from live campaign guest rows — opens Confirmation Modal immediately
-  const codeAlnum = alnum(code);
-  const matched = (props.rows || []).find(
-    r =>
-      (r.ticket_code && (r.ticket_code.toLowerCase() === codeLower || (codeAlnum.length >= 4 && alnum(r.ticket_code) === codeAlnum))) ||
-      (r.id && r.id.toLowerCase() === codeLower)
-  );
+  // 1. Instant O(1) local lookup from live campaign guest rows — opens Confirmation Modal immediately
+  const matched = findLocalGuestByCode(code);
   if (matched) {
     openConfirm(matched);
     return;
   }
 
-  // 2. Fresh-registration fallback: fetch directly from server in case guest just registered <2.5s ago
+  // 2. Fresh-registration fallback: fetch directly from server in case guest just registered <12s ago
   isResolvingCameraCode = true;
+  loadingGuestName.value = '';
+  showTechLoader.value = true;
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timeoutId = controller ? setTimeout(() => controller.abort(), 10_000) : null;
   try {
-    const res = await fetch(`/api/submissions/pass/${encodeURIComponent(code)}`, { cache: 'no-store' });
+    const res = await fetch(`/api/submissions/pass/${encodeURIComponent(code)}`, {
+      cache: 'no-store',
+      signal: controller?.signal
+    });
     const json = res.ok ? await res.json().catch(() => null) : null;
     const fetched = json?.data as Submission | undefined;
     const allowedPageIds = props.pageIds;
     const inCampaign = !allowedPageIds || allowedPageIds.length === 0 || (fetched?.page_id && allowedPageIds.includes(String(fetched.page_id)));
     if (fetched && inCampaign) {
+      showTechLoader.value = false;
       emit('updated', [fetched]);
       openConfirm(fetched);
       return;
@@ -3937,16 +3973,20 @@ async function handleCameraScan(rawCode: string) {
       tail: code.slice(-6).toUpperCase(),
       hold: HOLD_PROBLEM_MS
     });
-  } catch {
+  } catch (err: any) {
     showResult({
       kind: 'error',
       name: '',
-      detail: pick('Could not reach the server to verify this pass.', 'Tidak dapat terhubung ke server untuk verifikasi tiket.'),
+      detail: err?.name === 'AbortError'
+        ? pick('Pass lookup timed out. Check venue internet and scan again.', 'Verifikasi tiket timeout. Cek koneksi internet lalu scan ulang.')
+        : pick('Could not reach the server to verify this pass.', 'Tidak dapat terhubung ke server untuk verifikasi tiket.'),
       vip: false,
       tail: '',
       hold: HOLD_PROBLEM_MS
     });
   } finally {
+    if (timeoutId) clearTimeout(timeoutId);
+    showTechLoader.value = false;
     isResolvingCameraCode = false;
   }
 }
@@ -3956,7 +3996,7 @@ function scanLoop() {
     if (!cameraOn.value) return;
     const now = performance.now();
     // Pause decoding whenever checking, resolving, showing result, OR reviewing confirmation modal (`pending`).
-    if (decodeFrame && videoRef.value && videoRef.value.readyState >= 2 && !isChecking.value && !isResolvingCameraCode && !result.value && !pending.value && now - lastDetectAt > 220) {
+    if (decodeFrame && videoRef.value && videoRef.value.readyState >= 2 && !isChecking.value && !isResolvingCameraCode && !result.value && !pending.value && now - lastDetectAt > 160) {
       lastDetectAt = now;
       try {
         const value = await decodeFrame(videoRef.value);
@@ -4035,7 +4075,10 @@ onMounted(() => {
   if (queuePollTimer) clearInterval(queuePollTimer);
   queuePollTimer = setInterval(() => {
     if (typeof document !== 'undefined' && document.hidden) return;
-    void loadCapacitySettings();
+    const fastMode = isAnyServiceFlow.value || queueEnabled.value;
+    if (fastMode || Date.now() - lastQueueSettingsFetchAt >= 20_000) {
+      void loadCapacitySettings();
+    }
     if (isAnyServiceFlow.value && !pending.value && !showTechLoader.value && !result.value) {
       emit('refresh');
     }
